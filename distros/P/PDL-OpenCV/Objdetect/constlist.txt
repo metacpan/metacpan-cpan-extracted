@@ -6,3 +6,15 @@ cv::HOGDescriptor::L2Hys
 cv::HOGDescriptor::DEFAULT_NLEVELS
 cv::HOGDescriptor::DESCR_FORMAT_COL_BY_COL
 cv::HOGDescriptor::DESCR_FORMAT_ROW_BY_ROW
+cv::QRCodeEncoder::MODE_AUTO
+cv::QRCodeEncoder::MODE_NUMERIC
+cv::QRCodeEncoder::MODE_ALPHANUMERIC
+cv::QRCodeEncoder::MODE_BYTE
+cv::QRCodeEncoder::MODE_ECI
+cv::QRCodeEncoder::MODE_KANJI
+cv::QRCodeEncoder::MODE_STRUCTURED_APPEND
+cv::QRCodeEncoder::CORRECT_LEVEL_L
+cv::QRCodeEncoder::CORRECT_LEVEL_M
+cv::QRCodeEncoder::CORRECT_LEVEL_Q
+cv::QRCodeEncoder::CORRECT_LEVEL_H
+cv::QRCodeEncoder::ECI_UTF8

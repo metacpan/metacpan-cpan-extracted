@@ -27,8 +27,8 @@ package
 package Data::Dumper::Interp;
 
 { no strict 'refs'; ${__PACKAGE__."::VER"."SION"} = 997.999; }
-our $VERSION = '8.002'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
-our $DATE = '2026-06-23'; # DATE from Dist::Zilla::Plugin::OurDate
+our $VERSION = '8.003'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
+our $DATE = '2026-12-10'; # DATE from Dist::Zilla::Plugin::OurDate
 
 # Arrgh!  Moose forcibly enables experimental feature warnings!
 # So import Moose first and then adjust warnings...
@@ -61,6 +61,11 @@ use Term::Size 0.211 ();
 use Sub::Identify qw/sub_name sub_fullname get_code_location/;
 use File::Basename qw/basename/;
 use overload ();
+
+# Not a constant because it is too difficult to ensure that we are
+# not loaded by some library module loaded by the user (or a test!)
+# before loading threads.
+sub _USING_THREADS_SHARED() { $threads::threads && $threads::shared::threads_shared }
 
 ############################ Exports #######################################
 # Short-hand functions/methods are generated on demand (i.e. if imported or
@@ -337,33 +342,46 @@ around       [qw/Values Useqq Quotekeys Trailingcomma Pad Varname Quotekeys
 # The number of digits shown increases when collisions occur.
 # The arg can be a numeric address or a ref from which the addr is taken.
 # If a ref the result is REFTYPEorOBJTYPE<dec:hex> otherwise just <dec:hex>
-use constant _ADDRVIS_SHARED_MARK => "S*";
 our $addrvis_ndigits = 3;
-our $addrvis_seen    = {};   # full (decimal) address => undef
-our $addrvis_dec_abbrs = {}; # abbreviated decimal digits => undef
+our $addrvis_seen    = {};   # (mark).full (decimal) address => (dont-care-what-value-is)
+our $addrvis_dec_abbrs = {}; # (mark).(abbreviated decimal digits) => d-c-value
 sub _abbr_hex($) {
-  # Preserve a _ADDRVIS_SHARED_MARK prefix, if present
-  local $_ = shift;
-  /^((?:\Q${\_ADDRVIS_SHARED_MARK}\E)?\K)(.*)/ or die;
-  $1.substr(sprintf("%0*x", $addrvis_ndigits, $2), -$addrvis_ndigits)
+  my $addr = shift;
+  substr( sprintf("%0*x", $addrvis_ndigits, $addr), -$addrvis_ndigits )
 }
 sub _abbr_dec($) {
-  # Strip off _ADDRVIS_SHARED_MARK prefix, if present
-  local $_ = shift;
-  /^((?:\Q${\_ADDRVIS_SHARED_MARK}\E)?\K)(.*)/ or die;
-  substr(sprintf("%0*d", $addrvis_ndigits, $2), -$addrvis_ndigits)
+  my $addr = shift;
+  #substr( sprintf("%0*d", $addrvis_ndigits, $addr), -$addrvis_ndigits )
+  substr($addr, -$addrvis_ndigits); # avoid insignificant leading 0s
 }
-sub _refaddrdechex($) {  # Returns just "<hex:dec>" (possibly marked as shared)
-  my $arg = shift // return("undef");
-  my $refstr = ref($arg);
-  my $addr;
-  if ($refstr ne "") {
-    if ($INC{"threads/shared.pm"}
-                    && defined(my $id = threads::shared::is_shared($arg))) {
-      $addr = _ADDRVIS_SHARED_MARK.$id;
-    } else {
-      $addr = refaddr($arg)
+sub _incr_ndigits_if_needed($) {
+  my $addr = shift;
+  if (! exists $addrvis_seen->{$addr}) {
+    my $dec_abbr = _abbr_dec($addr);
+    while (exists $addrvis_dec_abbrs->{$dec_abbr}) {
+      # Increase abbreviation length and re-build hash of abbreviations
+      ++$addrvis_ndigits;
+      %$addrvis_dec_abbrs = map{ (_abbr_dec($_) => 1) } keys %$addrvis_seen;
+      $dec_abbr = _abbr_dec($addr);
     }
+    $addrvis_dec_abbrs->{$dec_abbr} = 1;
+    $addrvis_seen->{$addr} = 1;
+  }
+}
+sub _dechex($$) {
+  my ($addr, $hd) = @_;
+  length($hd)==2 ? _abbr_dec($addr).':'._abbr_hex($addr) :
+  $hd eq "h" ? _abbr_hex($addr) :
+  $hd eq "d" ? _abbr_dec($addr) : oops;
+}
+sub _refaddrdechex($;$) {  # Returns just "<hex:dec>" (possibly marked as shared)
+  my $arg = shift // return("undef");
+  my $hd = shift // "hd"; # "h", "d", or "hd"
+  my ($addr, $shared_id);
+  if (ref($arg) ne "") {
+    $addr = refaddr($arg);
+    $shared_id = threads::shared::is_shared($arg) # undef if not shared
+      if _USING_THREADS_SHARED;
   }
   elsif (looks_like_number($arg)) { $addr = $arg }
   else {
@@ -372,21 +390,22 @@ sub _refaddrdechex($) {  # Returns just "<hex:dec>" (possibly marked as shared)
     return ""
   }
 
-  if (! exists $addrvis_seen->{$addr}) {
-    my $dec_abbr = _abbr_dec($addr);
-    while (exists $addrvis_dec_abbrs->{$dec_abbr}) {
-      ++$addrvis_ndigits;
-      %$addrvis_dec_abbrs = map{ (_abbr_dec($_) => undef) } keys %$addrvis_seen;
-      $dec_abbr = _abbr_dec($addr);
-    }
-    $addrvis_dec_abbrs->{$dec_abbr} = undef;
-    $addrvis_seen->{$addr} = undef;
-  }
-  '<'._abbr_dec($addr).':'._abbr_hex($addr).'>'
-}
-sub addrvis(_) {
+  _incr_ndigits_if_needed($addr);
+  _incr_ndigits_if_needed($shared_id) if defined($shared_id);
+
+  my $r = '<'._dechex($addr, $hd);
+  $r .= '[S:'._dechex($shared_id, $hd).']' if defined $shared_id;
+  $r .= '>';
+  return $r # NB result (with $hb="hb") must be matched my $addrvis_re !
+}#_refaddrdechex
+use constant _ADDRVIS_HEX_FIRST => 0; # <hex:dec>?   (used by tests)
+use constant _ADDRVIS_NDIG_USES_HEX => 0; # maxdigits is based on hex value
+my $addrvis_re = qr/\< \d+:[\da-fA-F]+ (?: \[S:\d+:[\da-fA-F]+\] )? \>/x;
+
+sub addrvis(_;$) {
   my $arg = shift // return("undef");
-  my $r = _refaddrdechex($arg);  # hex:dec with possible shared-mem indicator
+  my $hd  = shift // "hd"; # "h", "d", or "hd"
+  my $r = _refaddrdechex($arg, $hd);  # <hex:dec> with possible shared-mem id
   ref($arg).$r
 }
 sub addrvisl(_) {
@@ -756,15 +775,12 @@ sub _Do {
         $ovopt = $objects->{$key} ? "tagged" : "transparent"
       }
       elsif ($key eq 'overloads') {
-        if (!defined($objects->{$key})) {
-          $ovopt = "tagged";
-        }
-        elsif ($objects->{$key} =~ /^(?:tagged|transparent|ignore)$/) {
+        if (u($objects->{$key}) =~ /^(?:tagged|transparent|ignore)$/) {
           $ovopt = $objects->{$key}
         }
-        else { confess "Invalid 'overloads' sub-opt value '$objects->{$key}'" }
+        else { confess "Invalid 'overloads' sub-opt value '",u($objects->{$key}),"'\n" }
       }
-      elsif ($key eq 'objects') { }
+      elsif ($key eq 'objects') { } # replaces hashref below
       else {
         confess "Objects hashref value has unknown key '$key'\n";
       }
@@ -831,8 +847,15 @@ sub _Do {
 
   $our_result //= $self->_postprocess_DD_result($dd_result, $original);
 
-  # Allow deletion of the possibly-recursive clone
-  circular_off($modified);
+  # Allow garbage-collection of the possibly-recursive clone.
+  #
+  # circular_off() segfaults on shared objects so try to avoid in that case.
+  # NB This DOES NOT detect shared objects inside a non-shared container.
+  if (_USING_THREADS_SHARED) { # && threads::shared::is_shared($original)) {
+    # skip
+  } else {
+    circular_off($modified);
+  }
   $dd->Values([]);
 
   &_RestorePunct;
@@ -1406,8 +1429,6 @@ my $anyvname_re =
                     | [-+!\$\&\;i"'().,\@\/:<>?\[\]\~\^\\] /x;
 
 my $anyvname_or_refexpr_re = qr/ ${anyvname_re} | ${curlies_re} /x;
-
-my $addrvis_re = qr/\<\d+:(?:\Q${\_ADDRVIS_SHARED_MARK}\E)?[\da-fA-F]+\>/;
 
 sub __unmagic_atom() {  # edits $_
 ##  # FIXME this probably could omit the ([^'"]*?) bc there is never anything
@@ -2442,7 +2463,7 @@ Data::Dumper::Interp - interpolate Data::Dumper output into strings for human co
   say addrvis refaddr($href);  # 457:1c9
 
   # Stringify objects
-  { use bigint;
+  { use bignum;
     my $struct = { debt => 999_999_999_999_999_999.02 };
     say vis $struct;
       # --> {debt => (Math::BigFloat)999999999999999999.02}
@@ -2452,7 +2473,7 @@ Data::Dumper::Interp - interpolate Data::Dumper output into strings for human co
     say visnew->viso($struct);
      OR
     say visnew->Objects(0)->vis($struct);
-      # --> {debt => bless({...lots of stuff...},'Math::BigInt')}
+      # --> {debt => bless({...lots of stuff...},'Math::BigFloat')}
   }
 
   # Wide characters are readable
@@ -2519,7 +2540,7 @@ Utilities are also provided to quote strings for /bin/sh.
 =head2 ivis I<'string to be interpolated'>
 
 Returns the argument with variable references and escapes interpolated
-as in in Perl double-quotish strings, but using Data::Dumper to
+like in in Perl double-quotish strings, but using Data::Dumper to
 format variable values.
 
 C<$var> is replaced by its value,
@@ -2557,14 +2578,14 @@ C<hvis> formats key => value pairs in parenthesis.
 =head2 FUNCTION (and METHOD) VARIATIONS
 
 Variations of the above five functions have extra characters
-in their names to imply options.
+prefixed or appended to their names to imply options.
 For example C<ivisq>, C<visq> etc. are like C<ivis> etc. but
 show strings in single-quoted form (implied by the 'B<q>' suffix).
 
-There are no fixed function names; you can use any modifier
-characters in any order, prefixed or suffixed to the primary name
-with optional '_' separators.
-The function will be I<generated> when it is imported or first called as a method.
+There are no fixed function names; modifier
+characters may appear in any order and the function will be
+I<generated> when imported or first called as a method.
+Optional '_' separators may also be used.
 
 The available modifier characters are:
 
@@ -2605,7 +2626,7 @@ to format arguments using 'vis' in tracebacks (see L<Carp>).
 
 =head1 Import options
 
-By default the following are guaranteed to be imported:
+By default at least the following are imported:
 
  ivis  dvis    vis  avis  hvis
  ivisq dvisq   visq avisq hvisq rvis rvisq
@@ -2616,7 +2637,7 @@ By default the following are guaranteed to be imported:
 
 The following special import tags are available:
 
-  :DEFAULT - imports the functions listed above (useful with other :tags)
+  :DEFAULT - imports the above default functions (useful with other :tags)
 
   :all     - Imports all function variations, spelled with modifier
              letters appended to the basic name in alphabetical order.
@@ -2627,33 +2648,6 @@ The following special import tags are available:
   :debug   - Show functions/methods as they are generated
 
   :Optionname=VALUE - Set global variable '$Optionname' to eval(VALUE).
-
-=for HIDE =head2 The :all import tag
-=for HIDE Z<> Z<>
-=for HIDE
-=for HIDE   use Data::Dumper::Interp qw/:all/;
-=for HIDE
-=for HIDE This generates and imports methods uing all possible combinations of
-=for HIDE I<< <NUMBER> >>,C<l>,C<o>,C<q>, and C<r>,
-=for HIDE in alphabetical order, with NUMBER <= 2.
-=for HIDE There are 119 variations, too many to remember.
-=for HIDE
-=for HIDE You only need to know the basic names
-=for HIDE
-=for HIDE   ivis, dvis, vis, avis, and hvis
-=for HIDE
-=for HIDE and the possible suffixes and their
-=for HIDE order (I<< <NUMBER> >>,C<l>,C<o>,C<q>,C<r>).
-=for HIDE
-=for HIDE For example, one function is C<< B<avis2lq> >>, which
-=for HIDE
-=for HIDE  * Formats multiple arguments as an array ('avis')
-=for HIDE  * Decends at most 2 levels into structures ('2')
-=for HIDE  * Returns a comma-separated list *without* parenthesis ('l')
-=for HIDE  * Shows strings in single-quoted form ('q')
-=for HIDE
-=for HIDE You could have used alternate names for the same function such as C<avis2ql>,
-=for HIDE C<q2avisl>, C<q_2_avis_l> etc. if called as methods or explicitly imported.
 
 Instead of importing functions in advance, you can
 call them as methods and import only the C<visnew> function:
@@ -2673,25 +2667,22 @@ Use the C<:debug> import tag to see function/method generation.
 
 =head1 Showing Abbreviated Addresses
 
-=head2 addrvis I<REF_or_NUMBER>
+=head2 addrvis I<REF_or_NUMBER_or_undef>
 
-Returns a string showing an address or number in both decimal and
-hexadecimal, abbreviated to only the last few digits.
-
+If the arg is a REF, the result is similar to C<ref> but shows the address
+in both decimal and hexadecimal, abbreviated to only the last few digits.
 The number of digits starts at 3 and increases over time if necessary
 to keep new results unambiguous.
 
-For REFs, the result is like I<< "HASHE<lt>457:1c9E<gt>" >>
-or I<< "Package::NameE<lt>457:1c9E<gt>" >>.
-
-If the argument is a plain number, just the abbreviated value
-is returned, e.g. I<< "E<lt>457:1c9E<gt>" >>.
-
-I<"undef"> is returned if the argument is undefined.
-Croaks if the argument is defined but not a number or reference.
-
 If a ref refers to a shared variable (see L<threads::shared>)
-then the internal ID is used and a distinguishing mark is included.
+then the shared-data-ID is included as well.
+
+If the arg is a plain number, then it's abbreviated value is displayed
+for example I<< "E<lt>457:1c9E<gt>" >>.
+
+If the arg is undefined then I<"undef"> is returned.
+
+Otherwise croaks.
 
 C<addrvis_digits(NUMBER)> forces a minimum width
 and C<addrvis_forget()> discards past values and resets to 3 digits.
@@ -2730,12 +2721,12 @@ returns the same string as
 
 These work the same way as variables/methods in Data::Dumper.
 
+When a config method is called with an argument the value is changed
+and the object returned to allow chaining; with no argument the current
+value is returned.
+
 Each config method has a corresponding global variable
 in package C<Data::Dumper::Interp> which provides the default value.
-
-When a config method is called without arguments the current value is returned,
-and when called with an argument the value is changed and
-the object is returned so that calls can be chained.
 
 =head2 MaxStringwidth(I<INTEGER>)
 
@@ -2744,9 +2735,9 @@ the object is returned so that calls can be chained.
 =head2 Trunctailwidth(I<INTEGER>)
 
 Longer strings are truncated and I<Truncsuffix> appended.
-MaxStringwidth=0 (the default) means no length limit.
+MaxStringwidth=0 (the default) means no limit.
 
-If I<Trunctailwidth> is set, characters are deleted from the middle, leaving
+If I<Trunctailwidth> is set, characters are elided from the middle, leaving
 that many characters from the end of the string.
 
 =head2 Foldwidth(I<INTEGER>)
@@ -2775,21 +2766,20 @@ or array-, hash-, scalar-, or glob- deref operators;
 in that case the first overloaded operator found will be evaluated,
 the object replaced by the result, and the check repeated.
 
-By default, "(classname)" is prepended to the result of an overloaded operator
+By default, "(classname)" is prefixed to overload results
 to make clear what happened.
 
 =head2 Objects(I<< {objects => VALUE, overloads => OVOPT} >>)
 
 This form, passing a hashref,
-allows passing additional options for blessed objects:
+allows additional sub-options for blessed objects:
 
 =over
 
 B<overloads =E<gt> "tagged"> (the default): "(classname)" is prepended to the result when an overloaded operator is evaluated.
 
-B<overloads =E<gt> "transparent"> : The overload results
-will appear unadorned, i.e. they will look as if the overload result
-was the original value.
+B<overloads =E<gt> "transparent"> : The overload result
+will appear unadorned, i.e. it will appear as if it were the original value.
 
 B<overloads =E<gt> "ignore"> : Overloaded operators are not evaluated at all;
 the original object's abbreviated refaddr is shown
@@ -2797,12 +2787,9 @@ the original object's abbreviated refaddr is shown
 
 =back
 
-The I<objects> value indicates whether and for which classes special
-object handling is enabled (false, "1", "classname" or [list of classnames]).
-
 =head2 Refaddr(I<BOOL>)
 
-If true, references are identified as with C<addrvis>.
+If true, the memory address in a ref is shown as with C<addrvis>.
 
 =head2 Sortkeys(I<SUBREF>)
 
@@ -2816,7 +2803,7 @@ value, e.g. "A.20" sorts before "A.100".  See C<Data::Dumper> documentation.
 =over
 
 (The result may be "double quoted" anyway if wide characters are present,
-depending on the version of Data::Dumper.)
+depending on your version of Data::Dumper.)
 
 =back
 
@@ -2829,7 +2816,7 @@ The avilable options are:
 
 =over 4
 
-=item "unicode"
+=item "unicode" (the default)
 
 Printable ("graphic")
 characters are shown as themselves rather than hex escapes, and
@@ -2839,23 +2826,20 @@ characters are shown as themselves rather than hex escapes, and
 
 Show ASCII control characters using single "control picture" characters:
 '␤' is shown for newline instead of '\n', and
-similarly ␀ ␇ ␈ ␛ ␌ ␍ ␉ for \0 \a \b \e \f \r \t.
+␀ ␇ ␈ ␛ ␌ ␍ ␉ for \0 \a \b \e \f \r \t.
 
-Every character occupies the same space with a fixed-width font, but
+Every character is the same size in a fixed-width font, but
 the tiny "control picures" can be hard to read;
 to see traditional \n etc.  while still seeing wide characters as themselves,
 set C<Useqq> to just "unicode";
 
 =item "octets"
 
-Optimize for viewing binary strings (i.e. strings of octets, not "wide"
-characters).  Octal escapes are shown instead of \n, \r, etc.
+Optimize for viewing binary strings of bytes instead of characters.
 
 =item "showspaces"
 
 Make space characters visible (as '␣').
-
-(An older "spacedots" option used Middle Dot for this purpose)
 
 =item "condense"
 
@@ -2866,7 +2850,9 @@ For example
   my $str = unpack "b*", $s;
   say $str;
     -->00000000000000000000000000000001
-  say visnew->Useqq("unicode:condense")->visl($str);
+  say vis($str);
+    -->"⸨0×31⸩1"
+  say visl($str);  # 'l' omits quotemarks
     -->⸨0×31⸩1
 
 =item "underscores"
@@ -2900,18 +2886,21 @@ See C<Data::Dumper> documentation.
 
 As an alternative to directly setting the global variables listed above,
 the corresponding I<methods> can be called on an object
-and finally the C<set_defaults> method, which stores whatever settings are in the
-object back into the global variables.  For example
+and finally the C<set_defaults> method, which stores whatever settings are
+in the object back into the global variables.  For example
 
   visnew->MaxStringwidth(50)->Refaddr(1)->set_defaults();
 
-would set the C<$Data::Dumper::Interp::MaxStringwidth>
-and <$Data::Dumper::Interp::Refaddr>
-variables, without risk of uncaught spelling errors.
+is the equivalent of
+
+  $Data::Dumper::Interp::MaxStringwidth = 50;
+  $Data::Dumper::Interp::Refaddr = 1;
+
+but without risk of uncaught spelling errors.
 
 =head2 B<reset_defaults>
 
-The C<reset_defaults> method sets all Configuration variables to original default values.
+Restores all Configuration variables to built-in default values.
 
 =head1
 
@@ -2921,15 +2910,14 @@ The C<reset_defaults> method sets all Configuration variables to original defaul
 
 =head2 u I<SCALAR>
 
-Returns the argument ($_ by default) if it is defined, otherwise
-the string "undef".
+Returns the argument ($_ by default) if defined, else "undef".
 
 =head2 quotekey
 
 =head2 quotekey I<SCALAR>
 
 Returns the argument ($_ by default) if it is a valid bareword,
-otherwise a "quoted string".
+otherwise a '"quoted string"'.
 
 =head2 qsh
 
@@ -2937,7 +2925,7 @@ otherwise a "quoted string".
 
 The string ($_ by default) is quoted if necessary for parsing
 by the shell (/bin/sh), which has different quoting rules than Perl.
-On Win32 quoting is for cmd.com.
+On Win32 qsh tries to do something appropriate.
 
 If the string contains only "shell-safe" ASCII characters
 it is returned as-is, without quotes.
@@ -2945,7 +2933,7 @@ it is returned as-is, without quotes.
 If the argument is a ref but is not an object which stringifies,
 then vis() is called and the resulting string quoted.
 An undefined value is shown as C<undef> without quotes;
-as a special case to avoid ambiguity the string 'undef' is always "quoted".
+as a special case to avoid ambiguity the string 'undef' is always quoted.
 
 =head2 qshpath I<$might_have_tilde_prefix>
 
@@ -2971,9 +2959,9 @@ This mechanism has some limitations:
 @_ may show incorrect values except immediately after sub entry.
 For example after "shift" @_ will appear to still have the original arguments.
 
-A lexical ("my") sub creates a closure, and variables in visible scopes
-which are not actually referenced by your code may not exist in the closure;
-an attempt to display them with C<ivis> will fail.  For example:
+Within closures, variables in containing scopes may not be accessible
+if they are not referenced by your code within the closure.
+For example:
 
     our $global;
     sub outerfunc {
@@ -2985,14 +2973,12 @@ an attempt to display them with C<ivis> will fail.  For example:
     }
     &outerfunc;
 
-
 =item Multiply-referenced items
 
 If a structure contains several refs to the same item,
-the first ref will be visualized by showing the referenced item
-as you might expect.
+the first ref will be visualized as you might expect.
 
-However subsequent refs will look like C<< $VAR1->place >>
+Subsequent refs will look like C<< $VAR1->place >>
 where C<place> is the location of the first ref in the overall structure.
 This is how Data::Dumper indicates that the ref is a copy of the first
 ref and thus points to the same datum.
@@ -3006,11 +2992,11 @@ will all show the address of the referenced thing.
 =item threads::shared support
 
 When the address of a shared variable is shown
-(e.d. when the B<Refaddr> option is enabled or if calling B<addrvis()>),
-the variable's I<globally unique ID> shown instead of the C<refaddr>.
+(e.g. when the B<Refaddr> option is enabled or if calling B<addrvis()>),
+the variable's I<global shared ID> is shown in addition to the local I<refaddr>.
 
-(The C<refaddr> of a shared variable is misleading; it refers
-to a thread-local intermediary and may be different in
+(The C<refaddr> of a shared variable refers
+to a thread-local proxy and may be different in
 each thread even though the same shared object is being referenced).
 
 Relatedly, the C<$VAR> references in default Data::Dumper output are
@@ -3053,8 +3039,8 @@ Printable Unicode characters appear as themselves instead of \x{ABCD}.
 Note: If your data contains 'wide characters', you should
 C<< use open IO => ':locale'; >> or otherwise arrange to
 encode the output for your terminal.
-You'll also want C<< use utf8; >> if your Perl source is written
-using utf8 characters outside the ASCII range.
+You'll also want C<< use utf8; >> if your Perl source file is
+encoded in utf8 and includes non-ASCII characters.
 
 Undecoded binary octets (e.g. data read from a 'binmode' file)
 will still be escaped as individual bytes.
@@ -3102,8 +3088,9 @@ they may be important when communicating to a human.
 
 =item *
 
-References to shared variables (see L<threads::shared>) are shown correctly
-with the C<Refaddr> feature.  Data::Dumper's C<$VAR> expressions are usually
+The C<Refaddr> feature shows the globally-unique shared ID of
+shared variables (see L<threads::shared>), as well as the local refaddr.
+Data::Dumper's C<$VAR> expressions are usually
 incorrect when shared variables are involved.
 
 =back

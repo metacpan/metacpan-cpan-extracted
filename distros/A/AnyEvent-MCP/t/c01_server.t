@@ -37,6 +37,7 @@ my $classified = AnyEvent::MCP::Server::Toolset->new;
 my $schema = { type => "object" };
 $classified->tool (all_hints => "all", $schema,
    readonly => 1, nondestructive => 1, idempotent => 1, closedworld => 1,
+   _meta => { "openai/fileParams" => ["file"], "example/extra" => { value => [1, "x"] } },
    sub { $_[0]->result ({ ok => 1 }) });
 $classified->tool (default_hints => "default", {},
    readonly => 0, nondestructive => 0, idempotent => 0, closedworld => 0,
@@ -60,12 +61,17 @@ eval { $classified->tool (wrong => "wrong", {}, read_only => 1, sub {}) };
 like $@, qr/unknown MCP tool option 'read_only'/, "unknown option rejected";
 eval { $classified->tool (invalid => "invalid", {}, readonly => "yes", sub {}) };
 like $@, qr/invalid MCP tool option 'readonly'/, "nonboolean option rejected";
+eval { $classified->tool (invalid => "invalid", {}, _meta => [], sub {}) };
+like $@, qr/invalid MCP tool _meta/, "nonobject tool metadata rejected";
 
 my $classified_server = AnyEvent::MCP::Server->new (toolsets => [$classified]);
 my $classified_result;
 $classified_server->rpc (message (200, "tools/list"), sub { $classified_result = shift });
 my ($advertised) = grep $_->{name} eq "all-hints", @{$classified_result->{result}{tools}};
 is_deeply $advertised->{annotations}, $annotations, "tools/list forwards annotations";
+is_deeply $advertised->{_meta}, { "openai/fileParams" => ["file"], "example/extra" => { value => [1, "x"] } },
+   "tools/list forwards arbitrary metadata unchanged";
+ok !exists $listed->[1]{_meta}, "tools without metadata omit the field";
 $classified_server->rpc (message (201, "tools/call", { name => "all-hints" }),
    sub { $classified_result = shift });
 ok $classified_result->{result}{structuredContent}{ok}, "option-bearing tool callback still runs";

@@ -20,6 +20,7 @@ my %WriteMakefileArgs = (
   "MIN_PERL_VERSION" => "5.010",
   "NAME" => "App::Pvim",
   "PREREQ_PM" => {
+    "Cwd" => 0,
     "Digest::SHA" => 0,
     "Errno" => 0,
     "File::Basename" => 0,
@@ -36,7 +37,7 @@ my %WriteMakefileArgs = (
     "FindBin" => 0,
     "Test::More" => "0.88"
   },
-  "VERSION" => "0.1.13",
+  "VERSION" => "0.1.16",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -45,6 +46,7 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Config" => 0,
+  "Cwd" => 0,
   "Digest::SHA" => 0,
   "Errno" => 0,
   "File::Basename" => 0,

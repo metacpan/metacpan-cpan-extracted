@@ -1,5 +1,27 @@
 Revision history for Robots-Validate:
 
+v0.5.3    2026-12-10 16:48:39+00:00 Europe/London
+  [Enhancements]
+  - Added or updated the robot rules for the following:
+    - AgentReadinessScanner
+    - firmscouter-crawler (fixed typo in rule name)
+    - GoldorankBot
+    - KyprosaBot
+    - MapTheNetBot
+    - MonsidoUptime
+    - MyceliumBot
+    - SightSiteBot
+    - StackRadarBot
+    - StackStratumBot
+    - tphotobot
+    - WOXABot
+    - ZandKBot
+
+  [Documentation]
+  - Fixed typo in AI_POLICY.md.
+
+  - Updated KNOWN ISSUES, and added a workaround for crawlers that connectfrom cloud services but use web-bot-auth.
+
 v0.5.2    2026-12-03 21:08:44+00:00 Europe/London
   [Bug Fixes]
   - Fixed typo in auth rule for IbouBot.

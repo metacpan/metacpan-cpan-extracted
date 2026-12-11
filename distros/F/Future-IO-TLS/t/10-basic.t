@@ -7,14 +7,13 @@ use Test::More;
 
 use Future::AsyncAwait;
 use Future::IO;
-# Future::IO->load_best_impl;
-Future::IO->load_impl('Uring');
+Future::IO->load_best_impl;
 use Future::IO::TLS;
 use Socket qw/AF_UNIX SOCK_STREAM PF_UNSPEC/;
 use IO::Socket::UNIX;
 
 my $context = Crypt::OpenSSL3::SSL::Context->new;
-$context->load_verify_file('t/server.crt');
+$context->load_verify_file('t/root.crt');
 
 my ($left, $right) = IO::Socket::UNIX->socketpair(AF_UNIX, SOCK_STREAM, PF_UNSPEC) or die "$!";
 $_->blocking(0) for $left, $right;
@@ -31,6 +30,6 @@ async sub main() {
 }
 
 alarm 3;
-main()->get;
+await main();
 
 done_testing;

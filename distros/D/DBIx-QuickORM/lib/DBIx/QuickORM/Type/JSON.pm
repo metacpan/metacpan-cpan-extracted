@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Cpanel::JSON::XS();
 
@@ -263,6 +263,36 @@ sub inflate {
     my ($raw) = @_;
     return utf8::is_utf8($raw) ? $JSON->decode($raw) : $JSON_BYTES->decode($raw);
 }
+
+=pod
+
+=over 4
+
+=item $data = $type->TO_JSON(\%field, $conn, $raw)
+
+Converts JSON text into the decoded data, as C<inflate()> does.
+
+    my $data = DBIx::QuickORM::Type::JSON->TO_JSON('{"a":[1,2]}');    # {a => [1, 2]}
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<TO_JSON()> uses only its last argument, the raw value.
+
+=item 2.
+
+If the value is already a reference, it is returned unchanged.
+
+=back
+
+=back
+
+=cut
+
+sub TO_JSON { ref($_[-1]) ? $_[-1] : $_[0]->inflate($_[-1]) }
 
 =pod
 

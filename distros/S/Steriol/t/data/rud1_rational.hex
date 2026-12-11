@@ -1,0 +1,5 @@
+# value: Math::BigRat->new("22/7")
+# options: plugin => rud1
+# show: BigRat(22/7)
+3df3746c 010400
+36 20 16 07

@@ -1,5 +1,10 @@
 Revision history for Alien-DuckDB
 
+0.043  2026-12-11
+        - Pin default share release to DuckDB 1.5.4 (publishes libduckdb-linux-{amd64,arm64}.zip) with ALIEN_DUCKDB_VERSION override documented in POD.
+        - Declare IO::Socket::SSL, Net::SSLeay, and URI in share {}.
+        - Trim filler wording in documentation.
+
 0.042  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

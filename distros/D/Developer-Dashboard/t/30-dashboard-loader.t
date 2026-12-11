@@ -148,7 +148,8 @@ _write_perl_module(
     local $ENV{HOME} = $lazy_home;
     local $ENV{PERL5OPT} = '-I' . $lazy_lib;
     local $ENV{TMUX} = '';
-    local $ENV{TICKET_REF} = undef;
+    local $ENV{TICKET_REF};
+    delete $ENV{TICKET_REF};
     my $ps1_output = qx{$^X -I$lib $d2 ps1 --cwd "$lazy_home" --mode compact --no-indicators 2>&1};
     my $ps1_exit = $? >> 8;
     is( $ps1_exit, 0, 'd2 ps1 stays on the lightweight helper path once helpers are already staged' )
@@ -162,13 +163,25 @@ _write_perl_module(
     unlike( $paths_output, qr/lazy-loader-regression:/, 'd2 paths does not load FileRegistry for path-only config access' );
 }
 
+# Item 98 re-pin: this block once pinned the Perl helper's delegation
+# to an installed IndicatorStore that predates collectors_need_sync -
+# the helper was expected to load the Perl modules offered first on
+# the include path and sync unconditionally when the need-sync
+# question could not be asked. Under the one-system ruling there is
+# no Perl implementation of the ps1 logic left to delegate to: the
+# staged helper hands its arguments to the native engine, which owns
+# the sync decision itself. The block therefore keeps its fixture -
+# the same stub modules offered first on the include path - and pins
+# the engine shape instead: the stubs are never consulted and the
+# output is the engine's own render. The missing-state sync the old
+# shape guarded is pinned directly by t/1081-ps1-output-battery.t.
 {
     my $compat_home = tempdir( CLEANUP => 1 );
     {
         local $ENV{HOME} = $compat_home;
         my $init_output = qx{$^X -I$lib $d2 init 2>&1};
         my $init_exit = $? >> 8;
-        is( $init_exit, 0, 'd2 init stages private helpers before the ps1 compatibility check' )
+        is( $init_exit, 0, 'd2 init stages private helpers before the ps1 engine check' )
           or diag $init_output;
     }
 
@@ -225,9 +238,11 @@ PERL
     my $compat_ps1 = File::Spec->catfile( $compat_home, '.developer-dashboard', 'cli', 'dd', 'ps1' );
     my $compat_output = qx{$^X -I$compat_lib -I$lib $compat_ps1 --cwd "$compat_home" --mode compact --no-indicators 2>&1};
     my $compat_exit = $? >> 8;
-    is( $compat_exit, 0, 'staged ps1 remains compatible when the installed IndicatorStore predates collectors_need_sync' )
+    is( $compat_exit, 0, 'staged ps1 runs the native engine with Perl modules offered on the include path' )
       or diag $compat_output;
-    is( $compat_output, "compat-ps1\n", 'staged ps1 falls back cleanly to an unconditional collector sync when collectors_need_sync is unavailable' );
+    unlike( $compat_output, qr/compat-ps1/, 'staged ps1 does not delegate to a Perl Prompt offered on the include path' );
+    like( $compat_output, qr/^\(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\) \[\Q$compat_home\E\]\n> $/,
+        'staged ps1 renders the native engine prompt for the same home' );
 }
 
 {

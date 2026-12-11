@@ -41,6 +41,13 @@ subtest inflate => sub {
     like(dies { $T->inflate($_, \%FIELD) }, qr/^'\Q$_\E' is not a boolean for flags\.on/, "'$_' croaks, naming the field") for 2, 'yes', 'banana', '-1';
 };
 
+subtest TO_JSON => sub {
+    ref_is($T->TO_JSON(\%FIELD, undef, 't'), JSON::PP::true(),  "TO_JSON() converts a true raw value to JSON::PP::true");
+    ref_is($T->TO_JSON(\%FIELD, undef, 0),   JSON::PP::false(), "and a false one to JSON::PP::false");
+    ref_is($T->TO_JSON('f'), JSON::PP::false(), "with only the raw value given too");
+    like(dies { $T->TO_JSON(\%FIELD, undef, 'maybe') }, qr/^'maybe' is not a boolean for flags\.on/, "Croaks on anything else, naming the field");
+};
+
 subtest deflate => sub {
     my @true  = (1, '1', 'true',  'TRUE',  't', 'T', \1, \'1', JSON::PP::true(), Cpanel::JSON::XS::true(), !!1);
     my @false = (0, '0', 'false', 'False', 'f', 'F', '', \0, \'0', JSON::PP::false(), Cpanel::JSON::XS::false(), !!0);

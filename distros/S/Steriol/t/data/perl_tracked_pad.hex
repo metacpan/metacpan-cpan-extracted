@@ -1,0 +1,4 @@
+# note: a tracked PAD before a value; a REFP to the PAD offset
+# show: [I1, \I1]
+3df3746c 010000
+42 bf 01 29 02

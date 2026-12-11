@@ -192,6 +192,14 @@ Called once after a successful MCP discovery or initialization, including
 reconnections. It does not fire for repeated C<connect> calls on an already
 connected client.
 
+=item on_activity => $callback->($client, $method)
+
+Called after adding an outgoing operation (with its method), or after
+removing one (without a method). Also called without a method when adding
+or removing a legacy incoming request. Useful for idle management; inspect
+the outstanding operations and incoming requests. This is not a wire
+notification.
+
 =item on_close => $callback->($client, $error)
 
 Called when an established connection closes unexpectedly, with a transport
@@ -405,6 +413,7 @@ sub _operation {
       done         => $done,
       interactions => $interactions,
    };
+   $self->event (activity => $method);
 
    weaken $self;
    if ($self->{request_timeout}) {
@@ -533,6 +542,7 @@ sub _finish {
    $_->cancel for @{$op->{input} || []};
    delete $op->{retry_timer};
    delete $op->{timer};
+   $self->event ("activity");
    $op->{done}->($success, $result);
 }
 
@@ -634,6 +644,7 @@ sub _receive {
 
             return unless $self;
             delete $self->{incoming}{$message->{id}};
+            $self->event ("activity");
             $self->_send ({
                jsonrpc => "2.0", id => $message->{id},
                ($success ? "result" : "error") => $result,
@@ -641,6 +652,7 @@ sub _receive {
          },
       );
       $self->{incoming}{$req->{id}} = $req;
+      $self->event ("activity");
       if ($req->{method} eq "ping") {
          $req->reply ({});
       } elsif ($self->{on_request}) {

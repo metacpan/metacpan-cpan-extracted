@@ -21,7 +21,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.2.0';
+our $VERSION = '2.3.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -183,7 +183,12 @@ my $DOMAIN_DNS = [fields => [
 ]];
 my $DOMAIN_IP_RANGES = [fields => [
     (map { [$_ => ['string'], 1] } qw(domain redirects_to)), (map { [$_ => ['integer'], 1] } qw(total ipv4)),
-    [ranges => [list => [fields => [map { [$_ => ['string'], 1] } qw(range name country)]]], 1],
+    [domains => [list => [fields => [
+        [domain => ['string'], 1], (map { [$_ => ['integer'], 1] } qw(total ipv4)),
+    ]]]],
+    [ranges => [list => [fields => [
+        (map { [$_ => ['string'], 1] } qw(range name country)), [domain => ['string']],
+    ]]], 1],
 ]];
 # Each address the domain resolves to, with the address answer's asn.
 my $DOMAIN_HOST = [fields => [[ip => ['string'], 1], [asn => $ASN, 1]]];

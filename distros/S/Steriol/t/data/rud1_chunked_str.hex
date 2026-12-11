@@ -1,0 +1,7 @@
+# value: [ "caf\x{e9} \x{263a} \x{1F600}!", "abcd" ]
+# options: chunk_size => 4, plugin => rud1
+# show: [U"caf\x{e9} \x{263a} \x{1f600}!", U"abcd"]
+3df3746c 010400
+42 3a 05 27 03 63 61 66 27 03 c3 a9 20 27 04 e2
+98 ba 20 27 04 f0 9f 98 80 27 01 21 27 04 61 62
+63 64

@@ -1,8 +1,14 @@
 Revision history for PDL-IO-DuckDB
 
+0.016  2026-12-11
+        - Replace exit 0 in Makefile.PL with Alien::DuckDB CONFIGURE_REQUIRES fallback (unless PDL_USE_SYSTEM_LIBS=1) and non-zero die.
+        - Simplify DuckDB XS query wrapper (_xs_query_pdl).
+        - Install pinned DuckDB 1.5.4 C-API archive in verify-readme/Dockerfile.ubuntu.
+        - Remove stale Makefile.PL NA notes and trim filler wording in documentation.
+
 0.015  2026-12-09
         - Bump PDL prerequisite to >= 2.093 and add CLONE_SKIP on XS handle classes.
-        - Populate namespaced ->hdr->{pdl_io_duckdb} metadata (column name, type, SQL query) on ndarrays returned by query_pdl().
+        - Populate ->hdr metadata ({ name, format => 'duckdb', meta => { sql => ... } }) on ndarrays returned by query_pdl().
 
 0.014  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.

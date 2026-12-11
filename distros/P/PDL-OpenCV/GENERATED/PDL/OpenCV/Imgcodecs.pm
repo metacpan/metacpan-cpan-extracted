@@ -1,5 +1,5 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from module.pd! Don't modify!
 #
 package PDL::OpenCV::Imgcodecs;
 
@@ -21,7 +21,9 @@ use DynaLoader;
 
 
 
-#line 364 "../genpp.pl"
+
+
+#line 366 "../genpp.pl"
 
 =head1 NAME
 
@@ -36,11 +38,7 @@ PDL::OpenCV::Imgcodecs - PDL bindings for OpenCV Imgcodecs
 use strict;
 use warnings;
 use PDL::OpenCV; # get constants
-#line 40 "Imgcodecs.pm"
-
-
-
-
+#line 42 "Imgcodecs.pm"
 
 
 =head1 FUNCTIONS
@@ -50,15 +48,21 @@ use PDL::OpenCV; # get constants
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
 
 
 =head2 imread
 
 =for sig
 
-  Signature: (int [phys] flags(); [o,phys] res(l3,c3,r3); StringWrapper* filename)
+ Signature: (int [phys] flags(); [o,phys] res(l3,c3,r3); StringWrapper* filename)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = imread($flags, $filename);
+ imread($flags, $res, $filename);  # all arguments given
+ $res = $flags->imread($filename); # method call
+ $flags->imread($res, $filename);
 
 =for ref
 
@@ -125,41 +129,38 @@ Flag that can take values of cv::ImreadModes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imread ignores the bad-value flag of the input ndarrays.
+C<imread> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 137 "Imgcodecs.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgcodecs::imread {
   barf "Usage: PDL::OpenCV::Imgcodecs::imread(\$filename,\$flags)\n" if @_ < 1;
   my ($filename,$flags) = @_;
+  barf "\$filename undefined" if !defined $filename;
   my ($res);
   $flags = IMREAD_COLOR() if !defined $flags;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgcodecs::_imread_int($flags,$res,$filename);
   !wantarray ? $res : ($res)
 }
-#line 152 "Imgcodecs.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imread = \&PDL::OpenCV::Imgcodecs::imread;
-#line 159 "Imgcodecs.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -167,7 +168,15 @@ sub PDL::OpenCV::Imgcodecs::imread {
 
 =for sig
 
-  Signature: (int [phys] flags(); byte [o,phys] res(); StringWrapper* filename; [o] vector_MatWrapper * mats)
+ Signature: (int [phys] flags(); byte [o,phys] res(); StringWrapper* filename; [o] vector_MatWrapper * mats)
+ Types: (double)
+
+=for usage
+
+ ($res, $mats) = imreadmulti($flags, $filename);
+ imreadmulti($flags, $res, $filename, $mats);    # all arguments given
+ ($res, $mats) = $flags->imreadmulti($filename); # method call
+ $flags->imreadmulti($res, $filename, $mats);
 
 =for ref
 
@@ -188,54 +197,51 @@ Parameters:
 
 Name of file to be loaded.
 
+=item mats
+
+A vector of Mat objects holding each page.
+
 =item flags
 
 Flag that can take values of cv::ImreadModes, default with cv::IMREAD_ANYCOLOR.
-
-=item mats
-
-A vector of Mat objects holding each page, if more than one.
 
 =back
 
 See also:
 cv::imread
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imreadmulti ignores the bad-value flag of the input ndarrays.
+C<imreadmulti> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 213 "Imgcodecs.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgcodecs::imreadmulti {
   barf "Usage: PDL::OpenCV::Imgcodecs::imreadmulti(\$filename,\$flags)\n" if @_ < 1;
   my ($filename,$flags) = @_;
+  barf "\$filename undefined" if !defined $filename;
   my ($mats,$res);
   $flags = IMREAD_ANYCOLOR() if !defined $flags;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgcodecs::_imreadmulti_int($flags,$res,$filename,$mats);
   !wantarray ? $res : ($mats,$res)
 }
-#line 228 "Imgcodecs.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imreadmulti = \&PDL::OpenCV::Imgcodecs::imreadmulti;
-#line 235 "Imgcodecs.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -243,7 +249,15 @@ sub PDL::OpenCV::Imgcodecs::imreadmulti {
 
 =for sig
 
-  Signature: (int [phys] start(); int [phys] count(); int [phys] flags(); byte [o,phys] res(); StringWrapper* filename; [o] vector_MatWrapper * mats)
+ Signature: (int [phys] start(); int [phys] count(); int [phys] flags(); byte [o,phys] res(); StringWrapper* filename; [o] vector_MatWrapper * mats)
+ Types: (double)
+
+=for usage
+
+ ($res, $mats) = imreadmulti2($start, $count, $flags, $filename);
+ imreadmulti2($start, $count, $flags, $res, $filename, $mats);    # all arguments given
+ ($res, $mats) = $start->imreadmulti2($count, $flags, $filename); # method call
+ $start->imreadmulti2($count, $flags, $res, $filename, $mats);
 
 =for ref
 
@@ -264,6 +278,10 @@ Parameters:
 
 Name of file to be loaded.
 
+=item mats
+
+A vector of Mat objects holding each page.
+
 =item start
 
 Start index of the image to load
@@ -276,50 +294,48 @@ Count number of images to load
 
 Flag that can take values of cv::ImreadModes, default with cv::IMREAD_ANYCOLOR.
 
-=item mats
-
-A vector of Mat objects holding each page, if more than one.
-
 =back
 
 See also:
 cv::imread
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imreadmulti2 ignores the bad-value flag of the input ndarrays.
+C<imreadmulti2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 297 "Imgcodecs.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgcodecs::imreadmulti2 {
   barf "Usage: PDL::OpenCV::Imgcodecs::imreadmulti2(\$filename,\$start,\$count,\$flags)\n" if @_ < 3;
   my ($filename,$start,$count,$flags) = @_;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$start undefined" if !defined $start;
+  barf "\$count undefined" if !defined $count;
   my ($mats,$res);
   $flags = IMREAD_ANYCOLOR() if !defined $flags;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgcodecs::_imreadmulti2_int($start,$count,$flags,$res,$filename,$mats);
   !wantarray ? $res : ($mats,$res)
 }
-#line 312 "Imgcodecs.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imreadmulti2 = \&PDL::OpenCV::Imgcodecs::imreadmulti2;
-#line 319 "Imgcodecs.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 imcount
 
@@ -348,28 +364,26 @@ Flag that can take values of cv::ImreadModes, default with cv::IMREAD_ANYCOLOR.
 
 =back
 
-
 =cut
-#line 354 "Imgcodecs.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *imcount = \&PDL::OpenCV::Imgcodecs::imcount;
-#line 361 "Imgcodecs.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 372 "Imgcodecs.pm"
 
 
 =head2 imwrite
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); int [phys] params(n3d0); byte [o,phys] res(); StringWrapper* filename)
+ Signature: ([phys] img(l2,c2,r2); int [phys] params(n3d0); byte [o,phys] res(); StringWrapper* filename)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = imwrite($img, $params, $filename);
+ imwrite($img, $params, $res, $filename);  # all arguments given
+ $res = $img->imwrite($params, $filename); # method call
+ $img->imwrite($params, $res, $filename);
 
 =for ref
 
@@ -418,41 +432,39 @@ Format-specific parameters encoded as pairs (paramId_1, paramValue_1, paramId_2,
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imwrite ignores the bad-value flag of the input ndarrays.
+C<imwrite> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 430 "Imgcodecs.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgcodecs::imwrite {
   barf "Usage: PDL::OpenCV::Imgcodecs::imwrite(\$filename,\$img,\$params)\n" if @_ < 2;
   my ($filename,$img,$params) = @_;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$img undefined" if !defined $img;
   my ($res);
   $params = empty(long) if !defined $params;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgcodecs::_imwrite_int($img,$params,$res,$filename);
   !wantarray ? $res : ($res)
 }
-#line 445 "Imgcodecs.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imwrite = \&PDL::OpenCV::Imgcodecs::imwrite;
-#line 452 "Imgcodecs.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -460,7 +472,15 @@ sub PDL::OpenCV::Imgcodecs::imwrite {
 
 =for sig
 
-  Signature: (int [phys] params(n3d0); byte [o,phys] res(); StringWrapper* filename; vector_MatWrapper * img)
+ Signature: (int [phys] params(n3d0); byte [o,phys] res(); StringWrapper* filename; vector_MatWrapper * img)
+ Types: (double)
+
+=for usage
+
+ $res = imwritemulti($params, $filename, $img);
+ imwritemulti($params, $res, $filename, $img);  # all arguments given
+ $res = $params->imwritemulti($filename, $img); # method call
+ $params->imwritemulti($res, $filename, $img);
 
 =for ref
 
@@ -469,41 +489,39 @@ sub PDL::OpenCV::Imgcodecs::imwrite {
  $res = imwritemulti($filename,$img); # with defaults
  $res = imwritemulti($filename,$img,$params);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imwritemulti ignores the bad-value flag of the input ndarrays.
+C<imwritemulti> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 481 "Imgcodecs.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgcodecs::imwritemulti {
   barf "Usage: PDL::OpenCV::Imgcodecs::imwritemulti(\$filename,\$img,\$params)\n" if @_ < 2;
   my ($filename,$img,$params) = @_;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$img undefined" if !defined $img;
   my ($res);
   $params = empty(long) if !defined $params;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgcodecs::_imwritemulti_int($params,$res,$filename,$img);
   !wantarray ? $res : ($res)
 }
-#line 496 "Imgcodecs.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imwritemulti = \&PDL::OpenCV::Imgcodecs::imwritemulti;
-#line 503 "Imgcodecs.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -511,7 +529,15 @@ sub PDL::OpenCV::Imgcodecs::imwritemulti {
 
 =for sig
 
-  Signature: ([phys] buf(l1,c1,r1); int [phys] flags(); [o,phys] res(l3,c3,r3))
+ Signature: ([phys] buf(l1,c1,r1); int [phys] flags(); [o,phys] res(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = imdecode($buf, $flags);
+ imdecode($buf, $flags, $res);  # all arguments given
+ $res = $buf->imdecode($flags); # method call
+ $buf->imdecode($flags, $res);
 
 =for ref
 
@@ -540,40 +566,38 @@ The same flags as in cv::imread, see cv::ImreadModes.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imdecode ignores the bad-value flag of the input ndarrays.
+C<imdecode> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 552 "Imgcodecs.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgcodecs::imdecode {
   barf "Usage: PDL::OpenCV::Imgcodecs::imdecode(\$buf,\$flags)\n" if @_ < 2;
   my ($buf,$flags) = @_;
+  barf "\$buf undefined" if !defined $buf;
+  barf "\$flags undefined" if !defined $flags;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgcodecs::_imdecode_int($buf,$flags,$res);
   !wantarray ? $res : ($res)
 }
-#line 566 "Imgcodecs.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imdecode = \&PDL::OpenCV::Imgcodecs::imdecode;
-#line 573 "Imgcodecs.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -581,7 +605,15 @@ sub PDL::OpenCV::Imgcodecs::imdecode {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); byte [o,phys] buf(n3d0); int [phys] params(n4d0); byte [o,phys] res(); StringWrapper* ext)
+ Signature: ([phys] img(l2,c2,r2); byte [o,phys] buf(n3d0); int [phys] params(n4d0); byte [o,phys] res(); StringWrapper* ext)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($buf, $res) = imencode($img, $params, $ext);
+ imencode($img, $buf, $params, $res, $ext);    # all arguments given
+ ($buf, $res) = $img->imencode($params, $ext); # method call
+ $img->imencode($buf, $params, $res, $ext);
 
 =for ref
 
@@ -601,7 +633,7 @@ Parameters:
 
 =item ext
 
-File extension that defines the output format.
+File extension that defines the output format. Must include a leading period.
 
 =item img
 
@@ -617,23 +649,26 @@ Format-specific parameters. See cv::imwrite and cv::ImwriteFlags.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imencode ignores the bad-value flag of the input ndarrays.
+C<imencode> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 629 "Imgcodecs.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgcodecs::imencode {
   barf "Usage: PDL::OpenCV::Imgcodecs::imencode(\$ext,\$img,\$params)\n" if @_ < 2;
   my ($ext,$img,$params) = @_;
+  barf "\$ext undefined" if !defined $ext;
+  barf "\$img undefined" if !defined $img;
   my ($buf,$res);
   $buf = PDL->null if !defined $buf;
   $params = empty(long) if !defined $params;
@@ -641,18 +676,16 @@ sub PDL::OpenCV::Imgcodecs::imencode {
   PDL::OpenCV::Imgcodecs::_imencode_int($img,$buf,$params,$res,$ext);
   !wantarray ? $res : ($buf,$res)
 }
-#line 645 "Imgcodecs.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imencode = \&PDL::OpenCV::Imgcodecs::imencode;
-#line 652 "Imgcodecs.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 haveImageReader
 
@@ -674,20 +707,12 @@ File name of the image
 
 =back
 
-
 =cut
-#line 680 "Imgcodecs.pm"
 
-
+#line 276 "../genpp.pl"
+*haveImageReader = \&PDL::OpenCV::Imgcodecs::haveImageReader;
 
 #line 275 "../genpp.pl"
-
-*haveImageReader = \&PDL::OpenCV::Imgcodecs::haveImageReader;
-#line 687 "Imgcodecs.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 haveImageWriter
 
@@ -709,20 +734,12 @@ File name of the image
 
 =back
 
-
 =cut
-#line 715 "Imgcodecs.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *haveImageWriter = \&PDL::OpenCV::Imgcodecs::haveImageWriter;
-#line 722 "Imgcodecs.pm"
 
-
-
-#line 441 "../genpp.pl"
+#line 440 "../genpp.pl"
 
 =head1 CONSTANTS
 
@@ -838,16 +855,10 @@ File name of the image
 
 =item PDL::OpenCV::Imgcodecs::IMWRITE_PAM_FORMAT_RGB_ALPHA()
 
-
 =back
 
 =cut
-#line 846 "Imgcodecs.pm"
-
-
-
-
-
+#line 862 "Imgcodecs.pm"
 
 # Exit with OK status
 

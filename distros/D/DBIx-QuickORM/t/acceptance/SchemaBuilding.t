@@ -6,7 +6,7 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs pg_extension_works/;
 
 our ($FAMILY, $IDENTITY);    # each database set runs in its own process, so the schema blocks below read these when they run
 
-BEGIN { $INC{"SBT/$_.pm"} = 1 for qw/ORM Orgs Users Tags Notes Active Senior Busy PgOnly Cycle CycleA CycleB Ci CiUsers/ }
+BEGIN { $INC{"SBT/$_.pm"} = 1 for qw/ORM Orgs Users Tags Notes Active Senior Busy PgOnly Packed Cycle CycleA CycleB Ci CiUsers/ }
 
 package SBT::Orgs {
     use DBIx::QuickORM::DSL ':table';
@@ -107,11 +107,19 @@ package SBT::PgOnly {
     };
 }
 
+package SBT::Packed {
+    use DBIx::QuickORM::DSL ':table';
+    table packed => schema {
+        column 'id' => {db_type => 'integer', primary_key => 1};
+        table_options any_mysql => 'ROW_FORMAT=COMPRESSED', postgresql => 'WITH (fillfactor = 70)';
+    };
+}
+
 package SBT::ORM {
     use DBIx::QuickORM::DSL qw/:orm enum/;
     enum mood => [qw/happy sad/];
     orm {
-        tables [qw/SBT::Orgs SBT::Users SBT::Tags SBT::Notes SBT::Senior SBT::Active SBT::Busy SBT::PgOnly/];
+        tables [qw/SBT::Orgs SBT::Users SBT::Tags SBT::Notes SBT::Senior SBT::Active SBT::Busy SBT::PgOnly SBT::Packed/];
         schema {
             # Settings differ per database. On SQLite this one makes the ORM's own handle enforce foreign keys.
             my %setting = (SQLite => [foreign_keys => 1], PostgreSQL => [client_min_messages => 'warning'], MySQL => [sql_mode => 'STRICT_ALL_TABLES'], MariaDB => [sql_mode => 'STRICT_ALL_TABLES'], DuckDB => [threads => 2]);
@@ -236,6 +244,25 @@ do_for_all_dbs {
         like(dies { $orm->handle('pg_only') }, qr/it is elective, and this database does not have it/, "A handle on an absent elective table says so") unless $FAMILY eq 'PostgreSQL';
         ok(!$map->table_ref('pg_only'), "A table given as undef for this dialect is not built") unless $FAMILY eq 'PostgreSQL';
         ok($map->table_ref('pg_only'), "and built where given") if $FAMILY eq 'PostgreSQL';
+    };
+
+    subtest table_options => sub {
+        my $dbh = $orm->connection->dbh;
+        ok($orm->handle('packed')->insert({id => 1}), "The table with options is built and accepts rows");
+
+        if ($FAMILY eq 'MySQL' || $FAMILY eq 'MariaDB') {
+            my ($format) = $dbh->selectrow_array(q{SELECT row_format FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'packed'});
+            is(lc($format), 'compressed', "$FAMILY creates it compressed, with no ALTER");
+        }
+        elsif ($FAMILY eq 'PostgreSQL') {
+            my ($opts) = $dbh->selectrow_array(q{SELECT array_to_string(reloptions, ',') FROM pg_class WHERE relname = 'packed'});
+            is($opts, 'fillfactor=70', "PostgreSQL gets its own entry");
+        }
+        elsif ($FAMILY eq 'SQLite') {
+            my ($sql) = $dbh->selectrow_array(q{SELECT sql FROM sqlite_master WHERE name = 'packed'});
+            like($sql, qr/\)\z/, "SQLite has no entry, so its table gets no options");
+        }
+        $orm->handle('packed')->where({id => 1})->delete;
     };
 
     subtest quoting => sub {

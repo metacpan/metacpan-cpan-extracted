@@ -41,6 +41,8 @@ sub fields {
       for (@children) {
          return unless $self->fields ($_);
       }
+   } elsif ($kind eq "spans") {
+      print {$tty} join (" ", map visible ($_->[0]), @{$p->{runs}}), "\n";
    } elsif ($kind eq "pairs") {
       for (@{$p->{rows}}) {
          print {$tty} visible ($_->[0]), "\n    ", visible ($_->[1]), "\n";
@@ -135,7 +137,9 @@ sub dialog {
 
    return (undef, {}) unless $self->fields ($arg{body});
    my $buttons = $self->{buttons};
-   my $virtual = length $arg{default} && !grep $_->{action} eq $arg{default}, @$buttons;
+   my $virtual = length $arg{default}
+      && (!defined $arg{default_nonblank} || $self->{values}{$arg{default_nonblank}} =~ /\S/)
+      && !grep $_->{action} eq $arg{default}, @$buttons;
    my ($default) = map $_+1, grep !$buttons->[$_]{explicit}
       && $buttons->[$_]{action} eq $arg{default}, 0 .. $#$buttons;
    print {$tty} "\n", map "  " . ($_+1) . ": " . visible ($buttons->[$_]{label}) . "\n", 0 .. $#$buttons;

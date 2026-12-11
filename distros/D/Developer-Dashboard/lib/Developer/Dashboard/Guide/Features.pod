@@ -461,7 +461,7 @@ C<macos> the sole route in is the per-collector C<macmenu> opt-in in the
 collector's own indicator hash, described in the Collectors guide: the
 projection is either empty, when no collector opted in and no menu item
 exists at all, or the one C<D2> summary item carrying the four counts and
-the click list of the opted-in collectors. The
+the click list of the opted-in collectors that are not disabled. The
 private C<web-foreground> runtime supplies merged configuration and the shared
 indicator store to C<Developer::Dashboard::SystemMenu::Runner>. The runner
 starts the menu only when the projection for the current host is non-empty and

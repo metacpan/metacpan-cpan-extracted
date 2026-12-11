@@ -13,7 +13,7 @@ mlpack machine learning algorithms for PDL::ML.
 #### Debian / Ubuntu (`apt`)
 ```bash
 sudo apt-get update
-sudo apt-get install -y perl cpanminus pdl pkg-config gcc g++ make libmlpack-dev libcrypt-dev libextutils-cppguess-perl
+sudo apt-get install -y perl cpanminus pdl pkg-config gcc g++ make libmlpack-dev libarmadillo-dev libensmallen-dev libcrypt-dev libextutils-cppguess-perl
 ```
 
 #### RHEL / Rocky Linux / Fedora (`dnf`)
@@ -50,7 +50,6 @@ make
 make test
 sudo make install
 ```
-*(If the required native C/C++ library is not installed on the system, `Makefile.PL` exits cleanly with status 0 without generating a `Makefile` — standard CPAN Testers `NA` behavior.)*
 
 ## Usage
 

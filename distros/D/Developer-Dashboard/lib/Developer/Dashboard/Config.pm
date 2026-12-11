@@ -3,7 +3,7 @@ package Developer::Dashboard::Config;
 use strict;
 use warnings;
 
-our $VERSION = '6.50';
+our $VERSION = '6.55';
 
 use File::Spec;
 use File::Path qw(make_path);
@@ -1564,19 +1564,41 @@ sub _skill_config_fragments {
 
 # _skill_config_entries()
 # Enumerates installed skill config payloads together with the skill name and installed root.
+# Nested skills (a skill inside another skill's own skills tree) are
+# enumerated through the path registry's nested walk and join under
+# their dotted segment name, so their config payloads take part in the
+# merged fragments and the collector fleet exactly as root-level
+# skills' do; a nested skill is not layered across roots, so its single
+# discovered directory is its only layer.
 # Input: none.
 # Output: ordered list of hash refs with skill_name, skill_root, and config.
 sub _skill_config_entries {
     my ($self) = @_;
     my @entries;
+    my %seen;
     for my $skill ( $self->{paths}->installed_skill_entries ) {
         my $skill_name = $skill->{skill_name};
         my $config = $self->_skill_config_hash( $skill_name, layers => $skill->{layers} );
         next if !%{$config};
+        $seen{$skill_name} = 1;
         push @entries,
           {
             skill_name => $skill_name,
             skill_root => $skill->{skill_root},
+            config     => $config,
+          };
+    }
+    for my $nested ( $self->{paths}->nested_skill_entries ) {
+        next if @{ $nested->{segments} } < 2;
+        my $skill_name = join '.', @{ $nested->{segments} };
+        next if $seen{$skill_name};
+        my $config = $self->_skill_config_hash( $skill_name, layers => [ $nested->{dir} ] );
+        next if !%{$config};
+        $seen{$skill_name} = 1;
+        push @entries,
+          {
+            skill_name => $skill_name,
+            skill_root => $nested->{dir},
             config     => $config,
           };
     }

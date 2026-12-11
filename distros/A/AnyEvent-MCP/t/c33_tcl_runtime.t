@@ -28,7 +28,14 @@ for ($system, $alien) {
    is_deeply [AnyEvent::MCP::UI::Tcl::candidates ($alien)], [$alien], "explicit path overrides discovery";
 
    local $ENV{PERL_ANYEVENT_MCP_TCLSH} = "alien-tclsh9";
-   is_deeply [AnyEvent::MCP::UI::Tcl::candidates], [$alien], "environment override resolved in PATH";
+   my @override = AnyEvent::MCP::UI::Tcl::candidates;
+   if ($^O eq "cygwin") {
+      # Cygwin transparently resolves executables without the .exe suffix.
+      ok @override && !(grep $_ ne $alien && "$_.exe" ne $alien, @override),
+         "environment override resolved in PATH";
+   } else {
+      is_deeply \@override, [$alien], "environment override resolved in PATH";
+   }
 
    $ENV{PERL_ANYEVENT_MCP_TCLSH} = File::Spec->catfile ($dir, "missing");
    is_deeply [AnyEvent::MCP::UI::Tcl::candidates], [], "invalid override does not silently select another runtime";

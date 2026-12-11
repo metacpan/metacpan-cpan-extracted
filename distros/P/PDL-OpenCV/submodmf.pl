@@ -15,13 +15,12 @@ sub wmf {
   our $libs;
   $hash{LIBS}[0] .= $libs;
   $hash{clean}{FILES} .= join ' ', '', map "$_.h $_.cpp", qw(wraplocal);
-  $hash{OBJECT} .= join ' ', '', map $_.'$(OBJ_EXT)', qw(wraplocal);
+  $hash{OBJECT} .= join ' ', '', (map $_.'$(OBJ_EXT)', qw(wraplocal)), (map catfile(updir, $_), @cw_objs);
   $hash{depend} = {
     '$(OBJECT)'=>catfile(updir, 'opencv_wrapper.h') . ' wraplocal.h',
     "$last.pm wraplocal.h"=>join(' ', catfile(updir, 'genpp.pl'), 'funclist.pl', -f 'constlist.txt' ? 'constlist.txt' : ()),
     "$last.pm $last.c"=>catfile(updir, 'typemap'),
   };
-  $hash{LDFROM} .= join ' ', '', '$(OBJECT)', map catfile(updir, $_), @cw_objs;
   $hash{NO_MYMETA} = 1;
   $hash{dynamic_lib} = $cpp_opts{dynamic_lib};
   undef &MY::postamble;

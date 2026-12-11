@@ -68,6 +68,34 @@ sys {
 };
 
 share {
-  start_url 'https://github.com/PDLPorters/Alien-FAISS';
+  requires 'IO::Socket::SSL' => '1.56';
+  requires 'Net::SSLeay'     => '1.49';
+  requires 'URI'             => '0';
+
+  my $ver = $ENV{ALIEN_FAISS_VERSION} || '1.9.0';
+  start_url "https://github.com/facebookresearch/faiss/archive/refs/tags/v$ver.tar.gz";
+  plugin 'Download';
+  plugin 'Extract' => 'tar.gz';
   plugin 'Build::CMake';
+
+  build [
+    ['%{cmake}', @{ meta->prop->{plugin_build_cmake}->{args} },
+      '-DCMAKE_BUILD_TYPE=Release',
+      '-DFAISS_ENABLE_GPU=OFF',
+      '-DFAISS_ENABLE_PYTHON=OFF',
+      '-DFAISS_ENABLE_C_API=OFF',
+      '-DBUILD_TESTING=OFF',
+      '-DBUILD_SHARED_LIBS=ON',
+      '%{.install.extract}'],
+    ['%{make}'],
+    ['%{make}', 'install'],
+  ];
+
+  gather sub {
+    my ($build) = @_;
+    my $prefix = $build->runtime_prop->{prefix};
+    $build->runtime_prop->{version} = $ver;
+    $build->runtime_prop->{cflags}  = "-I$prefix/include";
+    $build->runtime_prop->{libs}    = "-L$prefix/lib -Wl,-rpath,$prefix/lib -lfaiss";
+  };
 };

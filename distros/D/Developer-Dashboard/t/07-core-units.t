@@ -2919,7 +2919,12 @@ my $plain_paths = Developer::Dashboard::PathRegistry->new( home => $plain_home )
     # adjacent in the rendered string (a collector-managed indicator with
     # an intermediate priority now sits between them), so this checks
     # relative order rather than requiring the two glyphs to be neighbors.
-    like( $prompt_output, qr/✅b.*✅Z/s, 'compact prompt includes success status glyphs in priority order' );
+    # Item 99: beta carries no label and no icon, so its compact part is
+    # the bare status glyph - the name is never displayed, and a label
+    # equal to the name counts as no label. The pattern therefore holds
+    # beta's bare glyph (status tick followed by the part separator)
+    # ahead of zulu's glyph-prefixed label initial.
+    like( $prompt_output, qr/✅ .*✅Z/s, 'compact prompt includes success status glyphs in priority order' );
     unlike( $prompt_output, qr/alpha/, 'prompt skips hidden indicators' );
     like( $prompt_output, qr/~\/named-path/, 'prompt shortens home directory to tilde' );
     like( $prompt_output, qr/\(3 jobs\)/, 'prompt appends job suffix' );
@@ -2950,7 +2955,9 @@ my $plain_paths = Developer::Dashboard::PathRegistry->new( home => $plain_home )
     my $tmux_status = $prompt->render_tmux_status( width => 200 );
     like( $tmux_status, qr/🚨NEW/, 'tmux status formatter includes missing indicator glyphs' );
     # DD-885: same priority-order fix as the compact prompt case above.
-    like( $tmux_status, qr/✅b.*✅Z/s, 'tmux status formatter keeps indicator priority order' );
+    # Item 99: beta's part is the bare status glyph, as in the compact
+    # prompt case - the name-derived letter is never displayed.
+    like( $tmux_status, qr/✅ .*✅Z/s, 'tmux status formatter keeps indicator priority order' );
     unlike( $tmux_status, qr/\n/, 'tmux status formatter stays on one line when the ticket-session indicator strip fits the available width' );
     like( $prompt->render_tmux_status( width => 4 ), qr/\n/, 'tmux status formatter still emits multiple lines when the available width is too small for the full indicator strip' );
     unlike( $tmux_status, qr/🎫:DD-4242/, 'tmux status formatter leaves ticket context to the prompt or tmux session line' );
@@ -2969,10 +2976,17 @@ my $plain_paths = Developer::Dashboard::PathRegistry->new( home => $plain_home )
     local $ENV{TMUX} = '';
     local $ENV{TICKET_REF} = '';
     local $ENV{DEVELOPER_DASHBOARD_TMUX_STATUS} = 0;
+    my $extended_prompt = Developer::Dashboard::Prompt->new( paths => $paths, indicators => $indicators )
+      ->render( jobs => 0, mode => 'extended' );
     like(
-        Developer::Dashboard::Prompt->new( paths => $paths, indicators => $indicators )->render( jobs => 0, mode => 'extended' ),
-        qr/✅beta/,
-        'extended prompt prefixes indicator labels with success status glyphs when labels are missing',
+        $extended_prompt,
+        qr/✅ /,
+        'extended prompt renders a label-less indicator as the bare status glyph (item 99)',
+    );
+    unlike(
+        $extended_prompt,
+        qr/beta/,
+        'extended prompt shows no name-derived text for a label-less indicator (item 99)',
     );
 }
 {

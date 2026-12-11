@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::OpenFileRg;
 use strict;
 use warnings;
 
-our $VERSION = '6.50';
+our $VERSION = '6.55';
 
 use Capture::Tiny qw(capture);
 use Developer::Dashboard::Platform qw(command_in_path is_real_windows);

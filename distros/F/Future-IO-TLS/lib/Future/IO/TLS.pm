@@ -1,5 +1,5 @@
 package Future::IO::TLS;
-$Future::IO::TLS::VERSION = '0.001';
+$Future::IO::TLS::VERSION = '0.002';
 use 5.020;
 use warnings;
 use experimental 'signatures';
@@ -22,7 +22,8 @@ async sub start_TLS($class, $handle, %options) {
 	if (my $hostname = $options{hostname}) {
 		$ssl->set_verify(Crypt::OpenSSL3::SSL::VERIFY_PEER);
 		$ssl->set_tlsext_host_name($hostname);
-		$ssl->set_host($hostname);
+		my $method = $ssl->can('set_dnsname') ? 'set_dnsname' : 'set_host';
+		$ssl->$method($hostname);
 	}
 	$ssl->use_PrivateKey_file($options{private_key_file}, Crypt::OpenSSL3::SSL::FILETYPE_PEM) if $options{private_key_file};
 	$ssl->use_certificate_chain_file($options{certificate_chain_file}) if $options{certificate_chain_file};
@@ -122,7 +123,7 @@ Future::IO::TLS - A TLS interface for Future::IO
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

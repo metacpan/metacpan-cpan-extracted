@@ -22,62 +22,14 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101552;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
-                {
-                  'format' => '$1 $2',
-                  'leading_digits' => '
-            1|
-            2(?:
-              0[0-36-9]|
-              29|
-              58
-            )|
-            67[0-46-9]|
-            (?:
-              55|
-              68
-            )[0-69]
-          ',
-                  'national_rule' => '0$1',
-                  'pattern' => '(\\d{2})(\\d{3,5})'
-                },
-                {
-                  'format' => '$1 $2',
-                  'leading_digits' => '
-            2(?:
-              0[45]|
-              [27]|
-              48
-            )|
-            37|
-            675|
-            (?:
-              55|
-              68
-            )[78]
-          ',
-                  'national_rule' => '0$1',
-                  'pattern' => '(\\d{3})(\\d{3,5})'
-                },
-                {
-                  'format' => '$1 $2 $3',
-                  'leading_digits' => '[49]',
-                  'national_rule' => '0$1',
-                  'pattern' => '(\\d)(\\d{3})(\\d{2,4})'
-                },
                 {
                   'format' => '$1 $2',
                   'leading_digits' => '80',
                   'national_rule' => '0$1',
                   'pattern' => '(\\d{3})(\\d{4})'
-                },
-                {
-                  'format' => '$1 $2',
-                  'leading_digits' => '548',
-                  'national_rule' => '0$1',
-                  'pattern' => '(\\d{4})(\\d{3,5})'
                 },
                 {
                   'format' => '$1 $2 $3',
@@ -119,133 +71,66 @@ my $validators = {
                 'fixed_line' => '
           (?:
             2(?:
-              (?:
-                (?:
-                  02[014]|
-                  72[03]
-                )\\d|
-                48
-              )\\d|
-              2(?:
-                [278]\\d|
-                92
-              )|
-              583
-            )|
-            (?:
-              37[56]|
-              6[78]21\\d
-            )\\d|
-            5(?:
-              483|
-              525\\d\\d
-            )
-          )\\d{3}|
-          (?:
-            2(?:
-              0\\d|
-              7[1-7]
-            )|
-            (?:
-              55|
-              6[78]
-            )\\d
-          )\\d{4}|
-          (?:
-            13|
-            2(?:
+              02[014]|
               (?:
                 42|
                 9\\d
               )\\d|
-              [56]20
+              [56]20|
+              72[03]
             )|
             3(?:
               123|
               92\\d
             )|
-            (?:
-              4|
-              542
-            )\\d|
+            5(?:
+              42\\d|
+              525
+            )|
             6(?:
-              [16]21|
+              [16-8]21|
               52[013]
             )|
             8(?:
               [1349]28|
               523
-            )|
-            9[2-9]
+            )
           )\\d{5}
         ',
                 'geographic' => '
           (?:
             2(?:
-              (?:
-                (?:
-                  02[014]|
-                  72[03]
-                )\\d|
-                48
-              )\\d|
-              2(?:
-                [278]\\d|
-                92
-              )|
-              583
-            )|
-            (?:
-              37[56]|
-              6[78]21\\d
-            )\\d|
-            5(?:
-              483|
-              525\\d\\d
-            )
-          )\\d{3}|
-          (?:
-            2(?:
-              0\\d|
-              7[1-7]
-            )|
-            (?:
-              55|
-              6[78]
-            )\\d
-          )\\d{4}|
-          (?:
-            13|
-            2(?:
+              02[014]|
               (?:
                 42|
                 9\\d
               )\\d|
-              [56]20
+              [56]20|
+              72[03]
             )|
             3(?:
               123|
               92\\d
             )|
-            (?:
-              4|
-              542
-            )\\d|
+            5(?:
+              42\\d|
+              525
+            )|
             6(?:
-              [16]21|
+              [16-8]21|
               52[013]
             )|
             8(?:
               [1349]28|
               523
-            )|
-            9[2-9]
+            )
           )\\d{5}
         ',
                 'mobile' => '
           7(?:
             [1278]\\d|
             3[1-9]|
+            51|
             9[01]
           )\\d{6}
         ',
@@ -273,177 +158,108 @@ my $validators = {
               };
 my %areanames = ();
 $areanames{en} = {"263812847", "Binga",
-"2636520", "Beatrice",
-"263420108", "Norton",
-"26329252", "Luveve",
-"26325207", "Headlands",
-"263542532", "Mvuma",
-"263842808", "West\ Nicholson",
-"263420109", "Norton",
-"263275219", "Mazowe",
-"2636523", "Marondera",
-"26342722", "Chitungwiza",
-"26327541", "Mt\.\ Darwin",
-"263558", "Nkayi",
-"26365208", "Wedza",
-"26339234", "Jerera",
-"263557", "Munyati",
-"263392", "Masvingo",
-"2638128", "Baobab\/Hwange",
-"263271", "Bindura",
-"26327524", "Mt\.\ Darwin",
-"26361215", "Karoi",
-"263548", "Lalapanzi",
-"2636521", "Murewa",
-"263542", "Gweru",
-"263552557", "Munyati",
-"26367215", "Murombedzi",
-"263252055", "Nyazura",
-"263312370", "Ngundu",
-"2636821", "Kadoma\/Selous",
 "26320200", "Odzi",
-"26366213", "Banket",
-"263943", "Mabutewni",
-"26324215", "Norton",
-"26339245", "Mashava",
-"263612140", "Chirundu",
-"26368216", "Sanyati",
-"26367", "Chinhoyi",
-"26339230", "Gutu",
-"263947", "Bellevue",
-"263392308", "Chatsworth",
-"263248", "Birchenough\ Bridge",
-"263948", "Nkulumane",
-"263222", "Wedza",
-"26329246", "Bellevue",
-"263420087", "Selous",
-"26327527", "Mt\.\ Darwin",
-"2635525", "Battle\ Fields\/Kwekwe\/Redcliff",
-"263292807", "Kezi",
-"263652080", "Macheke",
-"263420110", "Norton",
-"263942", "Mabutewni",
-"263228", "Hauna",
-"263242", "Harare",
-"263227", "Chipinge",
-"263272317", "Checheche",
-"263420106", "Norton",
-"26327522", "Mt\.\ Darwin",
-"263920", "Northend",
-"26366219", "Christon\ Bank\/Concession\/Mazowe",
-"26339235", "Zvishavane",
-"263682189", "Chakari",
-"263940", "Mabutewni",
-"263274", "Arcturus",
-"26383", "Victoria\ Falls",
-"263292804", "Figtree",
-"263392323", "Nyika",
-"26367214", "Banket\/Mhangura",
-"26366216", "Mvurwi",
-"263242150", "Beatrice",
-"26385", "BeitBridge",
-"26354212", "Chivhu",
-"26327525", "Mt\.\ Darwin",
-"26366218", "Glendale",
-"263952", "Luveve",
-"263812835", "Dete",
-"26324214", "Arcturus",
-"26355259", "Gokwe",
-"26342010", "Selous",
-"263258", "Nyazura",
-"26327540", "Mt\.\ Darwin",
-"26365213", "Mutoko",
-"26355", "Kwekwe",
-"26327203", "Birchenough\ Bridge",
-"263312337", "Rutenga",
-"263292821", "Nyamandlovu",
-"26366211", "Banket",
-"263924", "Hillside",
-"2639228", "Queensdale",
-"2632620", "Chimanimani",
 "263612141", "Makuti",
-"26327526", "Mt\.\ Darwin",
-"26324213", "Ruwa",
-"263672198", "Raffingora",
-"26327204", "Chipinge",
-"26366215", "Banket",
-"26327528", "Mt\.\ Darwin",
-"263292800", "Esigodini",
 "263392366", "Mataga",
-"263277", "Mvurwi",
-"26342723", "Chitungwiza",
-"2632021", "Dangamvura",
-"263842801", "Filabusi",
-"263272", "Mutoko",
-"26326208", "Juliasdale",
-"2632753", "Mt\.\ Darwin",
-"26354252", "Shurugwi",
-"263272046", "Chipangayi",
-"263687", "Sanyati",
-"263688", "Chakari",
-"263375", "Concession",
-"26366217", "Guruve",
-"263376", "Glendale",
-"263842835", "Collen\ Bawn",
-"263205", "Pengalonga",
-"263292861", "Tsholotsho",
-"263206", "Mutare",
-"2633123", "Chiredzi",
-"263542548", "Lalapanzi",
-"26366212", "Mount\ Darwin",
-"263292809", "Matopos",
-"263420088", "Selous",
-"26389280", "Plumtree",
-"26327529", "Mt\.\ Darwin",
-"26326209", "Hauna",
-"263662137", "Shamva",
-"263420089", "Selous",
-"263672136", "Trelawney",
-"2632020", "Mutare",
-"26366214", "Banket",
-"26327205", "Chimanimani",
-"2636121", "Kariba",
-"263262098", "Nyanga",
-"26325206", "Murambinda",
-"2631", "Victoria\ Falls",
-"2632024", "Penhalonga",
-"2639226", "Queensdale",
-"263204", "Odzi",
-"26368", "Kadoma",
-"2632520", "Rusape",
-"263292803", "Turkmine",
-"2634", "Harare",
-"263420085", "Selous",
-"263672192", "Darwendale",
-"26327523", "Mt\.\ Darwin",
+"26324214", "Arcturus",
+"263842808", "West\ Nicholson",
 "2632421", "Chitungwiza",
-"26368215", "Chegutu",
-"26342728", "Marondera",
-"263672196", "Mutorashanga",
-"263956", "Luveve",
-"263552558", "Nkayi",
-"263420086", "Selous",
-"263946", "Bellevue",
-"26366210", "Bindura\/Centenary",
-"263273", "Ruwa",
-"263292802", "Shangani",
+"2632024", "Penhalonga",
+"263252055", "Nyazura",
 "26329", "Bulawayo",
-"263812856", "Lupane",
-"26342009", "Selous",
-"263392360", "Mberengwa",
-"263812875", "Jotsholo",
-"26342729", "Marondera",
-"263941", "Mabutewni",
-"263229", "Juliasdale",
-"26331233", "Triangle",
-"263929", "Killarney",
-"2639", "Bulawayo",
-"263420107", "Norton",
-"263675", "Murombedzi",
+"26366217", "Guruve",
+"2636523", "Marondera",
+"263542548", "Lalapanzi",
+"26383", "Victoria\ Falls",
+"26368216", "Sanyati",
+"263272317", "Checheche",
+"263242150", "Beatrice",
+"26389280", "Plumtree",
+"26324215", "Norton",
+"263292804", "Figtree",
+"263292809", "Matopos",
+"263552557", "Munyati",
+"26366216", "Mvurwi",
+"26361215", "Karoi",
 "263392380", "Nyaningwe",
-"263949", "Nkulumane",
-"263921", "Northend",
-"2638428", "Gwanda",};
+"2636121", "Kariba",
+"26339230", "Gutu",
+"263662137", "Shamva",
+"263292800", "Esigodini",
+"263612140", "Chirundu",
+"263672198", "Raffingora",
+"263392", "Masvingo",
+"263292802", "Shangani",
+"26324213", "Ruwa",
+"263312370", "Ngundu",
+"26325207", "Headlands",
+"26366210", "Bindura\/Centenary",
+"2632021", "Dangamvura",
+"2638428", "Gwanda",
+"263392323", "Nyika",
+"26326208", "Juliasdale",
+"26366218", "Glendale",
+"263552558", "Nkayi",
+"263392360", "Mberengwa",
+"2636520", "Beatrice",
+"263262098", "Nyanga",
+"26339245", "Mashava",
+"263312337", "Rutenga",
+"263292861", "Tsholotsho",
+"26329246", "Bellevue",
+"263812835", "Dete",
+"263242", "Harare",
+"26325206", "Murambinda",
+"263682189", "Chakari",
+"26365208", "Wedza",
+"263292821", "Nyamandlovu",
+"263652080", "Macheke",
+"26366214", "Banket",
+"263272046", "Chipangayi",
+"2632620", "Chimanimani",
+"26331233", "Triangle",
+"26366215", "Banket",
+"26327203", "Birchenough\ Bridge",
+"2632723", "Mutoko",
+"26365213", "Mutoko",
+"26355259", "Gokwe",
+"263542532", "Mvuma",
+"26368215", "Chegutu",
+"263812875", "Jotsholo",
+"263842801", "Filabusi",
+"263392308", "Chatsworth",
+"2636821", "Kadoma\/Selous",
+"263812856", "Lupane",
+"263842835", "Collen\ Bawn",
+"26366212", "Mount\ Darwin",
+"263672136", "Trelawney",
+"263292803", "Turkmine",
+"26367215", "Murombedzi",
+"263292807", "Kezi",
+"2632020", "Mutare",
+"26327205", "Chimanimani",
+"26366213", "Banket",
+"263672192", "Darwendale",
+"2635525", "Battle\ Fields\/Kwekwe\/Redcliff",
+"26367214", "Banket\/Mhangura",
+"2636721", "Chinhoyi",
+"26327204", "Chipinge",
+"2632720", "Mutoko",
+"2633123", "Chiredzi",
+"2636521", "Murewa",
+"26354252", "Shurugwi",
+"2632520", "Rusape",
+"263542", "Gweru",
+"26354212", "Chivhu",
+"26339235", "Zvishavane",
+"263672196", "Mutorashanga",
+"26326209", "Hauna",
+"26385", "BeitBridge",
+"26366219", "Christon\ Bank\/Concession\/Mazowe",
+"26329252", "Luveve",
+"26339234", "Jerera",
+"2638128", "Baobab\/Hwange",
+"26366211", "Banket",};
 my $timezones = {
                '' => [
                        'Africa/Harare'

@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -137,32 +137,32 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"5142", "San\ Martín",
-"5163", "Pasco",
-"5182", "Madre\ de\ Dios",
-"5174", "Lambayeque",
-"5153", "Moquegua",
-"5156", "Ica",
-"5167", "Huancavelica",
-"5166", "Ayacucho",
-"5175", "Lima",
-"5162", "Huánuco",
-"5143", "Ancash",
+$areanames{en} = {"511", "Lima\/Callao",
 "5183", "Apurímac",
-"511", "Lima\/Callao",
-"5152", "Tacna",
-"5164", "Junín",
-"5173", "Piura",
-"5154", "Arequipa",
-"5168", "Lima",
-"5161", "Ucayali",
-"5151", "Puno",
-"5144", "La\ Libertad",
-"5184", "Cusco",
-"5172", "Tumbes",
-"5176", "Cajamarca",
 "5141", "Amazonas",
-"5165", "Loreto",};
+"5152", "Tacna",
+"5165", "Loreto",
+"5156", "Ica",
+"5163", "Pasco",
+"5168", "Lima",
+"5174", "Lambayeque",
+"5161", "Ucayali",
+"5167", "Huancavelica",
+"5143", "Ancash",
+"5154", "Arequipa",
+"5176", "Cajamarca",
+"5172", "Tumbes",
+"5144", "La\ Libertad",
+"5162", "Huánuco",
+"5166", "Ayacucho",
+"5153", "Moquegua",
+"5182", "Madre\ de\ Dios",
+"5142", "San\ Martín",
+"5175", "Lima",
+"5173", "Piura",
+"5164", "Junín",
+"5151", "Puno",
+"5184", "Cusco",};
 my $timezones = {
                '' => [
                        'America/Lima'

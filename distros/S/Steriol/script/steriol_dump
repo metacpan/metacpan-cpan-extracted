@@ -1,0 +1,97 @@
+#!perl
+use v5.36;
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use Pod::Usage qw(pod2usage);
+use Steriol::Dump qw(dump_steriol);
+
+our $VERSION = '0.002';
+
+GetOptions('hex' => \my $hex, 'help|h' => \my $help) or pod2usage(2);
+pod2usage(-verbose => 1, -exitval => 0) if $help;
+pod2usage(2) if @ARGV > 1;
+
+my $doc = do {
+    local $/;
+    if (@ARGV) { open my $fh, '<:raw', $ARGV[0] or die "steriol_dump: $ARGV[0]: $!\n"; <$fh> }
+    else       { binmode STDIN; <STDIN> }
+};
+if ($hex) {
+    $doc =~ s/#.*//g;
+    $doc =~ s/\s+//g;
+    die "steriol_dump: the input is not hex\n" if $doc =~ /[^0-9a-fA-F]/ || length($doc) % 2;
+    $doc = pack 'H*', $doc;
+}
+my ($text, $err) = dump_steriol($doc);
+print $text;
+exit(defined $err ? 1 : 0);
+
+__END__
+
+=encoding utf8
+
+=head1 NAME
+
+steriol_dump - show a Steriol document as annotated hex
+
+=head1 SYNOPSIS
+
+    steriol_dump [--hex] [FILE]
+
+    steriol_dump data.stl
+    perl -MSteriol=encode_steriol -e 'print encode_steriol([1, "a"])' | steriol_dump
+    steriol_dump --hex t/data/perl_array.hex
+
+=head1 DESCRIPTION
+
+Reads one Steriol document from FILE, or from standard input, and prints
+one line per item: the byte offset in hex, the item's first bytes, its
+tag name and its value, children indented under their parent. A tracked
+item shows its body offset as C<@N>, the number REFP, ALIAS and COPY
+refer to.
+
+A malformed document is dumped up to the problem, followed by a line
+C<error: ...> with the byte offset; the exit status is then 1.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--hex>
+
+The input is hex text, as in the test suite's F<t/data/*.hex> files:
+whitespace is ignored, and C<#> starts a comment to the end of the line.
+
+=item B<--help>, B<-h>
+
+Shows this help.
+
+=back
+
+=head1 EXAMPLE
+
+    $ perl -Ilib -MSteriol=encode_steriol -e 'print encode_steriol([1, "abc"])' | steriol_dump
+    000000  3d f3 74 6c                MAGIC =\xF3tl
+    000004  01                         VERSION-TYPE version 1, type 0 (raw)
+    000005  00                         PAGE 0x00 perl
+    000006  00                         HEADER-SUFFIX-SIZE 0
+            -- body
+    000007  42                         ARRAYREF_2
+    000008  01                           POS_1  1
+    000009  63 61 62 63                  SHORT_BINARY_3  "abc"
+
+=head1 SEE ALSO
+
+L<Steriol::Dump>, L<Steriol::Spec>.
+
+=head1 AUTHOR
+
+Ruud H.G. van Tol E<lt>druud@cpan.orgE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (c) 2026 Ruud H.G. van Tol. Released under the MIT License; see
+the F<LICENSE> file in this distribution.
+
+=cut

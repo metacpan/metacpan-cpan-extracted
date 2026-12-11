@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Source;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Role::Tiny;
 

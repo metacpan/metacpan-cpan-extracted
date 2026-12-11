@@ -89,6 +89,12 @@ do_for_pg {
     is($data, {a => [1, 2]}, "decodes");
 }
 
+# TO_JSON
+{
+    my $data = DBIx::QuickORM::Type::JSON->TO_JSON('{"a":[1,2]}');                               # {a => [1, 2]}
+    is($data, {a => [1, 2]}, "TO_JSON() decodes");
+}
+
 # deflate
 {
     my $text = DBIx::QuickORM::Type::JSON->deflate({b => 2, a => 1});                            # '{"a":1,"b":2}'

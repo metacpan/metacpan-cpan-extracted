@@ -17,8 +17,9 @@ KeyPointWrapper* T_PTROBJ_SPECIAL
 DMatchWrapper* T_PTROBJ_SPECIAL
 FileStorageWrapper* T_PTROBJ_SPECIAL
 FileNodeWrapper* T_PTROBJ_SPECIAL
-
-uint64_t T_IV
+uint64_t T_UV
+int64_t T_IV
+int64 T_IV
 
 INPUT
 T_PTROBJ_SPECIAL

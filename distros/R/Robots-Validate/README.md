@@ -27,20 +27,26 @@ This module allows one to validate a robot user-agent string against the IP addr
 
 # RECENT CHANGES
 
-Changes for version v0.5.2 (2026-12-03)
+Changes for version v0.5.3 (2026-12-10)
 
-- Bug Fixes
-    - Fixed typo in auth rule for IbouBot.
 - Enhancements
-    - The \`config\` attribute is wiped after being used to initialise the agents.
     - Added or updated the robot rules for the following:
-        - CysmosDirectoryBot
-        - firmscouter-crawler
-        - Pandalytics
-    - Removed robot rules for the following:
-        - StractBot
-- Incompatible Changes
-    - The \`config\`\` attribute is renamed to \`\_config\`. The constructor still uses \`config\`.
+        - AgentReadinessScanner
+        - firmscouter-crawler (fixed typo in rule name)
+        - GoldorankBot
+        - KyprosaBot
+        - MapTheNetBot
+        - MonsidoUptime
+        - MyceliumBot
+        - SightSiteBot
+        - StackRadarBot
+        - StackStratumBot
+        - tphotobot
+        - WOXABot
+        - ZandKBot
+- Documentation
+    - Fixed typo in AI\_POLICY.md.
+    - Updated KNOWN ISSUES, and added a workaround for crawlers that connectfrom cloud services but use web-bot-auth.
 
 See the `Changes` file for more details.
 

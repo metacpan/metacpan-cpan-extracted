@@ -4,7 +4,7 @@
       "mp0liiu <mpoliiu@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.21",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -57,9 +57,15 @@
       }
    },
    "provides" : {
+      "Error::TypeTiny::Assertion::ReturnValue" : {
+         "file" : "lib/Error/TypeTiny/Assertion/ReturnValue.pm"
+      },
+      "Error::TypeTiny::WrongNumberOfParameters::ReturnValue" : {
+         "file" : "lib/Error/TypeTiny/WrongNumberOfParameters/ReturnValue.pm"
+      },
       "Sub::WrapInType" : {
          "file" : "lib/Sub/WrapInType.pm",
-         "version" : "0.08"
+         "version" : "0.09"
       }
    },
    "release_status" : "stable",
@@ -74,13 +80,13 @@
          "web" : "https://github.com/ybrliiu/p5-Sub-WrapInType"
       }
    },
-   "version" : "0.08",
+   "version" : "0.09",
    "x_authority" : "cpan:MPOLIIU",
    "x_contributors" : [
       "kfly8 <kfly@cpan.org>",
       "kusuda <kusuda@mfac.jp>",
       "ybrliiu <raian@reeshome.org>"
    ],
-   "x_serialization_backend" : "JSON::PP version 4.07",
+   "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

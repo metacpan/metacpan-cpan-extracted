@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101549;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -42,18 +42,24 @@ my $formatters = [
 
 my $validators = {
                 'fixed_line' => '
-          210[7-9]\\d{4}|
           2(?:
-            [024-7]\\d|
-            1[1-9]
-          )\\d{5}
+            010|
+            1(?:
+              0[7-9]|
+              [1-9]\\d
+            )|
+            [24-7]\\d\\d
+          )\\d{4}
         ',
                 'geographic' => '
-          210[7-9]\\d{4}|
           2(?:
-            [024-7]\\d|
-            1[1-9]
-          )\\d{5}
+            010|
+            1(?:
+              0[7-9]|
+              [1-9]\\d
+            )|
+            [24-7]\\d\\d
+          )\\d{4}
         ',
                 'mobile' => '
           (?:
@@ -73,7 +79,10 @@ my $validators = {
                 'toll_free' => '800\\d{7}',
                 'voip' => '
           (?:
-            210[0-6]|
+            2(?:
+              00[0-3]|
+              10[0-6]
+            )|
             4\\d{3}|
             5100
           )\\d{4}
@@ -91,7 +100,7 @@ my $timezones = {
       $number =~ s/(^\+506|\D)//g;
       my $self = bless({ country_code => '506', number => $number, formatters => $formatters, validators => $validators, timezones => $timezones, }, $class);
       return $self if ($self->is_valid());
-      $number =~ s/^(?:(19(?:0[0-2468]|1[09]|20|66|77|99)))//;
+      $number =~ s/^(?:(19(?:0[01589]|1[129]|20|5[45]|6[56]|75|88|99)))//;
       $self = bless({ country_code => '506', number => $number, formatters => $formatters, validators => $validators, }, $class);
       return $self->is_valid() ? $self : undef;
     }

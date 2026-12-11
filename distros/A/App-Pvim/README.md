@@ -14,13 +14,13 @@ no root, compiler, build step or CPAN module installation.
 
 The basics are already here: familiar motions and editing modes, search,
 substitution, undo/redo, shell filters, optional perltidy, and disk-backed large
-files. This is still an early release; visual selection, tabs, splits, dot-repeat,
+files. This is still an early release; visual selection, splits, dot-repeat,
 Vimscript and plugins aren't implemented. Text editing is byte oriented and
 there's no crash recovery yet. See [Vim differences](https://github.com/oodler577/pvim/wiki/Vim-Differences).
 
-Interactive testing covers Linux and macOS. Native Windows currently supports
-the editing engine and batch commands. You need a full Perl standard library,
-a POSIX terminal, writable temporary space and permission to run your own scripts.
+Native Windows interactive editing uses a VT-capable console and the
+Win32::API and Win32API::File libraries supplied by stock Strawberry Perl.
+You also need writable temporary space and permission to run scripts.
 An account limited to CGI execution without a shell won't provide the interactive
 terminal pvim needs. See [portability evidence](docs/PORTABILITY.md).
 
@@ -40,7 +40,7 @@ Copy `pvim` to a user-writable directory such as `~/.local/bin` and run
 `chmod +x ~/.local/bin/pvim`, or install the CPAN-format release tarball with `cpanm`.
 The standalone route needs no root, build step, compiler, or CPAN installation.
 The single file is already the standalone distribution: fat-packing adds nothing
-while its only required modules ship with full Perl 5.10+. Minimal distro Perl
+because the runtime is one maintained file. Minimal distro Perl
 packages may split core modules into separate OS packages; see portability notes.
 
 Download the standalone file, source archive and checksums from
@@ -48,13 +48,17 @@ Download the standalone file, source archive and checksums from
 `pvim-standalone.pl` asset is the same file. Save it as `pvim`, run
 `chmod +x pvim`, then `./pvim file.pl`, or place it on PATH and run `pvim file.pl`.
 
+On Windows, download `pvim.cmd`. Start `portableshell.bat` from a stock Strawberry
+Perl Portable folder or use a Command Prompt with Strawberry Perl on PATH. Run
+`pvim notes.txt` from the download folder or add that folder to PATH.
+
 [Wiki and quick start](https://github.com/oodler577/pvim/wiki) cover installation,
 controls, Perl features and troubleshooting. Wiki sources are maintained in
 `docs/wiki/` and synchronized from master by the development VM.
 
 Piped or redirected input without a filename opens an unnamed, unsaved buffer;
 `pvim -` explicitly imports stdin too. Save with `:w filename`. Keystrokes come
-from `/dev/tty`, and screen output must remain on a terminal. In `--batch` mode,
+from the attached terminal, and screen output must remain on a terminal. In `--batch` mode,
 stdin import requires explicit `-`. See `pvim --manual` for limits and examples.
 
 ## First steps
@@ -74,10 +78,8 @@ stdin import requires explicit `-`. See `pvim --manual` for limits and examples.
 - An unnamed startup shows centered splash text that recenters on terminal resize;
   it includes “Support Us at PerlCommunity.org”.
 
-The embedded POD is the complete command and CLI reference. No tabs, splits,
-visual selection, dot-repeat, full Vim compatibility, or native Windows UI yet.
-Interactive use requires a POSIX tty and ANSI/VT100 terminal. Windows batch mode
-and the editing engine are tested separately from interactive terminal support.
+The embedded POD is the complete command and CLI reference. No splits,
+visual selection, dot-repeat, or full Vim compatibility yet.
 
 ## Large files
 

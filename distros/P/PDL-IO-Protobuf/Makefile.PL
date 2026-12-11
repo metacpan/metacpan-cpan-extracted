@@ -17,7 +17,7 @@ WriteMakefile(
         'Test::More' => '0.88',
     },
     PREREQ_PM => {
-        'PDL'      => '2.080',
+        'PDL'      => '2.093',
         'Protobuf' => '0.14',
         'Carp'     => '0',
     },

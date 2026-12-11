@@ -10,7 +10,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.015';
+our $VERSION   = '0.016';
 our @EXPORT_OK = qw(rsafetensors wsafetensors safetensors_header);
 
 my %DTYPE_TO_PDL = (
@@ -268,7 +268,7 @@ Reads and returns only the decoded JSON header from C<$file>.
 =head1 TUTORIAL
 
 This tutorial translates the HuggingFace Safetensors save/load quickstart into
-idiomatic Perl and L<PDL>.
+Perl and L<PDL>.
 
 =head2 1. Save Named PDL Tensors to a Safetensors File
 

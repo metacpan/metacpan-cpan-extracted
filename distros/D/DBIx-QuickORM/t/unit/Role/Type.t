@@ -25,6 +25,15 @@ subtest deflate_in_queries => sub {
 };
 ok(!My::Type->can($_), "The role provides no '$_'") for qw/base_types matches/;
 
+subtest TO_JSON => sub {
+    my $raw = \"raw";
+    ref_is(My::Type->TO_JSON({}, undef, $raw), $raw, "TO_JSON() returns the raw value, its last argument, unchanged by default");
+    ref_is(My::Type->TO_JSON($raw),            $raw, "with only the raw value too");
+
+    my $obj = bless {}, 'My::Type';
+    ref_is($obj->TO_JSON, $obj, "and as TO_JSON() called on the object itself, with no arguments");
+};
+
 subtest cache_facts => sub {
     is(My::Type->inflated_is_immutable_for_cache, 0, "Inflated values are not immutable by default");
     is(My::Type->inflate_is_identity({}),         0, "and inflate is not taken to be the identity");

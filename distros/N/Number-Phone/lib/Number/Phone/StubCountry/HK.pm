@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -134,12 +134,16 @@ my $validators = {
                 78
               )[0-5]
             )|
-            70(?:
-              7[1-8]|
-              8[0-8]
+            7(?:
+              0(?:
+                7[1-8]|
+                8[0-8]
+              )|
+              10[1-4]
             )|
             84(?:
               4[0-2]|
+              5[01]|
               8[0-35-9]
             )|
             9(?:
@@ -179,7 +183,7 @@ my $validators = {
                 'pager' => '
           7(?:
             1(?:
-              0[0-48]|
+              0[08]|
               1[0-3679]|
               3[013]|
               69|

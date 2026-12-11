@@ -1,3 +1,12 @@
+0.000037  2026-12-10 19:24:23-08:00 America/Los_Angeles
+    - Rows have a load() method that fetches the missing default fields, or the fields listed, in one query. update() and cas_update() take a load option that calls it after the write.
+    - The new() documentation for DBIx::QuickORM and DBIx::QuickORM::Connection moves to a CONSTRUCTION section with a heading per option.
+
+0.000036  2026-12-10 10:40:41-08:00 America/Los_Angeles
+    - Rows have a TO_JSON() method that converts typed fields with the new TO_JSON() on their type, so DateTime values, lazy or not, become ISO 8601 text.
+    - Infinite DateTime values, parsed from PostgreSQL, DuckDB, or SQLite 'infinity' text, now stringify and encode to JSON as infinity or -infinity instead of garbled text.
+    - New table_options keyword and SchemaBuilder::Table method add per-dialect SQL after a table's CREATE TABLE, as in table_options any_mysql => 'ROW_FORMAT=COMPRESSED'.
+
 0.000035  2026-12-09 16:12:52-08:00 America/Los_Angeles
     - Tests pass under perl 5.45, which reports a call whose block spans lines at its first line (GH #32).
     - Tests pass on MariaDB before 10.10 when an insert crosses a second.

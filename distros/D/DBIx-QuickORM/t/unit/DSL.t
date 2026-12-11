@@ -340,7 +340,7 @@ subtest schema => sub {
     EOT
     no warnings 'once';
     is($DSLT::Schema::RAN, 0, "A schema block does not run when its class loads");
-    ok(!has_sub('DSLT::Schema', $_), "'$_' is removed once the block is stashed") for qw/schema schema_sql view_sql column db_type type not_null primary_key identity unique default check collate generated references indexed enum foreign_key add_index/;
+    ok(!has_sub('DSLT::Schema', $_), "'$_' is removed once the block is stashed") for qw/schema schema_sql view_sql column db_type type not_null primary_key identity unique default check collate generated references indexed enum foreign_key add_index table_options/;
 
     my $got = $DSL->table_schema('DSLT::Schema');
     is($got->{name},                                    'things',             "table_schema() names the table from the table block");
@@ -648,6 +648,25 @@ subtest table_constraints => sub {
     like(dies { schema_spec(q{column 'a' => {db_type => 'int'}; add_index 'zz'}) },               qr/^The table names the column 'zz', which was not added/,         "A constraint on a missing column croaks");
 };
 
+subtest table_options => sub {
+    my $spec = schema_spec(<<'    EOT');
+        column 'a' => {db_type => 'integer'};
+        table_options any_mysql => 'ROW_FORMAT=COMPRESSED', postgresql => undef;
+        table_options mysql => \'ENGINE=InnoDB';
+    EOT
+    is($spec->{table_options}, [{any_mysql => 'ROW_FORMAT=COMPRESSED', postgresql => undef}, {mysql => \'ENGINE=InnoDB'}], "table_options adds an entry per call");
+
+    like(dies { schema_spec(q{column 'a' => sub { db_type 'int'; table_options any => 'x' }}) }, qr/^'table_options' is for the table\. Call it outside the column/, "table_options croaks inside a column");
+    like(dies { schema_spec(q{column 'a' => {db_type => 'int'}; table_options oracle => 'x'}) }, qr/^table_options\(\) got 'oracle', which is not a dialect/,        "table_options croaks on a key that is not a dialect");
+    like(
+        dies { load(q{package DSLT::OptsRaw; use DBIx::QuickORM::DSL qw/:table/; table opts_raw => sub { schema_sql any => 'CREATE TABLE opts_raw (a int)'; table_options any_mysql => 'ROW_FORMAT=COMPRESSED' };}) },
+        qr/^Call 'table_options' in the table's 'schema' block\. For a table given by 'schema_sql', put the options in that SQL/,
+        "table_options croaks in a table given by schema_sql",
+    );
+    load(q{package DSLT::OptsView; use DBIx::QuickORM::DSL qw/:view/; view opts_view => schema { view_sql any => 'SELECT 1 AS a'; table_options any => 'x' };});
+    like(dies { $DSL->table_schema('DSLT::OptsView') }, qr/gives 'view_sql' and also describes a table/, "nor does a view");
+};
+
 subtest type => sub {
     load('package DSLT::TypeTable; use DBIx::QuickORM::DSL qw/:table/; table typed => sub { type tok => "UUID"; schema { column "tok" => sub { type "UUID"; db_type "text" } } };');
     is($DSL->table_spec('DSLT::TypeTable')->{types},             {tok => 'UUID'},                                      "'type' in a table sub is the field-type override");
@@ -669,7 +688,7 @@ subtest temp => sub {
         BEGIN { main::ok(main::has_sub('DSLT::Temp', $_), "'$_' is imported before :temp") for qw/table omit schema enum/ }
         use DBIx::QuickORM::DSL ':temp';
         BEGIN { main::ok(!main::has_sub('DSLT::Temp', $_), ":temp removes '$_'") for qw/table omit schema schema_sql view_sql/ }
-        BEGIN { main::ok(main::has_sub('DSLT::Temp', $_), ":temp imports '$_'") for qw/column db_type type not_null primary_key identity unique default check collate generated references indexed enum foreign_key add_index fill row_class/ }
+        BEGIN { main::ok(main::has_sub('DSLT::Temp', $_), ":temp imports '$_'") for qw/column db_type type not_null primary_key identity unique default check collate generated references indexed enum foreign_key add_index table_options fill row_class/ }
         our $CB = sub {
             column 'score' => sub { db_type 'integer'; not_null };
             column 'rank'  => {db_type => 'integer'};

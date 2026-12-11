@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use XSLoader;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 XSLoader::load('PDL::ML::Engine::TensorRT', $VERSION);
 
 sub engine_name       { return 'tensorrt'; }
@@ -16,14 +16,19 @@ sub backend_version   { return $VERSION; }
 sub available_devices { return ('cuda'); }
 sub integer_type      { return PDL::long(); }
 
+my %CODE_TO_PDL_TYPE = (
+  1 => \&PDL::float,
+  2 => \&PDL::long,
+  3 => \&PDL::longlong,
+  4 => \&PDL::sbyte,
+  5 => \&PDL::byte,
+  6 => \&PDL::byte,
+);
+
 sub _code_to_pdl_type {
   my ($code) = @_;
-  return PDL::float()    if $code == 1;
-  return PDL::long()     if $code == 2;
-  return PDL::longlong() if $code == 3;
-  return PDL::sbyte()    if $code == 4;
-  return PDL::byte()     if $code == 5 || $code == 6;
-  return PDL::float();
+  my $ctor = $CODE_TO_PDL_TYPE{$code} || \&PDL::float;
+  return $ctor->();
 }
 
 sub _convert_to_type {

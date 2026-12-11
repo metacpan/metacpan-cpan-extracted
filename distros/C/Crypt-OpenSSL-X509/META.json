@@ -38,6 +38,7 @@
       },
       "test" : {
          "requires" : {
+            "Test::More" : "0.88",
             "Test::Pod" : "1.00"
          }
       }
@@ -54,7 +55,7 @@
          "web" : "https://github.com/dsully/perl-crypt-openssl-x509"
       }
    },
-   "version" : "2.1.5",
+   "version" : "2.1.6",
    "x_contributors" : [
       "TIMLEGGE <timlegge@cpan.org>",
       "SKAJI <skaji@cpan.org>"

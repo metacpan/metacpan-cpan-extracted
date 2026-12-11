@@ -1,0 +1,5 @@
+# value: [ "abc", Steriol::Bytes->new("\x00\xff") ]
+# options: plugin => rud1
+# show: [U"abc", Bytes(B"\x{0}\x{ff}")]
+3df3746c 010400
+42 27 03 61 62 63 62 00 ff

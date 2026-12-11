@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3::HPKE;
-$Crypt::OpenSSL3::HPKE::VERSION = '0.013';
+$Crypt::OpenSSL3::HPKE::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -21,7 +21,7 @@ Crypt::OpenSSL3::HPKE - Hybrid Public Key Encryption (RFC 9180) suite
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 DESCRIPTION
 
@@ -31,27 +31,27 @@ version 0.013
 
 =head2 from_string
 
-=head2 aead_id
-
 =head2 check
 
 =head2 default
+
+=head2 get_aead_id
 
 =head2 get_ciphertext_size
 
 =head2 get_grease_value
 
+=head2 get_kdf_id
+
+=head2 get_kem_id
+
 =head2 get_public_encap_size
 
 =head2 get_recommended_ikmelen
 
-=head2 kdf_id
-
-=head2 kem_id
+=head2 get_suite
 
 =head2 keygen
-
-=head2 suite
 
 =head1 CONSTANTS
 

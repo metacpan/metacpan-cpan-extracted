@@ -138,6 +138,13 @@ sub find_oauth {
    undef
 }
 
+sub display_text {
+   my ($text) = @_;
+
+   $text =~ s/([\x00-\x1f\x7f-\x9f])/sprintf "\\x%02x", ord $1/ge;
+   $text
+}
+
 sub quote {
    my ($s) = @_;
    return $s if $s =~ /\A[-A-Za-z0-9_@%+=:,\.\/]+\z/;
@@ -194,7 +201,8 @@ sub run {
    if (!defined $search || @domains > 1 || !@domains && !valid_domain ($search)) {
       @domains or die "No matching providers\n";
       print "Thunderbird mail providers (", scalar @domains, " matches):\n";
-      printf "  %-32s %s\n", $_, $oauth->{$_} ? "OAuth: $oauth->{$_}{issuer}" : "ISPDB"
+      printf "  %-32s %s\n", (display_text $_),
+         $oauth->{$_} ? "OAuth: " . (display_text $oauth->{$_}{issuer}) : "ISPDB"
          for @domains;
       print "\nSpecify a domain or email address to generate login commands.\n";
       return;
@@ -222,14 +230,14 @@ sub run {
 
    my $config = defined $xml ? parse_ispdb ($xml, $email) :
       { name => "", servers => [], notes => [], links => [] };
-   print "Provider: $domain", $config->{name} ? " ($config->{name})" : "", "\n";
+   print "Provider: $domain", $config->{name} ? " (" . (display_text $config->{name}) . ")" : "", "\n";
    print "IMAP configuration: ", $origin || "not found", "\n";
    print "OAuth reference: $oauth_source\n"
       if find_oauth ($oauth, $domain, map $_->{server}, @{$config->{servers}});
    print "No IMAP autoconfiguration found; server, TLS and port require manual setup.\n"
       unless @{$config->{servers}};
-   print "Setup: $_\n" for grep length, @{$config->{notes}};
-   print "Setup URL: $_\n" for grep length, @{$config->{links}};
+   print "Setup: ", (display_text $_), "\n" for grep length, @{$config->{notes}};
+   print "Setup URL: ", (display_text $_), "\n" for grep length, @{$config->{links}};
 
    my @servers = @{$config->{servers}};
    push @servers, { server => $domain =~ /^imap\./ ? $domain : undef,

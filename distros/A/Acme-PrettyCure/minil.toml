@@ -12,6 +12,6 @@ manage_changes = false
 # scripts/check-perl-version.pl), the development container, and the files for the development of this
 # repository (AGENTS.md, RELEASE.md, .github/), as the other modules of the author do (#21).
 exclude_match = [
-    "^scripts/", "^Dockerfile$", "^docker-compose\\.yml$",
+    "^scripts/", "^Dockerfile$", "^docker-compose\\.yml$", "^docker/",
     "^AGENTS\\.md$", "^RELEASE\\.md$", "^\\.github/", "\\.pause$",
 ]

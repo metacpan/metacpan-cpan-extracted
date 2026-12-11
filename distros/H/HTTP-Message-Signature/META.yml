@@ -37,7 +37,7 @@ name: HTTP-Message-Signature
 provides:
   HTTP::Message::Signature:
     file: lib/HTTP/Message/Signature.pm
-    version: v0.2.1
+    version: v0.2.2
 recommends:
   Digest::SHA: '5.96'
   JSON::XS: '4.06'
@@ -73,7 +73,7 @@ requires:
 resources:
   bugtracker: https://github.com/robrwo/perl-HTTP-Message-Signature/issues
   repository: git://github.com/robrwo/perl-HTTP-Message-Signature.git
-version: v0.2.1
+version: v0.2.2
 x_authority: cpan:RRWO
 x_generated_by_perl: v5.42.1
 x_serialization_backend: 'YAML::Tiny version 1.77'

@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -88,28 +88,28 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"96321", "Aleppo",
-"96333", "Hamah",
-"96318", "Tartus",
-"96334", "Palmyra",
-"96315", "Dara",
-"96331", "Homs",
-"96322", "Al\-Rakkah",
+$areanames{en} = {"96315", "Dara",
 "96323", "Edleb",
+"96334", "Palmyra",
+"96341", "Lattakia",
+"96317", "Latakia",
+"96322", "Al\-Rakkah",
 "96316", "Al\-Swedaa",
-"96324", "Deir\ ezZor",
-"96325", "Menbej",
-"96312", "Al\-Nebek",
-"96313", "Al\-Zabadani",
-"96351", "Deir\ Ezzour",
-"96344", "Hamah",
 "96343", "Tartous",
 "96314", "Al\-Quneitra",
+"96321", "Aleppo",
+"96312", "Al\-Nebek",
 "96311", "Damascus\ and\ rural\ areas",
+"96318", "Tartus",
+"96324", "Deir\ ezZor",
+"96333", "Hamah",
 "96353", "Al\-Kameshli",
-"96352", "Alhasakah",
-"96341", "Lattakia",
-"96317", "Latakia",};
+"96313", "Al\-Zabadani",
+"96325", "Menbej",
+"96351", "Deir\ Ezzour",
+"96331", "Homs",
+"96344", "Hamah",
+"96352", "Alhasakah",};
 my $timezones = {
                '' => [
                        'Asia/Damascus'

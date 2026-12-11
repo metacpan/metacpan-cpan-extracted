@@ -13,6 +13,7 @@ my $mm = MM->new({
     VERSION_FROM => "lib/AnyEvent/MCP.pm",
     EXE_FILES    => [
        "bin/anyevent-mcp",
+       "bin/mcp-client",
        "bin/anyevent-mcp-askpermission",
        "bin/anyevent-mcp-form-elicitation",
        "bin/mcp-multibroker",

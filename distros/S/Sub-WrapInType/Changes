@@ -1,5 +1,8 @@
 Revision history for Perl extension Sub-WrapInType
 
+0.09 2026-12-11T02:32:37Z
+    - Improved error messages
+
 0.08 2023-04-09T00:25:58Z
     - Update Type::Tiny version
 

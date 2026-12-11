@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -20,6 +20,7 @@ use Object::HashBase qw{
     +checks
     +uniques
     +foreign_keys
+    +table_options
 };
 
 =pod
@@ -516,6 +517,63 @@ sub add_foreign_key {
 
 =over 4
 
+=item $t->table_options(dialect => $sql, ...)
+
+Adds SQL to put after the closing parenthesis of the table's C<CREATE TABLE>,
+per dialect.
+
+B<Arguments:>
+
+=over 4
+
+=item * dialect => $sql - Required: The SQL for a dialect, keyed C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, C<any_mysql> (MySQL and MariaDB), or C<any>.
+
+=back
+
+    $t->table_options(
+        any_mysql  => 'ROW_FORMAT=COMPRESSED',
+        postgresql => 'WITH (fillfactor = 70)',
+    );    # nothing on SQLite and DuckDB
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
+
+=item 2.
+
+If a dialect has no entry, or an undef one, nothing is added for it.
+
+=item 3.
+
+Several calls add up, in the order given. The entry for each dialect is chosen separately from each call's arguments.
+
+=item 4.
+
+The SQL is not checked. The database reports any mistake in it.
+
+=back
+
+=back
+
+=cut
+
+sub table_options {
+    my $self = shift;
+    $self->_check_open('table_options');
+    require DBIx::QuickORM::Dialect;
+    my ($sql) = DBIx::QuickORM::Dialect->dialect_pairs('table_options()', [@_]);
+    push @{$self->{+TABLE_OPTIONS} //= []} => $sql;
+    return $self;
+}
+
+=pod
+
+=over 4
+
 =item $t->fill($handle)
 
 =item $t->fill(\[$select_sql, @binds])
@@ -589,7 +647,7 @@ B<NOTES:>
 
 =item 1.
 
-The spec holds C<columns>, C<indexes>, C<pk>, C<checks>, C<uniques>, and C<foreign_keys>, plus C<row_class> once it is set.
+The spec holds C<columns>, C<indexes>, C<pk>, C<checks>, C<uniques>, and C<foreign_keys>. It holds C<row_class> once it is set, and C<table_options> once C<table_options()> is called.
 
 =item 2.
 
@@ -618,7 +676,8 @@ sub spec {
         checks       => [map { +{%$_} } @{$self->{+CHECKS}}],
         uniques      => [map { +{%$_, columns => [@{$_->{columns}}]} } @{$self->{+UNIQUES}}],
         foreign_keys => [map { +{%$_, columns => [@{$_->{columns}}], their_columns => [@{$_->{their_columns}}]} } @{$self->{+FOREIGN_KEYS}}],
-        (exists($self->{+ROW_CLASS}) ? (row_class => $self->{+ROW_CLASS}) : ()),
+        (exists($self->{+ROW_CLASS}) ? (row_class     => $self->{+ROW_CLASS})                         : ()),
+        ($self->{+TABLE_OPTIONS}     ? (table_options => [map { +{%$_} } @{$self->{+TABLE_OPTIONS}}]) : ()),
     };
 }
 

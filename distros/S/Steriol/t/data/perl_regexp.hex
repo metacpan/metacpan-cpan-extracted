@@ -1,0 +1,4 @@
+# value: qr/a+b/i
+# show: Regexp:qr((?^ui:a+b))
+3df3746c 010000
+31 63 61 2b 62 62 75 69

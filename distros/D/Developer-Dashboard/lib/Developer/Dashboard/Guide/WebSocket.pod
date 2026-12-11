@@ -21,7 +21,9 @@ server's pages, built into the product: core sockets for
 transport, the RFC 6455 handshake and framing in
 L<Developer::Dashboard::WebSocket>, and the GoRoutine family for
 all concurrency. There is nothing extra to install and no
-separate service to run.
+separate service to run. A connection that has not completed
+its handshake within 30 seconds of being accepted is dropped,
+so a stuck client cannot hold the listener open.
 
 =head1 Configuring It
 
@@ -34,18 +36,20 @@ Unset, it defaults to 7531. The server binds the web's host
 setting: 127.0.0.1 by default, so the streams are reachable only
 from the same machine. The web's helper login - the browser
 presenting the web's own session, the C<dashboard_session>
-cookie, exactly as for the web's pages - gates the two
-subscription kinds differently: a command subscription requires
-it on every bind, because a command subscription runs a real
-command, with one exception: a connection whose peer is
-loopback (127.0.0.1) needs no session for a command
-subscription, on either bind and on both ports the streams are
-served on, 7890 and 7531 - the exemption follows the peer, not
-the bind. A connection from anywhere else keeps the session
-requirement unchanged. A collector subscription, and the
-all-collectors status subscription below, require it under a
-0.0.0.0 bind, unchanged. The security shape is the web's shape,
-not a new one.
+cookie, exactly as for the web's pages - gates a command
+subscription on every bind, because a command subscription
+runs a real command, and every subscription under a 0.0.0.0
+bind. Inside that gate, a connection whose peer is loopback
+(127.0.0.1) needs no session for a subscription of any kind -
+command, collector or the all-collectors status subscription
+below - on either bind and on both ports the streams are
+served on, 7890 and 7531: the exemption follows the peer, not
+the bind and not the kind, decided once when the connection
+is accepted. A connection from anywhere else must present
+the session wherever the gate applies, and a collector or
+status subscription on a loopback bind never reaches the
+gate at all. The security shape is the web's shape, not a
+new one.
 
 =head1 Lifecycle
 
@@ -54,6 +58,15 @@ service starts the stream server on its port; stopping the web
 releases the listener; a restart is a stop and a start, so the
 listener is released and rebound with the web's. There is no
 separate start or stop for it.
+
+Inside that lifecycle, serving looks after itself. An error
+thrown while the server is accepting, reading, writing or
+ticking a producer is logged with the step that failed, and
+serving carries on with the next step, so ordinary client
+activity cannot end serving. If the serving routine ever exits
+for any reason other than the web stopping, it is started
+again after a short pause: serving resumes on its own, without
+a web service restart.
 
 =head1 Subscribing
 
@@ -94,7 +107,10 @@ The short form puts the command in the name's place:
 
 The short form with a given command and arguments is the same
 identity and the same stream as the full form with the name
-equal to the command.
+equal to the command. The page bridge delivers by that
+identity: a page that subscribes under either spelling of the
+same stream receives the stream on the handler it registered,
+with nothing held back for the spelling it chose.
 
 =head2 Sending input to a command
 
@@ -254,9 +270,9 @@ It defines one global, C<D2WS>, and offers a page this:
 
 =item * C<D2WS.resubscribe(identity)> - subscribes again on the live connection, re-priming the stream as described above.
 
-=item * C<D2WS.send(identity, text)> - sends input to a command subscription the page holds, in the send frame described under Sending Input to a Command; a refusal arrives as a frame at connection level.
+=item * C<D2WS.send(identity, text)> - sends input to a command subscription the page holds, in the send frame described under Sending Input to a Command; a refusal arrives as a frame at connection level. The call reports its outcome in its return value: true when the frame went on the wire, false when the socket was not open and nothing was sent. A failed send is never queued and never dropped silently; the caller decides what to do with the false.
 
-=item * C<D2WS.onstate(callback)> - registers a state hook. The hooks fire as the connection's state changes, across a drop and a reconnect.
+=item * C<D2WS.onstate(callback)> - registers a state hook. The hooks fire as the connection's state changes, across a drop and a reconnect. A hook registered after the connection already has a state is told the current state immediately, so a consumer initialised late is never left waiting for a transition that already happened; a hook registered before the first state hears the states as they come. A user close clears the remembered state, so a hook registered after a close hears nothing until the next state fires.
 
 =item * Automatic reconnect - when the socket drops, the bridge reconnects on its own and resumes every live subscription; the page does nothing.
 
@@ -321,15 +337,13 @@ asking for it is refused.
 The bridge tracks when the connection last carried a frame
 and reports the connection stale through the state hooks
 after 45 seconds of silence, three missed beats; a frame
-arriving after the stale mark clears it. The dashboard page
-shows the state in its indicators area, in an element of its
-own, so a connected page with nothing to report no longer
-looks the same as a connection that has stopped working. The
-stale mark is the page's own view: it means this page has
-seen nothing for 45 seconds, and under heavy congestion a
-live connection can read stale while the server counts it
-healthy; the three-beat threshold is what absorbs ordinary
-bursts.
+arriving after the stale mark clears it. The state is the
+page's to use through those hooks: the shared header does
+not display it. The stale mark is the page's own view: it
+means this page has seen nothing for 45 seconds, and under
+heavy congestion a live connection can read stale while the
+server counts it healthy; the three-beat threshold is what
+absorbs ordinary bursts.
 
 =head1 Sharing: One Producer Per Identity
 
@@ -350,7 +364,7 @@ identity is freed. What termination means depends on the kind:
 
 =item * For a collector stream, the tail stops. The collector itself is never touched and keeps running on its own schedule.
 
-=item * For a command stream, the command is stopped, and its whole process family goes with it: children the command started are terminated too, so nothing the command spawned is left running.
+=item * For a command stream, the command is stopped, and its whole process family goes with it: children the command started are terminated too, so nothing the command spawned is left running. The stop completes within a bounded interval - the idle window, a short kill grace and the reap cadence - and the producer's records are cleared with it, so the identity is free at once.
 
 =item * For the all-collectors status stream, the producer is simply freed; there is nothing running to stop.
 
@@ -358,6 +372,19 @@ identity is freed. What termination means depends on the kind:
 
 A page that subscribes again afterwards starts a fresh producer
 for the identity.
+
+One case stands outside that shape: a command that moves its
+real work outside the producer's supervision, so the work
+outlives the process the server recorded. Output still
+arriving after that process has exited is the sign. While it
+continues, the stream is not presented as finished: no end
+frame is sent, the surviving output keeps streaming while a
+listener remains, and the status stream keeps the producer in
+a non-completed state. A warning naming the producer and the
+shutdown failure is written to the server log when the escape
+is first detected. The producer's record is freed as completed
+only once the recorded process has exited and the output has
+been quiet for the idle window.
 
 =head1 SEE ALSO
 

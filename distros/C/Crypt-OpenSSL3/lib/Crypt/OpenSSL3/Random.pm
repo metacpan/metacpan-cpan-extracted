@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3::Random;
-$Crypt::OpenSSL3::Random::VERSION = '0.013';
+$Crypt::OpenSSL3::Random::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -21,7 +21,7 @@ Crypt::OpenSSL3::Random - A kind of a random number generator
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 SYNOPSIS
 

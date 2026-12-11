@@ -4,8 +4,6 @@ use File::Spec;
 my @inc_dirs = (
   '/usr/include',
   '/usr/local/include',
-  '/usr/include/onnxruntime',
-  '/usr/local/include/onnxruntime',
 );
 my @lib_dirs = (
   '/usr/lib',
@@ -18,7 +16,7 @@ if ($^O eq 'darwin') {
   my $brew = `brew --prefix 2>/dev/null`;
   chomp $brew if defined $brew;
   if ($brew && -d $brew) {
-    unshift @inc_dirs, "$brew/include", "$brew/include/onnxruntime";
+    unshift @inc_dirs, "$brew/include";
     unshift @lib_dirs, "$brew/lib";
   }
 } elsif ($^O eq 'MSWin32') {
@@ -38,8 +36,14 @@ if ($^O eq 'darwin') {
 
 
 probe sub {
+  my ($has_mlpack, $has_ensmallen) = (0, 0);
   for my $d (@inc_dirs) {
-    return 'system' if -f File::Spec->catfile($d, 'mlpack.hpp');
+    $has_mlpack    = 1 if -f File::Spec->catfile($d, 'mlpack.hpp') || -f File::Spec->catfile($d, 'mlpack', 'core.hpp');
+    $has_ensmallen = 1 if -f File::Spec->catfile($d, 'ensmallen.hpp');
+  }
+  return 'system' if $has_mlpack && $has_ensmallen;
+  if ($has_mlpack && !$has_ensmallen) {
+    warn "Alien::MLPack: mlpack headers found, but ensmallen.hpp is missing (install libensmallen-dev); falling back to share\n";
   }
   return 'share';
 };

@@ -1,0 +1,133 @@
+=head1 NAME
+
+PETSGI::Manual::Cookbook - recipes for PETSGI CGI programs
+
+=head1 SERVE AN EXECUTABLE HELLO WORLD
+
+Save this as an executable CGI using your host's Perl shebang. Configure
+Perl's library path as described in L<PETSGI::Manual::Deployment>.
+
+  #!/usr/bin/perl
+  use strict;
+  use warnings;
+  use PETSGI;
+  use PETSGI::Page qw(page text);
+
+  PETSGI->run_x16_pages(
+      hello => sub { page { text 'HELLO WORLD'; } },
+  );
+
+Open the CGI's HTTP URL in C<PETSGI-X16.PRG>. The CGI sends tokenized
+X16 BASIC. The loader fetches the bytes and runs the greeting.
+The longer C<cgi-bin/x16/serialcard/hello-world.cgi> example adds
+a clock and attributed readings from I<Rerum Novarum> and
+I<Magnifica Humanitas>.
+
+=head1 ADD A MENU AND A SECOND PAGE
+
+In this example a menu-capable loader opens the menu on the first
+request. Choosing CLOCK makes a new request with C<?page=clock> on the
+same CGI. B or cursor-left returns to the menu.
+
+  #!/usr/bin/perl
+  use strict;
+  use warnings;
+  use PETSGI;
+  use PETSGI::Page qw(page text item cursor_menu go back);
+  use POSIX qw(strftime);
+
+  PETSGI->run_x16_pages(
+      hello => sub { page { text 'HELLO WORLD'; } },
+      menu => sub {
+          page {
+              text 'PETSGI DEMO';
+              cursor_menu({},
+                  item(label => 'CLOCK', to => go(page => 'clock')),
+                  item(label => 'QUIT', key => 'Q'),
+              );
+          };
+      },
+      clock => sub {
+          page {
+              text strftime('UTC: %Y-%m-%d %H:%M:%S', gmtime);
+              cursor_menu({},
+                  item(label => 'BACK', to => back(page => 'menu')),
+              );
+          };
+      },
+  );
+
+=head1 READ TEXT FROM A FILE OR TEMPLATE
+
+Start with an inline line and add the file's lines to the same page.
+
+  use PETSGI::Page qw(page text text_file);
+
+  my $screen = page {
+      text 'SERVER NOTES';
+      text_file('/home/example/petsgi/note.txt', author => 'BRETT');
+  };
+
+Put C<Written by {{author}}> in F<note.txt>. To use Template Toolkit,
+import C<text_template>, install C<Template>, and call the keyword
+with a template file containing C<Written by [% author %]>.
+
+  text_template('/home/example/petsgi/note.tt', author => 'BRETT');
+
+The Readings and X16 Files CGIs contain examples of these two sources.
+
+=head1 COMPOSE A PAGINATED READER
+
+Build a document out of sections. Pass prose as strings and use
+C<preformatted> for code. The route callback turns a view into a
+query token. The CGI resolver decodes the token back into the same
+view. C<hello> and C<menu> both offer a choice to open the first section.
+
+  #!/usr/bin/perl
+  use strict;
+  use warnings;
+  use PETSGI;
+  use PETSGI::Page qw(page text menu go);
+  use PETSGI::Reader qw(reader section preformatted reader_screen);
+
+  my $doc = reader('MY MANUAL',
+      section('INTRODUCTION', 'Welcome to PETSGI.'),
+      section('EXAMPLE', preformatted("  PRINT 42\n  END")),
+  );
+
+  my $route = sub {
+      my ($view) = @_;
+      my $mode = ($view->{mode} // '') eq 'contents' ? 'c' : 'r';
+      return join '-', 'read', $view->{s}, $view->{p}, $mode;
+  };
+  my $home = sub {
+      page {
+          text 'MY MANUAL';
+          menu('1' => ['READ', go(page => 'read-0-0-r')],
+               'Q' => ['QUIT']);
+      };
+  };
+
+  PETSGI->run_x16_pages(
+      hello => $home,
+      menu => $home,
+      resolve => sub {
+          my ($token) = @_;
+          my ($section, $page, $mode) = $token =~ /\Aread-(\d+)-(\d+)-([rc])\z/;
+          return unless defined $mode;
+          my $view = { s => $section, p => $page,
+                       mode => $mode eq 'c' ? 'contents' : 'read' };
+          return reader_screen($doc, $view, $route, 'menu');
+      },
+  );
+
+In the reading view, C opens the contents and B or Left goes back.
+The protocol 4 reader uses the X16's 80 by 60 text screen.
+F<readings.cgi> uses a similar route to distinguish the two
+works. F<pod.cgi> shows how to build a document from installed POD.
+
+=head1 SEE ALSO
+
+L<PETSGI>, L<PETSGI::Manual::Keywords>, L<PETSGI::Manual::Deployment>
+
+=cut

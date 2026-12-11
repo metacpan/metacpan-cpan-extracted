@@ -9,6 +9,7 @@ META.json
 META.yml
 Makefile.PL
 README
+SECURITY.md
 cpanfile
 cpanfile.snapshot
 dist.ini

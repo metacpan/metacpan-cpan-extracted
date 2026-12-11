@@ -18,12 +18,25 @@
 #include <mlpack/core.hpp>
 #include <mlpack/methods/linear_regression/linear_regression.hpp>
 #include <mlpack/methods/kmeans/kmeans.hpp>
+#if defined(MLPACK_VERSION_MAJOR) && (MLPACK_VERSION_MAJOR >= 4)
 #include <cereal/archives/binary.hpp>
+#endif
 
 #include <cstring>
 #include <exception>
 #include <fstream>
 #include <string>
+
+#if !defined(MLPACK_VERSION_MAJOR) || (MLPACK_VERSION_MAJOR < 4)
+using PdlLinearRegression = mlpack::regression::LinearRegression;
+using PdlKMeans           = mlpack::kmeans::KMeans<>;
+#elif (MLPACK_VERSION_MAJOR == 4 && MLPACK_VERSION_MINOR < 5)
+using PdlLinearRegression = mlpack::LinearRegression;
+using PdlKMeans           = mlpack::KMeans<>;
+#else
+using PdlLinearRegression = mlpack::LinearRegression<>;
+using PdlKMeans           = mlpack::KMeans<>;
+#endif
 
 static thread_local std::string g_last_error;
 static std::string g_version_str;
@@ -52,7 +65,7 @@ extern "C" int pdl_mlpack_linear_regression(
         arma::mat X(const_cast<double*>(x_data), n_features, n_samples, false, true);
         arma::rowvec y(const_cast<double*>(y_data), n_samples, false, true);
 
-        mlpack::LinearRegression lr(X, y, lambda);
+        PdlLinearRegression lr(X, y, lambda);
         const arma::vec& params = lr.Parameters();
         std::memcpy(out_params, params.memptr(), static_cast<size_t>(params.n_elem) * sizeof(double));
 
@@ -79,7 +92,7 @@ extern "C" int pdl_mlpack_kmeans(
         arma::Row<size_t> assignments;
         arma::mat centroids;
 
-        mlpack::KMeans<> km;
+        PdlKMeans km;
         km.Cluster(X, static_cast<size_t>(k), assignments, centroids);
 
         for (int64_t i = 0; i < n_samples; ++i) {
@@ -94,7 +107,7 @@ extern "C" int pdl_mlpack_kmeans(
 }
 
 struct pdl_mlpack_lr {
-    mlpack::LinearRegression<> model;
+    PdlLinearRegression model;
     double lambda;
     bool   fitted;
     explicit pdl_mlpack_lr(double l) : lambda(l), fitted(false) {}
@@ -127,7 +140,7 @@ extern "C" int pdl_mlpack_lr_fit(
     try {
         arma::mat X(const_cast<double*>(x_data), n_features, n_samples, false, true);
         arma::rowvec y(const_cast<double*>(y_data), n_samples, false, true);
-        h->model = mlpack::LinearRegression(X, y, h->lambda);
+        h->model = PdlLinearRegression(X, y, h->lambda);
         h->fitted = true;
         return 1;
     } catch (const std::exception& e) {
@@ -183,8 +196,19 @@ extern "C" int pdl_mlpack_lr_save(pdl_mlpack_lr* h, const char* path) {
             g_last_error = std::string("Cannot open file for writing: ") + path;
             return 0;
         }
+#if defined(MLPACK_VERSION_MAJOR) && (MLPACK_VERSION_MAJOR >= 4)
         cereal::BinaryOutputArchive ar(ofs);
         ar(cereal::make_nvp("linear_regression", h->model));
+#else
+        double lam = h->model.Lambda();
+        unsigned char icpt = h->model.Intercept() ? 1 : 0;
+        ofs.write(reinterpret_cast<const char*>(&lam), sizeof(lam));
+        ofs.write(reinterpret_cast<const char*>(&icpt), sizeof(icpt));
+        if (!h->model.Parameters().save(ofs, arma::arma_binary)) {
+            g_last_error = std::string("Failed writing parameters to: ") + path;
+            return 0;
+        }
+#endif
         return 1;
     } catch (const std::exception& e) {
         g_last_error = e.what();
@@ -205,8 +229,21 @@ extern "C" pdl_mlpack_lr* pdl_mlpack_lr_load(const char* path) {
         }
         auto* h = new pdl_mlpack_lr(0.0);
         try {
+#if defined(MLPACK_VERSION_MAJOR) && (MLPACK_VERSION_MAJOR >= 4)
             cereal::BinaryInputArchive ar(ifs);
             ar(cereal::make_nvp("linear_regression", h->model));
+#else
+            double lam = 0.0;
+            unsigned char icpt = 1;
+            ifs.read(reinterpret_cast<char*>(&lam), sizeof(lam));
+            ifs.read(reinterpret_cast<char*>(&icpt), sizeof(icpt));
+            arma::vec params;
+            if (!ifs || !params.load(ifs, arma::arma_binary)) {
+                throw std::runtime_error(std::string("Failed reading parameters from: ") + path);
+            }
+            h->model.Lambda() = lam;
+            h->model.Parameters() = std::move(params);
+#endif
             h->lambda = h->model.Lambda();
             h->fitted = true;
             return h;

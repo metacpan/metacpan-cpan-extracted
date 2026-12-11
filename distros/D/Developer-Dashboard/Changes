@@ -1,3 +1,80 @@
+6.55  2026-12-11
+
+  - A disabled collector no longer joins the macOS
+    menu.
+  - The loopback exemption covers every subscription
+    kind: a command subscription from a loopback
+    connection streams with no helper login.
+  - A child skill's collectors join the fleet.
+  - A paused collector carries the pause mark, not
+    the error alarm.
+  - The WebSocket connection label is removed from
+    the shared header.
+  - A long-form command subscription receives its
+    stream, under either spelling of the command.
+  - Producer termination completes on an
+    already-reaped pid, and escaped work is not
+    presented as finished.
+
+6.54  2026-12-10
+
+  - The WebSocket background startup is guarded: a
+    failure while the background serving loop starts
+    is contained and reported instead of leaving a
+    half-started server, and a restart reuses the
+    serving object safely.
+  - The core unit tests were re-pinned against the
+    current menu and prompt behaviour, so the suite
+    asserts the shapes the product now renders.
+
+6.53  2026-12-10
+
+  - macOS system menu entries no longer display the
+    collector name: an entry shows its status mark and
+    its rendered value only.
+  - WebSocket serving is contained: a failure inside
+    the serving loop surfaces as a warning naming the
+    error instead of ending the loop. Command sessions
+    from outside loopback still require the helper
+    login; loopback connections are accepted without
+    one.
+  - The distribution now builds and links on Windows:
+    the ps1 engine's platform-specific code is guarded
+    so the same source compiles on Linux, macOS and
+    Windows, and the version number is held in one
+    module the rest of the distribution reads.
+  - A collector shipped by an installed skill now
+    reaches the macOS system menu alongside the
+    file-layer collectors, with its status mark and
+    label, when its indicator opts in.
+  - The macOS menu foreground now polls the same
+    source the menu projection uses, so an entry's
+    status mark and the title counts reflect the
+    collector's true state.
+
+6.52  2026-12-10
+
+  - The d2 ps1 prompt now runs on a compiled C engine
+    reached through XS, replacing the Perl implementation.
+    Its visible behaviour is unchanged: every mode renders
+    the same bytes as before, pinned by a byte-for-byte
+    output battery. Deeply nested state or configuration
+    input is refused as undecodable rather than followed.
+
+6.51  2026-12-10
+
+  - Fixed the macOS system menu entries: an entry's text is
+    now exactly its rendered text, the prompt status icon
+    plus the rendered icon, and clicking an entry no longer
+    replaces its text with the collector name.
+  - Repaired two websocket test suites that failed on CPAN
+    Testers machines: the client drop-path tests and the
+    status command tests now present their network cases so
+    they run outside the build lab.
+  - Pinned the websocket late-subscriber behaviour: a
+    subscriber that joins after frames were sent receives
+    the retained state.
+
 6.50  2026-12-10
 
   - Loopback command subscriptions no longer need a helper

@@ -29,8 +29,26 @@ my $work = Acme::PrettyCure->work('HeartCatch');
 say $work->title;                   # ハートキャッチプリキュア!
 say $tsubomi->fairy->name;          # シプレ
 
+# 映画
+my $movie = Acme::PrettyCure->movie('AllStarF');
+say $movie->title;                  # 映画 プリキュアオールスターズF
+my @f = Acme::PrettyCure->girls('AllStarF');    # 80 人
+
+# 必殺技
+my ($nagisa, $honoka) = Acme::PrettyCure->girls('First');
+$nagisa->transform($honoka);
+$nagisa->marble_screw($honoka);     # ブラックサンダー! ホワイトサンダー! ...
+
 # 端末に画像を出す（Kitty / iTerm2 / Sixel / 半ブロック）
 $tsubomi->image;
+
+# 端末から（下の「precure コマンド」）
+#   $ precure transform HeartCatch
+
+# 誰も得をしない I18N
+Acme::PrettyCure->lang('en');       # use Acme::PrettyCure lang => 'en'; でも
+say $tsubomi->name;                 # Cure Blossom
+say $work->title;                   # Heart Catch Precure
 ```
 
 # DESCRIPTION
@@ -59,7 +77,7 @@ $tsubomi->image;
 
 - `class` / `field` / `method` / `ADJUST` / `:isa` / `:param`（5.38、試験的）
 
-    [Acme::PrettyCure::Girl](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AGirl)、[Acme::PrettyCure::Team](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ATeam)、[Acme::PrettyCure::Work](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AWork)、[Acme::PrettyCure::Fairy](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AFairy)、[Acme::PrettyCure::Image](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AImage) と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに `Team` を `:isa` で継いだクラス（futari / each / chain）
+    [Acme::PrettyCure::Girl](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AGirl)、[Acme::PrettyCure::Team](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ATeam)、[Acme::PrettyCure::Work](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AWork)、[Acme::PrettyCure::Fairy](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AFairy)、[Acme::PrettyCure::SuperMove](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ASuperMove)、[Acme::PrettyCure::Image](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AImage) と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに `Team` を `:isa` で継いだクラス（futari / each / chain）
 
 - `field :reader`、フィールドの初期値での `__CLASS__`（5.40）
 
@@ -101,7 +119,15 @@ $tsubomi->image;
 my @girls = Acme::PrettyCure->girls('AllStar');
 ```
 
-チーム（作品、またはオールスターズ映画のチーム）のメンバーを、[Acme::PrettyCure::Girl](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AGirl) のオブジェクトで返す。チームを省くと `First`（ふたりはプリキュア）。チームの名前は `all_series` で分かる。
+チーム（作品、テレビシリーズの全員の `AllStar`、またはオールスターズなどの作品をまたぐ映画）のメンバーを、[Acme::PrettyCure::Girl](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AGirl) のオブジェクトで返す。チームを省くと `First`（ふたりはプリキュア）。チームの名前は `all_series` で分かる。作品の映画の名前（`HappinessChargeMovie` など。`movies` で分かる）も渡せる。
+
+## girl
+
+```perl
+my $nagisa = Acme::PrettyCure->girl('CureBlack');
+```
+
+キャラクターをひとり、クラスの名前（`Acme::PrettyCure::Girl::` の後ろ）で返す。いない名前は死ぬ。
 
 ## members
 
@@ -121,7 +147,7 @@ my @names = Acme::PrettyCure->tv_series;
 my @names = Acme::PrettyCure->all_series;
 ```
 
-テレビシリーズと、オールスターズ映画のチームの名前を返す。
+テレビシリーズと、チーム（`AllStar` と、作品をまたぐ映画）の名前を返す。
 
 ## now
 
@@ -151,13 +177,92 @@ my @works = Acme::PrettyCure->works;
 
 すべての作品を、放送の順に返す。
 
+## movie
+
+```perl
+my $movie = Acme::PrettyCure->movie('HappinessChargeMovie');
+say $movie->title;              # 映画 ハピネスチャージプリキュア! 人形の国のバレリーナ
+say $movie->released->ymd;      # 2014-10-11
+my @girls = $movie->girls;
+```
+
+映画を [Acme::PrettyCure::Movie](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AMovie) のオブジェクトで返す。作品の映画と、オールスターズなどの作品をまたぐ映画がある。作品の映画は `$work->movies` でも分かる。
+
+## movies
+
+```perl
+my @movies = Acme::PrettyCure->movies;
+```
+
+すべての映画を、公開の順に返す。
+
 ## allstar
 
 ```
 Acme::PrettyCure->allstar;
 ```
 
-オールスターズの全員が、作品ごとに変身する。
+テレビシリーズの全員（`AllStar`）が、作品ごとに変身する。映画だけのプリキュア（キュアエコーなど）は入らない。
+
+## lang
+
+```perl
+use Acme::PrettyCure lang => 'en';
+Acme::PrettyCure->lang('en');
+say Acme::PrettyCure->lang;     # en
+```
+
+名前、題名、台詞の言語（下の「I18N」）。渡すと、その言語にする。
+
+# precure コマンド
+
+```
+precure now                       # 今放送中の作品のメンバー（--on YYYY-MM-DD でその日）
+precure works                     # テレビシリーズの一覧
+precure girls Smile               # 作品やチームのメンバー（名前と、プリキュアの名前）
+precure transform HeartCatch      # 変身
+precure move First                # 変身して、最初の必殺技
+precure allstar                   # テレビシリーズの全員が変身
+precure image CureBlack           # 端末に画像を出す（--protocol、--width）
+precure --lang en girls           # 英語で（下の「I18N」）
+precure help                      # サブコマンドの一覧
+```
+
+`cpanm Acme::PrettyCure` で入る。チームを省くと `First`。終了コードは、成功が 0、実行中の失敗（いないチーム、いない子）が 1、引数の誤り（知らないサブコマンドやオプション）が 2 で、誤りは使い方を添えて標準エラーに出す。中身は [Acme::PrettyCure::CLI](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ACLI)。
+
+## Docker で試す
+
+手元に Perl 5.44 が無くても、Docker のイメージ（`ghcr.io/kan/p5-acme-prettycure`）で `precure` を試せる。イメージの入口が `precure` なので、`docker run` の後ろにサブコマンドを書く。版ごとのタグ（`3.0.0` など）と `latest` があり、amd64 と arm64 で動く。
+
+```
+docker run --rm -it ghcr.io/kan/p5-acme-prettycure transform HeartCatch
+docker run --rm -it ghcr.io/kan/p5-acme-prettycure --lang en girls Smile
+```
+
+`image` を試すときは、次のことに気を付ける。
+
+- 端末の判定に使う環境変数（`TERM`、`TERM_PROGRAM`、`KITTY_WINDOW_ID`、`LC_TERMINAL`）は、`-e` で渡さないとコンテナに届かない。`TERM` は、`-t` を付けると Docker が `xterm` にするので、手元の値（`xterm-kitty` など）を使うには `-e TERM` が要る。判定できないと `halfblock` で描く。描き方は `--protocol` でも選べる。
+
+    ```
+    docker run --rm -it -e TERM -e TERM_PROGRAM -e KITTY_WINDOW_ID -e LC_TERMINAL \
+        ghcr.io/kan/p5-acme-prettycure image CureBlack
+    ```
+
+- Sixel が使えるかは端末に問い合わせて判定する（DA1）ので、`-it` が要る。
+- 画像は初回に公式サイトから取ってきて、コンテナの中の `~/.cache/acme-prettycure` にキャッシュする。`--rm` で消えないようにするには、そこをボリュームにする。
+
+    ```
+    docker run --rm -it -v precure-cache:/home/precure/.cache ghcr.io/kan/p5-acme-prettycure image CureBlack
+    ```
+
+# I18N
+
+誰も得をしない I18N（[Acme::PrettyCure::I18N](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AI18N)）。既定は日本語で、出力は今までと変わらない。英語（`en`）にすると、次のように出る。
+
+- キャラクターの名前、妖精の名前、作品と映画の題名は、公式の英語の表記（海外での配信の名前と題名。無ければ英語版の Wikipedia）。映画の題名は、公式サイトの書き方のまま大文字のものが多い。Netflix の吹き替え版（Glitter Force）の名前は使わない
+- 公式の訳が無い台詞と技の名前は、訳さずにヘボン式のローマ字にする（「プリキュア・マーブル・スクリュー」は「Purikyua Māburu Sukuryū」）。漢字を含む台詞は、辞書が無いと読めないので日本語のまま
+
+言語は `lang` か、環境変数 `ACME_PRETTYCURE_LANG` で決める。システムのロケール（`LANG`）は見ない。
 
 # キャラクター
 

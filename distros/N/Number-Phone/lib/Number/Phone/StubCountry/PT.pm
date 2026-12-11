@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -110,7 +110,7 @@ my $validators = {
             76(?:
               0[1-57]|
               1[2-47]|
-              2[237]
+              2[1-37]
             )
           )\\d{5}
         )|(
@@ -127,59 +127,59 @@ my $validators = {
                 'voip' => '30\\d{7}'
               };
 my %areanames = ();
-$areanames{en} = {"351266", "Évora",
-"351278", "Mirandela",
-"351277", "Idanha\-a\-Nova",
-"351265", "Setúbal",
-"351283", "Odemira",
-"351272", "Castelo\ Branco",
-"351234", "Aveiro",
-"351261", "Torres\ Vedras",
-"351244", "Leiria",
-"351292", "Horta",
-"351253", "Braga",
-"351269", "Santiago\ do\ Cacém",
-"351276", "Chaves",
-"351243", "Santarém",
-"351254", "Peso\ da\ Régua",
-"351275", "Covilhã",
-"351291", "Funchal",
-"351268", "Estremoz",
-"351233", "Figueira\ da\ Foz",
-"351262", "Caldas\ da\ Rainha",
-"351284", "Beja",
-"351296", "Ponta\ Delgada",
-"351295", "Angra\ do\ Heroísmo",
-"351271", "Guarda",
-"35122", "Porto",
-"351279", "Moncorvo",
-"351289", "Faro",
-"351255", "Penafiel",
-"351274", "Proença\-a\-Nova",
-"351281", "Tavira",
-"351256", "S\.\ João\ da\ Madeira",
-"351263", "Vila\ Franca\ de\ Xira",
-"351232", "Viseu",
-"351259", "Vila\ Real",
-"351251", "Valença",
-"351242", "Ponte\ de\ Sôr",
-"351286", "Castro\ Verde",
-"351238", "Seia",
-"351285", "Moura",
-"351252", "V\.\ N\.\ de\ Famalicão",
-"351241", "Abrantes",
-"351239", "Coimbra",
-"351257", "Braga",
-"351258", "Viana\ do\ Castelo",
-"351231", "Mealhada",
-"351249", "Torres\ Novas",
-"35121", "Lisbon",
-"351282", "Portimão",
-"351273", "Bragança",
-"351245", "Portalegre",
-"351236", "Pombal",
-"351235", "Arganil",};
 $areanames{pt} = {"35121", "Lisboa",};
+$areanames{en} = {"351282", "Portimão",
+"351239", "Coimbra",
+"351235", "Arganil",
+"351231", "Mealhada",
+"351234", "Aveiro",
+"351238", "Seia",
+"351253", "Braga",
+"351232", "Viseu",
+"351285", "Moura",
+"351273", "Bragança",
+"351289", "Faro",
+"351281", "Tavira",
+"351284", "Beja",
+"351261", "Torres\ Vedras",
+"351265", "Setúbal",
+"351269", "Santiago\ do\ Cacém",
+"351256", "S\.\ João\ da\ Madeira",
+"351268", "Estremoz",
+"351245", "Portalegre",
+"351249", "Torres\ Novas",
+"351241", "Abrantes",
+"35122", "Porto",
+"351276", "Chaves",
+"351292", "Horta",
+"351244", "Leiria",
+"351242", "Ponte\ de\ Sôr",
+"351291", "Funchal",
+"351295", "Angra\ do\ Heroísmo",
+"351262", "Caldas\ da\ Rainha",
+"351263", "Vila\ Franca\ de\ Xira",
+"351286", "Castro\ Verde",
+"351243", "Santarém",
+"351236", "Pombal",
+"351257", "Braga",
+"351277", "Idanha\-a\-Nova",
+"35121", "Lisbon",
+"351272", "Castelo\ Branco",
+"351296", "Ponta\ Delgada",
+"351233", "Figueira\ da\ Foz",
+"351252", "V\.\ N\.\ de\ Famalicão",
+"351254", "Peso\ da\ Régua",
+"351251", "Valença",
+"351278", "Mirandela",
+"351259", "Vila\ Real",
+"351255", "Penafiel",
+"351266", "Évora",
+"351258", "Viana\ do\ Castelo",
+"351271", "Guarda",
+"351274", "Proença\-a\-Nova",
+"351283", "Odemira",
+"351275", "Covilhã",
+"351279", "Moncorvo",};
 my $timezones = {
                '' => [
                        'Atlantic/Azores',

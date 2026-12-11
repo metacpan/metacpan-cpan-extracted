@@ -39,10 +39,11 @@ name: Robots-Validate
 provides:
   Robots::Validate:
     file: lib/Robots/Validate.pm
-    version: v0.5.2
+    version: v0.5.3
 recommends:
   Algorithm::AhoCorasick::XS: '0.04'
   CHI: '0.40'
+  HTTP::Message::Signature: v0.2.1
   Module::Load: '0.32'
   Net::DNS: '1.57'
   Net::IP::LPM: '1.12'
@@ -75,9 +76,9 @@ requires:
 resources:
   bugtracker: https://github.com/robrwo/Robots-Validate/issues
   repository: git://github.com/robrwo/Robots-Validate.git
-version: v0.5.2
+version: v0.5.3
 x_authority: cpan:RRWO
 x_generated_by_perl: v5.42.1
-x_serialization_backend: 'YAML::Tiny version 1.76'
+x_serialization_backend: 'YAML::Tiny version 1.77'
 x_spdx_expression: Artistic-2.0
 x_static_install: 1

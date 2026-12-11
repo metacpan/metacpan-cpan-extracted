@@ -1,0 +1,160 @@
+=head1 NAME
+
+PETSGI::Manual::Keywords - PETSGI page and reader keyword reference
+
+=head1 BUILDING PAGES
+
+  use PETSGI::Page qw(page text menu go back item cursor_menu
+                       text_file text_template);
+
+=head2 page
+
+  my $screen = page { text 'HELLO WORLD'; };
+
+Runs the block and returns a page description. Pass that description
+back from an X16 page handler. C<text>, C<menu>, and C<cursor_menu>
+operate on the page being built.
+
+=head2 text
+
+  text 'CHOOSE A PROGRAM';
+
+Appends a line of up to 70 printable ASCII characters. An empty
+string adds a blank line. Individual layouts can have narrower space
+available.
+
+=head2 text_file
+
+  text_file('/home/example/petsgi/reading.txt', author => 'Brett');
+
+Reads a local text file and appends each line with C<text>. In the file,
+C<{{author}}> stands for the supplied value. A missing substitution is
+an error. Use application-controlled paths.
+
+=head2 text_template
+
+  text_template('/home/example/petsgi/details.tt', title => 'PETSGI');
+
+Renders a Template Toolkit file with the named values and appends its
+output through C<text>. Install the C<Template> module for this keyword.
+Use application-controlled templates and paths.
+
+=head1 NAVIGATION
+
+=head2 go
+
+  my $destination = go(page => 'details-2');
+
+Validates and returns a page token. A token has 1 to 31 lowercase letters,
+digits, underscores, or hyphens. The X16 loader uses it as the value of
+C<page> on the current CGI.
+
+=head2 back
+
+  my $return = back(page => 'menu');
+
+Marks a parent destination for a menu. Use key C<B> for a keyed menu.
+In the X16 widgets, B and cursor-left use the marked destination.
+
+=head2 menu
+
+  menu(
+      '1' => ['DETAILS', go(page => 'details')],
+      'B' => ['MAIN MENU', back(page => 'menu')],
+      'Q' => ['QUIT'],
+  );
+
+Adds a keyed menu. Keys are unique uppercase letters or digits. A choice
+with a label and no destination exits the BASIC page. Use one C<menu> or
+one C<cursor_menu> per page.
+
+=head2 item
+
+  my $choice = item(label => 'DETAILS', to => go(page => 'details'));
+
+Returns a row for C<cursor_menu>. Supply a printable ASCII label of 1
+to 37 characters and, optionally, C<to> and a one-character C<key>
+shortcut. Omit C<to> for an exit row. For Back, pass C<back(...)> as
+the destination and leave its shortcut unset.
+
+=head2 cursor_menu
+
+  cursor_menu(
+      { selected => 2, next => 'menu-2' },
+      item(label => 'CLOCK', to => go(page => 'clock')),
+      item(label => 'DETAILS', to => go(page => 'details')),
+  );
+
+Adds up to 16 selectable rows. The selection starts at row 1 by
+default. On X16, use Up or Down and Return to choose a row.
+C<previous> and C<next> are optional page tokens for crossing a menu
+boundary. Shortcuts must be unique. If the menu has a Back row,
+it reserves B. The PET40 and C64 targets have separate cursor-menu
+renderers exercised by the Perl fixtures.
+
+=head1 READERS
+
+  use PETSGI::Reader qw(reader section preformatted reader_screen
+                         reader_menu clean_text);
+
+The document and section constructors describe content independently
+of display and transport. The shipped reader applications use the X16
+CGI adapter.
+
+=head2 reader
+
+  my $doc = reader('My manual', section('Intro', 'Welcome.'));
+
+Returns a document with a title and ordered sections.
+
+=head2 section
+
+  my $intro = section('Intro', 'First paragraph.', 'Second paragraph.');
+
+Returns a titled section containing paragraph strings or
+C<preformatted> blocks. The section starts with an empty links list.
+The Wikipedia example populates that list with label and destination
+pairs for its section-links menu.
+
+=head2 preformatted
+
+  my $code = preformatted("  PRINT 42\n  END");
+
+Creates a block that preserves case, indentation and explicit line
+breaks. The reader expands tabs and wraps lines at the display width.
+
+=head2 reader_screen
+
+  my $screen = reader_screen($doc, { s => 0, p => 0 }, $route, 'menu');
+
+Builds a reading page from a document and a view. C<s> and C<p> are
+zero-based section and page indexes. C<$route> receives a view hash
+reference and returns a page token. The fourth argument is the Back
+token. An optional fifth callback receives a link destination and
+a return token and returns the token that opens the link. See the
+Readings example for an implementation of the route callback.
+
+=head2 reader_menu
+
+  my $screen = reader_menu('MANUALS', [['INTRO', 'read-0-0']],
+                           {}, $route, 'menu');
+
+Builds a reader's choice list. Each choice is a label paired with a
+page token or a callback receiving the one-based row and returning
+a token. The view uses C<i> for the zero-based start of a menu window
+and C<row> for its selected row. The route callback generates menu
+navigation tokens.
+
+=head2 clean_text
+
+  my $ascii = clean_text($paragraph);
+
+Normalizes common typographic punctuation and accented Latin
+letters for the reader. It preserves tabs and newlines and represents
+remaining non-ASCII characters with a question mark.
+
+=head1 SEE ALSO
+
+L<PETSGI>, L<PETSGI::Manual::Cookbook>, L<PETSGI::Manual::Deployment>
+
+=cut

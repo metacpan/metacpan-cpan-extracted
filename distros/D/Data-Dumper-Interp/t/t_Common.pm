@@ -13,10 +13,11 @@
 package t_Common;
 
 sub hash2str($) { my $h=shift; join("",map{" ${_}=>".($h->{$_}//"u")} sort keys %$h) }
-my ($default_warnbits, $default_pragmas);
+my %defaults;
 BEGIN {
-  $default_warnbits = ${^WARNING_BITS}//"u";
-  $default_pragmas = ($^H//"u").":".hash2str(\%^H);
+  $defaults{'${^WARNING_BITS}'} = ${^WARNING_BITS}//"u";
+  $defaults{'$^H'} = $^H//"u";
+  $defaults{'%^H'} = hash2str(\%^H);
 }
 
 use strict;
@@ -46,6 +47,13 @@ our @EXPORT_OK = qw/oops btw btwN/;
 
 use Import::Into;
 use Carp;
+
+# oops, btw, etc. are simplified versions of the same-named subs
+# in Spreadsheet::Edit::Log . They are *not* exported by default to
+# avoid conflict if the real Spreadsheet::Edit::Log has been imported.
+# (FUTURE: If Spreadsheet::Edit::Log is split into a stand-alone module,
+# we could just use it; but I don't want to drag all of Spreadsheet::Edit
+# in just for these few functions)
 
 sub oops(@) {
   my $pkg = caller;
@@ -88,12 +96,15 @@ sub import {
     # Check that the user did not already say "no warnings ..." or somesuch
     # I was previously confused about how to do this,
     # see https://rt.cpan.org/Ticket/Display.html?id=147618
-    my $users_warnbits = ${^WARNING_BITS}//"u";
-    my $users_pragmas = ($^H//"u").":".hash2str(\%^H);
-    carp "Detected 'use/no warnings/strict' done before importing ",
-          __PACKAGE__, "\n(they might be un-done)\n"
-      if ($users_pragmas ne $default_pragmas
-            || $users_warnbits ne $default_warnbits);
+    for my $var ('${^WARNING_BITS}', '$^H', '%^H') {
+      my $r = eval "\\$var" // die;
+      my $curr = ref($r) eq "SCALAR" ? ($$r//"u") :
+                 ref($r) eq "HASH"   ? hash2str($r) : oops;
+      if ($curr ne $defaults{$var}) {
+        carp "$var was set by an earlier pragma before importing ", __PACKAGE__,
+             " (might now be un-done)\n"
+      }
+    }
   }
   strict->import::into($target);
   #warnings->import::into($target);

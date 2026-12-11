@@ -1,5 +1,9 @@
 Revision history for PDL-ML-Token-SentencePiece
 
+0.016  2026-12-11
+        - Replace exit 0 in Makefile.PL with Alien::SentencePiece CONFIGURE_REQUIRES fallback (unless PDL_USE_SYSTEM_LIBS=1) and non-zero die.
+        - Remove stale Makefile.PL NA notes and trim filler wording in documentation.
+
 0.015  2026-12-09
         - Wave 0/1 RFC v6 alignment (PDL >= 2.093, CLONE_SKIP, ->hdr metadata, tokenizer/hub/runner contracts).
 

@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use base qw(Alien::Base);
 
-our $VERSION = '0.013';
+our $VERSION = '0.014';
 
 sub Inline {
   my ($class, $lang) = @_;
@@ -34,6 +34,24 @@ Alien::TensorRT::EdgeLLM - Find NVIDIA TensorRT-Edge-LLM libraries for Perl
 
 C<Alien::TensorRT::EdgeLLM> discovers a system installation and exposes compiler/linker
 flags via L<Alien::Base> and C<Inline> (C<AUTO_INCLUDE>).
+
+=head1 ENVIRONMENT
+
+The following environment variables are checked (in order) as additional install
+prefixes (looking under C<include/> and C<lib/>) when probing for a system
+TensorRT-Edge-LLM installation:
+
+=over 4
+
+=item C<EDGELLM_PREFIX>
+
+Explicit installation prefix for TensorRT-Edge-LLM headers and libraries.
+
+=item C<PERL_LOCAL_LIB_ROOT>
+
+Standard L<local::lib> root; also falls back to C<$HOME/perl5> when present.
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 

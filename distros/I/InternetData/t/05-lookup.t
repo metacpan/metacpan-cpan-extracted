@@ -349,6 +349,48 @@ subtest 'an AS or a domain answer keeps absent apart from false too' => sub {
     }
 };
 
+subtest 'a domain answer carries the domains its IP ranges are listed under, and reads absent without them' => sub {
+    my $ranges = {
+        domain => 'example.com', redirects_to => '', total => 3, ipv4 => 768,
+        domains => [
+            { domain => 'example.com', total => 2, ipv4 => 512 },
+            { domain => 'example.net', total => 1, ipv4 => 256 },
+        ],
+        ranges => [
+            { range => '192.0.2.0/24', name => 'EXAMPLE-NET', country => 'US', domain => 'example.com' },
+            { range => '198.51.100.0/24', name => 'EXAMPLE-NET-2', country => 'US', domain => 'example.com' },
+            { range => '203.0.113.0/24', name => 'EXAMPLE-NET-3', country => 'DE' },
+        ],
+    };
+    my $plain_ranges = {
+        domain => 'example.com', redirects_to => '', total => 1, ipv4 => 256,
+        ranges => [{ range => '192.0.2.0/24', name => 'EXAMPLE-NET', country => 'US' }],
+    };
+    my %served = (grouped => $ranges, plain => $plain_ranges);
+    my $origin = InternetDataTest::Origin->new(sub {
+        my ($c) = @_;
+        my ($which) = $c->req->url->path->to_string =~ m{^/domain/(\w+)};
+        $c->render(json => InternetDataTest::domain(ip_ranges => $served{$which}));
+    });
+    my $client = InternetData->new(base_url => $origin->url);
+
+    my $grouped = $client->lookup_domain('grouped')->ip_ranges;
+    is(scalar @{ $grouped->{domains} }, 2, 'two domains');
+    is_deeply($grouped->{domains}[0], { domain => 'example.com', total => 2, ipv4 => 512 }, 'the first, with its counts');
+    is($grouped->{domains}[1]{domain}, 'example.net', 'the second domain');
+    is($grouped->{domains}[1]{total}, 1, 'its total');
+    is($grouped->{domains}[1]{ipv4}, 256, 'its IPv4 addresses');
+    is($grouped->{total}, 3, 'the total across them');
+    is_deeply([map { $_->{domain} } @{ $grouped->{ranges} }], ['example.com', 'example.com', undef], 'each range carries its domain, or none');
+    is(exists $grouped->{ranges}[2]{domain} ? 1 : 0, 0, 'a range without one has no key');
+
+    my $plain = $client->lookup_domain('plain')->ip_ranges;
+    is($plain->{domains}, undef, 'an answer without domains reads undef');
+    is(exists $plain->{domains} ? 1 : 0, 0, 'and has no key');
+    is($plain->{ranges}[0]{domain}, undef, 'a range without a domain reads undef');
+    is(exists $plain->{ranges}[0]{domain} ? 1 : 0, 0, 'and has no key');
+};
+
 subtest 'presence is exists, not defined' => sub {
     # An explicit null is a field the API DID serve, so the plan carries it and
     # `has` must say so. Testing `defined` instead would report it as missing,
@@ -733,6 +775,13 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
     };
     my $lookup = lookup_body();
     my %class = (provider => 'p', provider_name => 'P', confidence => 'high', last_seen => '2026-11-13');
+    my $range = { range => 'r', name => 'n', country => 'US' };
+    my $group = { domain => 'd', total => 1, ipv4 => 256 };
+    my $ranged = sub {
+        return InternetDataTest::domain(ip_ranges => {
+            domain => 'd', redirects_to => '', total => 1, ipv4 => 256, ranges => [$range], @_,
+        });
+    };
     my @cases = (
         ['lookup, a flag of "yes"', 'lookup', { %$lookup, is_hosting => 'yes' }],
         ['lookup, a flag of 1', 'lookup', { %$lookup, is_tor => 1 }],
@@ -817,6 +866,20 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup_domain, a range of no name', 'lookup_domain', InternetDataTest::domain(ip_ranges => {
             domain => 'd', redirects_to => '', total => 1, ipv4 => 256, ranges => [{ range => 'r', country => 'US' }],
         })],
+        ['lookup_domain, ranges of [null]', 'lookup_domain', $ranged->(ranges => [undef])],
+        ['lookup_domain, a range of a country of 1', 'lookup_domain', $ranged->(ranges => [{ %$range, country => 1 }])],
+        ['lookup_domain, a range of a domain of 5', 'lookup_domain', $ranged->(ranges => [{ %$range, domain => 5 }])],
+        ['lookup_domain, ip_ranges domains of {}', 'lookup_domain', $ranged->(domains => {})],
+        ['lookup_domain, ip_ranges domains of "x"', 'lookup_domain', $ranged->(domains => 'x')],
+        ['lookup_domain, ip_ranges domains of [null]', 'lookup_domain', $ranged->(domains => [undef])],
+        ['lookup_domain, ip_ranges domains of ["d"]', 'lookup_domain', $ranged->(domains => ['d'])],
+        ['lookup_domain, an ip_ranges domain without domain', 'lookup_domain', $ranged->(domains => [{ total => 1, ipv4 => 256 }])],
+        ['lookup_domain, an ip_ranges domain without total', 'lookup_domain', $ranged->(domains => [{ domain => 'd', ipv4 => 256 }])],
+        ['lookup_domain, an ip_ranges domain without ipv4', 'lookup_domain', $ranged->(domains => [{ domain => 'd', total => 1 }])],
+        ['lookup_domain, an ip_ranges domain of a domain of 5', 'lookup_domain', $ranged->(domains => [{ %$group, domain => 5 }])],
+        ['lookup_domain, an ip_ranges domain of a total of "x"', 'lookup_domain', $ranged->(domains => [{ %$group, total => 'x' }])],
+        ['lookup_domain, an ip_ranges domain of an ipv4 of 1.5', 'lookup_domain', $ranged->(domains => [{ %$group, ipv4 => 1.5 }])],
+        ['lookup_domain, an ip_ranges domain of an ipv4 of null', 'lookup_domain', $ranged->(domains => [{ %$group, ipv4 => undef }])],
         ['lookup_domain, a host without its asn', 'lookup_domain', InternetDataTest::domain(hosting => [{ ip => '192.0.2.10' }])],
         ['lookup_domain, a host asn of "64496"', 'lookup_domain', InternetDataTest::domain(hosting => [{ ip => '192.0.2.10', asn => '64496' }])],
         ['lookup_domain, hosting of [null]', 'lookup_domain', InternetDataTest::domain(hosting => [undef])],

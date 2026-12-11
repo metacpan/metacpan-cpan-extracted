@@ -13,7 +13,7 @@ use MIME::Base64 ();
 
 my $dir = Cwd::abs_path File::Temp::tempdir (CLEANUP => 1);
 my $client = AnyEvent::MCP::Client::JSONL->new (
-   command => [$^X, "-Ilib", "bin/mcp-fs", "--stdio", "--sandbox=none",
+   command => [$^X, "-Ilib", "bin/mcp-fs", "--stdio", "--sandbox=none", "--no-dynamic",
       "--auto-allow", "*", "-s", "executable.perl=$^X", $dir],
    env => { %ENV, HOME => $dir, XDG_CONFIG_HOME => $dir },
 );
@@ -67,30 +67,34 @@ my $exec = call exec => {
 };
 is $exec->{stdout}, "core stdin\n", "exec passes stdin and captures stdout";
 
-call "workdir-add" => { path => $dir }, qr/--dynamic/;
-call "workdir-remove" => { workdir => -1 }, qr/--dynamic/;
+mkdir "$dir/temporary" or die $!;
+call "workdir-add" => { path => "$dir/temporary" }, qr/--no-dynamic/;
+call "workdir-remove" => { workdir => -1 }, qr/--no-dynamic/;
 
 $client->close;
 
-{
+for my $case (
+   [[$dir, "$dir/."], qr/Duplicate workdir ID 1/, "duplicate logical workdir IDs are rejected at startup"],
+   [["--dynamic", $dir], qr/Unknown option.*dynamic/i, "obsolete --dynamic is rejected"],
+   [["--process", $dir], qr/Unknown option.*process/i, "obsolete --process is rejected"],
+   [["--no-dynamic"], qr/Usage:/, "fixed-workdir server needs a configured workdir"],
+) {
    local @ENV{qw(HOME XDG_CONFIG_HOME)} = ($dir, $dir);
    my $pid = open my $fh, "-|";
    defined $pid or die "fork: $!";
    unless ($pid) {
       open STDIN, "<", "/dev/null" or die $!;
       open STDERR, ">&", \*STDOUT or die $!;
-      exec $^X, "-Ilib", "bin/mcp-fs", "--stdio", "--sandbox=none", $dir, "$dir/."
+      exec $^X, "-Ilib", "bin/mcp-fs", "--stdio", "--sandbox=none", @{$case->[0]}
          or die "exec: $!";
    }
    my $output = do { local $/; <$fh> };
-   ok !close ($fh) && $output =~ /Duplicate workdir ID 1/,
-      "duplicate logical workdir IDs are rejected at startup";
+   ok !close ($fh) && $output =~ $case->[1], $case->[2];
 }
 
 my @dynamic_command = ($^X, "-Ilib", "bin/mcp-fs", "--stdio", "--sandbox=none",
-   "--auto-allow", "*", "-s", "executable.perl=$^X", "--dynamic");
+   "--auto-allow", "*", "-s", "executable.perl=$^X");
 my %dynamic_env = (%ENV, HOME => $dir, XDG_CONFIG_HOME => $dir);
-mkdir "$dir/temporary" or die $!;
 
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@dynamic_command, $dir], env => \%dynamic_env,

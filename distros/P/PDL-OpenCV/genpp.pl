@@ -22,6 +22,7 @@ our %type_overrides = (
   c_string => ['char *', 'char *'],
   size_t => ['indx', 'size_t'],
   uint64 => ['ulonglong', 'uint64_t'],
+  int64 => ['longlong', 'int64_t'],
   int => [$INT_PDLTYPE, 'int'],
 );
 our %type_alias = (
@@ -302,6 +303,7 @@ EOF
 sub ${main::PDLOBJ}::$func {
   barf "Usage: ${main::PDLOBJ}::$func(@{[join ',', map "\\\$$_->{name}", @inputs]})\\n" if \@_ < @{[0+(grep !defined $_->{default} || !length $_->{default}, @inputs)]};
 @{[!@inputs ? () : qq{  my (@{[join ',', map "\$$_->{name}", @inputs]}) = \@_;\n}
+]}@{[ join '', map qq{  barf "\\\$$_->{name} undefined" if !defined \$$_->{name};\n}, grep !defined $_->{default}, @inputs
 ]}  @{[!@outputs ? '' : "my (@{[join ',', map qq{\$$_->{name}}, @outputs]});\n"
 ]}  @{[ join "\n  ", @defaults ]}
   ${main::PDLOBJ}::_${pfunc}_int(@{[join ',', map '$'.$_->{name}, @pars, @otherpars]});
@@ -377,18 +379,14 @@ EOPM
   my %class2func2suffix;
   if (@topfuncs) {
     pp_bless("PDL::OpenCV$last");
-    pp_addxs(<<EOF); # work around PP bug
-MODULE = ${main::PDLMOD} PACKAGE = ${main::PDLOBJ}
-EOF
+    pp_addxs(''); # work around PP historical quirk
     genpp(maybe_suffix \%class2func2suffix, @$_) for @topfuncs;
   } else {
     pp_addpm("=pod\n\nNone.\n\n=cut\n\n");
   }
   for my $c (@classes) {
     pp_bless(my $fullclass = "PDL::OpenCV::$c");
-    pp_addxs(<<EOF); # work around PP bug
-MODULE = ${main::PDLMOD} PACKAGE = ${main::PDLOBJ}
-EOF
+    pp_addxs(''); # work around PP historical quirk
     my $doc = $class2doc{$c} // '';
     $doc = text_trim doxy2pdlpod(doxyparse($doc)) if $doc;
     pp_addpm(<<EOD);
@@ -420,13 +418,14 @@ sub genconsts {
   while (!eof $consts) {
     chomp(my $line = <$consts>);
     $line =~ s/^cv:://;
-    my ($text, $args) = split /\|/, $line;
+    my ($text, $args, $ret) = split /\|/, $line;
+    $ret = 'int' unless defined $ret;
     pp_add_exported($text) if $text !~ /(.*)::/;
     my $pkgsuff = $1 || '';
     $pkgsuff2defs{$pkgsuff} ||= ['',''];
     $pkgsuff2defs{$pkgsuff}[1] .= "=item PDL::OpenCV$last\::$text(@{[$args || '']})\n\n";
     $text =~ s/::/_/g;
-    $pkgsuff2defs{$pkgsuff}[0] .= "\nint cw_const_$text(@{[$args || '']})\n";
+    $pkgsuff2defs{$pkgsuff}[0] .= "\n$ret cw_const_$text(@{[$args || '']})\n";
   }
   my $pod = "=head1 CONSTANTS\n\n=over\n\n";
   for my $key (sort keys %pkgsuff2defs) {

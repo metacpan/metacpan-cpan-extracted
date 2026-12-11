@@ -36,7 +36,8 @@
             "Cpanel::JSON::XS" : "4.82",
             "HTTP::Message" : "7.01",
             "Plack::Request" : "1.0057",
-            "String::Util" : "1.36"
+            "String::Util" : "1.36",
+            "Syntax::Keyword::Try" : "0"
          }
       },
       "develop" : {
@@ -142,7 +143,7 @@
    "provides" : {
       "HTTP::Message::Signature" : {
          "file" : "lib/HTTP/Message/Signature.pm",
-         "version" : "v0.2.1"
+         "version" : "v0.2.2"
       }
    },
    "release_status" : "stable",
@@ -156,7 +157,7 @@
          "web" : "https://github.com/robrwo/perl-HTTP-Message-Signature"
       }
    },
-   "version" : "v0.2.1",
+   "version" : "v0.2.2",
    "x_authority" : "cpan:RRWO",
    "x_generated_by_perl" : "v5.42.1",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",

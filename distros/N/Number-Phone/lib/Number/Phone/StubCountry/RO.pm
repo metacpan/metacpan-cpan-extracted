@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -48,7 +48,7 @@ my $formatters = [
                 },
                 {
                   'format' => '$1 $2 $3',
-                  'leading_digits' => '[236-9]',
+                  'leading_digits' => '[237-9]',
                   'national_rule' => '0$1',
                   'pattern' => '(\\d{3})(\\d{3})(\\d{3})'
                 }
@@ -76,22 +76,13 @@ my $validators = {
           )\\d\\d
         ',
                 'mobile' => '
-          (?:
-            630|
-            702
-          )0\\d{5}|
-          (?:
-            6(?:
-              00|
-              2\\d
-            )|
-            7(?:
-              0[013-9]|
-              1[0-3]|
-              [2-7]\\d|
-              8[03-8]|
-              9[0-39]
-            )
+          7020\\d{5}|
+          7(?:
+            0[013-9]|
+            1[0-3]|
+            [2-7]\\d|
+            8[03-8]|
+            9[0-39]
           )\\d{6}
         ',
                 'pager' => '',
@@ -106,90 +97,90 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{ro} = {"4021", "București\ și\ județul\ Ilfov",
-"4031", "București\ și\ județul\ Ilfov",};
-$areanames{en} = {"40335", "Vaslui",
-"40350", "Vâlcea",
-"40259", "Bihor",
-"40359", "Bihor",
+$areanames{ro} = {"4031", "București\ și\ județul\ Ilfov",
+"4021", "București\ și\ județul\ Ilfov",};
+$areanames{en} = {"40255", "Caraș\-Severin",
+"40346", "Giurgiu",
 "40235", "Vaslui",
-"40250", "Vâlcea",
-"40243", "Ialomița",
-"40351", "Dolj",
-"40338", "Buzău",
-"40344", "Prahova",
-"40257", "Arad",
-"40242", "Călărași",
-"40366", "Harghita",
-"40244", "Prahova",
-"40357", "Arad",
-"40251", "Dolj",
-"40238", "Buzău",
-"40266", "Harghita",
-"40342", "Călărași",
-"40343", "Ialomița",
-"40260", "Sălaj",
-"40369", "Sibiu",
-"40245", "Dâmbovița",
-"40345", "Dâmbovița",
-"40269", "Sibiu",
-"40360", "Sălaj",
-"40234", "Bacău",
-"40248", "Argeș",
-"40332", "Iași",
-"40367", "Covasna",
-"40333", "Neamț",
-"40261", "Satu\ Mare",
-"40256", "Timiș",
-"40361", "Satu\ Mare",
-"40267", "Covasna",
-"40233", "Neamț",
-"40356", "Timiș",
-"40348", "Argeș",
-"40334", "Bacău",
-"40232", "Iași",
-"40236", "Galați",
 "4021", "Bucharest\ and\ Ilfov\ County",
-"40353", "Gorj",
-"40268", "Brașov",
-"40352", "Mehedinți",
-"40347", "Teleorman",
-"40241", "Constanța",
-"40254", "Hunedoara",
-"40252", "Mehedinți",
-"40247", "Teleorman",
-"40354", "Hunedoara",
-"40341", "Constanța",
-"40336", "Galați",
-"40253", "Gorj",
-"40368", "Brașov",
-"4031", "Bucharest\ and\ Ilfov\ County",
-"40240", "Tulcea",
-"40265", "Mureș",
-"40349", "Olt",
 "40365", "Mureș",
+"40367", "Covasna",
+"40257", "Arad",
+"40237", "Vrancea",
+"40352", "Mehedinți",
+"40332", "Iași",
+"40243", "Ialomița",
+"40262", "Maramureș",
+"40344", "Prahova",
+"40349", "Olt",
+"40360", "Sălaj",
+"40250", "Vâlcea",
+"40230", "Suceava",
+"40241", "Constanța",
+"40248", "Argeș",
+"40337", "Vrancea",
+"40357", "Arad",
+"40267", "Covasna",
+"40244", "Prahova",
+"40362", "Maramureș",
+"40232", "Iași",
+"40343", "Ialomița",
+"40252", "Mehedinți",
+"4031", "Bucharest\ and\ Ilfov\ County",
+"40265", "Mureș",
+"40335", "Vaslui",
+"40355", "Caraș\-Severin",
+"40246", "Giurgiu",
+"40330", "Suceava",
+"40350", "Vâlcea",
 "40249", "Olt",
+"40260", "Sălaj",
+"40341", "Constanța",
+"40348", "Argeș",
+"40239", "Brăila",
+"40259", "Bihor",
+"40369", "Sibiu",
 "40340", "Tulcea",
+"40338", "Buzău",
 "40358", "Alba",
 "40331", "Botoșani",
-"40263", "Bistrița\-Năsăud",
-"40237", "Vrancea",
-"40346", "Giurgiu",
-"40262", "Maramureș",
+"40351", "Dolj",
+"40261", "Satu\ Mare",
+"40268", "Brașov",
+"40345", "Dâmbovița",
+"40236", "Galați",
+"40256", "Timiș",
+"40366", "Harghita",
+"40347", "Teleorman",
 "40364", "Cluj",
-"40362", "Maramureș",
-"40246", "Giurgiu",
-"40264", "Cluj",
+"40353", "Gorj",
+"40333", "Neamț",
+"40242", "Călărași",
+"40254", "Hunedoara",
+"40234", "Bacău",
+"40263", "Bistrița\-Năsăud",
+"40269", "Sibiu",
+"40240", "Tulcea",
+"40359", "Bihor",
+"40339", "Brăila",
+"40361", "Satu\ Mare",
+"40368", "Brașov",
 "40258", "Alba",
-"40363", "Bistrița\-Năsăud",
-"40337", "Vrancea",
+"40238", "Buzău",
 "40231", "Botoșani",
-"40239", "Brăila",
-"40330", "Suceava",
-"40355", "Caraș\-Severin",
-"40230", "Suceava",
-"40255", "Caraș\-Severin",
-"40339", "Brăila",};
+"40251", "Dolj",
+"40247", "Teleorman",
+"40354", "Hunedoara",
+"40363", "Bistrița\-Năsăud",
+"40334", "Bacău",
+"40264", "Cluj",
+"40342", "Călărași",
+"40233", "Neamț",
+"40253", "Gorj",
+"40266", "Harghita",
+"40356", "Timiș",
+"40336", "Galați",
+"40245", "Dâmbovița",};
 my $timezones = {
                '' => [
                        'Europe/Bucharest'

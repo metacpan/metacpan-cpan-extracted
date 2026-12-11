@@ -70,6 +70,17 @@ use DBIx::QuickORM::Test::Examples;
             });
         };
 
+        # table_options
+        table events => schema {
+            my $t = shift;
+            $t->add_column(id => {db_type => 'integer'});
+
+            $t->table_options(
+                any_mysql  => 'ROW_FORMAT=COMPRESSED',
+                postgresql => 'WITH (fillfactor = 70)',
+            );    # nothing on SQLite and DuckDB
+        };
+
         # primary_key
         table post_tags => schema {
             my $t = shift;
@@ -99,9 +110,14 @@ use DBIx::QuickORM::Test::Examples;
     like($sql, qr/CONSTRAINT "one_title_per_user" UNIQUE \("user_id", "title"\)/,                                   "add_unique");
     like($sql, qr/FOREIGN KEY \("user_id"\) REFERENCES "users" \("id"\) ON DELETE CASCADE/,                         "add_foreign_key");
     like($sql, qr/PRIMARY KEY \("post_id", "tag"\)/,                                                                "primary_key");
+    like($sql, qr/CREATE TABLE "events" \("id" integer\) WITH \(fillfactor = 70\)/,                                 "table_options");
+
+    my $mysql = My::App->build_sql(dialect => 'mysql');
+    like($mysql, qr/CREATE TABLE `events` \(`id` integer\) ROW_FORMAT=COMPRESSED/, "per dialect");
 
     my $sqlite = My::App->build_sql(dialect => 'sqlite');
     unlike($sqlite, qr/post_drafts_idx_2/, "no title index on SQLite");
+    like($sqlite, qr/CREATE TABLE "events" \("id" integer\);/, "and no table options");
 }
 
 # spec

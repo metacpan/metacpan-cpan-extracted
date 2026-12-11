@@ -41,6 +41,13 @@ do_for_pg {
         my $month = $at->datetime_ref->month;
         is($month, 2, "reads the DateTime");
     }
+
+    # TO_JSON
+    {
+        my $json = $at->TO_JSON;                         # 2024-02-03T04:05:06Z
+
+        is($json, '2024-02-03T04:05:06Z', "TO_JSON() returns the UTC text");
+    }
 };
 
 # new

@@ -1,0 +1,144 @@
+=head1 NAME
+
+PETSGI::Manual::Deployment - run PETSGI under Apache or shared-hosting CGI
+
+=head1 SHARED HOSTING
+
+Use an account with Perl CGI enabled. Find the CGI directory and Perl
+interpreter in your provider's documentation. Use that interpreter in
+your script's shebang and to check that it can find your dependencies.
+PETSGI declares Perl 5.16 as its minimum. The reference server uses
+Perl 5.38.2.
+
+If your provider enables the cPanel Perl Modules interface, install
+the required CPAN modules there. Use the include path that cPanel
+shows for your account. With shell access and C<cpanm> available,
+you can install an extracted PETSGI distribution and its dependencies
+into your own Perl library.
+
+  cpanm --local-lib="$HOME/perl5" ./PETSGI-0.001
+
+For that layout, put an absolute include path near the top of your
+CGI, before C<use PETSGI>. Substitute your account name.
+
+  use lib '/home/ACCOUNT/perl5/lib/perl5';
+
+If you place an unpacked source tree on the server, its C<lib>
+directory can also go on the include path. The shipped X16 CGIs
+look for their support files relative to their own locations.
+Keep the C<cgi-bin/x16/serialcard> and C<server/x16/apps> paths
+relative to the same root when deploying them. The self-contained
+Hello World CGI in L<PETSGI::Manual::Cookbook> needs no data files,
+so you can copy it straight into the host's CGI directory.
+
+Use Unix line endings and mark the Perl CGI executable, usually
+with C<chmod 755>. Keep application data outside the public
+document root. The CGI user needs read access to the application
+and write access to any cache directory the application uses.
+
+=head1 PERL MODULES
+
+=over 4
+
+=item Core distribution
+
+The declared non-core prerequisites are L<CGI::Tiny> 1.003,
+L<Dispatch::Fu> 1.07 and L<Util::H2O::More> 0.4.6. PETSGI also uses
+C<Digest::SHA>, C<JSON::PP>, C<MIME::Base64> and C<Unicode::Normalize>,
+which ship with standard Perl 5.16. For the distribution tests,
+have C<URI>, C<Test::More> and C<File::Temp> available.
+
+=item X16 Hello World, Catalog pilot and Readings
+
+These examples use the base distribution. The Catalog pilot reads
+its manifest and expects any locally served PRGs under its program
+root. Readings uses the same two text sources as the Hello World demo.
+
+=item X16 POD reader
+
+F<pod.cgi> reads installed POD with C<Module::Metadata> and
+C<Pod::Simple::SimpleTree>, normally provided by Perl. It shows
+the copies of PETSGI, Dispatch::Fu and Util::H2O::More visible
+to the CGI's interpreter.
+
+=item X16 Wikipedia reader
+
+Install C<DBI>, C<DBD::SQLite>, C<HTML::TreeBuilder> and C<URI>.
+The CGI uses C<HTTP::Tiny> to reach the English Wikipedia API over
+HTTPS. Check that the interpreter has suitable C<IO::Socket::SSL>
+and C<Net::SSLeay> versions, a CA trust store, and outbound HTTPS
+access. Set C<PETSGI_WIKIPEDIA_CACHE> to a SQLite file in a private
+directory writable by the CGI user. The shipped default is
+F<wikipedia/cache.sqlite> alongside F<cgi-bin>.
+
+=item X16 Files browser and feed maintenance
+
+F<x16files.cgi> reads a prepared F<index.json> from
+C<PETSGI_X16FILES_ROOT>, which defaults to F<x16files> alongside
+F<cgi-bin>. The bundled feed preparation uses C<URI>. The refresh
+helper uses C<HTTP::Tiny> with HTTPS as above. Install C<Template>
+to enable the example's C<PETSGI_X16FILES_TT> template option or
+to call C<text_template> in your own CGI. The preparation helper
+loads C<Archive::Zip> when processing ZIP packages. The browser's
+public title list uses direct PRGs.
+
+=back
+
+=head1 APACHE REFERENCE CONFIGURATION
+
+The reference VM uses Apache 2.4 with the event MPM and C<mod_cgid>.
+It maps F</cgi-bin/> to an executable directory with C<ScriptAlias>.
+This excerpt uses the reference VM's paths.
+
+  ScriptAlias /cgi-bin/ /var/www/petsgi/cgi-bin/
+
+  <Directory /var/www/petsgi/cgi-bin>
+      Options ExecCGI
+      AllowOverride None
+      Require all granted
+      SetEnv ap_trust_cgilike_cl 1
+      SetEnv no-gzip 1
+      CGIDScriptTimeout 30
+  </Directory>
+
+The reference server trusts exact CGI Content-Length values within
+this directory of administrator-owned scripts. The X16 loader needs
+plain HTTP and an uncompressed binary response with a correct
+Content-Length. Ask your host which CGI and response settings it
+supplies, then test the actual URL with HTTP/1.0. Apache's
+C<mod_cgi> serves the same CGI role under a non-threaded MPM.
+
+=head1 VERIFY A FIRST REQUEST
+
+Substitute your server and script path. For the Hello World recipe,
+expect HTTP 200, C<application/octet-stream>, and a byte count
+matching Content-Length. The first two bytes should be C<01 08>,
+the little-endian X16 BASIC load address.
+
+  curl --http1.0 -fsS -D headers.txt -o hello.prg \
+      'http://example.com/cgi-bin/hello-world.cgi'
+  cat headers.txt
+  wc -c < hello.prg
+  od -An -tx1 -N2 hello.prg
+
+If Apache returns 500, check its error log or the cPanel Errors
+interface. Check the shebang, execute permission, CGI include
+path and readability of the script's support files. To verify
+the emulator path, keep C<x16net.bin> beside the loader in a writable
+device 8 directory and start the R49 serial-card emulator there.
+
+  x16emu -rom rom.bin -serialcard -fsroot . -prg PETSGI-X16.PRG -run
+
+Enter your CGI URL at the prompt. Use a server you trust because
+the loader runs the program it receives. See the distribution's
+F<client/x16/serialcard/README.md> for building the loader and the
+L<project wiki|https://github.com/oodler577/p5-PETSGI/wiki> for
+the demo downloads.
+
+=head1 SEE ALSO
+
+L<PETSGI::Manual::Cookbook>,
+L<cPanel Perl Modules|https://docs.cpanel.net/cpanel/software/perl-modules/>,
+L<Apache CGI guide|https://httpd.apache.org/docs/2.4/howto/cgi.html>
+
+=cut

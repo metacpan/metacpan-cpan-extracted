@@ -64,7 +64,7 @@
          "web" : "https://github.com/PDLPorters/Alien-LibTorch"
       }
    },
-   "version" : "0.003",
+   "version" : "0.004",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

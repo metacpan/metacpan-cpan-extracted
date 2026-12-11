@@ -68,7 +68,8 @@ applications whose rule files do not use the named-profile convention.
 
 Try a simulated permission dialog, including its rule editor, with no
 actual request or rule changes. CASE is C<patch> (default), C<read>,
-C<exec>, C<script> or C<critical>. C<widgets> displays the general widget
+C<exec>, C<script> or C<critical>. The exec and script cases showcase all
+three capability severities. C<widgets> displays the general widget
 showcase, including multiline input.
 MODE is C<auto> (default), C<tk>, C<ansi>, C<xterm-ansi> or C<tty>.
 Here C<auto> selects a local interface, never an MCP client.
@@ -232,13 +233,18 @@ sub permission_demo {
       sandbox_implementation => "bubblewrap",
       sandbox_grants => [qw(workdir-write host-network)],
       sandbox_grant_closure => [qw(workdir-read workdir-write host-network)],
-      sandbox_grant_choices => [qw(workdir-read workdir-write homedir-read host-network long-running)],
+      sandbox_grant_choices => [qw(workdir-read workdir-write homedir-read host-network ssh-agent long-running)],
       sandbox_grant_descriptions => {
          "workdir-read" => "Read files within the selected workdir and its subdirectories.",
          "workdir-write" => "Create, modify, rename and delete files in the selected workdir, including any existing files below it. Implies workdir-read.",
          "homedir-read" => "Read files throughout the host user's home directory.",
          "host-network" => "Access the host network, including local services.",
+         "ssh-agent" => "Use your SSH agent to authenticate and access the host network.",
          "long-running" => "Permit commands to run longer than the ordinary time limit.",
+      },
+      sandbox_grant_severities => {
+         "homedir-read" => "warning", "host-network" => "warning",
+         "ssh-agent" => "danger",
       },
       dimension_order => ["workdir"],
       dimensions => {
@@ -262,8 +268,10 @@ sub permission_demo {
    } elsif ($case eq "exec" || $case eq "script") {
       my $argv = $case eq "exec" ? ["prove", "-Ilib", "t/permissions.t"]
                                 : ["sh", "-c", join ("\n", map "# Step $_\nprintf '%s\\n' 'example $_'", 1..22)];
-      @$offer{qw(tool action action_description reason context paths details)}
+      @$offer{qw(tool action action_description reason sandbox_grants sandbox_grant_closure context paths details)}
          = ("exec", "exec", "Execute a command", "Run project checks.",
+            [qw(workdir-write host-network ssh-agent)],
+            [qw(workdir-read workdir-write host-network ssh-agent)],
             {argv => $argv, stdin_bytes => 18, stdin_encoding => "utf-8"}, [],
             {"View stdin" => "Sample input data\n"});
       my $command = AnyEvent::MCP::json->encode ($argv);

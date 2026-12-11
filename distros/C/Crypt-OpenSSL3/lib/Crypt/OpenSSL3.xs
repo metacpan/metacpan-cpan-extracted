@@ -29,6 +29,7 @@ static unsigned char* S_make_buffer(pTHX_ SV** retval, size_t size) {
 		croak("Invalid buffer size (%" UVuf ")", (UV)size);
 	*retval = newSVpv("", 0);
 	char* ptr = SvGROW(*retval, size + 1);
+	SvPOK_off(*retval);
 	return (unsigned char*)ptr;
 }
 #define make_buffer(svp, size) S_make_buffer(aTHX_ svp, size)
@@ -309,6 +310,8 @@ typedef OSSL_HPKE_SUITE* Crypt__OpenSSL3__HPKE;
 #undef OPENSSL_VERSION_TEXT
 #define OPENSSL_VERSION_TEXT OPENSSL_VERSION
 
+#define ERR_error_value(e) (e)
+
 #define BIO_new_mem() BIO_new(BIO_s_mem())
 #define BIO_POLL_DESCRIPTOR_new(class) safecalloc(1, sizeof(BIO_POLL_DESCRIPTOR))
 #define BIO_POLL_DESCRIPTOR_type(desc) ((desc)->type)
@@ -348,9 +351,14 @@ SV* S_ASN1_DECODER_new(pTHX_ SV* input) {
 #define ASN1_DECODER_new(input) S_ASN1_DECODER_new(aTHX_ input)
 #define ASN1_DECODER_get_bytes_left(buffer) (buffer->end - buffer->ptr)
 
+#if !OPENSSL_VERSION_PREREQ(4, 1)
+#define ASN1_STRING_set1_data ASN1_STRING_set
+#define ASN1_STRING_get_length ASN1_STRING_length
+#endif
+
 SV* S_ASN1_STRING_to_SV(pTHX_ int type, const ASN1_STRING* x) {
 	const unsigned char* data = ASN1_STRING_get0_data(x);
-	int length = ASN1_STRING_length(x);
+	int length = ASN1_STRING_get_length(x);
 	SV* result = newSVpvn((const char*)data, length);
 	if (type == V_ASN1_UTF8STRING)
 		sv_utf8_decode(result);
@@ -363,7 +371,7 @@ ASN1_STRING* S_ASN1_STRING_from_SV(pTHX_ int type, SV* value) {
 	bool utf8 = type == V_ASN1_UTF8STRING;
 	const char* ptr = utf8 ? SvPVutf8(value, length) : SvPVbyte(value, length);
 	ASN1_STRING* result = ASN1_STRING_type_new(type);
-	ASN1_STRING_set(result, ptr, length);
+	ASN1_STRING_set1_data(result, ptr, length);
 	return result;
 }
 #define ASN1_STRING_from_SV(type, value) S_ASN1_STRING_from_SV(aTHX_ type, value)
@@ -434,7 +442,7 @@ SV* S_EDIPARTYNAME_to_string(pTHX_ EDIPARTYNAME* edi) {
 	if (edi->nameAssigner) {
 		sv_catpvs(result, "@");
 		const unsigned char* data = ASN1_STRING_get0_data(edi->nameAssigner);
-		int length = ASN1_STRING_length(edi->nameAssigner);
+		int length = ASN1_STRING_get_length(edi->nameAssigner);
 		sv_catpvn(result, (const char*)data, length);
 	}
 	return result;
@@ -467,6 +475,7 @@ SV* S_EDIPARTYNAME_to_string(pTHX_ EDIPARTYNAME* edi) {
 #define X509_STORE_CTX_set_trusted_stack X509_STORE_CTX_set0_trusted_stack
 #define X509_STORE_CTX_set_untrusted X509_STORE_CTX_set0_untrusted
 #define X509_STORE_CTX_set_verified_chain X509_STORE_CTX_set0_verified_chain
+#define X509_STORE_CTX_set_crls X509_STORE_CTX_set0_crls
 #define X509_REQ_new X509_REQ_new_ex
 #define X509_REQ_read_der d2i_X509_REQ_bio
 #define X509_REQ_write_der i2d_X509_REQ_bio
@@ -655,7 +664,6 @@ SV* S_EDIPARTYNAME_to_string(pTHX_ EDIPARTYNAME* edi) {
 #define EVP_KDF_derive_SKey EVP_KDF_derive_SKEY
 #define EVP_KDF_CTX_set_SKey EVP_KDF_CTX_set_SKEY
 #define EVP_KDF_CTX_get_name EVP_KDF_CTX_get0_name
-#define EVP_KDF_CTX_kdf(ctx) (EVP_KDF*)EVP_KDF_CTX_kdf(ctx)
 
 #define EVP_SIGNATURE_get_name EVP_SIGNATURE_get0_name
 #define EVP_SIGNATURE_get_description EVP_SIGNATURE_get0_description
@@ -709,9 +717,9 @@ static int EVP_PKEY_verify_init_ex2(EVP_PKEY_CTX *ctx, EVP_SIGNATURE *algo, cons
 #define OSSL_HPKE_CTX_set_ikme OSSL_HPKE_CTX_set1_ikme
 #define OSSL_HPKE_decapsulate OSSL_HPKE_decap
 #define OSSL_HPKE_check OSSL_HPKE_suite_check
-#define OSSL_HPKE_kem_id(suite) (suite)->kem_id
-#define OSSL_HPKE_kdf_id(suite) (suite)->kdf_id
-#define OSSL_HPKE_aead_id(suite) (suite)->aead_id
+#define OSSL_HPKE_get_kem_id(suite) (suite)->kem_id
+#define OSSL_HPKE_get_kdf_id(suite) (suite)->kdf_id
+#define OSSL_HPKE_get_aead_id(suite) (suite)->aead_id
 #endif
 
 #define CONSTANT2(PREFIX, VALUE) newCONSTSUB(stash, #VALUE, newSVuv(PREFIX##VALUE))
@@ -807,6 +815,8 @@ static OSSL_PARAM* S_params_for(pTHX_ const OSSL_PARAM* settable, SV* input) {
 				const char* ptr = SvPVbyte(sv, length);
 				OSSL_PARAM_BLD_push_octet_string(builder, found->key, ptr, length);
 			}
+		} else {
+			croak("Unknown parameter '%s'", name);
 		}
 	}
 
@@ -1252,7 +1262,11 @@ Crypt::OpenSSL3::Error ERR_peek_error()
 
 void ERR_clear_error()
 
-MODULE = Crypt::OpenSSL3	PACKAGE = Crypt::OpenSSL3::Error	PREFIX = ERR_
+void ERR_print_errors(Crypt::OpenSSL3::BIO bio)
+
+MODULE = Crypt::OpenSSL3	PACKAGE = Crypt::OpenSSL3::Error	PREFIX = ERR_error_
+
+long ERR_error_value(Crypt::OpenSSL3::Error e)
 
 SV* ERR_error_string(Crypt::OpenSSL3::Error e, size_t length = 128)
 CODE:
@@ -1361,7 +1375,11 @@ unsigned short BIO_ADDR_rawport(Crypt::OpenSSL3::BIO::Address ap)
 
 char *BIO_ADDR_hostname_string(Crypt::OpenSSL3::BIO::Address ap, int numeric)
 INTERFACE:
-	BIO_ADDR_hostname_string  BIO_ADDR_service_string  BIO_ADDR_path_string
+	BIO_ADDR_hostname_string  BIO_ADDR_service_string
+CLEANUP:
+	OPENSSL_free(RETVAL);
+
+char *BIO_ADDR_path_string(Crypt::OpenSSL3::BIO::Address ap)
 CLEANUP:
 	OPENSSL_free(RETVAL);
 
@@ -2972,7 +2990,9 @@ OUTPUT: RETVAL
 
 bool CTLOG_STORE_add_log_base64(Crypt::OpenSSL3::X509::Transparency::Log::Store store, const char* base64, const char* name, const char* propq = NULL)
 CODE:
-	CTLOG* log = CTLOG_new_from_base64_ex(base64, name, NULL, propq);
+	CTLOG* log = NULL;
+	if (!CTLOG_new_from_base64_ex(&log, base64, name, NULL, propq))
+		XSRETURN_NO;
 	RETVAL = CTLOG_STORE_add0_log(store, log);
 	if (!RETVAL)
 		CTLOG_free(log);
@@ -5188,9 +5208,15 @@ CODE:
 	GENERATE_GET_PARAM(EVP_KDF_CTX, ctx, name)
 OUTPUT: RETVAL
 
-Crypt::OpenSSL3::KDF EVP_KDF_CTX_kdf(Crypt::OpenSSL3::KDF::Context ctx)
-POSTCALL:
+Crypt::OpenSSL3::KDF EVP_KDF_CTX_get_kdf(Crypt::OpenSSL3::KDF::Context ctx)
+CODE:
+#if OPENSSL_VERSION_PREREQ(4, 1)
+	RETVAL = EVP_KDF_CTX_get1_kdf(ctx);
+#else
+	RETVAL = (EVP_KDF*)EVP_KDF_CTX_kdf(ctx);
 	EVP_KDF_up_ref(RETVAL);
+#endif
+OUTPUT: RETVAL
 
 #if OPENSSL_VERSION_PREREQ(3, 6)
 bool EVP_KDF_CTX_set_SKey(Crypt::OpenSSL3::KDF::Context ctx, Crypt::OpenSSL3::SKey key, const char *paramname = NULL);
@@ -5536,13 +5562,18 @@ POSTCALL:
 
 MODULE = Crypt::OpenSSL3	PACKAGE = Crypt::OpenSSL3::PKey::Context	PREFIX = EVP_PKEY_
 
-bool EVP_PKEY_fromdata_init(Crypt::OpenSSL3::PKey::Context ctx)
+Success EVP_PKEY_fromdata_init(Crypt::OpenSSL3::PKey::Context ctx)
 
-NO_OUTPUT bool EVP_PKEY_fromdata(Crypt::OpenSSL3::PKey::Context ctx, OUTLIST Crypt::OpenSSL3::PKey ppkey, int selection, SV* params)
-C_ARGS: ctx, &ppkey, selection, params_for(EVP_PKEY_fromdata_settable(ctx, selection), params)
-POSTCALL:
-	if (!RETVAL)
+Crypt::OpenSSL3::PKey EVP_PKEY_fromdata(Crypt::OpenSSL3::PKey::Context ctx, int selection, SV* params)
+CODE:
+	const OSSL_PARAM* settable = EVP_PKEY_fromdata_settable(ctx, selection);
+	EVP_PKEY_fromdata_init(ctx);
+	OSSL_PARAM* param = params_for(settable, params);
+	RETVAL = NULL;
+	int result = EVP_PKEY_fromdata(ctx, &RETVAL, selection, param);
+	if (result != 1)
 		XSRETURN_UNDEF;
+OUTPUT: RETVAL
 
 Success EVP_PKEY_keygen_init(Crypt::OpenSSL3::PKey::Context ctx)
 
@@ -5870,16 +5901,16 @@ CODE:
 	}
 OUTPUT: RETVAL
 
-SV* OSSL_HPKE_suite(Crypt::OpenSSL3::HPKE suite)
+SV* OSSL_HPKE_get_suite(Crypt::OpenSSL3::HPKE suite)
 CODE:
 	RETVAL = newSVpvn((const char*)suite, sizeof *suite);
 OUTPUT: RETVAL
 
-unsigned short OSSL_HPKE_kem_id(Crypt::OpenSSL3::HPKE suite)
+unsigned short OSSL_HPKE_get_kem_id(Crypt::OpenSSL3::HPKE suite)
 
-unsigned short OSSL_HPKE_kdf_id(Crypt::OpenSSL3::HPKE suite)
+unsigned short OSSL_HPKE_get_kdf_id(Crypt::OpenSSL3::HPKE suite)
 
-unsigned short OSSL_HPKE_aead_id(Crypt::OpenSSL3::HPKE suite)
+unsigned short OSSL_HPKE_get_aead_id(Crypt::OpenSSL3::HPKE suite)
 
 void OSSL_HPKE_get_grease_value(Crypt::OpenSSL3::HPKE suite, OUTLIST SV* enc, OUTLIST SV* ct, size_t pt_length, const char *propq = NULL)
 CODE:

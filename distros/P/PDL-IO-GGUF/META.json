@@ -55,6 +55,6 @@
          "web" : "https://github.com/PDLPorters/PDL-IO-GGUF"
       }
    },
-   "version" : "0.014",
+   "version" : "0.015",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

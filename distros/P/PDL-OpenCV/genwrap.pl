@@ -9,7 +9,7 @@ use Config;
 require ''. catfile $Bin, 'genpp.pl';
 our (%type_overrides, %type_alias, %STAYWRAPPED, $INT_PDLTYPE, %REALCTYPE2PDLTYPE);
 my %GLOBALTYPES = do { no warnings 'once'; (%PP::OpenCV::DIMTYPES, map +($_=>[]), keys %STAYWRAPPED) };
-my @PDLTYPES_SUPPORTED = grep $_->real && $_->ppsym !~/[KPQN]/ && howbig($_) <= 8, PDL::Types::types;
+my @PDLTYPES_SUPPORTED = grep $_->real && $_->ppsym !~/[KPQNE]/ && howbig($_) <= 8, PDL::Types::types;
 my %VECTORTYPES = (%GLOBALTYPES, map +($_=>[]), qw(int float double char uchar));
 my $wrap_re = qr/^(?:(?!String)[A-Z]|vector_)/;
 my %extra_cons_args = (
@@ -41,9 +41,12 @@ cw_error cw_Mat_pdlDims(MatWrapper *wrapper, int *t, ptrdiff_t *l, ptrdiff_t *c,
  )
 }
 cw_error cw_Mat_copyDataTo(MatWrapper *self, void *data, ptrdiff_t bytes) {
- ptrdiff_t shouldbe = self->held.elemSize() * self->held.cols * self->held.rows;
- SHOULDBE_CHECK(bytes, shouldbe)
- TRY_WRAP( memmove(data, self->held.ptr(), bytes); )
+ TRY_WRAP(
+  ptrdiff_t shouldbe = self->held.dims <= 0 ? 0 :
+   self->held.elemSize() * self->held.cols * self->held.rows;
+  SHOULDBE_CHECK(bytes, shouldbe)
+  memmove(data, self->held.ptr(), bytes);
+ )
 }
 cw_error cw_String_c_str(const char **ptr, StringWrapper *self) {
  TRY_WRAP( *ptr = self->held.c_str(); )
@@ -299,11 +302,12 @@ EOF
 }
 
 sub gen_const {
-  my ($text, $args) = @_;
+  my ($text, $args, $ret) = @_;
   (my $funcname = $text) =~ s#cv::##;
   $funcname =~ s#::#_#g;
-  my $t = "int cw_const_$funcname(@{[$args || '']})";
-  ("$t;\n", "$t { return (int)$text@{[$args ? '('.join(',',map +(split ' ')[-1], split /\s*,\s*/, $args).')' : '']}; }\n");
+  $ret = 'int' unless defined $ret;
+  my $t = "$ret cw_const_$funcname(@{[$args || '']})";
+  ("$t;\n", "$t { return ($ret)$text@{[$args ? '('.join(',',map +(split ' ')[-1], split /\s*,\s*/, $args).')' : '']}; }\n");
 }
 
 sub gen_chfiles {

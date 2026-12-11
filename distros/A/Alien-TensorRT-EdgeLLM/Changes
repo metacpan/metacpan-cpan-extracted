@@ -1,5 +1,9 @@
 Revision history for Alien-TensorRT-EdgeLLM
 
+0.014  2026-12-11
+        - Document EDGELLM_PREFIX and PERL_LOCAL_LIB_ROOT in =head1 ENVIRONMENT POD.
+        - Trim filler wording in documentation.
+
 0.013  2026-12-09
         - Probe EDGELLM_PREFIX, PERL_LOCAL_LIB_ROOT, and ~/perl5 for TensorRT-Edge-LLM headers and libraries.
         - Prefer shared libbridge.so when present (falling back to libedgellmCore + libedgellmTokenizer + libNvInfer_edgellm_plugin) with proper RPATHs.

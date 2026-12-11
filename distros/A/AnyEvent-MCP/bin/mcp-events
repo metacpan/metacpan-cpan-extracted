@@ -8,7 +8,7 @@ mcp-events - persistent HTTP-triggered MCP events
 
    mcp-events --name events
 
-   mcp-multibroker events --- mcp-events --name events --- --eager
+   mcp-multibroker events --- mcp-events --name events ---
 
 =head1 DESCRIPTION
 
@@ -44,9 +44,12 @@ another. Retrying an uncertain POST can cause duplicates. When signalling
 from a hook, log notification failures rather than letting them fail the
 underlying operation (e.g. delivery of a mail).
 
-The listener is active also with stdio and reverse MCP connections. Until
-the multibroker starts all children by default, use C<--eager>. The shared
-C<--print-url> option prints MCP connection URLs, not producer credentials.
+The listener is active also with stdio and reverse MCP connections. A
+spawned stdio server can shut down after five idle minutes without active
+subscriptions, pending verification or an explicit producer socket.
+While stopped its HTTP producer endpoint is unavailable until MCP use
+starts it again. The shared C<--print-url> option prints MCP connection URLs,
+not producer credentials.
 
 =head2 Delivery policies
 
@@ -577,6 +580,10 @@ sub producer_request {
 mcp_permissions undef;
 mcp_config
    server_name        => "mcp-events",
+   idle_exit          => 300,
+   on_idle_shutdown   => sub {
+      !defined $socket && !%verification && !grep $_->{expires} > time, values %$subscriptions
+   },
    short_instructions => "Create/list persistent event channels, issue HTTP producer tokens, subscribe to signal(channel). Supports immediate, throttle and debounce delivery.",
    instructions       => "Create a channel and use producer-create to get a trigger URL and token. Subscribe to signal with channel argument. POST JSON objects using the producer bearer token. Queue overflow discards old events; use epoch and seq to detect gaps. Durable channels persist pending delivery work. Revoke subscriptions or producer tokens individually; channel-delete removes everything.",
    event_profile      => $profile,

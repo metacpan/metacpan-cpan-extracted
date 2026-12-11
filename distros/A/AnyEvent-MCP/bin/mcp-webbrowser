@@ -74,14 +74,12 @@ C<http> to C<ws> yourself. The URL is remembered across tabs; the grant is
 per tab, not per website. Pages remain unexposed until explicitly allowed,
 and the menu on an unapproved tab contains only the Allow command.
 
-If C<mcp-multibroker> starts this broker as a stdio child, specify
-C<--eager> after the child's closing C<---> so the browser listener is
-available before the first MCP tool call:
+If C<mcp-multibroker> starts this broker as a stdio child, the browser
+listener is available once the child initializes, before any MCP tool call:
 
-   mcp-multibroker --stdio browser --- mcp-webbrowser --- --eager
+   mcp-multibroker --stdio browser --- mcp-webbrowser ---
 
-Without C<--eager>, the child does not start until an MCP tool needs it,
-and browser tabs cannot connect before then.
+Keep the listener running so browser tabs can connect.
 
 When allowed, the menu offers B<Disconnect MCP access to this tab>, the
 broker URL configuration and independent toggles for a tab-title indicator

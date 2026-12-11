@@ -15,7 +15,7 @@ use Carp;
 
 use Data::Identifier;
 
-our $VERSION = v0.39.04;
+our $VERSION = v0.39.05;
 
 
 sub as {
@@ -50,7 +50,7 @@ Data::Identifier::Interface::Simple - interface for objects with simple identifi
 
 =head1 VERSION
 
-version v0.39.04
+version v0.39.05
 
 =head1 SYNOPSIS
 

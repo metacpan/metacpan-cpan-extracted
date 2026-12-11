@@ -55,6 +55,11 @@ subtest fields => sub {
     like(dies { $row->raw_field('bogus') }, qr/^The aggregate row has no field 'bogus'/, "in the raw form too");
 };
 
+subtest to_json => sub {
+    my $row = agg_row({doc => '{"a":1}', n => 3, at => '2026-01-05', nothing => undef}, doc => {orm_type => $JSON, affinity => 'string'}, n => {}, at => {orm_type => $DT, type => 'date', affinity => 'string'}, nothing => {orm_type => $DT});
+    is($row->TO_JSON, {doc => {a => 1}, n => 3, at => '2026-01-05', nothing => undef}, "TO_JSON() converts each typed value with TO_JSON() on its column's type");
+};
+
 subtest direct_reads => sub {
     my $row = agg_row({n => 3, doc => '{"a":1}', nothing => undef}, n => {}, doc => {orm_type => $JSON, affinity => 'string'}, nothing => {orm_type => $JSON});
     ok(DBIx::QuickORM::AggregateRow->_direct_columns, "The class keeps its own reads, so field reads directly");

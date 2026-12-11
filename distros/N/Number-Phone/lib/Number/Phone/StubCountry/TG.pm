@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -66,24 +66,24 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{fr} = {"22827", "Région\ des\ Savanes",
-"22824", "Région\ des\ Plateaux",
-"22826", "Région\ de\ la\ Kara",
-"22823", "Région\ Maritime",
-"22822", "Lomé",
-"22825", "Région\ Centrale",};
 $areanames{en} = {"22827", "Savannah\ region",
-"22824", "Plateaux\ region",
-"22823", "Maritime\ region",
 "22826", "Kara\ region",
+"22825", "Central\ region",
+"22824", "Plateaux\ region",
 "22822", "Lome",
-"22825", "Central\ region",};
+"22823", "Maritime\ region",};
+$areanames{fr} = {"22822", "Lomé",
+"22824", "Région\ des\ Plateaux",
+"22823", "Région\ Maritime",
+"22827", "Région\ des\ Savanes",
+"22826", "Région\ de\ la\ Kara",
+"22825", "Région\ Centrale",};
 $areanames{es} = {"22827", "Región\ de\ Savannah",
-"22824", "Región\ Plateaux",
+"22825", "Región\ Central",
 "22826", "Región\ de\ Kara",
 "22823", "Región\ Marítima",
 "22822", "Lomé",
-"22825", "Región\ Central",};
+"22824", "Región\ Plateaux",};
 my $timezones = {
                '' => [
                        'Africa/Lome'

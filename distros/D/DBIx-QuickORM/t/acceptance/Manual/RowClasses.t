@@ -203,6 +203,40 @@ PERL
     is($orm->find(users => $draft->field('id'), cache => 0)->field('email'), 'draft@example.com', "with what modify set");
     $draft->delete;
 
+    # JSON
+    {
+        my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });    # the default row class
+
+        use JSON::PP;
+
+        my $ann  = $orm->insert(users => {name => 'Ann'});
+        my $data = $ann->TO_JSON;                                                          # {id => 1, name => 'Ann', created => '2024-02-03T04:05:06Z', ...}
+        my $text = JSON::PP->new->convert_blessed->encode([$orm->handle('users')->all]);
+
+        like($data, {name => 'Ann', created => qr/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\z/}, "TO_JSON() returns the fields, with a time as ISO 8601");
+        like($text, qr/^\[\{.*"name":"Ann"/,                                                      "a JSON encoder calls it");
+    }
+
+    package My::User;
+    use parent 'DBIx::QuickORM::Row';
+
+    # created as epoch seconds, and prefs left out
+    sub TO_JSON {
+        my $self = shift;
+        my $json = $self->SUPER::TO_JSON();
+        delete $json->{prefs};
+        $json->{created} = $self->field('created')->datetime_ref->epoch if defined $json->{created};
+        return $json;
+    }
+
+    package main;
+
+    {
+        my $json = $orm->insert(users => {name => 'Eve', prefs => {theme => 'dark'}})->TO_JSON;
+        like($json->{created}, qr/^\d+\z/, "an override returns its own form");
+        ok(!exists($json->{prefs}), "leaving out what it wants");
+    }
+
     # THE ROLE
     package My::RawRow;
     use Object::HashBase qw{<orm <table row_data <qorm_table};

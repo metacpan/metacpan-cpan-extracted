@@ -1,5 +1,8 @@
 Revision history for PDL-ML-Engine-ONNX
 
+0.017  2026-12-11
+        - Trim filler wording in documentation.
+
 0.016 2026-12-09
     - Depend on Alien::libonnxruntime (renamed from Alien::ONNXRuntime).
 

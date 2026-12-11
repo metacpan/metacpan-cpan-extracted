@@ -1,0 +1,15 @@
+RewriteEngine On
+
+# Serve real files directly when they exist.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# Preserve the requested URL path as PATH_INFO for the PETSGI Meatloaf binding.
+# Adjust /cgi-bin/pcc-demo-c64.cgi and PETSGI_BASE_PATH for your account.
+RewriteRule ^(.*)$ /cgi-bin/pcc-demo-c64.cgi/$1 [L,QSA]
+
+AddType application/octet-stream .bas .prg .p00
+AddType application/octet-stream .bin .rom .crt
+AddType application/octet-stream .d64 .d71 .d80 .d81 .d82 .d90 .dnp
+AddType application/octet-stream .g41 .g64 .g71 .nib .nbz
+AddType application/octet-stream .t64 .tap

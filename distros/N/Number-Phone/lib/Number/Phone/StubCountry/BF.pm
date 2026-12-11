@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101547;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -33,48 +33,8 @@ my $formatters = [
               ];
 
 my $validators = {
-                'fixed_line' => '
-          2(?:
-            0(?:
-              49|
-              5[23]|
-              6[5-7]|
-              9[016-9]
-            )|
-            4(?:
-              4[569]|
-              5[4-6]|
-              6[5-7]|
-              7[0179]
-            )|
-            5(?:
-              [34]\\d|
-              50|
-              6[5-8]
-            )
-          )\\d{4}
-        ',
-                'geographic' => '
-          2(?:
-            0(?:
-              49|
-              5[23]|
-              6[5-7]|
-              9[016-9]
-            )|
-            4(?:
-              4[569]|
-              5[4-6]|
-              6[5-7]|
-              7[0179]
-            )|
-            5(?:
-              [34]\\d|
-              50|
-              6[5-8]
-            )
-          )\\d{4}
-        ',
+                'fixed_line' => '2[045]\\d{6}',
+                'geographic' => '2[045]\\d{6}',
                 'mobile' => '
           (?:
             0[1-7]|
@@ -90,30 +50,9 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"2262099", "Béréba\/Fo\/Houndé",
-"2262541", "Léo\/Sapouy",
-"2262091", "Banfora",
-"2262454", "Yako",
-"2262097", "Bobo\-Dioulasso",
-"2262456", "Djibo",
-"2262470", "Pouytenga\/Koupéla",
-"2262544", "Koudougou",
-"226254", "Ouagadougou",
-"2262455", "Ouahigouya",
-"2262098", "Bobo\-Dioulasso",
-"2262096", "Orodara",
-"2262540", "Pô\/Kombissiri\/Koubri",
-"2262090", "Gaoua",
-"2262446", "Falagountou\/Dori",
-"226253", "Ouagadougou",
-"2262053", "Boromo\/Djibasso\/Nouna",
-"226204", "Kaya",
-"2262479", "Kantchari",
-"2262445", "Kaya",
-"2262471", "Tenkodogo",
-"2262477", "Fada\/Diabo",
-"2262052", "Dédougou",
-"2262449", "Falagountou\/Dori",};
+$areanames{en} = {"22625", "Kadiogo\,Bazèga\,Nahouri\,Zoundwéogo\,Kourwéogo\,Oubritenga",
+"22620", "Balés\,Banwa\,Kossi\,Mouhoun\,Nayala\,Sourou\,Comoé\,Léraba\,Houet\,Kénédougou\,Tuy\,Bougouriba\,Loba\,Noumbiel\,Poni\,Boulkiemdé\,Sanguié\,Sissili\,Ziro",
+"22624", "Boulgou\,Koulpélogo\,Kouritenga\,Gnagna\,Gourma\,Komandjari\,Kompienga\,Tapoa\,Ganzourgou\,Bam\,Namentenga\,Sanmatenga\,Loroum\,Passoré\,Yatenga\,Zondoma\,Oudalan\,Séno\,Soum\,Yagha",};
 my $timezones = {
                '' => [
                        'Africa/Ouagadougou'

@@ -1,13 +1,12 @@
 package Workflow::Config;
 
 use warnings;
-use strict;
 use v5.14.0;
 use parent qw( Class::Factory );
 use Data::Dumper qw( Dumper );
 use Workflow::Exception qw( configuration_error );
 
-$Workflow::Config::VERSION = '2.12';
+$Workflow::Config::VERSION = '2.13';
 
 # Map the valid type to the top-level XML tag or data
 # structure to look for.
@@ -117,7 +116,7 @@ Workflow::Config - Parse configuration files for the workflow components
 
 =head1 VERSION
 
-This documentation describes version 2.12 of this package
+This documentation describes version 2.13 of this package
 
 =head1 SYNOPSIS
 
@@ -232,6 +231,13 @@ files alongside the built-in parsers for XML and Perl files:
      persister => 'persister.perl',
  );
 
+This option is useful if you want to replace the standard parsers with
+your own:
+
+  # Explicitly register your configuration parser
+  Workflow::Config->unregister_factory_type( 'xml' );
+  Workflow::Config->register_factory_type( xml => 'MY::Workflow::YAML' );
+
 =head2 Inherited Methods
 
 =head3 new( $parser_type )
@@ -312,6 +318,8 @@ workflow pieces:
       state         \@
           name          $
           description   $
+          autorun       yes|no
+          may_stop      yes|no
           action        \@
               name            $
               resulting_state $ -or- \%

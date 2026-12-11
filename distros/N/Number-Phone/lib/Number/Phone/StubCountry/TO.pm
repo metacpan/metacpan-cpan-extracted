@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -95,33 +95,33 @@ my $validators = {
                 'voip' => '55[0-37-9]\\d{4}'
               };
 my %areanames = ();
-$areanames{en} = {"67680", "Niuas",
-"67676", "Vava\’u",
-"67638", "Vaini",
-"67640", "Kolovai",
-"67643", "Matangiake",
-"67642", "Masilamea",
-"67675", "Vava\’u",
-"67650", "\‘Eua",
-"67635", "Nakolo",
-"67636", "Nakolo",
-"67641", "Masilamea",
-"67630", "Pea",
-"67633", "Kolonga",
-"67632", "Muʻa",
+$areanames{en} = {"67660", "Ha\’apai",
+"67672", "Vava\’u",
 "6762", "Nuku\'alofa",
-"67634", "Kolonga",
+"67633", "Kolonga",
 "67671", "Vava\’u",
-"67679", "Vava\’u",
+"67640", "Kolovai",
 "67669", "Ha\’apai",
-"67674", "Vava\’u",
-"67631", "Muʻa",
-"67685", "Niuas",
 "67629", "Pea",
-"67660", "Ha\’apai",
-"67637", "Vaini",
+"67631", "Muʻa",
+"67638", "Vaini",
+"67632", "Muʻa",
+"67675", "Vava\’u",
+"67679", "Vava\’u",
+"67642", "Masilamea",
+"67634", "Kolonga",
+"67636", "Nakolo",
+"67680", "Niuas",
+"67650", "\‘Eua",
+"67630", "Pea",
+"67641", "Masilamea",
+"67676", "Vava\’u",
 "67670", "Vava\’u",
-"67672", "Vava\’u",};
+"67637", "Vaini",
+"67643", "Matangiake",
+"67685", "Niuas",
+"67635", "Nakolo",
+"67674", "Vava\’u",};
 my $timezones = {
                '' => [
                        'Pacific/Tongatapu'

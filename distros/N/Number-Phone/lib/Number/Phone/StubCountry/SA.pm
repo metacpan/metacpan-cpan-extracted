@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -84,18 +84,18 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{ar} = {"96616", "حائل\/القصيم",
-"96613", "الدمام\/الخبر\/الظهران",
-"96614", "المدينة\ المنورة\/عرعر\/تبوك\/ينبع\ البحر",
-"96617", "أبها\/نجران\/جازان",
-"96611", "الرياض\/الخرج",
-"96612", "مكة\/جدة",};
-$areanames{en} = {"96611", "Riyadh\/Kharj",
-"96612", "Makkah\/Jeddah",
+$areanames{en} = {"96616", "Hail\/Qasim",
 "96617", "Abha\/Najran\/Jezan",
-"96616", "Hail\/Qasim",
+"96611", "Riyadh\/Kharj",
 "96613", "Dammam\/Khobar\/Dahran",
+"96612", "Makkah\/Jeddah",
 "96614", "Madenah\/Arar\/Tabuk\/Yanbu",};
+$areanames{ar} = {"96616", "حائل\/القصيم",
+"96617", "أبها\/نجران\/جازان",
+"96612", "مكة\/جدة",
+"96614", "المدينة\ المنورة\/عرعر\/تبوك\/ينبع\ البحر",
+"96611", "الرياض\/الخرج",
+"96613", "الدمام\/الخبر\/الظهران",};
 my $timezones = {
                '' => [
                        'Asia/Riyadh'

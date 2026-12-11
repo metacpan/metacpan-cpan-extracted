@@ -1,0 +1,20 @@
+name         = "App-ansisubstr"
+script_files = [ "script/ansisubstr" ]
+authors_from = "script/ansisubstr"
+readme_from  = "script/ansisubstr"
+badges       = [ 'github-actions/test', 'metacpan' ]
+authority    = "cpan:UTASHIRO"
+
+module_maker = "ModuleBuildTiny"
+static_install = "auto"
+
+[release]
+branch = "main"
+
+[FileGatherer]
+exclude_match = [ '^\.superpowers/' ]
+
+[unsupported]
+os = [
+    "MSWin32",
+]

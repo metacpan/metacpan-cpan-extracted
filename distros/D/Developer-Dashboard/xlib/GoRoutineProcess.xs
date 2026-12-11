@@ -133,9 +133,19 @@ wait_process(pid)
         if (pid == 0 || pid > (UV)INT_MAX)
             croak("invalid GoRoutine child process identifier");
         do { result = waitpid((pid_t)pid, &status, 0); } while (result < 0 && errno == EINTR);
-        if (result < 0)
+        if (result < 0 && errno == ECHILD) {
+            /* The child has already been reaped - by another waiter in
+               this process, or by the kernel under a SIGCHLD disposition
+               that reaps children automatically - so no exit code
+               survives to report. Answer the 255 unknown status, the
+               same answer the Windows branch gives for a child whose
+               process object is already gone, instead of throwing an
+               error the caller cannot act on. */
+            RETVAL = 255;
+        }
+        else if (result < 0)
             croak("unable to wait for GoRoutine child process: %s", strerror(errno));
-        if (WIFEXITED(status)) RETVAL = WEXITSTATUS(status);
+        else if (WIFEXITED(status)) RETVAL = WEXITSTATUS(status);
         else if (WIFSIGNALED(status)) RETVAL = 128 + WTERMSIG(status);
         else RETVAL = 255;
     }

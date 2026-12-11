@@ -50,8 +50,8 @@ WriteMakefile(
     XS           => { 'xlib/HtmlEscape.xs' => 'xlib/HtmlEscape.c' },
     OBJECT       => 'xlib/HtmlEscape$(OBJ_EXT)',
     depend       => {
-        'xlib/HtmlEscape.c' => 'xlib/GoRoutine012.xs xlib/GoRoutineProcess.xs xlib/GoRoutineEvent.h xlib/GoRoutineEngine.h xlib/GoRoutineProcessNative.h xlib/Native.xs xlib/SystemMenu.xs xlib/SystemMenuNative.h',
-        'xlib/HtmlEscape$(OBJ_EXT)' => 'xlib/GoRoutineEvent.h xlib/GoRoutineEngine.h xlib/SystemMenuNative.h',
+        'xlib/HtmlEscape.c' => 'xlib/GoRoutine012.xs xlib/GoRoutineProcess.xs xlib/GoRoutineEvent.h xlib/GoRoutineEngine.h xlib/GoRoutineProcessNative.h xlib/Native.xs xlib/SystemMenu.xs xlib/SystemMenuNative.h xlib/Ps1.xs xlib/Ps1Engine.h',
+        'xlib/HtmlEscape$(OBJ_EXT)' => 'xlib/GoRoutineEvent.h xlib/GoRoutineEngine.h xlib/SystemMenuNative.h xlib/Ps1Engine.h',
     },
     INC          => '-Ixlib',
     LIBS         => [ $^O eq 'linux' ? '-ldl' : q{} ],
@@ -302,10 +302,26 @@ sub postamble {
       'xlib/HtmlEscape$(OBJ_EXT) : xlib/HtmlEscape.c',
       "\t\$(CCCMD) \$(CCCDLFLAGS) \"-I\$(PERL_INC)\" \$(PASTHRU_DEFINE) \$(DEFINE) -o \$@ xlib/HtmlEscape.c",
       q{};
+    # The generated xlib/HtmlEscape.c is a tracked file, and a clean
+    # checkout can stamp it newer than its .xs inputs; make then keeps
+    # the stale generated file and an XSUB added in a new .xs never
+    # reaches the extension (item 98 proof 528: the AMD64 leg built a
+    # Dashboard.so with no run_ps1 while the same tree was green on a
+    # machine whose timestamps happened to force the regeneration).
+    # The phony prerequisite makes the generated C always out of date,
+    # so MakeMaker's own xsubpp recipe runs on every build and the
+    # depend list above is honoured in substance, not only when the
+    # checkout's timestamps happen to favour it.
+    my $xs_c_force = join "\n",
+      '.PHONY: dd-regenerate-xs-c',
+      'dd-regenerate-xs-c: ;',
+      'xlib/HtmlEscape.c: dd-regenerate-xs-c',
+      q{};
     return "FULLPERL = \$(PERL) $runner\n\n"
       . $share_postamble
       . $helper_rules
       . $xs_rule
+      . $xs_c_force
       . <<'END_POSTAMBLE';
 .PHONY: clean-local-perl5lib-runner
 clean :: clean-local-perl5lib-runner

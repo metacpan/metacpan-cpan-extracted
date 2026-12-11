@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3::SSL::Cipher;
-$Crypt::OpenSSL3::SSL::Cipher::VERSION = '0.013';
+$Crypt::OpenSSL3::SSL::Cipher::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -21,7 +21,7 @@ Crypt::OpenSSL3::SSL::Cipher - An SSL Cipher
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 DESCRIPTION
 

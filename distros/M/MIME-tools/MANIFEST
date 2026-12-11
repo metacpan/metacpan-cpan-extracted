@@ -52,6 +52,7 @@ t/02-kwalitee.t
 t/02-pod-coverage.t
 t/02-pod.t
 t/99-prepare.t
+t/all-modules-have-use-warnings-strict.t
 t/ambiguous-parse.t
 t/attachment-filename-encoding.t
 t/blank-lines-in-preamble.t

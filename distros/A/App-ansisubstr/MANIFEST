@@ -1,0 +1,17 @@
+Build.PL
+Changes
+LICENSE
+META.json
+README.md
+cpanfile
+lib/App/ansisubstr.pm
+minil.toml
+script/ansisubstr
+t/00_compile.t
+t/01_range.t
+t/02_line.t
+t/03_run.t
+t/Runner.pm
+t/Util.pm
+META.yml
+MANIFEST

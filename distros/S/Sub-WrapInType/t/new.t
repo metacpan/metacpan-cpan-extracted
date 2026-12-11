@@ -125,4 +125,38 @@ subtest 'Use skip_invocant option' => sub {
 
 };
 
+subtest 'Use fullname option' => sub {
+
+  subtest 'Wrong parameter' => sub {
+    my $typed_code = Sub::WrapInType->new(
+      params  => Int,
+      isa     => Int,
+      code    => \&twice,
+      options => +{ fullname => 'SomeClass::twice' },
+    );
+    like dies { $typed_code->(2, 3) }, qr/Wrong number of parameters to SomeClass::twice; got 2; expected 1/;
+  };
+
+  subtest 'Wrong number of return values' => sub {
+    my $typed_code = Sub::WrapInType->new(
+      params  => Int,
+      isa     => [],
+      code    => sub { 2 },
+      options => +{ fullname => 'SomeClass::twice' },
+    );
+    like dies { $typed_code->(2) }, qr/Wrong number of return values on SomeClass::twice; got 1; expected 0/;
+  };
+
+  subtest 'Wrong type of return values' => sub {
+    my $typed_code = Sub::WrapInType->new(
+      params  => Int,
+      isa     => Int,
+      code    => sub { 'AAA' },
+      options => +{ fullname => 'SomeClass::hoge' },
+    );
+    like dies { $typed_code->(2) }, qr/SomeClass::hoge's return value Value "AAA" did not pass type constraint "Int"/;
+  };
+
+};
+
 done_testing;

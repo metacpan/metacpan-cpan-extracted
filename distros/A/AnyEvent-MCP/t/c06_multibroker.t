@@ -16,7 +16,7 @@ use File::Path ();
 use IO::Socket::INET ();
 use Time::HiRes ();
 
-print "1..167\n";
+print "1..188\n";
 my $test;
 sub ok($$) {
    my ($condition, $name) = @_;
@@ -106,7 +106,10 @@ mcp_start;
 };
 
 my $toolset = AnyEvent::MCP::Server::Toolset->new;
-$toolset->tool (echo => "HTTP echo", { type => "object" }, sub {
+my $file_meta = { "openai/fileParams" => ["file"], "example/extension" => { flags => ["a", 1] } };
+my $file_schema = { type => "object", properties => { map { $_ => { type => "string" } } qw(download_url file_id mime_type file_name) },
+   required => [qw(download_url file_id)], additionalProperties => Types::Serialiser::false };
+$toolset->tool (echo => "HTTP echo", { type => "object" }, _meta => $file_meta, sub {
    my ($req, $args) = @_;
    return $req->result ($args) unless $args->{progress};
    $req->progress (1, 2, "HTTP working");
@@ -123,6 +126,7 @@ $toolset->{tool}{echo}{definition}{annotations} = {
    title           => "Read a value",
 };
 $toolset->{tool}{echo}{definition}{inputSchema}{properties} = {
+   file => $file_schema,
    nested => { type => "object", properties => {
       secret_marmot => { type => "string", description => "Chromatic wombat identifier" },
    }},
@@ -196,6 +200,15 @@ ok $success && $result->{content}[0]{text} =~ /Proxy MCP servers/,
 ok !$tools{"list-tools"}{inputSchema}{additionalProperties},
    "list-tools schema forbids unknown arguments";
 ok $tools{"http.echo"}{annotations}{readOnlyHint}, "tool definition extensions preserved";
+my $canonical = AnyEvent::MCP::json->canonical;
+ok $canonical->encode ($tools{"http.echo"}{_meta}) eq $canonical->encode ($file_meta)
+   && $canonical->encode ($tools{"http.echo"}{inputSchema}{properties}{file}) eq $canonical->encode ($file_schema),
+   "file metadata and schema survive downstream discovery";
+my $file_arg = { download_url => "https://example.invalid/signed?secret=a%2Bb", file_id => "file_example",
+   mime_type => "application/octet-stream", file_name => "example.bin" };
+($success, $result) = wait_for (sub { $client->call ("http.echo", { file => $file_arg }, $_[0]) });
+ok $success && $canonical->encode ($result->{structuredContent}{file}) eq $canonical->encode ($file_arg),
+   "direct call forwards file object unchanged";
 
 {
    my $filtered = client (command => [@command[0..2], "--no-readonly-hint", @command[3..$#command]]);
@@ -362,8 +375,11 @@ my $hidden_http = AnyEvent::MCP::Client::JSONL->new (
    env => { PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio" },
 );
 ($success, $result) = wait_for (sub { $hidden_http->tools ($_[0]) });
-ok $success && @$result == 9 && !grep (/\Ahttp\./, map $_->{name}, @$result),
-   "HTTP hidden child omitted from normal tools/list";
+my @hidden_files = grep $_->{name} =~ /\Ahttp\./, @$result;
+ok $success && @$result == 10 && @hidden_files == 1 && $hidden_files[0]{name} eq "http.echo",
+   "native discovery advertises only the file tool of the hidden HTTP child";
+ok $canonical->encode ($hidden_files[0]{_meta}) eq $canonical->encode ($file_meta),
+   "hidden file tool retains native metadata";
 ($success, $result) = wait_for (sub { $hidden_http->call ("list-tools", {}, $_[0]) });
 ok $success && tool_count ($result) == 9 && !grep (/\Ahttp\./, tool_names ($result)),
    "unfiltered list-tools omits hidden child";
@@ -380,6 +396,7 @@ ok $success && tool_text ($result) eq "No matching tools.",
 ok $success && tool_count ($result) == 1 && (tool_names ($result))[0] eq "http.echo"
    && tool_text ($result) !~ /readOnlyHint|annotations/,
    "explicit search includes hidden broker, omits annotations, and matches case-insensitively";
+ok tool_text ($result) =~ /File inputs require a direct tool call/, "compact discovery warns about direct file calls";
 ($success, $result) = wait_for (sub {
    $hidden_http->call ("search-tools", { query => "echo", broker => "absent" }, $_[0]);
 });
@@ -886,6 +903,98 @@ ok $success && $result->{structuredContent}{ordinary} && $forced_discovers == 1,
 $force_client->close;
 delete $http->{on_http_request};
 
+# Different fs configurations overlap without either being a subset.
+# yama's nested fs namespace has the same definitions as alpha, in reverse order.
+{
+   my @servers;
+   my @args;
+   for my $prefix (qw(alpha beta gamma yama hidden)) {
+      my $set = AnyEvent::MCP::Server::Toolset->new;
+      my @names = $prefix eq "beta" ? qw(common read process different constraint hint write)
+                : $prefix eq "gamma" ? qw(common dynamic)
+                : qw(common read dynamic different constraint hint write);
+      @names = reverse @names if $prefix eq "yama";
+      for my $name (@names) {
+         $set->tool (
+            ($prefix eq "yama" ? "fs.$name" : $name),
+            $name eq "different" && $prefix eq "beta" ? "Changed description" : "$name fixture",
+            {
+               type => "object",
+               properties => { value => { type => $name eq "constraint" && $prefix eq "beta" ? "integer" : "string" } },
+            },
+            readonly => ($name eq "hint" && $prefix eq "beta" ? 1 : 0),
+            sub { $_[0]->result ({ provider => $prefix }) },
+         );
+      }
+      $set->tool (local => "local fixture", {}, sub { $_[0]->result ({}) }) if $prefix eq "yama";
+      my $server = AnyEvent::MCP::Server::HTTP->new (toolsets => [$set], auth => "none");
+      $server->listen;
+      push @servers, $server;
+      push @args, $prefix => $server->url (0), ($prefix eq "hidden" ? "--hidden" : ());
+   }
+   my $overlap = AnyEvent::MCP::Client::JSONL->new (
+      command => [$^X, "-Ilib", "bin/mcp-multibroker", @args],
+      env => { PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio" },
+   );
+
+   ($success, $result) = wait_for (sub { $overlap->call ("list-tools", {}, $_[0]) });
+   my $text = tool_text ($result);
+   my %listed = map { $_ => 1 } tool_names ($result);
+   ok $success && $text =~ /Identical complete tool sets \(interchange prefixes\): alpha, yama\.fs\./
+      && $text !~ /^yama\.fs\./m && $listed{"yama.local"},
+      "complete nested namespace equivalence ignores order, not unrelated tools";
+   ok $text =~ /Shared definitions \(next 1; interchange prefixes\): alpha, beta, gamma\.\n\nalpha\.common\n/
+      && $text =~ /Shared definitions \(next 2; interchange prefixes\): alpha, beta\.\n\nalpha\.read\n(?:  [^\n]*\n)+\nalpha\.write\n/
+      && $text =~ /Shared definitions \(next 1; interchange prefixes\): alpha, gamma\.\n\nalpha\.dynamic\n/
+      && !$listed{"beta.common"} && !$listed{"gamma.common"} && !$listed{"beta.read"}
+      && !$listed{"beta.write"} && !$listed{"gamma.dynamic"},
+      "non-subset overlaps and strict subsets are partitioned by provider set";
+   ok $listed{"alpha.dynamic"} && $listed{"beta.process"},
+      "unique configuration-specific definitions remain available";
+   ok $listed{"alpha.different"} && $listed{"beta.different"}
+      && $listed{"alpha.constraint"} && $listed{"beta.constraint"}
+      && $listed{"alpha.hint"} && $listed{"beta.hint"},
+      "different descriptions, argument schemas and annotations prevent equivalence";
+   ok $text !~ /\bhidden\b.*(?:interchange prefixes|alpha|beta|gamma|yama\.fs)/m
+      && !$listed{"hidden.common"} && $text !~ /interchange prefixes\):[^\n]*\bhidden\b/,
+      "hidden namespace not exposed by equivalence";
+   ok scalar (grep /^Identical complete tool sets/, split /\n/, $text) == 1,
+      "complete equivalence stated only once";
+
+   ($success, $result) = wait_for (sub { $overlap->call ("search-tools", { query => "read" }, $_[0]) });
+   $text = tool_text ($result);
+   ok $success && tool_count ($result) == 1 && (tool_names ($result))[0] eq "alpha.read"
+      && $text =~ /Identical complete tool sets \(interchange prefixes\): alpha, yama\.fs\./
+      && $text =~ /Shared definitions \(next 1; interchange prefixes\): alpha, beta\./
+      && $text !~ /interchange prefixes\):[^\n]*gamma/,
+      "search distinguishes complete equivalence from matching subset";
+   ($success, $result) = wait_for (sub { $overlap->call ("search-tools", { query => "yama" }, $_[0]) });
+   $text = tool_text ($result);
+   ok $success && $text =~ /Identical complete tool sets \(interchange prefixes\): alpha, yama\.fs\./
+      && $text =~ /^alpha\.read$/m && $text =~ /^yama\.local$/m,
+      "search still matches names of equivalent nested providers";
+   ($success, $result) = wait_for (sub { $overlap->call ("search-tools", { query => "read", broker => "beta" }, $_[0]) });
+   ok $success && tool_count ($result) == 1 && (tool_names ($result))[0] eq "beta.read"
+      && tool_text ($result) !~ /interchange prefixes/,
+      "explicit broker search is not expanded to other brokers";
+   ($success, $result) = wait_for (sub { $overlap->call ("list-tools", { broker => "hidden" }, $_[0]) });
+   ok $success && (grep $_ eq "hidden.read", tool_names ($result))
+      && tool_text ($result) !~ /interchange prefixes/,
+      "explicit hidden broker listing remains unchanged";
+   ($success, $result) = wait_for (sub { $overlap->call ("list-tools", { broker => "yama", name => "fs.read" }, $_[0]) });
+   ok $success && tool_text ($result) =~ /^yama\.fs\.read\n/ && tool_schema ($result)->{properties}{value}{type} eq "string",
+      "exact nested tool detail remains unchanged";
+   ($success, $result) = wait_for (sub { $overlap->tools ($_[0]) });
+   my %names = map { $_->{name} => 1 } @$result;
+   ok $success && $names{"alpha.read"} && $names{"beta.read"} && $names{"yama.fs.read"} && !$names{"hidden.read"},
+      "native tools/list still forwards each visible qualified definition";
+   ($success, $result) = wait_for (sub { $overlap->call ("call-tool", { name => "yama.fs.read" }, $_[0]) });
+   ok $success && $result->{structuredContent}{provider} eq "yama",
+      "equivalent nested prefix routes to the requested provider";
+   $overlap->close;
+   $_->close for @servers;
+}
+
 my $bulk = AnyEvent::MCP::Server::Toolset->new;
 $bulk->tool (huge => "elephant\nSecond description line", {
    type => "object", required => ["payload"], properties => {
@@ -943,12 +1052,13 @@ for my $i (0 .. 29) {
 my $bulk_server = AnyEvent::MCP::Server::HTTP->new (toolsets => [$bulk], auth => "none");
 $bulk_server->listen;
 my $bulk_client = AnyEvent::MCP::Client::JSONL->new (
-   command => [$^X, "-Ilib", "bin/mcp-multibroker", bulk => $bulk_server->url (0)],
+   command => [$^X, "-Ilib", "bin/mcp-multibroker", bulk => $bulk_server->url (0), "bulk-copy" => $bulk_server->url (0)],
    env => { PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio" },
 );
 ($success, $result) = wait_for (sub { $bulk_client->call ("search-tools", { query => "needle" }, $_[0]) });
-ok $success && tool_count ($result) == 25 && tool_text ($result) =~ /5 more matching tools/,
-   "search returns top 25 and reports 5 more matching tools";
+ok $success && tool_count ($result) == 25 && tool_text ($result) =~ /5 more matching tool definitions/
+   && tool_text ($result) =~ /Identical complete tool sets \(interchange prefixes\): bulk, bulk-copy\./,
+   "search returns 25 distinct definitions and reports 5 more despite equivalent brokers";
 my @ranked_names = tool_names ($result);
 ok $ranked_names[0] eq "bulk.widget29"
    && $ranked_names[1] eq "bulk.widget00" && $ranked_names[24] eq "bulk.widget23",
@@ -1046,16 +1156,25 @@ for my $cli (1, 0) {
    my @auth_options = $cli ? ("--token", "upstream-first", "--token", "upstream-second") : ();
    File::Path::mkpath ("$dir/http_config/$cli/anyevent-mcp", 0, 0700);
    write_file "$dir/http_config/$cli/anyevent-mcp/global.ini",
-      "[instance default]\nbind = " . ($cli ? "127.0.0.2:$port" : "127.0.0.1:$port") . "\n";
+      "[instance default]\nbind = " . ($cli ? "127.0.0.2:$port" : "127.0.0.1:$port") . "\n"
+      . ($cli ? "" : "\n[global]\nuser.alice=1\n");
    chmod 0600, "$dir/http_config/$cli/anyevent-mcp/global.ini" or die "chmod: $!";
-   my ($url, $url_error);
+   my ($url, $url_error, $alice_url);
    {
       local $ENV{XDG_CONFIG_HOME} = "$dir/http_config/$cli";
       my $cv = AnyEvent::Util::run_cmd (
-         [$^X, "-Ilib", "bin/mcp-multibroker", @auth_options, ($cli ? ("--bind=127.0.0.1:$port") : ()), "--print-url"],
+         [$^X, "-Ilib", "bin/mcp-multibroker", @auth_options, ($cli ? ("--bind=127.0.0.1:$port", "--print-url") : "--print-url=default")],
          ">" => \$url, "2>" => \$url_error,
       );
       $cv->recv == 0 or die "multibroker --print-url: $url_error\n";
+      unless ($cli) {
+         $cv = AnyEvent::Util::run_cmd (
+            [$^X, "-Ilib", "bin/mcp-multibroker", "--print-url=alice"],
+            ">" => \$alice_url, "2>" => \$url_error,
+         );
+         $cv->recv == 0 or die "multibroker --print-url=alice: $url_error\n";
+         $alice_url =~ s/\s+# user [^\n]*\n?\z//;
+      }
    }
    chomp $url;
    $url =~ s/\s+# user [^\n]*\z//;
@@ -1070,7 +1189,9 @@ for my $cli (1, 0) {
          XDG_CONFIG_HOME => "$dir/http_config/$cli",
       );
       $server_cv = AnyEvent::Util::run_cmd (
-         [$^X, "-Ilib", "bin/mcp-multibroker", @auth_options, ($cli ? ("--bind=127.0.0.1:$port") : ()), child => $command[-1]],
+         [$^X, "-Ilib", "bin/mcp-multibroker", @auth_options,
+          ($cli ? ("--bind=127.0.0.1:$port") : ("--ask", "none", "--auto-allow", "user=default")),
+          child => $command[-1], ($cli ? () : "--guard")],
          "<" => "/dev/null", ">" => \$stdout, "2>" => \$stderr, '$$' => \$pid, close_all => 1,
       );
    }
@@ -1127,6 +1248,29 @@ for my $cli (1, 0) {
       $http_ok = $success && $result->{structuredContent}{alternate};
       ok $http_ok, "second upstream --token authenticates";
       $http_diag->("second token", [$success, $result]) unless $http_ok;
+      $web->close;
+   } else {
+      $web = AnyEvent::MCP::Client::HTTP->new (url => $url);
+      ($success, $result) = wait_for (sub {
+         $web->call ("call-tool", { name => "child.status" }, $_[0]);
+      });
+      ok $success && exists $result->{structuredContent}{cancelled},
+         "user-only allowance covers other guarded tools through call-tool";
+      ($success, $result) = wait_for (sub {
+         $web->call ("child.echo", { protected => 1 }, $_[0]);
+      });
+      ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+         "guard allowance does not approve downstream permission requests";
+      $web->close;
+      $web = AnyEvent::MCP::Client::HTTP->new (url => $alice_url);
+      ($success, $result) = wait_for (sub { $web->call ("child.echo", {}, $_[0]) });
+      ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+         "guard allowance does not match another authenticated user";
+      ($success, $result) = wait_for (sub {
+         $web->call ("child.echo", {}, $_[0], _meta => { "anyevent-mcp/user" => "global:default" });
+      });
+      ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+         "untrusted upstream cannot assert a different user to get automatic approval";
       $web->close;
    }
    ok -f "$dir/http_config/$cli/anyevent-mcp/global.ini", "default HTTP startup stores its master secret";

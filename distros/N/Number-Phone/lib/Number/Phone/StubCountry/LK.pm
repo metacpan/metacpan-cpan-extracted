@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -93,35 +93,35 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"9482", "Kandy",
-"9432", "Chilaw\,\ Puttalam",
-"9463", "Ampara",
-"9426", "Trincomalee",
-"9427", "Polonnaruwa",
-"9436", "Avissawella\,\ Colombo",
-"9437", "Kurunegala",
-"9447", "Hambantota",
-"9411", "Colombo",
-"9491", "Galle",
-"9452", "Nuwara\ Eliya",
-"9433", "Gampaha",
-"9457", "Bandarawela\,\ Badulla",
-"9466", "Matale",
-"9467", "Kalmunai\,\ Ampara",
-"9423", "Mannar",
-"9451", "Hatton\,\ Nuwara\ Eliya",
-"9435", "Kegalle",
+$areanames{en} = {"9454", "Nawalapitiya\,\ Kandy",
 "9445", "Ratnapura",
-"9454", "Nawalapitiya\,\ Kandy",
+"9411", "Colombo",
+"9436", "Avissawella\,\ Colombo",
+"9467", "Kalmunai\,\ Ampara",
+"9432", "Chilaw\,\ Puttalam",
+"9423", "Mannar",
 "9425", "Anuradhapura",
-"9441", "Matara",
-"9438", "Panadura\,\ Kalutara",
-"9431", "Negombo\,\ Gampaha",
+"9463", "Ampara",
 "9465", "Batticaloa",
-"9455", "Badulla",
-"9424", "Vavuniya",
+"9427", "Polonnaruwa",
+"9452", "Nuwara\ Eliya",
+"9421", "Jaffna",
+"9441", "Matara",
 "9434", "Kalutara",
-"9421", "Jaffna",};
+"9447", "Hambantota",
+"9457", "Bandarawela\,\ Badulla",
+"9435", "Kegalle",
+"9433", "Gampaha",
+"9438", "Panadura\,\ Kalutara",
+"9426", "Trincomalee",
+"9491", "Galle",
+"9451", "Hatton\,\ Nuwara\ Eliya",
+"9424", "Vavuniya",
+"9482", "Kandy",
+"9437", "Kurunegala",
+"9466", "Matale",
+"9455", "Badulla",
+"9431", "Negombo\,\ Gampaha",};
 my $timezones = {
                '' => [
                        'Asia/Colombo'

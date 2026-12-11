@@ -1,5 +1,9 @@
 Revision history for PDL-IO-Arrow
 
+0.016  2026-12-11
+        - Replace exit 0 in Makefile.PL with Alien::Arrow CONFIGURE_REQUIRES fallback (unless PDL_USE_SYSTEM_LIBS=1) and non-zero die.
+        - Remove stale Makefile.PL NA notes and trim filler wording in documentation.
+
 0.015  2026-12-09
         - Bump PDL prerequisite to >= 2.093.
         - Populate namespaced ->hdr metadata ({ name, format, meta => { source } }) on ndarrays returned by rarrow() and rparquet(), with t/hdr-metadata.t coverage.

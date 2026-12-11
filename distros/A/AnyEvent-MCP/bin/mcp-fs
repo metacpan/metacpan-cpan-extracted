@@ -16,10 +16,10 @@ C<mcp-fs> gives an MCP client tools to read, search and change files, and
 run commands. An assistant can use these tools to work on your projects
 without you writing a Perl server.
 
-Start it with one or more project directories, called workdirs, or with
-C<--dynamic> to allow adding workdirs at runtime. The client connects
-to the server, lists its tools and makes requests. A request can
-select one of these workdirs; with only one, the selection can be omitted.
+Start it with zero or more project directories, called workdirs. Clients
+can add temporary workdirs at runtime unless C<--no-dynamic> is specified.
+The client connects to the server, lists its tools and makes requests.
+A request can select a workdir; with only one, the selection can be omitted.
 Tools operate on files on disk. To work with unsaved Vim buffers, use
 L<mcp-vim>.
 
@@ -108,12 +108,12 @@ two text tables, without starting a worker. Paths are JSON-encoded strings.
 =item C<workdir-add>
 
 Add an absolute directory path on the server's selected host and return its
-temporary negative ID. Requires C<--dynamic> and C<admin> permission with
-the C<world-write> grant.
+temporary negative ID. Requires C<admin> permission with the C<world-write>
+grant (critical confirmation when prompted). Disabled by C<--no-dynamic>.
 
 =item C<workdir-remove>
 
-Remove a temporary workdir by negative ID. Requires C<--dynamic>. Requests
+Remove a temporary workdir by negative ID. Disabled by C<--no-dynamic>. Requests
 already using the workdir are not cancelled.
 
 =item C<list-grants>
@@ -143,6 +143,23 @@ Search files using a literal pattern or PCRE.
 =item C<file-write>
 
 Write Base64 bytes at an offset without implicit truncation.
+
+=item C<import-file>
+
+Import a client-provided file (OpenAI C<openai/fileParams>) into a new
+file. Requires curl 7.63 or newer in the worker and the C<host-network> grant in addition
+to the destination write grant. HTTP(S) GET, TLS verification, up to five
+redirects (no HTTPS downgrade). Download URL sent privately through stdin,
+not logged or passed in argv. No Base64 or conversion. Default download
+limit 512 MiB, configurable up to 2147483647 bytes; timeout 120 seconds,
+configurable to 300. A file object is not proof of its origin; the network
+grant authorizes the fetch, including redirects. Download into an unlinked
+temporary file on the destination filesystem, then copy and publish by
+hardlink without replacing an existing pathname. This can temporarily use
+twice the downloaded size in disk space. Forced termination during the
+final copy may leave a temporary sibling but not a partial destination.
+Use a separate pathname operation for deliberate replacement. Returns bytes and SHA-256
+(if Digest::SHA is available).
 
 =item C<path-op>
 
@@ -216,7 +233,7 @@ merely because its output filter failed.
 
 =head2 Host process diagnostics
 
-C<--process> enables experimental Linux host diagnostics, independent of
+C<--host-process> enables experimental Linux host diagnostics, independent of
 workdirs. These are fixed operations running on the selected host as the
 configured worker user, outside bubblewrap. They do not provide a shell.
 The host's own procfs, ptrace, perf and tracefs permissions still apply.
@@ -415,18 +432,26 @@ The following switches are specific to C<mcp-fs>.
 
 =over
 
-=item --dynamic
+=item --no-dynamic
 
-Allow clients to add arbitrary existing directories on the selected host as
-temporary workdirs, and remove them again. Disabled by default. Adding requires
-the C<admin> action with C<world-write> permission. Existing permission rules
-still apply, including wildcard rules and all-workdirs grants, which will
-also cover added workdirs. Enable only for trusted clients.
+Disable adding and removing temporary workdirs at runtime, even if permission
+rules would allow it. By default, clients can add arbitrary existing
+directories on the selected host with C<admin> action and C<world-write>
+permission. Interactive approval is critical; matching automatic and saved
+rules still apply without prompting. All-workdirs grants cover added workdirs.
+Use C<--no-dynamic> for a fixed set of workdirs, especially when providing
+the server to other users or using broad automatic permissions.
+
 Temporary workdirs have random IDs from -1 to -99999, unique among currently
-configured workdirs, and disappear on restart. No initial workdirs are
-required with this option.
+configured workdirs, and disappear on restart. Saved permission rules do not:
+workdir scopes match the verbatim logical pathname, not its numeric ID.
+Removing a temporary workdir does not revoke its rules, including saved
+admin rules for adding that pathname. Re-adding the same logical pathname
+or configuring it at startup makes its unexpired rules applicable again.
+No initial workdirs are required unless both dynamic workdirs and host
+process diagnostics are disabled.
 
-=item --process
+=item --host-process
 
 Enable experimental Linux host process diagnostics. Off by default. No
 initial workdirs are required. The diagnostic grants are independent of
@@ -647,7 +672,7 @@ use the host environment. Directories outside the normal runtime mounts
 still need a configured mount to be accessible.
 
 =item C<executable.find>, C<executable.grep>, C<executable.patch>,
-C<executable.perl>, C<executable.sed>, C<executable.bwrap>
+C<executable.perl>, C<executable.sed>, C<executable.curl>, C<executable.bwrap>
 
 Override automatic executable discovery. Explicit choices must resolve to
 executable files and are trusted instead of version-probed, except for
@@ -835,7 +860,7 @@ arguments.
 =head2 Host process grants
 
 These grants apply only to the fixed diagnostic tools enabled by
-C<--process>, not to C<exec> or C<--exec-cmd>.
+C<--host-process>, not to C<exec> or C<--exec-cmd>.
 
 =over 4
 
@@ -924,7 +949,7 @@ C<file-read>, C<read-lines>, C<grep>.
 
 =item C<write>
 
-C<file-write>, C<file-patch>.
+C<file-write>, C<file-patch>, C<import-file> (also needs C<host-network>).
 
 =item C<manage>
 
@@ -1058,7 +1083,7 @@ sub find_executable {
 Getopt::Long::Configure qw(bundling no_ignore_case require_order);
 
 my $sandbox_mode = "bwrap";
-my $usage = "Usage: $0 [OPTION]... WORKDIR [WORKDIR]...\n"
+my $usage = "Usage: $0 [OPTION]... [WORKDIR]...\n"
    . "       $0 --exec-cmd GRANT,... [--] [COMMAND [ARG]...]\n";
 
 my $server_options = mcp_getoptions
@@ -1075,8 +1100,8 @@ my $server_options = mcp_getoptions
          ["--exec-prefix COMMAND", "Prefix worker commands (e.g. sudo -n), locally or remotely"],
          ["--sudo[=USER]", "Run workers through sudo -n, optionally as USER; overrides --exec-prefix"],
          ["--bwrap PATH", "Path to the bubblewrap executable"],
-         ["--dynamic", "Allow adding and removing temporary workdirs"],
-         ["--process", "Enable experimental host process diagnostics"],
+         ["--no-dynamic", "Disable adding and removing temporary workdirs"],
+         ["--host-process", "Enable experimental host process diagnostics"],
          ["--exec-cmd GRANT,...", "Run a command directly with the named grants"],
       ],
       examples       => "  $0 --stdio /home/alice/src/project\n"
@@ -1090,8 +1115,8 @@ my $server_options = mcp_getoptions
    "rsh|e=s"    => \my $rsh,
    "exec-cmd=s" => \my $exec_cmd,
    "bwrap=s"    => \my $bwrap,
-   "dynamic"    => \my $dynamic,
-   "process"    => \my $process,
+   "no-dynamic" => \my $no_dynamic,
+   "host-process" => \my $process,
    "host-dac!"  => \my $host_dac,
    "exec-prefix=s" => \my $exec_prefix,
    "sudo:s"     => \my $sudo,
@@ -1100,7 +1125,7 @@ my $server_options = mcp_getoptions
 my $name = $server_options->{name};
 my $stdio = delete $server_options->{stdio};
 
-(defined $exec_cmd or $dynamic or $process or @ARGV)
+(defined $exec_cmd or !$no_dynamic or $process or @ARGV)
    or die $usage;
 
 $sandbox_mode =~ /\A(?:bwrap|auto|none)\z/
@@ -1453,7 +1478,7 @@ if ($remote) {
          (defined $ENV{WAYLAND_DISPLAY} ? $ENV{WAYLAND_DISPLAY} : "wayland-0");
    };
 
-   my @names = qw(perl find grep patch sed git svn cvs hg);
+   my @names = qw(perl find grep patch sed git svn cvs hg curl);
    my @args = (
       $sandbox_path, $sandbox_mode, $bwrap, ($host_dac ? 1 : 0), scalar @workdir,
       (map { AnyEvent::MCP::utf8enc $_ } @workdir),
@@ -1590,6 +1615,12 @@ $permissions = AnyEvent::MCP::Server::Permissions->new (
    program => "mcp-fs",
    auto_axis => "grants",
    sandbox_grants             => \%sandbox_grant,
+   # Configured workdirs are the intended working environment.
+   sandbox_grant_severities => {
+      (map { $_ => "warning" } qw(homedir-read world-read host-network host-gpu shared-tmp host-process-read)),
+      (map { $_ => "danger" } qw(homedir-write world-write ssh-agent host-x11 host-wayland
+         user-dbus host-dbus host-proc host-process-debug host-process-environment host-process-memory)),
+   },
    sandbox_grant_descriptions => sub {
       my ($request) = @_;
 
@@ -1630,7 +1661,7 @@ mcp_permissions $permissions;
 my %tool_action = (
    stat => "inspect", list => "inspect", find => "inspect",
    "file-read" => "read", "read-lines" => "read", grep => "read",
-   "file-write" => "write", "file-patch" => "write",
+   "file-write" => "write", "file-patch" => "write", "import-file" => "write",
    "path-op" => "manage", exec => "exec",
    "host-process-report" => "read",
 );
@@ -1736,12 +1767,12 @@ sub fs_permission_dimensions {
 }
 
 sub fs_require_paths {
-   my ($req, $workdir, $identity, $paths, $mode, $reason, $details) = @_;
+   my ($req, $workdir, $identity, $paths, $mode, $reason, $details, @extra_grants) = @_;
 
    my %seen;
    $paths = [grep !$seen{$_}++, @$paths];
    my %need = map { (fs_path_capability $workdir, $_, $mode) => 1 } @$paths;
-   %need = map { $_ => 1 } fs_effective_grants (keys %need);
+   %need = map { $_ => 1 } fs_effective_grants (keys %need, @extra_grants);
    my @grants = sort keys %need;
    my $grant = fs_require_permission ($req, $identity, {
       tool           => $req->{tool},
@@ -2113,7 +2144,7 @@ my $probe = q{#perl
    }
 };
 
-my @names = qw(perl find grep patch sed git svn cvs hg);
+my @names = qw(perl find grep patch sed git svn cvs hg curl);
 my $perl_name = $executable{perl} || "perl";
 my %program = %remote_program;
 unless ($remote) {
@@ -2681,7 +2712,7 @@ sub fs_command {
 
    my @command = ((fs_sandbox $workdir, $grants, @home_files),
       $bwrap ? @$argv
-         : ($remote ? $perl : $^X, "-e", 'chdir shift or die "chdir: $!"; exec @ARGV; die "exec: $!";', $workdir_bytes, @$argv));
+         : ($remote ? $perl : $^X, "-e", 'chdir shift or die "chdir: $!"; exec {$ARGV[0]} @ARGV; die "exec: $!";', $workdir_bytes, @$argv));
    my ($stdout, $stderr) = ("", "");
    my ($stdout_cut, $stderr_cut);
 
@@ -3788,7 +3819,7 @@ mcp_tool "workdir-add" =>
    sub {
       my ($req, $args) = @_;
 
-      $dynamic or die "Dynamic workdirs are disabled. Ask the user to start mcp-fs with --dynamic to enable them.\n";
+      $no_dynamic and die "Dynamic workdirs are disabled by --no-dynamic.\n";
       my $identity = $args->{path};
       $identity =~ m{\A/} && $identity !~ /\0/
          or die "workdir must be an absolute path without NUL\n";
@@ -3867,7 +3898,7 @@ mcp_tool "workdir-remove" =>
    sub {
       my ($req, $args) = @_;
 
-      $dynamic or die "Dynamic workdirs are disabled. Ask the user to start mcp-fs with --dynamic to enable them.\n";
+      $no_dynamic and die "Dynamic workdirs are disabled by --no-dynamic.\n";
       my $id = $args->{workdir};
       $id < 0 && delete $workdirs{$id} or die "Unknown temporary workdir ID '$id'\n";
       $req->reply (fs_text_result ("Removed workdir $id"));
@@ -4259,7 +4290,7 @@ $sed && mcp_tool read_lines =>
       my ($workdir, $identity) = fs_workdir $args->{workdir};
       my $path = fs_path $workdir, $args->{path};
       my @range = map {
-         my ($start, $end) = /\A([1-9]\d*)(?:,([1-9]\d*))?\z/
+         my ($start, $end) = /\A([1-9][0-9]*)(?:,([1-9][0-9]*))?\z/
             or die "invalid line range\n";
          $end //= $start;
          $start <= $end
@@ -4424,6 +4455,145 @@ $perl && mcp_tool file_write =>
          } else {
             $req->error ("invalid file-write status\n");
          }
+      };
+   }
+;
+
+# one-shot worker; neither the signed URL nor the file body enters argv.
+my $file_import = q{#perl
+   use File::Temp ();
+   use File::Basename ();
+   use IPC::Open3 ();
+
+   my ($curl, $path, $limit, $timeout) = @ARGV;
+   binmode STDIN;
+   my $url = do { local $/; <STDIN> };
+   my $redirect = $url =~ /^https:/i ? "=https" : "=http,https";
+   -e $path || -l $path and die "destination already exists\n";
+
+   my $dir = File::Basename::dirname $path;
+   my $spool = File::Temp->new (DIR => $dir, TEMPLATE => ".mcp-import-XXXXXXXX");
+   my $status = File::Temp->new (TMPDIR => 1);
+   unlink $spool->filename or die "unlink download tempfile: $!\n";
+   unlink $status->filename or die "unlink status tempfile: $!\n";
+   binmode $spool;
+   my $sha = eval { require Digest::SHA; Digest::SHA->new (256) };
+
+   my $pid = IPC::Open3::open3 (my $in, my $stream, ">&" . fileno ($status),
+      $curl, "--disable", "--silent", "--fail", "--location", "--max-redirs", 5,
+      "--proto", "=http,https", "--proto-redir", $redirect, "--globoff", "--path-as-is",
+      "--max-time", $timeout, "--max-filesize", $limit,
+      "--write-out", "%{stderr}%{http_code}", "--config", "-");
+   binmode $stream;
+   local $SIG{PIPE} = "IGNORE";
+   my $bytes = 0;
+   my $ok = eval {
+      print {$in} qq{url = "$url"\n} or die "write curl config: $!\n";
+      close $in or die "close curl config: $!\n";
+      for (;;) {
+         defined (my $n = read $stream, my $buf, 65536) or die "read download: $!\n";
+         last unless $n;
+         ($bytes += $n) <= $limit or die "download exceeds byte limit\n";
+         print {$spool} $buf or die "write download tempfile: $!\n";
+         $sha->add ($buf) if $sha;
+      }
+      1
+   };
+   my $error = $@;
+   kill "KILL", $pid unless $ok;
+   close $stream;
+   waitpid $pid, 0;
+   my $exit = $?;
+   die $error unless $ok;
+
+   seek $status, 0, 0 or die "seek HTTP status: $!\n";
+   my $http = do { local $/; <$status> };
+   $http = "unknown" unless defined $http && $http =~ /\A[0-9]{3}\z/;
+   !$exit && $http eq "200"
+      or die "download failed (HTTP $http, curl exit " . ($exit >> 8) . ", signal " . ($exit & 127) . ")\n";
+   seek $spool, 0, 0 or die "seek download tempfile: $!\n";
+
+   # only now create a named sibling. link publishes without clobbering
+   # a destination that appeared during the transfer.
+   my $out = File::Temp->new (DIR => $dir, TEMPLATE => ".mcp-import-XXXXXXXX");
+   binmode $out;
+   for (;;) {
+      defined (my $n = read $spool, my $buf, 65536) or die "read download tempfile: $!\n";
+      last unless $n;
+      print {$out} $buf or die "write import tempfile: $!\n";
+   }
+   chmod (0666 & ~umask, $out) or die "chmod import tempfile: $!\n";
+   close $out or die "close import tempfile: $!\n";
+   link $out->filename, $path or die "publish import: $!\n";
+   print $bytes, ($sha ? " " . $sha->hexdigest : ""), "\n";
+};
+
+$program{curl} && mcp_tool import_file =>
+   "Import a client file into a NEW file. Direct tool call for automatic file injection. No clobber. "
+   . "HTTP(S) GET in sandbox, host-network + destination write grants. No Base64. Returns bytes and SHA-256 when available.",
+   {
+      type => "object",
+      properties => {
+         file => {
+            type => "object",
+            properties => {
+               download_url => { type => "string" },
+               file_id      => { type => "string" },
+               mime_type    => { type => "string" },
+               file_name    => { type => "string" },
+            },
+            required => [qw(download_url file_id)],
+            additionalProperties => \0,
+         },
+         path => { type => "string", description => "Destination filename; must not exist. Do not derive it implicitly from file_name." },
+         workdir => $workdir_schema,
+         max_bytes => { type => "integer", minimum => 1, maximum => 2147483647, default => 536870912,
+            description => "Maximum downloaded bytes." },
+         timeout => { type => "integer", minimum => 1, maximum => 300, default => 120,
+            description => "Download timeout seconds." },
+         reason => { type => "string", description => "Why access needed. Do not include the download URL." },
+      },
+      required => [qw(file path)],
+      additionalProperties => \0,
+   },
+   _meta => { "openai/fileParams" => ["file"] },
+   sub {
+      my ($req, $args) = @_;
+
+      my $file = $args->{file};
+      ref $file eq "HASH" && defined $file->{file_id} && length $file->{file_id} && !ref $file->{file_id}
+         or die "file requires a nonempty file_id\n";
+      for (qw(mime_type file_name)) {
+         !exists $file->{$_} || defined $file->{$_} && !ref $file->{$_}
+            or die "invalid file $_\n";
+      }
+      my $url = $file->{download_url};
+      defined $url && !ref $url && length $url <= 65536 && $url !~ /[^\x21-\x7e]|["\\]/
+         or die "invalid download URL\n";
+      my ($origin) = $url =~ m{\A(https?://(?:\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::[0-9]+)?)(?:[/?][^#]*)?\z}i;
+      defined $origin or die "expected HTTP(S) download URL without userinfo or fragment\n";
+      my $limit = $args->{max_bytes} // 536870912;
+      $limit =~ /\A[1-9][0-9]*\z/ && $limit <= 2147483647 or die "invalid max_bytes\n";
+      my $timeout = $args->{timeout} // 120;
+      $timeout =~ /\A[1-9][0-9]*\z/ && $timeout <= 300 or die "invalid timeout\n";
+      my ($workdir, $identity) = fs_workdir $args->{workdir};
+      my $path = fs_path $workdir, $args->{path};
+      my $granted = fs_require_paths ($req, $workdir, $identity, [$path], "write",
+         $args->{reason} // "import file to $path",
+         { "View import" => "HTTP(S) GET from $origin (may redirect); max $limit bytes, $timeout seconds. Create new file only." },
+         "host-network");
+
+      my @command = ((fs_sandbox $workdir, $granted), $perl, "-e", $file_import,
+         $program{curl}, (AnyEvent::MCP::utf8enc $path), $limit, $timeout);
+      fs_run $req, \@command, $url, $timeout + 30, 4096, 0, sub {
+         my ($success, $r) = @_;
+         return $req->error ($r) unless $success;
+         return $req->error ("import timed out\n") if $r->{timed_out};
+         return $req->error (AnyEvent::MCP::utf8dec ($r->{stderr}) || "import worker failed\n")
+            if $r->{exit} || $r->{signal};
+         my ($bytes, $sha) = $r->{stdout} =~ /\A([0-9]+)(?: ([0-9a-f]{64}))?\n\z/;
+         defined $bytes or return $req->error ("invalid import response\n");
+         $req->reply (fs_result { bytes => 0 + $bytes, (defined $sha ? (sha256 => $sha) : ()) });
       };
    }
 ;
@@ -5364,7 +5534,8 @@ for my $group (qw(read write)) {
             my $path = fs_path $cwd, $file;
             push @paths, $path;
             my $relative = File::Spec::Unix->abs2rel ($path, $cwd);
-            push @files, "./$relative" . ($backend eq "svn" ? "@" : "");
+            # CVS can lose the repository directory when a nested operand starts with ./.
+            push @files, $backend eq "cvs" ? $relative : "./$relative" . ($backend eq "svn" ? "@" : "");
          }
 
          my @command = (ref $build eq "CODE" ? $build->($args) : @$build);

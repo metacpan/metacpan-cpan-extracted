@@ -34,6 +34,7 @@ t/limiting.t
 t/locales.t
 t/mock.t
 t/nonce.t
+t/one-world.t
 t/options.t
 t/pod-cm.t
 t/pod-coverage.t

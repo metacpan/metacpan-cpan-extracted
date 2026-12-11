@@ -1,0 +1,130 @@
+Revision history for Steriol
+
+Newest first. Compatibility: every later Steriol decoder reads every
+earlier protocol version, so upgrade the readers before the writers.
+
+0.002  2026-12-11
+    - A stable fix release of 0.001.
+    - XS: the class name of a stash is fetched once and checked for NULL
+      before it is compared (GCC 15 -Wnonnull warned at three places in
+      lib/Steriol/XS.xs).
+    - POD for the public methods the decoder and encoder had without it:
+      decode_with_offset, decode_with_header_and_offset,
+      decode_only_header_with_offset, bytes_consumed, decode_from_file
+      (Steriol::Decoder) and encode_to_file (Steriol::Encoder); the PP
+      backends refer to them. Steriol::Registry::check_threads is marked
+      internal. xt/pod-coverage.t passes.
+    - POD for the decoder options that had none: no_thaw_objects,
+      set_readonly, set_readonly_scalars, incremental,
+      max_uncompressed_size (accepted, but changes nothing while
+      compression is not built) and threads.
+    - make dist leaves extended attributes out of the tarball where tar
+      knows --no-xattrs (macOS added one to every file).
+
+0.001  2026-12-10
+    - First release.
+    - Steriol protocol 1: the format, specified in Steriol::Spec, a
+      modified and incompatible derivative of the Sereal 7.00
+      specification, with its own name and magic.
+    - Pages: one plugin per document, named in the header's page byte
+      (plugin id << 2, plus 2 bits the plugin owns). Perl 0x00, rud1
+      0x04, further ids for registered third parties (Steriol::Plugin).
+    - The pure-Perl reference encoder and decoder (Steriol::Encoder::PP,
+      Steriol::Decoder::PP), behind Steriol::Encoder and Steriol::Decoder.
+    - The XS backend (Steriol::Encoder::XS, Steriol::Decoder::XS), built
+      when a C compiler is found: new MIT C, a Perl-free core in
+      src/steriol_core.h. The C code does the Perl and rud1 pages itself,
+      errors included, with the PP code's documents, data, messages and
+      offsets: nothing runs twice (FREEZE, THAW, DESTROY once). Only
+      third-party pages, unknown headers and incremental decoding go to
+      the PP code, decided before anything runs. STERIOL_PP=1 forces PP;
+      Steriol::XS->stats counts hand-offs and errors.
+    - One-pass encoders (C and PP alike): a value is written when first
+      met; a second meeting sets the track flag of its tag in place.
+    - Sereal's sizes on the Perl page: ARRAYREF_n and HASHREF_n for an
+      array or hash that one reference holds (Perl's reference count);
+      FLOAT for a double that a float holds exactly; a repeated hash key
+      of any length as a COPY; canonical sets
+      canonical_refs and sort_keys 1 (length, then bytes). A frozen
+      object met again is its REFN ARRAY of FREEZE results.
+    - rud1 page: CHUNKED_BINARY (0x39) and CHUNKED_STR_UTF8 (0x3A) for long
+      bytes and str; the encoder option chunk_size (default 1 MiB, 0 off).
+    - Errors from the C code name the caller's line, like the PP code's.
+    - FREEZE methods that change the data being written: with
+      freeze_callbacks, arrays and hashes are written as they were when
+      entered (XS keeps the elements themselves, PP their values).
+    - ithreads and fork: per-interpreter counters (MY_CXT); the worker
+      pool starts afresh in a forked child-process.
+    - steriol_dump knows every tag the decoders know (t/15-dump-gate.t).
+    - The threads option: worker threads check large UTF-8 text when
+      decoding (STERIOL_THREADS overrides; 0 is off).
+    - Integers of any size, exact rationals, strict UTF-8, exact trees
+      (Steriol::Exact), typed values, states, packed arrays, ordered
+      records (Steriol::Hash::Ordered), Steriol::Sint for rud1's ZIGZAG.
+    - Sereal's option and method names where Sereal has the same feature.
+    - steriol_dump: an annotated hex dump of a document.
+    - The tracked PAD (as in Sereal): REFP and ALIAS to a tracked PAD
+      refer to the item after the PAD run; steriol_dump shows it. PAD only
+      where the kind of item is open; the encoders write none.
+    - The track flag on a class name, regexp string or hash key (Perl page)
+      is allowed and has no effect, as in Sereal; REFP and ALIAS cannot
+      refer to them. OBJECTV takes the offset of the class item itself,
+      also when that is a COPY. WEAKEN of a WEAKEN is refused across PADs.
+    - One depth measure, the decoder's (REFN plus ARRAY counts 2, as in
+      Sereal): the encoders count the same way, so a document the default
+      encoder writes passes the default decoder.
+    - Hashes are written in the order of Perl's buckets, as Sereal writes
+      them: the same bytes as Sereal whatever PERL_PERTURB_KEYS does. A
+      caller's each() on the hash goes on undisturbed, on both backends:
+      also on a magical (%ENV), restricted or tied hash, whose iterator the
+      PP code (and the C code for a tied one) replays to its place. The C
+      code refuses a hash that Perl code changes while it is written.
+      Sereal's test of this, Encoder/t/045_each_iterator.t, now runs in
+      xt/sereal_suite.t.
+    - validate_utf8 (Perl page decoder, off by default, as in Sereal):
+      without it, text strings and hash keys are kept as they stand; class
+      names and regexp strings are always checked, the rud1 page always.
+    - A scalar that is both a string and a number (Perl page): its integer
+      when the string is exactly that signed integer's decimal text
+      ("42" with 42), else its string, as Sereal writes them; a dualvar
+      whose faces differ keeps its string (Sereal may keep the number).
+    - -0.0 keeps its sign on both pages: on the rud1 page, which has no
+      rational for it, it is a DOUBLE (no more conversion to 0 and
+      warning); the decoders return it as -0.0, and dropping the sign is
+      the rud1 reader's business.
+    - A faster C decoder, faster than Sereal::Decoder 7.012 on every
+      bench case, every check kept: a plain leaf made at once in an
+      array or hash slot, hash keys stored without a second hash
+      computation (a repeated key's shared key cached by its offset),
+      strings set in fresh SVs, a lazy bitmap for COPY checks instead of
+      one zeroed bit per document byte, the state kept for the next call
+      and option keys looked up by their precomputed hash.
+    - A faster C encoder: repeated hash keys found by their shared key
+      (HEK), plain values, arrays and hashes written without the general
+      path, runs of integers at a local pointer, text copied and checked in
+      one pass (NEON or SSE2), a reused key list, an output buffer sized
+      by the last document, small sorted hashes without key records.
+    - Sereal documents, written and read as an independent conforming
+      implementation of the Sereal format (which the Sereal Specification
+      and Format License allows). The encoder option format => 'sereal'
+      (and encode_sereal) writes Sereal protocol 7, byte for byte what
+      Sereal::Encoder 7.012 writes with the same options; its compression
+      options are refused when true. As in Sereal, no_bless_objects
+      and freeze_callbacks together are refused under format => 'sereal'
+      (a Steriol document may have both). The decoders read raw Sereal
+      documents of protocols 1 to 7 (both magics) and return what
+      Sereal::Decoder 7.012 returns; a compressed or checksummed one is an
+      error naming its method. looks_like_sereal. Checked against Sereal
+      as a black box: t/19-sereal.t pins documents as hex, and
+      xt/sereal_compat.t compares every bench case and golden structure
+      both ways, at every protocol version Sereal writes.
+
+    [Not yet, coming soon]
+    - Document compression (Snappy, zlib, Zstandard) and keyed checksums,
+      for Sereal documents and in Steriol's own.
+    - 0.004: writing Perl-page Steriol and Sereal documents from rud1.
+      0.004 will bring more conversions between rud1 and Perl types,
+      though probably not all of them yet.
+    - Span dictionaries and the UTF-8 external stream form (designed, not
+      built).
+    - ithreads tested on a threaded perl.

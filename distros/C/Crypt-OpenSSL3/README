@@ -27,15 +27,25 @@ DESCRIPTION
 
 RECENT CHANGES
 
-    Changes for version 0.013 (2026-09-01)
+    Changes for version 0.014 (2026-12-11)
 
-      * Add get_param method to X509::Store
+      * Make add_log_base64 compile on OpenSSL 4.1
 
-      * Handle invalid values in STACK_TO_ARRAY
+      * Use certificate with SAN in SSL test
 
-      * Add password callback support when reading private keys
+      * Ensure failed buffer is undefined
 
-      * Made params argument to SKey import_SKEYMGMT optional
+      * Make unknown input parameters croak
+
+      * Work around deinitialization bug in EVP_PKEY_fromdata_settable
+
+      * Fix prefix for Error class
+
+      * Eliminate superfluous argument to BIO_ADDR_path_string
+
+      * Add get_ prefix HPKE ID accessors
+
+      * Rename KDF::Context::kdf to KDF::Context::get_kdf
 
     See the Changes file for more details.
 

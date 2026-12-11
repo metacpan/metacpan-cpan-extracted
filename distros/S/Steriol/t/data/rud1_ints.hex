@@ -1,0 +1,6 @@
+# value: [ 1, -5, 300, -300, Math::BigInt->new("100000000000000000000") ]
+# options: plugin => rud1
+# show: [I1, I-5, I300, I-300, BigInt(100000000000000000000)]
+3df3746c 010400
+45 01 1b 20 ac 02 3c ac 02 20 80 80 c0 98 d6 c5
+d7 e3 eb 0a

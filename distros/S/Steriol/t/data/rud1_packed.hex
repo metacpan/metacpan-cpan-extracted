@@ -1,0 +1,5 @@
+# value: Steriol::Packed->new("i16", 1, -2, 300)
+# options: plugin => rud1
+# show: Packed(i16, I1,I-2,I300)
+3df3746c 010400
+31 27 03 69 31 36 03 01 00 fe ff 2c 01

@@ -7,7 +7,7 @@
     @return `true` if the file has been successfully opened
 
     The method first calls VideoCapture::release to close the already opened file or camera.',1,'bool',['String','filename','',['/C','/Ref']],['int','apiPreference','CAP_ANY',[]]],
-['VideoCapture','open','@brief  Opens a camera for video capturing
+['VideoCapture','open','@brief  Opens a video file or a capturing device or an IP video stream for video capturing with API Preference and parameters
 
     @overload
 
@@ -25,7 +25,7 @@
     @return `true` if the camera has been successfully opened.
 
     The method first calls VideoCapture::release to close the already opened file or camera.',1,'bool',['int','index','',[]],['int','apiPreference','CAP_ANY',[]]],
-['VideoCapture','open','@brief Returns true if video capturing has been initialized already.
+['VideoCapture','open','@brief  Opens a camera for video capturing with API Preference and parameters
 
     @overload
 

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "systems",
+    "label": "X16 FILES - SYSTEMS",
+    "title": "X16 FILES / SYSTEMS",
+    "programs": [
+      {
+        "id": "matrix",
+        "title": "MATRIX DIGITAL RAIN",
+        "file": "matrix.prg",
+        "launch": "basic-stub",
+        "sha256": "23c7ca0275c9eeb96958d3a2eb8e5bd78dcfad801fd17d4e102de573a98b02b5",
+        "source": "https://github.com/markjreed/commander-x16/tree/6a56fa53cb704cba0a1cede975fed8d6c344cef1/matrix"
+      }
+    ]
+  },
+  {
+    "id": "sd",
+    "label": "SD CARD - DEMOS",
+    "title": "SD CARD / DEMOS",
+    "programs": [
+      {
+        "id": "sd-hello",
+        "title": "HELLO PRG",
+        "file": "DEMOS/HELLO.PRG",
+        "launch": "basic",
+        "source": "server/x16/apps/catalog/build-catalog-hello.pl"
+      },
+      {
+        "id": "sd-countdown",
+        "title": "COUNTDOWN PRG",
+        "file": "DEMOS/COUNTDOWN.PRG",
+        "launch": "basic",
+        "source": "server/x16/apps/catalog/build-catalog-countdown.pl"
+      }
+    ]
+  }
+]

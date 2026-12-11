@@ -1,0 +1,4 @@
+# value: do { my $h = { }; $h->{me} = $h; Scalar::Util::weaken($h->{me}); $h }
+# show: {B"me" => weak <seen 1>}
+3df3746c 010000
+28 aa 01 62 6d 65 30 29 02

@@ -20,6 +20,17 @@ my ($mana, @dokidoki) = Acme::PrettyCure->girls('DokiDoki');
 my $dokidoki = capture(sub { $mana->transform(@dokidoki) });
 ok(index($printed, $dokidoki) >= 0, 'allstar transforms DokiDoki');
 
+# The series after DokiDoki too (#45), and CureFelice, who transforms apart from the pair of
+# MahoGirls.
+for my $series (qw(HappinessCharge MahoGirls StarDetective)) {
+    my ($leader, @buddies) = Acme::PrettyCure->girls($series);
+    my $team = capture(sub { $leader->transform(@buddies) });
+    ok(index($printed, $team) >= 0, "allstar transforms $series");
+}
+my ($felice) = grep { ref =~ /CureFelice/ } Acme::PrettyCure->girls('MahoGirls');
+my $alone = capture(sub { $felice->transform });
+ok(index($printed, $alone) >= 0, 'allstar transforms CureFelice');
+
 sub capture {
     my ($code) = @_;
     my $output = '';

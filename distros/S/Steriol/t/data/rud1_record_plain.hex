@@ -1,0 +1,5 @@
+# value: { b => 1, a => [ !!1, !!0, undef ] }
+# options: plugin => rud1
+# show: ordered{U"a" => [true, false, undef], U"b" => I1}
+3df3746c 010400
+52 27 01 61 43 35 34 25 27 01 62 01

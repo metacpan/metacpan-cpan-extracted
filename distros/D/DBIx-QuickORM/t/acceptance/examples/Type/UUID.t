@@ -128,6 +128,16 @@ do_for_pg {
     is($text,          $uuid, "text as stored");
 }
 
+# TO_JSON
+{
+    my $type  = 'DBIx::QuickORM::Type::UUID';
+    my $bytes = $type->deflate('0190a6e8-1d2c-7c3b-9f00-123456789abc', {affinity => 'binary'});
+
+    my $text = $type->TO_JSON($bytes);                                                            # '0190a6e8-1d2c-7c3b-9f00-123456789abc'
+
+    is($text, '0190a6e8-1d2c-7c3b-9f00-123456789abc', "TO_JSON() returns the string for the bytes");
+}
+
 # inflate_is_identity
 {
     my $text   = DBIx::QuickORM::Type::UUID->inflate_is_identity({affinity => 'string'});         # 1

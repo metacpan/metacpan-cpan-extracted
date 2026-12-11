@@ -19,6 +19,40 @@ make test
 make install
 ```
 
+### Multi-Distribution Installation Order
+
+When installing the `PDL::ML` stack across a clean host, install in dependency
+order:
+
+1. **Core facade & compliance harness:**
+   ```bash
+   cpanm PDL::ML
+   ```
+2. **Native library wrappers (`Alien::*`, install only what your host uses):**
+   ```bash
+   cpanm Alien::libonnxruntime Alien::LiteRT Alien::TensorRT Alien::LibTorch \
+         Alien::Arrow Alien::DuckDB Alien::FAISS Alien::MLPack Alien::XGBoost \
+         Alien::SentencePiece Alien::libggml
+   ```
+3. **I/O, preprocessing, tokenization, vector search, and serving:**
+   ```bash
+   cpanm PDL::IO::Safetensors PDL::IO::GGUF PDL::IO::ONNX PDL::IO::Protobuf \
+         PDL::IO::Arrow PDL::IO::DuckDB \
+         PDL::ML::Hub PDL::ML::Preprocess PDL::ML::Metrics PDL::ML::Quantize \
+         PDL::ML::Token::SentencePiece PDL::ML::Token::Tokenisers \
+         PDL::ML::Vector::FAISS PDL::ML::RAG PDL::ML::Serve PDL::ML::Gateway
+   ```
+4. **Inference & estimator engines matching your host accelerator:**
+   ```bash
+   cpanm PDL::ML::Engine::ONNX PDL::ML::Engine::LiteRT \
+         PDL::ML::Engine::TensorRT PDL::ML::Engine::LibTorch \
+         PDL::ML::Engine::MLPack PDL::ML::Engine::XGBoost
+   ```
+
+Each distribution's `Makefile.PL` probes `pkg-config` and system headers first
+and falls back to its `Alien::*` `share` build when no system library is
+present (set `PDL_USE_SYSTEM_LIBS=1` for distro packaging).
+
 ## Quick Start
 
 ```perl

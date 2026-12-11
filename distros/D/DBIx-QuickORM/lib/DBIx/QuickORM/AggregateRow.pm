@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak/;
 
@@ -29,7 +29,9 @@ DBIx::QuickORM::AggregateRow - A computed row that knows its fields' types and f
 The row a grouped or computed handle returns, unless C<row_class()>,
 C<data_only()>, or C<bare()> are set on the handle. Its fields are
 computed and belong to no table. An aggregate row has all the metadata needed
-for fields and foreign keys to work.
+for fields and foreign keys to work. In the hashref from C<TO_JSON()>, each
+typed value is converted by C<TO_JSON()> on its column's type, and each untyped
+value is as it was read.
 
 =head1 SYNOPSIS
 
@@ -372,6 +374,8 @@ sub _bless_ok {
     my @hooks = ($class->_pre_init, $class->_post_init);
     return @hooks ? 0 : 1;
 }
+
+sub _field_records { $_[0]->{+COLUMNS} }
 
 sub _column {
     my $self = shift;

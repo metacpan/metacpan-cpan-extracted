@@ -901,11 +901,11 @@ sub run_plan {
     my @items = $s->page_header_items;
     my %by_prog = map { $_->{prog} => $_ } @items;
     is( scalar(@items), 5, 'page_header_items omits prompt-hidden indicators' );
-    is( $by_prog{'ind-undef'}{alias}, 'ind-undef', 'page_header_items falls back to the name when alias/icon/label are all undef' );
+    is( $by_prog{'ind-undef'}{alias}, '', 'page_header_items shows no name when alias/icon/label are all undef (item 99: the name is never displayed)' );
     is( $by_prog{'ind-alias'}{alias}, 'A', 'page_header_items uses an explicit alias' );
     is( $by_prog{'ind-icon'}{alias}, 'I', 'page_header_items falls back to the icon' );
     is( $by_prog{'ind-label'}{alias}, 'L', 'page_header_items falls back to the label' );
-    is( $by_prog{'ind-name'}{alias}, 'ind-name', 'page_header_items falls back to the name when alias/icon/label are blank' );
+    is( $by_prog{'ind-name'}{alias}, '', 'page_header_items shows no name when alias/icon/label are blank (item 99: the name is never displayed)' );
 
     my $payload = $s->page_header_payload;
     is( ref( $payload->{array} ), 'ARRAY', 'page_header_payload exposes an array of items' );

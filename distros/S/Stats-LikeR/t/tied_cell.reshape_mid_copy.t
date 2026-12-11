@@ -62,6 +62,7 @@ use Test::Exception;
 use Test::LeakTrace 'no_leaks_ok';
 use Stats::LikeR qw(transpose filter col csort drop_duplicates write_table read_table lm glm predict col2col cor summary);
 use File::Temp 'tempdir';
+use Config;
 
 # Before perl 5.18, mg_get() did not hold the scalar whose magic it ran, so a
 # FETCH that clears the container a cell sits in frees the cell, and the value
@@ -69,6 +70,18 @@ use File::Temp 'tempdir';
 # 5.12.5 and 5.16.3 do; 5.18.4 reads the value).  Where a case reads such a
 # cell, what it expects of the value is keyed on this.
 my $cell_survives = $] >= 5.018;
+# Before 5.14, mg_get() ends by calling SvOK_off() on a scalar whose FETCH left
+# it holding the last reference (mg.c line 258 in 5.10.1, 265 in 5.12.2 and
+# 5.12.5), and on a perl built with -DDEBUGGING SvOK_off() asserts that the
+# scalar is not a reference.  So when the value such a cell returns is a
+# reference, a DEBUGGING perl aborts with "Perl_mg_get: Assertion `!SvROK(sv) ||
+# !SvRV(sv)' failed".  It is perl's own read that aborts: plain perl
+# `my $v = $h{k}` does the same on 5.12.5 built with -DDEBUGGING, while an
+# ordinary build reads undef (and leaks the referent).  0.3505 aborted this way
+# on a smoker's perl 5.12.2 built with -DDEBUGGING; the cases below that read a
+# tied row or column, whose FETCH frees it, are skipped there.
+my $ref_cell_aborts = $] < 5.014 && $Config{ccflags} =~ /-DDEBUGGING\b/;
+my $ref_cell_why = 'a tied row or column whose FETCH frees it aborts perl before 5.14 under -DDEBUGGING';
 
 # A tied scalar whose first FETCH runs $code, and every FETCH returns $value.
 {
@@ -187,13 +200,16 @@ no_leaks_ok {
 # column has gone croaks, so only what must hold either way is tested: no
 # column is freed while it is read, or released twice.
 for my $pred ([col('a') > 0, 'a col() predicate'], [sub { 1 }, 'a closure']) {
-	my $df = { map { ($_ => [1 .. 4]) } qw(a b c d e f) };
-	$df->{x} = [10, 20, 30, 40];
-	my $x = $df->{x};
-	tie $df->{x}, 'OnceThen', $x, sub { %$df = () };
-	eval { filter($df, $pred->[0]); 1 };
-	pass("filter HoA, $pred->[1]: a tied column that empties the frame does not crash");
-	is_deeply($x, [10, 20, 30, 40], "filter HoA, $pred->[1]: and the tied column is whole");
+	SKIP: {
+		skip $ref_cell_why, 2 if $ref_cell_aborts;
+		my $df = { map { ($_ => [1 .. 4]) } qw(a b c d e f) };
+		$df->{x} = [10, 20, 30, 40];
+		my $x = $df->{x};
+		tie $df->{x}, 'OnceThen', $x, sub { %$df = () };
+		eval { filter($df, $pred->[0]); 1 };
+		pass("filter HoA, $pred->[1]: a tied column that empties the frame does not crash");
+		is_deeply($x, [10, 20, 30, 40], "filter HoA, $pred->[1]: and the tied column is whole");
+	}
 }
 
 # 5. csort() of a HoA
@@ -265,13 +281,16 @@ for my $pred ([col('a') > 0, 'a col() predicate'], [sub { 1 }, 'a closure']) {
 	is($r->{x}{y}, col2col({ x => [1 .. 8], y => [@y] }, sub { cor($_[0], $_[1]) })->{x}{y},
 		'col2col: and the answer is the one without the FETCH');
 	for my $hoh (0, 1) {
-		my $df = $hoh ? { map { ("r$_" => { x => $_, y => $y[$_] }) } 0 .. 5 } : [map { +{ x => $_, y => $y[$_] } } 0 .. 5];
-		my $slot = $hoh ? \$df->{r2} : \$df->[2];
-		tie $$slot, 'OnceThen', $$slot, sub { $hoh ? (%$df = ()) : (@$df = ()) };
-		# when a HoH's walk meets the tied row first, no row is left and the
-		# croak "no usable columns found" is right: hash order decides
-		eval { col2col($df, sub { cor($_[0], $_[1]) }); 1 };
-		pass('col2col ' . ($hoh ? 'HoH' : 'AoH') . ': a tied row that empties the frame frees no row taken before it');
+		SKIP: {
+			skip $ref_cell_why, 1 if $ref_cell_aborts;
+			my $df = $hoh ? { map { ("r$_" => { x => $_, y => $y[$_] }) } 0 .. 5 } : [map { +{ x => $_, y => $y[$_] } } 0 .. 5];
+			my $slot = $hoh ? \$df->{r2} : \$df->[2];
+			tie $$slot, 'OnceThen', $$slot, sub { $hoh ? (%$df = ()) : (@$df = ()) };
+			# when a HoH's walk meets the tied row first, no row is left and the
+			# croak "no usable columns found" is right: hash order decides
+			eval { col2col($df, sub { cor($_[0], $_[1]) }); 1 };
+			pass('col2col ' . ($hoh ? 'HoH' : 'AoH') . ': a tied row that empties the frame frees no row taken before it');
+		}
 	}
 }
 
@@ -303,11 +322,14 @@ for my $pred ([col('a') > 0, 'a col() predicate'], [sub { 1 }, 'a closure']) {
 
 # 9. summary() of an AoA or a HoA whose tied series empties the frame
 for my $aoa (0, 1) {
-	my $df = $aoa ? [[1, 2, 3], [4, 5, 6], [7, 8, 9]] : { a => [1, 2, 3], b => [4, 5, 6], c => [7, 8, 9] };
-	my $slot = $aoa ? \$df->[1] : \$df->{b};
-	tie $$slot, 'OnceThen', $$slot, sub { $aoa ? (@$df = ()) : (%$df = ()) };
-	lives_ok { summary($df, return_only => 1, color => 0) }
-		'summary ' . ($aoa ? 'AoA' : 'HoA') . ': a tied series that empties the frame is not read as an array';
+	SKIP: {
+		skip $ref_cell_why, 1 if $ref_cell_aborts;
+		my $df = $aoa ? [[1, 2, 3], [4, 5, 6], [7, 8, 9]] : { a => [1, 2, 3], b => [4, 5, 6], c => [7, 8, 9] };
+		my $slot = $aoa ? \$df->[1] : \$df->{b};
+		tie $$slot, 'OnceThen', $$slot, sub { $aoa ? (@$df = ()) : (%$df = ()) };
+		lives_ok { summary($df, return_only => 1, color => 0) }
+			'summary ' . ($aoa ? 'AoA' : 'HoA') . ': a tied series that empties the frame is not read as an array';
+	}
 }
 
 done_testing();

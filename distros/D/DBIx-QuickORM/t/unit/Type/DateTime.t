@@ -216,6 +216,68 @@ EOT
     is(\%got, {built => 0, year => 2024, error => 'kept'}, "A builder may call DateTime->new without loading DateTime, which loads on first use, leaving \$@ alone");
 };
 
+subtest TO_JSON => sub {
+    my $conn = conn()->connection;    # time_zone Asia/Kolkata
+
+    my $sent = $T->deflate(DateTime->new(year => 2024, month => 2, day => 3, time_zone => '+02:00'), \%TZ, $conn);
+
+    is($T->TO_JSON(\%DATE, $conn, '2024-02-03'),                  '2024-02-03',                 "A date is YYYY-MM-DD");
+    is($T->TO_JSON(\%TS,   $conn, '2024-02-03 04:05:06'),         '2024-02-03T04:05:06',        "A timestamp with no zone is its wall clock, with no suffix");
+    is($T->TO_JSON(\%TS,   $conn, '2024-02-03 04:05:06.000001'),  '2024-02-03T04:05:06.000001', "with fractional seconds when there are any");
+    is($T->TO_JSON(\%TS,   $conn, '2024-02-03T04:05:06Z'),        '2024-02-03T04:05:06Z',       "A timestamp stored with a zone ends in Z");
+    is($T->TO_JSON(\%TZ,   $conn, '2024-02-03 04:05:06+05:30'),   '2024-02-02T22:35:06Z',       "A timestamp with time zone is the UTC instant");
+    is($T->TO_JSON(\%TZ,   $conn, '2024-02-03 04:05:06.5-07:00'), '2024-02-03T11:05:06.5Z',     "converted to UTC, keeping fractional seconds");
+    is($T->TO_JSON(\%TZ,   $conn, '2024-02-03 04:05:06'),         '2024-02-02T22:35:06Z',       "read in the ORM's time_zone when the text has no offset");
+    is($T->TO_JSON(\%TZ,   $conn, $sent),                         '2024-02-02T22:00:00Z',       "A deflated DateTime too, as it is in row data before it is written");
+
+    my $orm = conn();
+    $orm->connection->dbh->do(q{INSERT INTO events (id, day, at, at_tz) VALUES (1, '2024-02-03', '2024-02-03T04:05:06Z', '2024-02-03 04:05:06+05:30')});
+    is($orm->handle('events')->row_class('DBIx::QuickORM::Row')->fields([qw/id day at at_tz/])->only->TO_JSON, {id => 1, day => '2024-02-03', at => '2024-02-03T04:05:06Z', at_tz => '2024-02-02T22:35:06Z'}, "TO_JSON() on a row returns each value with a zone in UTC");
+};
+
+subtest TO_JSON_without_context => sub {
+    my $conn = conn()->connection;    # time_zone Asia/Kolkata
+
+    is($T->TO_JSON('2024-02-03 04:05:06+05:30'),                     '2024-02-02T22:35:06Z',        "Text with an offset is the UTC instant");
+    is($T->TO_JSON('2024-02-03T04:05:06Z'),                          '2024-02-03T04:05:06Z',        "in ISO 8601 form too");
+    is($T->TO_JSON('2024-02-03 04:05:06.000001-07:00'),              '2024-02-03T11:05:06.000001Z', "keeping its fraction");
+    is($T->TO_JSON('2024-02-03 04:05:06'),                           '2024-02-03T04:05:06',         "Text with no offset is its wall clock");
+    is($T->TO_JSON('2024-02-03'),                                    '2024-02-03',                  "A date stays a date");
+    is($T->TO_JSON('June 1st'),                                      'June 1st',                    "Text that does not parse is returned unchanged");
+    is($T->TO_JSON(\%TS, $conn, 'June 1st'),                         'June 1st',                    "with the field and connection too");
+    is($T->TO_JSON($T->inflate('2024-02-03', \%DATE, $conn)),        '2024-02-03',                  "A lazy value is formatted according to its own kind");
+    is($T->TO_JSON($T->inflate('2024-02-03 04:05:06', \%TZ, $conn)), '2024-02-02T22:35:06Z',        "and a timestamp with time zone becomes the UTC instant");
+
+    ok(no_warnings { is($T->TO_JSON(undef), undef, "undef is returned unchanged") }, "with no warning");
+
+    my $zoned    = DateTime->new(year => 2024, month => 2, day => 3, hour => 4, nanosecond => 5_000_000, time_zone => '+05:30');
+    my $floating = DateTime->new(year => 2024, month => 2, day => 3, hour => 4);
+    is($T->TO_JSON($zoned),                 '2024-02-02T22:30:00.005Z', "A DateTime with a zone is the UTC instant");
+    is($T->TO_JSON($floating),              '2024-02-03T04:00:00',      "A floating DateTime is its wall clock");
+    is($T->TO_JSON(\%DATE, $conn, $zoned),  '2024-02-03',               "For a date field, a DateTime is returned as its date");
+    is($T->TO_JSON(\%TZ, $conn, $floating), '2024-02-02T22:30:00Z',     "For a timestamp with time zone field, a floating DateTime is read in the ORM's zone");
+    ok($floating->time_zone->is_floating, "without changing it");
+};
+
+subtest TO_JSON_infinite => sub {
+    my $conn = conn()->connection;
+
+    for my $field (\%DATE, \%TS, \%TZ) {
+        my $kind = $field->{type};
+        is($T->TO_JSON($field, $conn, 'infinity'),                      'infinity',  "Text 'infinity' in a $kind field is 'infinity'");
+        is($T->TO_JSON($field, $conn, '-infinity'),                     '-infinity', "Text '-infinity' in a $kind field is '-infinity'");
+        is($T->TO_JSON($field, $conn, DateTime::Infinite::Future->new), 'infinity',  "An infinite future DateTime in a $kind field is 'infinity'");
+        is($T->TO_JSON($field, $conn, DateTime::Infinite::Past->new),   '-infinity', "An infinite past DateTime in a $kind field is '-infinity'");
+        is($T->TO_JSON($T->inflate('infinity', $field, $conn)),         'infinity',  "A lazy infinite future $kind is 'infinity'");
+        is($T->TO_JSON($T->inflate('-infinity', $field, $conn)),        '-infinity', "A lazy infinite past $kind is '-infinity'");
+    }
+
+    is($T->TO_JSON('infinity'),                      'infinity',  "Text 'infinity' without the field and connection is 'infinity'");
+    is($T->TO_JSON('-infinity'),                     '-infinity', "Text '-infinity' without the field and connection is '-infinity'");
+    is($T->TO_JSON(DateTime::Infinite::Future->new), 'infinity',  "An infinite future DateTime alone is 'infinity'");
+    is($T->TO_JSON(DateTime::Infinite::Past->new),   '-infinity', "An infinite past DateTime alone is '-infinity'");
+};
+
 subtest db_type_for => sub {
     my %d = map {
         $_ => do { require "DBIx/QuickORM/Dialect/$_.pm"; "DBIx::QuickORM::Dialect::$_"->new(server_version => $_ eq 'MariaDB' ? 10_007_000 : $_ eq 'PostgreSQL' ? 170000 : 1) }

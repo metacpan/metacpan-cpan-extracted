@@ -1,0 +1,49 @@
+---
+abstract: 'substr command handling ANSI terminal sequences'
+author:
+  - 'Kazumasa Utashiro'
+build_requires:
+  Test::More: '0.98'
+  Text::ParseWords: '0'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.1.29, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: App-ansisubstr
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  App::ansisubstr:
+    file: lib/App/ansisubstr.pm
+    version: '0.01'
+requires:
+  Encode: '0'
+  Getopt::EX::Hashed: '1.05'
+  Getopt::EX::Long: '0'
+  Pod::Usage: '0'
+  Term::ANSIColor::Concise: '2.08'
+  Text::ANSI::Fold: '2.40'
+  Text::VisualWidth::PP: '0'
+  perl: v5.24.0
+resources:
+  bugtracker: https://github.com/tecolicom/App-ansisubstr/issues
+  homepage: https://github.com/tecolicom/App-ansisubstr
+  repository: https://github.com/tecolicom/App-ansisubstr.git
+version: '0.01'
+x_authority: cpan:UTASHIRO
+x_contributors:
+  - 'Kazumasa Utashiro <kaz@utashiro.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 0

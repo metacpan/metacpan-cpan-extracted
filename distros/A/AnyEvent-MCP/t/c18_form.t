@@ -212,6 +212,16 @@ for my $case (qw(read patch exec script critical)) {
    is_deeply AnyEvent::MCP::decode_json ($out), {
       renderer => "tk", decision => "deny-once", message => "Demo denial",
    }, "permission demo returns a semantic decision";
+   if ($case eq "exec" || $case eq "script") {
+      my @dialogs = dialogs;
+      my $body = $dialogs[-1]{body};
+      my ($summary) = grep $_->[0] eq "spans" && $_->[1]{runs}[0][0] eq "Requested capabilities:",
+         @$body[2 .. $#$body];
+      is_deeply $summary->[1]{runs}, [
+         ["Requested capabilities:", "strong"], ["workdir-write,", "strong"],
+         ["host-network,", "warning"], ["ssh-agent", "danger"],
+      ], "$case demo showcases all capability severities";
+   }
 }
 
 write_file "$dir/queue", AnyEvent::MCP::encode_json ([
@@ -227,6 +237,10 @@ write_file "$dir/queue", AnyEvent::MCP::encode_json ([
       renderer => "tk", decision => "allow-always", scopes => {subject => "exact", workdir => "any"},
       lifetime => "3600", sandbox_grants => ["workdir-write"],
    }, "demo returns the simulated rule decision";
+   my @dialogs = dialogs;
+   my $body = $json->encode ($dialogs[-1]{body});
+   like $body, qr/"label":"ssh-agent","name":"grant_ssh-agent","role":"danger"/,
+      "demo rule editor offers a dangerous capability";
 }
 
 done_testing;

@@ -91,6 +91,28 @@ Be careful when scaling byte-valued inputs to maximise dynamic range:
   $frame = ($frame * (255/$max))->byte; # works
   $frame = ($frame * 255/$max)->byte;   # multiply happens first and overflows
 
+There are times when you will want to use the OpenCV class C<FileStorage> to store a 2-D
+matrix that is dimensioned C<x,y> from say a C++ program, and read it in back via Perl in a script,
+or vice versa. This can be tricky if you do not keep track of the C<channels> dimension.
+
+For example, let us say you write a 3x3 identity function from Perl to a YAML file using
+the C<FileStorage> class, so that C++ can read it into a 2-D matrix object.
+You want to use the C<dummy(0)> call on the PDL object to get the correct outcome when writing
+to the YAML file.
+
+    use PDL::LiteF;
+    use PDL::MatrixOps;
+    use PDL::OpenCV;
+    my $a = byte identity(3)->dummy(0);
+    my $fs = PDL::OpenCV::FileStorage->new2("example.yaml", PDL::OpenCV::FileStorage::WRITE, "UTF-8");
+    $fs->write4(a => $a);
+    $fs->release;
+
+Now when you use the C<example.yaml> file generated with the above example, with a C++ code that can
+read the YAML file and convert it to a C<Mat> object, you will get the correct 3x3 identity matrix loaded into
+the C++ object.
+
+
 =head2 OpenCV minor data-types
 
 In OpenCV, as well as the most important type (C<Mat>), there are various
@@ -127,6 +149,34 @@ e.g. C<PDL::OpenCV::Imgproc::Subdiv2D::PTLOC_VERTEX>.
 EOPM
 
 pp_addpm ({At=>'Bot'},<<'EOPM');
+
+=head1 MAINTENANCE
+
+If the user wants to add additional OpenCV functions and classes
+to the automatic wrapper generator scripts, the user must optionally
+edit the F<maint/genlists> script, specifically the C<%force> hash
+with additional functions, and/or optionally, add a header file to
+F<maint/headers.txt> for the automatic generation of function
+wrappers from those headers. If the headers are in a module in
+OpenCV, the user may have to declare the module in F<maint/headers.txt>
+to include it.
+
+To run and auto-generate the wrapper scripts the user must do the
+following in order, one level up from the repository code, as shown
+below:
+
+  git clone https://github.com/opencv/opencv.git opencv
+  cd opencv
+  git checkout 4.5.0 ## or whatever 4.x.0 version you want to try
+  cd ../PDL-OpenCV
+  perl ./maint/genlists all
+  perl Makefile.PL
+  make
+  make test
+
+The developer must add tests for any new functions they add to the
+C<%force> hash in the F<maint/genlists> script.
+
 =head1 BUGS
 
 Please report bugs at L<https://github.com/PDLPorters/PDL-OpenCV/issues>,
@@ -139,7 +189,7 @@ Ingo Schmid and the PDL Porters. Same terms as PDL itself.
 =cut
 EOPM
 
-our $VERSION = 0.001;
+our $VERSION = '0.002';
 pp_setversion($VERSION);
 
 genheader('', 1);

@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101549;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -138,20 +138,21 @@ my $validators = {
               0(?:
                 0(?:
                   0\\d|
-                  1[12]|
+                  1[125-8]|
                   2[02]|
                   3[0-6]|
                   4[04]|
                   5[05]|
                   77|
-                  88|
+                  8[0-58]|
                   9[09]
                 )|
                 (?:
                   [14]\\d|
                   77
                 )\\d|
-                22[02]
+                22[02]|
+                888
               )|
               1(?:
                 1(?:
@@ -223,81 +224,81 @@ my $validators = {
                 'voip' => '70[67]\\d{6}'
               };
 my %areanames = ();
-$areanames{en} = {"995362", "Akhalkalaki",
-"995412", "Abasha",
-"995417", "Chkhorotskhu",
-"995418", "Martvili",
-"995472", "Tsageri",
-"995354", "Lagodekhi",
-"995367", "Bordjomi",
-"995368", "Khashuri",
-"995434", "Bagdati",
+$areanames{en} = {"995427", "Xelvachauri",
+"995347", "Djava",
 "995410", "Mestia",
+"995446", "Tkvarcheli",
+"995367", "Bordjomi",
+"995479", "Chiatura",
+"995413", "Senaki",
+"995373", "Mtskheta",
+"995472", "Tsageri",
+"995370", "Gori",
+"995496", "Ozurgeti",
+"995433", "Kharagauli",
+"995353", "Gurdjaani",
+"995350", "Telavi",
+"995436", "Tskaltubo",
+"995349", "Akhmeta",
+"995493", "Poti",
+"995345", "Stefanstminda\/Kazbegi",
+"995425", "Qeda",
+"995368", "Khashuri",
+"995344", "Tskhinvali",
 "99532", "Tbilisi",
-"995497", "Tkibuli",
-"995360", "Dmanisi",
 "995424", "Shuaxevi",
+"995341", "Rustavi",
+"995361", "Ninotsminda",
+"995364", "Aspindza",
+"995348", "Tianeti",
+"995356", "DedoplisTskaro",
+"995369", "Kareli",
+"995365", "Akhaltsikhe",
+"995362", "Akhalkalaki",
+"995416", "Tsalendjikha",
+"995422", "Batumi",
+"995342", "Akhalgori",
+"995443", "Gagra",
+"995494", "lanchxuti",
+"995442", "Sukhumi",
+"995491", "Terdjola",
+"995495", "Khoni",
+"995423", "Xulo",
+"995417", "Chkhorotskhu",
+"995363", "Tsalka",
+"995360", "Dmanisi",
+"995437", "Lentekhi",
+"995448", "Gulripshi",
+"995445", "Ochamchire",
+"995357", "Marneuli",
 "995444", "Gudauta",
 "995492", "Zestafoni",
-"995371", "Kaspi",
-"995443", "Gagra",
-"995372", "Gardabani",
-"995491", "Terdjola",
-"995433", "Kharagauli",
-"995415", "Zugdidi",
-"995366", "Adigeni",
-"995416", "Tsalendjikha",
-"995365", "Akhaltsikhe",
-"995423", "Xulo",
-"995344", "Tskhinvali",
-"995496", "Ozurgeti",
-"995419", "Choxatauri",
-"995495", "Khoni",
-"995353", "Gurdjaani",
-"995369", "Kareli",
-"995370", "Gori",
-"995411", "Samtredia",
-"995361", "Ninotsminda",
-"995479", "Chiatura",
-"995364", "Aspindza",
-"995357", "Marneuli",
-"995358", "Bolnisi",
-"995349", "Akhmeta",
-"995414", "Xobi",
 "995352", "Kvareli",
-"995341", "Rustavi",
+"995418", "Martvili",
+"995497", "Tkibuli",
 "995432", "Vani",
-"995448", "Gulripshi",
-"995447", "Gali",
-"995422", "Batumi",
-"995350", "Telavi",
-"995442", "Sukhumi",
-"995427", "Xelvachauri",
-"995494", "lanchxuti",
-"995346", "Dusheti",
-"995373", "Mtskheta",
-"995437", "Lentekhi",
-"995345", "Stefanstminda\/Kazbegi",
-"995374", "Tigvi",
-"995493", "Poti",
-"995355", "Signagi",
-"995439", "Ambrolauri",
-"995356", "DedoplisTskaro",
-"995431", "Kutaisi",
-"995351", "Sagaredjo",
-"995342", "Akhalgori",
 "995473", "Oni",
-"995446", "Tkvarcheli",
-"995445", "Ochamchire",
-"995363", "Tsalka",
-"995359", "TetriTskaro",
-"995425", "Qeda",
-"995436", "Tskaltubo",
+"995419", "Choxatauri",
+"995415", "Zugdidi",
+"995411", "Samtredia",
+"995414", "Xobi",
+"995372", "Gardabani",
+"995374", "Tigvi",
+"995412", "Abasha",
 "995426", "Kobuleti",
-"995348", "Tianeti",
+"995439", "Ambrolauri",
+"995346", "Dusheti",
+"995371", "Kaspi",
 "995435", "Sachkhere",
-"995413", "Senaki",
-"995347", "Djava",};
+"995358", "Bolnisi",
+"995431", "Kutaisi",
+"995434", "Bagdati",
+"995351", "Sagaredjo",
+"995447", "Gali",
+"995354", "Lagodekhi",
+"995366", "Adigeni",
+"995355", "Signagi",
+"995359", "TetriTskaro",};
 my $timezones = {
                '' => [
                        'Asia/Tbilisi'

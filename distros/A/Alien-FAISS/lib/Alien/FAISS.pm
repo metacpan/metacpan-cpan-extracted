@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use base qw(Alien::Base);
 
-our $VERSION = '0.013';
+our $VERSION = '0.014';
 
 sub Inline {
   my ($class, $lang) = @_;
@@ -54,6 +54,17 @@ interface.
 This module implements C<Inline> returning C<AUTO_INCLUDE>
 (C<< #include <faiss/IndexFlat.h> >>), C<INC>, and C<LIBS> for use with
 L<Inline::C>, L<Inline::CPP>, and L<Inline::Pdlpp>.
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<ALIEN_FAISS_VERSION>
+
+Override the Meta FAISS release tag downloaded during a C<share> install
+(default: C<1.9.0>).
+
+=back
 
 =head1 TUTORIAL
 

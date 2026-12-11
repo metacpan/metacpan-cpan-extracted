@@ -6,16 +6,15 @@ use Future::AsyncAwait;
 
 use Future::IO;
 Future::IO->load_best_impl;
-# Future::IO->load_impl("Uring");
 
 use Future::IO::TLS;
 use Future::IO::Resolver;
 
 async sub main($hostname, $secure) {
 	my $port = $secure ? 'https' : 'http';
-	my ($address) = await Future::IO::Resolver->getaddrinfo(host => $hostname, service => $port) or die "";
+	my ($address) = await Future::IO::Resolver->getaddrinfo(host => $hostname, service => $port) or die "Could not resolve $hostname";
 
-	socket my $connection, $address->{family}, $address->{socktype}, $address->{protocol} or die;
+	socket my $connection, $address->{family}, $address->{socktype}, $address->{protocol} or die "Could not create socket: $!";
 	await Future::IO->connect($connection, $address->{addr});
 	my $ssl = $secure ? await Future::IO::TLS->start_TLS($connection, hostname => $hostname) : 'Future::IO';
 
@@ -25,5 +24,4 @@ async sub main($hostname, $secure) {
 	say $response;
 };
 
-my $main = main('www.google.com', 1);
-$main->get;
+await main('www.google.com', 1);

@@ -63,6 +63,13 @@ chdir $old_dir or die "chdir: $!";
 }
 
 my %force = map +($_=>1), qw(
+  cv.getBuildInformation
+  cv.getVersionString
+  cv.getVersionMajor
+  cv.getVersionMinor
+  cv.getVersionRevision
+  cv.getTickCount
+  cv.getTickFrequency
   cv.batchDistance
   cv.sum
   cv.wrapperEMD
@@ -217,7 +224,9 @@ print "class.class: $cname @{[0+@$args]}\n";
 for my $bits (qw(8U 8S 16U 16S 32S 32F 64F)) {
   push @{$dest2enums{''}}, "CV_${bits}", (map "CV_${bits}C$_", 1..4), "CV_${bits}C|int n";
 }
-push @{$dest2enums{''}}, qw(CV_PI CV_2PI CV_LOG2 INT_MAX);
+push @{$dest2enums{''}}, 'INT_MAX';
+## these constants should be a double
+push @{$dest2enums{''}}, (map "$_||double", qw(CV_PI CV_2PI CV_LOG2));
 
 writefile($_, 'constlist.txt', $dest2enums{$_}) for keys %dest2enums;
 

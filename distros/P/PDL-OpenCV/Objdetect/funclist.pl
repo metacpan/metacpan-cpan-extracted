@@ -8,7 +8,7 @@
     traincascade application.',1,'bool',['String','filename','',['/C','/Ref']]],
 ['CascadeClassifier','read','@brief Reads a classifier from a FileStorage node.
 
-    @note The file may contain a new cascade classifier (trained traincascade application) only.',1,'bool',['FileNode','node','',['/C','/Ref']]],
+    @note The file may contain a new cascade classifier (trained by the traincascade application) only.',1,'bool',['FileNode','node','',['/C','/Ref']]],
 ['CascadeClassifier','detectMultiScale','@brief Detects objects of different sizes in the input image. The detected objects are returned as a list
     of rectangles.
 
@@ -21,13 +21,7 @@
     @param flags Parameter with the same meaning for an old cascade as in the function
     cvHaarDetectObjects. It is not used for a new cascade.
     @param minSize Minimum possible object size. Objects smaller than that are ignored.
-    @param maxSize Maximum possible object size. Objects larger than that are ignored. If `maxSize == minSize` model is evaluated on single scale.
-
-    The function is parallelized with the TBB library.
-
-    @note
-       -   (Python) A face detection example using cascade classifiers can be found at
-            opencv_source_code/samples/python/facedetect.py',1,'void',['Mat','image','',[]],['vector_Rect','objects','',['/O','/Ref']],['double','scaleFactor','1.1',[]],['int','minNeighbors','3',[]],['int','flags','0',[]],['Size','minSize','Size()',[]],['Size','maxSize','Size()',[]]],
+    @param maxSize Maximum possible object size. Objects larger than that are ignored. If `maxSize == minSize` model is evaluated on single scale.',1,'void',['Mat','image','',[]],['vector_Rect','objects','',['/O','/Ref']],['double','scaleFactor','1.1',[]],['int','minNeighbors','3',[]],['int','flags','0',[]],['Size','minSize','Size()',[]],['Size','maxSize','Size()',[]]],
 ['CascadeClassifier','detectMultiScale','@overload
     @param image Matrix of the type CV_8U containing an image where objects are detected.
     @param objects Vector of rectangles where each rectangle contains the detected object, the
@@ -67,8 +61,8 @@
 ['HOGDescriptor','getWinSigma','@brief Returns winSigma value',1,'double'],
 ['HOGDescriptor','setSVMDetector','@brief Sets coefficients for the linear SVM classifier.
     @param svmdetector coefficients for the linear SVM classifier.',1,'void',['Mat','svmdetector','',[]]],
-['HOGDescriptor','load','@brief loads HOGDescriptor parameters and coefficients for the linear SVM classifier from a file.
-    @param filename Path of the file to read.
+['HOGDescriptor','load','@brief loads HOGDescriptor parameters and coefficients for the linear SVM classifier from a file
+    @param filename Name of the file to read.
     @param objname The optional name of the node to read (if empty, the first top-level node will be used).',1,'bool',['String','filename','',['/C','/Ref']],['String','objname','String()',['/C','/Ref']]],
 ['HOGDescriptor','save','@brief saves HOGDescriptor parameters and coefficients for the linear SVM classifier to a file
     @param filename File name
@@ -100,8 +94,9 @@
     @param winStride Window stride. It must be a multiple of block stride.
     @param padding Padding
     @param scale Coefficient of the detection window increase.
-    @param finalThreshold Final threshold
-    @param useMeanshiftGrouping indicates grouping algorithm',1,'void',['Mat','img','',[]],['vector_Rect','foundLocations','',['/O','/Ref']],['vector_double','foundWeights','',['/O','/Ref']],['double','hitThreshold','0',[]],['Size','winStride','Size()',[]],['Size','padding','Size()',[]],['double','scale','1.05',[]],['double','finalThreshold','2.0',[]],['bool','useMeanshiftGrouping','false',[]]],
+    @param groupThreshold Coefficient to regulate the similarity threshold. When detected, some objects can be covered
+    by many rectangles. 0 means not to perform grouping.
+    @param useMeanshiftGrouping indicates grouping algorithm',1,'void',['Mat','img','',[]],['vector_Rect','foundLocations','',['/O','/Ref']],['vector_double','foundWeights','',['/O','/Ref']],['double','hitThreshold','0',[]],['Size','winStride','Size()',[]],['Size','padding','Size()',[]],['double','scale','1.05',[]],['double','groupThreshold','2.0',[]],['bool','useMeanshiftGrouping','false',[]]],
 ['HOGDescriptor','computeGradient','@brief  Computes gradients and quantized gradient orientations.
     @param img Matrix contains the image to be computed
     @param grad Matrix of type CV_32FC2 contains computed gradients
@@ -110,6 +105,12 @@
     @param paddingBR Padding from bottom-right',1,'void',['Mat','img','',[]],['Mat','grad','',['/IO']],['Mat','angleOfs','',['/IO']],['Size','paddingTL','Size()',[]],['Size','paddingBR','Size()',[]]],
 ['HOGDescriptor','getDefaultPeopleDetector','@brief Returns coefficients of the classifier trained for people detection (for 64x128 windows).',0,'vector_float'],
 ['HOGDescriptor','getDaimlerPeopleDetector','@brief Returns coefficients of the classifier trained for people detection (for 48x96 windows).',0,'vector_float'],
+['QRCodeEncoder','encode','@brief Generates QR code from input string.
+     @param encoded_info Input string to encode.
+     @param qrcode Generated QR code.',1,'void',['String','encoded_info','',['/C','/Ref']],['Mat','qrcode','',['/O']]],
+['QRCodeEncoder','encodeStructuredAppend','@brief Generates QR code from input string in Structured Append mode. The encoded message is splitting over a number of QR codes.
+     @param encoded_info Input string to encode.
+     @param qrcodes Vector of generated QR codes.',1,'void',['String','encoded_info','',['/C','/Ref']],['vector_Mat','qrcodes','',['/O']]],
 ['QRCodeDetector','setEpsX','@brief sets the epsilon used during the horizontal scan of QR code stop marker detection.
      @param epsX Epsilon neighborhood, which allows you to determine the horizontal pattern
      of the scheme 1:1:3:1:1 according to QR code standard.',1,'void',['double','epsX','',[]]],

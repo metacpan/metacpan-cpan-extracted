@@ -10,7 +10,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 our @EXPORT_OK = qw(
     mlpack_version
@@ -149,7 +149,7 @@ C<($assignments, $centroids)>.
 =head1 TUTORIAL
 
 This tutorial adapts the classic C<mlpack> linear regression and K-Means
-clustering quickstarts to idiomatic Perl and L<PDL>.
+clustering quickstarts to Perl and L<PDL>.
 
 =head2 1. Ordinary Least Squares and Ridge Regression
 

@@ -237,6 +237,33 @@ like(
     like($sqlite, qr/CREATE UNIQUE INDEX "posts_user_title"/, "and the plain ones stay");
 }
 
+# Table options
+{
+
+    package Frag::Options;
+    use DBIx::QuickORM::DSL ':orm';
+
+    orm {
+        table events => schema {
+            column id   => sub { db_type 'integer'; primary_key };
+            column body => sub { db_type 'text' };
+            table_options
+                any_mysql  => 'ROW_FORMAT=COMPRESSED',
+                postgresql => 'WITH (fillfactor = 70)';
+        };
+    };
+}
+
+is(scalar(Frag::Options->build_sql(dialect => $_, pretty => 1)), <<'SQL', "table_options on $_") for qw/mysql mariadb/;
+CREATE TABLE `events` (
+    `id`      integer,
+
+    `body`    text,
+
+    PRIMARY KEY (`id`)
+) ROW_FORMAT=COMPRESSED;
+SQL
+
 # Per-database values
 {
 

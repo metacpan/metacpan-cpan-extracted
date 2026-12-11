@@ -54,7 +54,13 @@ sub payloads_of {
 
 # Finding 4, as a source pin (the serving loop runs on the engine
 # thread; its crash cannot be provoked from the wire): the _serve
-# body must surface the caught error as a warning.
+# body must surface the caught error as a warning naming the error.
+# The error may reach the warning directly ($@ on the warn line) or
+# through a lexical captured from $@ inside the body - the capture
+# shape is the adjudicated one (the error is read into a lexical
+# immediately after the eval, so nothing can reset the global
+# before the warning reads it). What the pin forbids is a warning
+# that stops naming the error at all.
 {
     my $source = do {
         my $path = File::Spec->catfile( Local::WebSocketProbe::repo_root(),
@@ -64,47 +70,20 @@ sub payloads_of {
         <$fh>;
     };
     my ($serve_body) = $source =~ /sub _serve \{(.*?)\n\}/s;
-    ok( $serve_body && $serve_body =~ /warn[^\n]*\$\@|carp[^\n]*\$\@/,
-        'finding 4: _serve surfaces a serving-loop failure as a warning naming the error' );
-}
-
-# Finding 2, at the module's own seam: the serving state lives on the
-# engine thread and no wire sequence drops the same client twice, so
-# the invariant is pinned where it lives - a client record built by
-# the module's own accept step, its socket then closed behind its
-# back, must still be removed whole by the drop step.
-{
-    my $listener = IO::Socket::INET->new(
-        LocalAddr => '127.0.0.1', LocalPort => 0,
-        Listen => 5, Proto => 'tcp', ReuseAddr => 1,
-    );
-    ok( $listener, 'finding 2: fixture listener opens' );
-    my $peer = IO::Socket::INET->new(
-        PeerAddr => '127.0.0.1', PeerPort => $listener->sockport,
-        Proto => 'tcp', Timeout => 5,
-    );
-    $listener->blocking(0);
-    my $state = { listener => $listener, clients => {}, producers => {} };
-    Developer::Dashboard::WebSocket::_accept_clients( {}, $state );
-    my ($fd) = keys %{ $state->{clients} };
-    my $record = $fd ? $state->{clients}{$fd} : undef;
-    ok( $record, 'finding 2: the accept step registered the client' );
-    SKIP: {
-        skip 'accept step did not register a client', 3 if !$record;
-        $state->{producers}{'ws:collector:gone'} =
-          { subscribers => { $fd => $record }, last_empty_at => undef };
-        $record->{subs} = { 'ws:collector:gone' => 1 };
-        close $record->{sock};
-        Developer::Dashboard::WebSocket::_drop_client( {}, $state, $record );
-        is( scalar keys %{ $state->{clients} }, 0,
-            'finding 2: dropping a client whose socket is already closed removes its real entry' );
-        is( scalar keys %{ $state->{producers}{'ws:collector:gone'}{subscribers} }, 0,
-            'finding 2: the drop leaves the producer with no subscribers' );
-        ok( $state->{producers}{'ws:collector:gone'}{last_empty_at},
-            'finding 2: the producer it fed is idle-stamped' );
+    my $names_error = 0;
+    if ($serve_body) {
+        $names_error = 1
+          if $serve_body =~ /warn[^\n]*\$\@|carp[^\n]*\$\@/;
+        if ( !$names_error
+            && $serve_body =~ /my\s+\$([A-Za-z_]\w*)\s*=\s*\$\@/ )
+        {
+            my $captured = $1;
+            $names_error = 1
+              if $serve_body =~ /warn[^\n]*\$$captured\b|carp[^\n]*\$$captured\b/;
+        }
     }
-    close $peer if $peer;
-    close $listener;
+    ok( $names_error,
+        'finding 4: _serve surfaces a serving-loop failure as a warning naming the error' );
 }
 
 # Finding 1, from the wire.
@@ -136,6 +115,56 @@ my $firehose_job = {
 };
 $store->write_job($tick_job);
 $store->write_job($firehose_job);
+# Finding 2, at the module's own seam: the serving state lives on the
+# engine thread and no wire sequence drops the same client twice, so
+# the invariant is pinned where it lives - a client record built by
+# the module's own accept step, its socket then closed behind its
+# back, must still be removed whole by the drop step. The state
+# carries a real auth object, as the production state always does
+# (item 96): since item 92 the accept step takes its peer decision
+# through Auth, so a state without one is outside the accept step's
+# contract and dies on the first connection. The block sits after
+# the wire fixture's own setup and builds its auth from that
+# fixture's paths and files, as production builds it: the folder
+# registry behind paths_and_config is a process-wide singleton
+# settled by the first home it sees, so a second fixture home in
+# the same process would poison the wire fixture's paths.
+{
+    my $listener = IO::Socket::INET->new(
+        LocalAddr => '127.0.0.1', LocalPort => 0,
+        Listen => 5, Proto => 'tcp', ReuseAddr => 1,
+    );
+    ok( $listener, 'finding 2: fixture listener opens' );
+    require Developer::Dashboard::Auth;
+    my $auth = Developer::Dashboard::Auth->new( paths => $paths, files => $files );
+    my $peer = IO::Socket::INET->new(
+        PeerAddr => '127.0.0.1', PeerPort => $listener->sockport,
+        Proto => 'tcp', Timeout => 5,
+    );
+    $listener->blocking(0);
+    my $state = { listener => $listener, clients => {}, producers => {}, auth => $auth };
+    Developer::Dashboard::WebSocket::_accept_clients( {}, $state );
+    my ($fd) = keys %{ $state->{clients} };
+    my $record = $fd ? $state->{clients}{$fd} : undef;
+    ok( $record, 'finding 2: the accept step registered the client' );
+    SKIP: {
+        skip 'accept step did not register a client', 3 if !$record;
+        $state->{producers}{'ws:collector:gone'} =
+          { subscribers => { $fd => $record }, last_empty_at => undef };
+        $record->{subs} = { 'ws:collector:gone' => 1 };
+        close $record->{sock};
+        Developer::Dashboard::WebSocket::_drop_client( {}, $state, $record );
+        is( scalar keys %{ $state->{clients} }, 0,
+            'finding 2: dropping a client whose socket is already closed removes its real entry' );
+        is( scalar keys %{ $state->{producers}{'ws:collector:gone'}{subscribers} }, 0,
+            'finding 2: the drop leaves the producer with no subscribers' );
+        ok( $state->{producers}{'ws:collector:gone'}{last_empty_at},
+            'finding 2: the producer it fed is idle-stamped' );
+    }
+    close $peer if $peer;
+    close $listener;
+}
+
 my @loop_pids;
 {
     no warnings qw(redefine once);

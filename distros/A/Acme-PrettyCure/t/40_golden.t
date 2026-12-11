@@ -36,6 +36,11 @@ for my $key (qw(tv_series all_series)) {
     $now->{$key} = [ grep { $old{$_} } $now->{$key}->@* ];
 }
 
+# AllStar has the girls of the series after 1.0.0 too (#45), after the girls of 1.0.0: what 1.0.0
+# had comes first, as it was, and so does what `allstar` printed.
+splice $now->{team}{AllStar}->@*, scalar $golden->{team}{AllStar}->@*;
+$now->{allstar}{output} = substr $now->{allstar}{output}, 0, length $golden->{allstar}{output};
+
 for my $key (sort keys %$golden) {
     is($now->{$key}, $golden->{$key}, $key);
 }

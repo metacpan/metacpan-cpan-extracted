@@ -28,6 +28,8 @@ Debian or Ubuntu, for example:
 
    sudo apt install bubblewrap findutils grep patch sed perl
 
+Install curl (7.63 or newer) for the optional C<import-file> tool.
+
 For graphical dialogs, install Tcl/Tk (e.g. C<apt install tk>) or
 Alien::Tclsh. Term::ReadKey enables full-screen terminal dialogs.
 Neither is required for the plain terminal fallback. Without any usable
@@ -83,7 +85,7 @@ local Perl installation or run that final step with the required privileges.
 
 Installation puts C<mcp-fs>, C<mcp-multibroker>, C<mcp-vim>, C<mcp-webbrowser>,
 C<mcp-imap>, C<mcp-http>, C<mcp-events>, C<mcp-mqtt>, C<mcp-fritz>, C<mcp-atspi>,
-C<mcp-sctl>, C<mcp-ask-user>, C<anyevent-mcp>,
+C<mcp-sctl>, C<mcp-ask-user>, C<mcp-client>, C<anyevent-mcp>,
 C<anyevent-mcp-askpermission> and C<anyevent-mcp-form-elicitation> in the
 selected executable directory. Make that directory available in the
 environment of your MCP client, or configure absolute executable paths.
@@ -125,6 +127,8 @@ its C<--print-url> instead, as explained below.
 =item C<mcp-fs>
 
 Reads, searches and changes files and runs commands in a sandbox.
+Imports files directly from clients supporting C<openai/fileParams>,
+without routing their contents through the model.
 The first walkthrough below uses this server.
 
 =item C<mcp-vim>
@@ -166,7 +170,7 @@ Follows redirects by default; see L</Use an HTTP request tool>.
 
 Lets external programs wake an agent through authenticated HTTP event
 channels and webhook subscriptions. Supports immediate, throttled and
-debounced delivery. See L<mcp-events>; use C<--eager> in a multibroker.
+debounced delivery. See L<mcp-events>.
 
 =item C<mcp-mqtt>
 
@@ -608,7 +612,7 @@ C<file-read>, C<read-lines>, C<grep>.
 
 =item C<write>
 
-C<file-write>, C<file-patch>.
+C<file-write>, C<file-patch>, C<import-file> (also needs C<host-network>).
 
 =item C<manage>
 
@@ -857,9 +861,20 @@ C<list-tools> requests current tool definitions, including any prefixed
 C<meta-instructions> tools and their full instruction descriptions;
 unreachable servers are omitted. A reachable server can still fail later.
 
+Identical complete tool sets are declared once, and shared definitions
+in overlapping tool sets are listed together. Use any of the listed
+equivalent prefixes to construct a qualified tool name; permissions and
+resources can still differ. C<search-tools> uses the same compact format.
+
 If the client still has an old direct tool list, C<call-tool> can invoke
-an exact prefixed name found by C<list-tools>. Refresh the client's MCP
+an exact prefixed name, including one implied by C<list-tools>. Refresh the client's MCP
 connection if it continues to hide newly available tools.
+
+Automatic client file injection needs the native tool descriptor: call
+C<import-file> directly, not through C<call-tool>. Tools with nonempty
+C<openai/fileParams> metadata remain in native C<tools/list> even for
+C<--hidden> children. Unqualified compact discovery still omits hidden
+children, while native discovery checks them for file tools.
 
 Discovery queries configured servers and currently registered reverse
 connections. Changing the static downstream command still requires a restart.
@@ -937,12 +952,12 @@ Without a multibroker, configure the MCP client to launch:
    mcp-vim --stdio --name editor
 
 Even in stdio mode, mcp-vim listens separately for editor connections.
-If using a multibroker, start its child eagerly so Vim can connect
-before the first MCP tool call:
+A multibroker starts its children at startup, so Vim can connect before
+the first MCP tool call:
 
    mcp-multibroker --stdio \
       code 'stdio:mcp-fs --name code /home/alice/src/project' \
-      vim 'stdio:mcp-vim --name editor' --eager
+      vim 'stdio:mcp-vim --name editor'
 
 In another terminal, obtain the editor broker's URL prefix:
 
@@ -961,7 +976,7 @@ changedtick and do not save files to disk.
 To pass arguments directly, use C<PREFIX --- PROGRAM ARG... --->:
 
    mcp-multibroker --stdio \
-      vim --- mcp-vim --name editor --bind :: --- --eager \
+      vim --- mcp-vim --name editor --bind :: --- \
       code --- mcp-fs --name code '/home/alice/project with spaces' ---
 
 Only the invoking shell processes quoting. The broker passes all arguments
@@ -969,9 +984,12 @@ between the delimiters unchanged, including empty arguments and child options.
 Use C<stdio:COMMAND> for shell syntax or a literal C<---> child argument.
 An empty command or missing closing delimiter is an error.
 
-C<--eager> belongs immediately after its stdio URL or closing C<--->.
-An eager connection failure is logged; the broker does not continuously
+All enabled stdio children start at startup. Native servers can request
+cooperative idle shutdown; foreign servers can use C<--idle> and
+C<--discovery-idle> after their stdio URL or closing C<--->.
+A startup connection failure is logged; the broker does not continuously
 restart the child. Later tool use can try connecting again.
+See L<mcp-multibroker> for lifetime and discovery options.
 
 =head2 Ask the client's human a question
 
@@ -1128,7 +1146,7 @@ and the current ScriptCat discarded-tab limitation.
 If the multibroker launches the browser broker, keep that child running
 from startup so browser tabs can connect:
 
-   mcp-multibroker --stdio browser --- mcp-webbrowser --- --eager
+   mcp-multibroker --stdio browser --- mcp-webbrowser ---
 
 =head1 HTTP TOKENS AND SERVER IDENTITY
 
@@ -1187,6 +1205,36 @@ Client settings and command syntax evolve independently of this distribution.
 These examples show the connection choices; consult the linked client
 documentation if its interface differs. Replace illustrative paths and
 credentials with your own.
+
+=head2 Standalone command-line client
+
+You do not need an LLM to invoke a tool. Use L<mcp-client> to explore
+servers from a terminal or run tools in scripts. Verify and save an
+HTTP connection in the private global configuration file:
+
+   mcp-client login name home url http://localhost:31740/TOKEN/mcp/
+
+Alternatively, C<mcp-client --name home login> prompts for the URL and
+an optional bearer token without echoing them on a terminal.
+
+Then use the actual MCP tool name from the listing:
+
+   mcp-client --name home tools
+   mcp-client --name home events
+   mcp-client --name home help fritz.http
+   mcp-client --name home --json call fritz.http method=POST path=/data.lua \
+      'form:={"page":"docInfo","xhr":"1"}'
+
+Omit C<name home> at login and C<--name home> in later commands to use
+the default connection. C<mcp-client logout name home> forgets the profile.
+
+Supply C<proxy http://localhost:3128> at login to save a proxy, or
+C<proxy none> to bypass the environment proxy. C<--proxy URL> and
+C<--proxy none> override the saved setting for a command.
+
+Or start a stdio server directly:
+
+   mcp-client --stdio call workdirs -- mcp-fs --stdio /home/alice/src
 
 =head2 OpenAI Codex CLI
 

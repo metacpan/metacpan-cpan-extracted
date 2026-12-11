@@ -33,7 +33,7 @@
       "runtime" : {
          "requires" : {
             "Carp" : "0",
-            "PDL" : "2.080",
+            "PDL" : "2.093",
             "Protobuf" : "0.14",
             "perl" : "5.010"
          }
@@ -55,6 +55,6 @@
          "web" : "https://github.com/PDLPorters/PDL-IO-Protobuf"
       }
    },
-   "version" : "0.014",
+   "version" : "0.015",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

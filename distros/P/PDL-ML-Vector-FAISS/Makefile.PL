@@ -22,8 +22,7 @@ sub _probe_faiss {
     if (eval { require Alien::FAISS; 1 }) {
         return (Alien::FAISS->cflags // '', Alien::FAISS->libs // '-lfaiss', 0);
     }
-    warn "NA: FAISS C++ library not found via pkg-config, system headers, or Alien::FAISS. Install libfaiss-dev (Debian/Ubuntu) or Alien::FAISS from CPAN.\n";
-    exit 0;
+    die "FAISS C++ library not found via pkg-config, system headers, or Alien::FAISS. Install libfaiss-dev (Debian/Ubuntu) or Alien::FAISS from CPAN.\n";
 }
 
 my ($cflags, $libs, $using_system) = _probe_faiss();
@@ -42,7 +41,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($using_system ? () : ('Alien::FAISS' => '0.011')),
+        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::FAISS' => '0.011')),
         'ExtUtils::MakeMaker' => '0',
         'ExtUtils::CppGuess'  => '0.26',
         'PDL'                 => '2.093',

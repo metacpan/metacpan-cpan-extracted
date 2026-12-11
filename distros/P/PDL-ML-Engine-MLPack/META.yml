@@ -7,6 +7,7 @@ build_requires:
   PDL::ML: '0.002'
   Test::More: '0.88'
 configure_requires:
+  Alien::MLPack: '0.011'
   ExtUtils::CppGuess: '0.26'
   ExtUtils::MakeMaker: '0'
   PDL: '2.093'
@@ -27,5 +28,5 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML-Engine-MLPack/issues
   repository: https://github.com/PDLPorters/PDL-ML-Engine-MLPack.git
-version: '0.016'
+version: '0.017'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

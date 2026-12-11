@@ -26,6 +26,8 @@ INSTALLATION
 
        sudo apt install bubblewrap findutils grep patch sed perl
 
+    Install curl (7.63 or newer) for the optional "import-file" tool.
+
     For graphical dialogs, install Tcl/Tk (e.g. "apt install tk") or
     Alien::Tclsh. Term::ReadKey enables full-screen terminal dialogs.
     Neither is required for the plain terminal fallback. Without any usable
@@ -83,11 +85,12 @@ INSTALLATION
 
     Installation puts "mcp-fs", "mcp-multibroker", "mcp-vim",
     "mcp-webbrowser", "mcp-imap", "mcp-http", "mcp-events", "mcp-mqtt",
-    "mcp-fritz", "mcp-atspi", "mcp-sctl", "mcp-ask-user", "anyevent-mcp",
-    "anyevent-mcp-askpermission" and "anyevent-mcp-form-elicitation" in the
-    selected executable directory. Make that directory available in the
-    environment of your MCP client, or configure absolute executable paths.
-    A desktop application need not have the same "PATH" as your shell.
+    "mcp-fritz", "mcp-atspi", "mcp-sctl", "mcp-ask-user", "mcp-client",
+    "anyevent-mcp", "anyevent-mcp-askpermission" and
+    "anyevent-mcp-form-elicitation" in the selected executable directory.
+    Make that directory available in the environment of your MCP client, or
+    configure absolute executable paths. A desktop application need not have
+    the same "PATH" as your shell.
 
     To try an uninstalled source tree after installing its dependencies, you
     can run a program with the source library path:
@@ -121,7 +124,9 @@ PICK A SERVER
 
     "mcp-fs"
         Reads, searches and changes files and runs commands in a sandbox.
-        The first walkthrough below uses this server.
+        Imports files directly from clients supporting "openai/fileParams",
+        without routing their contents through the model. The first
+        walkthrough below uses this server.
 
     "mcp-vim"
         Reads and edits live Vim buffers. Install the companion Vim plugin
@@ -156,8 +161,7 @@ PICK A SERVER
     "mcp-events"
         Lets external programs wake an agent through authenticated HTTP
         event channels and webhook subscriptions. Supports immediate,
-        throttled and debounced delivery. See mcp-events; use "--eager" in a
-        multibroker.
+        throttled and debounced delivery. See mcp-events.
 
     "mcp-mqtt"
         Inspect retained MQTT state, collect traffic, publish messages and
@@ -569,7 +573,8 @@ PERMISSIONS IN PRACTICE
         "file-read", "read-lines", "grep".
 
     "write"
-        "file-write", "file-patch".
+        "file-write", "file-patch", "import-file" (also needs
+        "host-network").
 
     "manage"
         "path-op".
@@ -815,9 +820,21 @@ COMBINING SERVERS
     unreachable servers are omitted. A reachable server can still fail
     later.
 
+    Identical complete tool sets are declared once, and shared definitions
+    in overlapping tool sets are listed together. Use any of the listed
+    equivalent prefixes to construct a qualified tool name; permissions and
+    resources can still differ. "search-tools" uses the same compact format.
+
     If the client still has an old direct tool list, "call-tool" can invoke
-    an exact prefixed name found by "list-tools". Refresh the client's MCP
-    connection if it continues to hide newly available tools.
+    an exact prefixed name, including one implied by "list-tools". Refresh
+    the client's MCP connection if it continues to hide newly available
+    tools.
+
+    Automatic client file injection needs the native tool descriptor: call
+    "import-file" directly, not through "call-tool". Tools with nonempty
+    "openai/fileParams" metadata remain in native "tools/list" even for
+    "--hidden" children. Unqualified compact discovery still omits hidden
+    children, while native discovery checks them for file tools.
 
     Discovery queries configured servers and currently registered reverse
     connections. Changing the static downstream command still requires a
@@ -893,13 +910,13 @@ COMBINING SERVERS
 
        mcp-vim --stdio --name editor
 
-    Even in stdio mode, mcp-vim listens separately for editor connections.
-    If using a multibroker, start its child eagerly so Vim can connect
-    before the first MCP tool call:
+    Even in stdio mode, mcp-vim listens separately for editor connections. A
+    multibroker starts its children at startup, so Vim can connect before
+    the first MCP tool call:
 
        mcp-multibroker --stdio \
           code 'stdio:mcp-fs --name code /home/alice/src/project' \
-          vim 'stdio:mcp-vim --name editor' --eager
+          vim 'stdio:mcp-vim --name editor'
 
     In another terminal, obtain the editor broker's URL prefix:
 
@@ -918,7 +935,7 @@ COMBINING SERVERS
     To pass arguments directly, use "PREFIX --- PROGRAM ARG... ---":
 
        mcp-multibroker --stdio \
-          vim --- mcp-vim --name editor --bind :: --- --eager \
+          vim --- mcp-vim --name editor --bind :: --- \
           code --- mcp-fs --name code '/home/alice/project with spaces' ---
 
     Only the invoking shell processes quoting. The broker passes all
@@ -927,9 +944,12 @@ COMBINING SERVERS
     "---" child argument. An empty command or missing closing delimiter is
     an error.
 
-    "--eager" belongs immediately after its stdio URL or closing "---". An
-    eager connection failure is logged; the broker does not continuously
-    restart the child. Later tool use can try connecting again.
+    All enabled stdio children start at startup. Native servers can request
+    cooperative idle shutdown; foreign servers can use "--idle" and
+    "--discovery-idle" after their stdio URL or closing "---". A startup
+    connection failure is logged; the broker does not continuously restart
+    the child. Later tool use can try connecting again. See mcp-multibroker
+    for lifetime and discovery options.
 
   Ask the client's human a question
     To let the assistant ask you questions, configure its MCP client to
@@ -1083,7 +1103,7 @@ CONNECTED BROWSER PAGES
     If the multibroker launches the browser broker, keep that child running
     from startup so browser tabs can connect:
 
-       mcp-multibroker --stdio browser --- mcp-webbrowser --- --eager
+       mcp-multibroker --stdio browser --- mcp-webbrowser ---
 
 HTTP TOKENS AND SERVER IDENTITY
     For the ordinary bundled HTTP endpoints, a client can present an
@@ -1141,6 +1161,35 @@ CLIENT EXAMPLES
     distribution. These examples show the connection choices; consult the
     linked client documentation if its interface differs. Replace
     illustrative paths and credentials with your own.
+
+  Standalone command-line client
+    You do not need an LLM to invoke a tool. Use mcp-client to explore
+    servers from a terminal or run tools in scripts. Verify and save an HTTP
+    connection in the private global configuration file:
+
+       mcp-client login name home url http://localhost:31740/TOKEN/mcp/
+
+    Alternatively, "mcp-client --name home login" prompts for the URL and an
+    optional bearer token without echoing them on a terminal.
+
+    Then use the actual MCP tool name from the listing:
+
+       mcp-client --name home tools
+       mcp-client --name home events
+       mcp-client --name home help fritz.http
+       mcp-client --name home --json call fritz.http method=POST path=/data.lua \
+          'form:={"page":"docInfo","xhr":"1"}'
+
+    Omit "name home" at login and "--name home" in later commands to use the
+    default connection. "mcp-client logout name home" forgets the profile.
+
+    Supply "proxy http://localhost:3128" at login to save a proxy, or "proxy
+    none" to bypass the environment proxy. "--proxy URL" and "--proxy none"
+    override the saved setting for a command.
+
+    Or start a stdio server directly:
+
+       mcp-client --stdio call workdirs -- mcp-fs --stdio /home/alice/src
 
   OpenAI Codex CLI
     For the first direct filesystem connection:

@@ -1,0 +1,6 @@
+# value: [ Steriol::Sint->new(5), Steriol::Sint->new(-3), Steriol::Sint->new(0), Steriol::Sint->new(Math::BigInt->new("-100000000000000000000")), 5, -3 ]
+# options: plugin => rud1
+# show: [Steriol::Sint=\I5, Steriol::Sint=\I-3, Steriol::Sint=\I0, Steriol::Sint=\BigInt(-100000000000000000000), I5, I-3]
+3df3746c 010400
+46 21 0a 21 05 21 00 21 ff ff ff b0 ac 8b af c7
+d7 15 05 1d

@@ -168,8 +168,8 @@ There is no replay of missed calls or call state on reconnect. Use
 TR-064 call-list actions for history. Optional C<durable> persists
 queued webhook deliveries, not the TCP stream. These events expose
 telephone metadata and are preauthorized by the operator's opt-in;
-use only a trusted instance. Start the multibroker child eagerly when
-using events.
+use only a trusted instance. Active subscriptions and running support
+downloads prevent cooperative idle shutdown.
 
 =head1 OPTIONS
 
@@ -894,7 +894,11 @@ mcp_permissions +AnyEvent::MCP::Server::Permissions->new (name => "fritz-$name")
 mcp_config
    server_name => "mcp-fritz",
    server_version => $AnyEvent::MCP::VERSION,
-   idle_exit => $call_monitor ? 0 : $tr064_only ? 300 : 900,
+   idle_exit => $tr064_only ? 300 : 900,
+   on_idle_shutdown => sub {
+      !($support_job && $support_job->{status} eq "running")
+         && (!$call_monitor || !grep $_->{expires} > time, values %$subscriptions)
+   },
    short_instructions => "Discover and invoke TR-064 SOAP actions, authenticated router HTTP, optional FRITZ support data and real-time call events.",
    instructions => "Use tr064-list for services/action schemas, tr064-call for invocation. See $docs for semantics. http is restricted to configured router origins; FRITZ web SID is automatic. Support dumps stay local. Call events are opt-in.",
    event_profile => $profile,

@@ -25,6 +25,7 @@ package DBIx::QuickORM::Test::Type::Box {
     sub inflated_is_immutable_for_cache { $IMMUTABLE }
     sub inflate_on_each_read            { $EACH }
     sub clone_inflated                  { [@{$_[1]}] }
+    sub TO_JSON                         { [split m/,/, $_[-1]] }
 }
 
 # Inflates on each read, and inflates its '-' sentinel to an empty list.
@@ -33,6 +34,16 @@ package DBIx::QuickORM::Test::Type::Maybe {
     sub inflate                         { return if $_[1] eq '-'; uc $_[1] }
     sub inflated_is_immutable_for_cache { 0 }
     sub inflate_on_each_read            { 1 }
+}
+
+# Gives its JSON form shouted, with the field's name, and keeps the connection it was given.
+package DBIx::QuickORM::Test::Type::Shout {
+    BEGIN { $INC{'DBIx/QuickORM/Test/Type/Shout.pm'} = __FILE__ }
+    our $CONN;
+    sub inflate                         { lc $_[1] }
+    sub inflate_is_identity             { 1 }
+    sub inflated_is_immutable_for_cache { 1 }
+    sub TO_JSON                         { my ($class, $field, $conn, $raw) = @_; $CONN = $conn; uc($raw) . "!$field->{name}" }
 }
 
 # Override points: field gives the raw form, and no cached value survives new row data.
@@ -130,6 +141,32 @@ subtest accessors => sub {
     is([$loose->raw_fields(qw/a b/)],      ['raw', [1]], "A row with no table reads raw");
     is([$loose->inflated_fields(qw/a b/)], ['raw', [1]], "in both forms");
     is($loose->field('nope'),              undef, "with no field check");
+};
+
+subtest to_json => sub {
+    my $orm = orm(types => {t => {tags => $BOX, v => '+DBIx::QuickORM::Test::Type::Shout'}});
+    my $row = $orm->insert(t => {id => 1, tags => ['a', 'b'], v => 'Hi', doc => '{"k":[1]}'});
+    ok($orm->db_map->field(t => 'v')->{passthrough}, "v is a passthrough field");
+
+    is($row->TO_JSON, {id => 1, tags => ['a', 'b'], v => 'HI!v', doc => {k => [1]}}, "TO_JSON() converts each typed field with TO_JSON() on its type, including a passthrough one");
+    ref_is($DBIx::QuickORM::Test::Type::Shout::CONN, $orm->connection, "which gets the connection");
+
+    my $inflated = 0;
+    my $count    = mock 'DBIx::QuickORM::Test::Type::Box' => (around => [inflate => sub { my $orig = shift; $inflated++; $orig->(@_) }]);
+    $row->TO_JSON;
+    is($inflated, 0, "TO_JSON() passes the raw value to the type and never inflates");
+
+    my $part    = My::Row->new(orm => $orm, table => 't', row_data => {id => 1, v => undef});
+    my $fetches = 0;
+    my $mock    = mock 'DBIx::QuickORM::Connection' => (around => [refresh_row => sub { my $orig = shift; $fetches++; $orig->(@_) }]);
+    is($part->TO_JSON, {id => 1, v => undef}, "TO_JSON() returns only the loaded fields, with NULL as undef and not passed to the type");
+    is($fetches,       0,                     "with no fetch for the rest");
+
+    my $loose = My::Row->new(orm => $orm, table => undef, row_data => {a => 'raw', b => [1]});
+    is($loose->TO_JSON, {a => 'raw', b => [1]}, "TO_JSON() on a row with no table returns its values as they are");
+
+    my $raw = My::RawRow->new(orm => $orm, table => 't', row_data => {%{$row->row_data}});
+    is($raw->TO_JSON->{tags}, ['a', 'b'], "TO_JSON() converts the raw values, whatever field() returns");
 };
 
 subtest table_record => sub {

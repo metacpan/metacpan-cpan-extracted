@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101548;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -85,51 +85,51 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{it} = {"4161", "Basilea",
-"4132", "Bienne\/Neuchâtel\/Soletta\/Giura",
-"4126", "Friburgo",
-"4171", "San\ Gallo",
-"4122", "Ginevra",
+$areanames{fr} = {"4152", "Winterthour",
+"4171", "St\.\ Gall",
+"4161", "Bâle",
+"4122", "Genève",
+"4133", "Thoune",
+"4181", "Coire",};
+$areanames{de} = {"4141", "Luzern",
+"4131", "Bern",
+"4144", "Zürich",
+"4127", "Sitten",
+"4132", "Biel\/Neuenburg\/Solothurn\/Jura",
+"4122", "Genf",
+"4126", "Freiburg",
+"4143", "Zürich",};
+$areanames{it} = {"4141", "Lucerna",
 "4131", "Berna",
-"4143", "Zurigo",
-"4141", "Lucerna",
-"4181", "Coira",
 "4144", "Zurigo",
-"4121", "Losanna",};
-$areanames{en} = {"4127", "Sion",
-"4126", "Fribourg",
+"4171", "San\ Gallo",
+"4121", "Losanna",
+"4132", "Bienne\/Neuchâtel\/Soletta\/Giura",
+"4161", "Basilea",
+"4122", "Ginevra",
+"4126", "Friburgo",
+"4181", "Coira",
+"4143", "Zurigo",};
+$areanames{en} = {"4132", "Bienne\/Neuchâtel\/Soleure\/Jura",
 "4161", "Basel",
-"4132", "Bienne\/Neuchâtel\/Soleure\/Jura",
 "4122", "Geneva",
+"4133", "Thun",
 "4191", "Bellinzona",
-"4171", "St\.\ Gallen",
+"4126", "Fribourg",
+"4181", "Chur",
+"4143", "Zurich",
+"4141", "Lucerne",
 "4155", "Rapperswil",
-"4124", "Yverdon\/Aigle",
+"4134", "Burgdorf\/Langnau\ i\.E\.",
 "4162", "Olten",
 "4131", "Berne",
-"4141", "Lucerne",
-"4133", "Thun",
-"4143", "Zurich",
-"4181", "Chur",
-"4152", "Winterthur",
-"4121", "Lausanne",
-"4156", "Baden",
 "4144", "Zurich",
-"4134", "Burgdorf\/Langnau\ i\.E\.",};
-$areanames{fr} = {"4161", "Bâle",
-"4171", "St\.\ Gall",
-"4122", "Genève",
-"4152", "Winterthour",
-"4181", "Coire",
-"4133", "Thoune",};
-$areanames{de} = {"4132", "Biel\/Neuenburg\/Solothurn\/Jura",
-"4127", "Sitten",
-"4126", "Freiburg",
-"4122", "Genf",
-"4141", "Luzern",
-"4131", "Bern",
-"4143", "Zürich",
-"4144", "Zürich",};
+"4124", "Yverdon\/Aigle",
+"4156", "Baden",
+"4152", "Winterthur",
+"4127", "Sion",
+"4121", "Lausanne",
+"4171", "St\.\ Gallen",};
 my $timezones = {
                '' => [
                        'Europe/Zurich'

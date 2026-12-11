@@ -420,8 +420,9 @@ if ($mode eq "conflict") {
       like $edited_text, qr/this is not an INI rule\n\z/,
          "even invalid syntax remains in directly edited file";
    }
-   is_deeply $permissions->rules, [],
-      "invalid edited file silently discards all rules on read";
+   eval { $permissions->rules };
+   like $@, qr/invalid INI line/,
+      "invalid edited file fails authorization without discarding rules";
 
    write_file $file, $initial;
    $ENV{ANYEVENT_MCP_TEST_EDITOR_MODE} = "conflict";
@@ -484,8 +485,9 @@ if ($mode eq "conflict") {
    is_deeply [map $_->{action}, @$rules], [qw(write read exec)], "manager preserves expired rules";
    is_deeply $prefs, {lifetime => "10800", "choice.subject" => "exact"}, "manager preserves preferences";
    is $rules->[0]{"sandbox-grants"}, "workdir-write,host-network", "manager preserves capability names";
-   is_deeply +(AnyEvent::MCP::Server::Permissions->new (file => $file)->rules), [],
-      "authorization still rejects unknown capabilities";
+   eval { AnyEvent::MCP::Server::Permissions->new (file => $file) };
+   like $@, qr/\Q$file\E:/,
+      "authorization refuses policy with unknown capabilities at startup";
 
    my $broken = $initial . "\nnot an INI line\n";
    write_file $file, $broken;

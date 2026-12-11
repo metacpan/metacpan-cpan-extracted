@@ -5,13 +5,13 @@ use warnings;
 use Carp qw/croak/;
 use XSLoader;
 
-our $VERSION    = '7.012';
-our $XS_VERSION = $VERSION; $VERSION= eval $VERSION;
+our $VERSION    = '7.013';
+our $XS_VERSION = $VERSION; $VERSION = eval $VERSION;
 
 # not for public consumption, just for testing.
-(my $num_version = $VERSION) =~ s/_//;
-my $TestCompat = [ map sprintf("%.2f", $_/100), reverse( 300 .. int($num_version * 100) ) ]; # compat with 3.00 to ...
-sub _test_compat {return(@$TestCompat, $VERSION)}
+( my $num_version = $VERSION ) =~ s/_//;
+my $TestCompat = [ map sprintf( "%.2f", $_ / 100 ), reverse( 300 .. int( $num_version * 100 ) ) ]; # compat with 3.00 to ...
+sub _test_compat { return ( @$TestCompat, $VERSION ) }
 
 # Make sure these constants in sync with C code.
 use constant SRL_TOP_LEVEL_SCALAR => 0;
@@ -34,13 +34,14 @@ our @EXPORT_OK = qw(
     SRL_ZSTD
 );
 
-our %EXPORT_TAGS = (all => \@EXPORT_OK);
+our %EXPORT_TAGS = ( all => \@EXPORT_OK );
+
 # export by default if run from command line
-our @EXPORT = ((caller())[1] eq '-e' ? @EXPORT_OK : ());
+our @EXPORT = ( ( caller() )[1] eq '-e' ? @EXPORT_OK : () );
 
-sub CLONE_SKIP {1}
+sub CLONE_SKIP { 1 }
 
-XSLoader::load(__PACKAGE__, $XS_VERSION);
+XSLoader::load( __PACKAGE__, $XS_VERSION );
 
 1;
 
@@ -218,16 +219,11 @@ Return number of merged documents.
 
 =head1 BUGS, CONTACT AND SUPPORT
 
-For reporting bugs, please use the github bug tracker at
-L<http://github.com/Sereal/Sereal/issues>.
+Please report bugs and ask questions on GitHub, at
+L<https://github.com/Sereal/Sereal/issues>.
 
-For support and discussion of Sereal, there are two Google Groups:
-
-Announcements around Sereal (extremely low volume):
-L<https://groups.google.com/forum/?fromgroups#!forum/sereal-announce>
-
-Sereal development list:
-L<https://groups.google.com/forum/?fromgroups#!forum/sereal-dev>
+Please report security problems privately, at
+L<https://github.com/Sereal/Sereal/security/advisories/new>.
 
 =head1 AUTHORS AND CONTRIBUTORS
 

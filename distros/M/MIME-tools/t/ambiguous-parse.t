@@ -2,9 +2,10 @@
 use strict;
 use warnings;
 use Test::Deep;
-use Test::More tests => 63;
+use Test::More tests => 76;
 
 use MIME::Entity;
+use MIME::Head;
 use MIME::Parser;
 use lib qw( ./t );
 
@@ -39,6 +40,43 @@ ok($entity->parts(1)->head->ambiguous_content(), '... but it is in the second su
 $entity = $parser->parse_open('testmsgs/double-content-id.msg');
 ok($parser->ambiguous_content(), 'Ambiguous content was detected in message with two Content-Id headers');
 ok($entity->ambiguous_content(), 'Entity method matches parser method');
+
+### Identical duplicate singleton header lines are ignored: if all lines of a
+### header that should appear only once are equal after unfolding and
+### whitespace trimming, every reader derives the same value, so there is no
+### ambiguity.  Differing duplicates are still flagged.
+sub parse_raw {
+    my ($line1, $line2) = @_;
+    my $raw = "From: x\@example.org\nTo: y\@example.org\nMIME-Version: 1.0\n" .
+              "$line1\n$line2\n\n" .
+              "--bar\nContent-Type: text/plain\n\nhi\n--bar--\n";
+    open my $fh, '<', \$raw or die "open: $!";
+    my $parser = MIME::Parser->new();
+    $parser->output_to_core(1);
+    my $entity = $parser->parse($fh) or die "parse: $!";
+    return $entity->ambiguous_content();
+}
+
+ok(!parse_raw('Content-Type: multipart/mixed; boundary="bar"',
+              'Content-Type: multipart/mixed; boundary="bar"'),
+   'Identical duplicate Content-Type lines are not ambiguous');
+ok(!parse_raw('Content-Disposition: attachment; filename="a.pdf"',
+              'Content-Disposition: attachment; filename="a.pdf"'),
+   'Identical duplicate Content-Disposition lines are not ambiguous');
+ok(!parse_raw('Content-Type: multipart/mixed; boundary="bar"',
+              "Content-Type: multipart/mixed;\n boundary=\"bar\""),
+   'Duplicate lines equal after unfolding are not ambiguous');
+ok(!parse_raw('Content-Type: multipart/mixed; boundary="bar"',
+              'Content-Type:  multipart/mixed; boundary="bar" '),
+   'Duplicate lines equal after whitespace trimming are not ambiguous');
+ok(!parse_raw('Content-Disposition: inline', 'Content-Disposition: inline'),
+   'Identical duplicate Content-Disposition: inline lines are not ambiguous');
+ok(parse_raw('Content-Type: multipart/mixed; boundary="bar"',
+             "Content-Type: multipart/mixed;\n  boundary=\"bar\""),
+   'Duplicate lines with differing fold whitespace are still ambiguous');
+ok(parse_raw('Content-Type: multipart/mixed; boundary="bar"',
+             'Content-Type: multipart/mixed; boundary="BAR"'),
+   'Differing duplicate Content-Type lines are still ambiguous');
 
 $entity = $parser->parse_open('testmsgs/double-content-disposition-param.msg');
 ok($parser->ambiguous_content(), 'Ambiguous content was detected in message with duplicated Content-Disposition parameters');
@@ -146,3 +184,42 @@ $entity = $parser->parse_open('testmsgs/blank-filename.msg');
 ok($entity, 'Got an entity');
 ok(!$entity->ambiguous_content(), 'Blank filename parameter not a cause for indicating an ambiguous parse');
 is($entity->parts(1)->head->recommended_filename(), undef, 'Got no recommended filename as expected');
+
+### Repeated parameters: values differing only in case are not ambiguous
+### for case-insensitive parameters
+$entity = MIME::Entity->build(From => 'x@example.org',
+                              To   => 'y@example.org',
+                              Type => 'text/plain; charset=UTF-8; charset=utf-8',
+                              Data => ['Hello, world!']);
+ok(!$entity->ambiguous_content(), 'Duplicate charset differing only in case is not ambiguous');
+
+# A different value hidden in a comment between identical repeats is
+# still ambiguous: the benign-duplicate rule must not mask it
+$entity = MIME::Entity->build(From => 'x@example.org',
+                              To   => 'y@example.org',
+                              Type => 'text/plain; charset=UTF-8; (charset=iso-8859-1) charset=UTF-8',
+                              Data => ['Hello, world!']);
+ok($entity->ambiguous_content(), 'Hidden different charset in comment is still ambiguous');
+
+# A repeated charset with a different value is still ambiguous
+$entity = MIME::Entity->build(From => 'x@example.org',
+                              To   => 'y@example.org',
+                              Type => 'text/plain; charset=UTF-8; charset=iso-8859-1',
+                              Data => ['Hello, world!']);
+ok($entity->ambiguous_content(), 'Duplicate charset with different values is ambiguous');
+
+# The junk rules apply to Content-Disposition parameter lists as well:
+# an unquoted value followed by more text parses differently elsewhere
+$entity = MIME::Entity->build(From => 'x@example.org',
+                              To   => 'y@example.org',
+                              'Content-Disposition' => 'attachment; filename=a=b',
+                              Type => 'text/plain',
+                              Data => ['Hello, world!']);
+ok($entity->ambiguous_content(), 'Unquoted filename followed by = is ambiguous via Content-Disposition');
+
+# A bare CR in a parameter field (not part of a CRLF fold) is stripped,
+# but the field is marked with @bare_cr, which ambiguous_content() checks
+ok(MIME::Head->new(["Content-Type: text/plain;\r charset=utf-8\n"])->ambiguous_content(),
+   'Bare CR in a Content-Type field is ambiguous');
+ok(!MIME::Head->new(["Content-Type: text/plain;\r\n charset=utf-8\n"])->ambiguous_content(),
+   'CRLF fold in a Content-Type field is not ambiguous');

@@ -1,5 +1,16 @@
 Revision history for Crypt-OpenSSL3
 
+0.014     2026-12-11 01:29:51+01:00 Europe/Brussels
+          - Make add_log_base64 compile on OpenSSL 4.1
+          - Use certificate with SAN in SSL test
+          - Ensure failed buffer is undefined
+          - Make unknown input parameters croak
+          - Work around deinitialization bug in EVP_PKEY_fromdata_settable
+          - Fix prefix for Error class
+          - Eliminate superfluous argument to BIO_ADDR_path_string
+          - Add get_ prefix HPKE ID accessors
+          - Rename KDF::Context::kdf to KDF::Context::get_kdf
+
 0.013     2026-09-01 00:27:20+02:00 Europe/Brussels
           - Add get_param method to X509::Store
           - Handle invalid values in STACK_TO_ARRAY

@@ -300,7 +300,7 @@ my $stdio = AnyEvent::MCP::Client::JSONL->new (
    command => [
       $^X, "-Ilib", "bin/mcp-multibroker", "--stdio",
       events => "---", $^X, "-Ilib", "bin/mcp-events", "--name", "stdio-events",
-      "--allow-http", "---", "--eager",
+      "--allow-http", "---",
    ],
 );
 admin ($stdio, "events.channel-create", { channel => "debug" });

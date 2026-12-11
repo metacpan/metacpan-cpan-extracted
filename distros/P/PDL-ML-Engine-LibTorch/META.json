@@ -27,13 +27,14 @@
       },
       "configure" : {
          "requires" : {
-            "Alien::LibTorch" : "0.01",
+            "Alien::LibTorch" : "0.003",
             "ExtUtils::CppGuess" : "0.26",
             "PDL" : "2.093"
          }
       },
       "runtime" : {
          "requires" : {
+            "Alien::LibTorch" : "0.003",
             "PDL" : "2.093"
          }
       }
@@ -49,6 +50,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Engine-LibTorch"
       }
    },
-   "version" : "0.014",
+   "version" : "0.015",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

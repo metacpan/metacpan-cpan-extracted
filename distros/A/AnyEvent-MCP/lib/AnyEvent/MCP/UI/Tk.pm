@@ -84,8 +84,14 @@ proc hex {s} {
    binary encode hex [encoding convertto utf-8 $s]
 }
 
-proc default_action {w action} {
-   if {[winfo class $w] ne "Text"} {finish $action}
+proc default_action {w action {nonblank {}}} {
+   global fields vars
+   if {[winfo class $w] eq "Text"} return
+   if {$nonblank ne {}} {
+      lassign [dict get $fields $nonblank] kind id
+      if {![regexp {\S} $vars($id)]} return
+   }
+   finish $action
 }
 
 # A dialog-wide default takes precedence over a focused widget's bindings.
@@ -181,6 +187,8 @@ proc palette {} {
       hover    #407bbf
       warning  #f4c578
       danger   #ffb0ac
+      selected_warning #81500b
+      selected_danger  #982d32
       alert    #4a2d33
       }
    } else {
@@ -198,6 +206,8 @@ proc palette {} {
          hover    #407bbf
          warning  #81500b
          danger   #982d32
+         selected_warning #f4c578
+         selected_danger  #ffb0ac
          alert    #fbe1df
       }
    }
@@ -253,6 +263,15 @@ proc palette {} {
    foreach style {TRadiobutton Panel.TRadiobutton} {
       ttk::style configure $style -padding [scaled 3 4] -indicatormargin [scaled 0 0 4 0]
    }
+   foreach role {strong warning danger} {
+      set fg [expr {$role eq "strong" ? $color(text) : $color($role)}]
+      set selectedfg [expr {$role eq "strong" ? $color(selectfg) : $color(selected_$role)}]
+      foreach style {TCheckbutton Panel.TCheckbutton} {
+         ttk::style configure $role.$style -font Section -foreground $fg
+         ttk::style map $role.$style -foreground [list selected $selectedfg active $fg focus $fg] \
+            -background [list selected $color(selected) active $color(well)]
+      }
+   }
 
    foreach {orient sticky} {Vertical ns Horizontal ew} {
       ttk::style layout $orient.TScrollbar [list $orient.Scrollbar.trough -sticky $sticky \
@@ -271,6 +290,7 @@ proc makelabel {w p bg} {
    switch -- $role {
       heading {set font Heading}
       operation {set font Operation}
+      strong {set font Section}
       section {set font Section; set fg $color(accent)}
       caption {set font Caption; set fg $color(muted)}
       field {set font Caption}
@@ -416,11 +436,11 @@ proc arrow_focus {w} {
 
 # Compact fields have natural widths. Keep related controls together
 # when wrapping, unless the group itself exceeds the available width.
-proc flow_layout {w groups width} {
+proc flow_layout {w groups width {gap 6}} {
    set x 0
    set y 0
    set height 0
-   set gap [scaled 6]
+   set gap [scaled $gap]
    foreach group $groups {
       set total [expr {-$gap}]
       foreach child $group {incr total [expr {[winfo reqwidth $child]+$gap}]}
@@ -509,12 +529,26 @@ proc widget {parent node bg} {
             }
          }
       }
+      spans {
+         frame $w -background $bg
+         set groups {}
+         set n 0
+         foreach run [dict get $p runs] {
+            lassign $run text role
+            set child $w.r[incr n]
+            makelabel $child [dict create text $text role $role] $bg
+            lappend groups [list $child]
+         }
+         flow_layout $w $groups [expr {$width-[scaled 40]}] 2
+         bind $w <Configure> [list flow_layout $w $groups %w 2]
+      }
       pairs {
          frame $w -background $bg
          set row 0
          foreach pair [dict get $p rows] {
-            lassign $pair name desc
-            ::label $w.name$row -text $name -font Section -foreground $color(accent) -background $bg -justify left -anchor nw
+            lassign $pair name desc role
+            if {$role ni {warning danger}} {set role text}
+            ::label $w.name$row -text $name -font Section -foreground $color($role) -background $bg -justify left -anchor nw
             ::label $w.desc$row -text $desc -font TkDefaultFont -foreground $color(text) -background $bg -justify left -anchor nw
             grid $w.name$row -row $row -column 0 -sticky nw -padx [scaled 0 12] -pady [scaled 3]
             grid $w.desc$row -row $row -column 1 -sticky new -pady [scaled 3]
@@ -616,8 +650,10 @@ proc widget {parent node bg} {
          set input $w.input
          if {$kind eq "check"} {
             set vars($id) [expr {$value ne {} && $value ne "0"}]
-            ttk::checkbutton $input -text [get $p label] -variable ::vars($id) \
-               -style [expr {$bg eq $color(panel) ? "Panel.TCheckbutton" : "TCheckbutton"}]
+            set style [expr {$bg eq $color(panel) ? "Panel.TCheckbutton" : "TCheckbutton"}]
+            set role [get $p role]
+            if {$role in {strong warning danger}} {set style $role.$style}
+            ttk::checkbutton $input -text [get $p label] -variable ::vars($id) -style $style
             arrow_focus $input
          } else {
             if {![get $p compact 0]} {
@@ -744,7 +780,7 @@ proc main {arg} {
    if {[dict exists $arg default] && ![dict exists $buttons $default]} {
       set script break
       if {$default ne {}} {
-         set script "[list default_action %W $default]; break"
+         set script "[list default_action %W $default [get $arg default_nonblank]]; break"
       }
       bind DialogDefault <Return> $script
       bind DialogDefault <KP_Enter> $script

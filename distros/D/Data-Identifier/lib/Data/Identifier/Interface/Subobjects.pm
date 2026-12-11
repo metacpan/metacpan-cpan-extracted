@@ -16,7 +16,7 @@ use parent 'Data::Identifier::Interface::Userdata';
 use Carp;
 use Scalar::Util qw(weaken);
 
-our $VERSION = v0.39.04;
+our $VERSION = v0.39.05;
 
 my %_types = (
     db          => 'Data::TagDB',
@@ -103,7 +103,7 @@ Data::Identifier::Interface::Subobjects - interface for objects that can hold su
 
 =head1 VERSION
 
-version v0.39.04
+version v0.39.05
 
 =head1 SYNOPSIS
 

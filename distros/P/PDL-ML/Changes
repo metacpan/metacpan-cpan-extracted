@@ -1,5 +1,9 @@
 Revision history for PDL-ML
 
+0.003  2026-12-11
+        - Refine Test::PDL::ML compliance assertions.
+        - Add tiered multi-distribution cpanm installation order to README.md.
+
 0.002  2026-12-09
         - Add is_estimator_compliant() to Test::PDL::ML for Wave 2+ stateful
           estimators (PDL::ML::Engine::MLPack, PDL::ML::Engine::XGBoost).

@@ -9,7 +9,7 @@ use File::Temp qw(tempdir);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 our @EXPORT  = qw(is_runner_compliant is_estimator_compliant);
 
 sub is_runner_compliant {
@@ -33,17 +33,17 @@ sub is_runner_compliant {
         }
 
         my $name = $eng->engine_name;
-        ok(defined $name && length $name, "engine_name returns non-empty string ('$name')");
+        like($name, qr/./, "engine_name returns non-empty string ('$name')");
 
         my $ver = $eng->backend_version;
-        ok(defined $ver && length $ver, "backend_version returns non-empty string ('$ver')");
+        like($ver, qr/./, "backend_version returns non-empty string ('$ver')");
 
         my @devs = $eng->available_devices;
         ok(scalar(@devs) >= 1, 'available_devices returns at least one device');
 
         my $dev = $eng->device;
         ok(defined $dev && length $dev && $dev ne 'auto',
-            "device returns concrete device ('$dev', never 'auto')");
+            "device returns a resolved device ('$dev', never 'auto')");
 
         my $itype = $eng->integer_type;
         isa_ok($itype, 'PDL::Type', 'integer_type returns a PDL::Type object');
@@ -101,10 +101,10 @@ sub is_estimator_compliant {
         }
 
         my $name = $class->engine_name;
-        ok(defined $name && length $name, "engine_name returns non-empty string ('$name')");
+        like($name, qr/./, "engine_name returns non-empty string ('$name')");
 
         my $ver = $class->backend_version;
-        ok(defined $ver && length $ver, "backend_version returns non-empty string ('$ver')");
+        like($ver, qr/./, "backend_version returns non-empty string ('$ver')");
 
         is($class->CLONE_SKIP, 1, 'CLONE_SKIP returns 1');
 

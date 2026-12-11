@@ -42,6 +42,8 @@ JS
 my $xml = <<'XML';
 <clientConfig version="1.1">
   <emailProvider id="example.com">
+    <displayName>Test&#x7f;ISP</displayName>
+    <enable visiturl="https://example.com/&#x9b;"><instruction>Setup&#xd;&#xa;info</instruction></enable>
     <incomingServer type="pop3"><hostname>pop.example.com</hostname></incomingServer>
     <incomingServer type="imap">
       <hostname>imap.%EMAILDOMAIN%</hostname>
@@ -75,7 +77,7 @@ is_deeply AnyEvent::MCP::IMAP::Providers::parse_index ('["a.com","b.de","invalid
    [qw(a.com b.de)], "ISPDB directory index parsed and validated";
 
 SKIP: {
-   skip "mcp-imap CLI dependencies unavailable", 24
+   skip "mcp-imap CLI dependencies unavailable", 27
       unless eval {
          require AnyEvent::Fork::Early;
          require AnyEvent::Fork;
@@ -126,6 +128,9 @@ SKIP: {
    
    ($out, $status) = run_cli ("alice\@example.com");
    is $status, 0, "provider command succeeded";
+   like $out, qr/Provider: example\.com \(Test\\x7fISP\)/, "provider name escapes DEL";
+   like $out, qr/Setup: Setup\\x0d\\x0ainfo\n/, "provider instructions escape line controls";
+   like $out, qr/Setup URL: https:\/\/example\.com\/\\x9b\n/, "provider link escapes C1 controls";
    like $out, qr/^\s+method oauth2/m, "suggests method oauth2";
    like $out, qr/^\s+server imap\.example\.com/m, "uses ISPDB hostname";
    like $out, qr/^\s+user alice\@example\.com/m, "substitutes email address";

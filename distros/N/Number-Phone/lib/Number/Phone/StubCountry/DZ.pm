@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101549;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -47,23 +47,21 @@ my $formatters = [
 
 my $validators = {
                 'fixed_line' => '
-          9619\\d{5}|
           (?:
-            [1-3]\\d|
-            4[013-689]
-          )\\d{6}
+            [1-4]\\d\\d|
+            9619
+          )\\d{5}
         ',
                 'geographic' => '
-          9619\\d{5}|
           (?:
-            [1-3]\\d|
-            4[013-689]
-          )\\d{6}
+            [1-4]\\d\\d|
+            9619
+          )\\d{5}
         ',
                 'mobile' => '
           5(?:
             4[0-29]|
-            6[0-4]
+            6[0-5]
           )\\d{6}|
           (?:
             55|
@@ -78,27 +76,27 @@ my $validators = {
                 'voip' => '98[23]\\d{6}'
               };
 my %areanames = ();
-$areanames{en} = {"21339", "Skikda",
-"21327", "Chlef",
-"21326", "Bouira\/Tizi\ Ouzou",
-"21343", "Tlemcen",
-"21334", "Béjaïa\/Jijel",
-"21349", "Adrar\/Béchar\/Tindouf",
-"21333", "Batna\/Beskra",
-"21338", "Annaba\/Skikda",
-"21344", "Blida",
-"21321", "Algiers",
-"21332", "El\ Oued",
-"21325", "Blida\/Médéa",
-"21329", "Ghardaia\/Illizi\/Tamanrasset",
-"21337", "Tebessa",
-"21324", "Boumerdès\/Tipaza",
+$areanames{en} = {"21333", "Batna\/Beskra",
 "21341", "Oran",
+"21324", "Boumerdès\/Tipaza",
+"21334", "Béjaïa\/Jijel",
 "21323", "Algiers",
+"21349", "Adrar\/Béchar\/Tindouf",
+"21326", "Bouira\/Tizi\ Ouzou",
+"21332", "El\ Oued",
+"21321", "Algiers",
+"21344", "Blida",
 "21328", "Algiers",
+"21327", "Chlef",
+"21339", "Skikda",
+"21335", "Bordj\ Bou\ Arreridj",
+"21338", "Annaba\/Skikda",
 "21331", "Constantine",
+"21343", "Tlemcen",
 "21322", "Algiers",
-"21335", "Bordj\ Bou\ Arreridj",};
+"21337", "Tebessa",
+"21325", "Blida\/Médéa",
+"21329", "Ghardaia\/Illizi\/Tamanrasset",};
 my $timezones = {
                '' => [
                        'Europe/Paris'

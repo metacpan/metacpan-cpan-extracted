@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3::KDF::Context;
-$Crypt::OpenSSL3::KDF::Context::VERSION = '0.013';
+$Crypt::OpenSSL3::KDF::Context::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -21,7 +21,7 @@ Crypt::OpenSSL3::KDF::Context - A KDF instance
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 METHODS
 
@@ -33,11 +33,11 @@ version 0.013
 
 =head2 dup
 
+=head2 get_kdf
+
 =head2 get_kdf_size
 
 =head2 get_param
-
-=head2 kdf
 
 =head2 reset
 

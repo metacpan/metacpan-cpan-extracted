@@ -1,5 +1,11 @@
 Revision history for PDL-ML-Engine-MLPack
 
+0.017  2026-12-11
+        - Replace exit 0 in Makefile.PL with Alien::MLPack CONFIGURE_REQUIRES fallback, ensmallen.hpp probe, and non-zero die.
+        - Support MLPack 3.4.x (Ubuntu 22.04, Armadillo binary serialization fallback) and MLPack 4.3.x (Ubuntu 24.04) alongside 4.5+ in mlpack_bridge.cc.
+        - Add libensmallen-dev and libarmadillo-dev to README.md and verify-readme Dockerfiles, and install PDL::ML in Debian CI.
+        - Remove stale Makefile.PL NA notes and trim filler wording in documentation.
+
 0.016  2026-12-09
         - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP, and add PDL::ML to TEST_REQUIRES.
         - Implement stateful Estimator contract (engine_name, backend_version, new, fit, predict, save, load) backed by opaque mlpack::LinearRegression<> C++ handle and Cereal binary serialization, with Test::PDL::ML::is_estimator_compliant coverage.

@@ -43,9 +43,9 @@ my %WriteMakefileArgs = (
     "Test2::Tools::QuickDB" => "0.000066",
     "Test2::V0" => "0.000060"
   },
-  "VERSION" => "0.000035",
+  "VERSION" => "0.000037",
   "test" => {
-    "TESTS" => "t/*.t t/acceptance/*.t t/acceptance/Manual/*.t t/acceptance/Manual/DocSchema/*.t t/acceptance/examples/*.t t/acceptance/examples/Command/*.t t/acceptance/examples/Dialect/*.t t/acceptance/examples/Exception/*.t t/acceptance/examples/LookupTable/*.t t/acceptance/examples/Map/*.t t/acceptance/examples/Role/*.t t/acceptance/examples/SQLBuilder/*.t t/acceptance/examples/SchemaBuilder/*.t t/acceptance/examples/SchemaBuilder/Table/*.t t/acceptance/examples/Source/Table/*.t t/acceptance/examples/Type/*.t t/acceptance/examples/Type/Boolean/*.t t/acceptance/examples/Type/DateTime/*.t t/acceptance/examples/WhereBuilder/*.t t/regression/*.t t/unit/*.t t/unit/Command/*.t t/unit/Connection/*.t t/unit/Dialect/*.t t/unit/Exception/*.t t/unit/LookupTable/*.t t/unit/Process/*.t t/unit/Role/*.t t/unit/SQLBuilder/*.t t/unit/SchemaBuilder/*.t t/unit/SchemaBuilder/Table/*.t t/unit/Source/*.t t/unit/Source/Table/*.t t/unit/Type/*.t t/unit/Type/Boolean/*.t t/unit/Type/DateTime/*.t t/unit/WhereBuilder/*.t"
+    "TESTS" => "t/*.t t/acceptance/*.t t/acceptance/Manual/*.t t/acceptance/Manual/DocSchema/*.t t/acceptance/examples/*.t t/acceptance/examples/Command/*.t t/acceptance/examples/Dialect/*.t t/acceptance/examples/Exception/*.t t/acceptance/examples/LookupTable/*.t t/acceptance/examples/Map/*.t t/acceptance/examples/Role/*.t t/acceptance/examples/SQLBuilder/*.t t/acceptance/examples/SchemaBuilder/*.t t/acceptance/examples/SchemaBuilder/Table/*.t t/acceptance/examples/Source/Table/*.t t/acceptance/examples/Type/*.t t/acceptance/examples/Type/Boolean/*.t t/acceptance/examples/Type/DateTime/*.t t/acceptance/examples/WhereBuilder/*.t t/regression/*.t t/unit/*.t t/unit/Command/*.t t/unit/Connection/*.t t/unit/Dialect/*.t t/unit/Exception/*.t t/unit/LookupTable/*.t t/unit/Map/*.t t/unit/Process/*.t t/unit/Role/*.t t/unit/SQLBuilder/*.t t/unit/SchemaBuilder/*.t t/unit/SchemaBuilder/Table/*.t t/unit/Source/*.t t/unit/Source/Table/*.t t/unit/Type/*.t t/unit/Type/Boolean/*.t t/unit/Type/DateTime/*.t t/unit/WhereBuilder/*.t"
   }
 );
 

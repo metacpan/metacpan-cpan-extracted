@@ -4,6 +4,7 @@ MANIFEST
 Makefile.PL
 README
 bin/anyevent-mcp
+bin/mcp-client
 bin/anyevent-mcp-askpermission
 bin/anyevent-mcp-form-elicitation
 bin/mcp-fs
@@ -96,5 +97,6 @@ t/e34_process.t
 t/e35_mqtt.t
 t/e36_fritz.t
 t/e37_imap_idle.t
+t/c38_client_cli.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

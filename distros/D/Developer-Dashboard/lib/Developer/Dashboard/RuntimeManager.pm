@@ -3,7 +3,7 @@ package Developer::Dashboard::RuntimeManager;
 use strict;
 use warnings;
 
-our $VERSION = '6.50';
+our $VERSION = '6.55';
 
 use Capture::Tiny qw(capture);
 use File::Spec;
@@ -1027,6 +1027,11 @@ sub serve_all {
 
     if ($foreground) {
         my @collectors = $self->start_collectors( progress => $args{progress} );
+        # The serve output's pid fields are numbers on every path
+        # (see the note in the background branch below, item 106).
+        for my $collector (@collectors) {
+            $collector->{pid} = $collector->{pid} + 0 if defined $collector->{pid};
+        }
         my $result = eval {
             $self->start_web(
                 foreground => 1,
@@ -1058,6 +1063,18 @@ sub serve_all {
         ssl      => $ssl,
     );
     my @collectors = $self->start_collectors;
+    # The serve output's pid fields are numbers whatever path
+    # produced them (item 106): a spawn returns a number, but the
+    # web start stringifies its pid on the way through its pidfile
+    # write, and an adopted collector loop hands back its
+    # pidfile's string - so without this the same field encodes
+    # as a JSON number on one run and a quoted string on the
+    # next. The values are normalised here, where serve_all
+    # assembles the output.
+    $pid = $pid + 0 if defined $pid;
+    for my $collector (@collectors) {
+        $collector->{pid} = $collector->{pid} + 0 if defined $collector->{pid};
+    }
     return {
         host       => $host,
         port       => $port,

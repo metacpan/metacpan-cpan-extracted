@@ -8,12 +8,13 @@ use Test::More;
 use Crypt::OpenSSL3::SSL;
 
 my $context = Crypt::OpenSSL3::SSL::Context->new;
-ok $context->load_verify_file('t/server.crt');
+ok $context->load_verify_file('t/root.crt');
 
 my $client = Crypt::OpenSSL3::SSL->new($context);
 $client->set_verify(Crypt::OpenSSL3::SSL::VERIFY_PEER);
 ok $client->set_tlsext_host_name('server');
-ok $client->set_host('server');
+my $set_dnsname = $client->can('set_dnsname') ? 'set_dnsname' : 'set_host';
+ok $client->$set_dnsname('server');
 
 my $server = Crypt::OpenSSL3::SSL->new($context);
 ok $server->use_PrivateKey_file('t/server.key', Crypt::OpenSSL3::SSL::FILETYPE_PEM);

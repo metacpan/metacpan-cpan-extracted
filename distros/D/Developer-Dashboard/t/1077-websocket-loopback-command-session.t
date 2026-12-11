@@ -7,11 +7,15 @@
 # session, and send follows the accepted subscription's
 # standing. A non-loopback peer without a session is refused
 # with the same named refusal as today, and send from such a
-# connection stays gated. Collector subscriptions are unchanged
-# on both binds: session-free on the loopback bind, gated on
-# the wide bind, for loopback and non-loopback peers alike.
-# This amends the every-bind session rule for loopback peers
-# only.
+# connection stays gated. Collector subscriptions were
+# unchanged by item 92 - session-free on the loopback bind,
+# gated on the wide bind for both peer kinds - until item 109
+# completed the exemption: a loopback peer now needs no session
+# for any subscription kind, the built-in streams included,
+# while a non-loopback peer stays gated on the wide bind. The
+# one wide-bind loopback collector cell below is re-pinned to
+# that completion; t/1092 holds the stream cells in full. This
+# amends the every-bind session rule for loopback peers only.
 #
 # The wide-bind cases present a non-loopback peer by connecting
 # to the machine's own non-loopback interface address, so the
@@ -277,10 +281,9 @@ sub subscribe_on {
         close $cmd;
 
         my $coll_local = subscribe_on( $port, '127.0.0.1', 'ws:collector:ws.demo', undef );
-        my ( undef, $coll_refusal ) = Local::WebSocketProbe::ws_recv_frame( $coll_local, 5 );
-        my ( $coll_id_got, $coll_cause ) = envelope_parts($coll_refusal);
-        ok( ( $coll_id_got // '' ) eq 'ws:collector:ws.demo' && $coll_cause eq $GATE_REFUSAL,
-            '(5) wide bind: a loopback peer collector subscription without a session is refused, as today' );
+        my @coll_ticks = payloads_of( 'ws:collector:ws.demo', Local::WebSocketProbe::ws_collect_text( $coll_local, 2 ) );
+        ok( ( grep { /^tick \d+$/ } @coll_ticks ),
+            '(5) wide bind: a loopback peer collector subscription without a session is accepted and streams (item 109 re-pin: the exemption follows the peer for every kind)' );
         close $coll_local;
 
         SKIP: {
@@ -362,7 +365,7 @@ t/1077-websocket-loopback-command-session.t - pins for the loopback exemption on
 
 =head1 PURPOSE
 
-Pins the peer-decided session gate: a loopback peer's command subscriptions, the built-in status identity included, are accepted with no helper-login session on either bind, and send follows the accepted subscription; a non-loopback peer without a session is refused with the exact named refusal, no producer starts, and send stays gated; collector subscriptions keep today's behaviour on both binds for both peer kinds; a non-loopback subscription carrying a valid session for its peer still runs.
+Pins the peer-decided session gate: a loopback peer's command subscriptions, the built-in status identity included, are accepted with no helper-login session on either bind, and send follows the accepted subscription; a non-loopback peer without a session is refused with the exact named refusal, no producer starts, and send stays gated; a non-loopback subscription carrying a valid session for its peer still runs. One collector cell is carried forward from item 92 and re-pinned under item 109, which completed the loopback exemption for every subscription kind: the wide-bind loopback collector subscription is accepted, while the non-loopback collector refusal below stands unchanged.
 
 =head1 WHY IT EXISTS
 

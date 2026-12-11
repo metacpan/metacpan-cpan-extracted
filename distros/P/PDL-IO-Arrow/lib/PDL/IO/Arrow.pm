@@ -10,7 +10,7 @@ use PDL::Types;
 use PDL::Slices;
 use XSLoader;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 XSLoader::load('PDL::IO::Arrow', $VERSION);
 
@@ -146,7 +146,7 @@ PDL::IO::Arrow - Read and write PDL ndarrays via Apache Arrow and Parquet
 
 =head1 VERSION
 
-Version 0.01
+Version 0.016
 
 =head1 SYNOPSIS
 
@@ -304,7 +304,7 @@ L<PDL>, L<PDL::IO::Protobuf>, L<Data::Frame>, L<Protobuf>
 =head1 TUTORIAL
 
 This tutorial translates the Apache Arrow C++/Python columnar table and
-Parquet/IPC round-trip quickstart into idiomatic Perl and L<PDL>.
+Parquet/IPC round-trip quickstart into Perl and L<PDL>.
 
 =head2 1. Build a Columnar Table from PDL Ndarrays
 

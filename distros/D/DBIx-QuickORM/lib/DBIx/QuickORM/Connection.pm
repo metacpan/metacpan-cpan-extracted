@@ -2,7 +2,7 @@ package DBIx::QuickORM::Connection;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed refaddr weaken/;
@@ -123,44 +123,16 @@ process.
 
 =back
 
-=head1 ATTRIBUTES AND METHODS
+=head1 CONSTRUCTION
 
 =over 4
-
-=item $conn = DBIx::QuickORM::Connection->new(dbh => $dbh)
 
 =item $conn = DBIx::QuickORM::Connection->new(dbh => $dbh, %OPTS)
 
+=back
+
 Builds a connection around a DBI handle. Scans the database for its map
 unless given one.
-
-B<Arguments:>
-
-=over 4
-
-=item * dbh => $dbh - Required: A DBI handle with C<RaiseError> and C<AutoCommit> on, and no transaction open.
-
-=item * dialect => $class_or_object - Optional: A dialect to use in place of the driver's, in any form C<for_dbh()> in L<DBIx::QuickORM::Dialect> takes.
-
-=item * db_map => $map - Optional: A L<DBIx::QuickORM::Map>. Default: the map from scanning the database.
-
-=item * rescan => $bool - Optional: Scan the database again and refresh the scan cache. The connection does not keep this option.
-
-=item * time_zone => $tz - Optional: The session time zone. Default C<UTC>.
-
-=item * datetime_parsers => \@parsers - Optional: Parsers for the DateTime type. Default none.
-
-=item * retain_cache => $bool - Optional: Passed to the lookup table as C<retain>. Default 0.
-
-=item * lookup_class => $class - Optional: The lookup table class. Default L<DBIx::QuickORM::LookupTable::Identity>.
-
-=item * enforce_canon => $bool - Optional: The default for C<enforce_canon> in C<update_row()> and C<delete_row()> outside a transaction. Default 1.
-
-=item * debug => $debug - Optional: A L<DBIx::QuickORM::Debug>.
-
-=item * isolation => $level - Optional: The level a root transaction opens at, as C<txn()> takes it.
-
-=back
 
     use DBI;
     use DBIx::QuickORM::Connection;
@@ -190,6 +162,60 @@ Croaks if the handle has no current schema or database.
 Croaks if given C<retain_cache> with a lookup table class that does not cache.
 
 =back
+
+=head2 dbh => $dbh
+
+Required. A DBI handle with C<RaiseError> and C<AutoCommit> on, and no
+transaction open.
+
+=head2 dialect => $class_or_object
+
+Optional. A dialect to use in place of the driver's, in any form C<for_dbh()>
+in L<DBIx::QuickORM::Dialect> takes.
+
+=head2 db_map => $map
+
+Optional. A L<DBIx::QuickORM::Map>. Default: the map from scanning the
+database.
+
+=head2 rescan => $bool
+
+Optional. Scan the database again and refresh the scan cache. The connection
+does not keep this option.
+
+=head2 time_zone => $tz
+
+Optional. The session time zone. Default C<UTC>.
+
+=head2 datetime_parsers => \@parsers
+
+Optional. Parsers for the DateTime type. Default none.
+
+=head2 retain_cache => $bool
+
+Optional. Passed to the lookup table as C<retain>. Default 0.
+
+=head2 lookup_class => $class
+
+Optional. The lookup table class. Default
+L<DBIx::QuickORM::LookupTable::Identity>.
+
+=head2 enforce_canon => $bool
+
+Optional. The default for C<enforce_canon> in C<update_row()> and
+C<delete_row()> outside a transaction. Default 1.
+
+=head2 debug => $debug
+
+Optional. A L<DBIx::QuickORM::Debug>.
+
+=head2 isolation => $level
+
+Optional. The level a root transaction opens at, as C<txn()> takes it.
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
 
 =item $dbh = $conn->dbh
 
@@ -2177,6 +2203,9 @@ sub _row_bytes {
     return $size;
 }
 
+# Keyed by type class: whether its deflate_in_queries() is true.
+my %DEFLATES_IN_QUERIES;
+
 sub _resolve_binds {
     my $self = shift;
     my ($source, $binds) = @_;
@@ -2186,20 +2215,13 @@ sub _resolve_binds {
     return [
         map {
             my ($name, $value) = @$_;
-            my $field = defined($name) ? $fields->{$name} : undef;
-            [$name, $self->_deflate_value($table, $name // '', $field, $value, _query_raw($field))]
+            my $field    = defined($name) ? $fields->{$name}   : undef;
+            my $type     = $field         ? $field->{orm_type} : undef;
+            my $deflates = $type && ($DEFLATES_IN_QUERIES{$type} //= $type->can('deflate_in_queries') && $type->deflate_in_queries ? 1 : 0);
+            my $raw      = $deflates ? 0 : 1;
+            [$name, $self->_deflate_value($table, $name // '', $field, $value, $raw)]
         } @{$binds // []}
     ];
-}
-
-# Keyed by type class: whether its deflate_in_queries() is true.
-my %DEFLATES_IN_QUERIES;
-
-sub _query_raw {
-    my ($field) = @_;
-    my $type = $field ? $field->{orm_type} : undef;
-    return 1 unless $type;
-    return ($DEFLATES_IN_QUERIES{$type} //= $type->can('deflate_in_queries') && $type->deflate_in_queries ? 1 : 0) ? 0 : 1;
 }
 
 sub _check_params {

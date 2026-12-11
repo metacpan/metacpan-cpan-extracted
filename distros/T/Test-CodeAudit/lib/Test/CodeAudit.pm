@@ -4,7 +4,7 @@ use 5.008001;
 use strict;
 use warnings;
 
-our $VERSION = '0.035';
+our $VERSION = '0.036';
 
 BEGIN {
     ## no critic (Modules::ProhibitAutomaticExportation ClassHierarchies::ProhibitExplicitISA Variables::RequireLocalizedPunctuationVars)
@@ -926,30 +926,6 @@ one holding a password, out of the log, name it:
 
     rules => [ { name => 'no hardcoded password', pattern => qr/\Q$password\E/ } ],
 
-=head1 DEFAULTS
-
-The arguments that say what to search can be given once, with the import:
-
-    use Test::CodeAudit code_audit_ok => { paths => [ 'lib', 'bin' ], find_root => 1 };
-
-    code_audit_ok( name => 'no Dumper', pattern => qr/\bDumper\b/ );
-    code_audit_ok( name => 'no TODO',   pattern => qr/\bTODO\b/, paths => 'lib' );
-
-They are C<root>, C<find_root>, C<paths>, C<exclude_paths>, C<skip_named>,
-C<include_exts> and C<exclude_exts>. A default acts as if given in the call,
-and an argument in the call replaces it: the second audit searches only
-F<lib>.
-
-L<Exporter::Tiny>'s C<-as> imports more than one configuration:
-
-    use Test::CodeAudit
-        code_audit_ok => { -as => 'lib_audit_ok',   paths => [ 'lib', 'bin' ] },
-        code_audit_ok => { -as => 'tests_audit_ok', paths => [ 't', 'xt' ] };
-
-To share defaults between test files, export the configured function from a
-module of your own. C<find_root> still searches above the test file that
-calls it.
-
 =head1 RELATIVE PATHS
 
 Relative paths in C<paths> and C<exclude_paths> resolve against the current
@@ -986,6 +962,30 @@ Failures list files relative to it.
 To turn on C<find_root> for every call, give it as a default, as
 L</DEFAULTS> describes, or set the environment variable
 C<TEST_CODEAUDIT_FIND_ROOT> to 1 for a whole test run.
+
+=head1 DEFAULTS
+
+The arguments that say what to search can be given once, with the import:
+
+    use Test::CodeAudit code_audit_ok => { paths => [ 'lib', 'bin' ], find_root => 1 };
+
+    code_audit_ok( name => 'no Dumper', pattern => qr/\bDumper\b/ );
+    code_audit_ok( name => 'no TODO',   pattern => qr/\bTODO\b/, paths => 'lib' );
+
+They are C<root>, C<find_root>, C<paths>, C<exclude_paths>, C<skip_named>,
+C<include_exts> and C<exclude_exts>. A default acts as if given in the call,
+and an argument in the call replaces it: the second audit searches only
+F<lib>.
+
+L<Exporter::Tiny>'s C<-as> imports more than one configuration:
+
+    use Test::CodeAudit
+        code_audit_ok => { -as => 'lib_audit_ok',   paths => [ 'lib', 'bin' ] },
+        code_audit_ok => { -as => 'tests_audit_ok', paths => [ 't', 'xt' ] };
+
+To share defaults between test files, export the configured function from a
+module of your own. C<find_root> still searches above the test file that
+calls it.
 
 =head1 READING FILES
 

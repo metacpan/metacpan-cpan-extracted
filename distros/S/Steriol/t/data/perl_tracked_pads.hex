@@ -1,0 +1,4 @@
+# note: three PADs, two tracked, before a value; REFP and ALIAS to each tracked PAD
+# show: [I1, \I1, <seen 2>, I1, I1]
+3df3746c 010000
+45 bf 3f bf 01 29 02 29 04 2e 02 2e 04

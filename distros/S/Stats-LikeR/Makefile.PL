@@ -135,9 +135,9 @@ my %WriteMakefileArgs = (
   "TEST_REQUIRES" => {
     "Test::Exception" => 0,
     "Test::LeakTrace" => 0,
-    "Test::More" => 0
+    "Test::More" => "0.96"
   },
-  "VERSION" => "0.3505",
+  "VERSION" => "0.3506",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -159,7 +159,7 @@ my %FallbackPrereqs = (
   "Scalar::Util" => "1.22",
   "Test::Exception" => 0,
   "Test::LeakTrace" => 0,
-  "Test::More" => 0
+  "Test::More" => "0.96"
 );
 
 unless ( eval { ExtUtils::MakeMaker->VERSION('6.63_03') } ) {

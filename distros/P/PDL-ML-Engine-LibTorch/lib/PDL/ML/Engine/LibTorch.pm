@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use XSLoader;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 XSLoader::load('PDL::ML::Engine::LibTorch', $VERSION);
 
 sub engine_name     { return 'libtorch'; }

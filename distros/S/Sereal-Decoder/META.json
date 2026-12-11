@@ -1,7 +1,7 @@
 {
    "abstract" : "Fast, compact, powerful binary deserialization",
    "author" : [
-      "Steffen Mueller <cpan@steffen-mueller.net>, Yves Orton <yves@cpan.org>"
+      "Steffen Mueller <cpan@steffen-mueller.net>, Yves Orton"
    ],
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010",
@@ -56,10 +56,9 @@
          "web" : "https://github.com/Sereal/Sereal/issues"
       },
       "repository" : {
-         "type" : "git",
-         "url" : "git://github.com/Sereal/Sereal.git"
+         "url" : "https://github.com/Sereal/Sereal.git"
       }
    },
-   "version" : "7.012",
+   "version" : "7.013",
    "x_serialization_backend" : "JSON::PP version 4.07"
 }

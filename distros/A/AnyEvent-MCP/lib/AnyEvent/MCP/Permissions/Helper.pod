@@ -548,6 +548,16 @@ names need not have descriptions. The server may customize the text for
 a particular workdir. Display grant names as well as their descriptions.
 Descriptions are not an authorization language.
 
+=item sandbox_grant_severities (object, optional)
+
+Maps grant names to server-supplied presentation hints: C<normal>,
+C<warning> or C<danger>. Missing names and unrecognized severities use
+normal presentation. A helper may emphasize individual requested,
+implied and selectable grants according to these hints, for example
+with normal foreground, warning and danger colours. This field has no
+effect on authorization, grant implications or rule persistence, and
+must not be returned in the answer. Helpers may ignore it.
+
 =item dimensions (object)
 
 Maps dimension names to objects describing independent scope axes.

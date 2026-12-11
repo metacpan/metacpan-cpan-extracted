@@ -1,5 +1,14 @@
 Revision history for HTML-OSM
 
+0.20	Thu Dec 10 05:10:32 PM EST 2026
+	[ Bug Fixes ]
+	- A wide map fitted to markers all over the world showed the world
+	  several times side by side.  The map now zooms out only until the
+	  world fills its width, cannot be dragged off the world's sides, and
+	  works this out again when its box changes size, which Leaflet is now
+	  told of (a resizable panel no longer leaves grey tiles).
+	  t/one-world.t
+
 0.19	Tue Nov 10 10:30:56 AM EST 2026
 	[ Enhancements ]
 	- A legend entry takes unless_layer: the entry is listed only while the

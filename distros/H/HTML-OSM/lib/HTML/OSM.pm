@@ -24,11 +24,11 @@ HTML::OSM - Generate an interactive OpenStreetMap with Leaflet.js
 
 =head1 VERSION
 
-Version 0.19
+Version 0.20
 
 =cut
 
-our $VERSION = '0.19';
+our $VERSION = '0.20';
 
 # CDN URLs pinned to tested versions.  Override via constructor params to use
 # a self-hosted copy or a different version.
@@ -1414,6 +1414,7 @@ sub onload_render
 				attribution: '$tile_attribution'$max_zoom_js
 			}).addTo(map);
 	};
+	$body .= _one_world_js();
 	$body .= "\t\t\t$fit_js\n" if $fit_js;
 	$body .= "\n\t\t\tvar searchMarkers = [];\n" if $search;
 
@@ -2255,6 +2256,44 @@ sub _html_attr
 	$s =~ s/>/&gt;/g;
 	$s =~ s/"/&quot;/g;
 	return $s;
+}
+
+# _one_world_js: The script that keeps the map to one copy of the world.
+#
+# The world is 256 * 2**zoom pixels wide, so below the zoom at which it is as
+# wide as the map, Leaflet draws it again beside itself: a wide map fitted to
+# markers all over the world showed it three and a half times.  The map may not
+# zoom out past that zoom, nor be dragged off the world's sides, and both are
+# worked out again whenever the map changes size.  The least zoom is a
+# fraction, so zooms are not snapped to whole numbers (the buttons still step
+# by one).  Leaflet notices only the
+# window's resizing, so a ResizeObserver tells it when the map's own box
+# changes (a panel or a resizable card), which also redraws the tiles there.
+# Runs before any fitBounds, which then keeps to the least zoom.
+sub _one_world_js
+{
+	return <<'JS';
+			(function() {
+				function oneWorld() {
+					var w = map.getSize().x;
+					// Exactly as wide as the map: a whole zoom would be up to
+					// twice as wide, and cut off both ends of the world.
+					var least = w > 0 ? Math.max(0, Math.log(w / 256) / Math.LN2) : 0;
+					map.setMinZoom(least);
+					if (map.getZoom() < least) map.setZoom(least);
+				}
+				// Leaflet rounds every zoom to zoomSnap (1), which would turn
+				// the least zoom, a fraction, into the next whole one.
+				map.options.zoomSnap = 0;
+				map.options.maxBoundsViscosity = 1.0;
+				map.setMaxBounds([[-85.0511, -180], [85.0511, 180]]);
+				oneWorld();
+				map.on('resize', oneWorld);
+				if (window.ResizeObserver) {
+					new ResizeObserver(function() { map.invalidateSize(); }).observe(map.getContainer());
+				}
+			})();
+JS
 }
 
 # _css_length: Check a width or height before it is put into the <style> block.

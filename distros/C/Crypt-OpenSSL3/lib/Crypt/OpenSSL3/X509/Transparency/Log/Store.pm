@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3::X509::Transparency::Log::Store;
-$Crypt::OpenSSL3::X509::Transparency::Log::Store::VERSION = '0.013';
+$Crypt::OpenSSL3::X509::Transparency::Log::Store::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -21,11 +21,15 @@ Crypt::OpenSSL3::X509::Transparency::Log::Store - An X509 certificate log storag
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 METHODS
 
 =head2 new
+
+=head2 add_log_key
+
+=head2 add_log_base64
 
 =head2 load_default_file
 

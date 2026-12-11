@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3;
-$Crypt::OpenSSL3::VERSION = '0.013';
+$Crypt::OpenSSL3::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -23,7 +23,7 @@ Crypt::OpenSSL3 - A modern OpenSSL wrapper
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 DESCRIPTION
 
@@ -56,6 +56,8 @@ This package itself only two pieces of functionality: error handling and build c
 =head2 get_error
 
 =head2 peek_error
+
+=head2 print_errors
 
 =head2 info
 

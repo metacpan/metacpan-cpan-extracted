@@ -27,6 +27,7 @@
       },
       "configure" : {
          "requires" : {
+            "Alien::MLPack" : "0.011",
             "ExtUtils::CppGuess" : "0.26",
             "ExtUtils::MakeMaker" : "0",
             "PDL" : "2.093"
@@ -56,6 +57,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Engine-MLPack"
       }
    },
-   "version" : "0.016",
+   "version" : "0.017",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

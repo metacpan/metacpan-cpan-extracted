@@ -54,6 +54,7 @@ is(exit_status('--help'),0,'help');
 is(exit_status('--manual'),0,'manual without perldoc');
 my ($tty_status,$tty_out,$tty_err)=invoke($file);
 ok($tty_status!=0,'no tty rejected');
-like($tty_err,qr/Interactive mode requires a POSIX tty/,'no tty diagnostic');
+my $tty_requirement = $^O eq 'MSWin32' ? 'console output' : 'a POSIX tty';
+like($tty_err,qr/Interactive mode requires \Q$tty_requirement\E[^\n]*use --batch otherwise/,'no tty diagnostic');
 is($tty_out,'','no terminal escapes or output without a tty');
 done_testing;

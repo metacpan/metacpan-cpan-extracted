@@ -1,0 +1,5 @@
+# value: bless { x => 1 }, "Point"
+# options: canonical => 1
+# show: Point={B"x" => I1}
+3df3746c 010000
+2c 65 50 6f 69 6e 74 28 2a 01 61 78 01

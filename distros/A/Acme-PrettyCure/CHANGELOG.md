@@ -7,6 +7,32 @@ Versions up to 0.1.3 were released from `Changes`, before this file existed.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-11
+
+- `girls` takes First only for a team left out (or undef): `girls(0)` and `girls('')` die as teams that are not there, as `precure girls 0` does (#69)
+- `transform` with the girls of other series as buddies (the teams of the movies): after her own team, those of each other series transform as their series does, and a girl of no series on her own (#68)
+  - DreamStars, ALaModeMovie, HealingoodMovie and WonderfulMovie died before; now they transform
+  - In the other movies of more than one series (AllStarDX, NewStage, AllStarF and so on), the girls of the other series were silent and not transformed; now they say their lines and are transformed
+- The Docker image `ghcr.io/kan/p5-acme-prettycure` (amd64 and arm64), to try the command without a Perl 5.44: `docker run --rm -it ghcr.io/kan/p5-acme-prettycure transform HeartCatch` (#47)
+- The command `precure` (Acme::PrettyCure::CLI): `now`, `works`, `girls`, `transform`, `move` (they transform, and do their first finishing move), `allstar` and `image` from the terminal, with `--lang en` (#46)
+- `Acme::PrettyCure->girl($name)`: a girl by the name of her class (CureBlack, ...). The message of `girls` for an unknown team is without the place in the code (#46)
+- The names, the titles and the words in English (Acme::PrettyCure::I18N, with Locale::Maketext), for nobody's good: `use Acme::PrettyCure lang => 'en'`, `Acme::PrettyCure->lang('en')` or ACME_PRETTYCURE_LANG=en (en_US.UTF-8 too; a language that is not there warns and is Japanese; not LANG: Japanese stays the default). The names of the girls and the fairies and the titles are of the official English (and else of en.wikipedia.org); the words without a translation are in Hepburn (Purikyua Māburu Sukuryū), and those with a kanji in Japanese. `name` of Acme::PrettyCure::Fairy is a method now, not a reader of the field, and `use Acme::PrettyCure` dies with an argument but `lang` (#53)
+- `AllStar` has all the girls of the TV series up to StarDetective (91 girls, from 33), and `allstar` transforms them after the girls it transformed before (#45)
+- `movie` and `movies` give the movies (Acme::PrettyCure::Movie), with their titles and the days they were released: the 21 movies of the series and the 14 movies across the series; `movies` of a series (Acme::PrettyCure::Work) gives its movies (#45)
+- The teams of the movies across the series from 2014 on: AllStarNewStage3, AllStarSpringCarnival, AllStarMiracleMagic, DreamStars, SuperStars, AllStarMemories, MiracleUniverse, MiracleLeap and AllStarF (#45)
+- CureMofurun, CureSupreme and CurePuka, the girls only of the movies after CureEcho; CureSupreme and CurePuka say nothing when they transform, as what they say is not known (#45)
+- The finishing moves (Acme::PrettyCure::SuperMove), with their names and what the girls say when they do them: `super_moves`, `super_move` and a method by the name of each move (`marble_screw`) of a girl; the moves of First, プリキュア・マーブル・スクリュー and プリキュア・レインボー・ストーム, come first, and the other series follow (#52)
+- The finishing moves of the series from Max Heart to Suite: 40 moves, from プリキュア・マーブル・スクリュー・マックス to プリキュア・スイートセッション・アンサンブル・クレッシェンド; a line of a move may be said by some of the girls at once (#52)
+- The finishing moves of the series from Smile to Hugtto: 54 moves, from プリキュア・ハッピーシャワー to プリキュア・オール・フォー・ユー (#52)
+- The finishing moves of the series from StarTwinkle to StarDetective: 53 moves, from プリキュア・スター・パンチ to プリキュア・スターディテクティブ; all the TV series now have their moves (#52)
+- A girl transforms by the name of the call of her series, in ASCII or in Japanese without the marks (`dual_aurora_wave` / `デュアルオーロラウェイブ`, `metamorphose`, ...), for the 20 series and the 9 girls with a call in ja.wikipedia.org; a girl of another series dies at it, with her own call (`transform_calls`, `transform_by`) (#51)
+- `wikipedia_url` and `wikipedia_title` of a series (Acme::PrettyCure::Work) give its article in ja.wikipedia.org; MaxHeart and FiveGoGo give the articles of First and Five, which they are in (#50)
+- The partner fairies say their lines, with their names, when the girls transform (`say` of Acme::PrettyCure::Fairy): スタート! and エレメントレベル上昇 of Healingood, and the answers of the fairies of Delicious; `challenge` of Healingood and Delicious gives more lines (キュアタッチ!, にぎにぎ! and so on: what a girl says, with her fairy or not, but not what her fairy says alone), and `powerup` of a transformed girl says the words of the form (未来を照らし! of CureBright, 勇気を運べ! of CureWindy) (#48)
+- **Breaking:** `transform` says the lines of the data, and no longer calls `challenge`: a class of a user's own that overrides `challenge` to change what she says when she transforms says the lines of the data now (#48)
+- More other forms of the girls (#49): キュアエンジェル of Fresh, スーパーシルエット of HeartCatch, プリンセスフォーム and ウルトラプリキュア of Smile, フォーエバーラブリー, and キュアキャンディ and キュアアルカナ・シャドウ, which are not stronger forms; `forms` of these girls gives more names
+- `powerup(@buddies)` takes the form of the team with the buddies who have it and are transformed as she is (a buddy not transformed stays as she is with a transformed girl), after the call of the team (スーパーシルエット, プリンセスフォーム, キュアエンジェル, and Bright and Windy), and gives them all in list context; from a stronger form, `powerup` takes the next one (ウルトラプリキュア from プリンセスフォーム); `powerup` does not take a form that is not stronger (CureCandy), and dies with "has no stronger form" for a girl who has only such forms (#49)
+- CureTender, CureMirage, CureTomorrow, CureInfini, CureOasis and CureNoble, the girls of the middle of the series, each on her own; the first four say nothing when they transform, as what they say is not known (#49)
+
 ## [2.1.0] - 2026-12-08
 
 - HappinessCharge (ハピネスチャージプリキュア!, 2014) is a TV series, with CureLovely, CurePrincess, CureHoney and CureFortune; `now` gives its girls after the last day of DokiDoki (#9)
@@ -115,6 +141,7 @@ Versions up to 0.1.3 were released from `Changes`, before this file existed.
 
 - Original version
 
+[3.0.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v3.0.0
 [2.1.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v2.1.0
 [2.0.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v2.0.0
 [1.0.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v1.0.0

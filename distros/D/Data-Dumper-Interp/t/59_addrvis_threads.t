@@ -1,34 +1,38 @@
 #!/usr/bin/env perl
 use FindBin qw($Bin);
 use lib $Bin;
+
 use t_Common qw/oops/; # strict, warnings, Carp, etc.
 use t_TestCommon ':silent', # Test2::V0 etc.
-                  qw/bug displaystr fmt_codestring timed_run
+                  qw/bug displaystr timed_run
                      mycheckeq_literal mycheck @quotes
                      $debug/;
+use feature qw/signatures/;
+
+use t_DDITestUtil qw/test_addrvis test_addrvis_result parse_addrvis_result
+                     get_addrvis_ndigits set_addrvis_ndigits
+                     get_addrvis_seen get_addrvis_dec_abbrs
+                     get_addrvis_HEX_FIRST get_addrvis_NDIG_USES_HEX
+                     get_addrvis_USING_THREADS_SHARED /;
 
 use Scalar::Util qw(refaddr);
 use List::Util qw(shuffle);
 use Math::BigInt;
+
+# NB D:D:I is already loaded via t_Common
+use threads;
+use threads::shared;
 
 use Data::Dumper::Interp qw/:all alvis addrvis_digits addrvis_forget/;
 $Data::Dumper::Interp::Foldwidth = 0;  # no folding
 
 #$Data::Dumper::Interp::Debug = 1;
 
-BEGIN {
-  *addrvis_ndigits   = *Data::Dumper::Interp::addrvis_ndigits;
-  *addrvis_seen      = *Data::Dumper::Interp::addrvis_seen;
-  *addrvis_dec_abbrs = *Data::Dumper::Interp::addrvis_dec_abbrs;
-  *_ADDRVIS_SHARED_MARK = *Data::Dumper::Interp::_ADDRVIS_SHARED_MARK;
-}
-
-use vars qw/$addrvis_ndigits $addrvis_seen $addrvis_dec_abbrs/;
-my $addrvis_re = qr/[A-Za-z][:\w]*\<\d+:[\da-fA-F]+\>/;
-
 use Test2::Require::Threads; # skip entire test if threads is not enabled
-use threads;
-use threads::shared;
+
+$SIG{SEGV} = sub{ confess "Caught segfault" };
+
+ok(get_addrvis_USING_THREADS_SHARED, "threads::shared support enabled in DDI");
 
 my $href = { "zort" => 12345 };
 my $unshared_var = 111;
@@ -42,28 +46,21 @@ my $shared_cloned_var = shared_clone $href;
 like(dvis('dvis: $ref_to_unshared $ref_to_shared $shared_cloned_var $href'),
      "dvis: ref_to_unshared=\\111 ref_to_shared=\\222 shared_cloned_var={zort => 12345} href={zort => 12345}");
 
-sub count_digits($) {
-  local $_ = shift;
-  # Here we don't care which side the marker is on
-  /<(\Q${\_ADDRVIS_SHARED_MARK}\E)?(\d+):(\Q${\_ADDRVIS_SHARED_MARK}\E)?([a-fA-F0-9]+)>/ or die;
-  my $dec = $2;
-  my $hex = $4;
-  my $marker = $1 || $3;
-  oops dvis '$_ $dec $hex $marker'
-    unless length($dec)==length($hex) && $marker;
-  return length($dec);
+sub count_digits($str) {
+  my (undef, $dec, $hex, $shared_dec, $shared_hex) = parse_addrvis_result($str);
+  oops "expecting shared mark in '$str'\n" unless defined $shared_dec;
+  oops "Unequal digit counts in '$str'\n" unless length($dec) == length($hex); # WRONG??
+  return get_addrvis_NDIG_USES_HEX() ? length($hex) : length($dec);
 }
-sub lower_n_hexdigits($$) {
-  (local $_, my $ndig) = @_;
-  /<(\Q${\_ADDRVIS_SHARED_MARK}\E)?(\d+):(\Q${\_ADDRVIS_SHARED_MARK}\E)?([a-fA-F0-9]+)>/ or die;
-  my $hex = $4;
+
+sub lower_n_hexdigits($str, $ndig) {
+  my (undef, $dec, $hex, $shared_dec, $shared_hex) = parse_addrvis_result($str);
   oops unless length($hex) >= $ndig;
   return substr($hex,-$ndig,$ndig)
 }
 
-
 addrvis_forget();
-$Data::Dumper::Interp::addrvis_ndigits  = 1;
+set_addrvis_ndigits(1);
 note "1d: dvisr(ref_to_unshared) = ",visnew->dvisr('$ref_to_unshared'), "\n";
 note "1d: dvisr(ref_to_shared) = ",visnew->dvisr('$ref_to_shared'), "\n";
 note "1d: addrvis(ref_to_unshared) = ",u(addrvis($ref_to_unshared)), "\n";
@@ -73,16 +70,17 @@ note "1d: addrvis(href) = ",u(addrvis($href)), "\n";
 { my @items;
   my $MAX_ITEMS = 100;
   addrvis_forget();
-  $addrvis_ndigits  = 1;
-  my $prev_ndig = $addrvis_ndigits;
+  set_addrvis_ndigits(1);
+  my $prev_ndig = get_addrvis_ndigits;
   my @prev_got;
   for my $ni (0..$MAX_ITEMS-1) {
     #note dvis '--- $ni ---\n';
     # Re-check that previous items have not changed
     for my $ri (0..$ni-1) {
-      my $num_entries = @{[keys %$addrvis_dec_abbrs]};
+      my $num_entries = @{[keys %{ get_addrvis_dec_abbrs() }]};
+      # Now there are *2* entries per value: refaddr and shared-id
       oops dvis '$ri Expecting $ni entries (not $num_entries): $addrvis_dec_abbrs'
-        unless $num_entries == $ni;
+        unless $num_entries == $ni*2;
       my $got = addrvis($items[$ri]);
       oops dvis '$ri $got $prev_got[$ri] $prev_ndig'
         unless $got eq $prev_got[$ri] and count_digits($got) == $prev_ndig;
@@ -123,21 +121,22 @@ note "addrvis(ref_to_shared) = ",u(addrvis($ref_to_shared)), "\n";
 note "addrvis(shared_cloned_var) = ",u(addrvis($shared_cloned_var)), "\n";
 note "addrvis(href) = ",u(addrvis($href)), "\n";
 
-my $unshared_re = qr/\<(\d{10}):([a-fA-F0-9]{10})\>/;
-my $shared_re   = qr/\<(\d{10}):\Q${\_ADDRVIS_SHARED_MARK}\E([a-fA-F0-9]{10})\>/;
-
-like(visnew->Refaddr(1)->ivis('$ref_to_unshared'), qr/\A${unshared_re}\\111\z/);
-like(visnew->Refaddr(1)->dvis('$ref_to_unshared'), qr/\Aref_to_unshared=${unshared_re}\\111\z/);
-
-like(visnew->Refaddr(1)->dvis('$ref_to_shared'), qr/\Aref_to_shared=${shared_re}\\222\z/);
-
-like(visnew->Refaddr(1)->dvis('$ref_to_unshared $ref_to_shared'), qr/\Aref_to_unshared=${unshared_re}\\111 ref_to_shared=${shared_re}\\222\z/);
-
-like(visnew->Refaddr(1)->dvis('dvis: $ref_to_unshared $ref_to_shared $shared_cloned_var'),
-  qr/\Advis: ref_to_unshared=${unshared_re}\\111 ref_to_shared=${shared_re}\\222 shared_cloned_var=${shared_re}\{.*\}\z/);
-
-like(visnew->dvisr('dvis: $shared_cloned_var $href'),
-     qr/\Advis: shared_cloned_var=${shared_re}\{zort => 12345\} href=${unshared_re}\{zort => 12345\}\z/);
+{ my $str = visnew->Refaddr(1)->ivis('$ref_to_unshared'); # "\<dec:hex>111"
+  my $str2 = visnew->ivisr('$ref_to_unshared');
+  is($str, $str2, "'r' suffix implies Refaddr");
+  my ($got) = ($str =~ /^(.*)\\111$/) or oops dvis '$str';
+  ok(test_addrvis_result($got, 10, refaddr($ref_to_unshared), undef), "ref_to_unshared/10");
+}
+{ my $str = visnew->Refaddr(1)->ivis('$ref_to_shared'); # "\<S*dec:hex>222"
+  my $str2 = visnew->ivisr('$ref_to_shared');
+  is($str, $str2, "'r' suffix implies Refaddr (shared item)");
+  my ($got) = ($str =~ /^(.*)\\222$/) or oops dvis '$str';
+  ok(test_addrvis_result($got, 10, refaddr($ref_to_shared), is_shared($ref_to_shared)), "ref_to_shared/10");
+}
+{ my $str = visnew->Refaddr(1)->ivis('$shared_cloned_var'); # "\<S*dec:hex>{ zort => ... }"
+  my ($got) = ($str =~ /^(.*)\{.*\}$/) or oops dvis '$str';
+  ok(test_addrvis_result($got, 10, refaddr($shared_cloned_var), is_shared($shared_cloned_var)), "shared_cloned_var/10");
+}
 
 done_testing();
 

@@ -62,14 +62,18 @@ DSN parameters or `connect` attributes passed on in the DPB, 1.49:
 
 - [x] Statement timeout: `$sth->{fb_timeout}` via `fb_dsql_set_timeout` *(FB4)*,
       with `$dbh->{fb_timeout}` as the default, 1.50
-- [ ] Cancel a running statement from another thread / signal handler:
-      `fb_cancel_operation` *(FB2.5+)*
-- [ ] Cheaper `ping` with `fb_ping` *(FB2.5+)* instead of a query
-- [ ] `fb_database_info` / `fb_tx_info`: new items such as `fb_info_wire_crypt`,
+- [x] Cancel a running statement from another thread / signal handler:
+      `$sth->cancel` and `$dbh->func('fb_cancel')` via `fb_cancel_operation`
+      *(FB2.5+)*, 1.52
+- [x] Cheaper `ping` with `fb_ping` *(FB2.5+)* instead of a database info
+      request; a failed `ping` no longer dies under `RaiseError`, 1.53
+- [x] `fb_database_info` / `fb_tx_info`: new items such as `fb_info_wire_crypt`,
       `fb_info_creation_timestamp_tz` *(FB4)*, statement info
       `isc_info_sql_stmt_timeout_*`, `isc_info_sql_exec_path_blr_text`
-- [ ] Streaming BLOB read/write (chunked, without holding the whole BLOB in
-      memory)
+      (`$sth->func('fb_statement_info')`, detailed `fb_plan`), 1.54
+- [x] Streaming BLOB read/write (chunked, without holding the whole BLOB in
+      memory): `fb_blob_stream` fetches `DBD::Firebird::Blob` readers,
+      `$dbh->func('fb_blob_create')` makes writers bound as parameters, 1.55
 - [ ] Multi-row `RETURNING` from `INSERT/UPDATE/DELETE/MERGE` *(FB5)*:
       verify and add tests
 

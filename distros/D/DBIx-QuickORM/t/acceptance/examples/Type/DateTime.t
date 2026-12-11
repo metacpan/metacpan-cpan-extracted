@@ -99,6 +99,18 @@ do_for_pg {
         is($day,     '2024-02-03',                     "a date keys its date");
     }
 
+    # TO_JSON
+    {
+        my $ann = $orm->insert(users => {name => 'Ann', created => DateTime->new(year => 2024, month => 2, day => 3, hour => 4, minute => 5, second => 6, time_zone => 'UTC')});
+
+        my $json = $ann->TO_JSON->{created};    # 2024-02-03T04:05:06Z
+
+        my $text = DBIx::QuickORM::Type::DateTime->TO_JSON('2024-02-03 04:05:06+05:30');    # 2024-02-02T22:35:06Z
+
+        is($json, '2024-02-03T04:05:06Z', "TO_JSON() returns the UTC text");
+        is($text, '2024-02-02T22:35:06Z', "from the text alone too");
+    }
+
     # validate_raw
     {
         my $field = $orm->db_map->field(users => 'created');

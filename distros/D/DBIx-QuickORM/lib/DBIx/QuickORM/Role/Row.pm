@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -425,9 +425,21 @@ B<Arguments:>
 
 =item * auto_cas => $bool - Optional: Write only if each changed field still holds what the row read.
 
+=item * load => $bool - Optional: When true, call C<load()> after the write to fetch the default fields that the row does not hold.
+
+=item * load => \@fields - Optional: After the write, call C<load()> to fetch the fields listed that the row does not hold. With an empty list, nothing is loaded. C<update()> croaks before the write on a field that the table lacks, or on any other kind of reference.
+
 =back
 
     $user->update({name => 'Ann Smith'});
+
+On MySQL and MariaDB, an update leaves only the primary key in the row data, so
+the row no longer holds the fields the update changed, for example when you send
+it on as JSON. With C<load> the row holds those fields again. On a database with
+RETURNING, C<load> is effectively a no-op, since no additional query is needed to
+fetch the fields.
+
+    $user->update({name => 'Ann Lee'}, load => 1);
 
 For a compare-and-swap, the update writes only if the database still holds what
 this row read. On a conflict it returns undef and leaves the row as it was.
@@ -462,14 +474,17 @@ sub update {
     my ($changes, %params) = @_;
     croak "update() needs a hashref of changes" unless ref($changes) eq 'HASH';
     croak "update() always returns the row. Call update_row() on the ORM for row data" if exists $params{data};
-    croak "update() always returns the row itself, so it takes no row_class"         if exists $params{row_class};
+    croak "update() always returns the row itself, so it takes no row_class"           if exists $params{row_class};
 
     $self->_require_in_db('update');
     my $table = $self->_require_pk('update');
+    my $load  = $self->_load_option(update => delete $params{load});
     my $orm   = $self->orm;
     my $debug = $orm->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    return $orm->update_row($table, $self, $orm->connection->deflate($table, $changes), %params, raw => 1);
+    my $row = $orm->update_row($table, $self, $orm->connection->deflate($table, $changes), %params, raw => 1);
+    $row->load(@$load) if $row && $load;
+    return $row;
 }
 
 =pod
@@ -479,6 +494,8 @@ sub update {
 =item $row = $row->cas_update(\%changes)
 
 =item $row = $row->cas_update(\%changes, cas => \@fields)
+
+=item $row = $row->cas_update(\%changes, load => 1)
 
 Writes the changes only if the database still holds the row's values for
 the changed fields, or for the C<cas> fields. Returns the row, or undef on a
@@ -497,6 +514,10 @@ B<Arguments:>
 =over 4
 
 =item * cas => \@fields - Optional: The fields to compare, in place of the changed ones.
+
+=item * load => $bool - Optional: When true, call C<load()> after a successful write, as C<update()> does. Nothing is loaded on a conflict.
+
+=item * load => \@fields - Optional: After a successful write, call C<load()> for the fields listed, as C<update()> does. Nothing is loaded on a conflict. C<cas_update()> croaks before the write on a field that the table lacks, or on any other kind of reference.
 
 =back
 
@@ -523,7 +544,7 @@ C<cas_update()> compares with C<=>, which does not suit floats or JSON.
 
 =item 2.
 
-On MySQL and MariaDB, a successful write leaves only the primary key in the row data. Call C<refresh()> before another C<cas_update()>.
+On MySQL and MariaDB, a successful write leaves only the primary key in the row data. Before another C<cas_update()>, call C<refresh()>, or pass C<< load => 1 >> to this one.
 
 =item 3.
 
@@ -545,14 +566,17 @@ sub cas_update {
     croak "cas_update() needs a hashref of changes" unless ref($changes) eq 'HASH';
     croak "Odd number of options to cas_update()" if @args % 2;
     my %params = @args;
-    croak "cas_update() takes only the 'cas' option" if grep { $_ ne 'cas' } keys %params;
+    croak "cas_update() takes only the 'cas' and 'load' options" if grep { $_ ne 'cas' && $_ ne 'load' } keys %params;
 
     $self->_require_in_db('cas_update');
     my $table = $self->_require_pk('cas_update');
+    my $load  = $self->_load_option(cas_update => delete $params{load});
     my $orm   = $self->orm;
     my $debug = $orm->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
-    return $orm->cas_update($table, $self, $changes, %params);
+    my $row = $orm->cas_update($table, $self, $changes, %params);
+    $row->load(@$load) if $row && $load;
+    return $row;
 }
 
 =pod
@@ -648,6 +672,63 @@ sub refresh {
     my $debug = $self->orm->debug;
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     return $self->orm->refresh_row($table, $self, cache => 0, raw => 1) // croak "The row is no longer in the table '$table'";
+}
+
+=pod
+
+=over 4
+
+=item $row = $row->load
+
+=item $row = $row->load(@fields)
+
+Fetches the default fields, or the fields listed, that the row does not hold,
+in one query. When the row holds them all, no query is made and its values
+stay as they are. When a query is made for a canonical row, it reads the
+fields the row holds again too, so they take the database's current values.
+Returns the row.
+
+The default fields are the fields that are not omitted. An omitted field loads
+only when it is listed.
+
+    $user->load;             # every missing field that is not omitted
+    $user->load('prefs');    # a field that the row lacks, omitted or not
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if a listed field is not in the table.
+
+=item 2.
+
+Croaks if the row is gone from the database, after marking a canonical row as deleted.
+
+=item 3.
+
+Croaks if the row is not in the database, or has no usable primary key.
+
+=item 4.
+
+With no fields given, the default fields come from the database map, not from
+the row's own table record. For a row of a temp table that was dropped, or
+created again with other columns, a bare C<load()> may load nothing or croak.
+
+=back
+
+=back
+
+=cut
+
+sub load {
+    my $self = shift;
+
+    $self->_require_in_db('load');
+    my $table = $self->_require_pk('load');
+    $self->_fetch_missing(@_ ? @_ : @{$self->orm->connection->_default_fields($table)});
+    return $self;
 }
 
 =pod
@@ -1031,6 +1112,74 @@ sub insert_many_fk {
 
 =over 4
 
+=item \%json = $row->TO_JSON
+
+Returns a hashref of the fields the row has loaded and their values, ready for
+a JSON encoder. Values are the raw values, as C<raw_field()> returns them,
+except for typed fields. For a typed field, the value is what C<TO_JSON()> on
+the field's type returns for the raw value. See each type for what
+C<TO_JSON()> on that type returns.
+
+    use JSON::PP;
+
+    my $ann  = $orm->insert(users => {name => 'Ann', prefs => {theme => 'dark'}});
+    my $data = $ann->TO_JSON;    # {id => 1, name => 'Ann', prefs => {theme => 'dark'}, created => '2024-02-03T04:05:06Z', ...}
+    my $text = JSON::PP->new->convert_blessed->encode($ann);    # calls TO_JSON()
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Fields the row has not loaded, such as omitted ones, are left out. C<TO_JSON()> never fetches them.
+
+=item 2.
+
+NULL is undef.
+
+=item 3.
+
+C<TO_JSON()> calls C<< $type->TO_JSON(\%field, $conn, $raw) >> for each typed field that is not NULL (L<DBIx::QuickORM::Role::Type>). If a value was set on the row but not yet written, the type receives it in the form the row will write.
+
+=item 4.
+
+With the built-in types, a UUID becomes its text, a Boolean becomes C<JSON::PP::true> or C<JSON::PP::false>, a JSON field becomes its data, and a DateTime becomes ISO 8601 text (see L<DBIx::QuickORM::Type::DateTime>).
+
+=item 5.
+
+If the row has no table, the hashref has its raw values. An aggregate row is the exception: the types of its columns convert its typed values (L<DBIx::QuickORM::AggregateRow>).
+
+=item 6.
+
+Override C<TO_JSON()> in a row class for another form.
+
+=back
+
+=back
+
+=cut
+
+sub TO_JSON {
+    my $self    = shift;
+    my $data    = $self->row_data;
+    my $records = $self->_field_records;
+
+    my ($conn, %json);
+    for my $name (keys %$data) {
+        my $raw    = $data->{$name};
+        my $record = defined($raw) && $records ? $records->{$name}   : undef;
+        my $type   = $record                   ? $record->{orm_type} : undef;
+        $json{$name} = $type ? $type->TO_JSON($record, $conn //= $self->orm->connection, $raw) : $raw;
+    }
+
+    return \%json;
+}
+
+=pod
+
+=over 4
+
 =item $bool = $class->fast_bless
 
 Returns true when the ORM may build rows of the class by blessing
@@ -1056,6 +1205,13 @@ Each ORM calls C<fast_bless()> once per row class.
 
 sub fast_bless { 0 }
 
+# The field records of the row's fields, or undef if the row has no table.
+sub _field_records {
+    my $self  = shift;
+    my $table = $self->table;
+    return defined($table) ? $self->_qorm_fields($table) : undef;
+}
+
 sub _require_pk {
     my $self = shift;
     my ($action) = @_;
@@ -1066,6 +1222,22 @@ sub _require_pk {
     croak "Cannot $action a row without a primary key" . (defined($table) ? " (table '$table')" : '') unless $ok;
 
     return $table;
+}
+
+# Returns the arguments for load(): undef to load nothing, an empty arrayref for the default fields.
+sub _load_option {
+    my $self = shift;
+    my ($action, $load) = @_;
+    return undef                                                               unless $load;
+    return []                                                                  unless ref($load);
+    croak "$action() takes a boolean or an arrayref of field names for 'load'" unless ref($load) eq 'ARRAY';
+    return undef                                                               unless @$load;
+
+    # Check the names before the write, so a bad name croaks before anything is written.
+    my $table  = $self->_require_table($action);
+    my $fields = $self->_qorm_fields($table);
+    $fields->{$_} or croak "The table '$table' has no field '$_'" for @$load;
+    return [@$load];
 }
 
 sub _require_in_db {

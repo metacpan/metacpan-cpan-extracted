@@ -24,6 +24,7 @@ requires "namespace::autoclean" => "0";
 requires "perl" => "v5.24.0";
 recommends "Algorithm::AhoCorasick::XS" => "0.04";
 recommends "CHI" => "0.40";
+recommends "HTTP::Message::Signature" => "v0.2.1";
 recommends "Module::Load" => "0.32";
 recommends "Net::DNS" => "1.57";
 recommends "Net::IP::LPM" => "1.12";

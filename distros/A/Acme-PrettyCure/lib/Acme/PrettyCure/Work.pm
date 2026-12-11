@@ -9,13 +9,29 @@ class Acme::PrettyCure::Work;
 use Time::Piece ();
 use Acme::PrettyCure::Data;
 use Acme::PrettyCure::Fairy;
+use Acme::PrettyCure::I18N qw(loc);
 
 # The name of the series in Acme::PrettyCure::Data (First, Smile, ...).
 field $name :param :reader;
 field $data = Acme::PrettyCure::Data->series($name) // die "can't find $name at pretty cure\n";
 
-method title  { $data->{title} }
+method title  { loc($data->{title}) }
 method number { $data->{number} }
+
+# The title of its article in ja.wikipedia.org, as Wikipedia writes it: not always its title (the
+# wave dash of トロピカル〜ジュ!, and MaxHeart and FiveGoGo, which are in the articles of the series
+# before them).
+method wikipedia_title { $data->{wikipedia} }
+
+# The URL of its article in ja.wikipedia.org: the title in UTF-8, with a space as "_" and the rest
+# percent-encoded but the unreserved characters of RFC 3986 and the sub-delims that Wikipedia leaves
+# as they are ("!" and so on).
+method wikipedia_url {
+    my $path = $data->{wikipedia} =~ tr/ /_/r;
+    utf8::encode($path);
+    $path =~ s/([^A-Za-z0-9\-._~!*'()])/sprintf '%%%02X', ord $1/ge;
+    return "https://ja.wikipedia.org/wiki/$path";
+}
 
 # The number of episodes: undef while it is on air.
 method episodes { $data->{episodes} }
@@ -61,6 +77,15 @@ method fairies {
     return @fairies;
 }
 
+# Its movies (Acme::PrettyCure::Movie), in the order they were released: the movies of the series,
+# not those across the series it is in (but AllStarMemories, which is a movie of Hugtto as well).
+method movies {
+    require Acme::PrettyCure::Movie;
+    return map { Acme::PrettyCure::Movie->new(name => $_) }
+        grep { (Acme::PrettyCure::Data->movie($_)->{series} // '') eq $name }
+        Acme::PrettyCure::Data->movie_names;
+}
+
 # All the series, in the order they were on air.
 sub all ($class) {
     map { $class->new(name => $_) } Acme::PrettyCure::Data->series_names;
@@ -92,8 +117,10 @@ Acme::PrettyCure::Work - プリキュアの作品（テレビシリーズ）
   say $work->episodes;            # 49
   say $work->first_aired->ymd;    # 2010-02-07
   say $work->last_aired->ymd;     # 2011-01-30
+  say $work->wikipedia_url;       # https://ja.wikipedia.org/wiki/%E3%83%8F...!
   my @girls   = $work->girls;
   my @fairies = $work->fairies;   # シプレ, コフレ, ポプリ, コロン
+  my ($movie) = $work->movies;    # 映画 ハートキャッチプリキュア! 花の都でファッションショー…ですか!?
 
   my $then = Acme::PrettyCure::Work->on('2010-03-01');   # その日に放送中の作品
 
@@ -103,6 +130,8 @@ Acme::PrettyCure::Work - プリキュアの作品（テレビシリーズ）
 
 放送中の作品は、最終回の日と話数がまだ無いので、C<last_aired> と C<episodes> が undef を返し、C<is_on_air> は初回から後のどの日にも真を返す。
 
-C<is_on_air($day)> はその日に放送中か、C<fairies> はキャラクターのパートナーの妖精と、チームの妖精（L<Acme::PrettyCure::Fairy>）。C<< Acme::PrettyCure::Work->all >> はすべての作品、C<on($day)> はその日に放送中の作品（作品の間の日は、その前の作品）。
+C<wikipedia_url> は ja.wikipedia.org の作品の記事の URL（UTF-8 でパーセントエンコードした形）、C<wikipedia_title> はその記事名。記事名は Wikipedia の表記で、題名と違うことがある（トロピカル〜ジュ!の波ダッシュ、Splash Star の「☆」が無いこと）。Max Heart と 5GoGo! は独立した記事が無く、前の作品の記事（ふたりはプリキュア、Yes!プリキュア5）にまとめて書かれているので、その記事を指す。
+
+C<is_on_air($day)> はその日に放送中か、C<fairies> はキャラクターのパートナーの妖精と、チームの妖精（L<Acme::PrettyCure::Fairy>）、C<movies> はその作品の映画（L<Acme::PrettyCure::Movie>。公開の順。オールスターズなどの作品をまたぐ映画は入らないが、HUGっと!にはオールスターズメモリーズが入る）。C<< Acme::PrettyCure::Work->all >> はすべての作品、C<on($day)> はその日に放送中の作品（作品の間の日は、その前の作品）。
 
 =cut

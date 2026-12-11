@@ -115,6 +115,21 @@ sub layout {
       return @rows;
    }
 
+   if ($kind eq "spans") {
+      my @rows;
+      my $used = 0;
+      for my $run (@{$p->{runs}}) {
+         my @lines = wrap ($run->[0], $cols);
+         if (@rows && @lines == 1 && $used + 1 + width ($lines[0]) <= $cols) {
+            push @{$rows[-1]}, [" "], [$lines[0], $run->[1]];
+            $used += 1 + width ($lines[0]);
+         } else {
+            push @rows, map [[$_, $run->[1]]], @lines;
+            $used = width $lines[-1];
+         }
+      }
+      return @rows;
+   }
    if ($kind eq "pairs") {
       my $left = 0;
       for (@{$p->{rows}}) {
@@ -123,15 +138,16 @@ sub layout {
       }
       my @rows;
       for my $pair (@{$p->{rows}}) {
-         my ($name, $desc) = map literal ($_), @$pair;
+         my ($name, $desc) = map literal ($_), @$pair[0,1];
+         my $role = $pair->[2] || "strong";
          if ($left + 24 <= $cols) {
             my $prefix = $name . (" " x ($left - width ($name) + 2));
             for my $line (wrap ($desc, $cols - $left - 2)) {
-               push @rows, [[$prefix, "section"], [$line, ""]];
+               push @rows, [[$prefix, $role], [$line, ""]];
                $prefix = " " x ($left + 2);
             }
          } else {
-            push @rows, row ($name, "section", undef, $cols),
+            push @rows, row ($name, $role, undef, $cols),
                map [["    " . $_, ""]], wrap ($desc, $cols - 4);
          }
       }
@@ -176,7 +192,7 @@ sub layout {
       return row (($selected ? "(*) " : "( ) ") . $p->{label}, $selected ? "selected" : "", $index, $cols);
    }
    if ($kind eq "check") {
-      return row (($value ? "[x] " : "[ ] ") . $p->{label}, "", $index, $cols);
+      return row (($value ? "[x] " : "[ ] ") . $p->{label}, $p->{role}, $index, $cols);
    }
    if ($kind eq "choice") {
       my ($choice) = grep $_->[0] eq $value, @{$p->{choices}};
@@ -198,7 +214,7 @@ sub layout {
 }
 
 my %style = (
-   heading => "1", operation => "1", section => "1;34", eyebrow => "1;34",
+   heading => "1", operation => "1", strong => "1", section => "1;34", eyebrow => "1;34",
    caption => "2", warning => "1;33", danger => "1;31", primary => "1", selected => "1;34",
 );
 
@@ -439,7 +455,8 @@ sub interact {
             next;
          }
       } elsif ($key eq "ENTER" && $virtual) {
-         return ($arg->{default}, $self->{values}) if length $arg->{default};
+         return ($arg->{default}, $self->{values}) if length $arg->{default}
+            && (!defined $arg->{default_nonblank} || $self->{values}{$arg->{default_nonblank}} =~ /\S/);
          next;
       } elsif (($self->{editing} || $kind eq "entry" && ($p->{select_on_edit} || $virtual)
                && $key =~ /\A(?:TEXT:.+|BACKSPACE|CLEAR)\z/s)

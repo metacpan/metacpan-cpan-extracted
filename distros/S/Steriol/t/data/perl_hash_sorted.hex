@@ -1,0 +1,6 @@
+# value: { beta => 2, alpha => 1, gamma => [3] }
+# options: canonical => 1
+# show: {B"alpha" => I1, B"beta" => I2, B"gamma" => [I3]}
+3df3746c 010000
+28 2a 03 64 62 65 74 61 02 65 61 6c 70 68 61 01
+65 67 61 6d 6d 61 28 2b 01 03

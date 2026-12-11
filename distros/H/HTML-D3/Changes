@@ -1,5 +1,31 @@
 Revision history for HTML-D3 - Visualise various charts using D3
 
+0.33	Thu Dec 10 09:27:32 PM EST 2026
+	[ Bug Fixes ]
+	- The category names along the x axis of a stacked bar or combo chart
+	  were always level, so dates and other long names ran into each
+	  other.  When they do not fit they are now drawn at 45 degrees, with
+	  room made for them below the plot.  t/x-labels.t
+	- A stacked bar chart's segments came out in a new order, so with new
+	  colours, on every run.  They now keep the order the data names them.
+
+0.32	Thu Dec 10 02:59:41 PM EST 2026
+	[ Bug Fixes ]
+	- A y axis title (heatmap, multi-series line, scatter and combo charts)
+	  sat a fixed distance from the plot, so long tick labels, such as a
+	  heatmap's row names, ran under it.  It is now placed left of the
+	  widest label.  The heatmap also widens its left margin for long row
+	  names, which were cut off at the chart's left edge.  t/axis-title.t
+
+0.31	Thu Dec 10 10:55:26 AM EST 2026
+	[ Bug Fixes ]
+	- The ellipsis on a shortened name (a treemap tile, a multi-series line
+	  chart's or a scatter chart's legend) and the dash in a histogram's
+	  tooltip were written as literal characters from a file without
+	  "use utf8", so a page that encoded its output showed three odd
+	  characters in their place.  They are now JavaScript escapes, and
+	  t/ascii-output.t checks that every renderer writes only ASCII
+
 0.30	Thu Nov  5 10:40:00 AM EST 2026
 	[ New Features ]
 	- new() takes nonce: every <script> the object writes, inline or not and

@@ -3,6 +3,7 @@ abstract: "Perl extension to OpenSSL's X509 API."
 author:
   - 'Dan Sully'
 build_requires:
+  Test::More: '0.88'
   Test::Pod: '1.00'
 configure_requires:
   Config: '0'
@@ -24,7 +25,7 @@ resources:
   bugtracker: https://github.com/dsully/perl-crypt-openssl-x509/issues
   homepage: https://github.com/dsully/perl-crypt-openssl-x509
   repository: https://github.com/dsully/perl-crypt-openssl-x509.git
-version: 2.1.5
+version: 2.1.6
 x_contributors:
   - 'TIMLEGGE <timlegge@cpan.org>'
   - 'SKAJI <skaji@cpan.org>'

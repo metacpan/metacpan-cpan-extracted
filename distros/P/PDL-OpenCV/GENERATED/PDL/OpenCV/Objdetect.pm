@@ -1,5 +1,5 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from module.pd! Don't modify!
 #
 package PDL::OpenCV::Objdetect;
 
@@ -21,11 +21,13 @@ use DynaLoader;
 
 
 
-#line 364 "../genpp.pl"
+
+
+#line 366 "../genpp.pl"
 
 =head1 NAME
 
-PDL::OpenCV::Objdetect - PDL bindings for OpenCV BaseCascadeClassifier, CascadeClassifier, HOGDescriptor, QRCodeDetector
+PDL::OpenCV::Objdetect - PDL bindings for OpenCV BaseCascadeClassifier, CascadeClassifier, HOGDescriptor, QRCodeDetector, QRCodeEncoder
 
 =head1 SYNOPSIS
 
@@ -36,11 +38,7 @@ PDL::OpenCV::Objdetect - PDL bindings for OpenCV BaseCascadeClassifier, CascadeC
 use strict;
 use warnings;
 use PDL::OpenCV; # get constants
-#line 40 "Objdetect.pm"
-
-
-
-
+#line 42 "Objdetect.pm"
 
 
 =head1 FUNCTIONS
@@ -50,15 +48,21 @@ use PDL::OpenCV; # get constants
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
 
 
 =head2 groupRectangles
 
 =for sig
 
-  Signature: (indx [io,phys] rectList(n1=4,n1d0); int [o,phys] weights(n2d0); int [phys] groupThreshold(); double [phys] eps())
+ Signature: (indx [io,phys] rectList(n1=4,n1d0); int [o,phys] weights(n2d0); int [phys] groupThreshold(); double [phys] eps())
+ Types: (double)
+
+=for usage
+
+ $weights = groupRectangles($rectList, $groupThreshold, $eps);
+ groupRectangles($rectList, $weights, $groupThreshold, $eps);  # all arguments given
+ $weights = $rectList->groupRectangles($groupThreshold, $eps); # method call
+ $rectList->groupRectangles($weights, $groupThreshold, $eps);
 
 =for ref
 
@@ -71,75 +75,64 @@ use PDL::OpenCV; # get constants
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-groupRectangles ignores the bad-value flag of the input ndarrays.
+C<groupRectangles> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 82 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Objdetect::groupRectangles {
   barf "Usage: PDL::OpenCV::Objdetect::groupRectangles(\$rectList,\$groupThreshold,\$eps)\n" if @_ < 2;
   my ($rectList,$groupThreshold,$eps) = @_;
+  barf "\$rectList undefined" if !defined $rectList;
+  barf "\$groupThreshold undefined" if !defined $groupThreshold;
   my ($weights);
   $weights = PDL->null if !defined $weights;
   $eps = 0.2 if !defined $eps;
   PDL::OpenCV::Objdetect::_groupRectangles_int($rectList,$weights,$groupThreshold,$eps);
   !wantarray ? $weights : ($weights)
 }
-#line 97 "Objdetect.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *groupRectangles = \&PDL::OpenCV::Objdetect::groupRectangles;
-#line 104 "Objdetect.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::BaseCascadeClassifier
 
-
-
-
 Subclass of PDL::OpenCV::Algorithm
-
 
 =cut
 
 @PDL::OpenCV::BaseCascadeClassifier::ISA = qw(PDL::OpenCV::Algorithm);
-#line 121 "Objdetect.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::CascadeClassifier
-
 
 =for ref
 
 Cascade classifier class for object detection.
 
-
-
 =cut
 
 @PDL::OpenCV::CascadeClassifier::ISA = qw();
-#line 139 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -149,13 +142,9 @@ Cascade classifier class for object detection.
 
  $obj = PDL::OpenCV::CascadeClassifier->new;
 
-
 =cut
-#line 155 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new2
 
@@ -177,13 +166,9 @@ Name of the file from which the classifier is loaded.
 
 =back
 
-
 =cut
-#line 183 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 empty
 
@@ -195,13 +180,9 @@ Checks whether the classifier has been loaded.
 
  $res = $obj->empty;
 
-
 =cut
-#line 201 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 load
 
@@ -225,13 +206,9 @@ Name of the file from which the classifier is loaded. The file may contain an ol
 
 =back
 
-
 =cut
-#line 231 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 read
 
@@ -243,22 +220,25 @@ Reads a classifier from a FileStorage node.
 
  $res = $obj->read($node);
 
-@note The file may contain a new cascade classifier (trained traincascade application) only.
+@note The file may contain a new cascade classifier (trained by the traincascade application) only.
 
 =cut
-#line 250 "Objdetect.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 227 "Objdetect.pm"
 
 
 =head2 CascadeClassifier_detectMultiScale
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); indx [o,phys] objects(n3=4,n3d0); double [phys] scaleFactor(); int [phys] minNeighbors(); int [phys] flags(); indx [phys] minSize(n7); indx [phys] maxSize(n8); CascadeClassifierWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); indx [o,phys] objects(n3=4,n3d0); double [phys] scaleFactor(); int [phys] minNeighbors(); int [phys] flags(); indx [phys] minSize(n7); indx [phys] maxSize(n8); CascadeClassifierWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $objects = CascadeClassifier_detectMultiScale($image, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self);
+ CascadeClassifier_detectMultiScale($image, $objects, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self);  # all arguments given
+ $objects = $image->CascadeClassifier_detectMultiScale($scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self); # method call
+ $image->CascadeClassifier_detectMultiScale($objects, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self);
 
 =for ref
 
@@ -269,11 +249,6 @@ Detects objects of different sizes in the input image. The detected objects are 
 
  $objects = $obj->detectMultiScale($image); # with defaults
  $objects = $obj->detectMultiScale($image,$scaleFactor,$minNeighbors,$flags,$minSize,$maxSize);
-
-The function is parallelized with the TBB library.
-@note
--   (Python) A face detection example using cascade classifiers can be found at
-opencv_source_code/samples/python/facedetect.py
 
 Parameters:
 
@@ -312,23 +287,26 @@ Maximum possible object size. Objects larger than that are ignored. If `maxSize 
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CascadeClassifier_detectMultiScale ignores the bad-value flag of the input ndarrays.
+C<CascadeClassifier_detectMultiScale> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 324 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CascadeClassifier::detectMultiScale {
   barf "Usage: PDL::OpenCV::CascadeClassifier::detectMultiScale(\$self,\$image,\$scaleFactor,\$minNeighbors,\$flags,\$minSize,\$maxSize)\n" if @_ < 2;
   my ($self,$image,$scaleFactor,$minNeighbors,$flags,$minSize,$maxSize) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
   my ($objects);
   $objects = PDL->null if !defined $objects;
   $scaleFactor = 1.1 if !defined $scaleFactor;
@@ -339,16 +317,12 @@ sub PDL::OpenCV::CascadeClassifier::detectMultiScale {
   PDL::OpenCV::CascadeClassifier::_CascadeClassifier_detectMultiScale_int($image,$objects,$scaleFactor,$minNeighbors,$flags,$minSize,$maxSize,$self);
   !wantarray ? $objects : ($objects)
 }
-#line 343 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 348 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -356,7 +330,15 @@ sub PDL::OpenCV::CascadeClassifier::detectMultiScale {
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); indx [o,phys] objects(n3=4,n3d0); int [o,phys] numDetections(n4d0); double [phys] scaleFactor(); int [phys] minNeighbors(); int [phys] flags(); indx [phys] minSize(n8); indx [phys] maxSize(n9); CascadeClassifierWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); indx [o,phys] objects(n3=4,n3d0); int [o,phys] numDetections(n4d0); double [phys] scaleFactor(); int [phys] minNeighbors(); int [phys] flags(); indx [phys] minSize(n8); indx [phys] maxSize(n9); CascadeClassifierWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($objects, $numDetections) = CascadeClassifier_detectMultiScale2($image, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self);
+ CascadeClassifier_detectMultiScale2($image, $objects, $numDetections, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self);    # all arguments given
+ ($objects, $numDetections) = $image->CascadeClassifier_detectMultiScale2($scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self); # method call
+ $image->CascadeClassifier_detectMultiScale2($objects, $numDetections, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $self);
 
 =for ref
 
@@ -412,23 +394,26 @@ Maximum possible object size. Objects larger than that are ignored. If `maxSize 
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CascadeClassifier_detectMultiScale2 ignores the bad-value flag of the input ndarrays.
+C<CascadeClassifier_detectMultiScale2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 424 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CascadeClassifier::detectMultiScale2 {
   barf "Usage: PDL::OpenCV::CascadeClassifier::detectMultiScale2(\$self,\$image,\$scaleFactor,\$minNeighbors,\$flags,\$minSize,\$maxSize)\n" if @_ < 2;
   my ($self,$image,$scaleFactor,$minNeighbors,$flags,$minSize,$maxSize) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
   my ($objects,$numDetections);
   $objects = PDL->null if !defined $objects;
   $numDetections = PDL->null if !defined $numDetections;
@@ -440,16 +425,12 @@ sub PDL::OpenCV::CascadeClassifier::detectMultiScale2 {
   PDL::OpenCV::CascadeClassifier::_CascadeClassifier_detectMultiScale2_int($image,$objects,$numDetections,$scaleFactor,$minNeighbors,$flags,$minSize,$maxSize,$self);
   !wantarray ? $numDetections : ($objects,$numDetections)
 }
-#line 444 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 449 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -457,7 +438,15 @@ sub PDL::OpenCV::CascadeClassifier::detectMultiScale2 {
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); indx [o,phys] objects(n3=4,n3d0); int [o,phys] rejectLevels(n4d0); double [o,phys] levelWeights(n5d0); double [phys] scaleFactor(); int [phys] minNeighbors(); int [phys] flags(); indx [phys] minSize(n9); indx [phys] maxSize(n10); byte [phys] outputRejectLevels(); CascadeClassifierWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); indx [o,phys] objects(n3=4,n3d0); int [o,phys] rejectLevels(n4d0); double [o,phys] levelWeights(n5d0); double [phys] scaleFactor(); int [phys] minNeighbors(); int [phys] flags(); indx [phys] minSize(n9); indx [phys] maxSize(n10); byte [phys] outputRejectLevels(); CascadeClassifierWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($objects, $rejectLevels, $levelWeights) = CascadeClassifier_detectMultiScale3($image, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $outputRejectLevels, $self);
+ CascadeClassifier_detectMultiScale3($image, $objects, $rejectLevels, $levelWeights, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $outputRejectLevels, $self);    # all arguments given
+ ($objects, $rejectLevels, $levelWeights) = $image->CascadeClassifier_detectMultiScale3($scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $outputRejectLevels, $self); # method call
+ $image->CascadeClassifier_detectMultiScale3($objects, $rejectLevels, $levelWeights, $scaleFactor, $minNeighbors, $flags, $minSize, $maxSize, $outputRejectLevels, $self);
 
 =for ref
 
@@ -483,23 +472,26 @@ A code sample on how to use it efficiently can be found below:
      model.detectMultiScale(img, detections, levels, weights, 1.1, 3, 0, Size(), Size(), true);
      cerr << "Detection " << detections[0] << " with weight " << weights[0] << endl;
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CascadeClassifier_detectMultiScale3 ignores the bad-value flag of the input ndarrays.
+C<CascadeClassifier_detectMultiScale3> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 495 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CascadeClassifier::detectMultiScale3 {
   barf "Usage: PDL::OpenCV::CascadeClassifier::detectMultiScale3(\$self,\$image,\$scaleFactor,\$minNeighbors,\$flags,\$minSize,\$maxSize,\$outputRejectLevels)\n" if @_ < 2;
   my ($self,$image,$scaleFactor,$minNeighbors,$flags,$minSize,$maxSize,$outputRejectLevels) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
   my ($objects,$rejectLevels,$levelWeights);
   $objects = PDL->null if !defined $objects;
   $rejectLevels = PDL->null if !defined $rejectLevels;
@@ -513,16 +505,15 @@ sub PDL::OpenCV::CascadeClassifier::detectMultiScale3 {
   PDL::OpenCV::CascadeClassifier::_CascadeClassifier_detectMultiScale3_int($image,$objects,$rejectLevels,$levelWeights,$scaleFactor,$minNeighbors,$flags,$minSize,$maxSize,$outputRejectLevels,$self);
   !wantarray ? $levelWeights : ($objects,$rejectLevels,$levelWeights)
 }
-#line 517 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 522 "Objdetect.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 isOldFormatCascade
 
@@ -532,21 +523,21 @@ sub PDL::OpenCV::CascadeClassifier::detectMultiScale3 {
 
  $res = $obj->isOldFormatCascade;
 
-
 =cut
-#line 538 "Objdetect.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 528 "Objdetect.pm"
 
 
 =head2 CascadeClassifier_getOriginalWindowSize
 
 =for sig
 
-  Signature: (indx [o,phys] res(n2=2); CascadeClassifierWrapper * self)
+ Signature: (indx [o,phys] res(n2=2); CascadeClassifierWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $res = CascadeClassifier_getOriginalWindowSize($self);
+ CascadeClassifier_getOriginalWindowSize($res, $self);  # all arguments given
 
 =for ref
 
@@ -554,38 +545,39 @@ sub PDL::OpenCV::CascadeClassifier::detectMultiScale3 {
 
  $res = $obj->getOriginalWindowSize;
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CascadeClassifier_getOriginalWindowSize ignores the bad-value flag of the input ndarrays.
+C<CascadeClassifier_getOriginalWindowSize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 566 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CascadeClassifier::getOriginalWindowSize {
   barf "Usage: PDL::OpenCV::CascadeClassifier::getOriginalWindowSize(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::CascadeClassifier::_CascadeClassifier_getOriginalWindowSize_int($res,$self);
   !wantarray ? $res : ($res)
 }
-#line 580 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 585 "Objdetect.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 getFeatureType
 
@@ -595,13 +587,9 @@ sub PDL::OpenCV::CascadeClassifier::getOriginalWindowSize {
 
  $res = $obj->getFeatureType;
 
-
 =cut
-#line 601 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 convert
 
@@ -611,16 +599,11 @@ sub PDL::OpenCV::CascadeClassifier::getOriginalWindowSize {
 
  $res = PDL::OpenCV::CascadeClassifier::convert($oldcascade,$newcascade);
 
-
 =cut
-#line 617 "Objdetect.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::HOGDescriptor
-
 
 =for ref
 
@@ -634,21 +617,17 @@ https://software.intel.com/en-us/ipp-dev-reference-histogram-of-oriented-gradien
 http://www.learnopencv.com/histogram-of-oriented-gradients
 http://www.learnopencv.com/handwritten-digits-classification-an-opencv-c-python-tutorial
 
-
 =cut
 
 @PDL::OpenCV::HOGDescriptor::ISA = qw();
-#line 642 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
 =for ref
 
-Creates the HOG descriptor and detector with default params.
+Creates the HOG descriptor and detector with default parameters.
 
 =for example
 
@@ -657,19 +636,22 @@ Creates the HOG descriptor and detector with default params.
 aqual to HOGDescriptor(Size(64,128), Size(16,16), Size(8,8), Size(8,8), 9 )
 
 =cut
-#line 661 "Objdetect.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 640 "Objdetect.pm"
 
 
 =head2 HOGDescriptor_new2
 
 =for sig
 
-  Signature: (indx [phys] _winSize(n2=2); indx [phys] _blockSize(n3=2); indx [phys] _blockStride(n4=2); indx [phys] _cellSize(n5=2); int [phys] _nbins(); int [phys] _derivAperture(); double [phys] _winSigma(); int [phys] _histogramNormType(); double [phys] _L2HysThreshold(); byte [phys] _gammaCorrection(); int [phys] _nlevels(); byte [phys] _signedGradient(); char * klass; [o] HOGDescriptorWrapper * res)
+ Signature: (indx [phys] _winSize(n2=2); indx [phys] _blockSize(n3=2); indx [phys] _blockStride(n4=2); indx [phys] _cellSize(n5=2); int [phys] _nbins(); int [phys] _derivAperture(); double [phys] _winSigma(); int [phys] _histogramNormType(); double [phys] _L2HysThreshold(); byte [phys] _gammaCorrection(); int [phys] _nlevels(); byte [phys] _signedGradient(); char * klass; [o] HOGDescriptorWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = HOGDescriptor_new2($_winSize, $_blockSize, $_blockStride, $_cellSize, $_nbins, $_derivAperture, $_winSigma, $_histogramNormType, $_L2HysThreshold, $_gammaCorrection, $_nlevels, $_signedGradient, $klass);
+ HOGDescriptor_new2($_winSize, $_blockSize, $_blockStride, $_cellSize, $_nbins, $_derivAperture, $_winSigma, $_histogramNormType, $_L2HysThreshold, $_gammaCorrection, $_nlevels, $_signedGradient, $klass, $res);  # all arguments given
+ $res = $_winSize->HOGDescriptor_new2($_blockSize, $_blockStride, $_cellSize, $_nbins, $_derivAperture, $_winSigma, $_histogramNormType, $_L2HysThreshold, $_gammaCorrection, $_nlevels, $_signedGradient, $klass); # method call
+ $_winSize->HOGDescriptor_new2($_blockSize, $_blockStride, $_cellSize, $_nbins, $_derivAperture, $_winSigma, $_histogramNormType, $_L2HysThreshold, $_gammaCorrection, $_nlevels, $_signedGradient, $klass, $res);
 
 =for ref
 
@@ -734,23 +716,30 @@ sets signedGradient with given value.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_new2 ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_new2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 746 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::new2 {
   barf "Usage: PDL::OpenCV::HOGDescriptor::new2(\$klass,\$_winSize,\$_blockSize,\$_blockStride,\$_cellSize,\$_nbins,\$_derivAperture,\$_winSigma,\$_histogramNormType,\$_L2HysThreshold,\$_gammaCorrection,\$_nlevels,\$_signedGradient)\n" if @_ < 6;
   my ($klass,$_winSize,$_blockSize,$_blockStride,$_cellSize,$_nbins,$_derivAperture,$_winSigma,$_histogramNormType,$_L2HysThreshold,$_gammaCorrection,$_nlevels,$_signedGradient) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$_winSize undefined" if !defined $_winSize;
+  barf "\$_blockSize undefined" if !defined $_blockSize;
+  barf "\$_blockStride undefined" if !defined $_blockStride;
+  barf "\$_cellSize undefined" if !defined $_cellSize;
+  barf "\$_nbins undefined" if !defined $_nbins;
   my ($res);
   $_derivAperture = 1 if !defined $_derivAperture;
   $_winSigma = -1 if !defined $_winSigma;
@@ -762,16 +751,15 @@ sub PDL::OpenCV::HOGDescriptor::new2 {
   PDL::OpenCV::HOGDescriptor::_HOGDescriptor_new2_int($_winSize,$_blockSize,$_blockStride,$_cellSize,$_nbins,$_derivAperture,$_winSigma,$_histogramNormType,$_L2HysThreshold,$_gammaCorrection,$_nlevels,$_signedGradient,$klass,$res);
   !wantarray ? $res : ($res)
 }
-#line 766 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 771 "Objdetect.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 new3
 
@@ -782,6 +770,7 @@ sub PDL::OpenCV::HOGDescriptor::new2 {
  $obj = PDL::OpenCV::HOGDescriptor->new3($filename);
 
 @overload
+Creates the HOG descriptor and detector and loads HOGDescriptor parameters and coefficients for the linear SVM classifier from a file.
 
 Parameters:
 
@@ -793,13 +782,9 @@ The file name containing HOGDescriptor properties and coefficients for the linea
 
 =back
 
-
 =cut
-#line 799 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getDescriptorSize
 
@@ -811,13 +796,9 @@ Returns the number of coefficients required for the classification.
 
  $res = $obj->getDescriptorSize;
 
-
 =cut
-#line 817 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 checkDetectorSize
 
@@ -829,13 +810,9 @@ Checks if detector size equal to descriptor size.
 
  $res = $obj->checkDetectorSize;
 
-
 =cut
-#line 835 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getWinSigma
 
@@ -847,21 +824,21 @@ Returns winSigma value
 
  $res = $obj->getWinSigma;
 
-
 =cut
-#line 853 "Objdetect.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 829 "Objdetect.pm"
 
 
 =head2 HOGDescriptor_setSVMDetector
 
 =for sig
 
-  Signature: ([phys] svmdetector(l2,c2,r2); HOGDescriptorWrapper * self)
+ Signature: ([phys] svmdetector(l2,c2,r2); HOGDescriptorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ HOGDescriptor_setSVMDetector($svmdetector, $self); # all arguments given
+ $svmdetector->HOGDescriptor_setSVMDetector($self); # method call
 
 =for ref
 
@@ -881,43 +858,45 @@ coefficients for the linear SVM classifier.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_setSVMDetector ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_setSVMDetector> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 893 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::setSVMDetector {
   barf "Usage: PDL::OpenCV::HOGDescriptor::setSVMDetector(\$self,\$svmdetector)\n" if @_ < 2;
   my ($self,$svmdetector) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$svmdetector undefined" if !defined $svmdetector;
     
   PDL::OpenCV::HOGDescriptor::_HOGDescriptor_setSVMDetector_int($svmdetector,$self);
   
 }
-#line 906 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 911 "Objdetect.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 load
 
 =for ref
 
-loads HOGDescriptor parameters and coefficients for the linear SVM classifier from a file.
+loads HOGDescriptor parameters and coefficients for the linear SVM classifier from a file
 
 =for example
 
@@ -930,7 +909,7 @@ Parameters:
 
 =item filename
 
-Path of the file to read.
+Name of the file to read.
 
 =item objname
 
@@ -938,13 +917,9 @@ The optional name of the node to read (if empty, the first top-level node will b
 
 =back
 
-
 =cut
-#line 944 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 save
 
@@ -971,21 +946,23 @@ Object name
 
 =back
 
-
 =cut
-#line 977 "Objdetect.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 951 "Objdetect.pm"
 
 
 =head2 HOGDescriptor_compute
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); float [o,phys] descriptors(n3d0); indx [phys] winStride(n4); indx [phys] padding(n5); indx [phys] locations(n6,n6d0); HOGDescriptorWrapper * self)
+ Signature: ([phys] img(l2,c2,r2); float [o,phys] descriptors(n3d0); indx [phys] winStride(n4); indx [phys] padding(n5); indx [phys] locations(n6,n6d0); HOGDescriptorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $descriptors = HOGDescriptor_compute($img, $winStride, $padding, $locations, $self);
+ HOGDescriptor_compute($img, $descriptors, $winStride, $padding, $locations, $self);  # all arguments given
+ $descriptors = $img->HOGDescriptor_compute($winStride, $padding, $locations, $self); # method call
+ $img->HOGDescriptor_compute($descriptors, $winStride, $padding, $locations, $self);
 
 =for ref
 
@@ -1023,23 +1000,26 @@ Vector of Point
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_compute ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_compute> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1035 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::compute {
   barf "Usage: PDL::OpenCV::HOGDescriptor::compute(\$self,\$img,\$winStride,\$padding,\$locations)\n" if @_ < 2;
   my ($self,$img,$winStride,$padding,$locations) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($descriptors);
   $descriptors = PDL->null if !defined $descriptors;
   $winStride = empty(indx) if !defined $winStride;
@@ -1048,16 +1028,12 @@ sub PDL::OpenCV::HOGDescriptor::compute {
   PDL::OpenCV::HOGDescriptor::_HOGDescriptor_compute_int($img,$descriptors,$winStride,$padding,$locations,$self);
   !wantarray ? $descriptors : ($descriptors)
 }
-#line 1052 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1057 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1065,7 +1041,15 @@ sub PDL::OpenCV::HOGDescriptor::compute {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); indx [o,phys] foundLocations(n3=2,n3d0); double [o,phys] weights(n4d0); double [phys] hitThreshold(); indx [phys] winStride(n6); indx [phys] padding(n7); indx [phys] searchLocations(n8,n8d0); HOGDescriptorWrapper * self)
+ Signature: ([phys] img(l2,c2,r2); indx [o,phys] foundLocations(n3=2,n3d0); double [o,phys] weights(n4d0); double [phys] hitThreshold(); indx [phys] winStride(n6); indx [phys] padding(n7); indx [phys] searchLocations(n8,n8d0); HOGDescriptorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($foundLocations, $weights) = HOGDescriptor_detect($img, $hitThreshold, $winStride, $padding, $searchLocations, $self);
+ HOGDescriptor_detect($img, $foundLocations, $weights, $hitThreshold, $winStride, $padding, $searchLocations, $self);    # all arguments given
+ ($foundLocations, $weights) = $img->HOGDescriptor_detect($hitThreshold, $winStride, $padding, $searchLocations, $self); # method call
+ $img->HOGDescriptor_detect($foundLocations, $weights, $hitThreshold, $winStride, $padding, $searchLocations, $self);
 
 =for ref
 
@@ -1113,23 +1097,26 @@ Vector of Point includes set of requested locations to be evaluated.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_detect ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_detect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1125 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::detect {
   barf "Usage: PDL::OpenCV::HOGDescriptor::detect(\$self,\$img,\$hitThreshold,\$winStride,\$padding,\$searchLocations)\n" if @_ < 2;
   my ($self,$img,$hitThreshold,$winStride,$padding,$searchLocations) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($foundLocations,$weights);
   $foundLocations = PDL->null if !defined $foundLocations;
   $weights = PDL->null if !defined $weights;
@@ -1140,16 +1127,12 @@ sub PDL::OpenCV::HOGDescriptor::detect {
   PDL::OpenCV::HOGDescriptor::_HOGDescriptor_detect_int($img,$foundLocations,$weights,$hitThreshold,$winStride,$padding,$searchLocations,$self);
   !wantarray ? $weights : ($foundLocations,$weights)
 }
-#line 1144 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1149 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1157,7 +1140,15 @@ sub PDL::OpenCV::HOGDescriptor::detect {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); indx [o,phys] foundLocations(n3=4,n3d0); double [o,phys] foundWeights(n4d0); double [phys] hitThreshold(); indx [phys] winStride(n6); indx [phys] padding(n7); double [phys] scale(); double [phys] finalThreshold(); byte [phys] useMeanshiftGrouping(); HOGDescriptorWrapper * self)
+ Signature: ([phys] img(l2,c2,r2); indx [o,phys] foundLocations(n3=4,n3d0); double [o,phys] foundWeights(n4d0); double [phys] hitThreshold(); indx [phys] winStride(n6); indx [phys] padding(n7); double [phys] scale(); double [phys] groupThreshold(); byte [phys] useMeanshiftGrouping(); HOGDescriptorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($foundLocations, $foundWeights) = HOGDescriptor_detectMultiScale($img, $hitThreshold, $winStride, $padding, $scale, $groupThreshold, $useMeanshiftGrouping, $self);
+ HOGDescriptor_detectMultiScale($img, $foundLocations, $foundWeights, $hitThreshold, $winStride, $padding, $scale, $groupThreshold, $useMeanshiftGrouping, $self);    # all arguments given
+ ($foundLocations, $foundWeights) = $img->HOGDescriptor_detectMultiScale($hitThreshold, $winStride, $padding, $scale, $groupThreshold, $useMeanshiftGrouping, $self); # method call
+ $img->HOGDescriptor_detectMultiScale($foundLocations, $foundWeights, $hitThreshold, $winStride, $padding, $scale, $groupThreshold, $useMeanshiftGrouping, $self);
 
 =for ref
 
@@ -1168,7 +1159,7 @@ Detects objects of different sizes in the input image. The detected objects are 
 =for example
 
  ($foundLocations,$foundWeights) = $obj->detectMultiScale($img); # with defaults
- ($foundLocations,$foundWeights) = $obj->detectMultiScale($img,$hitThreshold,$winStride,$padding,$scale,$finalThreshold,$useMeanshiftGrouping);
+ ($foundLocations,$foundWeights) = $obj->detectMultiScale($img,$hitThreshold,$winStride,$padding,$scale,$groupThreshold,$useMeanshiftGrouping);
 
 Parameters:
 
@@ -1204,9 +1195,10 @@ Padding
 
 Coefficient of the detection window increase.
 
-=item finalThreshold
+=item groupThreshold
 
-Final threshold
+Coefficient to regulate the similarity threshold. When detected, some objects can be covered
+    by many rectangles. 0 means not to perform grouping.
 
 =item useMeanshiftGrouping
 
@@ -1214,23 +1206,26 @@ indicates grouping algorithm
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_detectMultiScale ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_detectMultiScale> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1226 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::detectMultiScale {
-  barf "Usage: PDL::OpenCV::HOGDescriptor::detectMultiScale(\$self,\$img,\$hitThreshold,\$winStride,\$padding,\$scale,\$finalThreshold,\$useMeanshiftGrouping)\n" if @_ < 2;
-  my ($self,$img,$hitThreshold,$winStride,$padding,$scale,$finalThreshold,$useMeanshiftGrouping) = @_;
+  barf "Usage: PDL::OpenCV::HOGDescriptor::detectMultiScale(\$self,\$img,\$hitThreshold,\$winStride,\$padding,\$scale,\$groupThreshold,\$useMeanshiftGrouping)\n" if @_ < 2;
+  my ($self,$img,$hitThreshold,$winStride,$padding,$scale,$groupThreshold,$useMeanshiftGrouping) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($foundLocations,$foundWeights);
   $foundLocations = PDL->null if !defined $foundLocations;
   $foundWeights = PDL->null if !defined $foundWeights;
@@ -1238,21 +1233,17 @@ sub PDL::OpenCV::HOGDescriptor::detectMultiScale {
   $winStride = empty(indx) if !defined $winStride;
   $padding = empty(indx) if !defined $padding;
   $scale = 1.05 if !defined $scale;
-  $finalThreshold = 2.0 if !defined $finalThreshold;
+  $groupThreshold = 2.0 if !defined $groupThreshold;
   $useMeanshiftGrouping = 0 if !defined $useMeanshiftGrouping;
-  PDL::OpenCV::HOGDescriptor::_HOGDescriptor_detectMultiScale_int($img,$foundLocations,$foundWeights,$hitThreshold,$winStride,$padding,$scale,$finalThreshold,$useMeanshiftGrouping,$self);
+  PDL::OpenCV::HOGDescriptor::_HOGDescriptor_detectMultiScale_int($img,$foundLocations,$foundWeights,$hitThreshold,$winStride,$padding,$scale,$groupThreshold,$useMeanshiftGrouping,$self);
   !wantarray ? $foundWeights : ($foundLocations,$foundWeights)
 }
-#line 1247 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1252 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1260,7 +1251,13 @@ sub PDL::OpenCV::HOGDescriptor::detectMultiScale {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [io,phys] grad(l3,c3,r3); [io,phys] angleOfs(l4,c4,r4); indx [phys] paddingTL(n5); indx [phys] paddingBR(n6); HOGDescriptorWrapper * self)
+ Signature: ([phys] img(l2,c2,r2); [io,phys] grad(l3,c3,r3); [io,phys] angleOfs(l4,c4,r4); indx [phys] paddingTL(n5); indx [phys] paddingBR(n6); HOGDescriptorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ HOGDescriptor_computeGradient($img, $grad, $angleOfs, $paddingTL, $paddingBR, $self); # all arguments given
+ $img->HOGDescriptor_computeGradient($grad, $angleOfs, $paddingTL, $paddingBR, $self); # method call
 
 =for ref
 
@@ -1297,38 +1294,39 @@ Padding from bottom-right
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_computeGradient ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_computeGradient> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1309 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::computeGradient {
   barf "Usage: PDL::OpenCV::HOGDescriptor::computeGradient(\$self,\$img,\$grad,\$angleOfs,\$paddingTL,\$paddingBR)\n" if @_ < 4;
   my ($self,$img,$grad,$angleOfs,$paddingTL,$paddingBR) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
+  barf "\$grad undefined" if !defined $grad;
+  barf "\$angleOfs undefined" if !defined $angleOfs;
     $paddingTL = empty(indx) if !defined $paddingTL;
   $paddingBR = empty(indx) if !defined $paddingBR;
   PDL::OpenCV::HOGDescriptor::_HOGDescriptor_computeGradient_int($img,$grad,$angleOfs,$paddingTL,$paddingBR,$self);
   
 }
-#line 1323 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1328 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1336,7 +1334,13 @@ sub PDL::OpenCV::HOGDescriptor::computeGradient {
 
 =for sig
 
-  Signature: (float [o,phys] res(n1d0))
+ Signature: (float [o,phys] res(n1d0))
+ Types: (double)
+
+=for usage
+
+ $res = HOGDescriptor_getDefaultPeopleDetector();
+ HOGDescriptor_getDefaultPeopleDetector($res);    # all arguments given
 
 =for ref
 
@@ -1346,19 +1350,20 @@ Returns coefficients of the classifier trained for people detection (for 64x128 
 
  $res = PDL::OpenCV::HOGDescriptor::getDefaultPeopleDetector;
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_getDefaultPeopleDetector ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_getDefaultPeopleDetector> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1358 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::getDefaultPeopleDetector {
   barf "Usage: PDL::OpenCV::HOGDescriptor::getDefaultPeopleDetector()\n" if @_ < 0;
@@ -1367,16 +1372,12 @@ sub PDL::OpenCV::HOGDescriptor::getDefaultPeopleDetector {
   PDL::OpenCV::HOGDescriptor::_HOGDescriptor_getDefaultPeopleDetector_int($res);
   !wantarray ? $res : ($res)
 }
-#line 1371 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1376 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1384,7 +1385,13 @@ sub PDL::OpenCV::HOGDescriptor::getDefaultPeopleDetector {
 
 =for sig
 
-  Signature: (float [o,phys] res(n1d0))
+ Signature: (float [o,phys] res(n1d0))
+ Types: (double)
+
+=for usage
+
+ $res = HOGDescriptor_getDaimlerPeopleDetector();
+ HOGDescriptor_getDaimlerPeopleDetector($res);    # all arguments given
 
 =for ref
 
@@ -1394,19 +1401,20 @@ Returns coefficients of the classifier trained for people detection (for 48x96 w
 
  $res = PDL::OpenCV::HOGDescriptor::getDaimlerPeopleDetector;
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HOGDescriptor_getDaimlerPeopleDetector ignores the bad-value flag of the input ndarrays.
+C<HOGDescriptor_getDaimlerPeopleDetector> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1406 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::HOGDescriptor::getDaimlerPeopleDetector {
   barf "Usage: PDL::OpenCV::HOGDescriptor::getDaimlerPeopleDetector()\n" if @_ < 0;
@@ -1415,56 +1423,23 @@ sub PDL::OpenCV::HOGDescriptor::getDaimlerPeopleDetector {
   PDL::OpenCV::HOGDescriptor::_HOGDescriptor_getDaimlerPeopleDetector_int($res);
   !wantarray ? $res : ($res)
 }
-#line 1419 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1424 "Objdetect.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::QRCodeDetector
-
-
-=for ref
-
-Groups the object candidate rectangles.
-
-Parameters:
-
-=over
-
-=item rectList
-
-Input/output vector of rectangles. Output vector includes retained and grouped rectangles. (The Python list is not modified in place.)
-
-=item weights
-
-Input/output vector of weights of rectangles. Output vector includes weights of retained and grouped rectangles. (The Python list is not modified in place.)
-
-=item groupThreshold
-
-Minimum possible number of rectangles minus 1. The threshold is used in a group of rectangles to retain it.
-
-=item eps
-
-Relative difference between sides of the rectangles to merge them into a group.
-
-=back
-
-
 
 =cut
 
 @PDL::OpenCV::QRCodeDetector::ISA = qw();
-#line 1464 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -1474,13 +1449,9 @@ Relative difference between sides of the rectangles to merge them into a group.
 
  $obj = PDL::OpenCV::QRCodeDetector->new;
 
-
 =cut
-#line 1480 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setEpsX
 
@@ -1503,13 +1474,9 @@ Epsilon neighborhood, which allows you to determine the horizontal pattern
 
 =back
 
-
 =cut
-#line 1509 "Objdetect.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setEpsY
 
@@ -1532,21 +1499,23 @@ Epsilon neighborhood, which allows you to determine the vertical pattern
 
 =back
 
-
 =cut
-#line 1538 "Objdetect.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 1504 "Objdetect.pm"
 
 
 =head2 QRCodeDetector_detect
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); byte [o,phys] res(); QRCodeDetectorWrapper * self)
+ Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); byte [o,phys] res(); QRCodeDetectorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($points, $res) = QRCodeDetector_detect($img, $self);
+ QRCodeDetector_detect($img, $points, $res, $self);    # all arguments given
+ ($points, $res) = $img->QRCodeDetector_detect($self); # method call
+ $img->QRCodeDetector_detect($points, $res, $self);
 
 =for ref
 
@@ -1571,39 +1540,38 @@ Output vector of vertices of the minimum-area quadrangle containing the code.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_detect ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_detect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1583 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::detect {
   barf "Usage: PDL::OpenCV::QRCodeDetector::detect(\$self,\$img)\n" if @_ < 2;
   my ($self,$img) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($points,$res);
   $points = PDL->null if !defined $points;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_detect_int($img,$points,$res,$self);
   !wantarray ? $res : ($points,$res)
 }
-#line 1598 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1603 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1611,7 +1579,15 @@ sub PDL::OpenCV::QRCodeDetector::detect {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Signature: ([phys] img(l2,c2,r2); [phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($straight_qrcode, $res) = QRCodeDetector_decode($img, $points, $self);
+ QRCodeDetector_decode($img, $points, $straight_qrcode, $self, $res);    # all arguments given
+ ($straight_qrcode, $res) = $img->QRCodeDetector_decode($points, $self); # method call
+ $img->QRCodeDetector_decode($points, $straight_qrcode, $self, $res);
 
 =for ref
 
@@ -1641,38 +1617,38 @@ The optional output image containing rectified and binarized QR code
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_decode ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_decode> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1653 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::decode {
   barf "Usage: PDL::OpenCV::QRCodeDetector::decode(\$self,\$img,\$points)\n" if @_ < 3;
   my ($self,$img,$points) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
+  barf "\$points undefined" if !defined $points;
   my ($straight_qrcode,$res);
   $straight_qrcode = PDL->null if !defined $straight_qrcode;
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_decode_int($img,$points,$straight_qrcode,$self,$res);
   !wantarray ? $res : ($straight_qrcode,$res)
 }
-#line 1667 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1672 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1680,7 +1656,15 @@ sub PDL::OpenCV::QRCodeDetector::decode {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Signature: ([phys] img(l2,c2,r2); [phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($straight_qrcode, $res) = QRCodeDetector_decodeCurved($img, $points, $self);
+ QRCodeDetector_decodeCurved($img, $points, $straight_qrcode, $self, $res);    # all arguments given
+ ($straight_qrcode, $res) = $img->QRCodeDetector_decodeCurved($points, $self); # method call
+ $img->QRCodeDetector_decodeCurved($points, $straight_qrcode, $self, $res);
 
 =for ref
 
@@ -1710,38 +1694,38 @@ The optional output image containing rectified and binarized QR code
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_decodeCurved ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_decodeCurved> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1722 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::decodeCurved {
   barf "Usage: PDL::OpenCV::QRCodeDetector::decodeCurved(\$self,\$img,\$points)\n" if @_ < 3;
   my ($self,$img,$points) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
+  barf "\$points undefined" if !defined $points;
   my ($straight_qrcode,$res);
   $straight_qrcode = PDL->null if !defined $straight_qrcode;
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_decodeCurved_int($img,$points,$straight_qrcode,$self,$res);
   !wantarray ? $res : ($straight_qrcode,$res)
 }
-#line 1736 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1741 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1749,7 +1733,15 @@ sub PDL::OpenCV::QRCodeDetector::decodeCurved {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($points, $straight_qrcode, $res) = QRCodeDetector_detectAndDecode($img, $self);
+ QRCodeDetector_detectAndDecode($img, $points, $straight_qrcode, $self, $res);    # all arguments given
+ ($points, $straight_qrcode, $res) = $img->QRCodeDetector_detectAndDecode($self); # method call
+ $img->QRCodeDetector_detectAndDecode($points, $straight_qrcode, $self, $res);
 
 =for ref
 
@@ -1777,39 +1769,38 @@ The optional output image containing rectified and binarized QR code
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_detectAndDecode ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_detectAndDecode> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1789 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::detectAndDecode {
   barf "Usage: PDL::OpenCV::QRCodeDetector::detectAndDecode(\$self,\$img)\n" if @_ < 2;
   my ($self,$img) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($points,$straight_qrcode,$res);
   $points = PDL->null if !defined $points;
   $straight_qrcode = PDL->null if !defined $straight_qrcode;
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_detectAndDecode_int($img,$points,$straight_qrcode,$self,$res);
   !wantarray ? $res : ($points,$straight_qrcode,$res)
 }
-#line 1804 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1809 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1817,7 +1808,15 @@ sub PDL::OpenCV::QRCodeDetector::detectAndDecode {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); [o,phys] straight_qrcode(l4,c4,r4); QRCodeDetectorWrapper * self; [o] StringWrapper* res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($points, $straight_qrcode, $res) = QRCodeDetector_detectAndDecodeCurved($img, $self);
+ QRCodeDetector_detectAndDecodeCurved($img, $points, $straight_qrcode, $self, $res);    # all arguments given
+ ($points, $straight_qrcode, $res) = $img->QRCodeDetector_detectAndDecodeCurved($self); # method call
+ $img->QRCodeDetector_detectAndDecodeCurved($points, $straight_qrcode, $self, $res);
 
 =for ref
 
@@ -1845,39 +1844,38 @@ The optional output image containing rectified and binarized QR code
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_detectAndDecodeCurved ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_detectAndDecodeCurved> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1857 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::detectAndDecodeCurved {
   barf "Usage: PDL::OpenCV::QRCodeDetector::detectAndDecodeCurved(\$self,\$img)\n" if @_ < 2;
   my ($self,$img) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($points,$straight_qrcode,$res);
   $points = PDL->null if !defined $points;
   $straight_qrcode = PDL->null if !defined $straight_qrcode;
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_detectAndDecodeCurved_int($img,$points,$straight_qrcode,$self,$res);
   !wantarray ? $res : ($points,$straight_qrcode,$res)
 }
-#line 1872 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1877 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1885,7 +1883,15 @@ sub PDL::OpenCV::QRCodeDetector::detectAndDecodeCurved {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); byte [o,phys] res(); QRCodeDetectorWrapper * self)
+ Signature: ([phys] img(l2,c2,r2); [o,phys] points(l3,c3,r3); byte [o,phys] res(); QRCodeDetectorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($points, $res) = QRCodeDetector_detectMulti($img, $self);
+ QRCodeDetector_detectMulti($img, $points, $res, $self);    # all arguments given
+ ($points, $res) = $img->QRCodeDetector_detectMulti($self); # method call
+ $img->QRCodeDetector_detectMulti($points, $res, $self);
 
 =for ref
 
@@ -1910,39 +1916,38 @@ Output vector of vector of vertices of the minimum-area quadrangle containing th
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_detectMulti ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_detectMulti> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1922 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::detectMulti {
   barf "Usage: PDL::OpenCV::QRCodeDetector::detectMulti(\$self,\$img)\n" if @_ < 2;
   my ($self,$img) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($points,$res);
   $points = PDL->null if !defined $points;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_detectMulti_int($img,$points,$res,$self);
   !wantarray ? $res : ($points,$res)
 }
-#line 1937 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1942 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1950,7 +1955,15 @@ sub PDL::OpenCV::QRCodeDetector::detectMulti {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [phys] points(l3,c3,r3); byte [o,phys] res(); QRCodeDetectorWrapper * self; [o] vector_StringWrapper * decoded_info; [o] vector_MatWrapper * straight_qrcode)
+ Signature: ([phys] img(l2,c2,r2); [phys] points(l3,c3,r3); byte [o,phys] res(); QRCodeDetectorWrapper * self; [o] vector_StringWrapper * decoded_info; [o] vector_MatWrapper * straight_qrcode)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($res, $decoded_info, $straight_qrcode) = QRCodeDetector_decodeMulti($img, $points, $self);
+ QRCodeDetector_decodeMulti($img, $points, $res, $self, $decoded_info, $straight_qrcode);    # all arguments given
+ ($res, $decoded_info, $straight_qrcode) = $img->QRCodeDetector_decodeMulti($points, $self); # method call
+ $img->QRCodeDetector_decodeMulti($points, $res, $self, $decoded_info, $straight_qrcode);
 
 =for ref
 
@@ -1982,39 +1995,39 @@ The optional output vector of images containing rectified and binarized QR codes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_decodeMulti ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_decodeMulti> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1994 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::decodeMulti {
   barf "Usage: PDL::OpenCV::QRCodeDetector::decodeMulti(\$self,\$img,\$points)\n" if @_ < 3;
   my ($self,$img,$points) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
+  barf "\$points undefined" if !defined $points;
   my ($decoded_info,$straight_qrcode,$res);
   $straight_qrcode = undef if !defined $straight_qrcode;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_decodeMulti_int($img,$points,$res,$self,$decoded_info,$straight_qrcode);
   !wantarray ? $res : ($decoded_info,$straight_qrcode,$res)
 }
-#line 2009 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2014 "Objdetect.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2022,7 +2035,15 @@ sub PDL::OpenCV::QRCodeDetector::decodeMulti {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); [o,phys] points(l4,c4,r4); byte [o,phys] res(); QRCodeDetectorWrapper * self; [o] vector_StringWrapper * decoded_info; [o] vector_MatWrapper * straight_qrcode)
+ Signature: ([phys] img(l2,c2,r2); [o,phys] points(l4,c4,r4); byte [o,phys] res(); QRCodeDetectorWrapper * self; [o] vector_StringWrapper * decoded_info; [o] vector_MatWrapper * straight_qrcode)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($points, $res, $decoded_info, $straight_qrcode) = QRCodeDetector_detectAndDecodeMulti($img, $self);
+ QRCodeDetector_detectAndDecodeMulti($img, $points, $res, $self, $decoded_info, $straight_qrcode);    # all arguments given
+ ($points, $res, $decoded_info, $straight_qrcode) = $img->QRCodeDetector_detectAndDecodeMulti($self); # method call
+ $img->QRCodeDetector_detectAndDecodeMulti($points, $res, $self, $decoded_info, $straight_qrcode);
 
 =for ref
 
@@ -2055,23 +2076,26 @@ The optional output vector of images containing rectified and binarized QR codes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-QRCodeDetector_detectAndDecodeMulti ignores the bad-value flag of the input ndarrays.
+C<QRCodeDetector_detectAndDecodeMulti> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2067 "Objdetect.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::QRCodeDetector::detectAndDecodeMulti {
   barf "Usage: PDL::OpenCV::QRCodeDetector::detectAndDecodeMulti(\$self,\$img)\n" if @_ < 2;
   my ($self,$img) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$img undefined" if !defined $img;
   my ($decoded_info,$points,$straight_qrcode,$res);
   $points = PDL->null if !defined $points;
   $straight_qrcode = undef if !defined $straight_qrcode;
@@ -2079,16 +2103,211 @@ sub PDL::OpenCV::QRCodeDetector::detectAndDecodeMulti {
   PDL::OpenCV::QRCodeDetector::_QRCodeDetector_detectAndDecodeMulti_int($img,$points,$res,$self,$decoded_info,$straight_qrcode);
   !wantarray ? $res : ($decoded_info,$points,$straight_qrcode,$res)
 }
-#line 2083 "Objdetect.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2088 "Objdetect.pm"
 
 
 
-#line 441 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
+
+=head1 METHODS for PDL::OpenCV::QRCodeEncoder
+
+=for ref
+
+Groups the object candidate rectangles.
+
+Parameters:
+
+=over
+
+=item rectList
+
+Input/output vector of rectangles. Output vector includes retained and grouped rectangles. (The Python list is not modified in place.)
+
+=item weights
+
+Input/output vector of weights of rectangles. Output vector includes weights of retained and grouped rectangles. (The Python list is not modified in place.)
+
+=item groupThreshold
+
+Minimum possible number of rectangles minus 1. The threshold is used in a group of rectangles to retain it.
+
+=item eps
+
+Relative difference between sides of the rectangles to merge them into a group.
+
+=back
+
+=cut
+
+@PDL::OpenCV::QRCodeEncoder::ISA = qw();
+
+#line 275 "../genpp.pl"
+
+=head2 new
+
+=for ref
+
+Constructor
+
+=for example
+
+ $obj = PDL::OpenCV::QRCodeEncoder->new;
+
+Parameters:
+
+=over
+
+=item parameters
+
+QR code encoder parameters QRCodeEncoder::Params
+
+=back
+
+=cut
+#line 2172 "Objdetect.pm"
+
+
+=head2 QRCodeEncoder_encode
+
+=for sig
+
+ Signature: ([o,phys] qrcode(l3,c3,r3); QRCodeEncoderWrapper * self; StringWrapper* encoded_info)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $qrcode = QRCodeEncoder_encode($self, $encoded_info);
+ QRCodeEncoder_encode($qrcode, $self, $encoded_info);  # all arguments given
+
+=for ref
+
+Generates QR code from input string.
+      NO BROADCASTING.
+
+=for example
+
+ $qrcode = $obj->encode($encoded_info);
+
+Parameters:
+
+=over
+
+=item encoded_info
+
+Input string to encode.
+
+=item qrcode
+
+Generated QR code.
+
+=back
+
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
+=for bad
+
+C<QRCodeEncoder_encode> ignores the bad-value flag of the input ndarrays.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
+
+
+
+
+sub PDL::OpenCV::QRCodeEncoder::encode {
+  barf "Usage: PDL::OpenCV::QRCodeEncoder::encode(\$self,\$encoded_info)\n" if @_ < 2;
+  my ($self,$encoded_info) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$encoded_info undefined" if !defined $encoded_info;
+  my ($qrcode);
+  $qrcode = PDL->null if !defined $qrcode;
+  PDL::OpenCV::QRCodeEncoder::_QRCodeEncoder_encode_int($qrcode,$self,$encoded_info);
+  !wantarray ? $qrcode : ($qrcode)
+}
+
+
+
+
+
+
+
+
+
+=head2 QRCodeEncoder_encodeStructuredAppend
+
+=for sig
+
+ Signature: (; QRCodeEncoderWrapper * self; StringWrapper* encoded_info; [o] vector_MatWrapper * qrcodes)
+ Types: (double)
+
+=for usage
+
+ $qrcodes = QRCodeEncoder_encodeStructuredAppend($self, $encoded_info);
+ QRCodeEncoder_encodeStructuredAppend($self, $encoded_info, $qrcodes);  # all arguments given
+
+=for ref
+
+Generates QR code from input string in Structured Append mode. The encoded message is splitting over a number of QR codes.
+
+=for example
+
+ $qrcodes = $obj->encodeStructuredAppend($encoded_info);
+
+Parameters:
+
+=over
+
+=item encoded_info
+
+Input string to encode.
+
+=item qrcodes
+
+Vector of generated QR codes.
+
+=back
+
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
+=for bad
+
+C<QRCodeEncoder_encodeStructuredAppend> ignores the bad-value flag of the input ndarrays.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
+
+
+
+
+sub PDL::OpenCV::QRCodeEncoder::encodeStructuredAppend {
+  barf "Usage: PDL::OpenCV::QRCodeEncoder::encodeStructuredAppend(\$self,\$encoded_info)\n" if @_ < 2;
+  my ($self,$encoded_info) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$encoded_info undefined" if !defined $encoded_info;
+  my ($qrcodes);
+  
+  PDL::OpenCV::QRCodeEncoder::_QRCodeEncoder_encodeStructuredAppend_int($self,$encoded_info,$qrcodes);
+  !wantarray ? $qrcodes : ($qrcodes)
+}
+
+
+
+
+
+
+
+
+#line 440 "../genpp.pl"
 
 =head1 CONSTANTS
 
@@ -2110,16 +2329,34 @@ sub PDL::OpenCV::QRCodeDetector::detectAndDecodeMulti {
 
 =item PDL::OpenCV::Objdetect::HOGDescriptor::DESCR_FORMAT_ROW_BY_ROW()
 
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::MODE_AUTO()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::MODE_NUMERIC()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::MODE_ALPHANUMERIC()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::MODE_BYTE()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::MODE_ECI()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::MODE_KANJI()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::MODE_STRUCTURED_APPEND()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::CORRECT_LEVEL_L()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::CORRECT_LEVEL_M()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::CORRECT_LEVEL_Q()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::CORRECT_LEVEL_H()
+
+=item PDL::OpenCV::Objdetect::QRCodeEncoder::ECI_UTF8()
 
 =back
 
 =cut
-#line 2118 "Objdetect.pm"
-
-
-
-
-
+#line 2360 "Objdetect.pm"
 
 # Exit with OK status
 

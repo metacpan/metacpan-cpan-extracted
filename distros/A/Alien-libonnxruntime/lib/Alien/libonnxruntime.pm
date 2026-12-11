@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use base qw(Alien::Base);
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 sub Inline {
   my ($class, $lang) = @_;
@@ -44,10 +44,25 @@ Alien::libonnxruntime - Find or build ONNX Runtime C library for Perl
 
 =head1 DESCRIPTION
 
-C<Alien::libonnxruntime> discovers a system installation of C<onnxruntime> (via
-C<pkg-config>, standard system paths, or Homebrew on macOS) and exposes
-its compiler and linker flags through the standard L<Alien::Base>
-interface.
+C<Alien::libonnxruntime> discovers a system installation of C<onnxruntime> via
+C<pkg-config> (C<libonnxruntime.pc>, including Homebrew on macOS) and falls back
+to downloading the official C<Microsoft.ML.OnnxRuntime> NuGet binary package
+for the host architecture (Linux x64/arm64, macOS arm64/x64, Windows x64/arm64).
+The NuGet C<index.json> share-install strategy is adapted from
+L<Alien::onnxruntime> (0.2) by Yegor Korablev (C<EGOR>), licensed under
+C<Perl_5> (Artistic-1.0-Perl OR GPL-1.0-or-later).
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<ALIEN_ONNXRUNTIME_VERSION>
+
+Optional version string (e.g. C<1.27.1>) pinning the NuGet release downloaded
+during a C<share> install. When unset, the latest stable release listed in the
+NuGet C<index.json> feed is selected.
+
+=back
 
 =head1 INLINE SUPPORT
 

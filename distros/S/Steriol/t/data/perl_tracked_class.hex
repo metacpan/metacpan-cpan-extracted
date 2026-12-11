@@ -1,0 +1,4 @@
+# note: OBJECT with a tracked class name; OBJECTV and COPY to it
+# show: [Foo=[], Foo=[], B"Foo"]
+3df3746c 010000
+43 2c e3 46 6f 6f 28 2b 00 2d 03 28 2b 00 2f 03

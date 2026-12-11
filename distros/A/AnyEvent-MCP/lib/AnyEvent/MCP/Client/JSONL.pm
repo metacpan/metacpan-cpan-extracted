@@ -94,10 +94,19 @@ for a bidirectional socket. The client takes ownership. Attach before sending
 requests. Closing an attached connection requires attaching new handles before
 reconnecting.
 
-Closing a subprocess connection sends SIGTERM and keeps its child watcher
-alive until the child has been reaped. It does not restart an outstanding call.
-An accepted multibroker idle shutdown is the exception: its child can exit
-and perform cleanup without receiving SIGTERM.
+Closing a subprocess connection closes its stream and allows the child
+two seconds to exit on its own, then sends SIGTERM, followed by SIGKILL
+after another two seconds if needed. The child watcher remains alive until
+the process has been reaped. Reconnecting waits for this before spawning
+a replacement. Outstanding calls are not restarted. The grace periods
+require a running event loop; interpreter exit sends SIGTERM immediately
+to children still being stopped.
+
+=item $client->wait_stopped
+
+After closing a subprocess connection, wait for the child to be reaped.
+Call outside event callbacks, before leaving the event loop permanently.
+Does nothing if no child is being stopped.
 
 =back
 
@@ -111,6 +120,15 @@ use parent "AnyEvent::MCP::Client";
 use AnyEvent::Handle ();
 use AnyEvent::Util ();
 use Scalar::Util qw(weaken blessed);
+
+# Keep termination timers and the child watcher alive independently of
+# the client. A replacement must wait until the old process has exited.
+my %stopping;
+my $exiting;
+END {
+   $exiting = 1;
+   kill TERM => keys %stopping if %stopping;
+}
 
 sub attach {
    my ($self, $fh_in, $fh_out) = @_;
@@ -137,6 +155,10 @@ sub _open {
    my ($self, $done) = @_;
 
    return $done->(1, undef) if $self->{read_handle};
+   if (my $pid = $self->{stopping_pid}) {
+      $stopping{$pid}{resume} = $done;
+      return;
+   }
    return $done->(0, { transport => 1, message => "No command or attached stream" })
       unless $self->{command};
 
@@ -157,7 +179,13 @@ sub _open {
       weaken $self;
       $cv->cb (sub {
          my $status = $_[0]->recv;
-         if ($self && $self->{pid} == $pid) {
+         if (my $stop = delete $stopping{$pid}) {
+            delete $stop->{timer};
+            if ($self) {
+               delete $self->{stopping_pid};
+               $self->_open ($stop->{resume}) if $stop->{resume};
+            }
+         } elsif ($self && $self->{pid} == $pid) {
             delete $self->{pid};
             delete $self->{child};
             $self->close ("MCP child exited (status $status)");
@@ -205,10 +233,32 @@ sub _shutdown {
    my $write = delete $self->{write_handle};
    $read->destroy if $read;
    $write->destroy if $write && $write != $read;
+   delete $stopping{$self->{stopping_pid}}{resume} if $self->{stopping_pid};
    if (my $pid = delete $self->{pid}) {
-      kill TERM => $pid unless $self->{idle_shutdown_expected};
+      if ($exiting) {
+         kill TERM => $pid;
+      } else {
+         $self->{stopping_pid} = $pid;
+         $stopping{$pid} = {
+            child => delete $self->{child},
+            timer => AE::timer 2, 0, sub {
+               kill TERM => $pid;
+               $stopping{$pid}{timer} = AE::timer 2, 0, sub {
+                  kill KILL => $pid;
+               };
+            },
+         };
+      }
    }
    delete $self->{child};
+}
+
+sub wait_stopped {
+   my ($self) = @_;
+   if ($self->{stopping_pid}) {
+      my $cv = $stopping{$self->{stopping_pid}}{child};
+      $cv->recv
+   }
 }
 
 1

@@ -79,7 +79,7 @@ sub accept {
          ref $hello eq "ARRAY" && @$hello >= 2
             && defined $hello->[0] && !ref $hello->[0]
             && defined $hello->[1] && !ref $hello->[1]
-            && (grep $_ eq $hello->[1], @$tokens)
+            && (grep AnyEvent::MCP::constant_time_eq ($_, $hello->[1]), @$tokens)
             or die "Invalid extension hello\n";
 
          $handle->rtimeout (0);

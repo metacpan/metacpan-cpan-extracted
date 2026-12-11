@@ -27,6 +27,7 @@
       },
       "configure" : {
          "requires" : {
+            "Alien::Arrow" : "0.011",
             "ExtUtils::CppGuess" : "0.26",
             "ExtUtils::MakeMaker" : "0",
             "PDL" : "2.093"
@@ -34,7 +35,6 @@
       },
       "runtime" : {
          "requires" : {
-            "Carp" : "0",
             "PDL" : "2.093",
             "perl" : "5.010"
          }
@@ -56,6 +56,6 @@
          "web" : "https://github.com/PDLPorters/PDL-IO-Arrow"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

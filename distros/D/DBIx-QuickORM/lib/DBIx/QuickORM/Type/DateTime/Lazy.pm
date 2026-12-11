@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::DateTime::Lazy;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Scalar::Util qw/blessed/;
 
@@ -226,6 +226,12 @@ Fractional seconds appear only when there are any.
 
 Croaks if the value does not parse, as C<datetime_ref()> does.
 
+=item 3.
+
+If the value is infinite, it returns C<infinity> or C<-infinity>, whatever the
+kind. PostgreSQL, DuckDB, and SQLite C<infinity> text parses to an infinite
+value.
+
 =back
 
 =back
@@ -235,6 +241,8 @@ Croaks if the value does not parse, as C<datetime_ref()> does.
 sub string {
     my $self = shift;
     my $dt   = $self->();
+    return $dt->isa('DateTime::Infinite::Past') ? '-infinity' : 'infinity' if $dt->is_infinite;
+
     my $kind = $self->('kind');
     return $dt->ymd if $kind eq 'date';
 
@@ -242,6 +250,45 @@ sub string {
     $out .= sprintf('.%09d', $dt->nanosecond) =~ s/0+$//r          if $dt->nanosecond;
     $out .= DateTime::TimeZone->offset_as_string($dt->offset, ':') if $kind eq 'timestamptz';
     return $out;
+}
+
+=pod
+
+=over 4
+
+=item $text = $lazy->TO_JSON
+
+Converts the value into ISO 8601 text, as C<TO_JSON()> in
+L<DBIx::QuickORM::Type::DateTime> does for the lazy value's kind. JSON
+encoders with C<convert_blessed> call it.
+
+    my $json = $at->TO_JSON;    # 2024-02-03T04:05:06Z
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Croaks if the value does not parse, as C<datetime_ref()> does.
+
+=item 2.
+
+If the value is infinite, it returns C<infinity> or C<-infinity>.
+
+=item 3.
+
+Returns the form from L<DBIx::QuickORM::Type::DateTime>, even when the field's type is a subclass that overrides C<TO_JSON()>. To get the subclass's form, call C<TO_JSON()> on the row.
+
+=back
+
+=back
+
+=cut
+
+sub TO_JSON {
+    require DBIx::QuickORM::Type::DateTime;
+    return DBIx::QuickORM::Type::DateTime->TO_JSON($_[0]);
 }
 
 sub _compare {

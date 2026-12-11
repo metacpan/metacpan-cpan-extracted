@@ -1,0 +1,748 @@
+=encoding utf8
+
+=head1 NAME
+
+Steriol::Spec - the Steriol 1 serialization format
+
+=head1 NOTICE: A MODIFIED, UNOFFICIAL DERIVATIVE OF THE SEREAL SPECIFICATION
+
+B<This document is a modified, unofficial version of the Sereal
+specification.> It is derived from the Sereal specification, protocol
+version 7.00, at commit C<bfc43d294975be93ce31e4481225c92efe1dfef3>
+(2026-12-09) of L<https://github.com/Sereal/Sereal>; the authoritative
+Sereal specification is
+L<https://github.com/Sereal/Sereal/blob/main/sereal_spec.pod>.
+
+The changes were made by Ruud H.G. van Tol in 2026. Every change is listed
+in L</"DIFFERENCES FROM SEREAL 7.00">. The requirements in this document
+are Steriol's, not Sereal's: none of them is adopted by, or proposed on
+behalf of, the Sereal project.
+
+Steriol is not Sereal. It is a different, incompatible format with its own
+name, Steriol, and its own magic string, C<=\xF3tl>. A Steriol document is
+never a Sereal document, and a Sereal decoder rejects it by its magic.
+Steriol is not maintained, approved or endorsed by the Sereal project or
+its authors.
+
+The Perl implementation of Steriol also writes and reads Sereal's own
+documents, as an independent conforming implementation of the Sereal
+format, which the license allows (its sections 1 and 4); see
+L</"SEREAL DOCUMENTS">. Those documents follow the Sereal specification,
+not this one.
+
+The Sereal specification material this document is based on is
+
+    Copyright (C) 2012-2016, 2026 by Steffen Mueller
+    Copyright (C) 2012-2020, 2022-2026 by Yves Orton
+
+and is used under the Sereal Specification and Format License 1.0, a copy
+of which is in the file F<LICENSE.Sereal-specification> of this
+distribution. This document, with the changes, is distributed under the
+same license.
+
+=head1 INTRODUCTION
+
+Steriol is a binary format for structured data. A Steriol document holds
+one value, the root, plus an optional header value. Every document is
+written for one I<plugin>, which the header names in its I<page byte>:
+the plugin id (0 to 63) shifted left by 2, plus two bits that belong to
+the plugin. Plugin 0 is Perl (page byte 0x00), plugin 1 is rud1 (page
+byte 0x04; L<https://rud1-lang.org>). A plugin's page defines the meaning
+of every type byte in the document; plugins never mix within one
+document.
+
+The core, common to every page, is small: the header, the varints, and
+the registry of plugins. The two built-in pages share most of their tags,
+at the values Sereal gives them, and differ where Perl and rud1 differ.
+The Perl page claims nothing beyond Sereal's own tags, so that it can
+follow Sereal wherever Sereal goes.
+
+The key words "must", "must not", "should" and "may" are used as in RFC
+2119.
+
+=head1 DOCUMENT
+
+    <MAGIC> <VERSION-TYPE> <PAGE> <HEADER-SUFFIX-SIZE> [<OPT-SUFFIX> [<HEADER-BODY>]] <BODY>
+
+=over 4
+
+=item MAGIC
+
+The four bytes C<0x3D 0xF3 0x74 0x6C>, C<=\xF3tl>. The magic is the
+format's identity; it differs from every Sereal magic.
+
+=item VERSION-TYPE
+
+One byte. The low nibble is the protocol version, 1 for this document.
+Every later decoder reads every earlier protocol version; a newer
+version is for new decoders only, so readers upgrade before writers.
+The high nibble is the document type:
+
+    0       raw: the body follows as is
+    1       invalid
+    2       reserved for Snappy compression
+    3       reserved for zlib compression
+    4       reserved for Zstandard compression
+    5..7    reserved
+    8..12   reserved for checksummed forms
+    13..15  reserved
+
+Only type 0 is defined in protocol 1. The reserved values keep Sereal's
+numbering so that compression can come later without renumbering; a
+decoder must reject a type it does not implement, with an error that
+names the type.
+
+=item PAGE
+
+One byte, the I<page byte>: the plugin the document is written for, as
+C<< plugin_id << 2 | bits >>. The plugin id (the high six bits, 0 to 63)
+names the plugin; see L</"PAGES AND THE REGISTRY">. The two low bits
+belong to the plugin: each plugin defines them, and the core gives them
+no meaning. A decoder must reject a document whose plugin it does not
+know, and a document whose two bits its plugin does not define.
+
+=item HEADER-SUFFIX-SIZE
+
+A varint: the number of bytes of the header suffix that follows. Zero
+means there is no suffix.
+
+=item OPT-SUFFIX
+
+When the suffix size is not zero, its first byte is a bitfield. Bit 0 set
+means a header body follows, filling the rest of the suffix. All other
+bits are reserved and must be 0; a decoder must reject a document with a
+reserved bit set. When bit 0 is not set, the suffix must be exactly the
+one bitfield byte.
+
+=item HEADER-BODY
+
+A body, as below, on the same page as the document: user metadata that
+can be read without reading the main body. Its offsets count from its own
+first byte.
+
+=item BODY
+
+One item, the root, which must fill the rest of the document exactly:
+trailing bytes are an error. On the Perl page the root may be preceded by
+declarations (see L</"EXTEND">).
+
+=back
+
+=head2 Offsets
+
+Items refer to earlier items by I<offset>: the position of the earlier
+item's tag byte, counted from 1 at the first byte of the body (or of the
+header body) it is in. An offset must point to the tag byte of an earlier
+item of the kind the referring tag requires; anything else is an error.
+
+=head1 VARINTS
+
+A I<varint> is an unsigned integer in little-endian base 128: seven bits
+per byte, least significant group first, the high bit of each byte set
+when another byte follows.
+
+A varint may be of any length, so it carries integers of any size. It
+must be in its shortest form: a varint of more than one byte must not end
+in a 0x00 byte. A decoder must reject an overlong varint.
+
+A I<zigzag> varint carries a signed integer I<n> as the varint of
+C<2n> for C<< n >= 0 >> and C<-2n - 1> for C<< n < 0 >>; for 64-bit
+integers this is C<< (n << 1) ^ (n >> 63) >>.
+
+=head1 TYPE BYTES
+
+Every item starts with a type byte: a 7-bit I<type> (0x00 to 0x7F) plus
+the I<track flag> 0x80, on every page. A tracked item can be referred to
+later by its offset (REFP, ALIAS, COPY, OBJECTV). An encoder should set
+the flag only on items that are referred to. The rud1 page has no
+references, so on the rud1 page the track flag must not be set.
+
+=head2 PAD and the tracked PAD
+
+PAD (0x3F) has no meaning: a run of PAD bytes belongs to the item that
+follows it, so it cannot end the document or stand for an item. PAD may
+precede an item where the format leaves the kind of item open (the root,
+an array element, a hash value, what follows REFN, WEAKEN or an object's
+class name); where it asks for a particular kind (a hash key, a name such
+as an object's class name, a chunk, an EXACT argument, the parts of a
+RATIONAL), that item follows directly.
+
+A PAD may carry the track flag (0xBF), as in Sereal: an encoder may
+rewrite a prefix tag it wrote earlier into PAD in place (for instance when
+it drops a wrapper such as WEAKEN), keeping the track flag of the tag it
+replaces. A decoder records the offset of every tracked PAD in a run as
+the offset of the item that follows the run: a REFP or ALIAS to a tracked
+PAD refers to that item exactly as one to the item's own offset, and a
+run may hold several tracked PADs. Before ARRAY or HASH after a REFN, a
+tracked PAD is the array or hash, like a tracked ARRAY or HASH tag. COPY
+and OBJECTV name a string by the offset of its own tag, never by a PAD
+before it. Where the following item must not be tracked (CANONICAL_UNDEF,
+TRUE and FALSE after REFN, and ALIAS), a tracked PAD before it is an error
+too. The Steriol encoders write no PAD.
+
+=head2 The track flag on names and keys
+
+On the Perl page a string item that is a hash key or a name (the class
+name of OBJECT and OBJECT_FREEZE, the pattern and modifiers of a REGEXP)
+may carry the track flag, as in Sereal, and the flag has no effect there:
+COPY and OBJECTV refer to any string item by its offset, tracked or not,
+and REFP and ALIAS cannot refer to a key or a name, which is no Perl
+value. An encoder should not set it there.
+
+=head2 The shared tags
+
+These tags have the same values and meanings on both built-in pages, the
+values Sereal gives them:
+
+    POS_0 .. POS_15         0x00 .. 0x0F   the integers 0 to 15
+    NEG_16 .. NEG_1         0x10 .. 0x1F   the integers -16 to -1
+    VARINT                  0x20           <VARINT>: a non-negative integer
+    ZIGZAG                  0x21           <ZIGZAG-VARINT>: an integer
+    FLOAT                   0x22           <IEEE binary32, little endian>
+    DOUBLE                  0x23           <IEEE binary64, little endian>
+    UNDEF                   0x25           no value
+    BINARY                  0x26           <LENGTH-VARINT> <BYTES>
+    STR_UTF8                0x27           <LENGTH-VARINT> <UTF-8 BYTES>
+    REFN                    0x28           <ITEM>: a new reference
+    REFP                    0x29           <OFFSET-VARINT>: a reference to an earlier item
+    HASH                    0x2A           <COUNT-VARINT> [<KEY> <ITEM>]...
+    ARRAY                   0x2B           <COUNT-VARINT> [<ITEM>]...
+    ALIAS                   0x2E           <OFFSET-VARINT>: the very same slot as an earlier item
+    COPY                    0x2F           <OFFSET-VARINT>: a copy of an earlier string
+    NO                      0x34           false
+    YES                     0x35           true
+    FLOAT_128               0x38           <IEEE binary128, little endian>
+    NEG_VARINT              0x3C           <VARINT>: minus the varint, which is at least 1
+    PACKET_START            0x3D           reserved: the first byte of the magic
+    EXTEND                  0x3E           <ID-BYTE> ...: extended tags of the page
+    PAD                     0x3F           no meaning; skipped
+    ARRAYREF_0 .. _15       0x40 .. 0x4F   [<ITEM>]...: an array of 0 to 15 items
+    HASHREF_0 .. _15        0x50 .. 0x5F   [<KEY> <ITEM>]...: a hash of 0 to 15 pairs
+    SHORT_BINARY_0 .. _31   0x60 .. 0x7F   <BYTES>: 0 to 31 bytes
+
+The tags 0x24, 0x2C, 0x2D, 0x30 to 0x33, 0x36, 0x37 and 0x39 to 0x3B are
+page specific. On the Perl page 0x36 and 0x37 are reserved, as in Sereal
+(RESERVED_0 and RESERVED_1).
+
+=head2 Integers
+
+Integers are exact and of any size. The tag gives the sign: POS_n and
+VARINT are non-negative, NEG_n and NEG_VARINT negative, ZIGZAG either.
+NEG_VARINT carries the magnitude, which must not be 0; it reaches
+C<-2**64> and beyond without a sign bit. An encoder should use the
+shortest form: POS_n or NEG_n when the value is in -16..15, else VARINT
+or NEG_VARINT. A decoder must accept every form.
+
+=head2 Floats
+
+FLOAT, DOUBLE and FLOAT_128 are IEEE 754 binary32, binary64 and binary128
+in little-endian byte order. A decoder on a platform without the format
+may round a FLOAT_128 to the nearest value it can hold (ties to even).
+
+=head2 Strings
+
+BINARY and SHORT_BINARY_n are bytes. STR_UTF8 is text: its bytes must be
+strict UTF-8, the shortest form of Unicode scalar values only, so no
+surrogates (U+D800 to U+DFFF) and nothing above U+10FFFF. An encoder must
+not write, and a decoder must reject, anything else; the error should give
+the offset of the first invalid byte. On the Perl page a decoder may leave
+this check of text strings and hash keys to an option, as Sereal does
+(C<validate_utf8>, off by default): unchecked, invalid bytes are kept as
+they stand. It must still check a name it uses as such (an object's
+class name, a REGEXP's pattern and modifiers). The rud1 page is always
+checked. A Perl encoder may take Perl's own UTF-8 as well formed and look
+only for surrogates and code points above U+10FFFF; a malformed string
+(one a decoder kept unchecked) is then written as it stands, as Sereal
+writes it. A length must not exceed the bytes left in the document.
+
+COPY stands for an earlier string item (BINARY, STR_UTF8 or
+SHORT_BINARY_n), with the same kind and content. It is the only way a hash
+key or a class name refers back. A COPY must not refer to a COPY.
+
+=head2 Arrays and hashes
+
+ARRAY and HASH give a count, then that many items, or that many key and
+value pairs. ARRAYREF_n and HASHREF_n carry their count in the tag. A
+hash key is a string item or a COPY of one; a key must not occur twice in
+one hash. A count must not exceed the bytes left in the document (an item
+takes at least one byte, a pair two): a decoder checks this before it
+allocates anything.
+
+What an array or a hash I<is> differs per page: see the pages below.
+
+=head1 PAGES AND THE REGISTRY
+
+There are 64 plugins, by id:
+
+    id      page byte    name
+    0       0x00..0x03   perl    Perl data, Sereal-style
+    1       0x04..0x07   rud1    the values of the rud1 language
+    2..63   0x08..0xFF           unassigned: third-party plugins
+
+Each plugin defines its whole page: the meaning of all 128 type values,
+of its EXTEND ids and of the two low bits of its page byte. A third-party
+plugin is given an unassigned id in this registry.
+
+The Perl plugin owns the page bytes 0x00 to 0x03: its two bits are the
+Perl plugin's flags, free for whatever the Perl plugin needs. None is
+defined yet, so a Perl document's page byte is 0x00, and a decoder must
+reject 0x01 to 0x03 until the Perl plugin defines them. The rud1 plugin
+uses them as a I<mode>: see L</"THE RUD1 PAGE (plugin 1)">.
+
+=head2 Registry of the built-in pages
+
+Every type of a page has a 16-bit id, C<< plugin_id << 8 | type >>. The
+track flag is not part of the id.
+
+    type Perl page (plugin 0)      rud1 page (plugin 1)
+    ---- ------------------------  ------------------------
+    00   POS_0            0x0000   POS_0            0x0100
+     ..  POS_n            0x000n   POS_n            0x010n
+    0f   POS_15           0x000f   POS_15           0x010f
+    10   NEG_16           0x0010   NEG_16           0x0110
+     ..  NEG_m            0x00..   NEG_m            0x01..
+    1f   NEG_1            0x001f   NEG_1            0x011f
+    20   VARINT           0x0020   VARINT           0x0120
+    21   ZIGZAG           0x0021   ZIGZAG           0x0121
+    22   FLOAT            0x0022   FLOAT            0x0122
+    23   DOUBLE           0x0023   DOUBLE           0x0123
+    24   LONG_DOUBLE      0x0024   reserved         0x0124
+    25   UNDEF            0x0025   UNDEF            0x0125
+    26   BINARY           0x0026   BINARY           0x0126
+    27   STR_UTF8         0x0027   STR_UTF8         0x0127
+    28   REFN             0x0028   REFN (unused)    0x0128
+    29   REFP             0x0029   REFP (unused)    0x0129
+    2a   HASH             0x002a   HASH             0x012a
+    2b   ARRAY            0x002b   ARRAY            0x012b
+    2c   OBJECT           0x002c   EXACT            0x012c
+    2d   OBJECTV          0x002d   TYPED            0x012d
+    2e   ALIAS            0x002e   ALIAS (unused)   0x012e
+    2f   COPY             0x002f   COPY             0x012f
+    30   WEAKEN           0x0030   STATE            0x0130
+    31   REGEXP           0x0031   PACKED           0x0131
+    32   OBJECT_FREEZE    0x0032   POS_INF          0x0132
+    33   OBJECTV_FREEZE   0x0033   NEG_INF          0x0133
+    34   NO               0x0034   NO               0x0134
+    35   YES              0x0035   YES              0x0135
+    36   reserved         0x0036   RATIONAL         0x0136
+    37   reserved         0x0037   SPAN             0x0137
+    38   FLOAT_128        0x0038   FLOAT_128        0x0138
+    39   CANONICAL_UNDEF  0x0039   CHUNKED_BINARY   0x0139
+    3a   FALSE            0x003a   CHUNKED_STR_UTF8 0x013a
+    3b   TRUE             0x003b   reserved         0x013b
+    3c   NEG_VARINT       0x003c   NEG_VARINT       0x013c
+    3d   PACKET_START     0x003d   PACKET_START     0x013d
+    3e   EXTEND           0x003e   EXTEND           0x013e
+    3f   PAD              0x003f   PAD              0x013f
+    40   ARRAYREF_0       0x0040   ARRAYREF_0       0x0140
+     ..  ARRAYREF_n       0x004n   ARRAYREF_n       0x014n
+    4f   ARRAYREF_15      0x004f   ARRAYREF_15      0x014f
+    50   HASHREF_0        0x0050   HASHREF_0        0x0150
+     ..  HASHREF_n        0x005n   HASHREF_n        0x015n
+    5f   HASHREF_15       0x005f   HASHREF_15       0x015f
+    60   SHORT_BINARY_0   0x0060   SHORT_BINARY_0   0x0160
+     ..  SHORT_BINARY_n   0x00..   SHORT_BINARY_n   0x01..
+    7f   SHORT_BINARY_31  0x007f   SHORT_BINARY_31  0x017f
+
+Extended ids (after EXTEND): on the Perl page 0x01 DECLARE, 0x26
+VSTRING_BINARY, 0x27 VSTRING_UTF8, 0xFF UNDEF_DEADLY; on the rud1 page
+none.
+
+=head1 THE PERL PAGE (plugin 0)
+
+The Perl page carries Perl data as it is, with Sereal's model of
+references.
+
+=head2 References
+
+ARRAY and HASH are the array and hash bodies themselves; they must
+directly follow a REFN (possibly with PAD bytes between), which makes the
+reference. ARRAYREF_n and HASHREF_n are a REFN plus an untracked ARRAY or
+HASH in one byte: a reference to an array or hash that nothing else
+refers to. An encoder that writes in one pass may use them only where
+nothing can refer to the array or hash later; the Perl encoder uses them
+for an array or hash that one strong reference holds and no weak
+reference refers to, as Sereal does.
+
+REFN followed by any other item is a reference to a scalar holding that
+item. REFP is another reference to the tracked item at its offset: for a
+tracked ARRAY or HASH, a reference to that same array or hash; for
+another tracked item, a reference to the same scalar. REFN followed by
+CANONICAL_UNDEF, TRUE or FALSE is a reference to Perl's own immortal
+undef, true or false (C<\undef>, C<\!!1>, C<\!!0>), which must not be
+tracked.
+
+ALIAS makes an array element or hash value the very same scalar as the
+tracked item at its offset (Perl's aliasing, as in C<foreach> or
+C<\$a[0] = \$x>). It may appear only as an array element or a hash value,
+and must refer to an item that was itself an array element, a hash value
+or a scalar behind a REFN.
+
+WEAKEN is followed by a reference item and makes that reference weak. Its
+referent must be held by a strong reference elsewhere in the document; a
+weak reference that would decode as undef is an error, for the encoder
+and the decoder alike.
+
+Cycles are allowed: a tracked item is known by its offset before its
+content is read.
+
+=head2 Objects
+
+    OBJECT          <CLASS-STRING-ITEM> <ITEM>
+    OBJECTV         <OFFSET-VARINT> <ITEM>
+    OBJECT_FREEZE   <CLASS-STRING-ITEM> <ITEM>
+    OBJECTV_FREEZE  <OFFSET-VARINT> <ITEM>
+
+OBJECT blesses the referent of the reference item that follows into the
+class named by the string item (BINARY, STR_UTF8, SHORT_BINARY_n or a
+COPY). OBJECTV names the class by the offset of an earlier OBJECT's or
+OBJECT_FREEZE's class item, which is the COPY itself when the class was
+given as a COPY (Sereal's decoder takes the COPY's target there instead;
+the Steriol encoders write no COPY as a class name).
+
+OBJECT_FREEZE is an object written by its class's C<FREEZE> method: the
+encoder calls C<< $object->FREEZE("Steriol") >> and writes the class and
+an array reference of the results. The decoder calls
+C<< Class->THAW("Steriol", @results) >> and uses what it returns. THAW
+runs when its item has been read (children first). An object that is
+referred to again is written with its results in the long form, REFN
+ARRAY, and the ARRAY is the object, as in Sereal: a REFP to that tracked
+ARRAY gives THAW's result, outside the frozen data (from inside it, an
+encoder must not write one). A tracked OBJECT_FREEZE tag is, like any
+other item, the scalar holding the object: a REFP to it is a reference to
+that scalar.
+
+=head2 Other Perl tags
+
+=over 4
+
+=item REGEXP 0x31
+
+Followed by two string items, the pattern and its modifiers (from
+C<re::regexp_pattern>). A decoder must check the modifiers against Perl's
+(C<msixxpnluada> and their allowed combinations).
+
+=item CANONICAL_UNDEF 0x39, FALSE 0x3A, TRUE 0x3B
+
+Perl's immortals, written only after REFN (see above). Plain booleans are
+written as NO and YES.
+
+=item LONG_DOUBLE 0x24
+
+A Perl long double: as many bytes as the LONG_DOUBLE declaration says. A
+document using LONG_DOUBLE must start its body with that declaration.
+
+=item EXTEND
+
+    EXTEND DECLARE         <LENGTH-VARINT> <KIND-VARINT> ...
+    EXTEND VSTRING_BINARY  <LENGTH-VARINT> <BYTES>
+    EXTEND VSTRING_UTF8    <LENGTH-VARINT> <BYTES>
+    EXTEND UNDEF_DEADLY
+
+DECLARE may appear only before the root. Kind 1 declares LONG_DOUBLE,
+with two bytes: the format (1 for IEEE binary64 little endian, 2 for x87
+extended, 3 for IEEE binary128 little endian) and the size in bytes.
+
+VSTRING_BINARY and VSTRING_UTF8 carry a v-string by its literal
+spelling (C<v1.22.333>, C<1.2.3>); the id says whether any component is
+above 127. UNDEF_DEADLY is Perl's C<PL_sv_undef> placeholder and decodes
+as undef.
+
+=back
+
+=head2 The Perl mapping
+
+An integer scalar (IV or UV) is written as an integer item; a number held
+only as a float (NV) as DOUBLE; a scalar that is both a string and a
+number as its integer when the string is exactly that signed integer's
+decimal text, else as its string; a string with Perl's UTF-8 flag as
+STR_UTF8, any other string as BINARY; the builtin booleans as YES and NO.
+A Math::BigInt is an integer item of any size; integers that do not fit
+a native integer decode as Math::BigInt. Every other class, Math::BigRat
+included, travels as a Perl object (OBJECT, or OBJECT_FREEZE when the
+class has FREEZE and THAW).
+
+=head1 THE RUD1 PAGE (plugin 1)
+
+The rud1 page carries values of the rud1 language. rud1 is
+value-semantic: values have no identity, and nothing in a value refers to
+another part of it. So the rud1 page has no references: REFN, REFP and
+ALIAS are not used, the track flag must not be set, and a value that
+occurs twice is written twice. COPY is kept, as a pure abbreviation of an
+earlier string. EXTEND has no ids on this page.
+
+The two low bits of the page byte are the I<mode>:
+
+    0   plain: the page byte is 0x04
+    1   compressed spans (0x05): see SPAN below
+    2   reserved (0x06): a decoder must reject it
+    3   reserved (0x07): a decoder must reject it
+
+=over 4
+
+=item Integers
+
+The shared integer tags carry rud1's integers (C<int>, C<uint> and
+C<sint> alike: the tag gives the sign). VARINT, POS_n, NEG_n and
+NEG_VARINT are C<int>s; ZIGZAG is a C<sint>, whatever its value.
+
+=item RATIONAL 0x36
+
+    RATIONAL <INTEGER-ITEM> <UNSIGNED-INTEGER-ITEM>
+
+rud1's rationals: the numerator (any integer tag) and the denominator
+(POS_n or VARINT). The denominator must be at least 2 and the fraction
+must be in lowest terms; anything else is an error. An integer is never
+written as a RATIONAL.
+
+=item SPAN 0x37
+
+    SPAN <METHOD-VARINT> <LENGTH-UNCOMPRESSED-VARINT> <LENGTH-COMPRESSED-VARINT> <BYTES>
+
+Only in mode 1. The bytes hold consecutive items of the current
+container, compressed by the method; offsets count in the uncompressed
+document. This form is not confirmed yet: a decoder must reject mode 1,
+and a SPAN in a mode 0 document.
+
+=item CHUNKED_BINARY 0x39, CHUNKED_STR_UTF8 0x3A
+
+    CHUNKED_BINARY   <COUNT-VARINT> [<BINARY>]...
+    CHUNKED_STR_UTF8 <COUNT-VARINT> [<STR_UTF8>]...
+
+A long C<bytes> or C<str> in pieces, so that an encoder can write it
+without holding it whole and a reader can stream it: the value is the
+concatenation of the chunks. Every chunk is a BINARY (0x26) or a STR_UTF8
+(0x27) respectively, no other string tag, and each STR_UTF8 chunk is
+valid UTF-8 by itself, so a chunk boundary never splits a code point. A
+count of 0 is the empty string. A decoder's string length limit applies
+to the whole. The Perl encoder writes a string longer than its
+C<chunk_size> option (default 1 MiB) in chunks of at most that many
+bytes.
+
+=item POS_INF 0x32, NEG_INF 0x33
+
+rud1's C<+oo> and C<-oo>, no payload.
+
+=item EXACT 0x2C
+
+    EXACT <OP-VARINT> <COUNT-VARINT> [<ARGUMENT>]...
+
+An exact real number as an expression tree: an operation from the table
+below, and its arguments, each an integer item, a RATIONAL or an EXACT.
+The argument count must be in the operation's range. An encoder should
+not write an EXACT for a rational value.
+
+=item TYPED 0x2D
+
+    TYPED <TYPE-NAME-STR_UTF8> <ITEM>
+
+A value of a named rud1 type. The type C<f64> carries an IEEE binary64
+value by its exact rational value (an integer item or a RATIONAL), so the
+value is exact on the wire; rud1's other machine types work the same way.
+
+=item STATE 0x30
+
+    STATE <NAME-STR_UTF8> <ORIGIN> <MESSAGE-ID> <DATA-ITEM>
+
+A rud1 state: its name, its origin (UNDEF, or ARRAYREF_3 with a file name
+string, a line and a column), its message id (UNDEF or STR_UTF8) and its
+data (any item).
+
+=item PACKED 0x31
+
+    PACKED <ELEMENT-TYPE-STR_UTF8> <COUNT-VARINT> <BLOCK>
+
+A packed array: the element type is one of C<u8 i8 u16 i16 u32 i32 u64
+i64 f32 f64>, and the block holds the count's elements, little endian,
+with no padding.
+
+=item Strings
+
+STR_UTF8, COPYs of it and CHUNKED_STR_UTF8 are rud1's C<str>; BINARY,
+SHORT_BINARY_n and CHUNKED_BINARY are rud1's C<bytes>.
+
+=item Lists and records
+
+ARRAY and ARRAYREF_n are lists. HASH and HASHREF_n are records: their
+fields in written order, which is meaningful. Field names must be
+STR_UTF8 (or a COPY of one).
+
+=item Booleans and the rest
+
+NO and YES are rud1's booleans, UNDEF its empty value. FLOAT, DOUBLE and
+FLOAT_128 may carry finite values of the matching float types; an
+encoder should prefer TYPED, which is exact. A rud1 reader reads a
+-0.0 as 0, with a warning.
+
+=back
+
+=head2 The EXACT operation table
+
+The ids name OpenMath symbols (L<https://openmath.org/cd/>), with their
+OpenMath meaning:
+
+    id  symbol               arguments
+    --  -------------------  ---------------------------------------
+     1  arith1.plus          2 or more: their sum
+     2  arith1.minus         2: the first minus the second
+     3  arith1.times         2 or more: their product
+     4  arith1.divide        2: the first divided by the second
+     5  arith1.power         2: base, then a rational exponent
+     6  arith1.root          2: the value, then the degree (integer >= 2)
+     7  arith1.unary_minus   1
+     8  arith1.abs           1
+     9  nums1.pi             0
+    10  nums1.e              0
+    11  transc1.ln           1: the natural logarithm
+    12  transc1.exp          1
+    13  nums1.gamma          0: Euler's constant
+
+Ids 14 and up are unassigned; a decoder must reject an unknown id.
+
+=head1 THIRD-PARTY PAGES
+
+A registered plugin defines all of its types, its body format and the two
+low bits of its page byte freely within the document frame: the header,
+the varint encodings and the plugin id are fixed by the core. Its body
+must fill the rest of the document. Its type bytes should keep the 7-bit
+type plus track flag layout.
+
+=head1 SECURITY
+
+A decoder must treat every document as hostile. It must check every
+length and count against the bytes left before using it, check every
+offset before following it, limit nesting depth, and reject anything this
+document does not define: unknown plugins, page bits, types, ids and
+reserved bits,
+overlong varints, invalid UTF-8, duplicate hash keys, and trailing bytes.
+(On the Perl page the check of UTF-8 in text strings and hash keys may be
+an option; see L</Strings>.)
+A decoder that calls code (THAW) or compiles patterns (REGEXP) should let
+the user refuse objects.
+
+Nesting depth is measured as in Sereal's decoder: on the Perl page each
+REFN, ARRAY, HASH, ARRAYREF_n, HASHREF_n, WEAKEN, OBJECT, OBJECTV,
+OBJECT_FREEZE and OBJECTV_FREEZE goes one level deeper (so REFN ARRAY is
+two levels, ARRAYREF_n one), on the rud1 page each ARRAY, HASH,
+ARRAYREF_n, HASHREF_n, EXACT, TYPED and STATE. An encoder that limits
+depth should count the same way, so that a decoder with the same limit
+reads whatever it writes.
+
+=head1 SEREAL DOCUMENTS
+
+This section is not part of the Steriol format. Steriol for Perl writes
+and reads Sereal documents too, as an independent conforming
+implementation of the Sereal format under the Sereal Specification and
+Format License 1.0 (sections 1 and 4). Such a document has Sereal's magic,
+no PAGE byte, and the meaning the authoritative Sereal specification gives
+it; nothing in this document changes it. The encoder writes protocol 7,
+byte for byte as Sereal::Encoder 7.012 does with the same options; the
+decoders read the raw documents of protocols 1 to 7 as Sereal::Decoder
+7.012 does. The compressed and checksummed document types are a documented
+subset left out for now: a decoder refuses them with an error that names
+the method. A Steriol decoder never reads a Sereal document as a Steriol
+one, nor the other way round: the magic decides.
+
+=head1 DIFFERENCES FROM SEREAL 7.00
+
+Every change made to the Sereal 7.00 specification:
+
+=over 4
+
+=item 1.
+
+The name is Steriol and the magic is C<=\xF3tl> (0x3D 0xF3 0x74 0x6C).
+A Sereal magic makes a document a Sereal document, read by
+Sereal's rules (see L</"SEREAL DOCUMENTS">), never a Steriol one.
+
+=item 2.
+
+The protocol version is 1, its own numbering.
+
+=item 3.
+
+The header has a PAGE byte after VERSION-TYPE: a plugin id (high six
+bits) and two bits the plugin defines. A registry of 64 plugins is added,
+with plugin 0 Perl (page bytes 0x00 to 0x03, no flags defined yet) and plugin 1 rud1 (0x04 to 0x07).
+Plugins never mix within a document.
+
+=item 4.
+
+The meaning of type bytes is per page. The Perl page keeps Sereal's tags
+and adds none: 0x36 and 0x37 stay reserved there. The rud1 page gives the
+Perl-only slots (0x2C, 0x2D, 0x30 to 0x33) to EXACT, TYPED, STATE,
+PACKED, POS_INF and NEG_INF, Sereal's RESERVED_0 and RESERVED_1 (0x36,
+0x37) to RATIONAL and SPAN, and 0x39 and 0x3A to CHUNKED_BINARY and
+CHUNKED_STR_UTF8.
+
+=item 5.
+
+A Math::BigInt of any size is an integer item; a Math::BigRat is an
+object like any other class.
+
+=item 6.
+
+Varints may be of any length, carrying integers of any size, and must be
+in shortest form. Sereal limits varints to 64 bits.
+
+=item 7.
+
+The tag gives an integer's sign; NEG_VARINT carries a magnitude of any
+size.
+
+=item 8.
+
+STR_UTF8 must be strict UTF-8 (no surrogates, nothing above U+10FFFF,
+shortest forms) for encoders; decoders check it on the rud1 page, and on
+the Perl page as Sereal does: under an option, except for names.
+
+=item 9.
+
+Booleans that are values are written as YES and NO; TRUE, FALSE and
+CANONICAL_UNDEF are kept on the Perl page for references to Perl's
+immortals only.
+
+=item 10.
+
+FREEZE and THAW receive the serializer name C<"Steriol">, not
+C<"Sereal">.
+
+=item 11.
+
+Only the raw document type is defined; the compressed and checksummed
+types keep their values but are reserved.
+
+=item 12.
+
+Bits 1 to 7 of OPT-SUFFIX must be 0, and a suffix without user data is one
+byte.
+
+=item 13.
+
+The decoder rules are tightened: trailing bytes, duplicate hash keys,
+counts larger than the remaining bytes, offsets to the wrong kind of item,
+and weak references without a strong holder are errors. OBJECTV takes the
+offset of the class item itself, also when that is a COPY.
+
+=item 14.
+
+The rud1 page is new: value semantics without references, records with
+ordered fields, exact trees, typed values, states, packed arrays, chunked
+strings and the infinities.
+
+=back
+
+=head1 COPYRIGHT AND LICENSE
+
+This document is a modified version of the Sereal specification.
+
+    Copyright (C) 2012-2016, 2026 by Steffen Mueller
+    Copyright (C) 2012-2020, 2022-2026 by Yves Orton
+
+Changes copyright (C) 2026 by Ruud H.G. van Tol.
+
+Distributed under the Sereal Specification and Format License 1.0; see
+F<LICENSE.Sereal-specification>. The code of this distribution is under
+the MIT License; see F<LICENSE>.
+
+=cut

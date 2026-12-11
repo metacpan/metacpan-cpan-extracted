@@ -1,5 +1,8 @@
 Revision history for Alien-Arrow
 
+0.013  2026-12-11
+        - Trim filler wording in documentation.
+
 0.012  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

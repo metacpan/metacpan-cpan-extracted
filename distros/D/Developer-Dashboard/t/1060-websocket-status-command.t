@@ -3,6 +3,7 @@ use warnings;
 
 use File::Spec;
 use FindBin qw($Bin);
+use IO::Socket::INET;
 use JSON::PP ();
 use Test::More;
 use Time::HiRes ();
@@ -45,6 +46,16 @@ use Developer::Dashboard::IndicatorStore;
 # producer's creator, not its latest joiner; and an internal
 # producer's pid, CPU and memory figures are the hosting web
 # process's, pinned here for presence and shape only.
+
+# Item 96 re-pin (10 Dec 2026): S1 originally presented its
+# sessionless client from 127.0.0.1, which item 92 exempts -
+# the gate admits a loopback command peer with no session, so
+# the refusal S1 expects can only be drawn by a genuinely
+# non-loopback peer. S1 now runs in its own block at the end of
+# this file, on a wide bind, presenting through the machine's
+# non-loopback interface address (the t/1077 mechanism) and
+# skipping by name where the environment cannot present one.
+# The refusal expectation itself is unchanged.
 
 my $LOADED = eval { require Developer::Dashboard::WebSocket; 1 };
 
@@ -191,16 +202,52 @@ sub last_output_text {
     return ref($lo) eq 'HASH' ? ( $lo->{text} // $lo->{line} // '' ) : ( $lo // '' );
 }
 
-SKIP: {
-    skip 'server did not start', 29 if !$started;
+# The non-loopback presentation (the t/1077 mechanism, item 96):
+# the machine's own non-loopback interface address, proven
+# reachable by a spawned probe before it is used, or undef where
+# this environment cannot present a non-loopback peer at all.
+sub lan_ip {
+    my $s = IO::Socket::INET->new(
+        PeerAddr => '192.0.2.1', PeerPort => 9, Proto => 'udp' );
+    return undef if !$s;
+    my $ip = $s->sockhost;
+    return undef if !$ip || $ip eq '127.0.0.1' || $ip eq '0.0.0.0';
+    my $listener = IO::Socket::INET->new(
+        LocalAddr => '0.0.0.0', LocalPort => 0,
+        Proto => 'tcp', Listen => 1, ReuseAddr => 1,
+    );
+    return undef if !$listener;
+    my $port = $listener->sockport;
+    require Developer::Dashboard::GoRoutine;
+    my $probe = "use IO::Socket::INET (); my \$c = IO::Socket::INET->new( PeerAddr => '$ip', PeerPort => $port, Proto => 'tcp', Timeout => 3 ); exit( \$c ? 0 : 1 );";
+    my $pid = Developer::Dashboard::GoRoutine::spawn( [ $^X, '-e', $probe ], {} );
+    my $deadline = time() + 8;
+    my $exited;
+    while ( time() < $deadline ) {
+        if ( Developer::Dashboard::GoRoutine::process_exited($pid) ) { $exited = 1; last }
+        Time::HiRes::sleep(0.1);
+    }
+    if ( !$exited ) {
+        Developer::Dashboard::GoRoutine::terminate_process( $pid, 'KILL' );
+        close $listener;
+        return undef;
+    }
+    my $status = Developer::Dashboard::GoRoutine::wait_process($pid);
+    close $listener;
+    return ( defined $status && $status == 0 ) ? $ip : undef;
+}
 
-    # S1: the session gate applies to the built-in command as to
-    # every cmd subscription.
-    my $anon = connect_client();
-    Local::WebSocketProbe::ws_send_text( $anon, $STATUS_ID );
-    my ( undef, $refusal ) = Local::WebSocketProbe::ws_recv_frame( $anon, 5 );
-    like( $refusal // '', qr/refus/i, 'S1: the status command refuses a sessionless subscription' );
-    close $anon;
+# A send to a socket whose far end never really arrived must
+# fail, never kill this file before its cleanup runs.
+$SIG{PIPE} = 'IGNORE';
+
+SKIP: {
+    skip 'server did not start', 28 if !$started;
+
+    # S1 lives in its own block after this one (the item 96
+    # re-pin): since item 92 a loopback peer is exempt from the
+    # session gate, so the refusal S1 pins can only be drawn by
+    # a non-loopback presentation, on a wide bind.
 
     # The status client proper, and the collector client whose
     # handshake carries a Referer (S6's material).
@@ -373,6 +420,48 @@ SKIP: {
 
 $server->stop if $server && $started;
 
+# S1, re-pinned by item 96: the session gate applies to the
+# built-in command as to every cmd subscription - but since
+# item 92 only a non-loopback peer draws the refusal, a
+# loopback presentation being exempt by design. The case runs
+# on its own wide-bind server, presenting through the
+# machine's non-loopback interface address (the t/1077
+# mechanism), and skips by name where this environment cannot
+# present a non-loopback peer. The handshake's Host header
+# names the loopback alias, as a local page would send it -
+# the peer the gate decides on is the kernel-presented
+# address of the connection, never the header.
+{
+    my $wide_port = Local::WebSocketProbe::free_port();
+    Local::WebSocketProbe::set_web_config( $config,
+        { host => '0.0.0.0', websocket_port => $wide_port } );
+    my $wide = $LOADED
+      ? Developer::Dashboard::WebSocket->new( paths => $paths, idle_seconds => 2 )
+      : undef;
+    my $wide_started = $wide && eval { $wide->start; 1 };
+    ok( $wide_started, 'S1: the wide-bind server starts for the non-loopback presentation' );
+
+    SKIP: {
+        skip 'wide server did not start', 1 if !$wide_started;
+        my $LAN = lan_ip();
+        skip 'no non-loopback interface address on this machine', 1 if !$LAN;
+        my ( $anon, undef ) = Local::WebSocketProbe::ws_handshake( $wide_port,
+            host => $LAN, host_header => "127.0.0.1:$wide_port" );
+        if ($anon) {
+            eval { Local::WebSocketProbe::ws_send_text( $anon, $STATUS_ID ) };
+        }
+        my ( undef, $refusal ) = $anon
+          ? eval { Local::WebSocketProbe::ws_recv_frame( $anon, 5 ) }
+          : ( undef, undef );
+        skip 'a non-loopback peer could not be presented in this environment', 1
+          if !$anon || !defined $refusal;
+        like( $refusal // '', qr/refus/i,
+            'S1: the status command refuses a sessionless subscription' );
+        close $anon;
+    }
+    eval { $wide->stop } if $wide;
+}
+
 done_testing();
 
 __END__
@@ -390,7 +479,10 @@ probe harness: the status command's snapshot shape and cadence,
 live membership, producer sharing and idle termination, the
 owner field's two handshake shapes, the verb's accept, refusal
 and idle follow-through, and the refusal frame a non-grammar
-frame draws.
+frame draws. S1's refusal case is presented from a non-loopback
+peer on a wide bind (the item 96 re-pin): since item 92 a
+loopback peer is exempt from the session gate, so only a
+non-loopback presentation can draw the refusal.
 
 =head1 WHY IT EXISTS
 

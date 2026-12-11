@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak/;
 use JSON::PP();
@@ -277,6 +277,41 @@ sub inflate {
     return JSON::PP::true()  if $TRUE{$key};
     return JSON::PP::false() if $FALSE{$key};
     croak "'$raw' is not a boolean" . $class->_for_field($field);
+}
+
+=pod
+
+=over 4
+
+=item $bool = $type->TO_JSON(\%field, $conn, $raw)
+
+Converts a raw value into C<JSON::PP::true> or C<JSON::PP::false>, as
+C<inflate()> does.
+
+    my $true = DBIx::QuickORM::Type::Boolean->TO_JSON('t');    # JSON::PP::true
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+C<TO_JSON()> converts only its last argument, the raw value. It uses the field's record only in error messages.
+
+=item 2.
+
+Croaks if the raw value is not a recognized boolean.
+
+=back
+
+=back
+
+=cut
+
+sub TO_JSON {
+    my $class = shift;
+    my $raw   = pop;
+    return $class->inflate($raw, @_);
 }
 
 =pod

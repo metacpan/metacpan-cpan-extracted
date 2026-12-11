@@ -34,12 +34,17 @@ use warnings FATAL => 'all';
 use Test::More;
 use Test::Exception;
 use Test::LeakTrace 'no_leaks_ok';
+use Config;
 use Stats::LikeR qw(transpose table_one);
 
 # Before perl 5.18, mg_get() did not hold the scalar whose magic it ran, so a
 # FETCH that frees the cell it was called for loses the value it returns (see
 # t/tied_cell.reshape_mid_copy.t).
 my $cell_survives = $] >= 5.018;
+# A perl before 5.14 built with -DDEBUGGING aborts reading such a cell when the
+# value is a reference, in plain perl as in XS (see
+# t/tied_cell.reshape_mid_copy.t), so those cases cannot run there.
+my $ref_cell_aborts = $] < 5.014 && $Config{ccflags} =~ /-DDEBUGGING\b/;
 
 # A tied hash, the row, whose first FETCH runs $code.
 {
@@ -117,7 +122,9 @@ my ($rowonly, $colonly) = map { join '', $_, 'only', $$ } qw(row col);
 	lives_ok { $t = transpose($hoh) } 'transpose HoH: a cell that empties the frame does not free its row key';
 	is_deeply($t, { a => { $rowonly => 7 } }, 'transpose HoH: and the cell is stored under its own row');
 }
-{
+SKIP: {
+	skip 'a tied column whose FETCH frees it and returns a reference aborts perl before 5.14 under -DDEBUGGING', 2
+		if $ref_cell_aborts;
 	my $hoa;
 	$hoa = { $colonly => undef };
 	tie $hoa->{$colonly}, 'OnceThen', [1, 2], sub { %$hoa = () };

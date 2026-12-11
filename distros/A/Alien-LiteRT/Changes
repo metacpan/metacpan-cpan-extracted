@@ -1,5 +1,10 @@
 Revision history for Alien-LiteRT
 
+0.014  2026-12-11
+        - Probe PkgConfig (tensorflow-lite) first and guard Linux OpenCL/Vulkan GPU header checks with $^O eq "linux".
+        - Honor DESTDIR/prefix staging in share build and copy .so/.dylib/.dll/.lib/.a libraries and headers.
+        - Trim filler wording in documentation.
+
 0.013  2026-12-09
         - Support system libtensorflow-lite.so in sys {} gather alongside libLiteRtRuntimeCApi.
         - Fix share {} CMake build to build TensorFlow Lite v2.18.0 with optional Vulkan/OpenCL GPU delegate support.

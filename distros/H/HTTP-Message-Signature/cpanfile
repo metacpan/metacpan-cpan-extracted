@@ -68,6 +68,7 @@ on 'configure' => sub {
   suggests "HTTP::Message" => "7.01";
   suggests "Plack::Request" => "1.0057";
   suggests "String::Util" => "1.36";
+  suggests "Syntax::Keyword::Try" => "0";
 };
 
 on 'develop' => sub {

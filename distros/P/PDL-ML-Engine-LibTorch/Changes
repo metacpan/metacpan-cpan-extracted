@@ -1,5 +1,11 @@
 Revision history for PDL-ML-Engine-LibTorch
 
+0.015  2026-12-11
+        - Require -std=c++20 and align Alien::LibTorch prerequisite floor to 0.003 in Makefile.PL.
+        - Probe multiarch lib directories before -ltorch -ltorch_cpu and omit -lc10 when libc10.* is absent.
+        - Update t/00-load.t to check Wave 1 runner methods (new, load, run, predict, available_devices, device).
+        - Trim filler wording in documentation.
+
 0.014  2026-12-09
         - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP on XS handle, and add PDL::ML to TEST_REQUIRES.
         - Implement Wave 1 unified runner contract (engine_name, backend_version, available_devices, integer_type, load, device, inputs, outputs, run, predict).

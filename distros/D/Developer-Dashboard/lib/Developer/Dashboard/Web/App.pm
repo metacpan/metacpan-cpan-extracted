@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::App;
 use strict;
 use warnings;
 
-our $VERSION = '6.50';
+our $VERSION = '6.55';
 
 use Capture::Tiny qw(capture);
 use Digest::SHA qw(sha256_hex);
@@ -4012,7 +4012,7 @@ sub _top_chrome_html {
     my $right_html = $hide_indicators
       ? q{}
       : sprintf(
-        q{<div style="text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-family:Georgia,'Times New Roman',serif,'Segoe UI Emoji','Noto Color Emoji','Segoe UI Symbol'">%s<span id="status-ws-state">connected</span> <span id="status-on-top">%s</span></div>},
+        q{<div style="text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font-family:Georgia,'Times New Roman',serif,'Segoe UI Emoji','Noto Color Emoji','Segoe UI Symbol'">%s<span id="status-on-top">%s</span></div>},
         $context,
         $status,
       );
@@ -4045,12 +4045,6 @@ sub _top_chrome_html {
     paintTopStatus();
   }
   D2WS.connect({ port: __WS_PORT__ });
-  D2WS.onstate(function(state) {
-    var el = document.getElementById('status-ws-state');
-    if (!el) return;
-    el.textContent = state === 'stale' ? 'stale' : 'connected';
-    el.setAttribute('data-state', state);
-  });
   D2WS.subscribe('ws:collectors', function(frame) {
     var payload = frame && frame.json;
     if (!payload) return;

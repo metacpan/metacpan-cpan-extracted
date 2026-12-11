@@ -21,8 +21,7 @@ sub _probe_duckdb {
     if (eval { require Alien::DuckDB; 1 }) {
         return (Alien::DuckDB->cflags // '', Alien::DuckDB->libs // '-lduckdb', 0);
     }
-    warn "NA: DuckDB C library not found via pkg-config, system headers, or Alien::DuckDB. Install libduckdb-dev or Alien::DuckDB from CPAN.\n";
-    exit 0;
+    die "DuckDB C library not found via pkg-config, system headers, or Alien::DuckDB. Install libduckdb-dev or Alien::DuckDB from CPAN.\n";
 }
 
 my ($cflags, $libs, $using_system) = _probe_duckdb();
@@ -36,7 +35,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($using_system ? () : ('Alien::DuckDB' => '0.011')),
+        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::DuckDB' => '0.011')),
         'ExtUtils::MakeMaker' => '0',
         'PDL'                 => '2.093',
     },

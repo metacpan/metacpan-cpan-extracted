@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101547;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [];
 
@@ -77,16 +77,16 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"599417", "Saba",
-"5993182", "St\.\ Eustatius",
-"5993180", "St\.\ Eustatius",
+$areanames{en} = {"5993182", "St\.\ Eustatius",
 "5993183", "St\.\ Eustatius",
-"59972", "Bonaire",
 "59971", "Bonaire",
-"59975", "Bonaire",
 "5994163", "Saba",
+"5994162", "Saba",
 "5994160", "Saba",
-"5994162", "Saba",};
+"59972", "Bonaire",
+"599417", "Saba",
+"59975", "Bonaire",
+"5993180", "St\.\ Eustatius",};
 my $timezones = {
                '' => [
                        'America/Curacao',

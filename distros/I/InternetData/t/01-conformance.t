@@ -334,6 +334,13 @@ sub check_answer {
             ok(!exists $result->$object->{$member}, "$name: $object.$member is ABSENT, not empty");
         }
     }
+    # Member by member, so a decoder that reads one member into another fails.
+    for my $object (sort keys %{ $expect->{presentIn} || {} }) {
+        for my $member (sort keys %{ $expect->{presentIn}{$object} }) {
+            is_deeply(reads_as($result->$object->{$member}), reads_as($expect->{presentIn}{$object}{$member}),
+                "$name: $object.$member reads as served");
+        }
+    }
     # Nothing served is lost or reshaped on the way to the caller.
     for my $field (sort keys %$body) {
         is_deeply($result->$field, reads_as($body->{$field}), "$name: $field reads as served");

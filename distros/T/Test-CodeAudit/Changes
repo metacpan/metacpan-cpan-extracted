@@ -1,5 +1,9 @@
 Revision history for Test-CodeAudit
 
+0.036  2026-12-09
+    [Changed]
+      - Move the DEFAULTS section of the POD after RELATIVE PATHS (#160)
+
 0.035  2026-12-09
     [Internal]
       - Give the self-audit's test-file arguments as defaults with the

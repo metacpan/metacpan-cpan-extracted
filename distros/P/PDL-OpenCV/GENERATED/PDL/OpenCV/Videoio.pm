@@ -1,9 +1,9 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from module.pd! Don't modify!
 #
 package PDL::OpenCV::Videoio;
 
-our @EXPORT_OK = qw( CAP_ANY CAP_VFW CAP_V4L CAP_V4L2 CAP_FIREWIRE CAP_FIREWARE CAP_IEEE1394 CAP_DC1394 CAP_CMU1394 CAP_QT CAP_UNICAP CAP_DSHOW CAP_PVAPI CAP_OPENNI CAP_OPENNI_ASUS CAP_ANDROID CAP_XIAPI CAP_AVFOUNDATION CAP_GIGANETIX CAP_MSMF CAP_WINRT CAP_INTELPERC CAP_REALSENSE CAP_OPENNI2 CAP_OPENNI2_ASUS CAP_OPENNI2_ASTRA CAP_GPHOTO2 CAP_GSTREAMER CAP_FFMPEG CAP_IMAGES CAP_ARAVIS CAP_OPENCV_MJPEG CAP_INTEL_MFX CAP_XINE CAP_UEYE CAP_PROP_POS_MSEC CAP_PROP_POS_FRAMES CAP_PROP_POS_AVI_RATIO CAP_PROP_FRAME_WIDTH CAP_PROP_FRAME_HEIGHT CAP_PROP_FPS CAP_PROP_FOURCC CAP_PROP_FRAME_COUNT CAP_PROP_FORMAT CAP_PROP_MODE CAP_PROP_BRIGHTNESS CAP_PROP_CONTRAST CAP_PROP_SATURATION CAP_PROP_HUE CAP_PROP_GAIN CAP_PROP_EXPOSURE CAP_PROP_CONVERT_RGB CAP_PROP_WHITE_BALANCE_BLUE_U CAP_PROP_RECTIFICATION CAP_PROP_MONOCHROME CAP_PROP_SHARPNESS CAP_PROP_AUTO_EXPOSURE CAP_PROP_GAMMA CAP_PROP_TEMPERATURE CAP_PROP_TRIGGER CAP_PROP_TRIGGER_DELAY CAP_PROP_WHITE_BALANCE_RED_V CAP_PROP_ZOOM CAP_PROP_FOCUS CAP_PROP_GUID CAP_PROP_ISO_SPEED CAP_PROP_BACKLIGHT CAP_PROP_PAN CAP_PROP_TILT CAP_PROP_ROLL CAP_PROP_IRIS CAP_PROP_SETTINGS CAP_PROP_BUFFERSIZE CAP_PROP_AUTOFOCUS CAP_PROP_SAR_NUM CAP_PROP_SAR_DEN CAP_PROP_BACKEND CAP_PROP_CHANNEL CAP_PROP_AUTO_WB CAP_PROP_WB_TEMPERATURE CAP_PROP_CODEC_PIXEL_FORMAT CAP_PROP_BITRATE CAP_PROP_ORIENTATION_META CAP_PROP_ORIENTATION_AUTO CAP_PROP_HW_ACCELERATION CAP_PROP_HW_DEVICE CAP_PROP_HW_ACCELERATION_USE_OPENCL CAP_PROP_OPEN_TIMEOUT_MSEC CAP_PROP_READ_TIMEOUT_MSEC CAP_PROP_STREAM_OPEN_TIME_USEC VIDEOWRITER_PROP_QUALITY VIDEOWRITER_PROP_FRAMEBYTES VIDEOWRITER_PROP_NSTRIPES VIDEOWRITER_PROP_IS_COLOR VIDEOWRITER_PROP_DEPTH VIDEOWRITER_PROP_HW_ACCELERATION VIDEOWRITER_PROP_HW_DEVICE VIDEOWRITER_PROP_HW_ACCELERATION_USE_OPENCL VIDEO_ACCELERATION_NONE VIDEO_ACCELERATION_ANY VIDEO_ACCELERATION_D3D11 VIDEO_ACCELERATION_VAAPI VIDEO_ACCELERATION_MFX CAP_PROP_DC1394_OFF CAP_PROP_DC1394_MODE_MANUAL CAP_PROP_DC1394_MODE_AUTO CAP_PROP_DC1394_MODE_ONE_PUSH_AUTO CAP_PROP_DC1394_MAX CAP_OPENNI_DEPTH_GENERATOR CAP_OPENNI_IMAGE_GENERATOR CAP_OPENNI_IR_GENERATOR CAP_OPENNI_GENERATORS_MASK CAP_PROP_OPENNI_OUTPUT_MODE CAP_PROP_OPENNI_FRAME_MAX_DEPTH CAP_PROP_OPENNI_BASELINE CAP_PROP_OPENNI_FOCAL_LENGTH CAP_PROP_OPENNI_REGISTRATION CAP_PROP_OPENNI_REGISTRATION_ON CAP_PROP_OPENNI_APPROX_FRAME_SYNC CAP_PROP_OPENNI_MAX_BUFFER_SIZE CAP_PROP_OPENNI_CIRCLE_BUFFER CAP_PROP_OPENNI_MAX_TIME_DURATION CAP_PROP_OPENNI_GENERATOR_PRESENT CAP_PROP_OPENNI2_SYNC CAP_PROP_OPENNI2_MIRROR CAP_OPENNI_IMAGE_GENERATOR_PRESENT CAP_OPENNI_IMAGE_GENERATOR_OUTPUT_MODE CAP_OPENNI_DEPTH_GENERATOR_PRESENT CAP_OPENNI_DEPTH_GENERATOR_BASELINE CAP_OPENNI_DEPTH_GENERATOR_FOCAL_LENGTH CAP_OPENNI_DEPTH_GENERATOR_REGISTRATION CAP_OPENNI_DEPTH_GENERATOR_REGISTRATION_ON CAP_OPENNI_IR_GENERATOR_PRESENT CAP_OPENNI_DEPTH_MAP CAP_OPENNI_POINT_CLOUD_MAP CAP_OPENNI_DISPARITY_MAP CAP_OPENNI_DISPARITY_MAP_32F CAP_OPENNI_VALID_DEPTH_MASK CAP_OPENNI_BGR_IMAGE CAP_OPENNI_GRAY_IMAGE CAP_OPENNI_IR_IMAGE CAP_OPENNI_VGA_30HZ CAP_OPENNI_SXGA_15HZ CAP_OPENNI_SXGA_30HZ CAP_OPENNI_QVGA_30HZ CAP_OPENNI_QVGA_60HZ CAP_PROP_GSTREAMER_QUEUE_LENGTH CAP_PROP_PVAPI_MULTICASTIP CAP_PROP_PVAPI_FRAMESTARTTRIGGERMODE CAP_PROP_PVAPI_DECIMATIONHORIZONTAL CAP_PROP_PVAPI_DECIMATIONVERTICAL CAP_PROP_PVAPI_BINNINGX CAP_PROP_PVAPI_BINNINGY CAP_PROP_PVAPI_PIXELFORMAT CAP_PVAPI_FSTRIGMODE_FREERUN CAP_PVAPI_FSTRIGMODE_SYNCIN1 CAP_PVAPI_FSTRIGMODE_SYNCIN2 CAP_PVAPI_FSTRIGMODE_FIXEDRATE CAP_PVAPI_FSTRIGMODE_SOFTWARE CAP_PVAPI_DECIMATION_OFF CAP_PVAPI_DECIMATION_2OUTOF4 CAP_PVAPI_DECIMATION_2OUTOF8 CAP_PVAPI_DECIMATION_2OUTOF16 CAP_PVAPI_PIXELFORMAT_MONO8 CAP_PVAPI_PIXELFORMAT_MONO16 CAP_PVAPI_PIXELFORMAT_BAYER8 CAP_PVAPI_PIXELFORMAT_BAYER16 CAP_PVAPI_PIXELFORMAT_RGB24 CAP_PVAPI_PIXELFORMAT_BGR24 CAP_PVAPI_PIXELFORMAT_RGBA32 CAP_PVAPI_PIXELFORMAT_BGRA32 CAP_PROP_XI_DOWNSAMPLING CAP_PROP_XI_DATA_FORMAT CAP_PROP_XI_OFFSET_X CAP_PROP_XI_OFFSET_Y CAP_PROP_XI_TRG_SOURCE CAP_PROP_XI_TRG_SOFTWARE CAP_PROP_XI_GPI_SELECTOR CAP_PROP_XI_GPI_MODE CAP_PROP_XI_GPI_LEVEL CAP_PROP_XI_GPO_SELECTOR CAP_PROP_XI_GPO_MODE CAP_PROP_XI_LED_SELECTOR CAP_PROP_XI_LED_MODE CAP_PROP_XI_MANUAL_WB CAP_PROP_XI_AUTO_WB CAP_PROP_XI_AEAG CAP_PROP_XI_EXP_PRIORITY CAP_PROP_XI_AE_MAX_LIMIT CAP_PROP_XI_AG_MAX_LIMIT CAP_PROP_XI_AEAG_LEVEL CAP_PROP_XI_TIMEOUT CAP_PROP_XI_EXPOSURE CAP_PROP_XI_EXPOSURE_BURST_COUNT CAP_PROP_XI_GAIN_SELECTOR CAP_PROP_XI_GAIN CAP_PROP_XI_DOWNSAMPLING_TYPE CAP_PROP_XI_BINNING_SELECTOR CAP_PROP_XI_BINNING_VERTICAL CAP_PROP_XI_BINNING_HORIZONTAL CAP_PROP_XI_BINNING_PATTERN CAP_PROP_XI_DECIMATION_SELECTOR CAP_PROP_XI_DECIMATION_VERTICAL CAP_PROP_XI_DECIMATION_HORIZONTAL CAP_PROP_XI_DECIMATION_PATTERN CAP_PROP_XI_TEST_PATTERN_GENERATOR_SELECTOR CAP_PROP_XI_TEST_PATTERN CAP_PROP_XI_IMAGE_DATA_FORMAT CAP_PROP_XI_SHUTTER_TYPE CAP_PROP_XI_SENSOR_TAPS CAP_PROP_XI_AEAG_ROI_OFFSET_X CAP_PROP_XI_AEAG_ROI_OFFSET_Y CAP_PROP_XI_AEAG_ROI_WIDTH CAP_PROP_XI_AEAG_ROI_HEIGHT CAP_PROP_XI_BPC CAP_PROP_XI_WB_KR CAP_PROP_XI_WB_KG CAP_PROP_XI_WB_KB CAP_PROP_XI_WIDTH CAP_PROP_XI_HEIGHT CAP_PROP_XI_REGION_SELECTOR CAP_PROP_XI_REGION_MODE CAP_PROP_XI_LIMIT_BANDWIDTH CAP_PROP_XI_SENSOR_DATA_BIT_DEPTH CAP_PROP_XI_OUTPUT_DATA_BIT_DEPTH CAP_PROP_XI_IMAGE_DATA_BIT_DEPTH CAP_PROP_XI_OUTPUT_DATA_PACKING CAP_PROP_XI_OUTPUT_DATA_PACKING_TYPE CAP_PROP_XI_IS_COOLED CAP_PROP_XI_COOLING CAP_PROP_XI_TARGET_TEMP CAP_PROP_XI_CHIP_TEMP CAP_PROP_XI_HOUS_TEMP CAP_PROP_XI_HOUS_BACK_SIDE_TEMP CAP_PROP_XI_SENSOR_BOARD_TEMP CAP_PROP_XI_CMS CAP_PROP_XI_APPLY_CMS CAP_PROP_XI_IMAGE_IS_COLOR CAP_PROP_XI_COLOR_FILTER_ARRAY CAP_PROP_XI_GAMMAY CAP_PROP_XI_GAMMAC CAP_PROP_XI_SHARPNESS CAP_PROP_XI_CC_MATRIX_00 CAP_PROP_XI_CC_MATRIX_01 CAP_PROP_XI_CC_MATRIX_02 CAP_PROP_XI_CC_MATRIX_03 CAP_PROP_XI_CC_MATRIX_10 CAP_PROP_XI_CC_MATRIX_11 CAP_PROP_XI_CC_MATRIX_12 CAP_PROP_XI_CC_MATRIX_13 CAP_PROP_XI_CC_MATRIX_20 CAP_PROP_XI_CC_MATRIX_21 CAP_PROP_XI_CC_MATRIX_22 CAP_PROP_XI_CC_MATRIX_23 CAP_PROP_XI_CC_MATRIX_30 CAP_PROP_XI_CC_MATRIX_31 CAP_PROP_XI_CC_MATRIX_32 CAP_PROP_XI_CC_MATRIX_33 CAP_PROP_XI_DEFAULT_CC_MATRIX CAP_PROP_XI_TRG_SELECTOR CAP_PROP_XI_ACQ_FRAME_BURST_COUNT CAP_PROP_XI_DEBOUNCE_EN CAP_PROP_XI_DEBOUNCE_T0 CAP_PROP_XI_DEBOUNCE_T1 CAP_PROP_XI_DEBOUNCE_POL CAP_PROP_XI_LENS_MODE CAP_PROP_XI_LENS_APERTURE_VALUE CAP_PROP_XI_LENS_FOCUS_MOVEMENT_VALUE CAP_PROP_XI_LENS_FOCUS_MOVE CAP_PROP_XI_LENS_FOCUS_DISTANCE CAP_PROP_XI_LENS_FOCAL_LENGTH CAP_PROP_XI_LENS_FEATURE_SELECTOR CAP_PROP_XI_LENS_FEATURE CAP_PROP_XI_DEVICE_MODEL_ID CAP_PROP_XI_DEVICE_SN CAP_PROP_XI_IMAGE_DATA_FORMAT_RGB32_ALPHA CAP_PROP_XI_IMAGE_PAYLOAD_SIZE CAP_PROP_XI_TRANSPORT_PIXEL_FORMAT CAP_PROP_XI_SENSOR_CLOCK_FREQ_HZ CAP_PROP_XI_SENSOR_CLOCK_FREQ_INDEX CAP_PROP_XI_SENSOR_OUTPUT_CHANNEL_COUNT CAP_PROP_XI_FRAMERATE CAP_PROP_XI_COUNTER_SELECTOR CAP_PROP_XI_COUNTER_VALUE CAP_PROP_XI_ACQ_TIMING_MODE CAP_PROP_XI_AVAILABLE_BANDWIDTH CAP_PROP_XI_BUFFER_POLICY CAP_PROP_XI_LUT_EN CAP_PROP_XI_LUT_INDEX CAP_PROP_XI_LUT_VALUE CAP_PROP_XI_TRG_DELAY CAP_PROP_XI_TS_RST_MODE CAP_PROP_XI_TS_RST_SOURCE CAP_PROP_XI_IS_DEVICE_EXIST CAP_PROP_XI_ACQ_BUFFER_SIZE CAP_PROP_XI_ACQ_BUFFER_SIZE_UNIT CAP_PROP_XI_ACQ_TRANSPORT_BUFFER_SIZE CAP_PROP_XI_BUFFERS_QUEUE_SIZE CAP_PROP_XI_ACQ_TRANSPORT_BUFFER_COMMIT CAP_PROP_XI_RECENT_FRAME CAP_PROP_XI_DEVICE_RESET CAP_PROP_XI_COLUMN_FPN_CORRECTION CAP_PROP_XI_ROW_FPN_CORRECTION CAP_PROP_XI_SENSOR_MODE CAP_PROP_XI_HDR CAP_PROP_XI_HDR_KNEEPOINT_COUNT CAP_PROP_XI_HDR_T1 CAP_PROP_XI_HDR_T2 CAP_PROP_XI_KNEEPOINT1 CAP_PROP_XI_KNEEPOINT2 CAP_PROP_XI_IMAGE_BLACK_LEVEL CAP_PROP_XI_HW_REVISION CAP_PROP_XI_DEBUG_LEVEL CAP_PROP_XI_AUTO_BANDWIDTH_CALCULATION CAP_PROP_XI_FFS_FILE_ID CAP_PROP_XI_FFS_FILE_SIZE CAP_PROP_XI_FREE_FFS_SIZE CAP_PROP_XI_USED_FFS_SIZE CAP_PROP_XI_FFS_ACCESS_KEY CAP_PROP_XI_SENSOR_FEATURE_SELECTOR CAP_PROP_XI_SENSOR_FEATURE_VALUE CAP_PROP_ARAVIS_AUTOTRIGGER CAP_PROP_IOS_DEVICE_FOCUS CAP_PROP_IOS_DEVICE_EXPOSURE CAP_PROP_IOS_DEVICE_FLASH CAP_PROP_IOS_DEVICE_WHITEBALANCE CAP_PROP_IOS_DEVICE_TORCH CAP_PROP_GIGA_FRAME_OFFSET_X CAP_PROP_GIGA_FRAME_OFFSET_Y CAP_PROP_GIGA_FRAME_WIDTH_MAX CAP_PROP_GIGA_FRAME_HEIGH_MAX CAP_PROP_GIGA_FRAME_SENS_WIDTH CAP_PROP_GIGA_FRAME_SENS_HEIGH CAP_PROP_INTELPERC_PROFILE_COUNT CAP_PROP_INTELPERC_PROFILE_IDX CAP_PROP_INTELPERC_DEPTH_LOW_CONFIDENCE_VALUE CAP_PROP_INTELPERC_DEPTH_SATURATION_VALUE CAP_PROP_INTELPERC_DEPTH_CONFIDENCE_THRESHOLD CAP_PROP_INTELPERC_DEPTH_FOCAL_LENGTH_HORZ CAP_PROP_INTELPERC_DEPTH_FOCAL_LENGTH_VERT CAP_INTELPERC_DEPTH_GENERATOR CAP_INTELPERC_IMAGE_GENERATOR CAP_INTELPERC_IR_GENERATOR CAP_INTELPERC_GENERATORS_MASK CAP_INTELPERC_DEPTH_MAP CAP_INTELPERC_UVDEPTH_MAP CAP_INTELPERC_IR_MAP CAP_INTELPERC_IMAGE CAP_PROP_GPHOTO2_PREVIEW CAP_PROP_GPHOTO2_WIDGET_ENUMERATE CAP_PROP_GPHOTO2_RELOAD_CONFIG CAP_PROP_GPHOTO2_RELOAD_ON_CHANGE CAP_PROP_GPHOTO2_COLLECT_MSGS CAP_PROP_GPHOTO2_FLUSH_MSGS CAP_PROP_SPEED CAP_PROP_APERTURE CAP_PROP_EXPOSUREPROGRAM CAP_PROP_VIEWFINDER CAP_PROP_IMAGES_BASE CAP_PROP_IMAGES_LAST );
+our @EXPORT_OK = qw( CAP_ANY CAP_VFW CAP_V4L CAP_V4L2 CAP_FIREWIRE CAP_FIREWARE CAP_IEEE1394 CAP_DC1394 CAP_CMU1394 CAP_QT CAP_UNICAP CAP_DSHOW CAP_PVAPI CAP_OPENNI CAP_OPENNI_ASUS CAP_ANDROID CAP_XIAPI CAP_AVFOUNDATION CAP_GIGANETIX CAP_MSMF CAP_WINRT CAP_INTELPERC CAP_REALSENSE CAP_OPENNI2 CAP_OPENNI2_ASUS CAP_OPENNI2_ASTRA CAP_GPHOTO2 CAP_GSTREAMER CAP_FFMPEG CAP_IMAGES CAP_ARAVIS CAP_OPENCV_MJPEG CAP_INTEL_MFX CAP_XINE CAP_UEYE CAP_PROP_POS_MSEC CAP_PROP_POS_FRAMES CAP_PROP_POS_AVI_RATIO CAP_PROP_FRAME_WIDTH CAP_PROP_FRAME_HEIGHT CAP_PROP_FPS CAP_PROP_FOURCC CAP_PROP_FRAME_COUNT CAP_PROP_FORMAT CAP_PROP_MODE CAP_PROP_BRIGHTNESS CAP_PROP_CONTRAST CAP_PROP_SATURATION CAP_PROP_HUE CAP_PROP_GAIN CAP_PROP_EXPOSURE CAP_PROP_CONVERT_RGB CAP_PROP_WHITE_BALANCE_BLUE_U CAP_PROP_RECTIFICATION CAP_PROP_MONOCHROME CAP_PROP_SHARPNESS CAP_PROP_AUTO_EXPOSURE CAP_PROP_GAMMA CAP_PROP_TEMPERATURE CAP_PROP_TRIGGER CAP_PROP_TRIGGER_DELAY CAP_PROP_WHITE_BALANCE_RED_V CAP_PROP_ZOOM CAP_PROP_FOCUS CAP_PROP_GUID CAP_PROP_ISO_SPEED CAP_PROP_BACKLIGHT CAP_PROP_PAN CAP_PROP_TILT CAP_PROP_ROLL CAP_PROP_IRIS CAP_PROP_SETTINGS CAP_PROP_BUFFERSIZE CAP_PROP_AUTOFOCUS CAP_PROP_SAR_NUM CAP_PROP_SAR_DEN CAP_PROP_BACKEND CAP_PROP_CHANNEL CAP_PROP_AUTO_WB CAP_PROP_WB_TEMPERATURE CAP_PROP_CODEC_PIXEL_FORMAT CAP_PROP_BITRATE CAP_PROP_ORIENTATION_META CAP_PROP_ORIENTATION_AUTO CAP_PROP_HW_ACCELERATION CAP_PROP_HW_DEVICE CAP_PROP_HW_ACCELERATION_USE_OPENCL CAP_PROP_OPEN_TIMEOUT_MSEC CAP_PROP_READ_TIMEOUT_MSEC CAP_PROP_STREAM_OPEN_TIME_USEC CAP_PROP_VIDEO_TOTAL_CHANNELS CAP_PROP_VIDEO_STREAM CAP_PROP_AUDIO_STREAM CAP_PROP_AUDIO_POS CAP_PROP_AUDIO_SHIFT_NSEC CAP_PROP_AUDIO_DATA_DEPTH CAP_PROP_AUDIO_SAMPLES_PER_SECOND CAP_PROP_AUDIO_BASE_INDEX CAP_PROP_AUDIO_TOTAL_CHANNELS CAP_PROP_AUDIO_TOTAL_STREAMS CAP_PROP_AUDIO_SYNCHRONIZE CAP_PROP_LRF_HAS_KEY_FRAME CAP_PROP_CODEC_EXTRADATA_INDEX VIDEOWRITER_PROP_QUALITY VIDEOWRITER_PROP_FRAMEBYTES VIDEOWRITER_PROP_NSTRIPES VIDEOWRITER_PROP_IS_COLOR VIDEOWRITER_PROP_DEPTH VIDEOWRITER_PROP_HW_ACCELERATION VIDEOWRITER_PROP_HW_DEVICE VIDEOWRITER_PROP_HW_ACCELERATION_USE_OPENCL VIDEO_ACCELERATION_NONE VIDEO_ACCELERATION_ANY VIDEO_ACCELERATION_D3D11 VIDEO_ACCELERATION_VAAPI VIDEO_ACCELERATION_MFX CAP_PROP_DC1394_OFF CAP_PROP_DC1394_MODE_MANUAL CAP_PROP_DC1394_MODE_AUTO CAP_PROP_DC1394_MODE_ONE_PUSH_AUTO CAP_PROP_DC1394_MAX CAP_OPENNI_DEPTH_GENERATOR CAP_OPENNI_IMAGE_GENERATOR CAP_OPENNI_IR_GENERATOR CAP_OPENNI_GENERATORS_MASK CAP_PROP_OPENNI_OUTPUT_MODE CAP_PROP_OPENNI_FRAME_MAX_DEPTH CAP_PROP_OPENNI_BASELINE CAP_PROP_OPENNI_FOCAL_LENGTH CAP_PROP_OPENNI_REGISTRATION CAP_PROP_OPENNI_REGISTRATION_ON CAP_PROP_OPENNI_APPROX_FRAME_SYNC CAP_PROP_OPENNI_MAX_BUFFER_SIZE CAP_PROP_OPENNI_CIRCLE_BUFFER CAP_PROP_OPENNI_MAX_TIME_DURATION CAP_PROP_OPENNI_GENERATOR_PRESENT CAP_PROP_OPENNI2_SYNC CAP_PROP_OPENNI2_MIRROR CAP_OPENNI_IMAGE_GENERATOR_PRESENT CAP_OPENNI_IMAGE_GENERATOR_OUTPUT_MODE CAP_OPENNI_DEPTH_GENERATOR_PRESENT CAP_OPENNI_DEPTH_GENERATOR_BASELINE CAP_OPENNI_DEPTH_GENERATOR_FOCAL_LENGTH CAP_OPENNI_DEPTH_GENERATOR_REGISTRATION CAP_OPENNI_DEPTH_GENERATOR_REGISTRATION_ON CAP_OPENNI_IR_GENERATOR_PRESENT CAP_OPENNI_DEPTH_MAP CAP_OPENNI_POINT_CLOUD_MAP CAP_OPENNI_DISPARITY_MAP CAP_OPENNI_DISPARITY_MAP_32F CAP_OPENNI_VALID_DEPTH_MASK CAP_OPENNI_BGR_IMAGE CAP_OPENNI_GRAY_IMAGE CAP_OPENNI_IR_IMAGE CAP_OPENNI_VGA_30HZ CAP_OPENNI_SXGA_15HZ CAP_OPENNI_SXGA_30HZ CAP_OPENNI_QVGA_30HZ CAP_OPENNI_QVGA_60HZ CAP_PROP_GSTREAMER_QUEUE_LENGTH CAP_PROP_PVAPI_MULTICASTIP CAP_PROP_PVAPI_FRAMESTARTTRIGGERMODE CAP_PROP_PVAPI_DECIMATIONHORIZONTAL CAP_PROP_PVAPI_DECIMATIONVERTICAL CAP_PROP_PVAPI_BINNINGX CAP_PROP_PVAPI_BINNINGY CAP_PROP_PVAPI_PIXELFORMAT CAP_PVAPI_FSTRIGMODE_FREERUN CAP_PVAPI_FSTRIGMODE_SYNCIN1 CAP_PVAPI_FSTRIGMODE_SYNCIN2 CAP_PVAPI_FSTRIGMODE_FIXEDRATE CAP_PVAPI_FSTRIGMODE_SOFTWARE CAP_PVAPI_DECIMATION_OFF CAP_PVAPI_DECIMATION_2OUTOF4 CAP_PVAPI_DECIMATION_2OUTOF8 CAP_PVAPI_DECIMATION_2OUTOF16 CAP_PVAPI_PIXELFORMAT_MONO8 CAP_PVAPI_PIXELFORMAT_MONO16 CAP_PVAPI_PIXELFORMAT_BAYER8 CAP_PVAPI_PIXELFORMAT_BAYER16 CAP_PVAPI_PIXELFORMAT_RGB24 CAP_PVAPI_PIXELFORMAT_BGR24 CAP_PVAPI_PIXELFORMAT_RGBA32 CAP_PVAPI_PIXELFORMAT_BGRA32 CAP_PROP_XI_DOWNSAMPLING CAP_PROP_XI_DATA_FORMAT CAP_PROP_XI_OFFSET_X CAP_PROP_XI_OFFSET_Y CAP_PROP_XI_TRG_SOURCE CAP_PROP_XI_TRG_SOFTWARE CAP_PROP_XI_GPI_SELECTOR CAP_PROP_XI_GPI_MODE CAP_PROP_XI_GPI_LEVEL CAP_PROP_XI_GPO_SELECTOR CAP_PROP_XI_GPO_MODE CAP_PROP_XI_LED_SELECTOR CAP_PROP_XI_LED_MODE CAP_PROP_XI_MANUAL_WB CAP_PROP_XI_AUTO_WB CAP_PROP_XI_AEAG CAP_PROP_XI_EXP_PRIORITY CAP_PROP_XI_AE_MAX_LIMIT CAP_PROP_XI_AG_MAX_LIMIT CAP_PROP_XI_AEAG_LEVEL CAP_PROP_XI_TIMEOUT CAP_PROP_XI_EXPOSURE CAP_PROP_XI_EXPOSURE_BURST_COUNT CAP_PROP_XI_GAIN_SELECTOR CAP_PROP_XI_GAIN CAP_PROP_XI_DOWNSAMPLING_TYPE CAP_PROP_XI_BINNING_SELECTOR CAP_PROP_XI_BINNING_VERTICAL CAP_PROP_XI_BINNING_HORIZONTAL CAP_PROP_XI_BINNING_PATTERN CAP_PROP_XI_DECIMATION_SELECTOR CAP_PROP_XI_DECIMATION_VERTICAL CAP_PROP_XI_DECIMATION_HORIZONTAL CAP_PROP_XI_DECIMATION_PATTERN CAP_PROP_XI_TEST_PATTERN_GENERATOR_SELECTOR CAP_PROP_XI_TEST_PATTERN CAP_PROP_XI_IMAGE_DATA_FORMAT CAP_PROP_XI_SHUTTER_TYPE CAP_PROP_XI_SENSOR_TAPS CAP_PROP_XI_AEAG_ROI_OFFSET_X CAP_PROP_XI_AEAG_ROI_OFFSET_Y CAP_PROP_XI_AEAG_ROI_WIDTH CAP_PROP_XI_AEAG_ROI_HEIGHT CAP_PROP_XI_BPC CAP_PROP_XI_WB_KR CAP_PROP_XI_WB_KG CAP_PROP_XI_WB_KB CAP_PROP_XI_WIDTH CAP_PROP_XI_HEIGHT CAP_PROP_XI_REGION_SELECTOR CAP_PROP_XI_REGION_MODE CAP_PROP_XI_LIMIT_BANDWIDTH CAP_PROP_XI_SENSOR_DATA_BIT_DEPTH CAP_PROP_XI_OUTPUT_DATA_BIT_DEPTH CAP_PROP_XI_IMAGE_DATA_BIT_DEPTH CAP_PROP_XI_OUTPUT_DATA_PACKING CAP_PROP_XI_OUTPUT_DATA_PACKING_TYPE CAP_PROP_XI_IS_COOLED CAP_PROP_XI_COOLING CAP_PROP_XI_TARGET_TEMP CAP_PROP_XI_CHIP_TEMP CAP_PROP_XI_HOUS_TEMP CAP_PROP_XI_HOUS_BACK_SIDE_TEMP CAP_PROP_XI_SENSOR_BOARD_TEMP CAP_PROP_XI_CMS CAP_PROP_XI_APPLY_CMS CAP_PROP_XI_IMAGE_IS_COLOR CAP_PROP_XI_COLOR_FILTER_ARRAY CAP_PROP_XI_GAMMAY CAP_PROP_XI_GAMMAC CAP_PROP_XI_SHARPNESS CAP_PROP_XI_CC_MATRIX_00 CAP_PROP_XI_CC_MATRIX_01 CAP_PROP_XI_CC_MATRIX_02 CAP_PROP_XI_CC_MATRIX_03 CAP_PROP_XI_CC_MATRIX_10 CAP_PROP_XI_CC_MATRIX_11 CAP_PROP_XI_CC_MATRIX_12 CAP_PROP_XI_CC_MATRIX_13 CAP_PROP_XI_CC_MATRIX_20 CAP_PROP_XI_CC_MATRIX_21 CAP_PROP_XI_CC_MATRIX_22 CAP_PROP_XI_CC_MATRIX_23 CAP_PROP_XI_CC_MATRIX_30 CAP_PROP_XI_CC_MATRIX_31 CAP_PROP_XI_CC_MATRIX_32 CAP_PROP_XI_CC_MATRIX_33 CAP_PROP_XI_DEFAULT_CC_MATRIX CAP_PROP_XI_TRG_SELECTOR CAP_PROP_XI_ACQ_FRAME_BURST_COUNT CAP_PROP_XI_DEBOUNCE_EN CAP_PROP_XI_DEBOUNCE_T0 CAP_PROP_XI_DEBOUNCE_T1 CAP_PROP_XI_DEBOUNCE_POL CAP_PROP_XI_LENS_MODE CAP_PROP_XI_LENS_APERTURE_VALUE CAP_PROP_XI_LENS_FOCUS_MOVEMENT_VALUE CAP_PROP_XI_LENS_FOCUS_MOVE CAP_PROP_XI_LENS_FOCUS_DISTANCE CAP_PROP_XI_LENS_FOCAL_LENGTH CAP_PROP_XI_LENS_FEATURE_SELECTOR CAP_PROP_XI_LENS_FEATURE CAP_PROP_XI_DEVICE_MODEL_ID CAP_PROP_XI_DEVICE_SN CAP_PROP_XI_IMAGE_DATA_FORMAT_RGB32_ALPHA CAP_PROP_XI_IMAGE_PAYLOAD_SIZE CAP_PROP_XI_TRANSPORT_PIXEL_FORMAT CAP_PROP_XI_SENSOR_CLOCK_FREQ_HZ CAP_PROP_XI_SENSOR_CLOCK_FREQ_INDEX CAP_PROP_XI_SENSOR_OUTPUT_CHANNEL_COUNT CAP_PROP_XI_FRAMERATE CAP_PROP_XI_COUNTER_SELECTOR CAP_PROP_XI_COUNTER_VALUE CAP_PROP_XI_ACQ_TIMING_MODE CAP_PROP_XI_AVAILABLE_BANDWIDTH CAP_PROP_XI_BUFFER_POLICY CAP_PROP_XI_LUT_EN CAP_PROP_XI_LUT_INDEX CAP_PROP_XI_LUT_VALUE CAP_PROP_XI_TRG_DELAY CAP_PROP_XI_TS_RST_MODE CAP_PROP_XI_TS_RST_SOURCE CAP_PROP_XI_IS_DEVICE_EXIST CAP_PROP_XI_ACQ_BUFFER_SIZE CAP_PROP_XI_ACQ_BUFFER_SIZE_UNIT CAP_PROP_XI_ACQ_TRANSPORT_BUFFER_SIZE CAP_PROP_XI_BUFFERS_QUEUE_SIZE CAP_PROP_XI_ACQ_TRANSPORT_BUFFER_COMMIT CAP_PROP_XI_RECENT_FRAME CAP_PROP_XI_DEVICE_RESET CAP_PROP_XI_COLUMN_FPN_CORRECTION CAP_PROP_XI_ROW_FPN_CORRECTION CAP_PROP_XI_SENSOR_MODE CAP_PROP_XI_HDR CAP_PROP_XI_HDR_KNEEPOINT_COUNT CAP_PROP_XI_HDR_T1 CAP_PROP_XI_HDR_T2 CAP_PROP_XI_KNEEPOINT1 CAP_PROP_XI_KNEEPOINT2 CAP_PROP_XI_IMAGE_BLACK_LEVEL CAP_PROP_XI_HW_REVISION CAP_PROP_XI_DEBUG_LEVEL CAP_PROP_XI_AUTO_BANDWIDTH_CALCULATION CAP_PROP_XI_FFS_FILE_ID CAP_PROP_XI_FFS_FILE_SIZE CAP_PROP_XI_FREE_FFS_SIZE CAP_PROP_XI_USED_FFS_SIZE CAP_PROP_XI_FFS_ACCESS_KEY CAP_PROP_XI_SENSOR_FEATURE_SELECTOR CAP_PROP_XI_SENSOR_FEATURE_VALUE CAP_PROP_ARAVIS_AUTOTRIGGER CAP_PROP_IOS_DEVICE_FOCUS CAP_PROP_IOS_DEVICE_EXPOSURE CAP_PROP_IOS_DEVICE_FLASH CAP_PROP_IOS_DEVICE_WHITEBALANCE CAP_PROP_IOS_DEVICE_TORCH CAP_PROP_GIGA_FRAME_OFFSET_X CAP_PROP_GIGA_FRAME_OFFSET_Y CAP_PROP_GIGA_FRAME_WIDTH_MAX CAP_PROP_GIGA_FRAME_HEIGH_MAX CAP_PROP_GIGA_FRAME_SENS_WIDTH CAP_PROP_GIGA_FRAME_SENS_HEIGH CAP_PROP_INTELPERC_PROFILE_COUNT CAP_PROP_INTELPERC_PROFILE_IDX CAP_PROP_INTELPERC_DEPTH_LOW_CONFIDENCE_VALUE CAP_PROP_INTELPERC_DEPTH_SATURATION_VALUE CAP_PROP_INTELPERC_DEPTH_CONFIDENCE_THRESHOLD CAP_PROP_INTELPERC_DEPTH_FOCAL_LENGTH_HORZ CAP_PROP_INTELPERC_DEPTH_FOCAL_LENGTH_VERT CAP_INTELPERC_DEPTH_GENERATOR CAP_INTELPERC_IMAGE_GENERATOR CAP_INTELPERC_IR_GENERATOR CAP_INTELPERC_GENERATORS_MASK CAP_INTELPERC_DEPTH_MAP CAP_INTELPERC_UVDEPTH_MAP CAP_INTELPERC_IR_MAP CAP_INTELPERC_IMAGE CAP_PROP_GPHOTO2_PREVIEW CAP_PROP_GPHOTO2_WIDGET_ENUMERATE CAP_PROP_GPHOTO2_RELOAD_CONFIG CAP_PROP_GPHOTO2_RELOAD_ON_CHANGE CAP_PROP_GPHOTO2_COLLECT_MSGS CAP_PROP_GPHOTO2_FLUSH_MSGS CAP_PROP_SPEED CAP_PROP_APERTURE CAP_PROP_EXPOSUREPROGRAM CAP_PROP_VIEWFINDER CAP_PROP_IMAGES_BASE CAP_PROP_IMAGES_LAST );
 our %EXPORT_TAGS = (Func=>\@EXPORT_OK);
 
 use PDL::Core;
@@ -21,7 +21,9 @@ use DynaLoader;
 
 
 
-#line 364 "../genpp.pl"
+
+
+#line 366 "../genpp.pl"
 
 =head1 NAME
 
@@ -36,16 +38,13 @@ PDL::OpenCV::Videoio - PDL bindings for OpenCV VideoCapture, VideoWriter
 use strict;
 use warnings;
 use PDL::OpenCV; # get constants
-#line 40 "Videoio.pm"
-
-
-
-
+#line 42 "Videoio.pm"
 
 
 =head1 FUNCTIONS
 
 =cut
+
 
 
 
@@ -57,14 +56,10 @@ use PDL::OpenCV; # get constants
 None.
 
 =cut
-#line 61 "Videoio.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::VideoCapture
-
 
 =for ref
 
@@ -84,15 +79,11 @@ Here is how the class can be used:
 -   (Python) %VideoCapture sample showcasing some features of the Video4Linux2 backend
 `OPENCV_SOURCE_CODE/samples/python/video_v4l2.py`
 
-
 =cut
 
 @PDL::OpenCV::VideoCapture::ISA = qw();
-#line 92 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -109,11 +100,8 @@ cvReleaseCapture(), or use Ptr\<CvCapture\> that calls cvReleaseCapture() automa
 destructor.
 
 =cut
-#line 113 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new2
 
@@ -152,21 +140,23 @@ preferred Capture API backends to use. Can be used to enforce a specific reader
 See also:
 cv::VideoCaptureAPIs
 
-
 =cut
-#line 158 "Videoio.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 145 "Videoio.pm"
 
 
 =head2 VideoCapture_new3
 
 =for sig
 
-  Signature: (int [phys] apiPreference(); int [phys] params(n4d0); char * klass; StringWrapper* filename; [o] VideoCaptureWrapper * res)
+ Signature: (int [phys] apiPreference(); int [phys] params(n4d0); char * klass; StringWrapper* filename; [o] VideoCaptureWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = VideoCapture_new3($apiPreference, $params, $klass, $filename);
+ VideoCapture_new3($apiPreference, $params, $klass, $filename, $res);  # all arguments given
+ $res = $apiPreference->VideoCapture_new3($params, $klass, $filename); # method call
+ $apiPreference->VideoCapture_new3($params, $klass, $filename, $res);
 
 =for ref
 
@@ -180,37 +170,42 @@ Opens a video file or a capturing device or an IP video stream for video capturi
 The `params` parameter allows to specify extra parameters encoded as pairs `(paramId_1, paramValue_1, paramId_2, paramValue_2, ...)`.
 See cv::VideoCaptureProperties
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoCapture_new3 ignores the bad-value flag of the input ndarrays.
+C<VideoCapture_new3> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 191 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoCapture::new3 {
   barf "Usage: PDL::OpenCV::VideoCapture::new3(\$klass,\$filename,\$apiPreference,\$params)\n" if @_ < 4;
   my ($klass,$filename,$apiPreference,$params) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   
   PDL::OpenCV::VideoCapture::_VideoCapture_new3_int($apiPreference,$params,$klass,$filename,$res);
   !wantarray ? $res : ($res)
 }
-#line 205 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 210 "Videoio.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 new4
 
@@ -244,21 +239,23 @@ preferred Capture API backends to use. Can be used to enforce a specific reader
 See also:
 cv::VideoCaptureAPIs
 
-
 =cut
-#line 250 "Videoio.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 244 "Videoio.pm"
 
 
 =head2 VideoCapture_new5
 
 =for sig
 
-  Signature: (int [phys] index(); int [phys] apiPreference(); int [phys] params(n4d0); char * klass; [o] VideoCaptureWrapper * res)
+ Signature: (int [phys] index(); int [phys] apiPreference(); int [phys] params(n4d0); char * klass; [o] VideoCaptureWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = VideoCapture_new5($index, $apiPreference, $params, $klass);
+ VideoCapture_new5($index, $apiPreference, $params, $klass, $res);  # all arguments given
+ $res = $index->VideoCapture_new5($apiPreference, $params, $klass); # method call
+ $index->VideoCapture_new5($apiPreference, $params, $klass, $res);
 
 =for ref
 
@@ -272,37 +269,42 @@ Opens a camera for video capturing with API Preference and parameters
 The `params` parameter allows to specify extra parameters encoded as pairs `(paramId_1, paramValue_1, paramId_2, paramValue_2, ...)`.
 See cv::VideoCaptureProperties
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoCapture_new5 ignores the bad-value flag of the input ndarrays.
+C<VideoCapture_new5> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 283 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoCapture::new5 {
   barf "Usage: PDL::OpenCV::VideoCapture::new5(\$klass,\$index,\$apiPreference,\$params)\n" if @_ < 4;
   my ($klass,$index,$apiPreference,$params) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$index undefined" if !defined $index;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   
   PDL::OpenCV::VideoCapture::_VideoCapture_new5_int($index,$apiPreference,$params,$klass,$res);
   !wantarray ? $res : ($res)
 }
-#line 297 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 302 "Videoio.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 open
 
@@ -321,25 +323,27 @@ The method first calls VideoCapture::release to close the already opened file or
 
 Returns: `true` if the file has been successfully opened
 
-
 =cut
-#line 327 "Videoio.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 328 "Videoio.pm"
 
 
 =head2 VideoCapture_open2
 
 =for sig
 
-  Signature: (int [phys] apiPreference(); int [phys] params(n4d0); byte [o,phys] res(); VideoCaptureWrapper * self; StringWrapper* filename)
+ Signature: (int [phys] apiPreference(); int [phys] params(n4d0); byte [o,phys] res(); VideoCaptureWrapper * self; StringWrapper* filename)
+ Types: (double)
+
+=for usage
+
+ $res = VideoCapture_open2($apiPreference, $params, $self, $filename);
+ VideoCapture_open2($apiPreference, $params, $res, $self, $filename);  # all arguments given
+ $res = $apiPreference->VideoCapture_open2($params, $self, $filename); # method call
+ $apiPreference->VideoCapture_open2($params, $res, $self, $filename);
 
 =for ref
 
-Opens a camera for video capturing
+Opens a video file or a capturing device or an IP video stream for video capturing with API Preference and parameters
 
 =for example
 
@@ -352,38 +356,42 @@ The method first calls VideoCapture::release to close the already opened file or
 
 Returns: `true` if the file has been successfully opened
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-VideoCapture_open2 ignores the bad-value flag of the input ndarrays.
+C<VideoCapture_open2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 364 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoCapture::open2 {
   barf "Usage: PDL::OpenCV::VideoCapture::open2(\$self,\$filename,\$apiPreference,\$params)\n" if @_ < 4;
   my ($self,$filename,$apiPreference,$params) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::VideoCapture::_VideoCapture_open2_int($apiPreference,$params,$res,$self,$filename);
   !wantarray ? $res : ($res)
 }
-#line 378 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 383 "Videoio.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 open3
 
@@ -402,25 +410,27 @@ The method first calls VideoCapture::release to close the already opened file or
 
 Returns: `true` if the camera has been successfully opened.
 
-
 =cut
-#line 408 "Videoio.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 415 "Videoio.pm"
 
 
 =head2 VideoCapture_open4
 
 =for sig
 
-  Signature: (int [phys] index(); int [phys] apiPreference(); int [phys] params(n4d0); byte [o,phys] res(); VideoCaptureWrapper * self)
+ Signature: (int [phys] index(); int [phys] apiPreference(); int [phys] params(n4d0); byte [o,phys] res(); VideoCaptureWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $res = VideoCapture_open4($index, $apiPreference, $params, $self);
+ VideoCapture_open4($index, $apiPreference, $params, $res, $self);  # all arguments given
+ $res = $index->VideoCapture_open4($apiPreference, $params, $self); # method call
+ $index->VideoCapture_open4($apiPreference, $params, $res, $self);
 
 =for ref
 
-Returns true if video capturing has been initialized already.
+Opens a camera for video capturing with API Preference and parameters
 
 =for example
 
@@ -433,38 +443,42 @@ The method first calls VideoCapture::release to close the already opened file or
 
 Returns: `true` if the camera has been successfully opened.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-VideoCapture_open4 ignores the bad-value flag of the input ndarrays.
+C<VideoCapture_open4> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 445 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoCapture::open4 {
   barf "Usage: PDL::OpenCV::VideoCapture::open4(\$self,\$index,\$apiPreference,\$params)\n" if @_ < 4;
   my ($self,$index,$apiPreference,$params) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$index undefined" if !defined $index;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::VideoCapture::_VideoCapture_open4_int($index,$apiPreference,$params,$res,$self);
   !wantarray ? $res : ($res)
 }
-#line 459 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 464 "Videoio.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 isOpened
 
@@ -480,11 +494,8 @@ If the previous call to VideoCapture constructor or VideoCapture::open() succeed
 true.
 
 =cut
-#line 484 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 release
 
@@ -501,11 +512,8 @@ destructor.
 The C function also deallocates memory and clears *capture pointer.
 
 =cut
-#line 505 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 grab
 
@@ -531,21 +539,23 @@ VideoCapture::retrieve() one or more times with different values of the channel 
 
 Returns: `true` (non-zero) in the case of success.
 
-
 =cut
-#line 537 "Videoio.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 544 "Videoio.pm"
 
 
 =head2 VideoCapture_retrieve
 
 =for sig
 
-  Signature: ([o,phys] image(l2,c2,r2); int [phys] flag(); byte [o,phys] res(); VideoCaptureWrapper * self)
+ Signature: ([o,phys] image(l2,c2,r2); int [phys] flag(); byte [o,phys] res(); VideoCaptureWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($image, $res) = VideoCapture_retrieve($flag, $self);
+ VideoCapture_retrieve($image, $flag, $res, $self);    # all arguments given
+ ($image, $res) = $flag->VideoCapture_retrieve($self); # method call
+ $image->VideoCapture_retrieve($flag, $res, $self);
 
 =for ref
 
@@ -582,23 +592,25 @@ Returns: `false` if no frames has been grabbed
 See also:
 read()
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-VideoCapture_retrieve ignores the bad-value flag of the input ndarrays.
+C<VideoCapture_retrieve> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 594 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoCapture::retrieve {
   barf "Usage: PDL::OpenCV::VideoCapture::retrieve(\$self,\$flag)\n" if @_ < 1;
   my ($self,$flag) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($image,$res);
   $image = PDL->null if !defined $image;
   $flag = 0 if !defined $flag;
@@ -606,16 +618,12 @@ sub PDL::OpenCV::VideoCapture::retrieve {
   PDL::OpenCV::VideoCapture::_VideoCapture_retrieve_int($image,$flag,$res,$self);
   !wantarray ? $res : ($image,$res)
 }
-#line 610 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 615 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -623,7 +631,13 @@ sub PDL::OpenCV::VideoCapture::retrieve {
 
 =for sig
 
-  Signature: ([o,phys] image(l2,c2,r2); byte [o,phys] res(); VideoCaptureWrapper * self)
+ Signature: ([o,phys] image(l2,c2,r2); byte [o,phys] res(); VideoCaptureWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($image, $res) = VideoCapture_read($self);
+ VideoCapture_read($image, $res, $self);    # all arguments given
 
 =for ref
 
@@ -653,39 +667,40 @@ the video frame is returned here. If no frames has been grabbed the image will b
 
 Returns: `false` if no frames has been grabbed
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-VideoCapture_read ignores the bad-value flag of the input ndarrays.
+C<VideoCapture_read> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 665 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoCapture::read {
   barf "Usage: PDL::OpenCV::VideoCapture::read(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($image,$res);
   $image = PDL->null if !defined $image;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::VideoCapture::_VideoCapture_read_int($image,$res,$self);
   !wantarray ? $res : ($image,$res)
 }
-#line 680 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 685 "Videoio.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 set
 
@@ -718,13 +733,9 @@ Value of the property.
 
 Returns: `true` if the property is supported by backend used by the VideoCapture instance.
 
-
 =cut
-#line 724 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 get
 
@@ -761,13 +772,9 @@ Property identifier from cv::VideoCaptureProperties (eg. cv::CAP_PROP_POS_MSEC, 
 Returns: Value for the specified property. Value 0 is returned when querying a property that is
     not supported by the backend used by the VideoCapture instance.
 
-
 =cut
-#line 767 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getBackendName
 
@@ -782,11 +789,8 @@ Returns used backend API name
 @note Stream should be opened.
 
 =cut
-#line 786 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setExceptionMode
 
@@ -801,11 +805,8 @@ Switches exceptions mode
 * methods raise exceptions if not successful instead of returning an error code
 
 =cut
-#line 805 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getExceptionMode
 
@@ -815,16 +816,11 @@ Switches exceptions mode
 
  $res = $obj->getExceptionMode;
 
-
 =cut
-#line 821 "Videoio.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::VideoWriter
-
 
 =for ref
 
@@ -832,15 +828,11 @@ Video writer class.
 
 The class provides C++ API for writing video files or image sequences.
 
-
 =cut
 
 @PDL::OpenCV::VideoWriter::ISA = qw();
-#line 840 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -858,19 +850,22 @@ The constructors/functions initialize video writers.
 -   On MacOSX AVFoundation is used.
 
 =cut
-#line 862 "Videoio.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 854 "Videoio.pm"
 
 
 =head2 VideoWriter_new2
 
 =for sig
 
-  Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); byte [phys] isColor(); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); byte [phys] isColor(); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_new2($fourcc, $fps, $frameSize, $isColor, $klass, $filename);
+ VideoWriter_new2($fourcc, $fps, $frameSize, $isColor, $klass, $filename, $res);  # all arguments given
+ $res = $fourcc->VideoWriter_new2($fps, $frameSize, $isColor, $klass, $filename); # method call
+ $fourcc->VideoWriter_new2($fps, $frameSize, $isColor, $klass, $filename, $res);
 
 =for ref
 
@@ -920,38 +915,40 @@ If it is not zero, the encoder will expect and encode color frames, otherwise it
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-VideoWriter_new2 ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_new2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 932 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::new2 {
   barf "Usage: PDL::OpenCV::VideoWriter::new2(\$klass,\$filename,\$fourcc,\$fps,\$frameSize,\$isColor)\n" if @_ < 5;
   my ($klass,$filename,$fourcc,$fps,$frameSize,$isColor) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
   my ($res);
   $isColor = 1 if !defined $isColor;
   PDL::OpenCV::VideoWriter::_VideoWriter_new2_int($fourcc,$fps,$frameSize,$isColor,$klass,$filename,$res);
   !wantarray ? $res : ($res)
 }
-#line 946 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 951 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -959,7 +956,15 @@ sub PDL::OpenCV::VideoWriter::new2 {
 
 =for sig
 
-  Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); byte [phys] isColor(); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); byte [phys] isColor(); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_new3($apiPreference, $fourcc, $fps, $frameSize, $isColor, $klass, $filename);
+ VideoWriter_new3($apiPreference, $fourcc, $fps, $frameSize, $isColor, $klass, $filename, $res);  # all arguments given
+ $res = $apiPreference->VideoWriter_new3($fourcc, $fps, $frameSize, $isColor, $klass, $filename); # method call
+ $apiPreference->VideoWriter_new3($fourcc, $fps, $frameSize, $isColor, $klass, $filename, $res);
 
 =for ref
 
@@ -972,37 +977,41 @@ sub PDL::OpenCV::VideoWriter::new2 {
 The `apiPreference` parameter allows to specify API backends to use. Can be used to enforce a specific reader implementation
 if multiple are available: e.g. cv::CAP_FFMPEG or cv::CAP_GSTREAMER.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoWriter_new3 ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_new3> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 983 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::new3 {
   barf "Usage: PDL::OpenCV::VideoWriter::new3(\$klass,\$filename,\$apiPreference,\$fourcc,\$fps,\$frameSize,\$isColor)\n" if @_ < 6;
   my ($klass,$filename,$apiPreference,$fourcc,$fps,$frameSize,$isColor) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
   my ($res);
   $isColor = 1 if !defined $isColor;
   PDL::OpenCV::VideoWriter::_VideoWriter_new3_int($apiPreference,$fourcc,$fps,$frameSize,$isColor,$klass,$filename,$res);
   !wantarray ? $res : ($res)
 }
-#line 997 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1002 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1010,7 +1019,15 @@ sub PDL::OpenCV::VideoWriter::new3 {
 
 =for sig
 
-  Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); int [phys] params(n6d0); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); int [phys] params(n6d0); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_new4($fourcc, $fps, $frameSize, $params, $klass, $filename);
+ VideoWriter_new4($fourcc, $fps, $frameSize, $params, $klass, $filename, $res);  # all arguments given
+ $res = $fourcc->VideoWriter_new4($fps, $frameSize, $params, $klass, $filename); # method call
+ $fourcc->VideoWriter_new4($fps, $frameSize, $params, $klass, $filename, $res);
 
 =for ref
 
@@ -1022,37 +1039,41 @@ sub PDL::OpenCV::VideoWriter::new3 {
 * The `params` parameter allows to specify extra encoder parameters encoded as pairs (paramId_1, paramValue_1, paramId_2, paramValue_2, ... .)
 * see cv::VideoWriterProperties
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoWriter_new4 ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_new4> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1033 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::new4 {
   barf "Usage: PDL::OpenCV::VideoWriter::new4(\$klass,\$filename,\$fourcc,\$fps,\$frameSize,\$params)\n" if @_ < 6;
   my ($klass,$filename,$fourcc,$fps,$frameSize,$params) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   
   PDL::OpenCV::VideoWriter::_VideoWriter_new4_int($fourcc,$fps,$frameSize,$params,$klass,$filename,$res);
   !wantarray ? $res : ($res)
 }
-#line 1047 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1052 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1060,7 +1081,15 @@ sub PDL::OpenCV::VideoWriter::new4 {
 
 =for sig
 
-  Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); int [phys] params(n7d0); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); int [phys] params(n7d0); char * klass; StringWrapper* filename; [o] VideoWriterWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_new5($apiPreference, $fourcc, $fps, $frameSize, $params, $klass, $filename);
+ VideoWriter_new5($apiPreference, $fourcc, $fps, $frameSize, $params, $klass, $filename, $res);  # all arguments given
+ $res = $apiPreference->VideoWriter_new5($fourcc, $fps, $frameSize, $params, $klass, $filename); # method call
+ $apiPreference->VideoWriter_new5($fourcc, $fps, $frameSize, $params, $klass, $filename, $res);
 
 =for ref
 
@@ -1070,37 +1099,42 @@ sub PDL::OpenCV::VideoWriter::new4 {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoWriter_new5 ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_new5> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1081 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::new5 {
   barf "Usage: PDL::OpenCV::VideoWriter::new5(\$klass,\$filename,\$apiPreference,\$fourcc,\$fps,\$frameSize,\$params)\n" if @_ < 7;
   my ($klass,$filename,$apiPreference,$fourcc,$fps,$frameSize,$params) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   
   PDL::OpenCV::VideoWriter::_VideoWriter_new5_int($apiPreference,$fourcc,$fps,$frameSize,$params,$klass,$filename,$res);
   !wantarray ? $res : ($res)
 }
-#line 1095 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1100 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1108,7 +1142,15 @@ sub PDL::OpenCV::VideoWriter::new5 {
 
 =for sig
 
-  Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); byte [phys] isColor(); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); byte [phys] isColor(); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_open($fourcc, $fps, $frameSize, $isColor, $self, $filename);
+ VideoWriter_open($fourcc, $fps, $frameSize, $isColor, $res, $self, $filename);  # all arguments given
+ $res = $fourcc->VideoWriter_open($fps, $frameSize, $isColor, $self, $filename); # method call
+ $fourcc->VideoWriter_open($fps, $frameSize, $isColor, $res, $self, $filename);
 
 =for ref
 
@@ -1125,39 +1167,41 @@ The method first calls VideoWriter::release to close the already opened file.
 
 Returns: `true` if video writer has been successfully initialized
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-VideoWriter_open ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_open> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1137 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::open {
   barf "Usage: PDL::OpenCV::VideoWriter::open(\$self,\$filename,\$fourcc,\$fps,\$frameSize,\$isColor)\n" if @_ < 5;
   my ($self,$filename,$fourcc,$fps,$frameSize,$isColor) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
   my ($res);
   $isColor = 1 if !defined $isColor;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::VideoWriter::_VideoWriter_open_int($fourcc,$fps,$frameSize,$isColor,$res,$self,$filename);
   !wantarray ? $res : ($res)
 }
-#line 1152 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1157 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1165,7 +1209,15 @@ sub PDL::OpenCV::VideoWriter::open {
 
 =for sig
 
-  Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); byte [phys] isColor(); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); byte [phys] isColor(); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_open2($apiPreference, $fourcc, $fps, $frameSize, $isColor, $self, $filename);
+ VideoWriter_open2($apiPreference, $fourcc, $fps, $frameSize, $isColor, $res, $self, $filename);  # all arguments given
+ $res = $apiPreference->VideoWriter_open2($fourcc, $fps, $frameSize, $isColor, $self, $filename); # method call
+ $apiPreference->VideoWriter_open2($fourcc, $fps, $frameSize, $isColor, $res, $self, $filename);
 
 =for ref
 
@@ -1176,38 +1228,42 @@ sub PDL::OpenCV::VideoWriter::open {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoWriter_open2 ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_open2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1187 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::open2 {
   barf "Usage: PDL::OpenCV::VideoWriter::open2(\$self,\$filename,\$apiPreference,\$fourcc,\$fps,\$frameSize,\$isColor)\n" if @_ < 6;
   my ($self,$filename,$apiPreference,$fourcc,$fps,$frameSize,$isColor) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
   my ($res);
   $isColor = 1 if !defined $isColor;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::VideoWriter::_VideoWriter_open2_int($apiPreference,$fourcc,$fps,$frameSize,$isColor,$res,$self,$filename);
   !wantarray ? $res : ($res)
 }
-#line 1202 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1207 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1215,7 +1271,15 @@ sub PDL::OpenCV::VideoWriter::open2 {
 
 =for sig
 
-  Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); int [phys] params(n6d0); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Signature: (int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n5=2); int [phys] params(n6d0); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_open3($fourcc, $fps, $frameSize, $params, $self, $filename);
+ VideoWriter_open3($fourcc, $fps, $frameSize, $params, $res, $self, $filename);  # all arguments given
+ $res = $fourcc->VideoWriter_open3($fps, $frameSize, $params, $self, $filename); # method call
+ $fourcc->VideoWriter_open3($fps, $frameSize, $params, $res, $self, $filename);
 
 =for ref
 
@@ -1225,37 +1289,41 @@ sub PDL::OpenCV::VideoWriter::open2 {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoWriter_open3 ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_open3> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1236 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::open3 {
   barf "Usage: PDL::OpenCV::VideoWriter::open3(\$self,\$filename,\$fourcc,\$fps,\$frameSize,\$params)\n" if @_ < 6;
   my ($self,$filename,$fourcc,$fps,$frameSize,$params) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::VideoWriter::_VideoWriter_open3_int($fourcc,$fps,$frameSize,$params,$res,$self,$filename);
   !wantarray ? $res : ($res)
 }
-#line 1250 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1255 "Videoio.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1263,7 +1331,15 @@ sub PDL::OpenCV::VideoWriter::open3 {
 
 =for sig
 
-  Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); int [phys] params(n7d0); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Signature: (int [phys] apiPreference(); int [phys] fourcc(); double [phys] fps(); indx [phys] frameSize(n6=2); int [phys] params(n7d0); byte [o,phys] res(); VideoWriterWrapper * self; StringWrapper* filename)
+ Types: (double)
+
+=for usage
+
+ $res = VideoWriter_open4($apiPreference, $fourcc, $fps, $frameSize, $params, $self, $filename);
+ VideoWriter_open4($apiPreference, $fourcc, $fps, $frameSize, $params, $res, $self, $filename);  # all arguments given
+ $res = $apiPreference->VideoWriter_open4($fourcc, $fps, $frameSize, $params, $self, $filename); # method call
+ $apiPreference->VideoWriter_open4($fourcc, $fps, $frameSize, $params, $res, $self, $filename);
 
 =for ref
 
@@ -1273,37 +1349,45 @@ sub PDL::OpenCV::VideoWriter::open3 {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VideoWriter_open4 ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_open4> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1284 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::open4 {
   barf "Usage: PDL::OpenCV::VideoWriter::open4(\$self,\$filename,\$apiPreference,\$fourcc,\$fps,\$frameSize,\$params)\n" if @_ < 7;
   my ($self,$filename,$apiPreference,$fourcc,$fps,$frameSize,$params) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$filename undefined" if !defined $filename;
+  barf "\$apiPreference undefined" if !defined $apiPreference;
+  barf "\$fourcc undefined" if !defined $fourcc;
+  barf "\$fps undefined" if !defined $fps;
+  barf "\$frameSize undefined" if !defined $frameSize;
+  barf "\$params undefined" if !defined $params;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::VideoWriter::_VideoWriter_open4_int($apiPreference,$fourcc,$fps,$frameSize,$params,$res,$self,$filename);
   !wantarray ? $res : ($res)
 }
-#line 1298 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1303 "Videoio.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 isOpened
 
@@ -1315,13 +1399,9 @@ Returns true if video writer has been successfully initialized.
 
  $res = $obj->isOpened;
 
-
 =cut
-#line 1321 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 release
 
@@ -1337,19 +1417,20 @@ The method is automatically called by subsequent VideoWriter::open and by the Vi
 destructor.
 
 =cut
-#line 1341 "Videoio.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 1421 "Videoio.pm"
 
 
 =head2 VideoWriter_write
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); VideoWriterWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); VideoWriterWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ VideoWriter_write($image, $self); # all arguments given
+ $image->VideoWriter_write($self); # method call
 
 =for ref
 
@@ -1372,37 +1453,39 @@ The written frame. In general, color images are expected in BGR format.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-VideoWriter_write ignores the bad-value flag of the input ndarrays.
+C<VideoWriter_write> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1384 "Videoio.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VideoWriter::write {
   barf "Usage: PDL::OpenCV::VideoWriter::write(\$self,\$image)\n" if @_ < 2;
   my ($self,$image) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
     
   PDL::OpenCV::VideoWriter::_VideoWriter_write_int($image,$self);
   
 }
-#line 1397 "Videoio.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1402 "Videoio.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 set
 
@@ -1433,13 +1516,9 @@ Value of the property.
 
 Returns: `true` if the property is supported by the backend used by the VideoWriter instance.
 
-
 =cut
-#line 1439 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 get
 
@@ -1467,13 +1546,9 @@ Property identifier from cv::VideoWriterProperties (eg. cv::VIDEOWRITER_PROP_QUA
 Returns: Value for the specified property. Value 0 is returned when querying a property that is
      not supported by the backend used by the VideoWriter instance.
 
-
 =cut
-#line 1473 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 fourcc
 
@@ -1490,13 +1565,9 @@ VideoWriter::VideoWriter or VideoWriter::open.
 
 Returns: a fourcc code
 
-
 =cut
-#line 1496 "Videoio.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getBackendName
 
@@ -1511,11 +1582,8 @@ Returns used backend API name
 @note Stream should be opened.
 
 =cut
-#line 1515 "Videoio.pm"
 
-
-
-#line 441 "../genpp.pl"
+#line 440 "../genpp.pl"
 
 =head1 CONSTANTS
 
@@ -1700,6 +1768,32 @@ Returns used backend API name
 =item PDL::OpenCV::Videoio::CAP_PROP_READ_TIMEOUT_MSEC()
 
 =item PDL::OpenCV::Videoio::CAP_PROP_STREAM_OPEN_TIME_USEC()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_VIDEO_TOTAL_CHANNELS()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_VIDEO_STREAM()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_STREAM()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_POS()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_SHIFT_NSEC()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_DATA_DEPTH()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_SAMPLES_PER_SECOND()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_BASE_INDEX()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_TOTAL_CHANNELS()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_TOTAL_STREAMS()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_AUDIO_SYNCHRONIZE()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_LRF_HAS_KEY_FRAME()
+
+=item PDL::OpenCV::Videoio::CAP_PROP_CODEC_EXTRADATA_INDEX()
 
 =item PDL::OpenCV::Videoio::VIDEOWRITER_PROP_QUALITY()
 
@@ -2241,16 +2335,10 @@ Returns used backend API name
 
 =item PDL::OpenCV::Videoio::CAP_PROP_IMAGES_LAST()
 
-
 =back
 
 =cut
-#line 2249 "Videoio.pm"
-
-
-
-
-
+#line 2342 "Videoio.pm"
 
 # Exit with OK status
 

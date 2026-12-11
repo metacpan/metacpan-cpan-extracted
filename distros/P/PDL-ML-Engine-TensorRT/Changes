@@ -1,5 +1,9 @@
 Revision history for PDL-ML-Engine-TensorRT
 
+0.015  2026-12-11
+        - Replace TensorRT dtype if-ladder with hash lookup (_code_to_pdl_type).
+        - Trim filler wording in documentation.
+
 0.014  2026-12-09
         - Bump PDL prerequisite to >= 2.093, add CLONE_SKIP on XS handle, and add PDL::ML to TEST_REQUIRES.
         - Implement Wave 1 unified runner contract (engine_name, backend_version, available_devices, integer_type, load, device, inputs, outputs, run, predict).

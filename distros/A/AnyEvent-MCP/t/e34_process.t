@@ -131,11 +131,11 @@ start "--auto-allow", "*", $dir;
    $client->tools (sub { $cv->send ([@_]) });
    my ($ok, $tools) = @{$cv->recv};
    ok $ok, "disabled broker tools/list";
-   ok !(grep $_->{name} =~ /^host-process-/, @$tools), "diagnostic tools not advertised without --process";
+   ok !(grep $_->{name} =~ /^host-process-/, @$tools), "diagnostic tools not advertised without --host-process";
 }
 $client->close;
 
-start "--process", "--auto-allow", "*", $dir;
+start "--host-process", "--auto-allow", "*", $dir;
 my $r = success "host-process-list", { pids => [$$], threads => \1 };
 my $out = output $r;
 like $out, qr/^\Q$$\E\t0\t/m, "aggregate process row";
@@ -226,7 +226,7 @@ sub failed_profile {
    $r->{structuredContent}{handle}
 }
 
-start "--process", "--auto-allow", "*", $dir;
+start "--host-process", "--auto-allow", "*", $dir;
 $r = success "host-process-profile", { pid => $$, mode => "stat", duration => 30, options => ["--event=cycles"] };
 my $collector = $r->{structuredContent}{handle};
 is $r->{structuredContent}{status}, "running", "collector held active";
@@ -292,7 +292,7 @@ is $r->{structuredContent}{status}, "ready", "original collector completes after
 $client->close;
 ok wait_path ($scratch, 0), "shutdown removes remaining scratch directory";
 
-start "--process", "--auto-allow", "host-process-read", $dir;
+start "--host-process", "--auto-allow", "host-process-read", $dir;
 success "host-process-list", { pids => [$$] };
 denied "host-process-inspect", { pid => $$, sections => ["environ"] }, qr/Permission denied/i;
 denied "host-process-backtrace", { pid => $$ }, qr/Permission denied/i;
@@ -301,7 +301,7 @@ $r = success "host-process-trace", { pid => $$, duration => 1 };
 is $r->{structuredContent}{status}, "ready", "aggregate perf trace under read grant";
 $client->close;
 
-start "--process", "--auto-allow", "host-process-debug", $dir;
+start "--host-process", "--auto-allow", "host-process-debug", $dir;
 $r = success "host-process-profile", { pid => $$, duration => 1 };
 denied "host-process-report", {
    handle => $r->{structuredContent}{handle}, options => ["--symfs=$dir/symbols"],
@@ -310,13 +310,13 @@ success "host-process-backtrace", { pid => $$, full => \1 };
 denied "host-process-backtrace", { pid => $$, address => "0x1234" }, qr/Permission denied/i;
 $client->close;
 
-start "--process", "--auto-allow", "world-write,host-network,host-proc", $dir;
+start "--host-process", "--auto-allow", "world-write,host-network,host-proc", $dir;
 denied "host-process-list", {}, qr/Permission denied/i;
 $client->close;
 
 # The remote worker path must not use the local /proc or bypass the configured
 # rsh/worker identity. This mock exercises the real framed remote launcher.
-start "--process", "--host", "mock", "--rsh", "$dir/rsh", "--auto-allow", "*";
+start "--host-process", "--no-dynamic", "--host", "mock", "--rsh", "$dir/rsh", "--auto-allow", "*";
 like output (success "host-process-list", { pids => [$$] }), qr/^\Q$$\E\t0\t/m, "remote process-only broker";
 $r = success "host-process-profile", { pid => $$, duration => 1 };
 is $r->{structuredContent}{status}, "ready", "remote collection and report";

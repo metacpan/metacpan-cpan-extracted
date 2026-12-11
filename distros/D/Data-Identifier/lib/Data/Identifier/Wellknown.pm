@@ -20,7 +20,7 @@ use Data::Identifier::Generate;
 
 use parent 'Data::Identifier::Interface::Known';
 
-our $VERSION = v0.39.04;
+our $VERSION = v0.39.05;
 
 use constant {
     WK_UUID         => '8be115d2-dc2f-4a98-91e1-a6e3075cbc31', # uuid
@@ -257,7 +257,7 @@ Data::Identifier::Wellknown - well known subject identifiers
 
 =head1 VERSION
 
-version v0.39.04
+version v0.39.05
 
 =head1 SYNOPSIS
 

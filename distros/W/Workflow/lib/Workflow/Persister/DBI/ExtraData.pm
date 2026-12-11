@@ -1,13 +1,12 @@
 package Workflow::Persister::DBI::ExtraData;
 
 use warnings;
-use strict;
 use v5.14.0;
 use parent qw( Workflow::Persister::DBI );
 use Workflow::Exception qw( configuration_error persist_error );
 use Syntax::Keyword::Try;
 
-$Workflow::Persister::DBI::ExtraData::VERSION = '2.12';
+$Workflow::Persister::DBI::ExtraData::VERSION = '2.13';
 
 my @FIELDS = qw( table data_field context_key );
 __PACKAGE__->mk_accessors(@FIELDS);
@@ -110,7 +109,7 @@ Workflow::Persister::DBI::ExtraData - Fetch extra data with each workflow and pu
 
 =head1 VERSION
 
-This documentation describes version 2.12 of this package
+This documentation describes version 2.13 of this package
 
 =head1 SYNOPSIS
 

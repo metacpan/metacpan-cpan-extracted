@@ -1,0 +1,59 @@
+{
+   "abstract" : "CGI-first gateway framework for native Commodore applications",
+   "author" : [
+      "Brett Estrade <oodler@cpan.org>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Dist::Zilla version 6.032, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "PETSGI",
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "CGI::Tiny" : "1.003",
+            "Digest::SHA" : "0",
+            "Dispatch::Fu" : "1.07",
+            "JSON::PP" : "0",
+            "MIME::Base64" : "0",
+            "Unicode::Normalize" : "0",
+            "Util::H2O::More" : "v0.4.6",
+            "perl" : "5.016"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "Test::More" : "0",
+            "URI" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/oodler577/p5-PETSGI/issues"
+      },
+      "homepage" : "https://github.com/oodler577/p5-PETSGI",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/oodler577/p5-PETSGI.git",
+         "web" : "https://github.com/oodler577/p5-PETSGI"
+      }
+   },
+   "version" : "0.001",
+   "x_generated_by_perl" : "v5.40.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.38",
+   "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
+}
+

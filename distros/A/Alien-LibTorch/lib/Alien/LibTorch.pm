@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use parent qw(Alien::Base);
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 sub Inline {
   my ($self, $lang) = @_;

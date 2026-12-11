@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
@@ -110,24 +110,24 @@ my $validators = {
               };
 my %areanames = ();
 $areanames{en} = {"598452", "Colonia\ del\ Scaramento",
-"598477", "Artigas",
-"598472", "Paysandu",
-"598433", "Canelones",
-"598462", "Rivera",
-"598464", "Melo\/Cerro\ Largo",
-"598456", "Fray\ Bentos\/Rio\ Negro",
-"598473", "Salto",
-"598463", "Tacuarembo",
-"598434", "San\ Jose\ de\ Mayo",
+"598444", "Minas\/Lavalleja",
+"5984364", "Trinidad\/Flores",
+"59842", "San\ Carlos",
 "598445", "Treinta\ y\ Tres",
 "598447", "Rocha",
-"598436", "Durazno",
-"5984364", "Trinidad\/Flores",
-"598444", "Minas\/Lavalleja",
+"598433", "Canelones",
+"598456", "Fray\ Bentos\/Rio\ Negro",
+"598434", "San\ Jose\ de\ Mayo",
 "5982", "Montevideo",
+"598472", "Paysandu",
 "598435", "Florida",
+"598464", "Melo\/Cerro\ Largo",
+"598463", "Tacuarembo",
+"598462", "Rivera",
+"598477", "Artigas",
+"598473", "Salto",
 "598453", "Mercedes\/Soriano",
-"59842", "San\ Carlos",};
+"598436", "Durazno",};
 my $timezones = {
                '' => [
                        'America/Montevideo'

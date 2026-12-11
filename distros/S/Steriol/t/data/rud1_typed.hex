@@ -1,0 +1,5 @@
+# value: Steriol::Typed->new("u8", 7)
+# options: plugin => rud1
+# show: Typed(u8, I7)
+3df3746c 010400
+2d 27 02 75 38 07

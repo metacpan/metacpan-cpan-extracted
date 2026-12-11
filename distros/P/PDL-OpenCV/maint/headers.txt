@@ -1,4 +1,4 @@
- core/base core/mat core/types core core/persistence
+ core/base core/mat core/types core core/persistence core/utility
 highgui highgui
 imgcodecs imgcodecs
 imgproc imgproc

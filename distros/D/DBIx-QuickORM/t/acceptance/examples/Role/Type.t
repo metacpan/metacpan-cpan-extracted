@@ -138,6 +138,35 @@ do_for_pg {
         is($tags, ['a', 'b'], "a reader's change stays in its copy");
     }
 
+    # TO_JSON
+    {
+
+        package My::Type::Money;               # cents in the database, a Math::BigFloat in Perl
+        use Math::BigFloat;
+        use Role::Tiny::With qw/with/;
+        with 'DBIx::QuickORM::Role::Type';
+
+        sub inflate { my ($class, $raw,   $field, $conn) = @_; Math::BigFloat->new($raw) / 100 }
+        sub deflate { my ($class, $value, $field, $conn) = @_; $value->copy->bmul(100)->bstr }
+
+        sub clone_inflated { my ($class, $value) = @_; $value->copy }
+
+        # JSON gets the dollars as a string, which keeps every digit
+        sub TO_JSON { my $class = shift; $class->inflate($_[-1])->bstr }
+
+        package main;
+
+        my $temp = $orm->temp_table(sub {
+            my $t = shift;
+            $t->add_column('id',    {db_type => 'integer', primary_key => 1});
+            $t->add_column('price', {db_type => 'bigint',  type        => '+My::Type::Money'});
+        });
+        my $row = $temp->handle->insert({id => 1, price => Math::BigFloat->new('12.34')});
+        is($row->raw_field('price'), 1234,    "Money is stored in cents");
+        is($row->field('price'),     '12.34', "and inflated to dollars");
+        is($row->TO_JSON->{price},   '12.34', "and TO_JSON() returns the dollars as a string");
+    }
+
     # db_type_for
     {
 

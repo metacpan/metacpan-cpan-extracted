@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.2.0';
+our $VERSION = '2.3.0';
 
 our @FLAGS = qw(is_registered is_disposable has_a has_aaaa has_mx has_ns has_cname);
 # Copied as served, and paid: absent from an answer whose plan leaves them out.
@@ -90,6 +90,16 @@ them.
 Paid: the records themselves (C<a>, C<aaaa>, C<mx>, C<ns> and C<cname>, each an
 array reference), and the IP ranges its organization holds. C<undef> when your
 plan omits them.
+
+C<ip_ranges> is a hash reference of C<domain> (the organization's domain, its
+main one where it has several), C<redirects_to>, C<total> (how many ranges it
+holds, across every domain in C<domains>), C<ipv4> and C<ranges> (the first
+1000, IPv4 before IPv6, the largest first, each a hash reference of C<range>,
+C<name> and C<country>). It may also carry C<domains>, each of the
+organization's domains its ranges are listed under, a hash reference per
+domain of C<domain>, C<total> and C<ipv4>, and a range may carry the
+C<domain> it is listed under. Where the answer leaves either out, its key is
+missing.
 
 =head2 hosting, reverse_ip
 

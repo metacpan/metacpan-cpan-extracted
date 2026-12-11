@@ -49,7 +49,7 @@ for a buffer in C<my-editor>. C<targets> shows whether Vim connected;
 C<state> supplies buffer IDs and changedticks. Reads include unsaved text.
 
 Through a multibroker, tools have a prefix such as C<vim.targets>.
-Start its mcp-vim child with C<--eager> so the listener exists before
+The multibroker starts mcp-vim at startup so the listener exists before
 the first tool call. Starting the broker alone does not connect Vim:
 each editor must run C<:Mcp>. If connecting fails, check the broker's
 C<--name>, bind address, token and configuration environment.

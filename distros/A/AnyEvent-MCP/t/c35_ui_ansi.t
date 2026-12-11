@@ -96,6 +96,23 @@ is $action, "default", "Return does not activate the focused allow button";
    is $values->{message}, "0", "disabled Return retains edited text";
 }
 
+{
+   local $prompt->{default_nonblank} = "message";
+   local $prompt->{body}[-1][-1][1]{explicit} = 1;
+   ($action, $values) = run ($prompt, qw(ENTER TAB ENTER TAB ENTER ESC));
+   ok !defined $action, "blank critical Return never activates a focused button";
+   ($action, $values) = run ($prompt, "TEXT: ", "ENTER", "TEXT:0", "ENTER");
+   is $action, "default", "nonblank critical Return activates the virtual default";
+   is $values->{message}, " 0", "denial reason survives ignored Return";
+   ($action, $values) = run ($prompt, "TEXT:0", qw(TAB TAB ENTER));
+   is $action, "default", "nonblank critical Return wins even with approval focused";
+   is $values->{message}, "0", "zero is a nonblank denial reason";
+   ($action, $values) = run ($prompt, "TEXT:\x{a0}", qw(ENTER CLEAR ENTER ESC ESC));
+   ok !defined $action, "Unicode whitespace and cleared text cannot trigger critical Return";
+   ($action, $values) = run ($prompt, "TEXT:0", qw(CLEAR TAB TAB ENTER), "TEXT: ");
+   is $action, "allow-once", "deliberate critical approval remains available after clearing text";
+}
+
 my $form = {
    focus => "choice",
    values => {choice => "a"},
@@ -132,6 +149,34 @@ like $frames[-1], qr/\e\[1;1H\e\[0m\e\[1mPinned summary/, "summary remains pinne
 like $frames[-1], qr/Scrollable line 11/, "central content scrolls independently";
 like $frames[-1], qr/Denial message/, "denial field stays visible";
 like $frames[-1], qr/\e\[14;1H\e\[0m\e\[0m\[Deny\]/, "decision footer stays visible";
+
+my $grants = [spans => {runs => [
+   ["Requested capabilities:", "strong"], ["workdir-write,", "strong"],
+   ["host-network,", "warning"], ["ssh-agent", "danger"],
+]}];
+my $ansi = AnyEvent::MCP::UI::ANSI->new;
+is_deeply [$ansi->layout ($grants, 80)], [[
+   ["Requested capabilities:", "strong"], [" "], ["workdir-write,", "strong"],
+   [" "], ["host-network,", "warning"], [" "], ["ssh-agent", "danger"],
+]], "capabilities retain individual roles on a single line";
+is_deeply [$ansi->layout ($grants, 35)], [
+   [["Requested capabilities:", "strong"]],
+   [["workdir-write,", "strong"], [" "], ["host-network,", "warning"]],
+   [["ssh-agent", "danger"]],
+], "capability names wrap without losing roles";
+($action, $values) = run ({
+   default => "deny", values => {agent => 1},
+   body => [vbox => {},
+      $grants,
+      [pairs => {rows => [["ssh-agent", "Authenticate", "danger"]]}],
+      [check => {name => "agent", label => "ssh-agent", role => "danger"}],
+      [hbox => {}, [button => {action => "deny", label => "Deny"}]],
+   ],
+}, "ENTER");
+like $rendered, qr/\e\[1;33mhost-network,/, "warning capability uses ANSI yellow";
+like $rendered, qr/\e\[1;31mssh-agent/, "danger capability uses ANSI red";
+like $rendered, qr/\e\[1;31mssh-agent +\e\[0mAuthenticate/, "authority detail preserves red";
+like $rendered, qr/\e\[1;31m\[x\] ssh-agent/, "selected dangerous grant is red";
 
 my $duration = {
    focus => "lifetime",

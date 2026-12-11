@@ -5,27 +5,47 @@ use ExtUtils::MakeMaker;
 use ExtUtils::CppGuess;
 use PDL::Core::Dev;
 
+sub _has_ensmallen {
+    my (@extra_inc) = @_;
+    for my $inc (@extra_inc, '/usr/include', '/usr/local/include') {
+        next unless defined $inc && length $inc;
+        return 1 if -f $inc . '/ensmallen.hpp';
+    }
+    return 0;
+}
+
 sub _probe_mlpack {
     my $use_sys = $ENV{PDL_USE_SYSTEM_LIBS};
     if (system('pkg-config', '--exists', 'mlpack', 'armadillo') == 0) {
         my $cf = `pkg-config --cflags mlpack armadillo`;
         my $lb = `pkg-config --libs mlpack armadillo`;
         chomp($cf, $lb);
-        return ($cf, $lb, 1) if $? == 0 && length($lb);
+        if ($? == 0 && length($lb)) {
+            my @inc_dirs = ($cf =~ /-I(\S+)/g);
+            die "mlpack found via pkg-config, but ensmallen.hpp was not found; install libensmallen-dev\n"
+                unless _has_ensmallen(@inc_dirs);
+            return ($cf, $lb, 1);
+        }
     }
     if ($use_sys || -f '/usr/include/mlpack.hpp' || -f '/usr/include/mlpack/core.hpp') {
         for my $inc ('/usr/include', '/usr/local/include') {
             if (-f $inc . '/mlpack.hpp' || -f $inc . '/mlpack/core.hpp') {
+                die "mlpack headers found in $inc, but ensmallen.hpp was not found; install libensmallen-dev\n"
+                    unless _has_ensmallen($inc);
                 return ('-I' . $inc, '-larmadillo', 1);
             }
         }
-        die 'PDL_USE_SYSTEM_LIBS set but system mlpack headers (mlpack.hpp) not found; install libmlpack-dev libarmadillo-dev' if $use_sys;
+        die "PDL_USE_SYSTEM_LIBS set but system mlpack headers (mlpack.hpp) not found; install libmlpack-dev libarmadillo-dev libensmallen-dev\n" if $use_sys;
     }
     if (eval { require Alien::MLPack; 1 }) {
-        return (Alien::MLPack->cflags // '', Alien::MLPack->libs // '-larmadillo', 0);
+        my $cf = Alien::MLPack->cflags // '';
+        my $lb = Alien::MLPack->libs   // '-larmadillo';
+        my @inc_dirs = ($cf =~ /-I(\S+)/g);
+        die "Alien::MLPack found, but ensmallen.hpp was not found; install libensmallen-dev\n"
+            unless _has_ensmallen(@inc_dirs);
+        return ($cf, $lb, 0);
     }
-    warn "NA: mlpack/armadillo C++ library not found via pkg-config, system headers, or Alien::MLPack. Install libmlpack-dev libarmadillo-dev (Debian/Ubuntu) or Alien::MLPack from CPAN.\n";
-    exit 0;
+    die "mlpack/armadillo C++ library not found via pkg-config, system headers, or Alien::MLPack. Install libmlpack-dev libarmadillo-dev libensmallen-dev (Debian/Ubuntu) or Alien::MLPack from CPAN.\n";
 }
 
 my ($cflags, $libs, $using_system) = _probe_mlpack();
@@ -44,7 +64,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($using_system ? () : ('Alien::MLPack' => '0.011')),
+        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::MLPack' => '0.011')),
         'ExtUtils::MakeMaker' => '0',
         'ExtUtils::CppGuess'  => '0.26',
         'PDL'                 => '2.093',

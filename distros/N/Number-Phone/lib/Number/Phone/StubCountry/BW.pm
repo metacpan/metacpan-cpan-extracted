@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101548;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -32,15 +32,12 @@ my $formatters = [
                 },
                 {
                   'format' => '$1 $2',
-                  'leading_digits' => '
-            [24-6]|
-            3[15-9]
-          ',
+                  'leading_digits' => '[2-6]',
                   'pattern' => '(\\d{3})(\\d{4})'
                 },
                 {
                   'format' => '$1 $2 $3',
-                  'leading_digits' => '[37]',
+                  'leading_digits' => '7',
                   'pattern' => '(\\d{2})(\\d{3})(\\d{3})'
                 },
                 {
@@ -58,77 +55,91 @@ my $validators = {
                 'fixed_line' => '
           (?:
             2(?:
-              4[0-48]|
-              6[0-24]|
-              9[0578]
+              1[01]|
+              31|
+              [469]\\d|
+              5[0-2]|
+              7[5-7]|
+              89
             )|
             3(?:
-              1[0-35-9]|
-              55|
-              [69]\\d|
-              7[013]|
-              81
+              [15-79]\\d|
+              2[1-5]|
+              45|
+              8[0-5]
             )|
             4(?:
-              6[03]|
-              7[1267]|
-              9[0-5]
+              [38]0|
+              42|
+              51|
+              [679]\\d
             )|
             5(?:
-              3[03489]|
-              4[0489]|
-              7[1-47]|
-              88|
-              9[0-49]
+              [056][01]|
+              1[23]|
+              2[034]|
+              [347-9]\\d
             )|
             6(?:
-              2[1-35]|
-              5[149]|
-              8[013467]
+              0[01]|
+              [258]\\d|
+              [34]0|
+              6[03]
             )
           )\\d{4}
         ',
                 'geographic' => '
           (?:
             2(?:
-              4[0-48]|
-              6[0-24]|
-              9[0578]
+              1[01]|
+              31|
+              [469]\\d|
+              5[0-2]|
+              7[5-7]|
+              89
             )|
             3(?:
-              1[0-35-9]|
-              55|
-              [69]\\d|
-              7[013]|
-              81
+              [15-79]\\d|
+              2[1-5]|
+              45|
+              8[0-5]
             )|
             4(?:
-              6[03]|
-              7[1267]|
-              9[0-5]
+              [38]0|
+              42|
+              51|
+              [679]\\d
             )|
             5(?:
-              3[03489]|
-              4[0489]|
-              7[1-47]|
-              88|
-              9[0-49]
+              [056][01]|
+              1[23]|
+              2[034]|
+              [347-9]\\d
             )|
             6(?:
-              2[1-35]|
-              5[149]|
-              8[013467]
+              0[01]|
+              [258]\\d|
+              [34]0|
+              6[03]
             )
           )\\d{4}
         ',
                 'mobile' => '
-          (?:
-            321|
-            7(?:
-              [1-8]\\d|
-              9[03]
+          7(?:
+            [1-8]\\d{3}|
+            9(?:
+              (?:
+                [03]\\d|
+                2[0-7]
+              )\\d|
+              1(?:
+                0[13-9]|
+                1[0-35-9]|
+                2\\d|
+                3[0-8]
+              )
             )
-          )\\d{5}
+          )\\d{3}
         ',
                 'pager' => '',
                 'personal_number' => '',
@@ -139,57 +150,46 @@ my $validators = {
             800\\d
           )\\d{6}
         ',
-                'voip' => '
-          79(?:
-            1(?:
-              [0-2]\\d|
-              3[0-8]
-            )|
-            2[0-7]\\d
-          )\\d{3}
-        '
+                'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"26762", "Kasane",
-"267391", "Gaborone",
-"267534", "Lobatse",
-"26729", "Letlhakane\/Orapa",
-"26724", "Francistown",
-"267393", "Gaborone",
-"26758", "Jwaneng",
-"267316", "Gaborone",
-"267538", "Ramotswa",
-"267315", "Gaborone",
-"26746", "Serowe",
-"267395", "Gaborone",
-"267371", "Gaborone",
-"267319", "Gaborone",
-"267530", "Lobatse",
-"267313", "Gaborone",
-"267654", "Kgalagadi",
-"26754", "Barolong\/Ngwaketse",
-"26759", "Molepolole",
-"267312", "Gaborone",
+$areanames{en} = {"26759", "Molepolole",
+"26728", "Letlhakane\/Orapa",
+"26721", "Francistown",
 "26768", "Maun",
-"267651", "Kgalagadi",
-"26736", "Gaborone",
-"267390", "Gaborone",
-"26735", "Gaborone",
-"267318", "Gaborone",
-"26747", "Mahalapye",
-"267317", "Gaborone",
-"267659", "Gantsi",
-"267397", "Gaborone",
 "26757", "Mochudi",
+"26743", "Palapye",
+"26762", "Kasane",
+"26756", "Mochudi",
+"26750", "Molepolole",
+"26748", "Palapye",
+"267550", "Kanye",
+"267524", "Lobatse\/Ramotswa",
+"26723", "Francistown",
+"26763", "Ghanzi",
+"2673", "Gaborone",
+"26754", "Kanye",
+"26727", "Letlhakane\/Orapa",
+"26744", "Mahalapye",
+"267260", "Molepolole",
+"26765", "Ghanzi\/Kgalagadi",
+"26746", "Serowe",
+"26725", "Selebi\-Phikwe",
+"26729", "Letlhakane\/Orapa",
+"26751", "Jwaneng",
+"26758", "Jwaneng",
+"26747", "Mahalapye",
+"26724", "Francistown",
+"26753", "Lobatse",
+"26764", "Ghanzi\/Kgalagadi",
+"26766", "Maun",
+"267551", "Borolong\/Ngwaketse",
+"26760", "Kasane",
 "26726", "Selebi\-Phikwe",
-"267310", "Gaborone\ \(outer\)",
-"267539", "Ramotswa",
-"267533", "Lobatse",
-"267370", "Gaborone",
+"267520", "Lobatse",
 "26749", "Palapye",
-"267394", "Gaborone",
-"267392", "Gaborone",
-"26738", "Gaborone",};
+"26745", "Serowe",
+"267523", "Lobatse\/Ramotswa",};
 my $timezones = {
                '' => [
                        'Africa/Gaborone'

@@ -17,7 +17,7 @@ https://software.intel.com/en-us/ipp-dev-reference-histogram-of-oriented-gradien
 
 http://www.learnopencv.com/histogram-of-oriented-gradients
 
-http://www.learnopencv.com/handwritten-digits-classification-an-opencv-c-python-tutorial',0,'cv::HOGDescriptor',[[[],'@brief Creates the HOG descriptor and detector with default params.
+http://www.learnopencv.com/handwritten-digits-classification-an-opencv-c-python-tutorial',0,'cv::HOGDescriptor',[[[],'@brief Creates the HOG descriptor and detector with default parameters.
 
     aqual to HOGDescriptor(Size(64,128), Size(16,16), Size(8,8), Size(8,8), 9 )'],[[['Size','_winSize','',[]],['Size','_blockSize','',[]],['Size','_blockStride','',[]],['Size','_cellSize','',[]],['int','_nbins','',[]],['int','_derivAperture','1',[]],['double','_winSigma','-1',[]],['HOGDescriptor_HistogramNormType','_histogramNormType','HOGDescriptor::L2Hys',[]],['double','_L2HysThreshold','0.2',[]],['bool','_gammaCorrection','false',[]],['int','_nlevels','HOGDescriptor::DEFAULT_NLEVELS',[]],['bool','_signedGradient','false',[]]],'@overload
     @param _winSize sets winSize with given value.
@@ -32,10 +32,14 @@ http://www.learnopencv.com/handwritten-digits-classification-an-opencv-c-python-
     @param _gammaCorrection sets gammaCorrection with given value.
     @param _nlevels sets nlevels with given value.
     @param _signedGradient sets signedGradient with given value.'],[[['String','filename','',['/C','/Ref']]],'@overload
+
+    Creates the HOG descriptor and detector and loads HOGDescriptor parameters and coefficients for the linear SVM classifier from a file.
     @param filename The file name containing HOGDescriptor properties and coefficients for the linear SVM classifier.']]],
-['QRCodeDetector',[],'@brief Groups the object candidate rectangles.
+['QRCodeEncoder',[],'@brief Groups the object candidate rectangles.
     @param rectList  Input/output vector of rectangles. Output vector includes retained and grouped rectangles. (The Python list is not modified in place.)
     @param weights Input/output vector of weights of rectangles. Output vector includes weights of retained and grouped rectangles. (The Python list is not modified in place.)
     @param groupThreshold Minimum possible number of rectangles minus 1. The threshold is used in a group of rectangles to retain it.
-    @param eps Relative difference between sides of the rectangles to merge them into a group.',0,'cv::QRCodeDetector',[[[],'']]],
+    @param eps Relative difference between sides of the rectangles to merge them into a group.',1,'cv::QRCodeEncoder::create',[[[],'@brief Constructor
+    @param parameters QR code encoder parameters QRCodeEncoder::Params']]],
+['QRCodeDetector',[],'',0,'cv::QRCodeDetector',[[[],'']]],
 );

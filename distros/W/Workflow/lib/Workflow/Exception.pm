@@ -1,7 +1,6 @@
 package Workflow::Exception;
 
 use warnings;
-use strict;
 use v5.14.0;
 
 # Declare some of our exceptions...
@@ -38,7 +37,7 @@ my %TYPE_LOGGING = (
 );
 
 
-$Workflow::Exception::VERSION   = '2.12';
+$Workflow::Exception::VERSION   = '2.13';
 @Workflow::Exception::ISA       = qw( Exporter Exception::Class::Base );
 @Workflow::Exception::EXPORT_OK = keys %TYPE_CLASSES;
 
@@ -120,7 +119,7 @@ Workflow::Exception - Base class for workflow exceptions
 
 =head1 VERSION
 
-This documentation describes version 2.12 of this package
+This documentation describes version 2.13 of this package
 
 =head1 SYNOPSIS
 

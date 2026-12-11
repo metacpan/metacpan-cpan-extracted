@@ -60,9 +60,9 @@ For missing tools, try C<search-tools> with keywords, or
 C<discover-brokers> for connection errors and C<list-tools> to refresh
 discovery; your MCP client may also need to
 refresh its cached list. C<--tool-help> only shows the broker's own
-tools, not those of its children. Ordinary children start lazily. Use C<--eager>
-after the child specification for services that accept independent
-connections, such as Vim or browser brokers.
+tools, not those of its children. All enabled stdio children start at
+broker startup, including hidden ones. Use C<--idle> for foreign servers
+that should stop when unused.
 
 =head1 TOOLS
 
@@ -82,8 +82,9 @@ Hidden servers are listed, with instructions on how to discover their tools.
 Search full tool definitions from visible downstream servers, or one
 explicitly selected server (including hidden ones), but not the broker's
 own tools. BM25 ranks matches using names, descriptions, and argument names
-and descriptions. Returns up to 25 compact text entries, ordered by relevance;
-if more match, reports how many were omitted. Search for C<edit lines in vim
+and descriptions. Returns up to 25 distinct definitions, ranked by the best
+matching qualified name; shared sections appear at their first match.
+If more match, reports how many definitions were omitted. Search for C<edit lines in vim
 buffer> without knowing its broker, then call C<PREFIX.TOOL> via C<call-tool>.
 
 =item list-tools
@@ -108,6 +109,14 @@ descriptions are omitted even when other constraints change. The most recent
 occurrence of that name supplies the omitted information; each request
 starts fresh. No schema content is truncated;
 unknown JSON Schema keywords are shown verbatim. Blank lines separate tools.
+
+Both discovery tools compare all advertised definition fields, ignoring only
+the prefix (everything before the last dot). Identical complete tool sets at
+different prefixes are declared once; further nested prefixes are separate.
+Shared definitions of partially overlapping sets are grouped by their provider
+prefixes. Use any equivalent prefix in the qualified name to call a tool.
+Equivalence concerns definitions in this discovery snapshot, not permissions,
+configuration or resources. Explicit broker selection still limits discovery.
 Use C<broker> and C<name> to retrieve the original JSON Schema if needed.
 Discovery results contain only MCP text content, no C<structuredContent>.
 Without C<broker>, hidden servers are omitted. Unknown broker names or
@@ -140,11 +149,11 @@ the server's instance name or permission rules.
 
 For direct execution, use C<PREFIX --- PROGRAM ARG... --->:
 
-   mcp-multibroker vim --- mcp-vim --bind :: --- --eager \
+   mcp-multibroker vim --- mcp-vim --bind :: --- \
                    files --- mcp-fs '/home/alice/project with spaces' ---
 
 The next exact C<---> argument closes the list. Everything inside, including
-C<-->, C<--eager> and C<--bearer>, is passed unchanged to the child. There is
+C<-->, C<--idle> and C<--bearer>, is passed unchanged to the child. There is
 no shell interpretation. Empty arguments are preserved; the program must be
 nonempty. An empty list or missing closing delimiter is an error.
 
@@ -167,8 +176,10 @@ Broker-wide options precede the first server entry. Downstream options
 follow that server's URL or closing C<--->; Getopt::Long stops at the next
 prefix. Options inside an argv list belong exclusively to the child.
 
-C<--hidden> after a server keeps its tools out of normal MCP C<tools/list>
-and unfiltered C<list-tools> results. This reduces the initial tool list
+C<--hidden> after a server keeps its ordinary tools out of MCP C<tools/list>
+and unfiltered C<list-tools> results. Tools declaring nonempty
+C<openai/fileParams> metadata remain in native C<tools/list> because
+the client needs the actual descriptor to supply file objects. This reduces the initial tool list
 for large or rarely used servers. C<discover-brokers> still lists it;
 C<list-tools broker=PREFIX> or C<search-tools broker=PREFIX>
 returns its definitions; unqualified searches omit hidden tools, and
@@ -176,7 +187,7 @@ C<call-tool> still works. Hiding affects advertisement, not permissions.
 C<--disable> after a server excludes it entirely: no child is started,
 no HTTP connection is made, and its tools and events cannot be discovered or called.
 The prefix stays reserved so a reverse connection cannot take its place.
-This takes precedence over C<--eager> and C<--required>; remove the flag
+This takes precedence over C<--idle> and C<--required>; remove the flag
 to re-enable the server.
 
 C<--guard> after a configured server requires multibroker permission
@@ -192,16 +203,14 @@ the original argument object. Webhooks bypass the multibroker.
 This is experimental, for trusted single-user installations. Callback bodies
 and downstream errors are not translated between webhook wire profiles.
 
-C<--eager> after either stdio form starts that child at
-multibroker startup rather than waiting for its first MCP use. This is useful
-for children that also provide their own TCP service, such as C<mcp-vim>.
-Other stdio children remain lazy. Eager startup attempts one connection and
-logs failures; it does not continually restart failed children.
-C<--required> implies C<--eager> and makes the multibroker exit with failure
-if that child cannot initialize or later disconnects unexpectedly. A supervisor
-can then restart the broker. An explicitly accepted managed idle shutdown is
-not a failure; the child can be started again on the next use. Both options
-apply only to spawned stdio children, never remote HTTP peers.
+All enabled stdio children start at multibroker startup. Startup attempts
+one connection per child and logs failures; it does not continually restart
+failed children. C<--required> makes the multibroker exit with failure if
+that child cannot initialize or later disconnects unexpectedly. A supervisor
+can then restart the broker. Intentional idle shutdown is not a failure;
+the child can be started again on the next use. C<--idle> optionally
+enforces idle shutdown for children that do not manage their own lifetime.
+These options apply only to spawned stdio children, never remote HTTP peers.
 
 =head2 Reverse connections
 
@@ -242,8 +251,14 @@ Each downstream connection advertises C<anyevent-mcp/multibroker> version 1
 in its client capabilities. A spawned stdio child can request managed idle
 shutdown with C<anyevent-mcp/idle-exit>. When no calls are outstanding, the
 broker may send C<anyevent-mcp/shutdown>; the child acknowledges before
-exiting. This is optional and never makes HTTP children exit. Unexpected
-disconnects are logged, not proactively restarted. A later use reconnects.
+exiting. This is independent of C<--idle>. With C<--idle>, the broker can
+also close a child after the configured idle interval, even if it has
+background responsibilities not visible through MCP. Use this only for
+disposable working sessions. Discovery can restart stopped children;
+C<--hidden> prevents unqualified compact searches and listings from doing
+so, but native C<tools/list> still checks hidden children for file tools. Neither idle
+policy makes HTTP children exit. Unexpected disconnects are logged, not
+proactively restarted. A later use reconnects.
 
 =head1 PERMISSION PROMPTS
 
@@ -371,7 +386,8 @@ C<destructiveHint: false> and C<idempotentHint: true> instead. All other
 annotations and tool properties are preserved, as are the definitions of
 tools not annotated as read-only. The broker's own tools keep their
 original annotations. The compact C<search-tools> and C<list-tools>
-results already omit annotations and are unaffected.
+results omit annotations, but compare the advertised definitions, including
+annotations, when checking equivalence.
 
 Why would you want this? For example, ChatGPT dots do proactive research
 in the background using read-only tools from connected apps (see
@@ -407,8 +423,9 @@ DATE must be a supported MCP revision. Applies to HTTP and stdio children.
 
 =item --hidden
 
-Omit the preceding child's tools from ordinary tool discovery,
-including unfiltered C<list-tools>. Discover its definitions with
+Omit the preceding child's ordinary tools from native discovery and its
+tools from unfiltered C<list-tools>. Native file-parameter tools remain
+advertised. Discover its other definitions with
 C<list-tools> specifying its C<broker> prefix. Its tools remain
 callable by name. Applies to HTTP and stdio children.
 
@@ -425,18 +442,29 @@ HTTP and stdio children.
 
 Ignore the preceding downstream entry without removing it from the command
 line. No startup, discovery or calls; the prefix remains reserved.
-Overrides C<--eager> and C<--required>. Applies to HTTP and stdio children.
+Overrides C<--idle> and C<--required>. Applies to HTTP and stdio children.
 
-=item --eager
+=item --idle[=SECONDS]
 
-Start the preceding stdio child at broker startup instead of on
-first use. Not available for HTTP children.
+Stop the preceding stdio child after this many seconds without outstanding
+MCP operations or requests. Nonnegative integer seconds, default 0 (off);
+C<--idle> without a value means 300 seconds. The stream is closed first,
+then TERM and KILL are sent if the child does not exit. Restarts on demand.
+Does not honor application-specific idle vetoes; normally unnecessary for
+native AnyEvent::MCP servers. Not available for HTTP children.
+
+=item --discovery-idle=SECONDS
+
+Shorter idle interval for a child that has only been initialized or queried
+for discovery since it started. Default 10 seconds, capped at C<--idle>.
+Zero disables the shorter interval. Only effective with positive C<--idle>.
+Not available for HTTP children.
 
 =item --required
 
 Require the preceding stdio child to initialize and remain connected.
-Implies C<--eager>; an unexpected disconnect causes the broker to exit.
-Managed idle shutdown is permitted. Not available for HTTP children.
+An unexpected disconnect causes the broker to exit. Intentional idle
+shutdown is permitted. Not available for HTTP children.
 
 =back
 
@@ -464,9 +492,12 @@ discover individual downstream registries.
 =item --auto-deny SPEC
 
 The default selector is C<tool>. For example, C<--auto-allow files.stat>
-matches a guarded call to that broker-visible tool. Automatic rules apply
-to the broker's permission checks, not a downstream server's independent
-policy.
+matches a guarded call to that broker-visible tool.
+C<--auto-allow user=alice> allows all guarded calls from C<global:alice>;
+C<--auto-allow user=instance:alice,tool=files.stat> permits just that tool
+for the instance-scoped user. Automatic rules apply to the broker's
+permission checks, not a downstream server's independent policy or
+delegated permission prompts.
 
 =back
 
@@ -504,16 +535,17 @@ my $server_options = mcp_getoptions
          ["--listen", "Keep the upstream HTTP listener active alongside stdio or --connect"],
          ["--no-readonly-hint", "Advertise read-only downstream tools as non-destructive and idempotent, but not read-only"],
          "Downstream options (after the URL or closing ---):",
-         ["--eager", "Start the preceding stdio child at broker startup"],
-         ["--required", "Require stdio child; implies --eager, exit on failure"],
+         ["--idle[=SECONDS]", "Stop idle stdio child (default off; 300 seconds if no value)"],
+         ["--discovery-idle=SECONDS", "Shorter idle timeout before first actual use (default 10, requires --idle)"],
+         ["--required", "Require stdio child; exit on unexpected failure"],
          ["--bearer TOKEN", "Authenticate to the preceding HTTP child"],
          ["--force-protocol DATE", "Override preceding child's broken MCP version negotiation"],
-         ["--hidden", "Hide child's tools from default discovery; explicit list-tools and calls still work"],
+         ["--hidden", "Hide child's ordinary tools from default discovery; native file-parameter tools remain visible"],
          ["--guard", "Ask permission before forwarding tool calls to this child; exclude its events"],
          ["--disable", "Exclude the preceding child entirely, keeping its prefix reserved"],
       ],
       examples    => "  $0 --ask auto files 'stdio:mcp-fs /home/alice/src/project'\n"
-         . "  $0 files --- mcp-fs /home/alice/src/project --- --eager\n"
+         . "  $0 files --- mcp-fs /home/alice/src/project ---\n"
          . "  $0 vim --- mcp-vim --bind :: --- --required\n"
          . "  $0 remote https://example.org/mcp/ --bearer TOKEN\n"
          . "  $0 --name tools --print-url",
@@ -531,7 +563,8 @@ $ask_mode //= $ENV{PERL_ANYEVENT_MCP_PERMISSION_ASK} || "helper";
 $ask_mode =~ /\A(?:helper|tty|tk|ansi|xterm-ansi|auto|mcp|none)\z/
    or die "--ask must be helper, tty, tk, ansi, xterm-ansi, auto, mcp, or none\n";
 
-my (%broker, %disabled, %stdio, %eager, %required, %hidden, %guarded, %progress);
+my (%broker, %disabled, %stdio, %required, %hidden, %guarded, %progress);
+my (%idle, %discovery_idle, %used, %idle_timer);
 my $shutting_down;
 my @prompts;
 my $prompt;
@@ -634,6 +667,33 @@ sub on_input {
    };
 }
 
+sub actual_operation {
+   defined $_[0] && $_[0] !~ /\A(?:(?:tools|events)\/list|anyevent-mcp\/shutdown)\z/
+}
+
+sub on_child_activity {
+   my ($prefix, $client, $method) = @_;
+
+   return unless $idle{$prefix};
+   $used{$prefix} = 1 if actual_operation $method;
+   delete $idle_timer{$prefix};
+   return if !$client->{connected} || keys %{$client->{operations}} || keys %{$client->{incoming}}
+      || $client->{idle_shutdown_pending} || $client->{idle_shutdown_expected};
+
+   my $seconds = $idle{$prefix};
+   $seconds = $discovery_idle{$prefix} if !$used{$prefix} && $discovery_idle{$prefix}
+      && $discovery_idle{$prefix} < $seconds;
+   $idle_timer{$prefix} = AE::timer $seconds, 0, sub {
+      delete $idle_timer{$prefix};
+      return if !$client->{connected} || keys %{$client->{operations}} || keys %{$client->{incoming}}
+         || $client->{idle_shutdown_pending} || $client->{idle_shutdown_expected};
+
+      delete $used{$prefix};
+      mcp_log "$prefix: idle shutdown";
+      $client->close;
+   };
+}
+
 sub on_child_notification {
    my ($prefix, $client, $method, $params) = @_;
 
@@ -662,12 +722,14 @@ sub on_child_notification {
             . ($result->{message} || "child is busy");
       }
       delete $client->{idle_shutdown_pending};
+      on_child_activity $prefix, $client;
    });
 }
 
 # required children must not leave spawned peers running after broker failure.
 sub required_failure {
    my ($prefix, $message) = @_;
+   return if $shutting_down;
    AE::log error => "$prefix: required child $message";
    $shutting_down = 1;
    $_->close for values %broker;
@@ -677,6 +739,8 @@ sub required_failure {
 sub on_child_close {
    my ($prefix, $client, $error) = @_;
 
+   delete $idle_timer{$prefix};
+   delete $used{$prefix};
    return if $shutting_down;
    if (delete $client->{idle_shutdown_expected}) {
       mcp_log "$prefix: managed idle shutdown";
@@ -704,7 +768,13 @@ sub broker_config {
          extensions  => { "anyevent-mcp/multibroker" => { version => 1 } },
       },
       on_request      => \&on_input,
-      on_ready        => sub { mcp_log "$prefix: connected" },
+      on_ready        => sub {
+         my ($client) = @_;
+         mcp_log "$prefix: connected";
+         $used{$prefix} = scalar grep actual_operation ($_->{method}), values %{$client->{operations}};
+         on_child_activity $prefix, $client;
+      },
+      on_activity     => sub { on_child_activity ($prefix, @_) },
       on_notification => sub { on_child_notification ($prefix, @_) },
       on_close        => sub { on_child_close ($prefix, @_) },
    )
@@ -762,13 +832,14 @@ while (@ARGV) {
    }
 
    my %config = broker_config $prefix;
-   my ($hide, $guard, $disable, $eager, $require);
+   my ($hide, $guard, $disable, $require, $idle, $discovery_idle);
    Getopt::Long::GetOptionsFromArray (\@ARGV,
-      "eager" => sub { $eager = 1 },
+      "idle:300" => \$idle,
+      "discovery-idle=f" => \$discovery_idle,
       "hidden" => sub { $hide = 1 },
       "guard" => sub { $guard = 1 },
       "disable" => sub { $disable = 1 },
-      "required" => sub { $eager = $require = 1 },
+      "required" => sub { $require = 1 },
       "bearer=s" => sub {
          !defined $command && $url =~ m{\Ahttps?://} or die "Authentication options require an HTTP broker\n";
          length $_[1] or die "Missing bearer token for '$prefix'\n";
@@ -784,10 +855,13 @@ while (@ARGV) {
       next;
    }
    defined $command || !$require or die "--required requires a stdio broker ('$prefix')\n";
-   defined $command || !$eager or die "--eager requires a stdio broker ('$prefix')\n";
+   defined $command || !defined $idle && !defined $discovery_idle
+      or die "--idle and --discovery-idle require a stdio broker ('$prefix')\n";
+   $idle >= 0 && $discovery_idle >= 0 or die "Negative idle timeout ('$prefix')\n";
    $hidden{$prefix} = 1 if $hide;
    $guarded{$prefix} = 1 if $guard;
-   $eager{$prefix} = 1 if $eager;
+   $idle{$prefix} = $idle if $idle;
+   $discovery_idle{$prefix} = $discovery_idle // 10 if $idle;
    $required{$prefix} = 1 if $require;
 
    if (defined $command) {
@@ -814,11 +888,17 @@ sub broker_alias {
    $name
 }
 
+sub file_params {
+   my ($tool) = @_;
+   ref $tool->{_meta} eq "HASH" && ref $tool->{_meta}{"openai/fileParams"} eq "ARRAY"
+      && @{$tool->{_meta}{"openai/fileParams"}}
+}
+
 sub all_tools {
-   my ($req, $done, $name, $include_hidden) = @_;
+   my ($req, $done, $name, $native) = @_;
 
    my @tools = defined $name ? () : map @{$_->list}, @{$req->{server}{toolsets}};
-   my @prefix = defined $name ? ($name) : grep $include_hidden || !$hidden{$_}, sort keys %broker;
+   my @prefix = defined $name ? ($name) : grep $native || !$hidden{$_}, sort keys %broker;
    my @results;
    my %pending = map { $_ => 1 } @prefix;
    my $remaining = @prefix;
@@ -855,7 +935,7 @@ sub all_tools {
                         idempotentHint  => Types::Serialiser::true,
                      }) : ()),
                }
-            } @$result];
+            } grep !$native || !$hidden{$prefix} || file_params ($_), @$result];
          } else {
             AE::log warn => "$prefix: $result->{message}";
          }
@@ -1030,7 +1110,7 @@ sub search_tools {
 
    # Query terms are a set: repeating a word in the request has no extra weight.
    my %query = map { $_ => 1 } $words->($query);
-   return ([], 0) unless %query;
+   return unless %query;
 
    # Build per-tool term frequencies (tf), document lengths and the number
    # of tools containing each query term (df). No persistent index needed.
@@ -1066,8 +1146,7 @@ sub search_tools {
       push @scored, [$score, $tool] if $score > 0;
    }
    @scored = sort { $b->[0] <=> $a->[0] || $a->[1]{name} cmp $b->[1]{name} } @scored;
-   my @ranked = map $_->[1], @scored[0 .. ($#scored < 24 ? $#scored : 24)];
-   (\@ranked, scalar @scored)
+   map $_->[1], @scored
 }
 
 # Render complete schemas in compact notation, not lossy summaries.
@@ -1191,15 +1270,87 @@ sub tool_summary {
    $signature =~ s/\n\}\z//;
    $signature = "  $signature" unless $signature =~ /^  /;
    my $description = $tool->{description} // "";
+   $description .= "\nFile inputs require a direct tool call for client file injection; call-tool only works with an already resolved file object."
+      if file_params $tool;
    $description =~ s/\r\n?/\n/g;
    $description =~ s/^/  /mg;
 
    join "\n", $tool->{name}, $signature, "  --", $description
 }
 
+# A qualified tool name consists of a prefix (possibly nested) and its last
+# component. Compare all advertised definition fields except that prefix.
+sub tool_summaries {
+   my ($tools, $query) = @_;
+
+   my @ranked = defined $query ? search_tools ($tools, $query) : @$tools;
+   return "" unless @ranked;
+
+   my (%definition, %id, %catalog, @groups);
+   for my $tool (@$tools) {
+      my ($prefix, $name) = $tool->{name} =~ /\A(.+)\.([^.]+)\z/;
+      my $id = defined $prefix
+         ? ($definition{schema_json ({ %$tool, name => $name })} //= scalar @groups)
+         : scalar @groups;
+
+      $groups[$id]{$prefix // ""} = $tool;
+      $id{$tool} = $id;
+      $catalog{$prefix}{$id} = 1 if defined $prefix;
+   }
+
+   # Rank the original qualified names (including their prefixes), but count
+   # each distinct definition only once, at its best matching position.
+   my %selected;
+   my @selected = grep !$selected{$_}++, map $id{$_}, @ranked;
+   my $omitted = defined $query && @selected > 25 ? @selected - 25 : 0;
+   splice @selected, 25 if $omitted;
+
+   # Collapse identical complete namespaces first, using their sets of IDs.
+   my (%sets, %representative, %aliases);
+   for my $prefix (sort keys %catalog) {
+      my $key = join ",", sort { $a <=> $b } keys %{$catalog{$prefix}};
+      my $rep = $representative{$prefix} = $sets{$key} //= $prefix;
+      push @{$aliases{$rep}}, $prefix if $rep ne $prefix;
+   }
+
+   # Partition the selected definitions by their remaining provider sets.
+   # Leave unshared definitions in place; shared sections follow the rank
+   # of their first member, with the other members in rank order.
+   my (%sections, @sections, %shown);
+   for my $id (@selected) {
+      my $group = $groups[$id];
+      my @prefix = sort grep !length || $representative{$_} eq $_, keys %$group;
+      my $section = [\@prefix, []];
+      $section = $sections{join " ", @prefix} ||= $section if @prefix > 1;
+      push @sections, $section unless @{$section->[1]};
+      push @{$section->[1]}, $group->{$prefix[0]};
+      $shown{$_} = 1 for @prefix;
+   }
+
+   my @text;
+   for my $prefix (sort keys %shown) {
+      next unless $aliases{$prefix};
+      push @text, "Identical complete tool sets (interchange prefixes): " . join (", ", $prefix, @{$aliases{$prefix}}) . ".";
+   }
+
+   my %seen;
+   for my $section (@sections) {
+      my ($prefix, $items) = @$section;
+
+      push @text, "Shared definitions (next " . @$items . "; interchange prefixes): " . join (", ", @$prefix) . "."
+         if @$prefix > 1;
+      push @text, map tool_summary ($_, \%seen), @$items;
+   }
+
+   push @text, "$omitted more matching tool definitions; refine query." if $omitted;
+   join "\n\n", @text
+}
+
 sub tool_detail {
    my ($tool) = @_;
-   join "\n", $tool->{name}, $tool->{description} // "", "inputSchema:",
+   join "\n", $tool->{name}, $tool->{description} // "",
+      (file_params ($tool) ? "File inputs require a direct tool call for client file injection; call-tool only works with an already resolved file object." : ()),
+      "inputSchema:",
       AnyEvent::MCP::json->canonical->pretty->encode ($tool->{inputSchema} || {})
 }
 
@@ -1344,7 +1495,7 @@ $toolset->tool (discover_brokers =>
    },
 );
 $toolset->tool (search_tools =>
-   "BM25 search full tool definitions; return up to 25 compact text signatures with nested arguments, constraints and descriptions. broker selects one, including hidden.",
+   "BM25 search full tool definitions; up to 25 distinct compact signatures with complete nested arguments, constraints and descriptions. Group identical definitions across prefixes. broker selects one, including hidden.",
    {
       type => "object",
       required => ["query"],
@@ -1367,18 +1518,12 @@ $toolset->tool (search_tools =>
       return $req->error ("Unknown broker '$name'") if defined $name && (ref $name || !exists $broker{$name});
 
       all_tools $req, sub {
-         my ($tools, $matches) = search_tools $_[0], $args->{query};
-         my %seen;
-         my $text = join "\n\n", map tool_summary ($_, \%seen), @$tools;
-         $text = "No matching tools." unless @$tools;
-         $text .= "\n\n" . ($matches - @$tools) . " more matching tools; refine query."
-            if $matches > @$tools;
-         tool_text $req, $text;
+         tool_text $req, (tool_summaries ($_[0], $args->{query}) || "No matching tools.");
       }, $name;
    },
 );
 $toolset->tool (list_tools =>
-   "List complete compact text tool signatures; broker selects one downstream (including hidden). broker+name returns original JSON inputSchema. Native tools/list unchanged.",
+   "List complete compact tool signatures, grouping identical definitions across prefixes. broker selects one downstream (including hidden); broker+name returns original JSON inputSchema. Native tools/list unchanged.",
    {
       type => "object",
       properties => {
@@ -1405,16 +1550,15 @@ $toolset->tool (list_tools =>
       all_tools $req, sub {
          my $tools = $_[0];
          $tools = [grep $_->{name} eq "$name.$tool", @$tools] if defined $tool;
-         my %seen;
-         my $text = join "\n\n", map {
-            defined $tool ? tool_detail ($_) : tool_summary ($_, \%seen)
-         } @$tools;
+         my $text = defined $tool
+            ? join ("\n\n", map tool_detail ($_), @$tools)
+            : tool_summaries ($tools);
          tool_text $req, length $text ? $text : "No tools.";
       }, $name;
    },
 );
 $toolset->tool (call_tool =>
-   "Call tool by prefixed name from list-tools. Use when not directly exposed; call loaded tools directly.",
+   "Call tool by prefixed name from list-tools. Use when not directly exposed; call loaded tools directly. Automatic file injection needs a direct call.",
    {
       type       => "object",
       required   => ["name"],
@@ -1461,22 +1605,22 @@ mcp_config
    on_error => sub { AE::log error => "MCP dispatch $_[1]{method}: $_[2]" },
    short_instructions => "MCP tool router. search-tools ranks visible tools; broker=NAME includes hidden. Discovery returns compact text with complete parameter constraints. call-tool invokes a match.",
    instructions => <<'EOF';
-Proxy MCP servers as PREFIX.TOOL. search-tools ranks full definitions from visible brokers, or one broker (including hidden), and returns up to 25 compact text signatures. list-tools returns compact signatures with complete nested arguments, bounds, defaults and descriptions, without truncation; broker=NAME name=TOOL retrieves the original inputSchema. '!' marks required arguments; '...' means arbitrary additional object properties; '--' introduces an inline argument description or the final multiline tool description. Repeated parameter descriptions may be omitted. 'name: <as before>' means the entire parameter schema matches its previous occurrence by name in this response. Discovery omits MCP annotations. call-tool invokes a prefixed tool name. discover-brokers lists all servers, including hidden ones. Tools may change.
+Proxy MCP servers as PREFIX.TOOL. search-tools ranks full definitions from visible brokers, or one broker (including hidden), and returns up to 25 distinct compact tool definitions. list-tools returns compact signatures with complete nested arguments, bounds, defaults and descriptions, without truncation; broker=NAME name=TOOL retrieves the original inputSchema. '!' marks required arguments; '...' means arbitrary additional object properties; '--' introduces an inline argument description or the final multiline tool description. Repeated parameter descriptions may be omitted. 'name: <as before>' means the entire parameter schema matches its previous occurrence by name in this response. Identical complete tool sets: every advertised definition at each listed prefix (before the last dot) is identical except for that prefix. Shared definitions (next N): only the next N definitions are shared. Substitute any listed prefix in a qualified tool name; equivalence does not imply identical resources or permissions. Discovery omits MCP annotations. call-tool invokes a prefixed tool name. discover-brokers lists all servers, including hidden ones. Tools may change.
 EOF
 
-# start selected stdio children now, before the upstream event loop starts.
+# start all enabled stdio children now, before the upstream event loop starts.
 # their asynchronous initialization completes once that loop is running.
 # optional children can still be reconnected by a later MCP request.
 mcp_tool_help ($server_options->{tool_help}, $toolset);
 delete $server_options->{tool_help};
-for my $prefix (sort keys %eager) {
+for my $prefix (sort keys %stdio) {
    $broker{$prefix}->connect (sub {
       my ($success, $error) = @_;
 
       if (!$success && $required{$prefix}) {
          required_failure $prefix, "initialization failed: $error->{message}";
       }
-      AE::log warn => "$prefix: eager startup failed: $error->{message}"
+      AE::log warn => "$prefix: startup failed: $error->{message}"
          unless $success;
    });
 }
@@ -1494,7 +1638,7 @@ mcp_start
       my ($server, $req) = @_;
 
       AE::log debug => "multibroker list-tools";
-      all_tools $req, sub { $req->reply ({ tools => $_[0] }) };
+      all_tools $req, sub { $req->reply ({ tools => $_[0] }) }, undef, 1;
    },
    on_tools_call => sub {
       my ($server, $req, $args) = @_;
@@ -1504,4 +1648,5 @@ mcp_start
 
 $shutting_down = 1;
 $_->close for values %broker;
+$broker{$_}->wait_stopped for keys %stdio;
 

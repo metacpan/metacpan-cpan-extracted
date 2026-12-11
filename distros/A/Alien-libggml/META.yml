@@ -1,0 +1,47 @@
+---
+abstract: 'Find or build the ggml tensor library'
+author:
+  - 'C.J. Collier <cjac@google.com>'
+build_requires:
+  Alien::Build::MM: '0.32'
+  Test::Alien: '0'
+  Test::More: '0.88'
+configure_requires:
+  Alien::Build: '1.40'
+  Alien::Build::MM: '0.32'
+  Alien::Build::Plugin::Build::CMake: '0.99'
+  ExtUtils::MakeMaker: '6.52'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Alien-libggml
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Alien::Base: '0.038'
+  Alien::Build: '0.25'
+  perl: '5.010'
+resources:
+  bugtracker: https://github.com/PDLPorters/Alien-libggml/issues
+  repository: https://github.com/PDLPorters/Alien-libggml.git
+version: '0.004'
+x_alienfile:
+  generated_by: 'Alien::Build::MM version 2.88'
+  requires:
+    share:
+      Alien::cmake3: '0.02'
+      Archive::Tar: '0'
+      Config: '0'
+      HTTP::Tiny: '0.044'
+      IO::Socket::SSL: '1.56'
+      IO::Zlib: '0'
+      Mozilla::CA: '0'
+      Net::SSLeay: '1.49'
+      URI: '0'
+    system: {}
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

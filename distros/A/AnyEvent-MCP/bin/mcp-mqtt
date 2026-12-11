@@ -31,7 +31,8 @@ A missing message means none was observed, not that the topic is absent.
 
 Subscribe temporarily to an MQTT filter. C<mode> selects retained, live or
 all received messages; default retained. C<topics_only> returns distinct
-topic names. Stop at C<count>, the byte limit, or C<timeout>. MQTT has no
+topic names. Stop at C<count>, the byte limit, or C<timeout> (0.05 to 300
+seconds, default 2 seconds or 5 seconds with C<publish>). MQTT has no
 topic-list operation or end-of-retained-data marker. Subscribe separately to
 C<$SYS/#> to inspect broker statistics.
 
@@ -87,8 +88,8 @@ forward individual user identity). The MQTT account's broker ACLs
 still apply. Ordinary tools have separate read, publish and
 publish-retained permissions. Account identity is part of their scope.
 
-Start the multibroker child eagerly when using events. The ordinary
-stdio inactivity exit remains enabled without subscriptions; active
+The multibroker starts its children at startup, restoring event leases.
+The ordinary stdio inactivity exit remains enabled without subscriptions; active
 event leases prevent it. Leases survive restart, but clean MQTT
 sessions cannot collect offline traffic.
 Monitor status shows connection/subscription failures and reconnects.
@@ -642,7 +643,7 @@ mcp_tool collect => "Collect matching MQTT messages. Retained survey by default;
    (schema (["filter"],
       filter => $topic_schema,
       mode => { enum => [qw(retained live all)] },
-      timeout => $timeout_schema,
+      timeout => { %$timeout_schema, maximum => 300 },
       count => { type => "integer", minimum => 1, maximum => 1000 },
       max_bytes => { type => "integer", minimum => 256, maximum => 1048576 },
       topics_only => { type => "boolean" },
@@ -658,7 +659,7 @@ mcp_tool collect => "Collect matching MQTT messages. Retained survey by default;
       $mode =~ /\A(?:retained|live|all)\z/ && (!$pub || $mode eq "live") or die "Invalid mode (exchange requires live)\n";
       my $collect = {
          mode => $mode,
-         timeout => (number ($args->{timeout} // ($pub ? 5 : 2), .05, 20, 0)),
+         timeout => (number ($args->{timeout} // ($pub ? 5 : 2), .05, 300, 0)),
          count => (number ($args->{count} // ($pub ? 1 : 1000), 1, 1000, 1)),
          max_bytes => (number ($args->{max_bytes} // 65536, 256, 1048576, 1)),
          topics_only => exists $args->{topics_only} ? boolean ($args->{topics_only}) : 0,

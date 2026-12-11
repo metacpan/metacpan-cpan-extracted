@@ -3128,7 +3128,7 @@ Stats::LikeR::Usage
 
 =head1 VERSION
 
-version 0.3505
+version 0.3506
 
 =head1 AUTHOR
 

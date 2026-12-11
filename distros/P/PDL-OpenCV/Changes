@@ -1,2 +1,8 @@
+0.002 2026-12-11
+- now barfs if `undef` given when no default value
+- add MAINTENANCE docs, utility functions - thanks @vikasnkumar
+- handle floating-point constants right (#8) - thanks @vikasnkumar
+- fix various macOS oddities with OpenCV 4.14
+
 0.001 2023-03-26
 - binding of OpenCV modules highgui, img{codecs,proc}, objdetect, tracking

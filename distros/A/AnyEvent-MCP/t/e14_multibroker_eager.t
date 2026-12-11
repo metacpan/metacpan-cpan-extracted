@@ -89,10 +89,18 @@ mcp_tool slow => "delayed", {}, sub {
       $req->result ({ pid => $$ });
    });
 };
+mcp_tool hold => "long-running operation", {}, sub {
+   my ($req) = @_;
+   my $timer;
+   $timer = AE::timer 1.25, 0, sub {
+      undef $timer;
+      $req->result ({ pid => $$ });
+   };
+};
 $force_stdio ? mcp_stdio () : mcp_start ();
 };
 
-my ($eager, $lazy) = ("$dir/eager", "$dir/lazy");
+my ($direct, $shell) = ("$dir/direct", "$dir/shell");
 my $command = sub {
    my $file = shift;
    "stdio:" . join (" ", map shell_quote ($_), $^X, "-Ilib", $child, $file)
@@ -101,8 +109,8 @@ my $command = sub {
 my $client = AnyEvent::MCP::Client::JSONL->new (
    command => [
       $^X, "-Ilib", "bin/mcp-multibroker",
-      eager => "---", $^X, "-Ilib", $child, $eager, "---", "--eager",
-      lazy  => $command->($lazy),
+      direct => "---", $^X, "-Ilib", $child, $direct, "---", "--hidden",
+      shell  => $command->($shell),
    ],
    env => {
       PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
@@ -112,21 +120,21 @@ my $client = AnyEvent::MCP::Client::JSONL->new (
 
 my ($success, $result) = wait_for (sub { $client->connect ($_[0]) });
 ok $success, "multibroker upstream connects without using downstream tools";
-ok await_file ($eager), "eager stdio child starts before its first tool request";
-ok !-e $lazy, "second stdio child remains lazy";
+ok await_file ($direct), "hidden direct argv child starts without discovery or calls";
+ok await_file ($shell), "shell command child also starts automatically";
 
-($success, $result) = wait_for (sub { $client->call ("eager.probe", {}, $_[0]) });
-ok $success && $result->{structuredContent}{prefix} eq "eager"
+($success, $result) = wait_for (sub { $client->call ("direct.probe", {}, $_[0]) });
+ok $success && $result->{structuredContent}{prefix} eq "direct"
    && $result->{structuredContent}{protocol} eq "stdio",
-   "eager child handles MCP tools";
+   "hidden child handles MCP tools";
 
-($success, $result) = wait_for (sub { $client->call ("lazy.probe", {}, $_[0]) });
-ok $success && $result->{structuredContent}{prefix} eq "lazy",
-   "lazy child starts when first used";
-ok -f $lazy, "lazy child marker created only after first use";
+($success, $result) = wait_for (sub { $client->call ("shell.probe", {}, $_[0]) });
+ok $success && $result->{structuredContent}{prefix} eq "shell",
+   "shell child handles MCP tools";
+ok -f $shell, "shell child startup marker exists";
 $client->close;
 
-# --required implies eager, even without an explicit --eager.
+# --required makes startup and unexpected disconnects mandatory.
 my $required_marker = "$dir/required";
 my $required_client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-multibroker",
@@ -137,7 +145,7 @@ my $required_client = AnyEvent::MCP::Client::JSONL->new (
    },
 );
 ($success, $result) = wait_for (sub { $required_client->connect ($_[0]) });
-ok $success && await_file ($required_marker), "--required implies eager startup";
+ok $success && await_file ($required_marker), "required child starts automatically";
 ($success, $result) = wait_for (sub { $required_client->call ("required.probe", {}, $_[0]) });
 ok $success && $result->{structuredContent}{prefix} eq "required",
    "required child has initialized successfully";
@@ -200,31 +208,36 @@ ok defined $exit_status && $exit_status != 0
    && $error_text =~ /--required requires a stdio broker/,
    "HTTP children cannot be marked required";
 
-# A flag after a broker pair belongs to that pair, not to the entire command.
-# --eager is invalid for HTTP and must not silently enable any stdio peer.
-my $stderr = Symbol::gensym;
-my $pid = IPC::Open3::open3 (my $in, my $out, $stderr,
-   $^X, "-Ilib", "bin/mcp-multibroker",
-   http => "http://127.0.0.1:12345/", "--eager",
+# Idle policies apply to subprocesses, not remote HTTP servers.
+for my $option ("--idle", "--idle=0", "--discovery-idle=10") {
+   ($exit_status, $error_text) = $broker_exit->(
+      http => "http://127.0.0.1:12345/", $option
+   );
+   ok defined $exit_status && $exit_status != 0
+      && $error_text =~ /require a stdio broker/,
+      "HTTP $option is rejected";
+}
+($exit_status, $error_text) = $broker_exit->(
+   old => "---", $^X, "-e", "exit", "---", "--eager"
 );
-close $in;
-local $/;
-my $diagnostic = <$stderr>;
-my $status = waitpid ($pid, 0);
-ok $status == $pid && ($? >> 8) != 0
-   && $diagnostic =~ /--eager requires a stdio broker/,
-   "HTTP --eager is rejected with useful error";
-close $out;
-close $stderr;
+ok defined $exit_status && $exit_status != 0 && $error_text =~ /Unknown option: eager/,
+   "obsolete eager option is rejected";
+for my $option ("--idle=-1", "--discovery-idle=-1") {
+   ($exit_status, $error_text) = $broker_exit->(
+      invalid => "---", $^X, "-e", "exit", "---", $option
+   );
+   ok defined $exit_status && $exit_status != 0 && $error_text =~ /Negative idle timeout/,
+      "negative idle timeout rejected ($option)";
+}
 
-# Disabled entries stay in argv but never produce clients, even with eager
+# Disabled entries stay in argv but never produce clients, even with idle
 # or required set before --disable. They are also absent from explicit discovery.
 my $disabled_marker = "$dir/disabled";
 my $enabled_marker = "$dir/enabled";
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-multibroker",
       off => "---", $^X, "-Ilib", $child, $disabled_marker, "---",
-         "--eager", "--required", "--disable",
+         "--idle", "--required", "--disable",
       off_http => "http://127.0.0.1:1/", "--required", "--disable",
       live => $command->($enabled_marker),
    ],
@@ -234,8 +247,8 @@ $client = AnyEvent::MCP::Client::JSONL->new (
    },
 );
 ($success, $result) = wait_for (sub { $client->connect ($_[0]) });
-ok $success && !-e $disabled_marker && !-e $enabled_marker,
-   "--disable overrides eager/required and does not start any child";
+ok $success && await_file ($enabled_marker) && !-e $disabled_marker,
+   "--disable overrides idle/required and does not start the disabled child";
 ($success, $result) = wait_for (sub { $client->tools ($_[0]) });
 ok $success && (grep $_->{name} eq "live.probe", @$result)
    && !grep (/\Aoff(?:_http)?\./, map $_->{name}, @$result),
@@ -282,7 +295,7 @@ my $alias_client = AnyEvent::MCP::Client::JSONL->new (
    },
 );
 ($success, $result) = wait_for (sub { $alias_client->call ("off_http.probe", {}, $_[0]) });
-ok $success && $result->{isError} && !-e $hyphen_marker,
+ok $success && $result->{isError},
    "disabled exact underscore prefix does not fall through to hyphen alias";
 ($success, $result) = wait_for (sub {
    $alias_client->call ("list-tools", { broker => "off_http" }, $_[0]);
@@ -308,7 +321,7 @@ mcp_tool argv => "argv bytes", {}, sub {
 };
 mcp_start;
 };
-my @args = ("", "white space", "'\"\\", "--", "--eager", "--required", "--bearer", "--ask", "*", "\xce\xbb", "\xff",
+my @args = ("", "white space", "'\"\\", "--", "--idle", "--discovery-idle=5", "--required", "--bearer", "--ask", "*", "\xce\xbb", "\xff",
    "; touch $dir/shell-ran", "\$(touch $dir/shell-ran)", "> $dir/shell-ran");
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-multibroker",
@@ -435,4 +448,125 @@ SKIP: {
    $client->close;
 }
 
+
+# Foreign child lifetime: discovery-only timeout, actual use, and restart.
+sub pause {
+   my ($seconds) = @_;
+   my $cv = AE::cv;
+   my $timer = AE::timer $seconds, 0, sub { $cv->send };
+   $cv->recv;
+}
+
+{
+   my $foreign = "$dir/foreign";
+   my $disabled = "$dir/idle-disabled";
+   my $normal = "$dir/no-short-idle";
+   $client = AnyEvent::MCP::Client::JSONL->new (
+      command => [$^X, "-Ilib", "bin/mcp-multibroker",
+         foreign => $command->($foreign) . " 0", "--hidden", "--required",
+            "--idle=1", "--discovery-idle=0.1",
+         disabled => $command->($disabled) . " 0", "--idle=0", "--discovery-idle=0.05",
+         normal => $command->($normal) . " 0", "--idle=1", "--discovery-idle=0",
+      ],
+      env => {
+         PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
+         XDG_CONFIG_HOME => "$dir/foreign-config",
+      },
+   );
+   ($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+   ok $success && await_file ($foreign) && await_file ($disabled) && await_file ($normal),
+      "all enabled children start, even hidden and idle-managed";
+   ok await_file ("$foreign.exited"), "discovery-only child exits quickly without actual use";
+   ok !-f "$disabled.exited", "discovery-idle alone does not enable shutdown";
+   ok !-f "$normal.exited", "zero discovery-idle disables shortened timeout";
+   unlink $foreign, "$foreign.exited";
+   ($success, $result) = wait_for (sub { $client->call ("list-tools", {}, $_[0]) });
+   ok $success && $result->{content}[0]{text} !~ /^foreign\./m, "compact discovery omits hidden child";
+   pause 0.15;
+   ok !-f $foreign, "compact discovery does not restart hidden child";
+   ($success, $result) = wait_for (sub { $client->tools ($_[0]) });
+   ok $success && !grep (/^foreign\./, map $_->{name}, @$result), "native listing still hides ordinary tools";
+   ok await_file ($foreign), "native listing checks hidden child for file tools";
+   ok await_file ("$foreign.exited"), "native listing does not establish an active session";
+   unlink $foreign, "$foreign.exited";
+   ($success, $result) = wait_for (sub { $client->call ("list-tools", { broker => "foreign" }, $_[0]) });
+   ok $success && !$result->{isError} && await_file ($foreign), "explicit discovery restarts hidden child";
+   ok await_file ("$foreign.exited"), "tool listing does not establish an active working session";
+   unlink "$foreign.exited";
+   ($success, $result) = wait_for (sub { $client->call ("foreign.hold", {}, $_[0]) });
+   my $pid = $result->{structuredContent}{pid};
+   ok $success && $pid, "outstanding actual operation survives even the full idle timeout";
+   pause 0.25;
+   ($success, $result) = wait_for (sub { $client->call ("foreign.probe", {}, $_[0]) });
+   ok $success && $result->{structuredContent}{pid} == $pid,
+      "after actual use discovery-only timeout no longer applies";
+   ok await_file ("$foreign.exited"), "used child eventually exits on normal idle timeout";
+   ($success, $result) = wait_for (sub { $client->call ("foreign.probe", {}, $_[0]) });
+   ok $success && $result->{structuredContent}{pid} != $pid,
+      "required child restarts after intentional forced idle shutdown";
+   ok !-f "$disabled.exited", "idle=0 child stayed alive";
+   $client->close;
+   $client->wait_stopped;
+}
+
+{
+   my $shutdown_child = "$dir/shutdown-child.pl";
+   write_file $shutdown_child, q{
+use common::sense;
+use AnyEvent::MCP ();
+my ($marker, $mode) = @ARGV;
+$| = 1;
+sub mark {
+   open my $fh, ">", "$marker.$_[0].$$" or die $!;
+   close $fh;
+}
+$SIG{TERM} = sub {
+   mark "term";
+   exit 0 if $mode eq "term";
+};
+while (defined (my $line = <STDIN>)) {
+   my $req = AnyEvent::MCP::decode_json $line;
+   next unless exists $req->{id};
+   print AnyEvent::MCP::encode_json ({
+      jsonrpc => "2.0", id => $req->{id},
+      result => $req->{method} eq "initialize"
+         ? { protocolVersion => "2025-11-25", capabilities => {},
+             serverInfo => { name => "shutdown-test", version => "1" } }
+         : {},
+   }), "\n";
+}
+mark "eof";
+if ($mode eq "eof") {
+   select undef, undef, undef, 0.2;
+   mark "clean";
+   exit 0;
+}
+sleep 1 while 1;
+};
+   for my $mode (qw(eof term kill)) {
+      my $marker = "$dir/shutdown-$mode";
+      my $child = AnyEvent::MCP::Client::JSONL->new (
+         command => [$^X, "-Ilib", $shutdown_child, $marker, $mode],
+         force_protocol => "2025-11-25",
+      );
+      ($success, $result) = wait_for (sub { $child->connect ($_[0]) });
+      ok $success, "$mode child initializes";
+      my $pid = $child->{pid};
+      $child->close;
+      if ($mode eq "eof") {
+         ($success, $result) = wait_for (sub { $child->connect ($_[0]) });
+         ok $success && $child->{pid} != $pid && -f "$marker.clean.$pid",
+            "reconnect waits for voluntary exit of previous child";
+         ok !-f "$marker.term.$pid", "EOF exit does not receive TERM";
+         $child->close;
+         $child->wait_stopped;
+      } else {
+         my $status = $child->wait_stopped;
+         ok -f "$marker.eof.$pid" && -f "$marker.term.$pid",
+            "$mode child receives EOF before escalation";
+         ok !kill (0 => $pid), "$mode child is reaped";
+         is $status & 127, 9, "TERM-resistant child receives KILL" if $mode eq "kill";
+      }
+   }
+}
 done_testing;

@@ -3051,8 +3051,9 @@ network=[
 
 [cloudflare-agentreadiness]
 ## About: https://web-bot-auth.chambers.cfdata.org/
+## See-Also: https://isitagentready.com
 
-agents="Cloudflare-AgentReadiness"
+agents=[ "AgentReadinessScanner", "Cloudflare-AgentReadiness" ]
 auth="web-bot-auth.chambers.cfdata.org"
 
 [clueweb]
@@ -3100,6 +3101,23 @@ network=[
   "157.1.136.8/30",
 ]
 
+[crawlengine]
+## Date: 2026-09-09
+## About: https://abuse.creasource.dev/abuse/
+
+agents="crawl-engine"
+domain=".creasource.dev"
+network="167.233.208.8"
+
+[crawlpolicy]
+## Date: 2026-12-04
+## About: https://crawlpolicyindex.org/bot
+
+agents="CrawlPolicyIndex"
+network=[
+  "178.128.255.20",
+]
+
 [crawlpriceindex]
 ## About: https://crawlpriceindex.com/methodology
 
@@ -3123,23 +3141,6 @@ network=[
   "116.213.20.0/22",
   "182.161.72.0/22",
   "2406:2600::/32",
-]
-
-[crawlengine]
-## Date: 2026-09-09
-## About: https://abuse.creasource.dev/abuse/
-
-agents="crawl-engine"
-domain=".creasource.dev"
-network="167.233.208.8"
-
-[crawlpolicy]
-## Date: 2026-10-13
-## About: https://crawlpolicyindex.org/bot
-
-agents="CrawlPolicyIndex"
-network=[
-  "178.128.255.20",
 ]
 
 [cysmos]
@@ -4435,7 +4436,7 @@ domain=[
 agents="FavicoHub"
 domain=".favicohub.com"
 
-[firmscounter]
+[firmscouter]
 ## Date: 2026-12-03
 ## About: https://firmscouter.com/crawler
 ## Network: https://firmscouter.com/crawler/ips.json
@@ -4613,6 +4614,24 @@ domain=".glintscout.com"
 network=[
   "67.233.187.89",
   "77.42.10.240",
+]
+
+[goldorankbot]
+## Date: 2026-12-08
+## About: https://www.monitorank.com/bot
+
+agents="GoldorankBot/"
+network=[
+  "200.234.113.175",
+  "200.234.97.173",
+  "200.234.97.7",
+  "200.234.97.184",
+  "200.234.97.254",
+  "200.234.97.166",
+  "200.234.97.20",
+  "200.234.97.32",
+  "200.234.97.231",
+  "200.234.97.99",
 ]
 
 [google]
@@ -7258,6 +7277,17 @@ agents="KosoBot"
 domain=[ ".koov.tech", ".koso.ai" ]
 network="174.129.148.39"
 
+[kyprosabot]
+## Date: 2026-12-07
+## About: https://crawl.kyprosa.com/
+## Network: https://crawl.kyprosa.com/ips.json
+
+agents="KyprosaBot"
+auth="crawl.kyprosa.com"
+network=[
+  "51.91.59.3",
+]
+
 [largerio]
 ## About: https://larger.io/bot
 
@@ -7404,6 +7434,12 @@ network=[
 agents="Mail.RU_Bot"
 domain=".mail.ru"
 
+[mapthenetbot]
+## About: https://www.mapthenet.org/bot
+
+agents="MapTheNetBot"
+auth="www.mapthenet.org"
+
 [marginalia]
 ## Date: 2026-09-09
 ## About: https://about.marginalia-search.com/article/crawler/
@@ -7508,7 +7544,7 @@ network=[
 ]
 
 [monsidobot]
-## Date: 2026-08-16
+## Date: 2026-12-07
 ## About: http://monsido.com/bot.html
 ## About: https://docs.acquia.com/web-governance/data-hosting-and-security
 
@@ -7520,11 +7556,33 @@ network=[
   "35.189.0.46",
 ]
 
+[monsidouptime]
+## Date: 2026-12-07
+## About: +http://monsido.com/uptime.html
+## About: https://docs.acquia.com/web-governance/data-hosting-and-security
+
+agents="MonsidoUptime"
+network=[
+  "34.78.27.237",
+  "34.34.150.42",
+  "34.69.190.50",
+  "35.238.182.110",
+  "35.238.182.110",
+]
+
 [morsillabot]
 ## About: https://morsilla.com/about
 
 agents="MorsillaBot"
 domain=".morsilla.com."
+
+[myceliumbot]
+## Date: 2026-12-06
+## About: https://evergreen-networks.com/about-this-traffic
+
+agents="MyceliumBot"
+domain=".evergreen-networks.com"
+network="50.176.214.233"
 
 [netapi]
 ## Date: 2026-11-25
@@ -7549,6 +7607,7 @@ network=[
 ]
 
 [observer]
+## Date: 2026-12-04
 ## About: https://obsrvr.net/about
 
 agents="Observer"
@@ -9141,6 +9200,13 @@ agents="Shap-User"
 auth="shap-user.parallel.ai"
 network=[]
 
+[sightsitebot]
+## Date: 2026-12-08
+## About: https://sightsite.site/bot
+
+agents="SightSiteBot"
+network="139.59.184.129"
+
 [sitegraphbot]
 ## About: https://sitegraph.tech/bot
 
@@ -9246,6 +9312,22 @@ network=[
   "15.204.142.87",
 ]
 
+[stackradarbot]
+## About: https://stackradar.betrgrowth.xyz/bot
+
+agents="StackRadarBot"
+auth="stackradar.betrgrowth.xyz"
+
+[stackstratumbot]
+## Date: 2026-12-09
+## About: https://stackstratum.com/bot/
+## Network: https://stackstratum.com/v1/bot
+## Query: .ips[]
+
+agents="StackStratumBot"
+domain=".stackstratum.com"
+network="198.244.244.69"
+
 [syntoradatabot]
 ## Date: 2026-09-28
 ## About: https://syntoradata.com/bot
@@ -9299,6 +9381,12 @@ auth="techleads.fyi"
 
 agents="TelegramBot"
 domain=".telegram.org"
+
+[tphotobot]
+## About: https://crawler.estidraft.com/bot
+
+agents="tphotobot"
+domain=".crawler.estidraft.com"
 
 [threadsearch]
 ## About: https://threadsearch.app/crawler
@@ -9459,6 +9547,28 @@ network=[
 agents="WebtelemetryBot"
 domain=".webtelemetry.dev"
 
+[woxabot]
+## Date: 2026-12-08
+## About: https://woxa.com/bot
+## Network: https://woxa.com/bot-ips.json
+
+agents="WOXABot"
+domain=".woxa.com"
+network=[
+  "5.9.99.108/32",
+  "5.9.88.208/32",
+  "65.108.201.179/32",
+  "157.180.12.141/32",
+  "142.132.144.56/32",
+  "5.223.39.136/32",
+  "2a01:4f8:162:3169::/64",
+  "2a01:4f8:162:130d::/64",
+  "2a01:4f9:1a:9d82::/64",
+  "2a01:4f9:3100:3556::/64",
+  "2a01:4f8:261:1605::/64",
+  "2a01:4ff:2f0:105e::/64",
+]
+
 [wrtnbot]
 ## Date: 2026-11-25
 ## Network: https://wrtn.ai/wrtnbot.json
@@ -9599,4 +9709,14 @@ agents="YouBot"
 domain=".search.you.com"
 network=[
   "68.67.112.0/24",
+]
+
+[zandkbot]
+## Date: 2026-12-09
+## About: https://zandktech.com/bot/
+
+agents="ZandKBot"
+network=[
+  "37.59.94.28",
+  "2001:41d0:20a:900::2cc9",
 ]

@@ -14,7 +14,7 @@ local *STDOUT = $OUT;
 
 # The girls who cannot transform without their buddy (CureBlack and CureWhite also match their
 # MaxHeart versions). They are checked to die alone, so that the list follows the code (#7).
-my $needs_buddy = qr/::Cure(?:Black|White|Bloom|Egret|Melody|Rhythm)(?:MH)?\z/;
+my $needs_buddy = qr/::Cure(?:Black|White|Bloom|Egret|Melody|Rhythm|Miracle|Magical)(?:MH)?\z/;
 
 for my $member (@girls) {
     is $member->name, $member->human_name;

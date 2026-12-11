@@ -13,7 +13,8 @@ do { my $x = {
                                         'Cpanel::JSON::XS' => '4.82',
                                         'HTTP::Message' => '7.01',
                                         'Plack::Request' => '1.0057',
-                                        'String::Util' => '1.36'
+                                        'String::Util' => '1.36',
+                                        'Syntax::Keyword::Try' => '0'
                                       }
                       },
        'develop' => {

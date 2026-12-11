@@ -1,11 +1,16 @@
 Revision history for Alien-libonnxruntime
 
+0.015  2026-12-11
+        - Replace directory-grovelling probe with PkgConfig (libonnxruntime) and multi-arch NuGet share fallback with ALIEN_ONNXRUNTIME_VERSION override.
+        - Run gather sub before Gather::IsolateDynamic and set download_detail protocol for Windows compatibility.
+        - Trim filler wording in documentation.
+
 0.014 2026-12-09
     - Rename Alien::ONNXRuntime to Alien::libonnxruntime to avoid PAUSE
       case-insensitive collision with existing Alien::onnxruntime.
 
 0.013  2026-12-09
-        - Guard PkgConfig plugin so macOS Homebrew installs without libonnxruntime.pc probe /opt/homebrew and set RPATH cleanly.
+        - Guard PkgConfig plugin so macOS Homebrew installs without libonnxruntime.pc probe /opt/homebrew and set RPATH.
 
 0.012  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.

@@ -27,6 +27,7 @@
       },
       "configure" : {
          "requires" : {
+            "Alien::FAISS" : "0.011",
             "ExtUtils::CppGuess" : "0.26",
             "ExtUtils::MakeMaker" : "0",
             "PDL" : "2.093"
@@ -55,6 +56,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Vector-FAISS"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

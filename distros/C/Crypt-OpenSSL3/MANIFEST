@@ -83,6 +83,7 @@ t/22-kdf.t
 t/22-mac.t
 t/40-hpke.t
 t/50-ssl.t
+t/root.crt
 t/server.crt
 t/server.key
 typemap

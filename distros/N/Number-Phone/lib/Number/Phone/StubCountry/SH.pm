@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101551;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [];
 
@@ -39,7 +39,7 @@ my $validators = {
             6[4-9]
           )\\d\\d
         ',
-                'mobile' => '[56]\\d{4}',
+                'mobile' => '[569]\\d{4}',
                 'pager' => '',
                 'personal_number' => '',
                 'specialrate' => '',
@@ -47,25 +47,25 @@ my $validators = {
                 'voip' => '262\\d\\d'
               };
 my %areanames = ();
-$areanames{en} = {"290267", "St\.\ Helena",
-"290265", "St\.\ Helena",
-"290268", "St\.\ Helena",
-"290266", "St\.\ Helena",
-"29027", "St\.\ Helena",
-"290264", "St\.\ Helena",
-"29024", "St\.\ Helena",
+$areanames{en} = {"290268", "St\.\ Helena",
 "2908", "Tristan\ da\ Cunha",
+"29023", "St\.\ Helena",
 "29022", "Jamestown",
-"290269", "St\.\ Helena",
-"29023", "St\.\ Helena",};
-$areanames{fr} = {"29024", "Sainte\-Hélène",
-"29023", "Sainte\-Hélène",
-"290269", "Sainte\-Hélène",
-"29027", "Sainte\-Hélène",
-"290266", "Sainte\-Hélène",
+"290264", "St\.\ Helena",
+"29027", "St\.\ Helena",
+"290267", "St\.\ Helena",
+"290266", "St\.\ Helena",
+"290265", "St\.\ Helena",
+"29024", "St\.\ Helena",
+"290269", "St\.\ Helena",};
+$areanames{fr} = {"29023", "Sainte\-Hélène",
 "290268", "Sainte\-Hélène",
 "290267", "Sainte\-Hélène",
+"290266", "Sainte\-Hélène",
+"29024", "Sainte\-Hélène",
+"290269", "Sainte\-Hélène",
 "290265", "Sainte\-Hélène",
+"29027", "Sainte\-Hélène",
 "290264", "Sainte\-Hélène",};
 my $timezones = {
                '' => [

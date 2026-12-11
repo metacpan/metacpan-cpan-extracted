@@ -80,8 +80,9 @@ my $host_p = AnyEvent::MCP::Server::Permissions->new (
    my $lock = AnyEvent::MCP::file_lock $file;
    AnyEvent::MCP::file_replace $file, "[rule]\ndecision = allow\naction = read\nmatch.subject = \xff\n";
    close $lock;
-   is_deeply $loaded->rules, [],
-      "invalid UTF-8 permission rules are ignored rather than granting authority";
+   eval { $loaded->rules };
+   like $@, qr/UTF-8/i,
+      "invalid UTF-8 permission rules fail rather than granting authority";
 }
 my $host_request = {
    action => "read", sandbox_grants => ["read"], reason => "read remote files",
@@ -295,40 +296,39 @@ for my $bad ("/not-offered", undef, [], "") {
    like $@, qr/default was not offered/, "reject invalid dimension default";
 }
 
-# One obsolete saved rule invalidates the entire policy, without aborting checks.
+# Invalid saved policies fail closed and remain available for explicit repair.
 my $bad_file = "$dir/bad-rules.ini";
 my $file_perm = AnyEvent::MCP::Server::Permissions->new (file => $bad_file, sandbox_grants => $graph);
-my $write_bad = sub {
-   open my $fh, ">:raw", $bad_file or die $!;
-   print {$fh} $_[0];
-   close $fh or die $!;
-};
-$write_bad->("[rule]\ndecision=allow\naction=read\nsandbox-grants=write\n\n"
-   . "[rule]\ndecision=deny\naction=^\nsubject=/old\n");
-is_deeply $file_perm->rules, [], "one obsolete rule invalidates the entire saved policy";
-is $file_perm->check ($request)->{decision}, "ask",
-   "no earlier allow rule survives the invalid ruleset";
-{
-   open my $fh, "<:raw", $bad_file or die $!;
-   my $raw = do { local $/; <$fh> };
-   close $fh;
-   like $raw, qr/^subject=\/old$/m, "invalid read preserves original file";
-}
-$write_bad->("[rule]\ndecision=deny\naction=^\n\n"
-   . "[rule]\ndecision=allow\naction=read\nmatch.subject=^[\nsandbox-grants=write\n");
-is_deeply $file_perm->rules, [], "invalid matcher discards all saved rules";
-$write_bad->("[rule]\ndecision=deny\naction=^\n\n[unexpected]\naction=read\n");
-is_deeply $file_perm->rules, [], "invalid INI section discards all saved rules";
-$write_bad->("[rule]\ndecision=deny\naction=^\n\n"
-   . "[rule]\ndecision=allow\naction=read\nexpires=bad\nsandbox-grants=write\n");
-is_deeply $file_perm->rules, [], "invalid expiry discards all saved rules";
 my $bad_prepared = $file_perm->check ($request)->{request};
 my $bad_answer = { decision => "allow-always", sandbox_grants => ["write"], scopes => { subject => "#0" } };
+for my $bad_rule (
+   "[rule]\ndecision=deny\naction=^\nsubject=/old\n",
+   "[rule]\ndecision=allow\naction=read\nmatch.subject=^[\nsandbox-grants=write\n",
+   "[unexpected]\naction=read\n",
+   "[rule]\ndecision=allow\naction=read\nexpires=bad\nsandbox-grants=write\n",
+   "not an INI line\n",
+) {
+   my $raw = "[rule]\ndecision=allow\naction=read\nsandbox-grants=write\n\n" . $bad_rule;
+   AnyEvent::MCP::file_save $bad_file, $raw;
+   eval { $file_perm->rules };
+   like $@, qr/\Q$bad_file\E:/, "invalid saved policy cannot be read";
+   eval { $file_perm->check ($request) };
+   like $@, qr/\Q$bad_file\E:/, "invalid saved policy cannot authorize a request";
+   eval { AnyEvent::MCP::Server::Permissions->new (file => $bad_file, sandbox_grants => $graph) };
+   like $@, qr/\Q$bad_file\E:/, "invalid saved policy prevents startup";
+   eval { $file_perm->resolve ($request, { request => $bad_prepared, decision => $bad_answer }) };
+   like $@, qr/\Q$bad_file\E:/, "outstanding approval cannot replace an invalid saved policy";
+   eval { $file_perm->save ([]) };
+   like $@, qr/\Q$bad_file\E:/, "ordinary save cannot replace an invalid saved policy";
+   is AnyEvent::MCP::file_load ($bad_file), $raw, "invalid policy preserved verbatim";
+}
+AnyEvent::MCP::file_save $bad_file, "";
+is $file_perm->check ($request)->{decision}, "ask", "explicit repair restores permission checks";
 $file_perm->resolve ($request, { request => $bad_prepared, decision => $bad_answer });
 is $file_perm->check ($request)->{decision}, "allow",
-   "normal approval replaces invalid saved rules";
+   "normal approval works after explicit repair";
 is_deeply $file_perm->rules, [{ decision => "allow", action => "read", "sandbox-grants" => "write", "match.subject" => "/one/file" }],
-   "new save silently discards previous invalid rules";
+   "new rule saved after explicit repair";
 
 $p->save ([
    { decision => "allow", action => "read", "match.subject" => "/one/file", "sandbox-grants" => "all" },

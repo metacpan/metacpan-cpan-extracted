@@ -10,7 +10,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 our @EXPORT_OK = qw(
     dmatrix
@@ -211,7 +211,7 @@ Return the linked C<libxgboost> version string (e.g. C<3.0.4>).
 
 This tutorial adapts the official XGBoost quickstart (constructing a
 C<DMatrix>, training a gradient-boosted C<Booster>, predicting, and saving /
-reloading the model) to idiomatic Perl and L<PDL>.
+reloading the model) to Perl and L<PDL>.
 
 =head2 1. Build a DMatrix from PDL ndarrays
 

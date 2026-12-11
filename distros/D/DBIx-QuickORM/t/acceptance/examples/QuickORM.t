@@ -53,6 +53,9 @@ package Example::TempTable {
 # Classes the full new() example names.
 package My::Row { our @ISA = ('DBIx::QuickORM::Row') }
 
+# The class the row_class_name example names.
+package My::App::Row::User { our @ISA = ('DBIx::QuickORM::Row') }
+
 package My::DateParser {
     sub parse_datetime { undef }
 }
@@ -458,6 +461,32 @@ do_for_pg {
         is(ref($orm->find(posts => $post->field('id'))), 'HASH',             "posts are hashrefs");
         isa_ok($orm->find(users => $id), ['My::Row'], "users use the default row class");
         ok(!$orm->db_map->field(users => 'prefs')->{orm_type}, "prefs has no type");
+    }
+
+    my %credentials = (dsn => $dsn, user => $user, pass => $pass);
+
+    # new: fks
+    {
+        my $orm = DBIx::QuickORM->new(
+            credentials => \%credentials,
+            fks         => {posts => {users => [{user_id => 'id'}]}},    # only needed where the database lacks this foreign key
+        );
+
+        is($orm->follow_fk(posts => $post, 'users')->only->field('id'), $id, "fks");
+    }
+
+    # new: row_class_name
+    {
+        my $orm = DBIx::QuickORM->new(
+            credentials    => \%credentials,
+            row_namespace  => 'My::App::Row',
+            row_class_name => sub {
+                my ($table) = @_;
+                return ucfirst($table =~ s/s\z//r);    # rows of users are My::App::Row::User
+            },
+        );
+
+        isa_ok($orm->find(users => $id), ['My::App::Row::User'], "row_class_name");
     }
 
     # disconnect, reconnect

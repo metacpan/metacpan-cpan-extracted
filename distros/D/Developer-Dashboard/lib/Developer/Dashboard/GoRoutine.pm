@@ -7,7 +7,7 @@ use Scalar::Util qw(reftype refaddr blessed);
 use Filter::Simple;
 use Time::HiRes ();
 
-our $VERSION = '6.50';
+our $VERSION = '6.55';
 
 # Engine handoff state (see GoRoutineEngine.h): %_ENG_CB_POOL
 # carries each go() call's callback into its freshly cloned
@@ -2354,8 +2354,9 @@ C<process_running($pid)> reports whether the process appears live.
 C<process_exited($pid)> checks completion without reaping a POSIX child, which
 allows a supervisor to poll safely before collecting its exit result.
 C<wait_process($pid)> waits for and returns the shell-style exit status.
-On Windows, waiting for a child that has already exited and been reaped
-returns 255 because no exit code survives to report. The Windows spawn
+Waiting for a child that has already exited and been reaped - by another
+waiter, or by the kernel under a SIGCHLD disposition that reaps children
+automatically - returns 255 because no exit code survives to report. The Windows spawn
 wrapper keeps one handle open per child until C<wait_process> collects it,
 so a completed child still reports as running and its real exit code
 survives; it also merges the C<env> overrides into the parent environment

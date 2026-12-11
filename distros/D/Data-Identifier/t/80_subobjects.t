@@ -5,7 +5,7 @@ use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
 
-use Test::More tests => 10;
+use Test::More tests => 15;
 
 use_ok('Data::Identifier::Interface::Subobjects');
 
@@ -18,8 +18,19 @@ isa_ok($so, 'Data::Identifier::Interface::Subobjects');
 $so->so_attach(parent => $parent);
 is($so->so_get('parent'), $parent, 'Parent readback (strong)');
 
+$so->so_attach(parent => $parent);
+is($so->so_get('parent'), $parent, 'Parent readback (reset)');
+
+eval { $so->so_attach(parent => Data::Identifier::Interface::Subobjects->so_new) };
+ok($@ =~ /mismatch/i, 'Mismatch detection');
+is($so->so_get('parent'), $parent, 'Parent readback (reset)');
+
 $so->so_attach(parent => $parent, weak => 1);
 is($so->so_get('parent'), $parent, 'Parent readback (weak)');
+
+is($so->so_get('fii', default => undef), undef, 'Get undefined subobject');
+my $v = eval {$so->so_get('fii') };
+ok(!defined($v) && $@ =~ /no such/i, 'Get undefined subobject');
 
 $parent = undef;
 ok(!defined($so->so_get('parent', default => undef)), 'Parent readback (gone)');

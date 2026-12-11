@@ -12,6 +12,9 @@ use Acme::PrettyCure;
 
 our @EXPORT_OK = qw(collect);
 
+# The record is of the default, Japanese: not the language of the environment of the user (#53).
+delete $ENV{ACME_PRETTYCURE_LANG};
+
 sub bool { $_[0] ? 1 : 0 }
 
 sub collect {

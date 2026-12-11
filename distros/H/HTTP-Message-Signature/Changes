@@ -1,5 +1,18 @@
 Revision history for HTTP-Message-Signature:
 
+v0.2.2    2026-12-10 18:55:38+00:00 Europe/London
+  [Bug Fixes]
+  - Check that signatures and content-digest headers use byte sequences.
+
+  - Check that signature-agent header returns a string or token.
+
+  - Check that the signature-input header has an inner list.
+
+  [Documentation]
+  - Fixed typo.
+
+  - Added imports to the SYNOPSIS.
+
 v0.2.1    2026-12-09 12:54:26+00:00 Europe/London
   [Enhancements]
   - Increased the suggested version of HTTP::StructuredField.

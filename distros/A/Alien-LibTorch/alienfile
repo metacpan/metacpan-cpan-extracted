@@ -15,6 +15,35 @@ sub _detect_accel {
     return 'cpu';
 }
 
+sub _find_lib_dir {
+    my ($r) = @_;
+    my @candidates = (
+        File::Spec->catdir($r, 'lib64'),
+        File::Spec->catdir($r, 'lib'),
+        File::Spec->catdir($r, 'lib', 'aarch64-linux-gnu'),
+        File::Spec->catdir($r, 'lib', 'x86_64-linux-gnu'),
+    );
+    for my $d (@candidates) {
+        next unless -d $d;
+        return $d if glob(File::Spec->catfile($d, '*torch_cpu*'))
+                  || glob(File::Spec->catfile($d, '*c10*'))
+                  || glob(File::Spec->catfile($d, 'libtorch.*'));
+    }
+    return -d File::Spec->catdir($r, 'lib64')
+        ? File::Spec->catdir($r, 'lib64')
+        : File::Spec->catdir($r, 'lib');
+}
+
+sub _core_torch_libs {
+    my ($libdir) = @_;
+    my @libs = ('-ltorch', '-ltorch_cpu');
+    if (glob(File::Spec->catfile($libdir, 'libc10.*'))
+        || glob(File::Spec->catfile($libdir, 'c10.lib'))) {
+        push @libs, '-lc10';
+    }
+    return join(' ', @libs);
+}
+
 sub _extra_accel_libs {
     my ($libdir) = @_;
     my @extra;
@@ -53,12 +82,13 @@ sys {
         my $r = $build->install_prop->{my_system_root};
         my $inc1 = File::Spec->catdir($r, 'include');
         my $inc2 = File::Spec->catdir($r, 'include', 'torch', 'csrc', 'api', 'include');
-        my $lib  = -d File::Spec->catdir($r, 'lib64') ? File::Spec->catdir($r, 'lib64') : File::Spec->catdir($r, 'lib');
+        my $lib  = _find_lib_dir($r);
         my $cflags = -d $inc2 ? "-I$inc1 -I$inc2" : "-I$inc1";
         my $rpath  = $^O eq 'MSWin32' ? '' : "-Wl,-rpath,$lib ";
+        my $core   = _core_torch_libs($lib);
         my $extra  = _extra_accel_libs($lib);
         $build->runtime_prop->{cflags}  = $cflags;
-        $build->runtime_prop->{libs}    = "-L$lib ${rpath}-ltorch -ltorch_cpu -lc10${extra}";
+        $build->runtime_prop->{libs}    = "-L$lib ${rpath}${core}${extra}";
         $build->runtime_prop->{version} = 'system';
     };
 };
@@ -103,9 +133,11 @@ share {
         my $inc2   = "$prefix/include/torch/csrc/api/include";
         my $lib    = "$prefix/lib";
         my $rpath  = $^O eq 'MSWin32' ? '' : "-Wl,-rpath,$lib ";
-        my $extra  = _extra_accel_libs(File::Spec->catdir($stage, 'lib'));
+        my $stage_lib = File::Spec->catdir($stage, 'lib');
+        my $core   = _core_torch_libs($stage_lib);
+        my $extra  = _extra_accel_libs($stage_lib);
         $build->runtime_prop->{cflags}  = "-I$inc1 -I$inc2";
-        $build->runtime_prop->{libs}    = "-L$lib ${rpath}-ltorch -ltorch_cpu -lc10${extra}";
+        $build->runtime_prop->{libs}    = "-L$lib ${rpath}${core}${extra}";
         $build->runtime_prop->{version} = $TORCH_VER;
     };
 };

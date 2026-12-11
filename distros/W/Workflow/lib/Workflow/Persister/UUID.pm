@@ -1,11 +1,10 @@
 package Workflow::Persister::UUID;
 
 use warnings;
-use strict;
 use v5.14.0;
 use Data::UUID;
 
-$Workflow::Persister::UUID::VERSION = '2.12';
+$Workflow::Persister::UUID::VERSION = '2.13';
 
 sub new {
     my ( $class, $params ) = @_;
@@ -32,7 +31,7 @@ Workflow::Persister::UUID - Persister to generate Universally Unique Identifiers
 
 =head1 VERSION
 
-This documentation describes version 2.12 of this package
+This documentation describes version 2.13 of this package
 
 =head1 SYNOPSIS
 

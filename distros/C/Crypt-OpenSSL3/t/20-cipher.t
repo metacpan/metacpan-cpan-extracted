@@ -20,7 +20,7 @@ my $cipher = Crypt::OpenSSL3::Cipher->fetch('AES-128-GCM');
 ok $cipher, 'Fetched AES-128-GCM';
 
 my $context = Crypt::OpenSSL3::Cipher::Context->new;
-$context->init($cipher, $key, $iv, 1, { padding => 0 }) or die;
+$context->init($cipher, $key, $iv, 1) or die;
 
 is $context->get_param('ivlen'), 12;
 my $plain = "Hello, World!";

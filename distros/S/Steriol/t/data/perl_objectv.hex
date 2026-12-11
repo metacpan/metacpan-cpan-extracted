@@ -1,0 +1,4 @@
+# value: [ bless([1], "Point"), bless([2], "Point") ]
+# show: [Point=[I1], Point=[I2]]
+3df3746c 010000
+42 2c 65 50 6f 69 6e 74 41 01 2d 03 41 02

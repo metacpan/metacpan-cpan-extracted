@@ -122,4 +122,14 @@ storage is opened for writing, no data is stored in memory after it is written.'
 
      These constructors are used to create a default file node, construct it from obsolete structures or
      from the another file node.']]],
+['TickMeter',[],'@brief a Class to measure passing time.
+
+The class computes passing time by counting the number of ticks per second. That is, the following code computes the
+execution time in seconds:
+@snippet snippets/core_various.cpp TickMeter_total
+
+It is also possible to compute the average time over multiple runs:
+@snippet snippets/core_various.cpp TickMeter_average
+
+@sa getTickCount, getTickFrequency',0,'cv::TickMeter',[[[],'']]],
 );

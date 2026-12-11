@@ -60,6 +60,12 @@ subtest convert => sub {
     like(dies { $T->inflate($UUID,   \%BINARY) },                                  qr/^A binary UUID must be 16 bytes, got 36/,              "and so does more, such as the text form in a binary column");
 };
 
+subtest TO_JSON => sub {
+    is($T->TO_JSON(\%BINARY, undef, $BIN),  $UUID, "TO_JSON() converts 16 binary bytes to the lowercase string");
+    is($T->TO_JSON(\%TEXT,   undef, $UUID), $UUID, "Text is returned as is");
+    is($T->TO_JSON(uc $UUID), uc $UUID, "even in upper case, with only the raw value given");
+};
+
 subtest missing_keys => sub {
     my $warnings = warnings {
         ok(!$T->matches(owner_uuid => {}), "A record with no affinity is not claimed by name");

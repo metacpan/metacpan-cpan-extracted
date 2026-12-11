@@ -22,12 +22,12 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201220;
 
 my $formatters = [
                 {
                   'format' => '$1 $2 $3 $4',
-                  'leading_digits' => '[2-48]',
+                  'leading_digits' => '[2-478]',
                   'pattern' => '(\\d{2})(\\d{2})(\\d{2})(\\d{2})'
                 }
               ];
@@ -47,7 +47,12 @@ my $validators = {
             45[1-7]
           )\\d{5}
         ',
-                'mobile' => '[2-4][0-46-9]\\d{6}',
+                'mobile' => '
+          (?:
+            [2-4][0-46-9]|
+            77
+          )\\d{6}
+        ',
                 'pager' => '',
                 'personal_number' => '',
                 'specialrate' => '',
@@ -55,19 +60,19 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{fr} = {"2224515", "Aîoun",};
-$areanames{en} = {"2224534", "Sélibaby",
-"22245", "Nouakchott",
-"2224537", "Aleg",
-"2224574", "Nouadhibou",
+$areanames{en} = {"2224537", "Aleg",
+"2224563", "Kiffa",
 "2224515", "Aioun",
-"2224513", "Néma",
-"2224544", "Zouérat",
-"2224569", "Rosso\/Tidjikja",
 "2224550", "Boghé",
-"2224533", "Kaédi",
 "2224546", "Atar",
-"2224563", "Kiffa",};
+"2224569", "Rosso\/Tidjikja",
+"22245", "Nouakchott",
+"2224513", "Néma",
+"2224574", "Nouadhibou",
+"2224533", "Kaédi",
+"2224544", "Zouérat",
+"2224534", "Sélibaby",};
+$areanames{fr} = {"2224515", "Aîoun",};
 my $timezones = {
                '' => [
                        'Africa/Nouakchott'

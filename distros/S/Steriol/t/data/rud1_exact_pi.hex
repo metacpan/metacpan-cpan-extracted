@@ -1,0 +1,5 @@
+# value: Steriol::Exact->times(Math::BigRat->new("1/2"), Steriol::Exact->pi)
+# options: plugin => rud1
+# show: Exact(1/2 * Pi)
+3df3746c 010400
+2c 03 02 36 01 02 2c 09 00

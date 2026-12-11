@@ -21,7 +21,7 @@ sub _probe_xgboost {
     if (eval { require Alien::XGBoost; 1 }) {
         return (Alien::XGBoost->cflags // '', Alien::XGBoost->libs // '-lxgboost', 0);
     }
-    warn "NA: XGBoost C library not found via pkg-config, system headers, or Alien::XGBoost. Install libxgboost-dev (Debian/Ubuntu) or Alien::XGBoost from CPAN.\n"; exit 0;
+    die "XGBoost C library not found via pkg-config, system headers, or Alien::XGBoost. Install libxgboost-dev (Debian/Ubuntu) or Alien::XGBoost from CPAN.\n";
 }
 
 my ($cflags, $libs, $using_system) = _probe_xgboost();
@@ -35,7 +35,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($using_system ? () : ('Alien::XGBoost' => '0.011')),
+        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::XGBoost' => '0.011')),
         'ExtUtils::MakeMaker' => '0',
         'PDL'                 => '2.093',
     },

@@ -1,0 +1,34 @@
+#!perl
+use v5.44;
+use utf8;
+
+# The command of Acme::PrettyCure (#46): `precure help` for the subcommands. What it does is
+# Acme::PrettyCure::CLI.
+use Acme::PrettyCure::CLI;
+
+exit Acme::PrettyCure::CLI->new->run(@ARGV);
+
+__END__
+
+=encoding utf8
+
+=head1 NAME
+
+precure - 端末からプリキュアに変身してもらう
+
+=head1 SYNOPSIS
+
+  precure now                       # 今放送中の作品のメンバー
+  precure works                     # テレビシリーズの一覧
+  precure girls Smile               # 作品やチームのメンバー
+  precure transform HeartCatch      # 変身
+  precure move First                # 変身して、最初の必殺技
+  precure allstar                   # テレビシリーズの全員が変身
+  precure image CureBlack           # 端末に画像を出す
+  precure --lang en girls           # 英語で（Acme::PrettyCure::I18N）
+
+=head1 DESCRIPTION
+
+L<Acme::PrettyCure> のコマンド。サブコマンドとオプションは C<precure help> と、L<Acme::PrettyCure> の「precure コマンド」。
+
+=cut

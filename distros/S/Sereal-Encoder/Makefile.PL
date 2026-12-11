@@ -6,7 +6,7 @@ use warnings;
 use ExtUtils::MakeMaker;
 use Config;
 
-our $VERSION = '7.012';    # what version are we and what version of Decoder do we need.
+our $VERSION = '7.013';    # what version are we and what version of Decoder do we need.
 $VERSION = eval $VERSION or die "WTF: $VERSION: $@";    # deal with underbars
 
 my $shared_dir        = "../shared";
@@ -92,7 +92,7 @@ inc::Sereal::BuildTools::WriteMakefile(
         },
         resources => {
             repository => {
-                url => 'git://github.com/Sereal/Sereal.git',
+                url => 'https://github.com/Sereal/Sereal.git',
             },
             bugtracker => {
                 web => 'https://github.com/Sereal/Sereal/issues',
@@ -125,10 +125,10 @@ inc::Sereal::BuildTools::WriteMakefile(
     },                                          # e.g., Module::Name => 1.1
     LICENSE       => 'perl',
     ABSTRACT_FROM => 'lib/Sereal/Encoder.pm',
-    AUTHOR        => 'Steffen Mueller <cpan@steffen-mueller.net>, Yves Orton <yves@cpan.org>',
-    LIBS          => [$libs],                                                                    # e.g., '-lm'
+    AUTHOR        => 'Steffen Mueller <cpan@steffen-mueller.net>, Yves Orton',
+    LIBS          => [$libs],                                                    # e.g., '-lm'
     DEFINE        => $defines,
-    INC           => $inc,                                                                       # e.g., '-I. -I/usr/local/include'
+    INC           => $inc,                                                       # e.g., '-I. -I/usr/local/include'
     OPTIMIZE      => $optimize,
     DIR           => $subdirs,
     OBJECT        => $objects,

@@ -1,0 +1,5 @@
+[% name %]
+BY [% author %]
+VERSION [% version %]
+[% FOREACH line IN description %][% line %]
+[% END -%]

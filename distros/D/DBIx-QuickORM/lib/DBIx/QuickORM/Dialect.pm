@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed weaken/;
@@ -1348,6 +1348,10 @@ Croaks if given foreign keys for a temporary table. The references of a temporar
 
 When tables reference each other, add their keys afterwards with C<add_foreign_key_sql()>.
 
+=item 6.
+
+A spec's C<table_options> is a list of C<< {dialect => $sql} >> hashes, as C<table_options()> on L<DBIx::QuickORM::SchemaBuilder::Table> adds them. For each one, the SQL for this dialect is added after the closing parenthesis.
+
 =back
 
 =back
@@ -1379,7 +1383,17 @@ sub create_table_sql {
           $opts{pretty}
         ? $self->_pretty_table_body($name, $spec, \%inline, \@constraints)
         : "(" . join(', ' => (map { $self->_column_sql($name, $_, \%inline) } @{$spec->{columns}}), @constraints) . ")";
-    return ($self->_sequence_sql($name, $spec, $temp), "$create $q $body", @indexes);
+    return ($self->_sequence_sql($name, $spec, $temp), "$create $q $body" . $self->_table_options_sql($spec), @indexes);
+}
+
+sub _table_options_sql {
+    my $self   = shift;
+    my ($spec) = @_;
+    my @sql    = grep { length } map {
+        my (undef, $sql) = $self->pick_entry($_);
+        defined($sql) ? (ref($sql) ? $$sql : $sql) =~ s/^\s+|\s*;?\s*\z//gr : ();
+    } @{$spec->{table_options} // []};
+    return @sql ? ' ' . join(' ' => @sql) : '';
 }
 
 =pod

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::DateTime;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -391,6 +391,95 @@ sub canonical_key_value {
 
 =over 4
 
+=item $text = $type->TO_JSON(\%field, $conn, $value)
+
+Converts the value into ISO 8601 text.
+
+    my $json = $ann->TO_JSON->{created};    # 2024-02-03T04:05:06Z
+
+    my $text = DBIx::QuickORM::Type::DateTime->TO_JSON('2024-02-03 04:05:06+05:30');    # 2024-02-02T22:35:06Z
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%field - Optional: The field's record. Its C<type> key determines whether the value is a date, a timestamp, or a timestamp with time zone. It is used only when C<$conn> is also given.
+
+=item 2.
+
+$conn - Optional: The L<DBIx::QuickORM::Connection>, for its dialect, C<time_zone>, and C<datetime_parsers>.
+
+=item 3.
+
+$value - Required: The stored text, a lazy value, or a DateTime. It is always the last argument.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+For a date it returns C<YYYY-MM-DD>.
+
+=item 2.
+
+A timestamp with a zone is converted to UTC, and the text ends in C<Z>. This holds on every database.
+
+=item 3.
+
+If a timestamp has no zone, as when it was stored without one, the text is its wall clock, with no suffix.
+
+=item 4.
+
+Fractional seconds appear only when there are any.
+
+=item 5.
+
+With the field's record and the connection, it reads text as C<inflate()> does. Without them it reads text with L<DateTime::Format::Pg> and L<DateTime::Format::ISO8601> only, not the ORM's C<datetime_parsers>. Text of the form C<YYYY-MM-DD> is then a date, and other text is a timestamp with a zone only if it has an offset.
+
+=item 6.
+
+If the text does not parse, it is returned unchanged. C<undef> is returned unchanged. It croaks if given a lazy value whose text does not parse, as C<TO_JSON()> on the lazy value does.
+
+=item 7.
+
+A lazy value is formatted according to its own kind. A DateTime is formatted as a timestamp unless the field's record and the connection are given and the field's C<type> is a date or a timestamp with time zone.
+
+=item 8.
+
+If the value is infinite, it returns C<infinity> or C<-infinity>, even for a date. PostgreSQL, DuckDB, and SQLite C<infinity> text parses to an infinite value.
+
+=back
+
+=back
+
+=cut
+
+sub TO_JSON {
+    my $class = shift;
+    my $value = pop;
+    return $value unless defined $value;
+
+    my ($dt, $kind) = $class->_json_datetime($value, @_);
+    return $value unless $dt;
+    return DBIx::QuickORM::Type::DateTime::Lazy->new(sub { $dt }, $kind)->string if $dt->is_infinite;
+    return $dt->ymd                                                              if $kind eq 'date';
+
+    my $zoned = $kind eq 'timestamptz' || !$dt->time_zone->is_floating;
+    $dt = $dt->clone->set_time_zone('UTC') if $zoned;
+
+    # The wall clock, formatted the way string() formats a timestamp without a zone.
+    return DBIx::QuickORM::Type::DateTime::Lazy->new(sub { $dt }, 'timestamp')->string . ($zoned ? 'Z' : '');
+}
+
+=pod
+
+=over 4
+
 =item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
 
 Returns true if the parser of the dialect reads C<$raw> as the field's kind:
@@ -452,6 +541,30 @@ sub _unwrap {
     return blessed($value) && $value->isa('DBIx::QuickORM::Type::DateTime::Lazy') ? $value->datetime_ref : $value;
 }
 
+# Returns the DateTime and kind TO_JSON() formats, or nothing if the text does not parse.
+sub _json_datetime {
+    my $class = shift;
+    my ($value, $field, $conn) = @_;
+
+    return ($value->datetime_ref, $value->('kind')) if blessed($value) && $value->isa('DBIx::QuickORM::Type::DateTime::Lazy');
+
+    my ($parser, $extra, $kind, $parse_kind, $zone);
+    if ($field && $conn) {
+        ($parser, undef, $kind) = $class->_facts($field, $conn);
+        ($extra, $parse_kind, $zone) = ($conn->datetime_parsers, $kind, $class->_zone($kind, $conn));
+    }
+    else {
+        # parse_timestamptz keeps an offset and leaves text without one floating.
+        $kind       = !ref($value) && $value =~ m/^\d{4}-\d\d-\d\d\z/ ? 'date' : 'timestamp';
+        $parse_kind = $kind eq 'date'                                 ? 'date' : 'timestamptz';
+        ($parser, $extra) = ('DateTime::Format::Pg', []);
+    }
+
+    my $dt = $class->is_inflated($value) ? $value : $class->_try_parse($parser, $extra, $parse_kind, $value, $zone, $field) // return;
+    $dt = $dt->clone->set_time_zone($zone) if defined($zone) && $dt->time_zone->is_floating;
+    return ($dt, $kind);
+}
+
 # Keyed by field record: [$dialect, $parser, $formatter, $kind].
 fieldhash my %FACTS;
 
@@ -494,6 +607,13 @@ sub _load_datetime {
 sub _parse {
     my $class = shift;
     my ($parser, $extra, $kind, $raw, $zone, $field) = @_;
+    return $class->_try_parse(@_) // croak "Cannot parse '$raw' as a $kind" . $class->_for_field($field) . ". Add a parser that reads it to 'datetime_parsers', or leave the field untyped with types => {\$table => {\$field => undef}}";
+}
+
+# Returns undef if no parser reads the text.
+sub _try_parse {
+    my $class = shift;
+    my ($parser, $extra, $kind, $raw, $zone, $field) = @_;
 
     $class->_load_datetime;
     local $@;
@@ -515,7 +635,7 @@ sub _parse {
         return $dt;
     }
 
-    croak "Cannot parse '$raw' as a $kind" . $class->_for_field($field) . ". Add a parser that reads it to 'datetime_parsers', or leave the field untyped with types => {\$table => {\$field => undef}}";
+    return undef;
 }
 
 sub _format {

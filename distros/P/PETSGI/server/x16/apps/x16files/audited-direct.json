@@ -1,0 +1,15 @@
+{
+  "https://cx16forum.com/forum/download/file.php?id=2406": "Upstream last returned HTTP 403",
+  "https://cx16forum.com/forum/download/file.php?id=3684": "Upstream last returned HTTP 403",
+  "https://cx16forum.com/forum/download/file.php?id=5205": "Upstream last returned HTTP 403",
+  "https://github.com/TediusTimmy/X16Cell/releases/download/v2.0.0/calc-1.2.prg": "Exceeds loader limit (24,166 bytes)",
+  "https://github.com/cyborgar/Petaxian/releases/download/0.5.1/petaxian_cx16.prg": "Exceeds loader limit (19,430 bytes)",
+  "https://github.com/mooinglemur/melodius/releases/download/v20250410/MELODIUS.PRG": "Exceeds loader limit (23,331 bytes)",
+  "https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/RAILGUN.PRG": "Exceeds loader limit (35,006 bytes)",
+  "https://github.com/retrodores/XVI/releases/download/2.0.rc-0/xvi2.0.rc-0.prg": "Exceeds loader limit (16,274 bytes)",
+  "https://github.com/stefan-b-jakobsson/x16-edit/releases/download/0.8.3/X16EDIT-0.8.3.PRG": "Exceeds loader limit (17,791 bytes)",
+  "https://github.com/voidstar78/X16HXD/releases/download/version1_3_release/X16HXD.PRG": "Exceeds loader limit (15,979 bytes)",
+  "https://raw.githubusercontent.com/CommodoreSam/6502_Fart_Bombs/457633ce977d93117e7d18d4dbc07b05d2b77834/release/6502fb-cx16.prg": "Exceeds loader limit (7,848 bytes)",
+  "https://raw.githubusercontent.com/codeofone/Petsciipede-x16/8544bd58e0f5ccf0e6922f6c600e45ad6058f8da/PETSCIIPEDE.PRG": "Exceeds loader limit (10,937 bytes)",
+  "https://raw.githubusercontent.com/voidstar78/FSIM16/7b00dd0c23b4c8c33fb36c0986596a8cb9f9effb/FSIM16.PRG": "Exceeds loader limit (18,728 bytes)"
+}

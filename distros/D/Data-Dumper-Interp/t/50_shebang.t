@@ -17,7 +17,7 @@ use FindBin qw($Bin);
 use lib $Bin;
 use t_Common ; # strict, warnings, Carp
 use t_TestCommon ##':silent', # Test2::V0 etc.
-                 qw/bug displaystr fmt_codestring timed_run
+                 qw/bug displaystr timed_run
                     rawstr showstr showcontrols verif_warning
                     verif_eval_err mycheckeq_literal mycheck @quotes/;
 

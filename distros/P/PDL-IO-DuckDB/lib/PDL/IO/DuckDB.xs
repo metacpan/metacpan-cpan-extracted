@@ -109,7 +109,7 @@ CODE:
     duckdb_destroy_result(&res);
 
 SV*
-query_pdl(SV* self, const char* sql)
+_xs_query_pdl(SV* self, const char* sql)
 CODE:
     PdlDuckDBConn* c = sv_to_conn(aTHX_ self);
     duckdb_result res;

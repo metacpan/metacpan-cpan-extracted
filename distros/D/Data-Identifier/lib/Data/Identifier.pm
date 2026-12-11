@@ -19,7 +19,7 @@ use Carp;
 use Math::BigInt lib => 'GMP';
 use URI;
 
-our $VERSION = v0.39.04;
+our $VERSION = v0.39.05;
 
 use constant {
     RE_UUID         => qr/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/,
@@ -693,7 +693,8 @@ sub uri {
             my $u = URI->new("https://uriid.org/");
             my $type_uuid = $self->{type}->uuid;
             $u->path_segments('', $uuid_to_uriid_org{$type_uuid} // $type_uuid, $self->{id});
-            return $self->{id_cache}{WK_URI()} = $u;
+            $self->{id_cache}{WK_URI()} = $u unless defined $opts{style};
+            return $u;
         }
     }
 
@@ -1244,7 +1245,7 @@ Data::Identifier - format independent identifier object
 
 =head1 VERSION
 
-version v0.39.04
+version v0.39.05
 
 =head1 SYNOPSIS
 

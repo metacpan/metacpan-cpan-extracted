@@ -1,0 +1,6 @@
+# value: Steriol::Bytes->new("0123456789")
+# options: chunk_size => 4, plugin => rud1
+# show: Bytes(B"0123456789")
+3df3746c 010400
+39 03 26 04 30 31 32 33 26 04 34 35 36 37 26 02
+38 39

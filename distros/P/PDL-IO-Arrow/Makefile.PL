@@ -24,8 +24,7 @@ sub _probe_arrow {
     if (eval { require Alien::Arrow; 1 }) {
         return (Alien::Arrow->cflags // '', Alien::Arrow->libs // '-lparquet -larrow', 0);
     }
-    warn "NA: Apache Arrow/Parquet C++ library not found via pkg-config, system headers, or Alien::Arrow. Install libarrow-dev libparquet-dev (Debian/Ubuntu) or Alien::Arrow from CPAN.\n";
-    exit 0;
+    die "Apache Arrow/Parquet C++ library not found via pkg-config, system headers, or Alien::Arrow. Install libarrow-dev libparquet-dev (Debian/Ubuntu) or Alien::Arrow from CPAN.\n";
 }
 
 my ($cflags, $libs, $using_system) = _probe_arrow();
@@ -46,13 +45,13 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($using_system ? () : ('Alien::Arrow' => '0.011')),
+        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::Arrow' => '0.011')),
         'ExtUtils::MakeMaker' => '0',
         'ExtUtils::CppGuess'  => '0.26',
         'PDL'                 => '2.093',
     },
     TEST_REQUIRES => { 'Test::More' => '0.88' },
-    PREREQ_PM     => { 'PDL' => '2.093', 'Carp' => '0' },
+    PREREQ_PM     => { 'PDL' => '2.093' },
     INC           => '-I. ' . $pdl_inc . ' ' . $cflags,
     LIBS          => [ $libs . ' -lparquet ' . $cpp_libs ],
     XS            => { 'Arrow.xs' => 'Arrow.c' },

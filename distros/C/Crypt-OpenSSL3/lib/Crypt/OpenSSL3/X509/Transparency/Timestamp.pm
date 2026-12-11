@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3::X509::Transparency::Timestamp;
-$Crypt::OpenSSL3::X509::Transparency::Timestamp::VERSION = '0.013';
+$Crypt::OpenSSL3::X509::Transparency::Timestamp::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -21,7 +21,7 @@ Crypt::OpenSSL3::X509::Transparency::Timestamp - An X509 certificate transparenc
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 METHODS
 

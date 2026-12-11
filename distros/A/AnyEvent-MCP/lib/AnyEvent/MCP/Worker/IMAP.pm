@@ -58,6 +58,12 @@ sub imap_connect {
       if ($config->{tls} eq "starttls") {
          $imap->_imap_cmd ("starttls", 0, "")
             or die "IMAP STARTTLS rejected: " . $imap->get_last_error . "\n";
+         # IMAPTalk reads ahead; plaintext must not survive the TLS upgrade.
+         if (length $imap->{ReadBuf}) {
+            $imap->state (Mail::IMAPTalk::Unconnected);
+            undef $imap;
+            die "IMAP STARTTLS: unexpected buffered plaintext\n";
+         }
          IO::Socket::SSL->start_SSL ($imap->{Socket}, %tls)
             or die "IMAP TLS handshake failed: " . IO::Socket::SSL::errstr () . "\n";
          delete $imap->{Cache}{capability}; # TLS changes advertised mechanisms

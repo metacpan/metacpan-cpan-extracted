@@ -148,6 +148,45 @@ $bound = AnyEvent::MCP::Server::Permissions::_user_request ({}, $original_reques
 ok !exists $bound->{dimensions}{user}, "unidentified request gets no fabricated user";
 
 {
+   my $perm = AnyEvent::MCP::Server::Permissions->new (
+      auto_axis => "tool",
+      sandbox_grants => { read => [], write => ["read"], host => ["write"] },
+      auto_rules => [["allow", "user=alice"]],
+   );
+   my $decision = sub {
+      my ($user, $action, $tool, $grants) = @_;
+      my $request = AnyEvent::MCP::Server::Permissions::_user_request (
+         { user => $user }, { %$original_request, action => $action, sandbox_grants => $grants, reason => "test" },
+      );
+      $perm->check ($request, $tool)->{decision}
+   };
+   is $decision->("global:alice", "read", "files.stat", ["host"]), "allow",
+      "bare user name matches global principal, without tool or grant restriction";
+   for my $user ("program:alice", "instance:alice", "global:alice2", "global:bob", undef) {
+      is $decision->($user, "read", "files.stat", []), "ask",
+         "global user rule does not match " . ($user // "anonymous");
+   }
+   $perm->auto_rules ([[ "allow", "user=program:alice,instance:alice,user=alice,user!=program:alice,tool=files.stat,action=read,grants=write" ]]);
+   is $decision->("instance:alice", "read", "files.stat", ["write"]), "allow", "explicit instance principal matches";
+   is $decision->("global:alice", "read", "files.stat", ["read"]), "allow", "repeated user selector accumulates names";
+   is $decision->("program:alice", "read", "files.stat", ["read"]), "ask", "user exclusion narrows positive list";
+   is $decision->("global:alice", "write", "files.stat", ["read"]), "ask", "action restriction still applies";
+   is $decision->("global:alice", "read", "files.list", ["read"]), "ask", "tool restriction still applies";
+   is $decision->("global:alice", "read", "files.stat", ["host"]), "ask", "grant ceiling still applies";
+   $perm->auto_rules ([[ "deny", "user=alice" ], [ "allow", "user!=instance:alice" ]]);
+   is $decision->("global:alice", "read", "files.stat", []), "deny", "user-specific deny takes precedence";
+   is $decision->("global:bob", "read", "files.stat", []), "allow", "negative user selector accepts another principal";
+   is $decision->("instance:alice", "read", "files.stat", []), "ask", "negative user selector excludes exact principal";
+   is $decision->(undef, "read", "files.stat", []), "ask", "negative selector requires an identified user";
+   $perm->auto_rules ([[ "allow", "user=*" ]]);
+   is $decision->(undef, "read", "files.stat", []), "allow", "user wildcard imposes no user restriction";
+   for my $spec ("user=", "user!=", "user!=*", "user=*,alice", "user=unknown:alice", "user=global:", "user=bad.name") {
+      eval { $perm->auto_rules ([["allow", $spec]]) };
+      like $@, qr/Invalid automatic permission rule/, "invalid user selector '$spec' rejected";
+   }
+}
+
+{
    my $graph = { read => [], write => ["read"], host => ["write"] };
    my $request = { action => "exec", reason => "test", sandbox_grants => ["host"] };
    my $permissions = AnyEvent::MCP::Server::Permissions->new (

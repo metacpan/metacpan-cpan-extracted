@@ -504,7 +504,7 @@ ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data})
 $moved_alias->close;
 
 my $dynamic_client = AnyEvent::MCP::Client::JSONL->new (
-   command => [@base, "--dynamic"], env => \%env,
+   command => \@base, env => \%env,
 );
 mkdir "$dir/alternate/.hg" or die $!;
 $r = call $dynamic_client, "workdir-add" => { path => "$dir/alias" };
@@ -552,7 +552,7 @@ my $old = AnyEvent::MCP::Client::JSONL->new (
 $r = call $old, "file-read" => { path => "renamed" };
 ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data}) eq "written\n",
    "old remote bubblewrap still unshares the user namespace";
-is get ("$dir/old-bwrap.stderr"), "bubblewrap does not support --disable-userns; nested user namespaces are not disabled\n",
+like get ("$dir/old-bwrap.stderr"), qr/^bubblewrap does not support --disable-userns; nested user namespaces are not disabled$/m,
    "old remote bubblewrap reports missing nested namespace protection";
 $old->close;
 

@@ -40,6 +40,18 @@ do_for_pg {
         is($orm->handle('posts')->count, 0,                 "delete");
     }
 
+    # TO_JSON
+    {
+        use JSON::PP;
+
+        my $ann  = $orm->insert(users => {name => 'Ann', prefs => {theme => 'dark'}});
+        my $data = $ann->TO_JSON;                                                        # {id => 1, name => 'Ann', prefs => {theme => 'dark'}, created => '2024-02-03T04:05:06Z', ...}
+        my $text = JSON::PP->new->convert_blessed->encode($ann);                         # calls TO_JSON()
+
+        like($data, {name => 'Ann', prefs => {theme => 'dark'}, created => qr/Z\z/}, "TO_JSON()");
+        like($text, qr/"theme":"dark"/,                                              "through an encoder");
+    }
+
     # SYNOPSIS: a row class of your own
     {
 
@@ -181,6 +193,24 @@ do_for_pg {
 
         $user->refresh;
         ok($user->is_canon, "refresh");
+    }
+
+    # update with load
+    {
+        $user->update({name => 'Ann Lee'}, load => 1);
+
+        is($user->row_data->{name}, 'Ann Lee', "update() with load => 1 leaves the row holding the field that the update changed");
+    }
+
+    # load
+    {
+        my $user = $orm->handle('users')->no_cache->fields([qw/id/])->where({id => $id})->only;
+
+        $user->load;             # every missing field that is not omitted
+        $user->load('prefs');    # a field that the row lacks, omitted or not
+
+        ok(exists $user->row_data->{email}, "load() fetches the default fields");
+        ok(exists $user->row_data->{prefs}, "and a listed one");
     }
 
     # canon_status

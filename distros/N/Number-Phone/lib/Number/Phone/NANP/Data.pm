@@ -26,7 +26,7 @@
   use strict;
   use warnings;
   use vars qw(%areanames %fixed_line_regexes %mobile_regexes);
-our $VERSION = 1.20260904101445;
+our $VERSION = 1.20261210201152;
 
 
 
@@ -3832,6 +3832,7 @@ our $VERSION = 1.20260904101445;
     '1270982' => "Elizabethtown\,\ KY",
     '1270988' => "Salem\,\ KY",
     '1272' => "Pennsylvania",
+    '1273' => "Quebec",
     '1274' => "Wisconsin",
     '1276' => "Virginia",
     '1276223' => "Wytheville\,\ VA",

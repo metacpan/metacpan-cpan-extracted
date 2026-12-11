@@ -24,7 +24,7 @@ long as they are clearly identified as such, with a human taking
 responsibility for the submissions (which should not be submitted
 automatically).
 
-People who submit code change requests are expected to full understand
+People who submit code change requests are expected to fully understand
 every line of code in the patch or pull request.
 
 "Sloppy" bug reports or pull requests that are incorrect, or written

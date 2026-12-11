@@ -1,7 +1,6 @@
 package Workflow::InputField;
 
 use warnings;
-use strict;
 use v5.14.0;
 use parent qw( Class::Accessor );
 use Log::Any;
@@ -9,7 +8,7 @@ use Module::Runtime qw( require_module );
 use Workflow::Exception qw( configuration_error );
 use Syntax::Keyword::Try;
 
-$Workflow::InputField::VERSION = '2.12';
+$Workflow::InputField::VERSION = '2.13';
 
 my @PROPS = qw( name label description type requirement
     source_class source_list class );
@@ -125,7 +124,7 @@ Workflow::InputField - Metadata about information required by an Action
 
 =head1 VERSION
 
-This documentation describes version 2.12 of this package
+This documentation describes version 2.13 of this package
 
 =head1 SYNOPSIS
 

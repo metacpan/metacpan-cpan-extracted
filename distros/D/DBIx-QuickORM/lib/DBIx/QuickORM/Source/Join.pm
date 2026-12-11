@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Join;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/refaddr/;

@@ -18,7 +18,7 @@ Speak the native sctl WebSocket protocol directly to ScriptCat and sctl
 Browser. No sctl daemon or control proxy. Both extensions initiate their own
 connections to the same listener used for authenticated MCP HTTP.
 The listener defaults to C<127.0.0.1:8643>, matching ScriptCat's default URL.
-Keep this server running with C<--eager> when started by mcp-multibroker.
+The multibroker starts this server at startup; keep its listener running.
 
 ScriptCat's External Access and sctl Browser currently require Chromium.
 For Firefox, ScriptCat's VSCode development protocol can install or update
@@ -73,9 +73,9 @@ downloaded description lists more.
 
 =head1 FIRST USE
 
-With C<mcp-multibroker>, add an eager child:
+With C<mcp-multibroker>, add a child:
 
-   sctl --- mcp-sctl --- --eager
+   sctl --- mcp-sctl ---
 
 Stop any running C<sctl serve> first; it normally owns that same port.
 Print the connection URLs:

@@ -1,0 +1,223 @@
+#!/usr/bin/env perl
+
+use strict;
+use warnings;
+use App::ansisubstr;
+
+exit App::ansisubstr->new->run(splice @ARGV);
+
+__END__
+
+=encoding utf-8
+
+=head1 NAME
+
+ansisubstr - substr command handling ANSI terminal sequences
+
+=head1 SYNOPSIS
+
+    ansisubstr [ options ] OFFSET [ LENGTH [ REPLACEMENT ] ]
+    ansisubstr [ options ] OFFSET LENGTH REPLACEMENT [ OFFSET LENGTH REPLACEMENT ... ]
+
+    -c SPEC               color of the next REPLACEMENT
+    -p, --pad             pad a short line with spaces up to OFFSET
+        --splitwide=XY    characters for the halves of a split wide
+                          character (default: ◖◗), or unicode names,
+                          never not to split
+    -h, --help
+    -v, --version
+
+=head1 VERSION
+
+Version 0.01
+
+=head1 DESCRIPTION
+
+B<ansisubstr> reads the standard input, and applies Perl's C<substr>
+to each line by the columns on the screen.  ANSI terminal sequences
+take no columns and wide characters take two, and the colors of the
+text are kept.
+
+Without I<REPLACEMENT>, the part of the line in the range is printed.
+With I<REPLACEMENT>, the line with the range replaced is printed, as
+if a string was assigned to C<substr>.  A I<LENGTH> of 0 inserts the
+string.
+
+    $ ansisubstr 4 0 X      insert X at column 4
+    $ ansisubstr 4 2 X      replace columns 4 and 5 by X
+    $ ansisubstr 4 2 ''     remove columns 4 and 5
+    $ ansisubstr -10        the last 10 columns
+    $ ansisubstr 0 -1       all but the last column
+
+Extracting and removing columns are also done by L<ansicut(1)> and
+L<ansicolrm(1)>.  What is new here is inserting and replacing, and
+counting columns from the end of the line.
+
+The command takes no file argument, as L<colrm(1)> does not.
+
+=head2 Columns
+
+Columns are counted from 0, following the rules of Perl's C<substr>.
+
+=over 4
+
+=item *
+
+A negative I<OFFSET> counts from the end of the line.
+
+=item *
+
+Without I<LENGTH>, the range goes to the end of the line.  A negative
+I<LENGTH> leaves that many columns at the end.
+
+=item *
+
+If a part of the range is outside of the line, the part inside is
+used.  If the whole range is outside, the line is printed as it is
+when there is a I<REPLACEMENT>, and an empty line is printed when
+there is not.  With the B<--pad> option, a line shorter than
+I<OFFSET> is filled with spaces first.
+
+=back
+
+A I<REPLACEMENT> beginning with C<-> is put after C<-->, as in
+C<ansisubstr 0 0 -- -x>.  Options may come before or after the
+arguments.
+
+=head2 Multiple replacements
+
+More than three arguments are taken as repeated sets of I<OFFSET>,
+I<LENGTH> and I<REPLACEMENT>, and all of them replace.  Give C<''> as
+I<REPLACEMENT> to remove the range.
+
+All the columns are counted in the original line.  The sets are
+applied from the one starting at the rightmost column, so that a
+replacement does not move the columns of the others.  Sets starting at
+the same column are applied in the given order, so that the string
+inserted later comes first; their order is up to the user.  A set
+outside of the line is ignored.
+
+    $ echo あいうえおかきくけこ | ansisubstr 4 0 '[' 8 0 ']'
+    あい[うえ]おかきくけこ
+
+    $ echo abcdefgh | ansisubstr 4 2 X 4 0 A
+    abcdAXgh
+
+=head2 Wide characters
+
+When an end of the range falls in the middle of a wide character, the
+character is split into the left and right half, shown by C<◖> (LEFT
+HALF BLACK CIRCLE) and C<◗> (RIGHT HALF BLACK CIRCLE), with the color
+of the character.  The columns of the text outside of the range never
+move, except by the difference in width of the replacement.
+Use C<--splitwide=never> not to split them.
+
+    $ echo あいうえお | ansisubstr 5 3 XYZ
+    あい◖XYZお
+
+=head2 Colors
+
+The colors of the text, and other sequences such as OSC 8 hyperlinks,
+are kept in the output.
+
+=over 4
+
+=item *
+
+An extracted part begins with the colors in effect at the start of the
+range, and ends with a reset.
+
+=item *
+
+A I<REPLACEMENT> takes the colors of the text: the colors at the start
+of the range, or for an insertion, the colors of the character before
+it.  This is the same as L<ansised(1)>.  The original colors are given
+again after it.  Hyperlinks are not inherited.
+
+=item *
+
+To color a I<REPLACEMENT>, put B<-c> I<SPEC> before it, or include
+the sequences in it, for example by L<ansiecho(1)>.  The color is
+added to the inherited colors, so a red string put in a bold text is
+bold and red.  Begin the spec with C<Z> (reset), as C<-c ZR>, to drop
+the inherited colors.
+
+    $ ansisubstr 4 0 -c R '>>'
+    $ ansisubstr 4 0 "$(ansiecho -c R '>>')"
+
+=item *
+
+The spaces filled by B<--pad> have no color.
+
+=back
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<-c> I<SPEC>
+
+Color the next I<REPLACEMENT> by I<SPEC>, as the option of
+L<ansiecho(1)>.  It is given for each I<REPLACEMENT>, and is an error
+before other arguments.  See L<Term::ANSIColor::Concise> for the spec.
+
+    $ ansisubstr 0 0 -c R '[' 4 0 -c B ']'
+
+=item B<-p>, B<--pad>
+
+If the line is shorter than a positive I<OFFSET>, fill it with spaces
+up to I<OFFSET> before processing.
+
+=item B<--splitwide>=I<XY>
+
+Use the characters I<X> and I<Y> for the left and right half of a
+split wide character.  A single character is used for both.  This is
+the same as the option of L<ansifold(1)>.
+
+A value longer than two characters is evaluated as unicode names.
+Two names are separated by a comma.  A NO-BREAK SPACE, which looks
+like a space but is not removed by tools that trim spaces, is given
+as C<--splitwide=NBSP>.
+
+    --splitwide=NBSP
+    --splitwide='LEFT HALF BLACK CIRCLE,RIGHT HALF BLACK CIRCLE'
+
+The value C<never>, or an empty value as C<--splitwide ''>, does not
+split wide characters.  A wide character on a boundary goes to the part after it, or to the
+part before it if that part has no other character, as by
+L<ansicolrm(1)> without B<--splitwide>.  The range moves by a column
+then.
+
+    $ echo あいう | ansisubstr --splitwide=never 3 2 X
+    あXう
+
+=item B<-h>, B<--help>
+
+=item B<-v>, B<--version>
+
+=back
+
+=head1 INSTALL
+
+    $ cpanm App::ansisubstr
+
+=head1 SEE ALSO
+
+L<App::ansisubstr|https://github.com/tecolicom/App-ansisubstr>
+
+L<ansifold(1)>, L<ansicut(1)>, L<ansicolrm(1)>, L<ansiecho(1)>, L<ansised(1)>
+
+L<Text::ANSI::Fold>, L<Term::ANSIColor::Concise>
+
+=head1 AUTHOR
+
+Kazumasa Utashiro
+
+=head1 LICENSE
+
+Copyright ©︎ 2026 Kazumasa Utashiro
+
+This library is free software; you can redistribute it and/or modify
+it under the same terms as Perl itself.
+
+=cut

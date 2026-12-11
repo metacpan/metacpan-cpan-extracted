@@ -2,9 +2,9 @@ package Sereal;
 use 5.014;
 use strict;
 use warnings;
-our $VERSION    = '7.012';
+our $VERSION    = '7.013';
 our $XS_VERSION = $VERSION; $VERSION = eval $VERSION;
-use Sereal::Encoder 7.012 qw(
+use Sereal::Encoder 7.013 qw(
     encode_sereal
     sereal_encode_with_object
     SRL_UNCOMPRESSED
@@ -12,7 +12,7 @@ use Sereal::Encoder 7.012 qw(
     SRL_ZLIB
     SRL_ZSTD
 );
-use Sereal::Decoder 7.012 qw(
+use Sereal::Decoder 7.013 qw(
     get_sereal_checksum
     validate_sereal_checksum
     decode_sereal
@@ -304,16 +304,11 @@ L<https://github.com/Sereal/Sereal/security/advisories/new>.
 
 =head1 BUGS, CONTACT AND SUPPORT
 
-For reporting bugs, please use the github bug tracker at
-L<http://github.com/Sereal/Sereal/issues>.
+Please report bugs and ask questions on GitHub, at
+L<https://github.com/Sereal/Sereal/issues>.
 
-For support and discussion of Sereal, there are two Google Groups:
-
-Announcements around Sereal (extremely low volume):
-L<https://groups.google.com/forum/?fromgroups#!forum/sereal-announce>
-
-Sereal development list:
-L<https://groups.google.com/forum/?fromgroups#!forum/sereal-dev>
+Please report security problems privately, at
+L<https://github.com/Sereal/Sereal/security/advisories/new>.
 
 =head1 AUTHOR
 

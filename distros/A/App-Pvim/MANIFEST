@@ -20,3 +20,4 @@ t/04-tidy.t
 t/05-filter.t
 t/06-cpan.t
 t/07-stdin.t
+t/08-tabs.t

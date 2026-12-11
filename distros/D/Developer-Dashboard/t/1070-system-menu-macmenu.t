@@ -156,7 +156,7 @@ is_deeply(
         {
             name   => 'tests.status',
             icon   => 'T',
-            label  => 'tests.status',
+            label  => '',
             status => 'running',
         }
     ],
@@ -249,15 +249,22 @@ for my $status (qw(missing running ok error)) {
 # browser dashboard status and in d2 ps1, unchanged. The ps1 half is
 # read off macOS: on macOS an opted-in collector moves to the menu
 # and leaves ps1 (Michael's item 90 amendment, pinned in t/1075);
-# the dashboard half stands on every platform.
+# the dashboard half stands on every platform. Item 99 re-pin: the
+# two ps1 assertions below once matched the collectors' names in
+# the prompt line; under the name-display ruling the name is never
+# displayed, so appearance in ps1 is now pinned by the icon, with
+# the name itself asserted absent. The appearance intent is
+# unchanged.
 my @header_items = $store->page_header_items;
 ok( ( grep { $_->{prog} eq 'build.status' } @header_items ), 'I3: build.status appears in the dashboard status items' );
 ok( ( grep { $_->{prog} eq 'tests.status' } @header_items ), 'I3: tests.status appears in the dashboard status items as today' );
 
 my $prompt = Developer::Dashboard::Prompt->new( indicators => $store, paths => $paths );
 my $ps1 = $prompt->render( jobs => 0, cwd => $home, mode => 'extended', color => 0 );
-like( $ps1, qr/build\.status/, 'I3: build.status appears in the d2 ps1 prompt' );
-like( $ps1, qr/tests\.status/, 'I3: tests.status appears in the d2 ps1 prompt as today, off macOS' );
+like( $ps1, qr/\x{2705}B/, 'I3: build.status appears in the d2 ps1 prompt by its icon (item 99: the name is never displayed)' );
+unlike( $ps1, qr/build\.status/, 'I3: the build.status name itself is not displayed in the d2 ps1 prompt (item 99)' );
+like( $ps1, qr/\x{1F6A8}T/, 'I3: tests.status appears in the d2 ps1 prompt as today, off macOS, by its icon (item 99)' );
+unlike( $ps1, qr/tests\.status/, 'I3: the tests.status name itself is not displayed in the d2 ps1 prompt (item 99)' );
 
 # I4: the collector with no indicator hash appears on neither
 # surface, as the store half above already showed for the menu.

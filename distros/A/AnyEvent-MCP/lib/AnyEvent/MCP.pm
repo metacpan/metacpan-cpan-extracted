@@ -239,8 +239,10 @@ Browser origins are permitted by default, but must still pass MCP authentication
 
 =item C<[client NAME]>
 
-Supplies HTTP client defaults: C<url>, C<bearer> and
-C<timeout>. Clients consult it only when explicitly given a C<name>.
+Supplies HTTP client defaults: C<url>, C<bearer>, C<proxy> and C<timeout>.
+C<proxy> is an HTTP proxy URL or C<none> to disable proxying.
+Library clients consult this section only when explicitly given a C<name>.
+C<mcp-client> defaults to the name C<default> for saved connections.
 An unnamed HTTP client and the low-level HTTP server do not read global
 configuration. C<mcp_start> resolves a default name and does read it.
 Explicit constructor arguments take precedence over named defaults.
@@ -316,6 +318,13 @@ Returns exactly C<$length> random bytes. Tries C</dev/urandom>, then an external
 C<openssl rand> command. No additional random-number module is required.
 Dies if neither source supplies the requested bytes successfully.
 C<$length> must be a nonnegative integer; zero returns an empty string.
+
+=item $equal = AnyEvent::MCP::constant_time_eq $a, $b
+
+Compare two octet strings without stopping at the first differing octet.
+Different lengths or strings containing characters above 255 compare unequal.
+Intended for authentication tokens and similar bounded strings. This avoids
+prefix-dependent comparison, not every possible interpreter timing difference.
 
 =back
 
@@ -534,7 +543,7 @@ package AnyEvent::MCP;
 
 use common::sense;
 
-our $VERSION = 0.93;
+our $VERSION = "1.0";
 
 sub json_class {
    our $JSON_CLASS ||= eval 'use JSON::XS 4 (); "JSON::XS"'
@@ -569,6 +578,14 @@ sub utf8dec($) {
    utf8::decode $bytes
       or die "invalid UTF-8\n";
    $bytes
+}
+
+sub constant_time_eq($$) {
+   my ($a, $b) = @_;
+
+   length $a == length $b
+      && utf8::downgrade ($a, 1) && utf8::downgrade ($b, 1)
+      && !unpack "%64C*", "$a" ^ "$b"
 }
 
 sub instance_name {
@@ -845,7 +862,7 @@ sub apply_udiff {
    my $log;
    my $process = eval {
       AnyEvent::Util::run_cmd ([
-         "patch", "--verbose", "--batch", "--forward", "--binary", "--fuzz=0",
+         "patch", "--unified", "--verbose", "--batch", "--forward", "--binary", "--fuzz=0",
          "--no-backup-if-mismatch", "--reject-file=-", "--output=$output", "--", $input,
       ],
          "<" => \$normalized,

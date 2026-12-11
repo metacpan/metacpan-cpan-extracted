@@ -1,0 +1,6 @@
+# value: [ { name => 1 }, { name => 2 } ]
+# options: canonical => 1
+# show: [{B"name" => I1}, {B"name" => I2}]
+3df3746c 010000
+28 2b 02 28 2a 01 64 6e 61 6d 65 01 28 2a 01 2f
+07 02

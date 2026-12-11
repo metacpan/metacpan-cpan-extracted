@@ -1,0 +1,4 @@
+# value: do { my $a = []; push @$a, $a; $a }
+# show: [<seen 1>]
+3df3746c 010000
+28 ab 01 29 02

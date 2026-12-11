@@ -257,11 +257,15 @@ is $r->{message}{payload}, "\x{732b}", "UTF-8 reception";
 $retained{"rpc/response"} = '{"transaction":"abc","old":true}';
 $r = success "collect", {
    filter => "rpc/response", publish => { topic => "rpc/request", payload => '{"transaction":"abc"}' },
-   json_match => { transaction => "abc" }, timeout => 2,
+   json_match => { transaction => "abc" }, timeout => 300,
 };
 is $r->{publication}, "acknowledged", "RPC request acknowledged";
-is $r->{end}, "count", "RPC stops at matching response";
+is $r->{end}, "count", "RPC accepts 300-second timeout and stops at matching response";
 is $r->{messages}[0]{payload}, '{"transaction":"abc"}', "ignores retained replay and unrelated reply, accepts before PUBACK";
+ok +(call "collect", {
+   filter => "rpc/response", publish => { topic => "rpc/request", payload => "" }, timeout => 301,
+})->{isError}, "RPC timeout above 300 seconds rejected";
+ok +(call "get", { topic => "home/a", timeout => 21 })->{isError}, "get retains its 20-second limit";
 $r = success "collect", {
    filter => "rpc/response", publish => { topic => "rpc/no-response", payload => "" }, timeout => .05,
 };

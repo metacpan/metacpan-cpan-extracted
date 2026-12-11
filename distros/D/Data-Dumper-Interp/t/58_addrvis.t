@@ -3,9 +3,14 @@ use FindBin qw($Bin);
 use lib $Bin;
 use t_Common qw/oops/; # strict, warnings, Carp, etc.
 use t_TestCommon ':silent', # Test2::V0 etc.
-                  qw/bug displaystr fmt_codestring timed_run
+                  qw/bug displaystr timed_run
                      mycheckeq_literal mycheck @quotes
                      $debug/;
+use feature qw/signatures/;
+
+use t_DDITestUtil qw/test_addrvis
+                     get_addrvis_ndigits get_addrvis_seen get_addrvis_dec_abbrs
+                     get_addrvis_HEX_FIRST get_addrvis_NDIG_USES_HEX/;
 
 use Scalar::Util qw(refaddr);
 use List::Util qw(shuffle);
@@ -16,44 +21,24 @@ $Data::Dumper::Interp::Foldwidth = 0;  # no folding
 
 my $addrvis_re = qr/[A-Za-z][:\w]*\<\d+:[\da-fA-F]+\>/;
 
+# How is addrvis() implemented today?
+my $hexordec = get_addrvis_NDIG_USES_HEX ? "hex" : "dec";  # maxdigits applies to...
+sub fmtra($s) { get_addrvis_NDIG_USES_HEX ? sprintf("0x%x",$s) : $s }
+
 ##################################################
 # Check addrvis() auto-increasing number of digits
 ##################################################
-BEGIN {
-  *addrvis_ndigits   = *Data::Dumper::Interp::addrvis_ndigits;
-  *addrvis_seen      = *Data::Dumper::Interp::addrvis_seen;
-  *addrvis_dec_abbrs = *Data::Dumper::Interp::addrvis_dec_abbrs;
-}
-use vars qw/$addrvis_ndigits $addrvis_seen $addrvis_dec_abbrs/;
-
-# How is addrvis() implemented today?
-my $hexordec = "dec";  # maxdigits applies to hex or decimal
-sub fmtra($) { $hexordec eq "dec" ? $_[0] : sprintf("0x%x",$_[0]) }
 
 {
   my ($ndigits, @addresses);
-  sub check_addrvis() {
-    for my $n (@addresses) {
-      my $decchars = substr(sprintf("%010d",$n),-$ndigits);
-      my $hexchars = substr(sprintf("%016x",$n),-$ndigits);
-      my $re = qr/^\<${decchars}:${hexchars}\>$/;
-      my $act = addrvis($n);
-      unless ($act =~ /$re/) {
-        croak
-          sprintf("addrvis(%d = 0x%x) wrong Got:%s re: %s\n", $n,$n, $act, $re),
-            "Expecting $ndigits ($hexordec) digits\n",
-            "addrvis_ndigits = ", $addrvis_ndigits, "\n",
-            "Cache _seen contains ", scalar(keys %$addrvis_seen), " entries:  \n",
-            alvis(sort { $a <=> $b } keys %$addrvis_seen),"\n ",
-            "Cache _dec_abbrs contains ", scalar(keys %$addrvis_dec_abbrs), " entries:  \n",
-            alvis(sort { $a <=> $b } keys %$addrvis_dec_abbrs),"\n ";
-      }
+  sub check_addresses() {
+    for my $value (@addresses) {
+      test_addrvis($value, $ndigits, $value); # (arg, exp_ndigits, exp_value)
     }
   }
 
-  sub maxoff($) {
-    my $ndigits = shift;
-    my $base = $hexordec eq "dec" ? 10 : 16;
+  sub maxoff($ndigits) {
+    my $base = get_addrvis_NDIG_USES_HEX ? 16 : 10;
     ($base ** $ndigits) - 1;
   }
 
@@ -66,7 +51,7 @@ sub fmtra($) { $hexordec eq "dec" ? $_[0] : sprintf("0x%x",$_[0]) }
   my @starting_addresses = shuffle($first..$last);
   @addresses = (@starting_addresses, shuffle($first..($first+16)));
 
-  check_addrvis();
+  check_addresses();
   ok(1, "addrvis stays with 3 $hexordec digits for ".fmtra($first)."..".fmtra($last));
 
   $ndigits = 4;
@@ -74,33 +59,33 @@ sub fmtra($) { $hexordec eq "dec" ? $_[0] : sprintf("0x%x",$_[0]) }
   for my $a ($next..($next+99)) {
     $next = $a;
     unshift @addresses, $a;
-    check_addrvis();
+    check_addresses();
   }
   $next = $first+maxoff(4);
   unshift @addresses, $next;
-  check_addrvis();
+  check_addresses();
   ok(1, "addrvis advanced to 4 $hexordec digits correctly for ".fmtra($first)."..".fmtra($next));
 
   $ndigits = 6;
   unshift @addresses, $first+maxoff(5)+1, $first+maxoff(6);
-  check_addrvis();
+  check_addresses();
   for my $n (1..50) {
     unshift @addresses, $first+maxoff(5)+$n;
-    check_addrvis();
+    check_addresses();
   }
   unshift @addresses, $first+maxoff(6);
-  check_addrvis();
+  check_addresses();
   ok(1, "addrvis jumped to 6 digits correctly");
 
   Data::Dumper::Interp::addrvis_forget();
   @addresses = @starting_addresses;
   $ndigits = 3;
-  check_addrvis();
+  check_addresses();
   ok(1, "addrvis_forget()");
 
   addrvis_digits(10);
   $ndigits = 10;
-  check_addrvis();
+  check_addresses();
   ok(1, "addrvis_digits()");
 }
 
@@ -112,7 +97,7 @@ my $sref = \42;
 my $bigint = Math::BigInt->new("1234567890987654321234567890987654321");
 my $complicated = [ 42, $aref, $aref, $href, $href, $sref, $sref, $bigint ];
 
-sub refaddress_part($) { addrvis(refaddr $_[0]) }
+sub refaddress_part($value) { addrvis(refaddr $value) }
 my $aref_ra;
 my $href_ra;
 my $sref_ra;
@@ -124,14 +109,14 @@ sub reget_addrvis() {
   # Pre-run in case number of digits needs to increase from before or mid-way
   () = (visnew->Objects(0)->rvis($bigint));
   foreach ($aref, $href, $sref, $bigint, $complicated) { () = (addrvis) }
-  my $nd = $Data::Dumper::Interp::addrvis_ndigits;
+  my $nd = get_addrvis_ndigits();
 
   $aref_ra   = refaddress_part $aref;
   $href_ra   = refaddress_part $href;
   $sref_ra   = refaddress_part $sref;
   $bigint_ra = refaddress_part $bigint;
   $complicated_ra = refaddress_part $complicated;
-  oops unless $nd == $Data::Dumper::Interp::addrvis_ndigits;
+  oops unless $nd == get_addrvis_ndigits();
 
   if ($nd != $saved_ndigits) {
     note "[line ".(caller(0))[2]."] addrvis_ndigits is now $nd" if $debug;
@@ -168,10 +153,9 @@ fail("Unexpected ndigits change") if reget_addrvis;
 
 # Basic tests
 {
-  my $decchars = substr(sprintf("%020d",refaddr($aref)),-$addrvis_ndigits);
-  my $hexchars = substr(sprintf("%020x",refaddr($aref)),-$addrvis_ndigits);
-  is( addrvis($aref),  "ARRAY<${decchars}:${hexchars}>", "Basic addrvis(ref)",
-      dvis('$addrvis_ndigits'));
+  my $decchars = substr(sprintf("%020d",refaddr($aref)),-get_addrvis_ndigits());
+  my $hexchars = substr(sprintf("%020x",refaddr($aref)),-get_addrvis_ndigits());
+  is( addrvis($aref),  "ARRAY<${decchars}:${hexchars}>", "Basic addrvis(ref)");
   is( addrvis(refaddr $aref),
       "<${decchars}:${hexchars}>", "Basic addrvis(number)" );
   is( addrvisl($aref), "ARRAY ${decchars}:${hexchars}", "Basic addrvisl(ref)");
@@ -182,8 +166,7 @@ fail("Unexpected ndigits change") if reget_addrvis;
 #
 ### rvis, rvisq ###
 #
-sub check_rvis($) {
-  my $item = shift;
+sub check_rvis($item) {
   my $addr = refaddr($item);
   my $abbr_addr = addrvis($addr);
   my ($exp, $desc);
@@ -225,7 +208,7 @@ fail("Unexpected ndigits change") if reget_addrvis;
 note "avisr(\@\$aref)=",avisr(@$aref) if $debug;
 is (avisr(@$aref), "(100,101,102)", "avisr with non-ref ary elements");
 
-for ([$aref,"ARRAY"], [$href,"HASH"], [$sref,"SCALAR"], 
+for ([$aref,"ARRAY"], [$href,"HASH"], [$sref,"SCALAR"],
      [$bigint,"Math::BigInt"]) {
   my ($theref, $type) = @$_;
 
@@ -235,7 +218,7 @@ for ([$aref,"ARRAY"], [$href,"HASH"], [$sref,"SCALAR"],
 
   my $rvis_re = qr/\Q${abbr_addr}${plain}\E/a;
 
-  my $subsequent_rvis_re = 
+  my $subsequent_rvis_re =
          $type eq "ARRAY"  ? qr/\Q${abbr_addr}[...]\E/ :
          $type eq "HASH"   ? qr/\Q${abbr_addr}{...}\E/ :
          $type eq "SCALAR" ? qr/\Q${abbr_addr}\E\\\Q...\E/ :

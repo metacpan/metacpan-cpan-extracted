@@ -57,6 +57,6 @@
          "url" : "https://github.com/mariuz/perl-dbd-firebird"
       }
    },
-   "version" : "1.50",
+   "version" : "1.55",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

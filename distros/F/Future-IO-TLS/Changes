@@ -1,4 +1,8 @@
 Revision history for Future-IO-TLS
 
+0.002     2026-12-10 16:32:13+01:00 Europe/Brussels
+          - Load best impl for test
+          - Update certs for OpenSSL 4.1
+
 0.001     2026-01-27 19:51:03+01:00 Europe/Brussels
           - Initial release

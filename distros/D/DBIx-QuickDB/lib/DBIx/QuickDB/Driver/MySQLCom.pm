@@ -2,7 +2,7 @@ package DBIx::QuickDB::Driver::MySQLCom;
 use strict;
 use warnings;
 
-our $VERSION = '0.000067';
+our $VERSION = '0.000068';
 
 use Capture::Tiny qw/capture/;
 

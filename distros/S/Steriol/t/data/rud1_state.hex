@@ -1,0 +1,7 @@
+# value: Steriol::State->new(name => "not_found", origin => ["main.rud", 3, 7], message_id => "E0042", data => "x.txt")
+# options: plugin => rud1
+# show: State(not_found, [U"main.rud", I3, I7], U"E0042", U"x.txt")
+3df3746c 010400
+30 27 09 6e 6f 74 5f 66 6f 75 6e 64 43 27 08 6d
+61 69 6e 2e 72 75 64 03 07 27 05 45 30 30 34 32
+27 05 78 2e 74 78 74

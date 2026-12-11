@@ -1,5 +1,8 @@
 Revision history for PDL-ML-Engine-TensorRT-EdgeLLM
 
+0.015  2026-12-11
+        - Trim filler wording in documentation.
+
 0.014  2026-12-09
         - Bump PDL prerequisite to >= 2.093 and add CLONE_SKIP on XS handle.
         - Implement live trt_edgellm::rt::LLMInferenceRuntime C++ bridge (load, new, generate returning text + PDL::long() token IDs, decode via Tokenizer::loadFromHF, engine_name, backend_version, available_devices).

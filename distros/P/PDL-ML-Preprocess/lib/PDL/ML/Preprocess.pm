@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Ufunc ();
 
-our $VERSION   = '0.014';
+our $VERSION   = '0.015';
 our @EXPORT_OK = qw(
     train_test_split
     standard_scale
@@ -122,7 +122,7 @@ normalization, and one-hot encoding) operating directly on L<PDL> ndarrays.
 =head1 TUTORIAL
 
 This tutorial demonstrates a leak-free tabular preprocessing pipeline in
-idiomatic Perl/PDL: splitting features and labels, fitting scaling parameters
+Perl/PDL: splitting features and labels, fitting scaling parameters
 on the training split only, applying them to the test split, L2-normalizing
 embedding vectors, and one-hot encoding integer class labels.
 

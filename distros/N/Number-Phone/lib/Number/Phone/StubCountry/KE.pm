@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -84,8 +84,8 @@ my $validators = {
               0[0-8]|
               [18]\\d|
               2[014]|
-              30|
-              4[0-5]
+              3[05-9]|
+              4[0-6]
             )|
             7\\d\\d
           )\\d{6}
@@ -97,33 +97,33 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"25442", "Malindi\/Lamu\/Garsen",
-"25465", "Nyahururu\/Maralal",
-"25457", "Kisumu\/Siaya\/Maseno",
-"25443", "Voi\/Wundanyi\/Mwatate\/Taveta",
-"25440", "Kwale\/Ukunda\/Msambweni\/Lungalunga",
-"25466", "Thika\/Ruiru",
-"25444", "Machakos\/Makueni\/Mwingi\/Kitui",
-"25451", "Nakuru\/Njoro\/Molo",
-"25454", "Kitale\/Moi\'s\ Bridge\/Kapenguria\/Lodwar",
-"25441", "Mombasa\/Mariakani\/Kilifi",
-"25459", "Homabay\/Migori",
-"25468", "Embu",
+$areanames{en} = {"25441", "Mombasa\/Mariakani\/Kilifi",
 "25450", "Naivasha\/Narok\/Gilgil",
-"25453", "Eldoret\/Turbo\/Kapsabet\/Iten\/Kabarnet",
-"25452", "Kericho\/Bomet",
 "25456", "Kakamega\/Mbale\/Butere\/Mumias\/Vihiga",
+"25454", "Kitale\/Moi\'s\ Bridge\/Kapenguria\/Lodwar",
+"25442", "Malindi\/Lamu\/Garsen",
 "25461", "Nyeri\/Karatina",
-"2542", "Nairobi",
+"25468", "Embu",
 "25455", "Bungoma\/Busia",
-"25467", "Kiambu\/Kikuyu",
-"25445", "Kajiado\/Ngong\/Loitokitok\/Athi\ River",
+"25459", "Homabay\/Migori",
 "25462", "Nanyuki",
-"25460", "Muranga\/Kerugoya",
-"25458", "Kisii\/Kilgoris\/Oyugis\/Nyamira",
+"25443", "Voi\/Wundanyi\/Mwatate\/Taveta",
+"25457", "Kisumu\/Siaya\/Maseno",
 "25464", "Meru\/Maua\/Chuka",
+"25453", "Eldoret\/Turbo\/Kapsabet\/Iten\/Kabarnet",
+"2542", "Nairobi",
+"25445", "Kajiado\/Ngong\/Loitokitok\/Athi\ River",
+"25460", "Muranga\/Kerugoya",
+"25466", "Thika\/Ruiru",
+"25452", "Kericho\/Bomet",
+"25444", "Machakos\/Makueni\/Mwingi\/Kitui",
+"25467", "Kiambu\/Kikuyu",
+"25458", "Kisii\/Kilgoris\/Oyugis\/Nyamira",
+"25451", "Nakuru\/Njoro\/Molo",
 "25446", "Garissa\/Hola\/Wajir\/Mandera",
-"25469", "Marsabit\/Moyale",};
+"25469", "Marsabit\/Moyale",
+"25465", "Nyahururu\/Maralal",
+"25440", "Kwale\/Ukunda\/Msambweni\/Lungalunga",};
 my $timezones = {
                '' => [
                        'Africa/Nairobi'

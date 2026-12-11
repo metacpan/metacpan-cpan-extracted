@@ -367,8 +367,9 @@ for my $program (qw(mcp-fs mcp-ask-user mcp-multibroker mcp-vim),
    if ($program eq "mcp-multibroker") {
       like $help, qr/\nCommon options:.*?--ask MODE\b/s,
          "multibroker --ask is documented as a shared upstream option";
-      like $help, qr/\nDownstream options \(after the URL or closing ---\):\n\s+--eager\b.*\n\s+--bearer TOKEN\b/s,
-         "multibroker --eager and --bearer are explicitly downstream options";
+      like $help, qr/\nDownstream options \(after the URL or closing ---\):\n\s+--idle\b.*--discovery-idle\b.*\n\s+--bearer TOKEN\b/s,
+         "multibroker idle and authentication options are downstream options";
+      unlike $help, qr/--eager\b/, "obsolete --eager is not advertised";
       unlike $help, qr/Downstream options[^\n]*\n\s+--ask MODE\b/,
          "multibroker --ask is not mislabeled as a downstream option";
    }
@@ -479,6 +480,7 @@ my $log_probe = q{
       on_reply => sub {},
    }, method => "GET", url => "https://example.org/page");
    AE::log error => "diagnostic failure";
+   AE::log error => "controls: \x1b\x07\x0d\x7f\nnext line";
 };
 ($status, $out, $err) = command ($log_probe, "--name", "example");
 is $status, 0, "activity log probe exits cleanly";
@@ -486,6 +488,9 @@ like $err, qr/\A\d\d \d\d:\d\d:\d\d\.\d\d [^\s]+\/example\[\d+\] file-patch path
    "default activity log has short process-wide timestamp and process identity";
 is scalar (() = $err =~ /file-patch path=lib\/Foo\.pm/g), 1,
    "a permission retry does not duplicate activity logging";
+like $err, qr/error main: controls: \\x1b\\x07\\x0d\\x7f\n[^\n]*error main: next line\n/,
+   "default formatter escapes ASCII controls and prefixes continuation lines";
+unlike $err, qr/[\x00-\x09\x0b-\x1f\x7f]/, "default formatted log contains no ASCII controls except LF";
 like $err, qr/file-patch failed: hunk failed\n/,
    "asynchronous-style tool error replies are logged without their long details";
 like $err, qr/path-op workdir=4 path=foo unlink mkpath=0700 symlink=x{80} chmod=0600 rename=bar\n/,

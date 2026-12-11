@@ -118,6 +118,26 @@ subtest pretty => sub {
     );
 };
 
+subtest table_options => sub {
+    my $spec = {
+        columns       => [{name => 'id', db_type => 'integer'}],
+        pk            => ['id'],
+        indexes       => [{columns   => ['id']}],
+        table_options => [{any_mysql => 'ROW_FORMAT=COMPRESSED', postgresql => undef, any => "WITHOUT ROWID;\n"}, {mysql => \' ENGINE=InnoDB'}, {duckdb => 'X'}],
+    };
+    is([$D{mysql}->create_table_sql('t', $spec)]->[0],   'CREATE TABLE `t` (`id` integer, PRIMARY KEY (`id`), INDEX `t_idx_1` (`id`)) ROW_FORMAT=COMPRESSED ENGINE=InnoDB', "Each entry's SQL for the dialect follows the parenthesis, in order, trimmed");
+    is([$D{mariadb}->create_table_sql('t', $spec)]->[0], 'CREATE TABLE `t` (`id` integer, PRIMARY KEY (`id`), INDEX `t_idx_1` (`id`)) ROW_FORMAT=COMPRESSED',               "an entry for another dialect is skipped");
+    is([$D{postgresql}->create_table_sql('t', $spec)],   [q{CREATE TABLE "t" ("id" integer, PRIMARY KEY ("id"))}, q{CREATE INDEX "t_idx_1" ON "t" ("id")}],                 "If the entry is undef, nothing is added, and the index follows the table");
+    is([$D{sqlite}->create_table_sql('t', $spec)]->[0],  'CREATE TABLE "t" ("id" integer, PRIMARY KEY ("id")) WITHOUT ROWID',                                               "any covers the rest");
+    is(
+        [$D{mysql}->create_table_sql('t', $spec, pretty => 1)]->[0],
+        qq{CREATE TABLE `t` (\n    `id`    integer,\n\n    PRIMARY KEY (`id`),\n    INDEX `t_idx_1` (`id`)\n) ROW_FORMAT=COMPRESSED ENGINE=InnoDB},
+        "pretty puts them after the closing parenthesis too",
+    );
+    is([$D{mariadb}->create_table_sql('t', {%$spec, indexes => []}, temp => 1)]->[0],         'CREATE TEMPORARY TABLE `t` (`id` integer, PRIMARY KEY (`id`)) ROW_FORMAT=COMPRESSED', "A temporary table gets them too");
+    is([$D{duckdb}->create_table_sql('t', {%$spec, table_options => [{duckdb => ''}]})]->[0], 'CREATE TABLE "t" ("id" integer, PRIMARY KEY ("id"))',                                 "If the entry is empty, nothing is added");
+};
+
 subtest pretty_layout => sub {
     my $spec = {
         columns => [

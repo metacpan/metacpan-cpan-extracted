@@ -1,0 +1,4 @@
+# note: two tracked PADs between REFN and ARRAY; a REFP to each, from inside the array and after it
+# show: [[<seen 2>], <seen 2>]
+3df3746c 010000
+42 28 bf bf 2b 01 29 03 29 04

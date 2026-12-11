@@ -15,6 +15,13 @@ if ($Config{osname} eq 'aix') {
   $libs = $libs . ' -lz';
 }
 
+# OpenSSL's static libcrypto on Windows (e.g. MSYS2 MinGW, OpenSSL 4.x) uses
+# CryptoAPI certificate-store functions and BCryptGenRandom, which Perl's own
+# link libraries do not include.
+if ($^O eq 'MSWin32') {
+  $libs = $libs . ' -lcrypt32 -lbcrypt';
+}
+
 my %args = (
   LIBS => [openssl_lib_paths(). $libs],
   INC => openssl_inc_paths(),
@@ -111,9 +118,10 @@ C_SRC
     # populated on every Windows perl distribution, so also fall back to
     # OpenSSL's own well-known Windows system dependencies explicitly
     # (harmless no-ops elsewhere: unused/duplicate flags, never referenced).
+    # -lbcrypt: OpenSSL 4.x's static libcrypto calls BCryptGenRandom.
     my $perllibs = defined $Config{perllibs} ? $Config{perllibs} : $Config{libs};
     my @platform_libs = $^O =~ /MSWin32|msys|cygwin/i
-      ? qw(-lws2_32 -lgdi32 -lcrypt32 -luser32 -ladvapi32)
+      ? qw(-lws2_32 -lgdi32 -lcrypt32 -luser32 -ladvapi32 -lbcrypt)
       : ();
     my @extra_linker_flags = $builder->split_like_shell(
       join ' ', grep { defined && /\S/ } $ldloadlibs, $perllibs, @platform_libs
@@ -184,9 +192,10 @@ my %WriteMakefileArgs = (
     "version" => "0.77"
   },
   "TEST_REQUIRES" => {
+    "Test::More" => "0.88",
     "Test::Pod" => "1.00"
   },
-  "VERSION" => "2.1.5",
+  "VERSION" => "2.1.6",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -199,6 +208,7 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Convert::ASN1" => "0.33",
+  "Test::More" => "0.88",
   "Test::Pod" => "1.00",
   "version" => "0.77"
 );

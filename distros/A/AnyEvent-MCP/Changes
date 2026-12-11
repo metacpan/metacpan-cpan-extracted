@@ -1,5 +1,64 @@
 Revision history for AnyEvent::MCP
 
+1.0  Fri 11 Dec 2026 07:04:49 CET
+	- add user= and user!= selectors to automatic permission rules, matching
+	  the authenticated or trusted delegated principal. Unqualified names
+	  refer to global users; program and instance scopes remain distinct.
+	- add mcp-client, a standalone HTTP and stdio command-line client with
+	  tool and event discovery, typed or JSON arguments, human/JSON output,
+	  progress notifications, optional local input helpers, and login/logout
+	  for saved named HTTP connections (default name: default), with explicit
+	  HTTP proxy selection or proxy disabling.
+	- multibroker compact discovery reports identical complete tool sets
+	  once and groups shared definitions of overlapping tool sets, including
+	  nested prefixes. Search limits apply to distinct definitions, not
+	  copies from different brokers. Native tools/list is unchanged.
+	- emphasize requested capabilities and capability names in permission
+	  dialogs with bold normal text instead of the accent colour.
+	- show the server identity as a prominent heading in permission dialogs.
+	  Put initially selected capabilities first when adding a rule, keeping
+	  the order fixed while editing it.
+	- add server-defined sandbox_grant_severities presentation hints. Tk
+	  and ANSI highlight individual warning and danger grants; mcp-fs
+	  treats configured workdir access as ordinary authority.
+	  Showcase the colours in ui-demo exec and script.
+	- work around a CVS directory-switch bug by omitting the redundant ./
+	  prefix from file operands (all CVS commands already use --).
+	- allow Return to deny a critical permission request with a nonblank
+	  denial message, but never to approve it.
+	- start all enabled stdio children at multibroker startup; remove
+	  --eager. Add per-child --idle and --discovery-idle for foreign
+	  servers, independent of cooperative idle-exit and discovery visibility.
+	  A discovery-only child uses the shorter timeout on each incarnation.
+	- close subprocess streams before escalating to TERM and KILL; wait
+	  for the old process to be reaped before starting a replacement.
+	- allow mcp-events and mcp-fritz with call monitoring to exit when
+	  idle without subscriptions; preserve explicit producer sockets and
+	  running support downloads.
+	- document and test retention of path-scoped permissions when temporary
+	  workdirs are removed, re-added or configured at startup.
+	- enable dynamic workdirs by default; replace --dynamic with
+	  --no-dynamic for fixed workdir configurations. Adding workdirs
+	  still requires admin permission with the world-write grant.
+	- rename mcp-fs --process to --host-process (still opt-in).
+	- allow mcp-mqtt collect (including RPC exchanges) to wait up to 300s.
+	- accept arbitrary tool descriptor _meta objects.
+	- add mcp-fs import-file for native client file inputs (openai/fileParams).
+	  Stream via sandboxed curl, require destination write and host-network
+	  grants, publish complete new files without clobbering existing paths.
+	- multibroker preserves native file tools even for --hidden children.
+	  Compact discovery explains when client-side file injection needs a direct call.
+	- preserve literal single-element argv execution in unsandboxed mcp-fs.
+	- explicitly select unified diff format in apply_udiff.
+	- reject invalid saved permission policies instead of ignoring them and
+	  discarding their contents on subsequent approvals.
+	- require ASCII digits in mcp-fs read-lines ranges.
+	- avoid prefix-dependent HTTP and extension token comparisons.
+	- escape ASCII control characters in the default MCP log formatter.
+	- escape control characters in IMAP provider descriptions and setup links.
+	- reject buffered plaintext at the IMAP STARTTLS boundary, including
+	  during automatic reconnects.
+
 0.93  Sun 06 Dec 2026 11:47:42 CET
 	- remove the legacy graphical renderer; share Tk, ANSI, detached ANSI
 	  and plain TTY selection between permissions, rule management and forms.

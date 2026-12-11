@@ -1,3 +1,19 @@
+0.1.16  2026-12-11
+     - added document tabs with Vim-style startup and navigation
+     - preserved per-tab cursor and scroll with shared undo for the same file
+     - protected unsaved changes when closing tabs or quitting
+
+0.1.15  2026-12-11
+     - fixed the noninteractive CLI test to expect the native Windows diagnostic
+     - added Windows console coverage for the installed pvim command
+
+0.1.14  2026-12-09
+     - added native Windows Command Prompt editing with stock Strawberry Perl
+     - generated the standalone pvim.cmd launcher from the same Perl runtime
+     - added Windows console integration coverage for editing and stdin import
+     - made the 3 GiB storage test opt-in on Windows so installation tests can
+       use the default temporary directory
+
 0.1.13  2026-11-15
      - captured and checked expected CLI diagnostics to keep test output clean
      - kept real-pipe coverage on old native Windows Perls using a Perl argv

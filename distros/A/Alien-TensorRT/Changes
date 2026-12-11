@@ -1,4 +1,8 @@
 Revision history for Alien-TensorRT
 
+0.012  2026-12-11
+        - Trim filler wording in documentation.
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
 0.011    2026-12-01
         - Initial Alien::Build wrapper with Inline AUTO_INCLUDE support.

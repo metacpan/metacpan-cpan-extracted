@@ -6,7 +6,7 @@ use JSON::XS ();
 use Developer::Dashboard::CronSchedule   ();
 use Developer::Dashboard::IndicatorStore ();
 
-our $VERSION = '6.50';
+our $VERSION = '6.55';
 
 my %BUCKET_FOR_STATUS = (
     ok      => 'good',
@@ -88,7 +88,10 @@ sub _summary_title {
 # Output: the entry's helper text.
 sub _wire_entry_text {
     my ($entry) = @_;
-    my $label = defined $entry->{label} ? $entry->{label} : $entry->{name};
+    my $label = defined $entry->{label} && !ref( $entry->{label} )
+      && $entry->{label} ne '' && $entry->{label} ne $entry->{name}
+      ? $entry->{label}
+      : '';
     return join q{},
       grep { defined && $_ ne q{} }
       Developer::Dashboard::IndicatorStore->prompt_status_icon($entry),
@@ -99,12 +102,25 @@ sub _wire_entry_text {
 # Translates projected items into the helper's wire form. A macOS
 # summary item becomes the root D2 item carrying the symbol title
 # and one live entry per listed collector - each entry's icon is
-# its ps1-shaped text and each carries a click (its own name), so
-# the helper renders it as a live menu item rather than greyed
-# text. Any other item passes through unchanged, so the one
-# translation serves every platform's payload.
+# its ps1-shaped text and each carries a click, so the helper
+# renders it as a live menu item rather than greyed text. The
+# click is one shared no-op code reference: System::Menu's event
+# loop calls a code click with the item and writes nothing itself,
+# so a click never replaces the entry's text - the text stands at
+# whatever the last icon update set, and no stored click value
+# exists to freeze at build time and go stale behind a later
+# correction. (A scalar click value would be written back as the
+# item's replacement icon under Menu's documented contract, which
+# stays untouched for its other callers.) The helper takes the
+# click event's target from the name field and enables the item
+# on the callback marker the code click produces, exactly as it
+# did on the text marker. Any other item passes through
+# unchanged, so the one translation serves every platform's
+# payload.
 # Input: array reference of projected items.
 # Output: array reference of wire items.
+my $ENTRY_CLICK = sub { return };
+
 sub wire_items {
     my ( $class, $items ) = @_;
     die "items must be an array reference\n" if ref($items) ne 'ARRAY';
@@ -123,7 +139,7 @@ sub wire_items {
                         +{
                             name  => $_->{name},
                             icon  => _wire_entry_text($_),
-                            click => $_->{name},
+                            click => $ENTRY_CLICK,
                         }
                     } @{ $item->{menu} }
                 ],
@@ -176,13 +192,76 @@ sub _is_template_text {
     return index( $text, '[%' ) >= 0 ? 1 : 0;
 }
 
-sub _macos_summary_items {
-    my ( $config, $states ) = @_;
-
+# _menu_collectors($config)
+# The collector set the menu projects from: the unified collector set
+# the indicator sync uses (item 102) - the file-layer collectors from
+# the merged configuration's top-level collectors key, followed by the
+# skill-layer collectors carried in the merged view under their
+# underscored skill namespaces (load_global namespaces every skill's
+# config under _<skill_name>), each qualified with its skill name
+# exactly as Config::_skill_collectors qualifies the fleet. A skill
+# collector naming a collector already in the file layer replaces it
+# in place, the same identity merge the fleet applies, so the menu
+# can never list a collector the sync does not know, and the prompt,
+# the browser top nav and the menu agree about which collectors
+# exist. Built-ins carry no indicator and can never opt into the
+# menu, so they are not part of this set.
+# The set carries the configuration's own job hashes, the skill
+# qualification written onto the job itself rather than onto a copy:
+# membership reads the job's own fields, so a state settled on the
+# job - a disable above all - must be visible through the set.
+# Membership settles disable (item 108): a job whose configuration
+# disables it is not a member of this set at all, on either layer,
+# so it can join no projection and no refresh built from the set,
+# and contributes nothing to any title the surface produces.
+# Input: merged config hash reference.
+# Output: ordered array reference of collector job hash references.
+sub _menu_collectors {
+    my ($config) = @_;
     my $collectors = $config->{collectors};
     die "collectors configuration must be an array reference\n"
       if defined $collectors && ref($collectors) ne 'ARRAY';
-    return [] if !defined $collectors;
+    my @jobs = @{ $collectors // [] };
+    my %position;
+    for my $i ( 0 .. $#jobs ) {
+        next if ref( $jobs[$i] ) ne 'HASH';
+        next if !defined $jobs[$i]{name} || ref( $jobs[$i]{name} ) || $jobs[$i]{name} eq '';
+        $position{ $jobs[$i]{name} } = $i;
+    }
+
+    # Skill namespaces arrive in the merged view as _<skill_name>
+    # keys; sort them so the projection order is stable, since a
+    # merged hash carries no installation order.
+    for my $key ( sort grep { /\A_(.+)\z/ } keys %{$config} ) {
+        my ($skill_name) = $key =~ /\A_(.+)\z/;
+        my $fragment = $config->{$key};
+        next if ref($fragment) ne 'HASH';
+        my $skill_collectors = $fragment->{collectors};
+        next if !defined $skill_collectors;
+        next if ref($skill_collectors) ne 'ARRAY';
+        for my $job ( @{$skill_collectors} ) {
+            next if ref($job) ne 'HASH';
+            next if !defined $job->{name} || ref( $job->{name} ) || $job->{name} eq '';
+            $job->{name} = "$skill_name.$job->{name}"
+              if $job->{name} !~ /^\Q$skill_name\E\./;
+            my $qualified = $job->{name};
+            if ( defined $position{$qualified} ) {
+                $jobs[ $position{$qualified} ] = $job;
+            }
+            else {
+                $position{$qualified} = scalar @jobs;
+                push @jobs, $job;
+            }
+        }
+    }
+    return [ grep { ref($_) ne 'HASH' || !$_->{disable} } @jobs ];
+}
+
+sub _macos_summary_items {
+    my ( $config, $states ) = @_;
+
+    my $collectors = _menu_collectors($config);
+    return [] if !@{$collectors};
 
     my %state_by_name;
     for my $state ( @{$states} ) {
@@ -218,11 +297,11 @@ sub _macos_summary_items {
               ? $state->{icon}
               : defined $indicator->{icon} && !ref( $indicator->{icon} )
               && !_is_template_text( $indicator->{icon} ) ? $indicator->{icon} : '',
-            label => $state && defined $state->{label} && !ref( $state->{label} ) && $state->{label} ne ''
+            label => $state && defined $state->{label} && !ref( $state->{label} ) && $state->{label} ne '' && $state->{label} ne $record_name
               ? $state->{label}
-              : defined $indicator->{label} && !ref( $indicator->{label} ) && $indicator->{label} ne ''
+              : defined $indicator->{label} && !ref( $indicator->{label} ) && $indicator->{label} ne '' && $indicator->{label} ne $record_name
               ? $indicator->{label}
-              : $record_name,
+              : '',
             status => $state && defined $state->{status} && !ref( $state->{status} ) && $state->{status} ne ''
               ? $state->{status}
               : 'missing',
@@ -320,7 +399,7 @@ sub refresh_summary {
     # it, and only then does its run state derive.
     if ($config) {
         my %job_by_name;
-        for my $collector ( @{ $config->{collectors} // [] } ) {
+        for my $collector ( @{ _menu_collectors($config) } ) {
             next if ref($collector) ne 'HASH';
             next if !defined $collector->{name} || ref( $collector->{name} ) || $collector->{name} eq '';
             $job_by_name{ _record_name_for($collector) } = $collector;
@@ -356,9 +435,9 @@ sub refresh_summary {
               ? $record->{icon}
               : '';
             $next{label} = defined $record->{label} && !ref( $record->{label} )
-              && $record->{label} ne ''
+              && $record->{label} ne '' && $record->{label} ne $entry->{name}
               ? $record->{label}
-              : $entry->{name};
+              : '';
         }
         push @entries, \%next;
     }

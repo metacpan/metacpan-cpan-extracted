@@ -14,7 +14,7 @@ use warnings;
 use Carp;
 use Data::Identifier;
 
-our $VERSION = v0.39.04;
+our $VERSION = v0.39.05;
 
 my @_subobjects = qw(db extractor store fii);
 
@@ -92,7 +92,7 @@ Data::Identifier::Interface::Known - interface for packages with well known subj
 
 =head1 VERSION
 
-version v0.39.04
+version v0.39.05
 
 =head1 SYNOPSIS
 

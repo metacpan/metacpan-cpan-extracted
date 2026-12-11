@@ -45,6 +45,67 @@ my ($answer, $seen) = run ([undef, {}]);
 is_deeply $answer, {decision => "deny-once"}, "window close denies";
 is $seen->[0]{default}, "default", "Return has its own action rather than a button";
 is $seen->[0]{focus}, "message", "denial message is initially focused";
+my ($capabilities) = grep $_->[0] eq "spans" && $_->[1]{runs}[0][0] eq "Requested capabilities:",
+   @{$seen->[0]{body}}[2 .. $#{$seen->[0]{body}}];
+is_deeply $capabilities->[1]{runs}, [["Requested capabilities:", "strong"], ["write", "strong"]],
+   "old offers have bold normal foreground";
+
+{
+   local $offer->{multibroker_alias} = "cerebro-fs";
+   local $offer->{program} = "mcp-fs";
+   local $offer->{name} = "cerebro";
+   for my $critical (0, 1) {
+      local $offer->{critical} = $critical;
+      ($answer, $seen) = run (["allow-always", {}], [undef, {}]);
+      for my $dialog (@$seen) {
+         is_deeply $dialog->{body}[3], [label => {
+            text => '"cerebro-fs" / "mcp-fs" / "cerebro"', role => "heading",
+         }], "server identity has its own prominent heading";
+         is $dialog->{body}[2][1]{role}, $critical ? "danger" : "eyebrow", "request status retains its role";
+      }
+   }
+}
+
+{
+   local $offer->{sandbox_grants} = [qw(write network agent)];
+   local $offer->{sandbox_grant_closure} = [qw(read write network agent)];
+   local $offer->{sandbox_grant_choices} = [qw(read write inspect network agent)];
+   local $offer->{sandbox_grant_severities} = {read => "warning", network => "warning", agent => "danger"};
+   ($answer, $seen) = run (["allow-always", {}], [undef, {}]);
+   my @spans = grep $_->[0] eq "spans", @{$seen->[0]{body}}[2 .. $#{$seen->[0]{body}}];
+   is_deeply $spans[0][1]{runs}, [["Requested capabilities:", "strong"], ["write,", "strong"],
+      ["network,", "warning"], ["agent", "danger"]], "requested grant colours remain independent";
+   is_deeply $spans[1][1]{runs}, [["Implied capabilities:", "strong"], ["read", "warning"]],
+      "implied grants use the same severity hints";
+   my ($scroll) = grep $_->[0] eq "vbox" && $_->[1]{scroll}, @{$seen->[0]{body}}[2 .. $#{$seen->[0]{body}}];
+   my ($pairs) = grep $_->[0] eq "pairs", map @$_[2 .. $#$_], grep $_->[0] eq "vbox", @$scroll[2 .. $#$scroll];
+   is_deeply [map [$_->[0], $_->[2]], @{$pairs->[1]{rows}}],
+      [["write", "strong"], ["network", "warning"], ["agent", "danger"], ["read", "warning"]],
+      "authority details keep grant severities";
+   ($scroll) = grep $_->[0] eq "vbox" && $_->[1]{scroll}, @{$seen->[1]{body}}[2 .. $#{$seen->[1]{body}}];
+   my @checks = grep $_->[0] eq "check", map @$_[2 .. $#$_], grep $_->[0] eq "vbox", @$scroll[2 .. $#$scroll];
+   is_deeply [map [$_->[1]{name}, $_->[1]{role}], @checks],
+      [["grant_write", "strong"], ["grant_network", "warning"], ["grant_agent", "danger"],
+       ["grant_read", "warning"], ["grant_inspect", "strong"]],
+      "selected grants first, preserving order and severities within both groups";
+}
+
+{
+   my $permissions = AnyEvent::MCP::Server::Permissions->new (
+      sandbox_grants => {read => [], write => ["read"]}, sandbox_grant_severities => {write => "danger"},
+   );
+   my $prepared = $permissions->check ({action => "write", reason => "Test", sandbox_grants => ["write"],
+      sandbox_grant_severities => {write => "normal"}})->{request};
+   is_deeply $prepared->{sandbox_grant_severities}, {write => "danger"}, "request cannot override trusted severity";
+   for my $native (0, 1) {
+      is_deeply $permissions->offer ($prepared, $native)->{sandbox_grant_severities}, {write => "danger"},
+         "severity hints reach helper and native offers";
+   }
+   eval { AnyEvent::MCP::Server::Permissions->new (
+      sandbox_grants => {read => []}, sandbox_grant_severities => {read => "pink"},
+   ) };
+   like $@, qr/Invalid sandbox grant severity/, "invalid server severity is rejected";
+}
 
 for my $message ("", " ", "   ", "\t", "\x{a0}") {
    ($answer, $seen) = run (["default", {message => $message}]);
@@ -121,14 +182,26 @@ ok !grep($_->[1]{explicit}, @buttons), "admin alone does not require special int
       ["allow-always", {dim_subject => "exact", grant_read => 0, grant_write => 1, lifetime => "900"}],
    );
    like $seen->[0]{title}, qr/critical/, "critical is independent of action name";
-   is $seen->[0]{default}, "", "critical prompt disables Return";
+   unlike AnyEvent::MCP::encode_json ($seen->[0]{body}), qr/click or Space/,
+      "critical warning does not suggest Space activation";
+   is $seen->[0]{default}, "default", "critical prompt has the ordinary virtual Return action";
+   is $seen->[0]{default_nonblank}, "message", "critical Return requires a nonblank denial message";
    is $seen->[1]{default}, "", "critical rule disables Return";
    @buttons = @{$seen->[0]{body}[-1]}[2 .. 5];
    is_deeply [map $_->[1]{explicit} ? 1 : 0, @buttons], [0, 0, 1, 1], "only approval buttons require deliberate activation";
    ok $seen->[1]{body}[-1][-1][1]{explicit}, "saving critical allowance requires deliberate activation";
-   ($answer, $seen) = run (["default", {message => "No"}], ["deny-once", {message => "No"}]);
-   is scalar @$seen, 2, "unexpected critical default action leaves the decision pending";
-   is_deeply $answer, {decision => "deny-once", message => "No"}, "critical decision still requires explicit action";
+   for my $message ("", " ", "   ", "\t", "\x{a0}") {
+      ($answer, $seen) = run (["default", {message => $message}], ["deny-once", {message => "No"}]);
+      is scalar @$seen, 2, "blank critical default action leaves the decision pending";
+      is_deeply $answer, {decision => "deny-once", message => "No"}, "critical default cannot approve";
+   }
+   for my $message ("0", "No", "  wrong target  ") {
+      ($answer, $seen) = run (["default", {message => $message}]);
+      is scalar @$seen, 1, "nonblank critical default action completes the dialog";
+      is_deeply $answer, {decision => "deny-once", message => $message}, "critical Return denies once";
+   }
+   ($answer, $seen) = run (["allow-once", {message => "ignored"}]);
+   is_deeply $answer, {decision => "allow-once"}, "deliberate critical approval remains available";
 }
 
 {
@@ -148,6 +221,12 @@ ok !grep($_->[1]{explicit}, @buttons), "admin alone does not require special int
    is_deeply $seen->[2]{values}, {dim_subject => "any", grant_read => 1, grant_write => 0,
       lifetime => "custom", lifetime_amount => "0", lifetime_unit => "3600"},
       "scope and grants survive correcting the duration";
+   for my $dialog (@$seen[1, 2]) {
+      my ($scroll) = grep $_->[0] eq "vbox" && $_->[1]{scroll}, @{$dialog->{body}}[2 .. $#{$dialog->{body}}];
+      my @checks = grep $_->[0] eq "check", map @$_[2 .. $#$_], grep $_->[0] eq "vbox", @$scroll[2 .. $#$scroll];
+      is_deeply [map $_->[1]{name}, @checks], [qw(grant_write grant_read)],
+         "initial grant order remains fixed despite changed selection";
+   }
    my ($radio) = grep $_->[0] eq "radio", @{$seen->[1]{body}}[2 .. $#{$seen->[1]{body}}];
    is $radio->[1]{name}, "lifetime", "lifetime is a single radio group";
    is_deeply [map $_->[0], @{$radio->[1]{choices}}], [qw(900 indefinite custom)], "custom is alongside the presets";

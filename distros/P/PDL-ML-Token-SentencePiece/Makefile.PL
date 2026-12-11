@@ -21,8 +21,7 @@ sub _probe_sentencepiece {
     if (eval { require Alien::SentencePiece; 1 }) {
         return (Alien::SentencePiece->cflags // '', Alien::SentencePiece->libs // '-lsentencepiece', 0);
     }
-    warn "NA: SentencePiece C++ library not found via pkg-config, system headers, or Alien::SentencePiece. Install libsentencepiece-dev (Debian/Ubuntu) or Alien::SentencePiece from CPAN.\n";
-    exit 0;
+    die "SentencePiece C++ library not found via pkg-config, system headers, or Alien::SentencePiece. Install libsentencepiece-dev (Debian/Ubuntu) or Alien::SentencePiece from CPAN.\n";
 }
 
 my ($cflags, $libs, $using_system) = _probe_sentencepiece();
@@ -43,7 +42,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($using_system ? () : ('Alien::SentencePiece' => '0.011')),
+        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::SentencePiece' => '0.011')),
         'ExtUtils::MakeMaker'  => '0',
         'ExtUtils::CppGuess'   => '0.26',
     },

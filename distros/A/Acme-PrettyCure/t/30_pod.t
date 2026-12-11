@@ -15,7 +15,11 @@ utf8::decode($text);
 
 my ($methods) = $text =~ /^METHODS\n(.*?)^\S/ms;
 my @methods = $methods =~ /^  (\w+)\n/mg;
-is(\@methods, [qw(girls members tv_series all_series now work works allstar)], 'each method has its own heading');
+is(
+    \@methods,
+    [qw(girls girl members tv_series all_series now work works movie movies allstar lang)],
+    'each method has its own heading'
+);
 
 my ($author) = $text =~ /^AUTHOR\n(.*?)^\S/ms;
 unlike($author, qr/<gt>|E</, 'no POD escape is left in the text');

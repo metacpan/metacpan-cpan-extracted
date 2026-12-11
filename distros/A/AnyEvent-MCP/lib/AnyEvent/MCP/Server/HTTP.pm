@@ -549,7 +549,7 @@ sub _request {
    my $uri = $hdr->{uri};
    $uri .= "/" if $self->{path} =~ m{/$} && $uri !~ m{/$};
    my ($path_token) = $self->{tokens}
-      ? grep $uri eq $self->_token_path ($_), @{$self->{tokens}} : ();
+      ? grep AnyEvent::MCP::constant_time_eq ($uri, $self->_token_path ($_)), @{$self->{tokens}} : ();
    my $token_path = defined $path_token;
 
    return $self->_respond ($handle, 404, "Not Found", "")
@@ -581,9 +581,9 @@ sub _request {
 
       if ($authorization =~ /\ABearer ([^\s]+)\z/i) {
          my $token = $1;
-         if (grep $_ eq $token, @{$self->{tokens}}) {
+         if (grep AnyEvent::MCP::constant_time_eq ($_, $token), @{$self->{tokens}}) {
             return $self->_respond ($handle, 401, "Unauthorized", "")
-               if defined $authenticated && $authenticated ne $token;
+               if defined $authenticated && !AnyEvent::MCP::constant_time_eq ($authenticated, $token);
             $authenticated = $token;
          }
       }

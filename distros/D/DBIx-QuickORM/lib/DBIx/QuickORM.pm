@@ -2,7 +2,7 @@ package DBIx::QuickORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/carp croak/;
 use List::Util qw/first/;
@@ -92,7 +92,7 @@ documentation uses.
 A database is scanned once per process, whichever way you connect. After
 changing its tables, pass C<< rescan => 1 >> to C<new()>.
 
-For more details see L<new|/"ATTRIBUTES AND METHODS">.
+For more details see L<new|/CONSTRUCTION>.
 
 =head3 CREDENTIALS
 
@@ -640,7 +640,7 @@ For more details see L<DBIx::QuickORM::Manual::Background>.
 
 See L<DBIx::QuickORM::Manual> for the manual's index.
 
-=head1 ATTRIBUTES AND METHODS
+=head1 CONSTRUCTION
 
 =over 4
 
@@ -648,80 +648,12 @@ See L<DBIx::QuickORM::Manual> for the manual's index.
 
 =item $orm = DBIx::QuickORM->new(connect => sub { ... }, %OPTS)
 
-=item $orm = DBIx::QuickORM->new(%OPTS)
+=item $orm = DBIx::QuickORM->new(dbh => $dbh, %OPTS)
+
+=back
 
 Connects, scans the database, applies the options to what the scan found, and
 returns the ORM.
-
-B<Arguments:>
-
-=over 4
-
-=item * credentials => {dsn => $dsn, user => $user, pass => $pass, attrs => \%attrs} - Required, or C<connect> or C<dbh>: Arguments for C<< DBI->connect >>.
-
-=item * connect => sub { ... } - Required, or C<credentials> or C<dbh>: Returns a new DBI handle each time it is called.
-
-=item * dbh => $dbh - Required, or C<credentials> or C<connect>: A DBI handle the ORM takes over (see L</EXISTING DBH>).
-
-=item * db_map => $map - Optional: A L<DBIx::QuickORM::Map>, or its data, used instead of a scan.
-
-=item * rescan => $bool - Optional: Scan again even when this process scanned the database before.
-
-=item * autotype => \@types - Optional: The types tried on each field. Pass undef for none.
-
-=item * append_autotype => \@types - Optional: More types, tried after C<autotype>.
-
-=item * types => {$table => {$field => $type}} - Optional: Set a field's type, or remove it with undef.
-
-=item * type_options => {$type => \%hints} - Optional: Field hints for every field of a type.
-
-=item * time_zone => $zone - Optional: The session time zone, C<UTC> by default. Alias: C<tz>.
-
-=item * datetime_parsers => \@parsers - Optional: More parsers for date and time text.
-
-=item * fks => {$table => {$other_table => [\%link, ...]}} - Optional: Foreign keys the database does not declare.
-
-=item * pks => {$table => \@fields} - Optional: Primary keys for views, and tables without one.
-
-=item * elective => \@tables - Optional: Tables the database may lack.
-
-=item * omit => {$table => \@fields} - Optional: Fields left out of default selects.
-
-=item * default_fields => {$table => \@fields} - Optional: The only fields selected by default, plus the primary key.
-
-=item * auto_omit => {types => \@types, db_types => \@db_types} - Optional: Leave fields of these types out of default selects.
-
-=item * row_class => $class - Optional: The default row class, L<DBIx::QuickORM::Row>. Pass undef for hashrefs.
-
-=item * row_classes => {$table => $class} - Optional: Row classes for single tables. Pass undef for hashrefs.
-
-=item * row_namespace => $namespace - Optional: Each table gets the row class named after it under this namespace, when one exists.
-
-=item * row_class_name => sub { my ($table) = @_; ... } - Optional: Returns a table's class name under C<row_namespace>.
-
-=item * lookup => $class - Optional: The lookup table class, C<Identity> by default (see L<DBIx::QuickORM::LookupTable>).
-
-=item * retain_cache => $bool - Optional: Keep cached rows until you call C<clear_cache()>.
-
-=item * enforce_canon => $bool - Optional: Refuse writes of rows that are not canonical. Default 1.
-
-=item * debug => $bool - Optional: Record which call made a row stop being canonical.
-
-=item * isolation => $level - Optional: The isolation level of outermost transactions.
-
-=item * ping_after => $seconds - Optional: Ping a connection idle this many whole seconds before its next query, and connect again if the ping fails. With 0 it pings before every query. If a query fails, the next query outside a transaction pings. Off by default, and not allowed with C<dbh>. On DuckDB or an in-memory SQLite database a failed ping croaks, since the database cannot be opened again.
-
-=item * dialect => $class_or_object - Optional: A L<DBIx::QuickORM::Dialect> class (loaded when missing) or object to use in place of the driver's, such as a subclass with your changes.
-
-=item * sql_builder => $builder - Optional: A L<DBIx::QuickORM::Role::SQLBuilder> class or object.
-
-=item * where_builders => \@builders - Optional: L<DBIx::QuickORM::Role::WhereBuilder> classes or objects, tried in order.
-
-=item * arrays_as => 'in' - Optional: How C<where()> writes an arrayref of values under a field, C<'in'> (the default) or C<'or'>. See C<arrays_as_in()> in L<DBIx::QuickORM::Handle>.
-
-=item * like_aggregates => \@names - Optional: Aggregate functions whose result keeps the field's type, like C<min> and C<max>.
-
-=back
 
     my $orm = DBIx::QuickORM->new(
         credentials  => {
@@ -790,7 +722,164 @@ Every DBI handle needs C<AutoCommit> on and no open transaction.
 
 For more details see L<DBIx::QuickORM::Manual::ScanOverrides>.
 
-=back
+=head2 credentials => {dsn => $dsn, user => $user, pass => $pass, attrs => \%attrs}
+
+Required, unless C<connect> or C<dbh> is given. Arguments for
+C<< DBI->connect >>. See L</CREDENTIALS>.
+
+=head2 connect => sub { ... }
+
+Required, unless C<credentials> or C<dbh> is given. A code reference that
+returns a new DBI handle each time it is called. See L</CONNECT SUB>.
+
+=head2 dbh => $dbh
+
+Required, unless C<credentials> or C<connect> is given. A DBI handle the ORM
+takes over. See L</EXISTING DBH>.
+
+=head2 db_map => $map
+
+Optional. A L<DBIx::QuickORM::Map>, or its data, used instead of a scan.
+
+=head2 rescan => $bool
+
+Optional. Scan again even when this process scanned the database before.
+
+=head2 autotype => \@types
+
+Optional. The types tried on each field. Pass undef for none.
+
+=head2 append_autotype => \@types
+
+Optional. More types, tried after C<autotype>.
+
+=head2 types => {$table => {$field => $type}}
+
+Optional. Set a field's type, or remove it with undef.
+
+=head2 type_options => {$type => \%hints}
+
+Optional. Field hints for every field of a type.
+
+=head2 time_zone => $zone
+
+Optional. The session time zone, C<UTC> by default. Alias: C<tz>.
+
+=head2 datetime_parsers => \@parsers
+
+Optional. More parsers for date and time text.
+
+=head2 fks => {$table => {$other_table => [\%link, ...]}}
+
+Optional. Foreign keys the database does not declare.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        fks         => {posts => {users => [{user_id => 'id'}]}},    # only needed where the database lacks this foreign key
+    );
+
+=head2 pks => {$table => \@fields}
+
+Optional. Primary keys for views, and tables without one.
+
+=head2 elective => \@tables
+
+Optional. Tables the database may lack.
+
+=head2 omit => {$table => \@fields}
+
+Optional. Fields left out of default selects.
+
+=head2 default_fields => {$table => \@fields}
+
+Optional. The only fields selected by default, plus the primary key.
+
+=head2 auto_omit => {types => \@types, db_types => \@db_types}
+
+Optional. Leave fields of these types out of default selects.
+
+=head2 row_class => $class
+
+Optional. The default row class, L<DBIx::QuickORM::Row>. Pass undef for
+hashrefs.
+
+=head2 row_classes => {$table => $class}
+
+Optional. Row classes for single tables. Pass undef for hashrefs.
+
+=head2 row_namespace => $namespace
+
+Optional. Each table gets the row class named after it under this namespace,
+when one exists.
+
+=head2 row_class_name => sub { my ($table) = @_; ... }
+
+Optional. Returns a table's class name under C<row_namespace>. See
+L<DBIx::QuickORM::Manual::RowClasses>.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials    => \%credentials,
+        row_namespace  => 'My::App::Row',
+        row_class_name => sub {
+            my ($table) = @_;
+            return ucfirst($table =~ s/s\z//r);    # rows of users are My::App::Row::User
+        },
+    );
+
+=head2 lookup => $class
+
+Optional. The lookup table class, C<Identity> by default (see
+L<DBIx::QuickORM::LookupTable>).
+
+=head2 retain_cache => $bool
+
+Optional. Keep cached rows until you call C<clear_cache()>.
+
+=head2 enforce_canon => $bool
+
+Optional. Refuse writes of rows that are not canonical. Default 1.
+
+=head2 debug => $bool
+
+Optional. Record which call made a row stop being canonical.
+
+=head2 isolation => $level
+
+Optional. The isolation level of outermost transactions.
+
+=head2 ping_after => $seconds
+
+Optional, off by default, and not allowed with C<dbh>. Ping a connection idle
+this many whole seconds before its next query, and connect again if the ping
+fails. With 0 it pings before every query. If a query fails, the next query
+outside a transaction pings.
+
+On DuckDB or an in-memory SQLite database a failed ping croaks, since the
+database cannot be opened again.
+
+=head2 dialect => $class_or_object
+
+Optional. A L<DBIx::QuickORM::Dialect> class (loaded when missing) or object
+to use in place of the driver's, such as a subclass with your changes.
+
+=head2 sql_builder => $builder
+
+Optional. A L<DBIx::QuickORM::Role::SQLBuilder> class or object.
+
+=head2 where_builders => \@builders
+
+Optional. L<DBIx::QuickORM::Role::WhereBuilder> classes or objects, tried in
+order.
+
+=head2 arrays_as => 'in'
+
+Optional. How C<where()> writes an arrayref of values under a field, C<'in'>
+(the default) or C<'or'>. See C<arrays_as_in()> in L<DBIx::QuickORM::Handle>.
+
+=head2 like_aggregates => \@names
+
+Optional. Aggregate functions whose result keeps the field's type, like
+C<min> and C<max>.
 
 =cut
 
@@ -855,6 +944,8 @@ sub init {
 }
 
 =pod
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 

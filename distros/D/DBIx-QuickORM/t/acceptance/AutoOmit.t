@@ -200,6 +200,82 @@ do_for_all_dbs {
             "A cas_update on a field the row has not read says to read it first",
         );
     };
+
+    subtest load => sub {
+        my $upd     = $orm->connection->dialect->supports_returning_update;
+        my $selects = 0;
+        my $guard   = DBIx::QuickORM::Test::on_execute(sub { $selects++ if $_[0] =~ m/^\s*SELECT/i });
+        my $count   = sub { $selects = 0; $_[0]->(); $selects };
+
+        my $doc = $orm->insert(docs => {id => 6, title => 'six'});
+        $dbh->do(q{UPDATE docs SET body = '{"n":6}' WHERE id = 6});
+        $doc->update({title => 'seis'});
+        is(exists $doc->row_data->{title}, $upd ? 1 : !!0, "An update leaves the field it changed out of the row data only on a database without RETURNING");
+
+        is($count->(sub { $doc->load }), $upd ? 0 : 1, "load() fetches it in one query, and makes none when the row holds it");
+        is($doc->row_data->{title},      'seis',       "with the value written");
+        ok(!exists $doc->row_data->{body}, "load() leaves out an omitted field");
+
+        $doc->load('body');
+        is($doc->field('body'), {n => 6}, "and fetches an omitted field that is listed");
+
+        $dbh->do("UPDATE docs SET title = 'behind' WHERE id = 6");
+        is($count->(sub { $doc->load('title') }), 0,      "A field the row holds is not fetched again");
+        is($doc->row_data->{title},               'seis', "so it keeps its value");
+        $doc->refresh;
+
+        # A fresh ORM, so its row is canonical and the canonical copy of $doc stays as it is.
+        $dbh->do("UPDATE docs SET title = 'seis' WHERE id = 6");
+        my $own   = DBIx::QuickORM->new(dbh => $dbh, types => \%types, auto_omit => {types => ['JSON']});
+        my $canon = $own->handle('docs')->fields([qw/id title/])->where({id => 6})->only;
+        my $copy  = $own->handle('docs')->no_cache->fields([qw/id title/])->where({id => 6})->only;
+        $dbh->do("UPDATE docs SET title = 'later' WHERE id = 6");
+        $canon->load('body');
+        $copy->load('body');
+        is($canon->row_data->{title}, 'later', "When load() makes a query for a canonical row, the fields it held take the database's values");
+        is($copy->row_data->{title},  'seis',  "and a row that is not canonical keeps its values");
+        $dbh->do("UPDATE docs SET title = 'seis' WHERE id = 6");
+        $doc->refresh;
+
+        is($count->(sub { $doc->update({title => 'sechs'}, load => 1) }), $upd ? 0 : 1, "update() with load => 1 makes no query on a database with RETURNING, and one without");
+        is($doc->row_data->{title},                                       'sechs',      "and leaves the row holding the field it changed");
+
+        $doc->update({title => 'six'}, load => []);
+        is(exists $doc->row_data->{title}, $upd ? 1 : !!0, "load => [] loads nothing");
+
+        $doc->update({title => 'six'}, load => ['title']);
+        is($doc->row_data->{title}, 'six', "load => [fields] loads the fields listed");
+
+        my $eight = $orm->insert(docs => {id => 8, title => 'eight'});
+        $dbh->do(q{UPDATE docs SET body = '{"n":8}' WHERE id = 8});
+        $eight->update({title => 'acht'}, load => ['body']);
+        ok(exists $eight->row_data->{body}, "including an omitted field that the update did not write");
+        is($eight->field('body'), {n => 8}, "with its value");
+        $eight->delete;
+
+        like(dies { $doc->update({title => 'never'}, load => ['nope']) }, qr/^The table 'docs' has no field 'nope'/, "update() croaks on a load field that the table lacks");
+        is($dbh->selectrow_array('SELECT title FROM docs WHERE id = 6'), 'six', "and croaks before the write");
+
+        like(dies { $doc->update({title => 'never'}, load => {}) }, qr/^update\(\) takes a boolean or an arrayref of field names for 'load'/, "update() croaks on any other load value");
+        is($dbh->selectrow_array('SELECT title FROM docs WHERE id = 6'), 'six', "and croaks before the write");
+
+        like(dies { $doc->cas_update({title => 'never'}, load => ['nope']) }, qr/^The table 'docs' has no field 'nope'/, "cas_update() croaks on a load field that the table lacks");
+        is($dbh->selectrow_array('SELECT title FROM docs WHERE id = 6'), 'six', "and croaks before the write");
+
+        like(dies { $doc->load('nope') },                    qr/^The table 'docs' has no field 'nope'/,          "load() croaks on a field the table lacks");
+        like(dies { $orm->vivify(docs => {id => 7})->load }, qr/^Cannot load a row that is not in the database/, "and on a row that is not in the database");
+
+        $doc->cas_update({title => 'sieben'}, load => 1);
+        is($doc->row_data->{title}, 'sieben', "cas_update() takes load too");
+
+        $dbh->do("UPDATE docs SET title = 'other' WHERE id = 6");
+        my $data = {%{$doc->row_data}};
+        is($doc->cas_update({title => 'acht'}, load => ['body']), undef, "cas_update() returns undef on a conflict");
+        is($doc->row_data,                                        $data, "and loads nothing");
+
+        undef $guard;
+        $dbh->do('DELETE FROM docs WHERE id = 6');
+    };
 };
 
 done_testing;

@@ -1,0 +1,29 @@
+{
+  "basload": {
+    "1": {
+      "file": "08a13dc75960d16b14481fcdbb436d5b26d9b2e1073983b084b85aaab05a5ade.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "08a13dc75960d16b14481fcdbb436d5b26d9b2e1073983b084b85aaab05a5ade",
+      "url": "https://github.com/stefan-b-jakobsson/basload/releases/download/0.2.6/BASLOAD-0.2.6.PRG"
+    }
+  },
+  "golscreensaver": {
+    "1": {
+      "file": "db6afa8367c704c460a278fbc50b8547936bb2ab05b2ab9f77aeb501b8b33a13.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "db6afa8367c704c460a278fbc50b8547936bb2ab05b2ab9f77aeb501b8b33a13",
+      "url": "https://github.com/Hechelion/cx16_conwayslifegame/releases/download/v1.0.1-R43/CONWAYGL.PRG"
+    }
+  },
+  "matrixscreensave": {
+    "1": {
+      "file": "23c7ca0275c9eeb96958d3a2eb8e5bd78dcfad801fd17d4e102de573a98b02b5.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "23c7ca0275c9eeb96958d3a2eb8e5bd78dcfad801fd17d4e102de573a98b02b5",
+      "url": "https://raw.githubusercontent.com/markjreed/commander-x16/6a56fa53cb704cba0a1cede975fed8d6c344cef1/matrix/matrix.prg"
+    }
+  }
+}

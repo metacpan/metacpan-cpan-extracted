@@ -15,6 +15,8 @@ See also ["KNOWN ISSUES"](#known-issues) and ["SECURITY CONSIDERATIONS"](#securi
 ```perl
 use HTTP::Message::Signature;
 
+use Syntax::Keyword::Try;
+
 # To verify a request
 
 try {
@@ -33,6 +35,7 @@ catch ($e) {
 
 # To verify a response
 
+use HTTP::Request;
 use LWP::UserAgent;
 
 my $agent    = LWP::UserAgent->new(...);
@@ -60,19 +63,15 @@ This module supports verifying HTTP Message Signatures (RFC 9421), notably those
 
 # RECENT CHANGES
 
-Changes for version v0.2.1 (2026-12-09)
+Changes for version v0.2.2 (2026-12-10)
 
-- Enhancements
-    - Increased the suggested version of HTTP::StructuredField.
-    - Updated the code to show the error when verify\_public\_keys is enabled but fails.
-    - Improve handling of messages with multiple signatures.
 - Bug Fixes
-    - Fixed algorithm selection when verifying content digests.
-- Security
-    - Escape external key ids and parameter names that are passed into error messages. (CVE-2026-147788)
+    - Check that signatures and content-digest headers use byte sequences.
+    - Check that signature-agent header returns a string or token.
+    - Check that the signature-input header has an inner list.
 - Documentation
-    - Added a note about Server Configuration to SECURITY CONSIDERATIONS.
-    - Updated Changes for v0.2.0 with CVE.
+    - Fixed typo.
+    - Added imports to the SYNOPSIS.
 
 See the `Changes` file for more details.
 

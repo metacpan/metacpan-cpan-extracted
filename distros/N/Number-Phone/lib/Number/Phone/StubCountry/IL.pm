@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -89,7 +89,7 @@ my $validators = {
                 'mobile' => '
           55(?:
             4(?:
-              0[0-3]|
+              0[0-4]|
               10|
               6[015-9]
             )|
@@ -140,7 +140,7 @@ my $validators = {
             280[01]|
             38(?:
               [05]\\d|
-              8[01358]
+              8[0-358]
             )|
             8(?:
               33|
@@ -162,16 +162,16 @@ my $validators = {
         '
               };
 my %areanames = ();
-$areanames{iw} = {"9729", "השרון",
-"9728", "השפלה\ והדרום",
-"9724", "חיפה\ והצפון",
-"9723", "תל\ אביב\-יפו\ והמרכז",
-"9722", "ירושלים",};
-$areanames{en} = {"9729", "Hasharon",
+$areanames{en} = {"9722", "Jerusalem",
 "9724", "Haifa\ and\ North\ Regions",
-"9728", "Hashfela\ and\ South\ Regions",
-"9722", "Jerusalem",
-"9723", "Tel\ Aviv",};
+"9729", "Hasharon",
+"9723", "Tel\ Aviv",
+"9728", "Hashfela\ and\ South\ Regions",};
+$areanames{iw} = {"9728", "השפלה\ והדרום",
+"9723", "תל\ אביב\-יפו\ והמרכז",
+"9729", "השרון",
+"9722", "ירושלים",
+"9724", "חיפה\ והצפון",};
 my $timezones = {
                '' => [
                        'Asia/Jerusalem'

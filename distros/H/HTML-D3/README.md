@@ -4,7 +4,7 @@ HTML::D3 - A simple Perl module for generating charts using D3.js.
 
 ## Version
 
-Version 0.30
+Version 0.33
 
 ## Synopsis
 
@@ -1284,6 +1284,11 @@ Each element of `\@rows` is a hashref with three keys named by `opts`:
 `val_col` (the numeric measure).  Multiple rows sharing the same
 cat+seg combination are summed.
 
+The segments are stacked, and coloured, in the order the rows first name
+them.  On a vertical chart, when a category name is wider than its bar's
+band the names are drawn at 45 degrees, and the plot gives up as much room
+below it as they need (it keeps at least 40% of the height).
+
 Accepted `\%opts` keys:
 
 - `cat_col` (string, default `'cat'`) - row key for the X-axis category.
@@ -1350,7 +1355,8 @@ my $result = $chart->render_combo_snippet(\@rows, \%opts);
 Generates an embeddable combo chart: bars for one measure on the left Y
 axis, a line for another measure on the right Y axis, sharing the same
 X (category) axis.
-
+  When a category name is wider than its band the names are
+drawn at 45 degrees, with room made for them below the plot.
 Each element of `\@rows` is a hashref with at least three keys named by
 `opts`: `x_col` (X-axis label), `bar_col` (bar measure), and
 `line_col` (line measure).

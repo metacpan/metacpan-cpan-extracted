@@ -207,6 +207,10 @@ sub _run_set {
 
     # Children inherit the parent's random seed, and temporary names would collide.
     srand();
+
+    # QuickDB's 10s start timeout is too short for MariaDB on slow, busy smokers.
+    $ENV{QDB_START_TIMEOUT} //= 60;
+
     $ENV{PATH} = "$set->{bin}:$ENV{PATH}" if $set->{bin};
 
     my %spec = (driver => $set->{driver}, fast_destroy => 1);
@@ -245,6 +249,11 @@ C<sqlite,postgresql-17> or C<MySQL>. Unset runs every set.
 =item QORM_TEST_CONCURRENCY
 
 The most database children one test file runs at once. Defaults to 4.
+
+=item QDB_START_TIMEOUT
+
+Seconds L<DBIx::QuickDB> waits for a server to start. Defaults to 60 here,
+not QuickDB's 10.
 
 =back
 

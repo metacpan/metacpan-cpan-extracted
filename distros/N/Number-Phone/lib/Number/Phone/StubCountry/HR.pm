@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -123,26 +123,26 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"38552", "Istra",
-"38520", "Dubrovnik\-Neretva",
-"38523", "Zadar",
-"38547", "Karlovac",
-"38535", "Brod\-Posavina",
+$areanames{en} = {"38543", "Bjelovar\-Bilogora",
 "38522", "Šibenik\-Knin",
-"38553", "Lika\-Senj",
-"38531", "Osijek\-Baranja",
-"3851", "Zagreb",
 "38551", "Primorsko\-goranska",
-"38544", "Sisak\-Moslavina",
-"38533", "Virovitica\-Podravina",
-"38549", "Krapina\-Zagorje",
-"38532", "Vukovar\-Srijem",
-"38521", "Split\-Dalmatia",
-"38534", "Požega\-Slavonia",
-"38548", "Koprivnica\-Križevci",
+"38531", "Osijek\-Baranja",
 "38540", "Međimurje",
-"38543", "Bjelovar\-Bilogora",
-"38542", "Varaždin",};
+"38521", "Split\-Dalmatia",
+"38544", "Sisak\-Moslavina",
+"38532", "Vukovar\-Srijem",
+"38552", "Istra",
+"38535", "Brod\-Posavina",
+"3851", "Zagreb",
+"38523", "Zadar",
+"38542", "Varaždin",
+"38534", "Požega\-Slavonia",
+"38520", "Dubrovnik\-Neretva",
+"38549", "Krapina\-Zagorje",
+"38548", "Koprivnica\-Križevci",
+"38553", "Lika\-Senj",
+"38533", "Virovitica\-Podravina",
+"38547", "Karlovac",};
 my $timezones = {
                '' => [
                        'Europe/Zagreb'

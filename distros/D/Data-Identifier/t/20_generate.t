@@ -5,7 +5,7 @@ use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
 
-use Test::More tests => 2 + 4*2 + (2*4 + 1*3)*2 + 5*2 + 9*2 + 8*2 + 4*2*2 + 7*2 + 7*2 + 2*2 + 2*2*2 + 2*2*7 + 5;
+use Test::More tests => 2 + 4*2 + (3*4 + 1*3)*2 + 13 + 5*2 + 9*2*2 + 8*2 + 1 + 4*2*2 + 8*2 + 2 + 7*2 + 2*2 + 2*2*2 + 2*2*7 + 5;
 
 use_ok('Data::Identifier::Generate');
 use_ok('Data::Identifier');
@@ -21,6 +21,22 @@ my %character_vectors = (
     'A'           => '51ae7e0b-a182-5f47-a766-dd5837a7cd8e',
     "\N{U+1F981}" => '5adc5592-19ba-5519-85f1-0add86316b05',
     "\0"          => 'c3d41fce-2e6c-5928-8f5e-0939d1c8bfe2',
+    "\x7F"        => '4d6bd588-db4a-5704-8fdd-b3e4af880acf',
+);
+my @character_vectors_invalid = (
+    [undef,     undef],
+    [unicode    => undef],
+    [unicode    => ''],
+    [unicode    => 'x'],
+    [ascii      => 'x'],
+    [notype     => 'x'],
+    [raw        => 'xx'],
+    [unicode    => -1],
+    [unicode    => 0x10FFFF+1],
+    [unicode    => 0xFFFC],
+    [unicode    => 0xFFFD],
+    [unicode    => 0xFEFF],
+    [unicode    => 0xFFFE],
 );
 
 my %colour_vectors = (
@@ -57,6 +73,7 @@ my %language_vectors = (
     'en-gb'       => '202a80e8-a188-5e2d-9972-9733bf12a4ce',
     'en-zw'       => 'ec524f05-a786-58e2-a453-a21922f6a8d7',
 );
+my @language_vectors_invalid = qw(nolang);
 
 my @multiplicity_vectors = (
     [[total     => 0] => '535af734-8197-51fa-a61b-295d166595e7'],
@@ -86,10 +103,15 @@ my @digest_vectors = (
     [[utag      => 'sha-3-512'] => 'ed34c363-6fd3-5b68-9520-986e773e27c0'],
     [[openpgp   => 14]          => 'ed34c363-6fd3-5b68-9520-986e773e27c0'],
     [[sni       => 186]         => 'ed34c363-6fd3-5b68-9520-986e773e27c0'],
+    [['0d4ef6fa-0f9a-4bc8-9fc1-e4f00725397e' => 14] => 'ed34c363-6fd3-5b68-9520-986e773e27c0'],
     [[utag      => 'sha-1-160'] => 'e54d427b-e18f-5d43-ac38-da26173633a0'],
     [[openpgp   => 2]           => 'e54d427b-e18f-5d43-ac38-da26173633a0'],
     [[sni       => 185]         => 'e54d427b-e18f-5d43-ac38-da26173633a0'],
     [[rfc9530   => 'sha']       => 'e54d427b-e18f-5d43-ac38-da26173633a0'],
+);
+my @digest_vectors_invalid = (
+    [xxx => 'x'],
+    [utag => 'x'],
 );
 
 my @gte_simple_vectors = (
@@ -138,6 +160,10 @@ foreach my $char (sort keys %character_vectors) {
         is($identifier->uuid, $character_vectors{$char}, 'Matching UUID for '.$ord);
     }
 }
+foreach my $vector (@character_vectors_invalid) {
+    my $identifier = eval {Data::Identifier::Generate->unicode_character(@{$vector}) };
+    ok(!defined($identifier) && !!$@, 'Invalid unicode character vector');
+}
 
 foreach my $colour (sort keys %colour_vectors) {
     my $identifier = Data::Identifier::Generate->colour($colour);
@@ -146,7 +172,13 @@ foreach my $colour (sort keys %colour_vectors) {
 }
 
 foreach my $date (sort keys %date_vectors) {
-    my $identifier = Data::Identifier::Generate->date($date);
+    my $identifier;
+
+    $identifier = Data::Identifier::Generate->date($date);
+    isa_ok($identifier, 'Data::Identifier');
+    is($identifier->uuid, $date_vectors{$date}, 'Matching UUID for '.$date);
+
+    $identifier = Data::Identifier::Generate->date(sub { $date });
     isa_ok($identifier, 'Data::Identifier');
     is($identifier->uuid, $date_vectors{$date}, 'Matching UUID for '.$date);
 }
@@ -155,10 +187,14 @@ foreach my $date (@date_vectors_invalid) {
     ok(!defined($identifier) && !!$@, 'Invalid date: '.$date);
 }
 
-foreach my $date (sort keys %language_vectors) {
-    my $identifier = Data::Identifier::Generate->language($date);
+foreach my $language (sort keys %language_vectors) {
+    my $identifier = Data::Identifier::Generate->language($language);
     isa_ok($identifier, 'Data::Identifier');
-    is($identifier->uuid, $language_vectors{$date}, 'Matching UUID for '.$date);
+    is($identifier->uuid, $language_vectors{$language}, 'Matching UUID for '.$language);
+}
+foreach my $language (@language_vectors_invalid) {
+    my $identifier = eval {Data::Identifier::Generate->language($language) };
+    ok(!defined($identifier) && !!$@, 'Invalid language: '.$language);
 }
 
 foreach my $vector (@multiplicity_vectors) {
@@ -177,6 +213,10 @@ foreach my $vector (@digest_vectors) {
     my $identifier = Data::Identifier::Generate->digest(@{$vector->[0]});
     isa_ok($identifier, 'Data::Identifier');
     is($identifier->uuid, $vector->[-1], 'Matching UUID for '.$vector->[-1]);
+}
+foreach my $vector (@digest_vectors_invalid) {
+    my $identifier = eval {Data::Identifier::Generate->digest(@{$vector}) };
+    ok(!defined($identifier) && !!$@, 'Invalid digest');
 }
 
 foreach my $vector (@gte_simple_vectors) {

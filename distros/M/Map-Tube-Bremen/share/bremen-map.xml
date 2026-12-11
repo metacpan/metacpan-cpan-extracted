@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<tube name="Bremen/Niedersachsen Regio-S-Bahn and Tram">
+  <lines>
+    <!-- Tram -->
+    <line id="HB_1" name="1" color="#00A651"/>
+    <line id="HB_10" name="10" color="#303192"/>
+    <line id="HB_2" name="2" color="#0166B3"/>
+    <line id="HB_3" name="3" color="#00ADEE"/>
+    <line id="HB_4" name="4" color="#EE1D25"/>
+    <line id="HB_4S" name="4S" color="#EE1D25"/>
+    <line id="HB_5" name="5" color="#00AAB8"/>
+    <line id="HB_6" name="6" color="#FECA07"/>
+    <line id="HB_8" name="8" color="#8BC63F"/>
+    <!-- Regio-S-Bahn -->
+    <line id="HB_RS1" name="RS1" color="#00489A"/>
+    <line id="HB_RS2" name="RS2" color="#F59C00"/>
+    <line id="HB_RS3" name="RS3" color="#95C536"/>
+    <line id="HB_RS30" name="RS30" color="#1FA138"/>
+    <line id="HB_RS4" name="RS4" color="#E30613"/>
+    <line id="HB_RS6" name="RS6" color="#8D9BB4"/>
+  </lines>
+  <stations>
+    <!-- 1 -->
+    <station id="hb_101" name="Huchting Roland-Center" line="HB_1:1,HB_8:1" link="hb_102"/>
+    <station id="hb_102" name="Norderländer Str." line="HB_1:2,HB_8:2" link="hb_101,hb_103"/>
+    <station id="hb_103" name="Bardenflethstr." line="HB_1:3,HB_8:3" link="hb_102,hb_104"/>
+    <station id="hb_104" name="Solinger Str." line="HB_1:4,HB_8:4" link="hb_103,hb_105"/>
+    <station id="hb_105" name="Duckwitzstr." line="HB_1:5,HB_8:5" link="hb_104,hb_106"/>
+    <station id="hb_106" name="Neuenlander Str." line="HB_1:6,HB_8:6" link="hb_105,hb_107"/>
+    <station id="hb_107" name="Pappelstr." line="HB_1:7,HB_8:7" link="hb_106,hb_108"/>
+    <station id="hb_108" name="Hochschule Bremen" line="HB_1:8,HB_8:8" link="hb_107,hb_109"/>
+    <station id="hb_109" name="Westerstr." line="HB_1:9,HB_8:9" link="hb_108,hb_110,hb_810"/>
+    <station id="hb_110" name="Am Brill" line="HB_1:10,HB_2:16,HB_3:16" link="hb_109,hb_111,hb_215,hb_217"/>
+    <station id="hb_111" name="Am Wall" line="HB_1:11" link="hb_110,hb_rs115"/>
+    <station id="hb_rs115" name="Bremen Hbf" line="HB_1:12,HB_10:16,HB_4:31,HB_4S:23,HB_5:12,HB_8:15,HB_RS1:15,HB_RS2:12,HB_RS3:17,HB_RS30:6,HB_RS4:15,HB_RS6:2" link="hb_111,hb_113,hb_432,hb_511,hb_513,hb_rs112,hb_rs114,hb_rs116,hb_rs213,hb_rs314,hb_rs316,hb_rs601"/>
+    <station id="hb_113" name="Rembertistr." line="HB_1:13,HB_10:17,HB_4:30,HB_4S:22" link="hb_114,hb_rs115"/>
+    <station id="hb_114" name="Am Dobben" line="HB_1:14,HB_10:18,HB_4:29,HB_4S:21" link="hb_1019,hb_113,hb_115"/>
+    <station id="hb_115" name="Parkstr." line="HB_1:15,HB_4:28,HB_4S:20" link="hb_114,hb_116"/>
+    <station id="hb_116" name="Hollerallee" line="HB_1:16,HB_4:27,HB_4S:19" link="hb_115,hb_117"/>
+    <station id="hb_117" name="St.-Joseph-Stift" line="HB_1:17,HB_4:26,HB_4S:18" link="hb_116,hb_118"/>
+    <station id="hb_118" name="Metzer Str." line="HB_1:18,HB_4:25,HB_4S:17" link="hb_117,hb_119"/>
+    <station id="hb_119" name="Kirchbachstr." line="HB_1:19,HB_4:24,HB_4S:16" link="hb_118,hb_120,hb_420,hb_423"/>
+    <station id="hb_120" name="Kurfürstenallee" line="HB_1:20" link="hb_119,hb_121"/>
+    <station id="hb_121" name="Barbarossastr." line="HB_1:21" link="hb_120,hb_122"/>
+    <station id="hb_122" name="Julius-Brecht-Allee" line="HB_1:22" link="hb_121,hb_123"/>
+    <station id="hb_123" name="Polizeipräsidium" line="HB_1:23" link="hb_122,hb_124"/>
+    <station id="hb_124" name="Wilhelm-Leuschner-Str." line="HB_1:24" link="hb_123,hb_125"/>
+    <station id="hb_125" name="Berliner Freiheit" line="HB_1:25" link="hb_124,hb_126"/>
+    <station id="hb_126" name="Carl-Goerdeler-Str." line="HB_1:26" link="hb_125,hb_127"/>
+    <station id="hb_127" name="Dietrich-Bonhoeffer-Str." line="HB_1:27" link="hb_126,hb_128"/>
+    <station id="hb_128" name="Kurt-Huber-Str." line="HB_1:28" link="hb_127,hb_129"/>
+    <station id="hb_129" name="Erkelenzer Str." line="HB_1:29" link="hb_128,hb_130"/>
+    <station id="hb_130" name="Mülheimer Str." line="HB_1:30" link="hb_129,hb_131"/>
+    <station id="hb_131" name="Düsseldorfer Str." line="HB_1:31" link="hb_130,hb_132"/>
+    <station id="hb_132" name="Osterholzer Landstr." line="HB_1:32" link="hb_131,hb_133"/>
+    <station id="hb_133" name="Ellenerbrokstr." line="HB_1:33" link="hb_132,hb_134"/>
+    <station id="hb_134" name="Graubündener Str." line="HB_1:34" link="hb_133,hb_135"/>
+    <station id="hb_135" name="Osterholz Schweizer Eck" line="HB_1:35" link="hb_134,hb_136"/>
+    <station id="hb_136" name="Engadiner Str." line="HB_1:36" link="hb_135,hb_137"/>
+    <station id="hb_137" name="Neuwieder Str." line="HB_1:37" link="hb_136,hb_138"/>
+    <station id="hb_138" name="Tenever-Zentrum" line="HB_1:38" link="hb_137,hb_139"/>
+    <station id="hb_139" name="Teneverstr." line="HB_1:39" link="hb_138,hb_140"/>
+    <station id="hb_140" name="Werner-Steenken-Str." line="HB_1:40" link="hb_139,hb_141"/>
+    <station id="hb_141" name="Weserpark" line="HB_1:41" link="hb_140,hb_142"/>
+    <station id="hb_142" name="Weserpark-Süd" line="HB_1:42" link="hb_141,hb_143"/>
+    <station id="hb_143" name="Nußhorn" line="HB_1:43" link="hb_142,hb_rs117"/>
+    <station id="hb_rs117" name="Mahndorf" line="HB_1:44,HB_RS1:17" link="hb_143,hb_rs116,hb_rs118"/>
+    <!-- 10 -->
+    <station id="hb_201" name="Gröpelingen" line="HB_10:1,HB_2:1,HB_3:1,HB_5:1" link="hb_202,hb_302,hb_303"/>
+    <station id="hb_202" name="Lindenhofstr." line="HB_10:2,HB_2:2" link="hb_201,hb_203"/>
+    <station id="hb_203" name="Moorstr." line="HB_10:3,HB_2:3" link="hb_202,hb_204"/>
+    <station id="hb_204" name="Altenescher Str." line="HB_10:4,HB_2:4" link="hb_203,hb_205"/>
+    <station id="hb_205" name="Waller Friedhof" line="HB_10:5,HB_2:5" link="hb_204,hb_206"/>
+    <station id="hb_206" name="Waller Str." line="HB_10:6,HB_2:6" link="hb_205,hb_rs114"/>
+    <station id="hb_rs114" name="Walle" line="HB_10:7,HB_2:7,HB_RS1:14" link="hb_206,hb_208,hb_rs113,hb_rs115"/>
+    <station id="hb_208" name="Gustavstr." line="HB_10:8,HB_2:8" link="hb_209,hb_rs114"/>
+    <station id="hb_209" name="Utbremer Str." line="HB_10:9,HB_2:9" link="hb_208,hb_210"/>
+    <station id="hb_210" name="Wartburgstr." line="HB_10:10,HB_2:10" link="hb_209,hb_211"/>
+    <station id="hb_211" name="Hansestr." line="HB_10:11,HB_2:11" link="hb_210,hb_212"/>
+    <station id="hb_212" name="Haferkamp" line="HB_10:12,HB_2:12" link="hb_1013,hb_211,hb_213"/>
+    <station id="hb_1013" name="Doventorsteinweg" line="HB_10:13" link="hb_212,hb_510"/>
+    <station id="hb_510" name="Daniel-v.-Büren-Str." line="HB_10:14,HB_5:10" link="hb_1013,hb_314,hb_511"/>
+    <station id="hb_511" name="Falkenstr." line="HB_10:15,HB_5:11" link="hb_510,hb_rs115"/>
+    <station id="hb_1019" name="Humboldtstr." line="HB_10:19" link="hb_114,hb_221"/>
+    <station id="hb_221" name="Sielwall" line="HB_10:20,HB_2:21,HB_3:21" link="hb_1019,hb_220,hb_222"/>
+    <station id="hb_222" name="Brunnenstr." line="HB_10:21,HB_2:22,HB_3:22" link="hb_221,hb_223"/>
+    <station id="hb_223" name="St.-Jürgen-Str." line="HB_10:22,HB_2:23,HB_3:23" link="hb_222,hb_224,hb_324"/>
+    <station id="hb_224" name="Am Hulsberg" line="HB_10:23,HB_2:24" link="hb_223,hb_225"/>
+    <station id="hb_225" name="Bei den Drei Pfählen" line="HB_10:24,HB_2:25" link="hb_224,hb_226"/>
+    <station id="hb_226" name="Bennigsenstr." line="HB_10:25,HB_2:26" link="hb_225,hb_227"/>
+    <station id="hb_227" name="Ludwig-Quidde-Str." line="HB_10:26,HB_2:27" link="hb_226,hb_228"/>
+    <station id="hb_228" name="Malerstr." line="HB_10:27,HB_2:28" link="hb_227,hb_229"/>
+    <station id="hb_229" name="Förenstr." line="HB_10:28,HB_2:29" link="hb_228,hb_rs116"/>
+    <station id="hb_rs116" name="Bf Sebaldsbrück" line="HB_10:29,HB_2:30,HB_RS1:16" link="hb_229,hb_231,hb_rs115,hb_rs117"/>
+    <station id="hb_231" name="Trinidadstr." line="HB_10:30,HB_2:31" link="hb_232,hb_rs116"/>
+    <station id="hb_232" name="Schloßparkstr." line="HB_10:31,HB_2:32" link="hb_231,hb_233"/>
+    <station id="hb_233" name="Sebaldsbrück" line="HB_10:32,HB_2:33" link="hb_232"/>
+    <!-- 2 -->
+    <station id="hb_213" name="Lloydstr." line="HB_2:13" link="hb_212,hb_214"/>
+    <station id="hb_214" name="Doventor" line="HB_2:14" link="hb_213,hb_215"/>
+    <station id="hb_215" name="Radio Bremen" line="HB_2:15,HB_3:15" link="hb_110,hb_214,hb_314"/>
+    <station id="hb_217" name="Obernstr." line="HB_2:17,HB_3:17" link="hb_110,hb_218"/>
+    <station id="hb_218" name="Domsheide" line="HB_2:18,HB_3:18,HB_4:34,HB_4S:26,HB_6:16,HB_8:12" link="hb_217,hb_219,hb_433,hb_435"/>
+    <station id="hb_219" name="Theater am Goetheplatz" line="HB_2:19,HB_3:19" link="hb_218,hb_220"/>
+    <station id="hb_220" name="Ulrichsplatz" line="HB_2:20,HB_3:20" link="hb_219,hb_221"/>
+    <!-- 3 -->
+    <station id="hb_302" name="Kap-Horn-Str." line="HB_3:2" link="hb_201,hb_303"/>
+    <station id="hb_303" name="Waterfront" line="HB_3:3,HB_5:2" link="hb_201,hb_302,hb_304,hb_308"/>
+    <station id="hb_304" name="Goosestr." line="HB_3:4" link="hb_303,hb_305"/>
+    <station id="hb_305" name="Grasberger Str." line="HB_3:5" link="hb_304,hb_306"/>
+    <station id="hb_306" name="Jadestr." line="HB_3:6" link="hb_305,hb_307"/>
+    <station id="hb_307" name="Emder Str." line="HB_3:7" link="hb_306,hb_308"/>
+    <station id="hb_308" name="Waller Ring" line="HB_3:8,HB_5:3" link="hb_303,hb_307,hb_309"/>
+    <station id="hb_309" name="Elisabethstr." line="HB_3:9,HB_5:4" link="hb_308,hb_310"/>
+    <station id="hb_310" name="Grenzstr." line="HB_3:10,HB_5:5" link="hb_309,hb_311"/>
+    <station id="hb_311" name="Hansator" line="HB_3:11,HB_5:6" link="hb_310,hb_312"/>
+    <station id="hb_312" name="Konsul-Smidt-Str." line="HB_3:12,HB_5:7" link="hb_311,hb_313"/>
+    <station id="hb_313" name="Europahafen" line="HB_3:13,HB_5:8" link="hb_312,hb_314"/>
+    <station id="hb_314" name="Eduard-Schopf-Allee" line="HB_3:14,HB_5:9" link="hb_215,hb_313,hb_510"/>
+    <station id="hb_324" name="Weserstadion" line="HB_3:24" link="hb_223,hb_325"/>
+    <station id="hb_325" name="Nienburger Str." line="HB_3:25" link="hb_324,hb_326"/>
+    <station id="hb_326" name="Stader Str./Hamburger Str." line="HB_3:26" link="hb_325,hb_327"/>
+    <station id="hb_327" name="Georg-Bitter-Str." line="HB_3:27" link="hb_326,hb_328"/>
+    <station id="hb_328" name="Hohwisch" line="HB_3:28" link="hb_327,hb_329"/>
+    <station id="hb_329" name="Weserwehr" line="HB_3:29" link="hb_328"/>
+    <!-- 4 -->
+    <station id="hb_401" name="Lilienthal" line="HB_4:1,HB_4S:1" link="hb_402"/>
+    <station id="hb_402" name="Kutscher Behrens" line="HB_4:2,HB_4S:2" link="hb_401,hb_403"/>
+    <station id="hb_403" name="Auf dem Kamp" line="HB_4:3,HB_4S:3" link="hb_402,hb_404"/>
+    <station id="hb_404" name="Schoofmoor" line="HB_4:4,HB_4S:4" link="hb_403,hb_405"/>
+    <station id="hb_405" name="Timkenweg" line="HB_4:5,HB_4S:5" link="hb_404,hb_406"/>
+    <station id="hb_406" name="Moorhauser Landstr." line="HB_4:6,HB_4S:6" link="hb_405,hb_407"/>
+    <station id="hb_407" name="Lilienthal Mitte" line="HB_4:7,HB_4S:7" link="hb_406,hb_408"/>
+    <station id="hb_408" name="Feldhäuser Str." line="HB_4:8,HB_4S:8" link="hb_407,hb_409"/>
+    <station id="hb_409" name="Trupe" line="HB_4:9,HB_4S:9" link="hb_408,hb_410"/>
+    <station id="hb_410" name="Truperdeich" line="HB_4:10,HB_4S:10" link="hb_409,hb_411"/>
+    <station id="hb_411" name="Borgfeld" line="HB_4:11,HB_4S:11" link="hb_410,hb_412,hb_416"/>
+    <station id="hb_412" name="Daniel-Jacobs-Allee" line="HB_4:12" link="hb_411,hb_413"/>
+    <station id="hb_413" name="Am Lehester Deich" line="HB_4:13" link="hb_412,hb_414"/>
+    <station id="hb_414" name="Höger Weg" line="HB_4:14" link="hb_413,hb_415"/>
+    <station id="hb_415" name="Peter-Henlein-Str." line="HB_4:15" link="hb_414,hb_416"/>
+    <station id="hb_416" name="Kopernikusstr." line="HB_4:16,HB_4S:12" link="hb_411,hb_415,hb_417,hb_418"/>
+    <station id="hb_417" name="Werner-von-Siemens-Str." line="HB_4:17" link="hb_416,hb_418"/>
+    <station id="hb_418" name="Horner Mühle" line="HB_4:18,HB_4S:13" link="hb_416,hb_417,hb_419"/>
+    <station id="hb_419" name="Vorstr." line="HB_4:19,HB_4S:14" link="hb_418,hb_420"/>
+    <station id="hb_420" name="Horn" line="HB_4:20,HB_4S:15" link="hb_119,hb_419,hb_421"/>
+    <station id="hb_421" name="Bgm.-Spitta-Allee" line="HB_4:21" link="hb_420,hb_422"/>
+    <station id="hb_422" name="Focke-Museum" line="HB_4:22" link="hb_421,hb_423"/>
+    <station id="hb_423" name="Friedhofstr." line="HB_4:23" link="hb_119,hb_422"/>
+    <station id="hb_432" name="Herdentor" line="HB_4:32,HB_4S:24,HB_6:14,HB_8:14" link="hb_433,hb_513,hb_rs115"/>
+    <station id="hb_433" name="Schüsselkorb" line="HB_4:33,HB_4S:25,HB_6:15,HB_8:13" link="hb_218,hb_432"/>
+    <station id="hb_435" name="Wilhelm-Kaisen-Brücke" line="HB_4:35,HB_4S:27,HB_6:17,HB_8:11" link="hb_218,hb_436,hb_810"/>
+    <station id="hb_436" name="Theater am Leibnizplatz" line="HB_4:36,HB_4S:28,HB_6:18" link="hb_435,hb_437,hb_619"/>
+    <station id="hb_437" name="Rotes-Kreuz-Krankenhaus" line="HB_4:37,HB_4S:29" link="hb_436,hb_438"/>
+    <station id="hb_438" name="Schwankhalle" line="HB_4:38,HB_4S:30" link="hb_437,hb_439"/>
+    <station id="hb_439" name="Kirchweg" line="HB_4:39,HB_4S:31" link="hb_438,hb_440"/>
+    <station id="hb_440" name="Rosenpfad" line="HB_4:40,HB_4S:32" link="hb_439,hb_441"/>
+    <station id="hb_441" name="Am Dammacker" line="HB_4:41,HB_4S:33" link="hb_440,hb_442"/>
+    <station id="hb_442" name="Huckelriede" line="HB_4:42,HB_4S:34" link="hb_441,hb_443"/>
+    <station id="hb_443" name="Sielhof" line="HB_4:43,HB_4S:35" link="hb_442,hb_444"/>
+    <station id="hb_444" name="Robert-Koch-Str." line="HB_4:44,HB_4S:36" link="hb_443,hb_445"/>
+    <station id="hb_445" name="Klinikum Links der Weser" line="HB_4:45,HB_4S:37" link="hb_444,hb_446"/>
+    <station id="hb_446" name="Kattenturm Mitte" line="HB_4:46,HB_4S:38" link="hb_445,hb_447"/>
+    <station id="hb_447" name="Heukämpendamm" line="HB_4:47,HB_4S:39" link="hb_446,hb_448"/>
+    <station id="hb_448" name="Twiedelftsweg" line="HB_4:48,HB_4S:40" link="hb_447,hb_449"/>
+    <station id="hb_449" name="Arsten" line="HB_4:49,HB_4S:41" link="hb_448"/>
+    <!-- 4S -->
+    <!-- 5 -->
+    <station id="hb_513" name="Bremen Hbf Nord/Messe" line="HB_5:13,HB_6:13,HB_8:16" link="hb_432,hb_514,hb_612,hb_rs115"/>
+    <station id="hb_514" name="Bürgerpark" line="HB_5:14" link="hb_513"/>
+    <!-- 6 -->
+    <station id="hb_601" name="Universität-Nord" line="HB_6:1" link="hb_602"/>
+    <station id="hb_602" name="Universität/Zentralbereich" line="HB_6:2" link="hb_601,hb_603"/>
+    <station id="hb_603" name="Universität-Süd" line="HB_6:3" link="hb_602,hb_604"/>
+    <station id="hb_604" name="Lise-Meitner-Str." line="HB_6:4" link="hb_603,hb_605"/>
+    <station id="hb_605" name="Berufsbildungswerk" line="HB_6:5" link="hb_604,hb_606"/>
+    <station id="hb_606" name="Riensberg" line="HB_6:6" link="hb_605,hb_607"/>
+    <station id="hb_607" name="Wätjenstr." line="HB_6:7" link="hb_606,hb_608"/>
+    <station id="hb_608" name="Emmastr." line="HB_6:8" link="hb_607,hb_609"/>
+    <station id="hb_609" name="H.-H.-Meier-Allee" line="HB_6:9" link="hb_608,hb_610"/>
+    <station id="hb_610" name="Joseph-Haydn-Str." line="HB_6:10" link="hb_609,hb_611"/>
+    <station id="hb_611" name="Brahmsstr." line="HB_6:11,HB_8:18" link="hb_610,hb_612,hb_819"/>
+    <station id="hb_612" name="Am Stern" line="HB_6:12,HB_8:17" link="hb_513,hb_611"/>
+    <station id="hb_619" name="Gastfeldstr." line="HB_6:19" link="hb_436,hb_620"/>
+    <station id="hb_620" name="BSAG-Zentrum" line="HB_6:20" link="hb_619,hb_621"/>
+    <station id="hb_621" name="Neuenlander Kämpe" line="HB_6:21" link="hb_620,hb_622"/>
+    <station id="hb_622" name="Flughafen" line="HB_6:22" link="hb_621,hb_623"/>
+    <station id="hb_623" name="Flughafen-Süd" line="HB_6:23" link="hb_622"/>
+    <!-- 8 -->
+    <station id="hb_810" name="Am Neuen Markt" line="HB_8:10" link="hb_109,hb_435"/>
+    <station id="hb_819" name="Bulthauptstr." line="HB_8:19" link="hb_611,hb_820"/>
+    <station id="hb_820" name="Crüsemannallee" line="HB_8:20" link="hb_819,hb_821"/>
+    <station id="hb_821" name="Busestr." line="HB_8:21" link="hb_820,hb_822"/>
+    <station id="hb_822" name="Kulenkampffallee" line="HB_8:22" link="hb_821"/>
+    <!-- RS1 -->
+    <station id="hb_rs101" name="Farge" line="HB_RS1:1" link="hb_rs102"/>
+    <station id="hb_rs102" name="Turnerstraße" line="HB_RS1:2" link="hb_rs101,hb_rs103"/>
+    <station id="hb_rs103" name="Kreinsloger" line="HB_RS1:3" link="hb_rs102,hb_rs104"/>
+    <station id="hb_rs104" name="Mühlenstraße" line="HB_RS1:4" link="hb_rs103,hb_rs105"/>
+    <station id="hb_rs105" name="Blumenthal" line="HB_RS1:5" link="hb_rs104,hb_rs106"/>
+    <station id="hb_rs106" name="Klinikum Bremen-Nord/Beckedorf" line="HB_RS1:6" link="hb_rs105,hb_rs107"/>
+    <station id="hb_rs107" name="Aumund" line="HB_RS1:7" link="hb_rs106,hb_rs108"/>
+    <station id="hb_rs108" name="Vegesack" line="HB_RS1:8" link="hb_rs107,hb_rs109"/>
+    <station id="hb_rs109" name="Schönebeck" line="HB_RS1:9" link="hb_rs108,hb_rs110"/>
+    <station id="hb_rs110" name="St. Magnus" line="HB_RS1:10" link="hb_rs109,hb_rs111"/>
+    <station id="hb_rs111" name="Lesum" line="HB_RS1:11" link="hb_rs110,hb_rs112"/>
+    <station id="hb_rs112" name="Burg" line="HB_RS1:12,HB_RS2:11" link="hb_rs111,hb_rs113,hb_rs115,hb_rs210"/>
+    <station id="hb_rs113" name="Oslebshausen" line="HB_RS1:13" link="hb_rs112,hb_rs114"/>
+    <station id="hb_rs118" name="Achim" line="HB_RS1:18" link="hb_rs117,hb_rs119"/>
+    <station id="hb_rs119" name="Baden (Verden)" line="HB_RS1:19" link="hb_rs118,hb_rs120"/>
+    <station id="hb_rs120" name="Etelsen" line="HB_RS1:20" link="hb_rs119,hb_rs121"/>
+    <station id="hb_rs121" name="Langwedel" line="HB_RS1:21" link="hb_rs120,hb_rs122"/>
+    <station id="hb_rs122" name="Verden (Aller)" line="HB_RS1:22" link="hb_rs121"/>
+    <!-- RS2 -->
+    <station id="hb_rs201" name="Bremerhaven-Lehe" line="HB_RS2:1" link="hb_rs202"/>
+    <station id="hb_rs202" name="Bremerhaven Hbf" line="HB_RS2:2" link="hb_rs201,hb_rs203"/>
+    <station id="hb_rs203" name="Bremerhaven-Wulsdorf" line="HB_RS2:3" link="hb_rs202,hb_rs204"/>
+    <station id="hb_rs204" name="Loxstedt" line="HB_RS2:4" link="hb_rs203,hb_rs205"/>
+    <station id="hb_rs205" name="Lunestedt" line="HB_RS2:5" link="hb_rs204,hb_rs206"/>
+    <station id="hb_rs206" name="Stubben" line="HB_RS2:6" link="hb_rs205,hb_rs207"/>
+    <station id="hb_rs207" name="Lübberstedt" line="HB_RS2:7" link="hb_rs206,hb_rs208"/>
+    <station id="hb_rs208" name="Oldenbüttel" line="HB_RS2:8" link="hb_rs207,hb_rs209"/>
+    <station id="hb_rs209" name="Osterholz-Scharmbeck" line="HB_RS2:9" link="hb_rs208,hb_rs210"/>
+    <station id="hb_rs210" name="Ritterhude" line="HB_RS2:10" link="hb_rs112,hb_rs209"/>
+    <station id="hb_rs213" name="Hemelingen" line="HB_RS2:13" link="hb_rs115,hb_rs214"/>
+    <station id="hb_rs214" name="Dreye" line="HB_RS2:14" link="hb_rs213,hb_rs215"/>
+    <station id="hb_rs215" name="Kirchweyhe" line="HB_RS2:15" link="hb_rs214,hb_rs216"/>
+    <station id="hb_rs216" name="Barrien" line="HB_RS2:16" link="hb_rs215,hb_rs217"/>
+    <station id="hb_rs217" name="Syke" line="HB_RS2:17" link="hb_rs216,hb_rs218"/>
+    <station id="hb_rs218" name="Bramstedt (b Syke)" line="HB_RS2:18" link="hb_rs217,hb_rs219"/>
+    <station id="hb_rs219" name="Bassum" line="HB_RS2:19" link="hb_rs218,hb_rs220"/>
+    <station id="hb_rs220" name="Twistringen" line="HB_RS2:20" link="hb_rs219"/>
+    <!-- RS3 -->
+    <station id="hb_rs301" name="Wilhelmshaven" line="HB_RS3:1" link="hb_rs302"/>
+    <station id="hb_rs302" name="Sande" line="HB_RS3:2" link="hb_rs301,hb_rs303"/>
+    <station id="hb_rs303" name="Varel (Oldb)" line="HB_RS3:3" link="hb_rs302,hb_rs304"/>
+    <station id="hb_rs304" name="Jaderberg" line="HB_RS3:4" link="hb_rs303,hb_rs305"/>
+    <station id="hb_rs305" name="Rastede" line="HB_RS3:5" link="hb_rs304,hb_rs308"/>
+    <station id="hb_rs306" name="Bad Zwischenahn" line="HB_RS3:6,HB_RS30:1" link="hb_rs307"/>
+    <station id="hb_rs307" name="Oldenburg-Wechloy" line="HB_RS3:7,HB_RS30:2" link="hb_rs306,hb_rs308"/>
+    <station id="hb_rs308" name="Oldenburg Hbf" line="HB_RS3:8,HB_RS30:3" link="hb_rs305,hb_rs307,hb_rs309,hb_rs310"/>
+    <station id="hb_rs309" name="Wüsting" line="HB_RS3:9" link="hb_rs308,hb_rs310"/>
+    <station id="hb_rs310" name="Hude" line="HB_RS3:10,HB_RS30:4,HB_RS4:8" link="hb_rs308,hb_rs309,hb_rs311,hb_rs314,hb_rs407"/>
+    <station id="hb_rs311" name="Bookholzberg" line="HB_RS3:11,HB_RS4:9" link="hb_rs310,hb_rs312"/>
+    <station id="hb_rs312" name="Schierbrok" line="HB_RS3:12,HB_RS4:10" link="hb_rs311,hb_rs313"/>
+    <station id="hb_rs313" name="Hoykenkamp" line="HB_RS3:13,HB_RS4:11" link="hb_rs312,hb_rs314"/>
+    <station id="hb_rs314" name="Delmenhorst" line="HB_RS3:14,HB_RS30:5,HB_RS4:12" link="hb_rs115,hb_rs310,hb_rs313,hb_rs315"/>
+    <station id="hb_rs315" name="Heidkrug" line="HB_RS3:15,HB_RS4:13" link="hb_rs314,hb_rs316"/>
+    <station id="hb_rs316" name="Bremen-Neustadt" line="HB_RS3:16,HB_RS4:14" link="hb_rs115,hb_rs315"/>
+    <!-- RS30 -->
+    <!-- RS4 -->
+    <station id="hb_rs401" name="Nordenham" line="HB_RS4:1" link="hb_rs402"/>
+    <station id="hb_rs402" name="Kleinensiel" line="HB_RS4:2" link="hb_rs401,hb_rs403"/>
+    <station id="hb_rs403" name="Rodenkirchen (Oldb)" line="HB_RS4:3" link="hb_rs402,hb_rs404"/>
+    <station id="hb_rs404" name="Brake (Unterweser)" line="HB_RS4:4" link="hb_rs403,hb_rs405"/>
+    <station id="hb_rs405" name="Kirchhammelwarden" line="HB_RS4:5" link="hb_rs404,hb_rs406"/>
+    <station id="hb_rs406" name="Elsfleth" line="HB_RS4:6" link="hb_rs405,hb_rs407"/>
+    <station id="hb_rs407" name="Berne" line="HB_RS4:7" link="hb_rs310,hb_rs406"/>
+    <!-- RS6 -->
+    <station id="hb_rs601" name="Rotenburg (Wümme)" line="HB_RS6:1" link="hb_rs115"/>
+  </stations>
+</tube>

@@ -1,0 +1,8 @@
+Revision history for Perl extension App-ansised
+
+0.01 2026-12-11T08:35:42Z
+
+    - initial version
+    - -E option for sed -E notation matching by grapheme cluster
+    - $& and $1 ... keep the colors of the matched text
+

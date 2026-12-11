@@ -1,0 +1,541 @@
+#!/opt/bin/perl
+
+=head1 NAME
+
+mcp-client - call MCP servers from the command line
+
+=head1 SYNOPSIS
+
+   mcp-client login url https://example.org/TOKEN/
+   mcp-client login name home url https://example.org/mcp/ bearer TOKEN
+   mcp-client tools
+   mcp-client --name home tools
+   mcp-client --name home events
+   mcp-client --name home help fritz.http
+   mcp-client --name home call fritz.http method=POST path=/data.lua \
+      'form:={"page":"docInfo","xhr":"1"}'
+   mcp-client --name home --json call fritz.http \
+      '{"method":"GET","path":"/"}'
+   mcp-client --stdio call workdirs -- mcp-fs --stdio /home/alice/src
+
+=head1 DESCRIPTION
+
+Invoke MCP tools without an LLM. Use the same HTTP and stdio transports
+and permission mechanisms as the Perl client library.
+
+For repeated use, save a connection with C<login>. The private global
+configuration file (see L<AnyEvent::MCP/GLOBAL CONFIGURATION>) contains
+the corresponding section:
+
+   [client home]
+   url=http://localhost:31740/TOKEN/mcp/
+
+Use C<--name home> to select it. Without a name, URL or stdio command,
+the CLI uses C<[client default]>. Use interactive C<login> to avoid
+putting credentials in command-line arguments or shell history.
+
+=head1 COMMANDS
+
+=over
+
+=item login [KEY VALUE ...]
+
+Verify an HTTP MCP connection and save it under C<[client NAME]>.
+Accepted keys are C<name>, C<url>, C<bearer> and C<proxy>. The name defaults to
+C<--name>, or C<default> if neither is supplied.
+
+   mcp-client login url https://example.org/TOKEN/
+   mcp-client login name home url https://example.org/mcp/ bearer TOKEN
+   mcp-client --name home login
+
+When no URL is given, prompt for it and, unless supplied, an optional
+bearer token (empty for URL-only authentication). Prompts read standard
+input, without echo on a terminal. An explicit URL without a bearer
+uses the URL alone. C<proxy> accepts an HTTP proxy URL or C<none>.
+C<--url>, C<--bearer> and C<--proxy> can also supply login values.
+An omitted proxy setting uses the default AnyEvent::HTTP proxy.
+Do not specify the same key twice. A successful login replaces the
+selected connection section; failed negotiation leaves it unchanged.
+No Basic authentication or OAuth login is implemented yet.
+
+=item logout [name NAME]
+
+Remove the named connection section (default C<default>, or C<--name>).
+This only forgets local credentials; it does not revoke them at the
+server. Other configuration sections are unchanged.
+
+=item info
+
+Show negotiated protocol version, server identity, capabilities and
+instructions.
+
+=item tools
+
+List tools, including all pages of tool definitions. C<--json> returns
+the full array of definitions instead of names and descriptions.
+
+=item events
+
+List events, like C<tools>. C<--json> includes the complete event
+definitions, including subscription and payload schemas. This does not
+subscribe to any events. If the server does not support event discovery,
+the RPC fails.
+
+=item help TOOL
+
+Show the tool's definition, including argument schema.
+
+=item call TOOL [ARGUMENTS]
+
+Invoke a tool by its exact MCP name. With no arguments, send an empty
+object. A single JSON object argument supplies the entire object; a
+single C<-> reads a JSON object from standard input. Alternatively,
+use C<key=value> for strings and C<key:=JSON> for typed values:
+
+   mcp-client --name home call example name=cat count:=3 enabled:=true
+   mcp-client --name home call example 'items:=["a","b"]'
+
+No implicit type conversion: C<count=3> is a string. The shell still
+handles quoting and expansion as usual.
+
+Without C<--json>, print structured content as readable JSON when
+available, otherwise text content, or the full result for non-text
+content. C<--json> preserves the complete MCP tool result, including
+C<isError>, C<structuredContent>, C<content> and metadata.
+
+=item rpc METHOD [ARGUMENTS]
+
+Issue an arbitrary MCP RPC using the same argument syntax. Print its
+result object. Unlike C<call>, this does not handle modern input-required
+continuations.
+
+=back
+
+=head1 OPTIONS
+
+Options precede the command.
+
+=over
+
+=item --name NAME
+
+Read the HTTP connection defaults from C<[client NAME]>. Defaults to
+C<default> unless connecting with an explicit C<--url> or C<--stdio>.
+Also selects the name for C<login> and C<logout>.
+
+=item --url URL
+
+HTTP endpoint URL. Overrides the named URL if given.
+
+=item --bearer TOKEN
+
+Explicit HTTP bearer credential, overriding the named default.
+
+=item --proxy URL|none
+
+HTTP proxy URL, for example C<http://localhost:3128>, overriding the
+named connection's proxy. C<none> disables proxying, including the
+default proxy from the environment variable C<http_proxy>. Without an
+explicit or saved proxy setting, use the normal AnyEvent::HTTP default.
+This option is also accepted by C<login> and saved in the profile.
+
+=item --stdio
+
+Start a stdio server instead of HTTP. After the command and its arguments,
+append C<--> followed by the server executable and its arguments. The
+server is executed directly, not through a shell.
+The child inherits stderr.
+
+=item --json
+
+Write compact UTF-8 JSON to stdout. For tool errors the complete tool
+result is still written to stdout, with a nonzero exit status.
+RPC and transport failures are reported on stderr instead.
+
+=item --timeout SECONDS
+
+Overall command deadline, default 300 seconds. Zero disables the
+deadline. Timeout closes the connection; it does not imply that the
+server abandoned an already dispatched operation. The client never
+automatically replays an uncertain tool call.
+
+=item --ask MODE
+
+Handle native MCP permission and ordinary form input requests locally.
+Default C<none> (do not advertise input capabilities). C<helper> uses
+the configured external helpers; C<tk>, C<ansi>, C<xterm-ansi> and C<tty>
+select the bundled renderers. Only advertise form elicitation, not URL
+elicitation or sampling. This is separate from permissions prompted
+on the server itself.
+
+=item --progress
+
+Request tool progress notifications and print them on stderr.
+
+=item --help
+
+Show command-line usage.
+
+=back
+
+=head1 EXIT STATUS
+
+0: success. 1: tool returned isError. 2: invalid command, arguments or
+local configuration. 3: RPC or transport failure (including timeout
+or unsuccessful login).
+An HTTP request made by a tool can return a non-2xx HTTP status without
+being an MCP tool error; inspect the tool result when needed.
+
+=head1 SEE ALSO
+
+L<AnyEvent::MCP::Client>, L<AnyEvent::MCP::Client::HTTP>,
+L<AnyEvent::MCP::Client::JSONL>, L<AnyEvent::MCP::Intro>.
+
+=cut
+
+use common::sense;
+
+use Getopt::Long ();
+
+use AnyEvent ();
+use AnyEvent::MCP ();
+use AnyEvent::MCP::Config ();
+use AnyEvent::MCP::Client::HTTP ();
+use AnyEvent::MCP::Client::JSONL ();
+use AnyEvent::MCP::Permissions::Ask ();
+use AnyEvent::MCP::Helper ();
+
+sub usage {
+   print <<'EOF';
+Usage: mcp-client [OPTIONS] COMMAND [ARGUMENTS]
+
+Connection:
+   --name NAME       named HTTP connection (default: default)
+   --url URL         HTTP endpoint, overrides named URL
+   --bearer TOKEN    HTTP bearer credential
+   --proxy URL|none  HTTP proxy, or disable proxying
+   --stdio           launch the server specified after --
+
+Options:
+   --json            complete compact JSON result
+   --timeout SECONDS overall deadline (default 300, 0 disables)
+   --ask MODE        none (default), helper, tk, ansi, xterm-ansi, tty
+   --progress        request progress, print on stderr
+   --help            show this help
+
+Commands:
+   login [KEY VALUE ...]  verify and save HTTP connection (name, url, bearer, proxy)
+   logout [name NAME]     remove saved connection
+   info              server information
+   tools             list tools
+   events            list events
+   help TOOL         show tool definition
+   call TOOL [ARGS]  invoke tool, handle input continuations
+   rpc METHOD [ARGS] arbitrary MCP request
+
+ARGS: key=string, key:=JSON, one JSON object, or - to read JSON from stdin.
+See mcp-client(1) for details.
+EOF
+}
+
+my ($name, $url, $bearer, $proxy, $stdio, $json, $progress, $help);
+my $client;
+my $timeout = 300;
+my $ask = "none";
+
+Getopt::Long::Configure ("no_auto_abbrev", "no_ignore_case", "require_order");
+Getopt::Long::GetOptions
+   "name=s"    => \$name,
+   "url=s"     => \$url,
+   "bearer=s"  => \$bearer,
+   "proxy=s"   => \$proxy,
+   "stdio"     => \$stdio,
+   "json"      => \$json,
+   "timeout=f" => \$timeout,
+   "ask=s"     => \$ask,
+   "progress"  => \$progress,
+   "help"      => \$help,
+   or exit 2;
+
+if ($help || !@ARGV) {
+   usage;
+   exit ($help ? 0 : 2);
+}
+
+binmode STDIN;
+binmode STDOUT;
+binmode STDERR;
+
+sub print_json {
+   my ($fh, $value) = @_;
+
+   print {$fh} $json ? (AnyEvent::MCP::encode_json ($value) . "\n")
+                    : AnyEvent::MCP::json->utf8->canonical->pretty->encode ($value);
+}
+
+sub print_result {
+   my ($fh, $result) = @_;
+
+   if ($json) {
+      print_json $fh, $result;
+   } elsif (exists $result->{structuredContent}) {
+      print_json $fh, $result->{structuredContent};
+   } elsif (ref $result->{content} eq "ARRAY" && !grep ($_->{type} ne "text", @{$result->{content}})) {
+      for my $block (@{$result->{content}}) {
+         print {$fh} (AnyEvent::MCP::utf8enc $block->{text}), ($block->{text} =~ /\n\z/ ? "" : "\n");
+      }
+   } else {
+      print_json $fh, $result;
+   }
+}
+
+sub arguments {
+   if (@_ == 1 && ($_[0] eq "-" || $_[0] =~ /\A\s*\{/)) {
+      my $args;
+      if ($_[0] eq "-") {
+         local $/;
+         $args = AnyEvent::MCP::decode_json (scalar <STDIN>);
+      } else {
+         $args = AnyEvent::MCP::json->decode ($_[0]);
+      }
+      ref $args eq "HASH" or die "Expected a JSON object\n";
+      return $args;
+   }
+
+   my %args;
+   for (@_) {
+      /\A([^:=]+)(:=|=)(.*)\z/s or die "Expected key=value or key:=JSON\n";
+      my ($key, $op, $value) = ($1, $2, $3);
+      !exists $args{$key} or die "Duplicate argument: $key\n";
+      $args{$key} = $op eq ":=" ? AnyEvent::MCP::json->allow_nonref->decode ($value) : $value;
+   }
+   \%args
+}
+
+sub wait_for {
+   my ($start) = @_;
+
+   my $cv = AE::cv;
+   $start->(sub { $cv->send (@_) });
+   my ($success, $result) = $cv->recv;
+   unless ($success) {
+      print STDERR (AnyEvent::MCP::utf8enc ($result->{message} || "MCP request failed")), "\n";
+      $client->close;
+      exit 3;
+   }
+   $result
+}
+
+sub login_input {
+   my ($prompt) = @_;
+
+   print STDERR $prompt;
+   my $value;
+   if (-t STDIN) {
+      require Term::ReadKey;
+      my $ok = eval {
+         local $SIG{INT} = local $SIG{TERM} = sub { die "Login interrupted\n" };
+         Term::ReadKey::ReadMode ("noecho");
+         $value = <STDIN>;
+         1
+      };
+      my $error = $@;
+      Term::ReadKey::ReadMode ("restore");
+      print STDERR "\n";
+      die $error unless $ok;
+   } else {
+      $value = <STDIN>;
+   }
+   defined $value or die "No login input supplied\n";
+   $value =~ s/\r?\n\z//;
+   AnyEvent::MCP::utf8dec $value
+}
+
+sub profile_command {
+   my ($command) = @_;
+
+   !defined $stdio or die "$command requires an HTTP connection\n";
+   @ARGV % 2 == 0 or die "$command expects key/value pairs\n";
+   my %kv = (
+      (defined $name ? (name => AnyEvent::MCP::utf8dec ($name)) : ()),
+      (defined $url ? (url => AnyEvent::MCP::utf8dec ($url)) : ()),
+      (defined $bearer ? (bearer => AnyEvent::MCP::utf8dec ($bearer)) : ()),
+      (defined $proxy ? (proxy => AnyEvent::MCP::utf8dec ($proxy)) : ()),
+   );
+   while (@ARGV) {
+      my ($key, $value) = splice @ARGV, 0, 2;
+      $key =~ /\A(?:name|url|bearer|proxy)\z/ or die "Unknown $command key '$key'\n";
+      !exists $kv{$key} or die "Duplicate $command key '$key'\n";
+      $kv{$key} = $value;
+   }
+
+   my $name = delete $kv{name} // "default";
+   length $name && $name !~ /[\]\x00-\x1f\x7f]/ or die "Invalid client name\n";
+   my $config = AnyEvent::MCP::Config->new;
+   my $section = "client $name";
+   if ($command eq "login") {
+      unless (exists $kv{url}) {
+         $kv{url} = login_input "url: ";
+         $kv{bearer} //= login_input "bearer (empty for URL only): ";
+      }
+      $kv{url} =~ m{\Ahttps?://[^/\s?#]+[^\s#]*\z}i or die "Expected an HTTP(S) URL\n";
+      delete $kv{bearer} unless length $kv{bearer};
+      $client = AnyEvent::MCP::Client::HTTP->new (%kv);
+      my $timer = $timeout ? AE::timer $timeout, 0, sub { $client->close ("MCP command timed out") } : undef;
+      wait_for sub { $client->connect ($_[0]) };
+      $client->close;
+   } else {
+      !%kv or die "logout expects only a name\n";
+      -e $config->{file} or die "No saved client '$name'\n";
+   }
+   my $lock = AnyEvent::MCP::file_lock $config->{file};
+   my @stat = stat $lock;
+   -f _ && $stat[4] == $> && !($stat[2] & 0077) or die "$config->{file}: configuration must be private and owned by current user\n";
+   $config->load ($lock);
+   if ($command eq "login") {
+      $config->{section}{$section} = \%kv;
+   } else {
+      delete $config->{section}{$section} or die "No saved client '$name'\n";
+   }
+   $config->save;
+   close $lock or die "$config->{file}: $!\n";
+   print STDERR AnyEvent::MCP::utf8enc (($command eq "login" ? "Saved" : "Removed") . " client '$name'\n");
+   0
+}
+
+sub on_request {
+   my ($client, $req) = @_;
+
+   my $offer = eval { AnyEvent::MCP::Permissions::Ask::permission_offer $req };
+   return $req->error (-32603, "$@") if $@;
+   if ($offer) {
+      AnyEvent::MCP::Permissions::Ask->elicitation ($req,
+         ($ask eq "helper" ? () : (helper => ["anyevent-mcp-askpermission", "--$ask"])));
+   } elsif ($req->{method} eq "elicitation/create" && ($req->{params}{mode} || "form") eq "form") {
+      my $job = AnyEvent::MCP::Helper->new (
+         helper => $ask eq "helper" ? ($ENV{PERL_ANYEVENT_MCP_ELICITATION_HELPER} || "anyevent-mcp-form-elicitation")
+                                  : ["anyevent-mcp-form-elicitation", "--$ask"],
+      );
+      $req->{on_cancel} = sub { $job->cancel };
+      $job->ask ($req->{params}, sub {
+         my ($success, $answer) = @_;
+
+         return if $req->{finished};
+         return $req->error (-32603, $answer) unless $success;
+         return $req->error (-32603, "Invalid form helper answer") unless ref $answer eq "HASH";
+         $req->reply ($answer);
+      });
+   } elsif ($req->{method} eq "elicitation/create") {
+      $req->reply ({ action => "decline" });
+   } else {
+      $req->error (-32601, "Unsupported input request");
+   }
+}
+
+my $status = eval {
+   $timeout >= 0 or die "Invalid timeout\n";
+   $ask =~ /\A(?:none|helper|tk|ansi|xterm-ansi|tty)\z/ or die "Invalid --ask mode\n";
+   if ($ARGV[0] eq "login" || $ARGV[0] eq "logout") {
+      @ARGV = map AnyEvent::MCP::utf8dec $_, @ARGV;
+      exit profile_command (shift @ARGV);
+   }
+   my @child;
+   if (defined $stdio) {
+      !defined $name && !defined $url && !defined $bearer && !defined $proxy
+         or die "--stdio and HTTP connection options are exclusive\n";
+      my $i = 0;
+      ++$i while $i < @ARGV && $ARGV[$i] ne "--";
+      $i < $#ARGV or die "Specify -- followed by the server executable and arguments\n";
+      @child = splice @ARGV, $i;
+      shift @child;
+   } else {
+      $name = "default" unless defined $name || defined $url;
+   }
+
+   @ARGV = map AnyEvent::MCP::utf8dec $_, @ARGV;
+   my $command = shift @ARGV;
+   my ($target, $args);
+   if ($command eq "call" || $command eq "rpc") {
+      $target = shift @ARGV;
+      length $target or die "Missing tool or method name\n";
+      $args = arguments @ARGV;
+   } elsif ($command eq "help") {
+      @ARGV == 1 or die "Expected one tool name\n";
+      $target = shift @ARGV;
+   } else {
+      $command =~ /\A(?:info|tools|events)\z/ && !@ARGV or die "Invalid command or arguments; use --help\n";
+   }
+
+   my %options = (
+      client_info => { name => "mcp-client", version => "$AnyEvent::MCP::VERSION" },
+      ($ask ne "none" ? (
+         client_capabilities => {
+            elicitation => { form => {} },
+            extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } },
+         },
+         on_request => \&on_request,
+      ) : ()),
+      ($progress ? (on_notification => sub {
+         my ($client, $method, $params) = @_;
+
+         return unless $method eq "notifications/progress";
+         print STDERR (AnyEvent::MCP::utf8enc (
+            "Progress: $params->{progress}" . (defined $params->{total} ? "/$params->{total}" : "")
+            . (length $params->{message} ? " $params->{message}" : "") . "\n"));
+      }) : ()),
+   );
+
+   $client = defined $stdio
+      ? AnyEvent::MCP::Client::JSONL->new (%options, command => \@child)
+      : AnyEvent::MCP::Client::HTTP->new (%options,
+         (defined $name ? (name => (AnyEvent::MCP::utf8dec $name)) : ()),
+         (defined $url ? (url => $url) : ()),
+         (defined $bearer ? (bearer => $bearer) : ()),
+         (defined $proxy ? (proxy => $proxy) : ()),
+      );
+
+   my $timer = $timeout ? AE::timer $timeout, 0, sub { $client->close ("MCP command timed out") } : undef;
+   my $exit = 0;
+   if ($command eq "info") {
+      wait_for sub { $client->connect ($_[0]) };
+      print_json \*STDOUT, { map +($_ => $client->{$_}), qw(protocol_version server_info server_capabilities instructions) };
+   } elsif ($command eq "tools" || $command eq "events" || $command eq "help") {
+      my $kind = $command eq "help" ? "tools" : $command;
+      my $items = wait_for sub { $client->$kind ($_[0]) };
+      if ($command eq "help") {
+         my ($tool) = grep $_->{name} eq $target, @$items;
+         $tool or die "Tool not listed: $target\n";
+         print_json \*STDOUT, $tool;
+      } elsif ($json) {
+         print_json \*STDOUT, $items;
+      } else {
+         for my $item (@$items) {
+            my ($description) = split /\n/, $item->{description}, 2;
+            print (AnyEvent::MCP::utf8enc ("$item->{name}\t$description\n"));
+         }
+      }
+   } elsif ($command eq "call") {
+      my $result = wait_for sub {
+         $client->call ($target, $args, $_[0], ($progress ? (_meta => { progressToken => "cli" }) : ()));
+      };
+      $exit = $result->{isError} ? 1 : 0;
+      print_result +($exit && !$json ? \*STDERR : \*STDOUT), $result;
+   } else {
+      my $result = wait_for sub { $client->rpc ($target, $args, $_[0]) };
+      print_json \*STDOUT, $result;
+      $exit = 1 if $result->{isError};
+   }
+   $exit
+};
+
+my $error = $@;
+if ($client) {
+   $client->close;
+   $client->wait_stopped if $client->isa ("AnyEvent::MCP::Client::JSONL");
+}
+if (length $error) {
+   print STDERR (AnyEvent::MCP::utf8enc $error);
+   exit 2;
+}
+
+exit $status

@@ -55,7 +55,7 @@
          "web" : "https://github.com/PDLPorters/Alien-TensorRT"
       }
    },
-   "version" : "0.011",
+   "version" : "0.012",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

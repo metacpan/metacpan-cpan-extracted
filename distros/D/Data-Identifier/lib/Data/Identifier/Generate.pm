@@ -32,7 +32,7 @@ use constant {
 };
 
 
-our $VERSION = v0.39.04;
+our $VERSION = v0.39.05;
 
 my %_multiplicity_prefix = (
     total   => '4.1',
@@ -602,6 +602,8 @@ sub _available_module {
     state $tried = {_null => 1};
 
     foreach my $module (@modules) {
+        next unless defined $module;
+
         if (exists $tried->{$module}) {
             next unless $tried->{$module};
             return $module;
@@ -616,7 +618,7 @@ sub _available_module {
         }
     }
 
-    croak 'Found none of modules ['.join(', ', @modules).']';
+    croak 'Found none of modules ['.join(', ', map {$_ // '<undef>'} @modules).']';
 }
 
 sub _finish {
@@ -696,7 +698,7 @@ Data::Identifier::Generate - format independent identifier generation
 
 =head1 VERSION
 
-version v0.39.04
+version v0.39.05
 
 =head1 SYNOPSIS
 

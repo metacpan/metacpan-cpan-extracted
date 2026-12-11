@@ -5,14 +5,26 @@ use warnings;
 use v5.10;
 use lib 'lib', '../lib'; # able to run prove in project dir and .t locally
 
-use Test::More tests => 2 + 4*3 + 2 + 7 + 5 + 2 + 5;
+use Test::More tests => 4 + 6*3 + 2 + 7 + 5 + 7 + 5;
 
+use_ok('Math::BigInt');
 use_ok('Data::Identifier');
 use_ok('Data::Identifier::Cloudlet');
+use_ok('Data::Identifier::Interface::Subobjects');
 
 my $cl;
 
 $cl = Data::Identifier::Cloudlet->new(root => Data::Identifier->new(sid => 1));
+isa_ok($cl, 'Data::Identifier::Cloudlet');
+is(scalar($cl->roots), 1, 'Number of root tags');
+is(scalar($cl->entries), 1, 'Number of entry tags');
+
+$cl = Data::Identifier::Cloudlet->new(root => Math::BigInt->bone);
+isa_ok($cl, 'Data::Identifier::Cloudlet');
+is(scalar($cl->roots), 1, 'Number of root tags');
+is(scalar($cl->entries), 1, 'Number of entry tags');
+
+$cl = Data::Identifier::Cloudlet->new(root => Data::Identifier->new(sid => 1), so => Data::Identifier::Interface::Subobjects->so_new);
 isa_ok($cl, 'Data::Identifier::Cloudlet');
 is(scalar($cl->roots), 1, 'Number of root tags');
 is(scalar($cl->entries), 1, 'Number of entry tags');
@@ -57,8 +69,22 @@ ok( $cl->is_entry(Data::Identifier->new(sid => 1)), 'Is is entry positive');
 
     $x = $cl->as('Data::Identifier::Cloudlet');
     isa_ok($x, 'Data::Identifier::Cloudlet');
+    $x = $cl->as('raw', rawtype => 'Data::Identifier::Cloudlet');
+    isa_ok($x, 'Data::Identifier::Cloudlet');
     $x = Data::Identifier::Cloudlet->new(from => $cl);
     isa_ok($x, 'Data::Identifier::Cloudlet');
+
+    $x = eval { $cl->as('Bad::Package') };
+    ok(!defined($x) && !!$@, 'as(Bad::Package) dies');
+
+    $x = eval { Data::Identifier::Cloudlet->new(from => $cl, roots => []) };
+    ok(!defined($x) && !!$@, 'new(from, roots) dies');
+
+    $x = eval { Data::Identifier::Cloudlet->new(from => $cl, entries => []) };
+    ok(!defined($x) && !!$@, 'new(from, entries) dies');
+
+    $x = eval { Data::Identifier::Cloudlet->new(from => $cl, roots => [], entries => []) };
+    ok(!defined($x) && !!$@, 'new(from, roots, entries) dies');
 }
 
 {

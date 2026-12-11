@@ -174,11 +174,11 @@ do_for_all_dbs {
         is($stale->field('name'), 'txn', "leaving the row unchanged");
 
         my $slim = DBIx::QuickORM::Row->new(orm => $orm, table => 'people', row_data => {id => 3});
-        like(dies { $slim->cas_update({name => 'x'}) },               qr/^The 'cas' field 'name' is not in the row data/,         "A compared field the row does not hold croaks");
-        like(dies { $row->cas_update('x') },                          qr/^cas_update\(\) needs a hashref of changes/,             "Changes must be a hashref");
-        like(dies { $row->cas_update({name => 'x'}, auto_cas => 1) }, qr/^cas_update\(\) takes only the 'cas' option/,            "and only cas is taken");
-        like(dies { $row->cas_update({name => 'x'}, cas => []) },     qr/^cas_update\(\) needs a field to compare/,               "An empty cas list croaks");
-        like(dies { $row->cas_update({}) },                           qr/^update_row\(\) needs a hashref of at least one change/, "Empty changes croak as empty changes");
+        like(dies { $slim->cas_update({name => 'x'}) },               qr/^The 'cas' field 'name' is not in the row data/,          "A compared field the row does not hold croaks");
+        like(dies { $row->cas_update('x') },                          qr/^cas_update\(\) needs a hashref of changes/,              "Changes must be a hashref");
+        like(dies { $row->cas_update({name => 'x'}, auto_cas => 1) }, qr/^cas_update\(\) takes only the 'cas' and 'load' options/, "and only cas and load are taken");
+        like(dies { $row->cas_update({name => 'x'}, cas => []) },     qr/^cas_update\(\) needs a field to compare/,                "An empty cas list croaks");
+        like(dies { $row->cas_update({}) },                           qr/^update_row\(\) needs a hashref of at least one change/,  "Empty changes croak as empty changes");
         $stale->delete(enforce_canon => 0);
     };
 
@@ -191,8 +191,8 @@ do_for_all_dbs {
         $row->refresh;    # the insert returned only the key
         my $cas = $row->update({name => 'cy2'}, cas => ['prefs']);
         if ($family eq 'MySQL') {
-            is($cas,                 undef, "MySQL: a JSON value never equals the text bind, so cas misses");
-            is($stored->('name', 41), 'cy', "and nothing changed");
+            is($cas,                  undef, "MySQL: a JSON value never equals the text bind, so cas misses");
+            is($stored->('name', 41), 'cy',  "and nothing changed");
         }
         else {
             ok($cas, "MariaDB: longtext compares as text, so cas works");

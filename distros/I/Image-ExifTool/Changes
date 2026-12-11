@@ -4,8 +4,31 @@ ExifTool Version History
 
 RSS feed: https://exiftool.org/rss.xml
 
-Note: The most recent production release is Version 13.66. (Other versions are
+Note: The most recent production release is Version 13.68. (Other versions are
 considered development releases, and are not uploaded to MetaCPAN.)
+
+Dec. 10, 2026 - Version 13.68 (production release)
+
+  - Security update
+  - Added ability to write Hasselblad 3FR files (github #476)
+  - Added ability to write XMP-dcterms:Provenance
+  - Decode Photoshop Annotations (SF 850354b635)
+  - Fixed issue which could break the HDR image as displayed by Safari when
+    adding EXIF/XMP to an HDR AVIF image (github #543)
+
+Dec. 8, 2026 - Version 13.67
+
+  - Decode more DJI Action 6 protobuf tags (thanks Alexey Dogaev, github #526)
+  - Defined priority of -userParam parameters having the same name as a tag
+  - Stop extracting full-sized EmbeddedJXL from HEIC files
+  - Avoid editing XMP in non-standard locations by default (github #541)
+  - Fixed bug where C2PA information was deleted from a TIFF image when writing
+    (github #542)
+  - Fixed problem finding video information in some M2TS videos (cpan#101580)
+  - Fixed bug extracting PreviewImage from DuDuBell videos (github #540)
+  - Fixed a Pentax ImageTone value (github #539)
+  - API Changes:
+      - Added StrictXMP option (github #541)
 
 Dec. 6, 2026 - Version 13.66 (production release)
 

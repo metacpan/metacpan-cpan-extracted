@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -244,41 +244,41 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"962625", "Amman",
-"96263", "Amman",
-"962534", "Balqa",
-"962532", "Madaba",
-"962321", "Ma\’an",
-"962538", "Zarqa",
-"96264", "Amman",
-"962537", "Zarqa",
-"962323", "Karak",
-"962530", "Zarqa",
-"96227", "Irbid",
-"962267", "Jarash",
-"962268", "Ajloun",
-"962262", "Mafraq",
-"962264", "Ajloun",
-"962325", "Maan",
-"962320", "Aqaba",
+$areanames{en} = {"962267", "Jarash",
 "962263", "Jarash",
-"9623260", "Tafileh",
+"96227", "Irbid",
 "9623262", "Southern\ Region",
-"962535", "Balqa",
-"962647", "Greater\ Amman",
+"962533", "Balqa",
+"96265", "Amman",
 "962622", "Greater\ Amman",
+"962537", "Zarqa",
+"962647", "Greater\ Amman",
+"962530", "Zarqa",
+"96264", "Amman",
+"962625", "Amman",
+"962323", "Karak",
+"9623260", "Tafileh",
+"962327", "Karak",
+"962320", "Aqaba",
+"962265", "Irbid",
+"962538", "Zarqa",
 "962269", "Irbid",
-"962536", "Zarqa",
+"962264", "Ajloun",
+"962322", "Tafileh",
+"962534", "Balqa",
+"962531", "Madaba",
+"962535", "Balqa",
+"962268", "Ajloun",
 "962539", "Zarqa",
 "962266", "Mafraq",
-"962265", "Irbid",
-"962324", "Aqaba",
-"962322", "Tafileh",
-"96265", "Amman",
-"962531", "Madaba",
-"962327", "Karak",
+"962532", "Madaba",
 "962620", "Amman",
-"962533", "Balqa",};
+"962324", "Aqaba",
+"962262", "Mafraq",
+"96263", "Amman",
+"962321", "Ma\’an",
+"962325", "Maan",
+"962536", "Zarqa",};
 my $timezones = {
                '' => [
                        'Asia/Amman'

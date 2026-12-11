@@ -20,6 +20,8 @@ t/animated_bar.t
 t/animated_line.t
 t/animated_pie.t
 t/animated_snippet.t
+t/ascii-output.t
+t/axis-title.t
 t/bar.t
 t/comment-spelling.t
 t/cover.t
@@ -66,6 +68,7 @@ t/snippet_treemap.t
 t/tooltip-escaping.t
 t/tooltip.t
 t/unit.t
+t/x-labels.t
 t/zoomable.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

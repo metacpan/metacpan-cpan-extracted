@@ -9,7 +9,7 @@ use PDL::Types;
 use PDL::Slices;
 use PDL::Ufunc;
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 our @EXPORT_OK = qw(
     chunk_text
@@ -279,7 +279,7 @@ Return the L2-normalized float L<PDL> vector.
 =head1 TUTORIAL
 
 This tutorial builds an end-to-end Retrieval-Augmented Generation (RAG)
-pipeline in idiomatic Perl/PDL: chunking documents with overlap, embedding
+pipeline in Perl/PDL: chunking documents with overlap, embedding
 chunks into 1-D C<float> PDL vectors, indexing them in C<PDL::ML::RAG::Store>,
 and querying through C<PDL::ML::RAG::Pipeline>.
 

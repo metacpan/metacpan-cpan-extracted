@@ -1513,17 +1513,13 @@ elsif ( $cmd eq 'system-menu-foreground' ) {
                 my $merged  = $config->merged;
                 my @records = eval { $indicators->list_indicators };
                 my @sources;
-                for my $collector ( @{ $merged->{collectors} // [] } ) {
-                    next if ref($collector) ne 'HASH' || !defined $collector->{name};
-                    my $indicator = $collector->{indicator};
-                    my $name = ref($indicator) eq 'HASH'
-                      && defined $indicator->{name} && $indicator->{name} ne ''
-                      ? $indicator->{name}
-                      : $collector->{name};
-                    my $record = eval { $collectors->read_status($name) } || {};
+                for my $collector (
+                    @{ Developer::Dashboard::SystemMenu::_menu_collectors($merged) } )
+                {
+                    my $record = eval { $collectors->read_status( $collector->{name} ) } || {};
                     push @sources,
                       {
-                        name              => $name,
+                        name => Developer::Dashboard::SystemMenu::_record_name_for($collector),
                         running           => $record->{running},
                         last_exit_code    => $record->{last_exit_code},
                         stopped_at        => $record->{stopped_at},

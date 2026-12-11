@@ -1,9 +1,9 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from opencv.pd! Don't modify!
 #
 package PDL::OpenCV;
 
-our @EXPORT_OK = qw( cubeRoot fastAtan2 borderInterpolate copyMakeBorder add subtract multiply divide divide2 scaleAdd addWeighted convertScaleAbs convertFp16 LUT sumElems countNonZero findNonZero mean meanStdDev norm norm2 PSNR batchDistance normalize minMaxLoc reduce merge split mixChannels extractChannel insertChannel flip rotate repeat hconcat vconcat bitwise_and bitwise_or bitwise_xor bitwise_not absdiff copyTo inRange compare min max sqrt pow exp log polarToCart cartToPolar phase magnitude checkRange patchNaNs gemm mulTransposed transpose transform perspectiveTransform completeSymm setIdentity determinant trace invert solve sort sortIdx solveCubic solvePoly eigen eigenNonSymmetric calcCovarMatrix PCACompute PCACompute2 PCACompute3 PCACompute4 PCAProject PCABackProject SVDecomp SVBackSubst Mahalanobis dft idft dct idct mulSpectrums getOptimalDFTSize setRNGSeed randu randn randShuffle kmeans DECOMP_LU DECOMP_SVD DECOMP_EIG DECOMP_CHOLESKY DECOMP_QR DECOMP_NORMAL NORM_INF NORM_L1 NORM_L2 NORM_L2SQR NORM_HAMMING NORM_HAMMING2 NORM_TYPE_MASK NORM_RELATIVE NORM_MINMAX CMP_EQ CMP_GT CMP_GE CMP_LT CMP_LE CMP_NE GEMM_1_T GEMM_2_T GEMM_3_T DFT_INVERSE DFT_SCALE DFT_ROWS DFT_COMPLEX_OUTPUT DFT_REAL_OUTPUT DFT_COMPLEX_INPUT DCT_INVERSE DCT_ROWS BORDER_CONSTANT BORDER_REPLICATE BORDER_REFLECT BORDER_WRAP BORDER_REFLECT_101 BORDER_TRANSPARENT BORDER_REFLECT101 BORDER_DEFAULT BORDER_ISOLATED ACCESS_READ ACCESS_WRITE ACCESS_RW ACCESS_MASK ACCESS_FAST USAGE_DEFAULT USAGE_ALLOCATE_HOST_MEMORY USAGE_ALLOCATE_DEVICE_MEMORY USAGE_ALLOCATE_SHARED_MEMORY __UMAT_USAGE_FLAGS_32BIT SORT_EVERY_ROW SORT_EVERY_COLUMN SORT_ASCENDING SORT_DESCENDING COVAR_SCRAMBLED COVAR_NORMAL COVAR_USE_AVG COVAR_SCALE COVAR_ROWS COVAR_COLS KMEANS_RANDOM_CENTERS KMEANS_PP_CENTERS KMEANS_USE_INITIAL_LABELS REDUCE_SUM REDUCE_AVG REDUCE_MAX REDUCE_MIN ROTATE_90_CLOCKWISE ROTATE_180 ROTATE_90_COUNTERCLOCKWISE CV_8U CV_8UC1 CV_8UC2 CV_8UC3 CV_8UC4 CV_8UC CV_8S CV_8SC1 CV_8SC2 CV_8SC3 CV_8SC4 CV_8SC CV_16U CV_16UC1 CV_16UC2 CV_16UC3 CV_16UC4 CV_16UC CV_16S CV_16SC1 CV_16SC2 CV_16SC3 CV_16SC4 CV_16SC CV_32S CV_32SC1 CV_32SC2 CV_32SC3 CV_32SC4 CV_32SC CV_32F CV_32FC1 CV_32FC2 CV_32FC3 CV_32FC4 CV_32FC CV_64F CV_64FC1 CV_64FC2 CV_64FC3 CV_64FC4 CV_64FC CV_PI CV_2PI CV_LOG2 INT_MAX );
+our @EXPORT_OK = qw( cubeRoot fastAtan2 borderInterpolate copyMakeBorder add subtract multiply divide divide2 scaleAdd addWeighted convertScaleAbs convertFp16 LUT sumElems countNonZero findNonZero mean meanStdDev norm norm2 PSNR batchDistance normalize minMaxLoc reduceArgMin reduceArgMax reduce merge split mixChannels extractChannel insertChannel flip rotate repeat hconcat vconcat bitwise_and bitwise_or bitwise_xor bitwise_not absdiff copyTo inRange compare min max sqrt pow exp log polarToCart cartToPolar phase magnitude checkRange patchNaNs gemm mulTransposed transpose transposeND transform perspectiveTransform completeSymm setIdentity determinant trace invert solve sort sortIdx solveCubic solvePoly eigen eigenNonSymmetric calcCovarMatrix PCACompute PCACompute2 PCACompute3 PCACompute4 PCAProject PCABackProject SVDecomp SVBackSubst Mahalanobis dft idft dct idct mulSpectrums getOptimalDFTSize setRNGSeed randu randn randShuffle kmeans setNumThreads getNumThreads getThreadNum getBuildInformation getVersionString getVersionMajor getVersionMinor getVersionRevision getTickCount getTickFrequency getCPUTickCount checkHardwareSupport getHardwareFeatureName getCPUFeaturesLine getNumberOfCPUs setUseOptimized useOptimized DECOMP_LU DECOMP_SVD DECOMP_EIG DECOMP_CHOLESKY DECOMP_QR DECOMP_NORMAL NORM_INF NORM_L1 NORM_L2 NORM_L2SQR NORM_HAMMING NORM_HAMMING2 NORM_TYPE_MASK NORM_RELATIVE NORM_MINMAX CMP_EQ CMP_GT CMP_GE CMP_LT CMP_LE CMP_NE GEMM_1_T GEMM_2_T GEMM_3_T DFT_INVERSE DFT_SCALE DFT_ROWS DFT_COMPLEX_OUTPUT DFT_REAL_OUTPUT DFT_COMPLEX_INPUT DCT_INVERSE DCT_ROWS BORDER_CONSTANT BORDER_REPLICATE BORDER_REFLECT BORDER_WRAP BORDER_REFLECT_101 BORDER_TRANSPARENT BORDER_REFLECT101 BORDER_DEFAULT BORDER_ISOLATED ACCESS_READ ACCESS_WRITE ACCESS_RW ACCESS_MASK ACCESS_FAST USAGE_DEFAULT USAGE_ALLOCATE_HOST_MEMORY USAGE_ALLOCATE_DEVICE_MEMORY USAGE_ALLOCATE_SHARED_MEMORY __UMAT_USAGE_FLAGS_32BIT SORT_EVERY_ROW SORT_EVERY_COLUMN SORT_ASCENDING SORT_DESCENDING COVAR_SCRAMBLED COVAR_NORMAL COVAR_USE_AVG COVAR_SCALE COVAR_ROWS COVAR_COLS KMEANS_RANDOM_CENTERS KMEANS_PP_CENTERS KMEANS_USE_INITIAL_LABELS REDUCE_SUM REDUCE_AVG REDUCE_MAX REDUCE_MIN ROTATE_90_CLOCKWISE ROTATE_180 ROTATE_90_COUNTERCLOCKWISE CV_8U CV_8UC1 CV_8UC2 CV_8UC3 CV_8UC4 CV_8UC CV_8S CV_8SC1 CV_8SC2 CV_8SC3 CV_8SC4 CV_8SC CV_16U CV_16UC1 CV_16UC2 CV_16UC3 CV_16UC4 CV_16UC CV_16S CV_16SC1 CV_16SC2 CV_16SC3 CV_16SC4 CV_16SC CV_32S CV_32SC1 CV_32SC2 CV_32SC3 CV_32SC4 CV_32SC CV_32F CV_32FC1 CV_32FC2 CV_32FC3 CV_32FC4 CV_32FC CV_64F CV_64FC1 CV_64FC2 CV_64FC3 CV_64FC4 CV_64FC INT_MAX CV_PI CV_2PI CV_LOG2 );
 our %EXPORT_TAGS = (Func=>\@EXPORT_OK);
 
 use PDL::Core;
@@ -11,10 +11,12 @@ use PDL::Exporter;
 use DynaLoader;
 
 
-   our $VERSION = '0.001';
+   our $VERSION = '0.002';
    our @ISA = ( 'PDL::Exporter','DynaLoader' );
    push @PDL::Core::PP, __PACKAGE__;
    bootstrap PDL::OpenCV $VERSION;
+
+
 
 
 
@@ -111,6 +113,27 @@ Be careful when scaling byte-valued inputs to maximise dynamic range:
   $frame = ($frame * (255/$max))->byte; # works
   $frame = ($frame * 255/$max)->byte;   # multiply happens first and overflows
 
+There are times when you will want to use the OpenCV class C<FileStorage> to store a 2-D
+matrix that is dimensioned C<x,y> from say a C++ program, and read it in back via Perl in a script,
+or vice versa. This can be tricky if you do not keep track of the C<channels> dimension.
+
+For example, let us say you write a 3x3 identity function from Perl to a YAML file using
+the C<FileStorage> class, so that C++ can read it into a 2-D matrix object.
+You want to use the C<dummy(0)> call on the PDL object to get the correct outcome when writing
+to the YAML file.
+
+    use PDL::LiteF;
+    use PDL::MatrixOps;
+    use PDL::OpenCV;
+    my $a = byte identity(3)->dummy(0);
+    my $fs = PDL::OpenCV::FileStorage->new2("example.yaml", PDL::OpenCV::FileStorage::WRITE, "UTF-8");
+    $fs->write4(a => $a);
+    $fs->release;
+
+Now when you use the C<example.yaml> file generated with the above example, with a C++ code that can
+read the YAML file and convert it to a C<Mat> object, you will get the correct 3x3 identity matrix loaded into
+the C++ object.
+
 =head2 OpenCV minor data-types
 
 In OpenCV, as well as the most important type (C<Mat>), there are various
@@ -144,11 +167,7 @@ will I<not> be exported, and will be available as
 e.g. C<PDL::OpenCV::Imgproc::Subdiv2D::PTLOC_VERTEX>.
 
 =cut
-#line 148 "OpenCV.pm"
-
-
-
-
+#line 171 "OpenCV.pm"
 
 
 =head1 FUNCTIONS
@@ -158,7 +177,8 @@ e.g. C<PDL::OpenCV::Imgproc::Subdiv2D::PTLOC_VERTEX>.
 
 
 
-#line 274 "./genpp.pl"
+
+#line 275 "./genpp.pl"
 
 =head2 cubeRoot
 
@@ -184,20 +204,12 @@ A function argument.
 
 =back
 
-
 =cut
-#line 190 "OpenCV.pm"
 
-
+#line 276 "./genpp.pl"
+*cubeRoot = \&PDL::OpenCV::cubeRoot;
 
 #line 275 "./genpp.pl"
-
-*cubeRoot = \&PDL::OpenCV::cubeRoot;
-#line 197 "OpenCV.pm"
-
-
-
-#line 274 "./genpp.pl"
 
 =head2 fastAtan2
 
@@ -226,20 +238,12 @@ y-coordinate of the vector.
 
 =back
 
-
 =cut
-#line 232 "OpenCV.pm"
 
-
+#line 276 "./genpp.pl"
+*fastAtan2 = \&PDL::OpenCV::fastAtan2;
 
 #line 275 "./genpp.pl"
-
-*fastAtan2 = \&PDL::OpenCV::fastAtan2;
-#line 239 "OpenCV.pm"
-
-
-
-#line 274 "./genpp.pl"
 
 =head2 borderInterpolate
 
@@ -288,28 +292,26 @@ of p and len.
 See also:
 copyMakeBorder
 
-
 =cut
-#line 294 "OpenCV.pm"
 
-
-
-#line 275 "./genpp.pl"
-
+#line 276 "./genpp.pl"
 *borderInterpolate = \&PDL::OpenCV::borderInterpolate;
-#line 301 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 300 "OpenCV.pm"
 
 
 =head2 copyMakeBorder
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] top(); int [phys] bottom(); int [phys] left(); int [phys] right(); int [phys] borderType(); double [phys] value(n8))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] top(); int [phys] bottom(); int [phys] left(); int [phys] right(); int [phys] borderType(); double [phys] value(n8))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = copyMakeBorder($src, $top, $bottom, $left, $right, $borderType, $value);
+ copyMakeBorder($src, $dst, $top, $bottom, $left, $right, $borderType, $value);  # all arguments given
+ $dst = $src->copyMakeBorder($top, $bottom, $left, $right, $borderType, $value); # method call
+ $src->copyMakeBorder($dst, $top, $bottom, $left, $right, $borderType, $value);
 
 =for ref
 
@@ -390,41 +392,43 @@ Border value if borderType==BORDER_CONSTANT .
 See also:
 borderInterpolate
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-copyMakeBorder ignores the bad-value flag of the input ndarrays.
+C<copyMakeBorder> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 402 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::copyMakeBorder {
   barf "Usage: PDL::OpenCV::copyMakeBorder(\$src,\$top,\$bottom,\$left,\$right,\$borderType,\$value)\n" if @_ < 6;
   my ($src,$top,$bottom,$left,$right,$borderType,$value) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$top undefined" if !defined $top;
+  barf "\$bottom undefined" if !defined $bottom;
+  barf "\$left undefined" if !defined $left;
+  barf "\$right undefined" if !defined $right;
+  barf "\$borderType undefined" if !defined $borderType;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $value = empty(double) if !defined $value;
   PDL::OpenCV::_copyMakeBorder_int($src,$dst,$top,$bottom,$left,$right,$borderType,$value);
   !wantarray ? $dst : ($dst)
 }
-#line 417 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *copyMakeBorder = \&PDL::OpenCV::copyMakeBorder;
-#line 424 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -432,7 +436,15 @@ sub PDL::OpenCV::copyMakeBorder {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4); int [phys] dtype())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = add($src1, $src2, $mask, $dtype);
+ add($src1, $src2, $dst, $mask, $dtype);  # all arguments given
+ $dst = $src1->add($src2, $mask, $dtype); # method call
+ $src1->add($src2, $dst, $mask, $dtype);
 
 =for ref
 
@@ -492,23 +504,26 @@ optional depth of the output array (see the discussion below).
 See also:
 subtract, addWeighted, scaleAdd, Mat::convertTo
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-add ignores the bad-value flag of the input ndarrays.
+C<add> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 504 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::add {
   barf "Usage: PDL::OpenCV::add(\$src1,\$src2,\$mask,\$dtype)\n" if @_ < 2;
   my ($src1,$src2,$mask,$dtype) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
@@ -516,18 +531,13 @@ sub PDL::OpenCV::add {
   PDL::OpenCV::_add_int($src1,$src2,$dst,$mask,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 520 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *add = \&PDL::OpenCV::add;
-#line 527 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -535,7 +545,15 @@ sub PDL::OpenCV::add {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4); int [phys] dtype())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = subtract($src1, $src2, $mask, $dtype);
+ subtract($src1, $src2, $dst, $mask, $dtype);  # all arguments given
+ $dst = $src1->subtract($src2, $mask, $dtype); # method call
+ $src1->subtract($src2, $dst, $mask, $dtype);
 
 =for ref
 
@@ -593,23 +611,26 @@ optional depth of the output array
 See also:
 add, addWeighted, scaleAdd, Mat::convertTo
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-subtract ignores the bad-value flag of the input ndarrays.
+C<subtract> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 605 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::subtract {
   barf "Usage: PDL::OpenCV::subtract(\$src1,\$src2,\$mask,\$dtype)\n" if @_ < 2;
   my ($src1,$src2,$mask,$dtype) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
@@ -617,18 +638,13 @@ sub PDL::OpenCV::subtract {
   PDL::OpenCV::_subtract_int($src1,$src2,$dst,$mask,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 621 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *subtract = \&PDL::OpenCV::subtract;
-#line 628 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -636,7 +652,15 @@ sub PDL::OpenCV::subtract {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); double [phys] scale(); int [phys] dtype())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); double [phys] scale(); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = multiply($src1, $src2, $scale, $dtype);
+ multiply($src1, $src2, $dst, $scale, $dtype);  # all arguments given
+ $dst = $src1->multiply($src2, $scale, $dtype); # method call
+ $src1->multiply($src2, $dst, $scale, $dtype);
 
 =for ref
 
@@ -685,23 +709,26 @@ See also:
 add, subtract, divide, scaleAdd, addWeighted, accumulate, accumulateProduct, accumulateSquare,
 Mat::convertTo
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-multiply ignores the bad-value flag of the input ndarrays.
+C<multiply> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 697 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::multiply {
   barf "Usage: PDL::OpenCV::multiply(\$src1,\$src2,\$scale,\$dtype)\n" if @_ < 2;
   my ($src1,$src2,$scale,$dtype) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $scale = 1 if !defined $scale;
@@ -709,18 +736,13 @@ sub PDL::OpenCV::multiply {
   PDL::OpenCV::_multiply_int($src1,$src2,$dst,$scale,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 713 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *multiply = \&PDL::OpenCV::multiply;
-#line 720 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -728,7 +750,15 @@ sub PDL::OpenCV::multiply {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); double [phys] scale(); int [phys] dtype())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); double [phys] scale(); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = divide($src1, $src2, $scale, $dtype);
+ divide($src1, $src2, $dst, $scale, $dtype);  # all arguments given
+ $dst = $src1->divide($src2, $scale, $dtype); # method call
+ $src1->divide($src2, $dst, $scale, $dtype);
 
 =for ref
 
@@ -781,23 +811,26 @@ case of an array-by-array division, you can only pass -1 when src1.depth()==src2
 See also:
 multiply, add, subtract
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-divide ignores the bad-value flag of the input ndarrays.
+C<divide> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 793 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::divide {
   barf "Usage: PDL::OpenCV::divide(\$src1,\$src2,\$scale,\$dtype)\n" if @_ < 2;
   my ($src1,$src2,$scale,$dtype) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $scale = 1 if !defined $scale;
@@ -805,18 +838,13 @@ sub PDL::OpenCV::divide {
   PDL::OpenCV::_divide_int($src1,$src2,$dst,$scale,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 809 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *divide = \&PDL::OpenCV::divide;
-#line 816 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -824,7 +852,15 @@ sub PDL::OpenCV::divide {
 
 =for sig
 
-  Signature: (double [phys] scale(); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] dtype())
+ Signature: (double [phys] scale(); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = divide2($scale, $src2, $dtype);
+ divide2($scale, $src2, $dst, $dtype);  # all arguments given
+ $dst = $scale->divide2($src2, $dtype); # method call
+ $scale->divide2($src2, $dst, $dtype);
 
 =for ref
 
@@ -837,40 +873,39 @@ sub PDL::OpenCV::divide {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-divide2 ignores the bad-value flag of the input ndarrays.
+C<divide2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 848 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::divide2 {
   barf "Usage: PDL::OpenCV::divide2(\$scale,\$src2,\$dtype)\n" if @_ < 2;
   my ($scale,$src2,$dtype) = @_;
+  barf "\$scale undefined" if !defined $scale;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dtype = -1 if !defined $dtype;
   PDL::OpenCV::_divide2_int($scale,$src2,$dst,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 863 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *divide2 = \&PDL::OpenCV::divide2;
-#line 870 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -878,7 +913,15 @@ sub PDL::OpenCV::divide2 {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); double [phys] alpha(); [phys] src2(l3,c3,r3); [o,phys] dst(l4,c4,r4))
+ Signature: ([phys] src1(l1,c1,r1); double [phys] alpha(); [phys] src2(l3,c3,r3); [o,phys] dst(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = scaleAdd($src1, $alpha, $src2);
+ scaleAdd($src1, $alpha, $src2, $dst);  # all arguments given
+ $dst = $src1->scaleAdd($alpha, $src2); # method call
+ $src1->scaleAdd($alpha, $src2, $dst);
 
 =for ref
 
@@ -924,40 +967,39 @@ output array of the same size and type as src1.
 See also:
 add, addWeighted, subtract, Mat::dot, Mat::convertTo
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-scaleAdd ignores the bad-value flag of the input ndarrays.
+C<scaleAdd> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 936 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::scaleAdd {
   barf "Usage: PDL::OpenCV::scaleAdd(\$src1,\$alpha,\$src2)\n" if @_ < 3;
   my ($src1,$alpha,$src2) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$alpha undefined" if !defined $alpha;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_scaleAdd_int($src1,$alpha,$src2,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 950 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *scaleAdd = \&PDL::OpenCV::scaleAdd;
-#line 957 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -965,7 +1007,15 @@ sub PDL::OpenCV::scaleAdd {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); double [phys] alpha(); [phys] src2(l3,c3,r3); double [phys] beta(); double [phys] gamma(); [o,phys] dst(l6,c6,r6); int [phys] dtype())
+ Signature: ([phys] src1(l1,c1,r1); double [phys] alpha(); [phys] src2(l3,c3,r3); double [phys] beta(); double [phys] gamma(); [o,phys] dst(l6,c6,r6); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = addWeighted($src1, $alpha, $src2, $beta, $gamma, $dtype);
+ addWeighted($src1, $alpha, $src2, $beta, $gamma, $dst, $dtype);  # all arguments given
+ $dst = $src1->addWeighted($alpha, $src2, $beta, $gamma, $dtype); # method call
+ $src1->addWeighted($alpha, $src2, $beta, $gamma, $dst, $dtype);
 
 =for ref
 
@@ -1026,41 +1076,42 @@ can be set to -1, which will be equivalent to src1.depth().
 See also:
 add, subtract, scaleAdd, Mat::convertTo
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-addWeighted ignores the bad-value flag of the input ndarrays.
+C<addWeighted> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1038 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::addWeighted {
   barf "Usage: PDL::OpenCV::addWeighted(\$src1,\$alpha,\$src2,\$beta,\$gamma,\$dtype)\n" if @_ < 5;
   my ($src1,$alpha,$src2,$beta,$gamma,$dtype) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$alpha undefined" if !defined $alpha;
+  barf "\$src2 undefined" if !defined $src2;
+  barf "\$beta undefined" if !defined $beta;
+  barf "\$gamma undefined" if !defined $gamma;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dtype = -1 if !defined $dtype;
   PDL::OpenCV::_addWeighted_int($src1,$alpha,$src2,$beta,$gamma,$dst,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 1053 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *addWeighted = \&PDL::OpenCV::addWeighted;
-#line 1060 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1068,7 +1119,15 @@ sub PDL::OpenCV::addWeighted {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] alpha(); double [phys] beta())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] alpha(); double [phys] beta())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = convertScaleAbs($src, $alpha, $beta);
+ convertScaleAbs($src, $dst, $alpha, $beta);  # all arguments given
+ $dst = $src->convertScaleAbs($alpha, $beta); # method call
+ $src->convertScaleAbs($dst, $alpha, $beta);
 
 =for ref
 
@@ -1122,23 +1181,25 @@ optional delta added to the scaled values.
 See also:
 Mat::convertTo, cv::abs(const Mat&)
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-convertScaleAbs ignores the bad-value flag of the input ndarrays.
+C<convertScaleAbs> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1134 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::convertScaleAbs {
   barf "Usage: PDL::OpenCV::convertScaleAbs(\$src,\$alpha,\$beta)\n" if @_ < 1;
   my ($src,$alpha,$beta) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $alpha = 1 if !defined $alpha;
@@ -1146,18 +1207,13 @@ sub PDL::OpenCV::convertScaleAbs {
   PDL::OpenCV::_convertScaleAbs_int($src,$dst,$alpha,$beta);
   !wantarray ? $dst : ($dst)
 }
-#line 1150 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *convertScaleAbs = \&PDL::OpenCV::convertScaleAbs;
-#line 1157 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1165,7 +1221,15 @@ sub PDL::OpenCV::convertScaleAbs {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = convertFp16($src);
+ convertFp16($src, $dst);  # all arguments given
+ $dst = $src->convertFp16; # method call
+ $src->convertFp16($dst);
 
 =for ref
 
@@ -1194,40 +1258,37 @@ output array.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-convertFp16 ignores the bad-value flag of the input ndarrays.
+C<convertFp16> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1206 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::convertFp16 {
   barf "Usage: PDL::OpenCV::convertFp16(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_convertFp16_int($src,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 1220 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *convertFp16 = \&PDL::OpenCV::convertFp16;
-#line 1227 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1235,7 +1296,15 @@ sub PDL::OpenCV::convertFp16 {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [phys] lut(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [phys] lut(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = LUT($src, $lut);
+ LUT($src, $lut, $dst);  # all arguments given
+ $dst = $src->LUT($lut); # method call
+ $src->LUT($lut, $dst);
 
 =for ref
 
@@ -1274,40 +1343,38 @@ output array of the same size and number of channels as src, and the same depth 
 See also:
 convertScaleAbs, Mat::convertTo
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-LUT ignores the bad-value flag of the input ndarrays.
+C<LUT> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1286 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::LUT {
   barf "Usage: PDL::OpenCV::LUT(\$src,\$lut)\n" if @_ < 2;
   my ($src,$lut) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$lut undefined" if !defined $lut;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_LUT_int($src,$lut,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 1300 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *LUT = \&PDL::OpenCV::LUT;
-#line 1307 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1315,7 +1382,15 @@ sub PDL::OpenCV::LUT {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); double [o,phys] res(n2=4))
+ Signature: ([phys] src(l1,c1,r1); double [o,phys] res(n2=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = sumElems($src);
+ sumElems($src, $res);  # all arguments given
+ $res = $src->sumElems; # method call
+ $src->sumElems($res);
 
 =for ref
 
@@ -1341,40 +1416,37 @@ input array that must have from 1 to 4 channels.
 See also:
 countNonZero, mean, meanStdDev, norm, minMaxLoc, reduce
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-sumElems ignores the bad-value flag of the input ndarrays.
+C<sumElems> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1353 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::sumElems {
   barf "Usage: PDL::OpenCV::sumElems(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_sumElems_int($src,$res);
   !wantarray ? $res : ($res)
 }
-#line 1367 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *sumElems = \&PDL::OpenCV::sumElems;
-#line 1374 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1382,7 +1454,15 @@ sub PDL::OpenCV::sumElems {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); int [o,phys] res())
+ Signature: ([phys] src(l1,c1,r1); int [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = countNonZero($src);
+ countNonZero($src, $res);  # all arguments given
+ $res = $src->countNonZero; # method call
+ $src->countNonZero($res);
 
 =for ref
 
@@ -1408,40 +1488,37 @@ single-channel array.
 See also:
 mean, meanStdDev, norm, minMaxLoc, calcCovarMatrix
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-countNonZero ignores the bad-value flag of the input ndarrays.
+C<countNonZero> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1420 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::countNonZero {
   barf "Usage: PDL::OpenCV::countNonZero(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_countNonZero_int($src,$res);
   !wantarray ? $res : ($res)
 }
-#line 1434 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *countNonZero = \&PDL::OpenCV::countNonZero;
-#line 1441 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1449,7 +1526,15 @@ sub PDL::OpenCV::countNonZero {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] idx(l2,c2,r2))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] idx(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $idx = findNonZero($src);
+ findNonZero($src, $idx);  # all arguments given
+ $idx = $src->findNonZero; # method call
+ $src->findNonZero($idx);
 
 =for ref
 
@@ -1496,40 +1581,37 @@ the output array, type of cv::Mat or std::vector<Point>, corresponding to non-ze
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-findNonZero ignores the bad-value flag of the input ndarrays.
+C<findNonZero> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1508 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::findNonZero {
   barf "Usage: PDL::OpenCV::findNonZero(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($idx);
   $idx = PDL->null if !defined $idx;
   PDL::OpenCV::_findNonZero_int($src,$idx);
   !wantarray ? $idx : ($idx)
 }
-#line 1522 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *findNonZero = \&PDL::OpenCV::findNonZero;
-#line 1529 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1537,7 +1619,15 @@ sub PDL::OpenCV::findNonZero {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [phys] mask(l2,c2,r2); double [o,phys] res(n3=4))
+ Signature: ([phys] src(l1,c1,r1); [phys] mask(l2,c2,r2); double [o,phys] res(n3=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = mean($src, $mask);
+ mean($src, $mask, $res);  # all arguments given
+ $res = $src->mean($mask); # method call
+ $src->mean($mask, $res);
 
 =for ref
 
@@ -1571,41 +1661,38 @@ optional operation mask.
 See also:
 countNonZero, meanStdDev, norm, minMaxLoc
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-mean ignores the bad-value flag of the input ndarrays.
+C<mean> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1583 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::mean {
   barf "Usage: PDL::OpenCV::mean(\$src,\$mask)\n" if @_ < 1;
   my ($src,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($res);
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_mean_int($src,$mask,$res);
   !wantarray ? $res : ($res)
 }
-#line 1598 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *mean = \&PDL::OpenCV::mean;
-#line 1605 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1613,7 +1700,15 @@ sub PDL::OpenCV::mean {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] mean(l2,c2,r2); [o,phys] stddev(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] mean(l2,c2,r2); [o,phys] stddev(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($mean, $stddev) = meanStdDev($src, $mask);
+ meanStdDev($src, $mean, $stddev, $mask);    # all arguments given
+ ($mean, $stddev) = $src->meanStdDev($mask); # method call
+ $src->meanStdDev($mean, $stddev, $mask);
 
 =for ref
 
@@ -1663,23 +1758,25 @@ optional operation mask.
 See also:
 countNonZero, mean, norm, minMaxLoc, calcCovarMatrix
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-meanStdDev ignores the bad-value flag of the input ndarrays.
+C<meanStdDev> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1675 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::meanStdDev {
   barf "Usage: PDL::OpenCV::meanStdDev(\$src,\$mask)\n" if @_ < 1;
   my ($src,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($mean,$stddev);
   $mean = PDL->null if !defined $mean;
   $stddev = PDL->null if !defined $stddev;
@@ -1687,18 +1784,13 @@ sub PDL::OpenCV::meanStdDev {
   PDL::OpenCV::_meanStdDev_int($src,$mean,$stddev,$mask);
   !wantarray ? $stddev : ($mean,$stddev)
 }
-#line 1691 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *meanStdDev = \&PDL::OpenCV::meanStdDev;
-#line 1698 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1706,7 +1798,15 @@ sub PDL::OpenCV::meanStdDev {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); int [phys] normType(); [phys] mask(l3,c3,r3); double [o,phys] res())
+ Signature: ([phys] src1(l1,c1,r1); int [phys] normType(); [phys] mask(l3,c3,r3); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = norm($src1, $normType, $mask);
+ norm($src1, $normType, $mask, $res);  # all arguments given
+ $res = $src1->norm($normType, $mask); # method call
+ $src1->norm($normType, $mask, $res);
 
 =for ref
 
@@ -1759,23 +1859,25 @@ optional operation mask; it must have the same size as src1 and CV_8UC1 type.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-norm ignores the bad-value flag of the input ndarrays.
+C<norm> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1771 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::norm {
   barf "Usage: PDL::OpenCV::norm(\$src1,\$normType,\$mask)\n" if @_ < 1;
   my ($src1,$normType,$mask) = @_;
+  barf "\$src1 undefined" if !defined $src1;
   my ($res);
   $normType = NORM_L2() if !defined $normType;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
@@ -1783,18 +1885,13 @@ sub PDL::OpenCV::norm {
   PDL::OpenCV::_norm_int($src1,$normType,$mask,$res);
   !wantarray ? $res : ($res)
 }
-#line 1787 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *norm = \&PDL::OpenCV::norm;
-#line 1794 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1802,7 +1899,15 @@ sub PDL::OpenCV::norm {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); int [phys] normType(); [phys] mask(l4,c4,r4); double [o,phys] res())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); int [phys] normType(); [phys] mask(l4,c4,r4); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = norm2($src1, $src2, $normType, $mask);
+ norm2($src1, $src2, $normType, $mask, $res);  # all arguments given
+ $res = $src1->norm2($src2, $normType, $mask); # method call
+ $src1->norm2($src2, $normType, $mask, $res);
 
 =for ref
 
@@ -1839,23 +1944,26 @@ optional operation mask; it must have the same size as src1 and CV_8UC1 type.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-norm2 ignores the bad-value flag of the input ndarrays.
+C<norm2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1851 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::norm2 {
   barf "Usage: PDL::OpenCV::norm2(\$src1,\$src2,\$normType,\$mask)\n" if @_ < 2;
   my ($src1,$src2,$normType,$mask) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($res);
   $normType = NORM_L2() if !defined $normType;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
@@ -1863,18 +1971,13 @@ sub PDL::OpenCV::norm2 {
   PDL::OpenCV::_norm2_int($src1,$src2,$normType,$mask,$res);
   !wantarray ? $res : ($res)
 }
-#line 1867 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *norm2 = \&PDL::OpenCV::norm2;
-#line 1874 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1882,7 +1985,15 @@ sub PDL::OpenCV::norm2 {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); double [phys] R(); double [o,phys] res())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); double [phys] R(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = PSNR($src1, $src2, $R);
+ PSNR($src1, $src2, $R, $res);  # all arguments given
+ $res = $src1->PSNR($src2, $R); # method call
+ $src1->PSNR($src2, $R, $res);
 
 =for ref
 
@@ -1920,41 +2031,39 @@ the maximum pixel value (255 by default)
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-PSNR ignores the bad-value flag of the input ndarrays.
+C<PSNR> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1932 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::PSNR {
   barf "Usage: PDL::OpenCV::PSNR(\$src1,\$src2,\$R)\n" if @_ < 2;
   my ($src1,$src2,$R) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($res);
   $R = 255. if !defined $R;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_PSNR_int($src1,$src2,$R,$res);
   !wantarray ? $res : ($res)
 }
-#line 1947 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *PSNR = \&PDL::OpenCV::PSNR;
-#line 1954 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1962,7 +2071,15 @@ sub PDL::OpenCV::PSNR {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dist(l3,c3,r3); int [phys] dtype(); [o,phys] nidx(l5,c5,r5); int [phys] normType(); int [phys] K(); [phys] mask(l8,c8,r8); int [phys] update(); byte [phys] crosscheck())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dist(l3,c3,r3); int [phys] dtype(); [o,phys] nidx(l5,c5,r5); int [phys] normType(); int [phys] K(); [phys] mask(l8,c8,r8); int [phys] update(); byte [phys] crosscheck())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($dist, $nidx) = batchDistance($src1, $src2, $dtype, $normType, $K, $mask, $update, $crosscheck);
+ batchDistance($src1, $src2, $dist, $dtype, $nidx, $normType, $K, $mask, $update, $crosscheck);    # all arguments given
+ ($dist, $nidx) = $src1->batchDistance($src2, $dtype, $normType, $K, $mask, $update, $crosscheck); # method call
+ $src1->batchDistance($src2, $dist, $dtype, $nidx, $normType, $K, $mask, $update, $crosscheck);
 
 =for ref
 
@@ -1976,22 +2093,27 @@ naive nearest neighbor finder NO BROADCASTING.
 see http://en.wikipedia.org/wiki/Nearest_neighbor_search
 @todo document
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-batchDistance ignores the bad-value flag of the input ndarrays.
+C<batchDistance> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1987 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::batchDistance {
   barf "Usage: PDL::OpenCV::batchDistance(\$src1,\$src2,\$dtype,\$normType,\$K,\$mask,\$update,\$crosscheck)\n" if @_ < 3;
   my ($src1,$src2,$dtype,$normType,$K,$mask,$update,$crosscheck) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
+  barf "\$dtype undefined" if !defined $dtype;
   my ($dist,$nidx);
   $dist = PDL->null if !defined $dist;
   $nidx = PDL->null if !defined $nidx;
@@ -2003,18 +2125,13 @@ sub PDL::OpenCV::batchDistance {
   PDL::OpenCV::_batchDistance_int($src1,$src2,$dist,$dtype,$nidx,$normType,$K,$mask,$update,$crosscheck);
   !wantarray ? $nidx : ($dist,$nidx)
 }
-#line 2007 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *batchDistance = \&PDL::OpenCV::batchDistance;
-#line 2014 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2022,7 +2139,13 @@ sub PDL::OpenCV::batchDistance {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); double [phys] alpha(); double [phys] beta(); int [phys] norm_type(); int [phys] dtype(); [phys] mask(l7,c7,r7))
+ Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); double [phys] alpha(); double [phys] beta(); int [phys] norm_type(); int [phys] dtype(); [phys] mask(l7,c7,r7))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ normalize($src, $dst, $alpha, $beta, $norm_type, $dtype, $mask); # all arguments given
+ $src->normalize($dst, $alpha, $beta, $norm_type, $dtype, $mask); # method call
 
 =for ref
 
@@ -2114,23 +2237,26 @@ optional operation mask.
 See also:
 norm, Mat::convertTo, SparseMat::convertTo
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-normalize ignores the bad-value flag of the input ndarrays.
+C<normalize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2126 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::normalize {
   barf "Usage: PDL::OpenCV::normalize(\$src,\$dst,\$alpha,\$beta,\$norm_type,\$dtype,\$mask)\n" if @_ < 2;
   my ($src,$dst,$alpha,$beta,$norm_type,$dtype,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
     $alpha = 1 if !defined $alpha;
   $beta = 0 if !defined $beta;
   $norm_type = NORM_L2() if !defined $norm_type;
@@ -2139,18 +2265,13 @@ sub PDL::OpenCV::normalize {
   PDL::OpenCV::_normalize_int($src,$dst,$alpha,$beta,$norm_type,$dtype,$mask);
   
 }
-#line 2143 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *normalize = \&PDL::OpenCV::normalize;
-#line 2150 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2158,7 +2279,15 @@ sub PDL::OpenCV::normalize {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); double [o,phys] minVal(); double [o,phys] maxVal(); indx [o,phys] minLoc(n4=2); indx [o,phys] maxLoc(n5=2); [phys] mask(l6,c6,r6))
+ Signature: ([phys] src(l1,c1,r1); double [o,phys] minVal(); double [o,phys] maxVal(); indx [o,phys] minLoc(n4=2); indx [o,phys] maxLoc(n5=2); [phys] mask(l6,c6,r6))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($minVal, $maxVal, $minLoc, $maxLoc) = minMaxLoc($src, $mask);
+ minMaxLoc($src, $minVal, $maxVal, $minLoc, $maxLoc, $mask);    # all arguments given
+ ($minVal, $maxVal, $minLoc, $maxLoc) = $src->minMaxLoc($mask); # method call
+ $src->minMaxLoc($minVal, $maxVal, $minLoc, $maxLoc, $mask);
 
 =for ref
 
@@ -2208,25 +2337,27 @@ optional mask used to select a sub-array.
 =back
 
 See also:
-max, min, compare, inRange, extractImageCOI, mixChannels, split, Mat::reshape
+max, min, reduceArgMin, reduceArgMax, compare, inRange, extractImageCOI, mixChannels, split, Mat::reshape
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-minMaxLoc ignores the bad-value flag of the input ndarrays.
+C<minMaxLoc> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2222 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::minMaxLoc {
   barf "Usage: PDL::OpenCV::minMaxLoc(\$src,\$mask)\n" if @_ < 1;
   my ($src,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($minVal,$maxVal,$minLoc,$maxLoc);
   $minVal = PDL->null if !defined $minVal;
   $maxVal = PDL->null if !defined $maxVal;
@@ -2236,18 +2367,209 @@ sub PDL::OpenCV::minMaxLoc {
   PDL::OpenCV::_minMaxLoc_int($src,$minVal,$maxVal,$minLoc,$maxLoc,$mask);
   !wantarray ? $maxLoc : ($minVal,$maxVal,$minLoc,$maxLoc)
 }
-#line 2240 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *minMaxLoc = \&PDL::OpenCV::minMaxLoc;
-#line 2247 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
+
+
+
+=head2 reduceArgMin
+
+=for sig
+
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] axis(); byte [phys] lastIndex())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = reduceArgMin($src, $axis, $lastIndex);
+ reduceArgMin($src, $dst, $axis, $lastIndex);  # all arguments given
+ $dst = $src->reduceArgMin($axis, $lastIndex); # method call
+ $src->reduceArgMin($dst, $axis, $lastIndex);
+
+=for ref
+
+Finds indices of min elements along provided axis
+ *
+ *  NO BROADCASTING.
+
+=for example
+
+ $dst = reduceArgMin($src,$axis); # with defaults
+ $dst = reduceArgMin($src,$axis,$lastIndex);
+
+* @note
+*      - If input or output array is not continuous, this function will create an internal copy.
+*      - NaN handling is left unspecified, see patchNaNs().
+*      - The returned index is always in bounds of input matrix.
+*
+*
+
+Parameters:
+
+=over
+
+=item src
+
+input single-channel array.
+ *
+
+=item dst
+
+output array of type CV_32SC1 with the same dimensionality as src,
+ * except for axis being reduced - it should be set to 1.
+ *
+
+=item lastIndex
+
+whether to get the index of first or last occurrence of min.
+ *
+
+=item axis
+
+axis to reduce along.
+ *
+
+=back
+
+See also:
+reduceArgMax, minMaxLoc, min, max, compare, reduce
+
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
+=for bad
+
+C<reduceArgMin> ignores the bad-value flag of the input ndarrays.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
+
+
+
+
+sub PDL::OpenCV::reduceArgMin {
+  barf "Usage: PDL::OpenCV::reduceArgMin(\$src,\$axis,\$lastIndex)\n" if @_ < 2;
+  my ($src,$axis,$lastIndex) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$axis undefined" if !defined $axis;
+  my ($dst);
+  $dst = PDL->null if !defined $dst;
+  $lastIndex = 0 if !defined $lastIndex;
+  PDL::OpenCV::_reduceArgMin_int($src,$dst,$axis,$lastIndex);
+  !wantarray ? $dst : ($dst)
+}
+
+
+
+*reduceArgMin = \&PDL::OpenCV::reduceArgMin;
+
+
+
+
+
+
+=head2 reduceArgMax
+
+=for sig
+
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] axis(); byte [phys] lastIndex())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = reduceArgMax($src, $axis, $lastIndex);
+ reduceArgMax($src, $dst, $axis, $lastIndex);  # all arguments given
+ $dst = $src->reduceArgMax($axis, $lastIndex); # method call
+ $src->reduceArgMax($dst, $axis, $lastIndex);
+
+=for ref
+
+Finds indices of max elements along provided axis
+ *
+ *  NO BROADCASTING.
+
+=for example
+
+ $dst = reduceArgMax($src,$axis); # with defaults
+ $dst = reduceArgMax($src,$axis,$lastIndex);
+
+* @note
+*      - If input or output array is not continuous, this function will create an internal copy.
+*      - NaN handling is left unspecified, see patchNaNs().
+*      - The returned index is always in bounds of input matrix.
+*
+*
+
+Parameters:
+
+=over
+
+=item src
+
+input single-channel array.
+ *
+
+=item dst
+
+output array of type CV_32SC1 with the same dimensionality as src,
+ * except for axis being reduced - it should be set to 1.
+ *
+
+=item lastIndex
+
+whether to get the index of first or last occurrence of max.
+ *
+
+=item axis
+
+axis to reduce along.
+ *
+
+=back
+
+See also:
+reduceArgMin, minMaxLoc, min, max, compare, reduce
+
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
+=for bad
+
+C<reduceArgMax> ignores the bad-value flag of the input ndarrays.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
+
+
+
+
+sub PDL::OpenCV::reduceArgMax {
+  barf "Usage: PDL::OpenCV::reduceArgMax(\$src,\$axis,\$lastIndex)\n" if @_ < 2;
+  my ($src,$axis,$lastIndex) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$axis undefined" if !defined $axis;
+  my ($dst);
+  $dst = PDL->null if !defined $dst;
+  $lastIndex = 0 if !defined $lastIndex;
+  PDL::OpenCV::_reduceArgMax_int($src,$dst,$axis,$lastIndex);
+  !wantarray ? $dst : ($dst)
+}
+
+
+
+*reduceArgMax = \&PDL::OpenCV::reduceArgMax;
+
+
+
 
 
 
@@ -2255,7 +2577,15 @@ sub PDL::OpenCV::minMaxLoc {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] dim(); int [phys] rtype(); int [phys] dtype())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] dim(); int [phys] rtype(); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = reduce($src, $dim, $rtype, $dtype);
+ reduce($src, $dst, $dim, $rtype, $dtype);  # all arguments given
+ $dst = $src->reduce($dim, $rtype, $dtype); # method call
+ $src->reduce($dst, $dim, $rtype, $dtype);
 
 =for ref
 
@@ -2306,43 +2636,42 @@ otherwise, its type will be CV_MAKE_TYPE(CV_MAT_DEPTH(dtype), src.channels()).
 =back
 
 See also:
-repeat
+repeat, reduceArgMin, reduceArgMax
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-reduce ignores the bad-value flag of the input ndarrays.
+C<reduce> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2320 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::reduce {
   barf "Usage: PDL::OpenCV::reduce(\$src,\$dim,\$rtype,\$dtype)\n" if @_ < 3;
   my ($src,$dim,$rtype,$dtype) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dim undefined" if !defined $dim;
+  barf "\$rtype undefined" if !defined $rtype;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dtype = -1 if !defined $dtype;
   PDL::OpenCV::_reduce_int($src,$dst,$dim,$rtype,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 2335 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *reduce = \&PDL::OpenCV::reduce;
-#line 2342 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2350,7 +2679,13 @@ sub PDL::OpenCV::reduce {
 
 =for sig
 
-  Signature: ([o,phys] dst(l2,c2,r2); vector_MatWrapper * mv)
+ Signature: ([o,phys] dst(l2,c2,r2); vector_MatWrapper * mv)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = merge($mv);
+ merge($dst, $mv);  # all arguments given
 
 =for ref
 
@@ -2378,40 +2713,37 @@ be the total number of channels in the matrix array.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-merge ignores the bad-value flag of the input ndarrays.
+C<merge> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2390 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::merge {
   barf "Usage: PDL::OpenCV::merge(\$mv)\n" if @_ < 1;
   my ($mv) = @_;
+  barf "\$mv undefined" if !defined $mv;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_merge_int($dst,$mv);
   !wantarray ? $dst : ($dst)
 }
-#line 2404 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *merge = \&PDL::OpenCV::merge;
-#line 2411 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2419,7 +2751,15 @@ sub PDL::OpenCV::merge {
 
 =for sig
 
-  Signature: ([phys] m(l1,c1,r1); [o] vector_MatWrapper * mv)
+ Signature: ([phys] m(l1,c1,r1); [o] vector_MatWrapper * mv)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $mv = split($m);
+ split($m, $mv);  # all arguments given
+ $mv = $m->split; # method call
+ $m->split($mv);
 
 =for ref
 
@@ -2443,40 +2783,37 @@ output vector of arrays; the arrays themselves are reallocated, if needed.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-split ignores the bad-value flag of the input ndarrays.
+C<split> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2455 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::split {
   barf "Usage: PDL::OpenCV::split(\$m)\n" if @_ < 1;
   my ($m) = @_;
+  barf "\$m undefined" if !defined $m;
   my ($mv);
   
   PDL::OpenCV::_split_int($m,$mv);
   !wantarray ? $mv : ($mv)
 }
-#line 2469 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *split = \&PDL::OpenCV::split;
-#line 2476 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2484,7 +2821,15 @@ sub PDL::OpenCV::split {
 
 =for sig
 
-  Signature: (int [phys] fromTo(n3d0); vector_MatWrapper * src; [o] vector_MatWrapper * dst)
+ Signature: (int [phys] fromTo(n3d0); vector_MatWrapper * src; [o] vector_MatWrapper * dst)
+ Types: (double)
+
+=for usage
+
+ $dst = mixChannels($fromTo, $src);
+ mixChannels($fromTo, $src, $dst);  # all arguments given
+ $dst = $fromTo->mixChannels($src); # method call
+ $fromTo->mixChannels($src, $dst);
 
 =for ref
 
@@ -2521,39 +2866,38 @@ array of index pairs specifying which channels are copied and where; fromTo[k
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-mixChannels ignores the bad-value flag of the input ndarrays.
+C<mixChannels> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2533 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::mixChannels {
   barf "Usage: PDL::OpenCV::mixChannels(\$src,\$dst,\$fromTo)\n" if @_ < 3;
   my ($src,$dst,$fromTo) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
+  barf "\$fromTo undefined" if !defined $fromTo;
     
   PDL::OpenCV::_mixChannels_int($fromTo,$src,$dst);
   
 }
-#line 2546 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *mixChannels = \&PDL::OpenCV::mixChannels;
-#line 2553 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2561,7 +2905,15 @@ sub PDL::OpenCV::mixChannels {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] coi())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] coi())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = extractChannel($src, $coi);
+ extractChannel($src, $dst, $coi);  # all arguments given
+ $dst = $src->extractChannel($coi); # method call
+ $src->extractChannel($dst, $coi);
 
 =for ref
 
@@ -2593,40 +2945,38 @@ index of channel to extract
 See also:
 mixChannels, split
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-extractChannel ignores the bad-value flag of the input ndarrays.
+C<extractChannel> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2605 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::extractChannel {
   barf "Usage: PDL::OpenCV::extractChannel(\$src,\$coi)\n" if @_ < 2;
   my ($src,$coi) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$coi undefined" if !defined $coi;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_extractChannel_int($src,$dst,$coi);
   !wantarray ? $dst : ($dst)
 }
-#line 2619 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *extractChannel = \&PDL::OpenCV::extractChannel;
-#line 2626 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2634,7 +2984,13 @@ sub PDL::OpenCV::extractChannel {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); int [phys] coi())
+ Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); int [phys] coi())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ insertChannel($src, $dst, $coi); # all arguments given
+ $src->insertChannel($dst, $coi); # method call
 
 =for ref
 
@@ -2665,39 +3021,38 @@ index of channel for insertion
 See also:
 mixChannels, merge
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-insertChannel ignores the bad-value flag of the input ndarrays.
+C<insertChannel> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2677 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::insertChannel {
   barf "Usage: PDL::OpenCV::insertChannel(\$src,\$dst,\$coi)\n" if @_ < 3;
   my ($src,$dst,$coi) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
+  barf "\$coi undefined" if !defined $coi;
     
   PDL::OpenCV::_insertChannel_int($src,$dst,$coi);
   
 }
-#line 2690 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *insertChannel = \&PDL::OpenCV::insertChannel;
-#line 2697 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2705,7 +3060,15 @@ sub PDL::OpenCV::insertChannel {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flipCode())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flipCode())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = flip($src, $flipCode);
+ flip($src, $dst, $flipCode);  # all arguments given
+ $dst = $src->flip($flipCode); # method call
+ $src->flip($dst, $flipCode);
 
 =for ref
 
@@ -2762,40 +3125,38 @@ around both axes.
 See also:
 transpose , repeat , completeSymm
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-flip ignores the bad-value flag of the input ndarrays.
+C<flip> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2774 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::flip {
   barf "Usage: PDL::OpenCV::flip(\$src,\$flipCode)\n" if @_ < 2;
   my ($src,$flipCode) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$flipCode undefined" if !defined $flipCode;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_flip_int($src,$dst,$flipCode);
   !wantarray ? $dst : ($dst)
 }
-#line 2788 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *flip = \&PDL::OpenCV::flip;
-#line 2795 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2803,7 +3164,15 @@ sub PDL::OpenCV::flip {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] rotateCode())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] rotateCode())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = rotate($src, $rotateCode);
+ rotate($src, $dst, $rotateCode);  # all arguments given
+ $dst = $src->rotate($rotateCode); # method call
+ $src->rotate($dst, $rotateCode);
 
 =for ref
 
@@ -2840,40 +3209,38 @@ an enum to specify how to rotate the array; see the enum #RotateFlags
 See also:
 transpose , repeat , completeSymm, flip, RotateFlags
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-rotate ignores the bad-value flag of the input ndarrays.
+C<rotate> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2852 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::rotate {
   barf "Usage: PDL::OpenCV::rotate(\$src,\$rotateCode)\n" if @_ < 2;
   my ($src,$rotateCode) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$rotateCode undefined" if !defined $rotateCode;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_rotate_int($src,$dst,$rotateCode);
   !wantarray ? $dst : ($dst)
 }
-#line 2866 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *rotate = \&PDL::OpenCV::rotate;
-#line 2873 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2881,7 +3248,15 @@ sub PDL::OpenCV::rotate {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); int [phys] ny(); int [phys] nx(); [o,phys] dst(l4,c4,r4))
+ Signature: ([phys] src(l1,c1,r1); int [phys] ny(); int [phys] nx(); [o,phys] dst(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = repeat($src, $ny, $nx);
+ repeat($src, $ny, $nx, $dst);  # all arguments given
+ $dst = $src->repeat($ny, $nx); # method call
+ $src->repeat($ny, $nx, $dst);
 
 =for ref
 
@@ -2922,40 +3297,39 @@ output array of the same type as `src`.
 See also:
 cv::reduce
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-repeat ignores the bad-value flag of the input ndarrays.
+C<repeat> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2934 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::repeat {
   barf "Usage: PDL::OpenCV::repeat(\$src,\$ny,\$nx)\n" if @_ < 3;
   my ($src,$ny,$nx) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ny undefined" if !defined $ny;
+  barf "\$nx undefined" if !defined $nx;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_repeat_int($src,$ny,$nx,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 2948 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *repeat = \&PDL::OpenCV::repeat;
-#line 2955 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2963,7 +3337,13 @@ sub PDL::OpenCV::repeat {
 
 =for sig
 
-  Signature: ([o,phys] dst(l2,c2,r2); vector_MatWrapper * src)
+ Signature: ([o,phys] dst(l2,c2,r2); vector_MatWrapper * src)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = hconcat($src);
+ hconcat($dst, $src);  # all arguments given
 
 =for ref
 
@@ -3003,40 +3383,37 @@ same depth.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-hconcat ignores the bad-value flag of the input ndarrays.
+C<hconcat> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3015 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::hconcat {
   barf "Usage: PDL::OpenCV::hconcat(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_hconcat_int($dst,$src);
   !wantarray ? $dst : ($dst)
 }
-#line 3029 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *hconcat = \&PDL::OpenCV::hconcat;
-#line 3036 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3044,7 +3421,13 @@ sub PDL::OpenCV::hconcat {
 
 =for sig
 
-  Signature: ([o,phys] dst(l2,c2,r2); vector_MatWrapper * src)
+ Signature: ([o,phys] dst(l2,c2,r2); vector_MatWrapper * src)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = vconcat($src);
+ vconcat($dst, $src);  # all arguments given
 
 =for ref
 
@@ -3083,40 +3466,37 @@ same depth.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-vconcat ignores the bad-value flag of the input ndarrays.
+C<vconcat> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3095 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::vconcat {
   barf "Usage: PDL::OpenCV::vconcat(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_vconcat_int($dst,$src);
   !wantarray ? $dst : ($dst)
 }
-#line 3109 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *vconcat = \&PDL::OpenCV::vconcat;
-#line 3116 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3124,7 +3504,15 @@ sub PDL::OpenCV::vconcat {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = bitwise_and($src1, $src2, $mask);
+ bitwise_and($src1, $src2, $dst, $mask);  # all arguments given
+ $dst = $src1->bitwise_and($src2, $mask); # method call
+ $src1->bitwise_and($src2, $dst, $mask);
 
 =for ref
 
@@ -3176,41 +3564,39 @@ specifies elements of the output array to be changed.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-bitwise_and ignores the bad-value flag of the input ndarrays.
+C<bitwise_and> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3188 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::bitwise_and {
   barf "Usage: PDL::OpenCV::bitwise_and(\$src1,\$src2,\$mask)\n" if @_ < 2;
   my ($src1,$src2,$mask) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::_bitwise_and_int($src1,$src2,$dst,$mask);
   !wantarray ? $dst : ($dst)
 }
-#line 3203 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *bitwise_and = \&PDL::OpenCV::bitwise_and;
-#line 3210 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3218,7 +3604,15 @@ sub PDL::OpenCV::bitwise_and {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = bitwise_or($src1, $src2, $mask);
+ bitwise_or($src1, $src2, $dst, $mask);  # all arguments given
+ $dst = $src1->bitwise_or($src2, $mask); # method call
+ $src1->bitwise_or($src2, $dst, $mask);
 
 =for ref
 
@@ -3269,41 +3663,39 @@ specifies elements of the output array to be changed.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-bitwise_or ignores the bad-value flag of the input ndarrays.
+C<bitwise_or> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3281 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::bitwise_or {
   barf "Usage: PDL::OpenCV::bitwise_or(\$src1,\$src2,\$mask)\n" if @_ < 2;
   my ($src1,$src2,$mask) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::_bitwise_or_int($src1,$src2,$dst,$mask);
   !wantarray ? $dst : ($dst)
 }
-#line 3296 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *bitwise_or = \&PDL::OpenCV::bitwise_or;
-#line 3303 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3311,7 +3703,15 @@ sub PDL::OpenCV::bitwise_or {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = bitwise_xor($src1, $src2, $mask);
+ bitwise_xor($src1, $src2, $dst, $mask);  # all arguments given
+ $dst = $src1->bitwise_xor($src2, $mask); # method call
+ $src1->bitwise_xor($src2, $dst, $mask);
 
 =for ref
 
@@ -3363,41 +3763,39 @@ specifies elements of the output array to be changed.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-bitwise_xor ignores the bad-value flag of the input ndarrays.
+C<bitwise_xor> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3375 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::bitwise_xor {
   barf "Usage: PDL::OpenCV::bitwise_xor(\$src1,\$src2,\$mask)\n" if @_ < 2;
   my ($src1,$src2,$mask) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::_bitwise_xor_int($src1,$src2,$dst,$mask);
   !wantarray ? $dst : ($dst)
 }
-#line 3390 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *bitwise_xor = \&PDL::OpenCV::bitwise_xor;
-#line 3397 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3405,7 +3803,15 @@ sub PDL::OpenCV::bitwise_xor {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = bitwise_not($src, $mask);
+ bitwise_not($src, $dst, $mask);  # all arguments given
+ $dst = $src->bitwise_not($mask); # method call
+ $src->bitwise_not($dst, $mask);
 
 =for ref
 
@@ -3443,41 +3849,38 @@ specifies elements of the output array to be changed.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-bitwise_not ignores the bad-value flag of the input ndarrays.
+C<bitwise_not> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3455 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::bitwise_not {
   barf "Usage: PDL::OpenCV::bitwise_not(\$src,\$mask)\n" if @_ < 1;
   my ($src,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::_bitwise_not_int($src,$dst,$mask);
   !wantarray ? $dst : ($dst)
 }
-#line 3470 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *bitwise_not = \&PDL::OpenCV::bitwise_not;
-#line 3477 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3485,7 +3888,15 @@ sub PDL::OpenCV::bitwise_not {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = absdiff($src1, $src2);
+ absdiff($src1, $src2, $dst);  # all arguments given
+ $dst = $src1->absdiff($src2); # method call
+ $src1->absdiff($src2, $dst);
 
 =for ref
 
@@ -3533,40 +3944,38 @@ output array that has the same size and type as input arrays.
 See also:
 cv::abs(const Mat&)
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-absdiff ignores the bad-value flag of the input ndarrays.
+C<absdiff> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3545 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::absdiff {
   barf "Usage: PDL::OpenCV::absdiff(\$src1,\$src2)\n" if @_ < 2;
   my ($src1,$src2) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_absdiff_int($src1,$src2,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 3559 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *absdiff = \&PDL::OpenCV::absdiff;
-#line 3566 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3574,7 +3983,15 @@ sub PDL::OpenCV::absdiff {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = copyTo($src, $mask);
+ copyTo($src, $dst, $mask);  # all arguments given
+ $dst = $src->copyTo($mask); # method call
+ $src->copyTo($dst, $mask);
 
 =for ref
 
@@ -3609,40 +4026,38 @@ Operation mask of the same size as
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-copyTo ignores the bad-value flag of the input ndarrays.
+C<copyTo> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3621 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::copyTo {
   barf "Usage: PDL::OpenCV::copyTo(\$src,\$mask)\n" if @_ < 2;
   my ($src,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$mask undefined" if !defined $mask;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_copyTo_int($src,$dst,$mask);
   !wantarray ? $dst : ($dst)
 }
-#line 3635 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *copyTo = \&PDL::OpenCV::copyTo;
-#line 3642 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3650,7 +4065,15 @@ sub PDL::OpenCV::copyTo {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [phys] lowerb(l2,c2,r2); [phys] upperb(l3,c3,r3); [o,phys] dst(l4,c4,r4))
+ Signature: ([phys] src(l1,c1,r1); [phys] lowerb(l2,c2,r2); [phys] upperb(l3,c3,r3); [o,phys] dst(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = inRange($src, $lowerb, $upperb);
+ inRange($src, $lowerb, $upperb, $dst);  # all arguments given
+ $dst = $src->inRange($lowerb, $upperb); # method call
+ $src->inRange($lowerb, $upperb, $dst);
 
 =for ref
 
@@ -3692,40 +4115,39 @@ output array of the same size as src and CV_8U type.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-inRange ignores the bad-value flag of the input ndarrays.
+C<inRange> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3704 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::inRange {
   barf "Usage: PDL::OpenCV::inRange(\$src,\$lowerb,\$upperb)\n" if @_ < 3;
   my ($src,$lowerb,$upperb) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$lowerb undefined" if !defined $lowerb;
+  barf "\$upperb undefined" if !defined $upperb;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_inRange_int($src,$lowerb,$upperb,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 3718 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *inRange = \&PDL::OpenCV::inRange;
-#line 3725 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3733,7 +4155,15 @@ sub PDL::OpenCV::inRange {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] cmpop())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] cmpop())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = compare($src1, $src2, $cmpop);
+ compare($src1, $src2, $dst, $cmpop);  # all arguments given
+ $dst = $src1->compare($src2, $cmpop); # method call
+ $src1->compare($src2, $dst, $cmpop);
 
 =for ref
 
@@ -3787,40 +4217,39 @@ a flag, that specifies correspondence between the arrays (cv::CmpTypes)
 See also:
 checkRange, min, max, threshold
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-compare ignores the bad-value flag of the input ndarrays.
+C<compare> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3799 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::compare {
   barf "Usage: PDL::OpenCV::compare(\$src1,\$src2,\$cmpop)\n" if @_ < 3;
   my ($src1,$src2,$cmpop) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
+  barf "\$cmpop undefined" if !defined $cmpop;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_compare_int($src1,$src2,$dst,$cmpop);
   !wantarray ? $dst : ($dst)
 }
-#line 3813 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *compare = \&PDL::OpenCV::compare;
-#line 3820 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3828,7 +4257,15 @@ sub PDL::OpenCV::compare {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = min($src1, $src2);
+ min($src1, $src2, $dst);  # all arguments given
+ $dst = $src1->min($src2); # method call
+ $src1->min($src2, $dst);
 
 =for ref
 
@@ -3864,40 +4301,38 @@ output array of the same size and type as src1.
 See also:
 max, compare, inRange, minMaxLoc
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-min ignores the bad-value flag of the input ndarrays.
+C<min> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3876 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::min {
   barf "Usage: PDL::OpenCV::min(\$src1,\$src2)\n" if @_ < 2;
   my ($src1,$src2) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_min_int($src1,$src2,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 3890 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *min = \&PDL::OpenCV::min;
-#line 3897 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3905,7 +4340,15 @@ sub PDL::OpenCV::min {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = max($src1, $src2);
+ max($src1, $src2, $dst);  # all arguments given
+ $dst = $src1->max($src2); # method call
+ $src1->max($src2, $dst);
 
 =for ref
 
@@ -3942,40 +4385,38 @@ output array of the same size and type as src1.
 See also:
 min, compare, inRange, minMaxLoc,
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-max ignores the bad-value flag of the input ndarrays.
+C<max> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3954 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::max {
   barf "Usage: PDL::OpenCV::max(\$src1,\$src2)\n" if @_ < 2;
   my ($src1,$src2) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_max_int($src1,$src2,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 3968 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *max = \&PDL::OpenCV::max;
-#line 3975 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3983,7 +4424,15 @@ sub PDL::OpenCV::max {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = sqrt($src);
+ sqrt($src, $dst);  # all arguments given
+ $dst = $src->sqrt; # method call
+ $src->sqrt($dst);
 
 =for ref
 
@@ -4012,40 +4461,37 @@ output array of the same size and type as src.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-sqrt ignores the bad-value flag of the input ndarrays.
+C<sqrt> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4024 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::sqrt {
   barf "Usage: PDL::OpenCV::sqrt(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_sqrt_int($src,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 4038 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *sqrt = \&PDL::OpenCV::sqrt;
-#line 4045 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4053,7 +4499,15 @@ sub PDL::OpenCV::sqrt {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); double [phys] power(); [o,phys] dst(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); double [phys] power(); [o,phys] dst(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = pow($src, $power);
+ pow($src, $power, $dst);  # all arguments given
+ $dst = $src->pow($power); # method call
+ $src->pow($power, $dst);
 
 =for ref
 
@@ -4100,40 +4554,38 @@ output array of the same size and type as src.
 See also:
 sqrt, exp, log, cartToPolar, polarToCart
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-pow ignores the bad-value flag of the input ndarrays.
+C<pow> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4112 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::pow {
   barf "Usage: PDL::OpenCV::pow(\$src,\$power)\n" if @_ < 2;
   my ($src,$power) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$power undefined" if !defined $power;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_pow_int($src,$power,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 4126 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *pow = \&PDL::OpenCV::pow;
-#line 4133 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4141,7 +4593,15 @@ sub PDL::OpenCV::pow {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = exp($src);
+ exp($src, $dst);  # all arguments given
+ $dst = $src->exp; # method call
+ $src->exp($dst);
 
 =for ref
 
@@ -4176,40 +4636,37 @@ output array of the same size and type as src.
 See also:
 log , cartToPolar , polarToCart , phase , pow , sqrt , magnitude
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-exp ignores the bad-value flag of the input ndarrays.
+C<exp> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4188 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::exp {
   barf "Usage: PDL::OpenCV::exp(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_exp_int($src,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 4202 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *exp = \&PDL::OpenCV::exp;
-#line 4209 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4217,7 +4674,15 @@ sub PDL::OpenCV::exp {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = log($src);
+ log($src, $dst);  # all arguments given
+ $dst = $src->log; # method call
+ $src->log($dst);
 
 =for ref
 
@@ -4248,40 +4713,37 @@ output array of the same size and type as src .
 See also:
 exp, cartToPolar, polarToCart, phase, pow, sqrt, magnitude
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-log ignores the bad-value flag of the input ndarrays.
+C<log> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4260 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::log {
   barf "Usage: PDL::OpenCV::log(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_log_int($src,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 4274 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *log = \&PDL::OpenCV::log;
-#line 4281 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4289,7 +4751,15 @@ sub PDL::OpenCV::log {
 
 =for sig
 
-  Signature: ([phys] magnitude(l1,c1,r1); [phys] angle(l2,c2,r2); [o,phys] x(l3,c3,r3); [o,phys] y(l4,c4,r4); byte [phys] angleInDegrees())
+ Signature: ([phys] magnitude(l1,c1,r1); [phys] angle(l2,c2,r2); [o,phys] x(l3,c3,r3); [o,phys] y(l4,c4,r4); byte [phys] angleInDegrees())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($x, $y) = polarToCart($magnitude, $angle, $angleInDegrees);
+ polarToCart($magnitude, $angle, $x, $y, $angleInDegrees);    # all arguments given
+ ($x, $y) = $magnitude->polarToCart($angle, $angleInDegrees); # method call
+ $magnitude->polarToCart($angle, $x, $y, $angleInDegrees);
 
 =for ref
 
@@ -4340,23 +4810,26 @@ degrees, otherwise, they are measured in radians.
 See also:
 cartToPolar, magnitude, phase, exp, log, pow, sqrt
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-polarToCart ignores the bad-value flag of the input ndarrays.
+C<polarToCart> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4352 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::polarToCart {
   barf "Usage: PDL::OpenCV::polarToCart(\$magnitude,\$angle,\$angleInDegrees)\n" if @_ < 2;
   my ($magnitude,$angle,$angleInDegrees) = @_;
+  barf "\$magnitude undefined" if !defined $magnitude;
+  barf "\$angle undefined" if !defined $angle;
   my ($x,$y);
   $x = PDL->null if !defined $x;
   $y = PDL->null if !defined $y;
@@ -4364,18 +4837,13 @@ sub PDL::OpenCV::polarToCart {
   PDL::OpenCV::_polarToCart_int($magnitude,$angle,$x,$y,$angleInDegrees);
   !wantarray ? $y : ($x,$y)
 }
-#line 4368 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *polarToCart = \&PDL::OpenCV::polarToCart;
-#line 4375 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4383,7 +4851,15 @@ sub PDL::OpenCV::polarToCart {
 
 =for sig
 
-  Signature: ([phys] x(l1,c1,r1); [phys] y(l2,c2,r2); [o,phys] magnitude(l3,c3,r3); [o,phys] angle(l4,c4,r4); byte [phys] angleInDegrees())
+ Signature: ([phys] x(l1,c1,r1); [phys] y(l2,c2,r2); [o,phys] magnitude(l3,c3,r3); [o,phys] angle(l4,c4,r4); byte [phys] angleInDegrees())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($magnitude, $angle) = cartToPolar($x, $y, $angleInDegrees);
+ cartToPolar($x, $y, $magnitude, $angle, $angleInDegrees);    # all arguments given
+ ($magnitude, $angle) = $x->cartToPolar($y, $angleInDegrees); # method call
+ $x->cartToPolar($y, $magnitude, $angle, $angleInDegrees);
 
 =for ref
 
@@ -4433,23 +4909,26 @@ in radians (which is by default), or in degrees.
 See also:
 Sobel, Scharr
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-cartToPolar ignores the bad-value flag of the input ndarrays.
+C<cartToPolar> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4445 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::cartToPolar {
   barf "Usage: PDL::OpenCV::cartToPolar(\$x,\$y,\$angleInDegrees)\n" if @_ < 2;
   my ($x,$y,$angleInDegrees) = @_;
+  barf "\$x undefined" if !defined $x;
+  barf "\$y undefined" if !defined $y;
   my ($magnitude,$angle);
   $magnitude = PDL->null if !defined $magnitude;
   $angle = PDL->null if !defined $angle;
@@ -4457,18 +4936,13 @@ sub PDL::OpenCV::cartToPolar {
   PDL::OpenCV::_cartToPolar_int($x,$y,$magnitude,$angle,$angleInDegrees);
   !wantarray ? $angle : ($magnitude,$angle)
 }
-#line 4461 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *cartToPolar = \&PDL::OpenCV::cartToPolar;
-#line 4468 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4476,7 +4950,15 @@ sub PDL::OpenCV::cartToPolar {
 
 =for sig
 
-  Signature: ([phys] x(l1,c1,r1); [phys] y(l2,c2,r2); [o,phys] angle(l3,c3,r3); byte [phys] angleInDegrees())
+ Signature: ([phys] x(l1,c1,r1); [phys] y(l2,c2,r2); [o,phys] angle(l3,c3,r3); byte [phys] angleInDegrees())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $angle = phase($x, $y, $angleInDegrees);
+ phase($x, $y, $angle, $angleInDegrees);  # all arguments given
+ $angle = $x->phase($y, $angleInDegrees); # method call
+ $x->phase($y, $angle, $angleInDegrees);
 
 =for ref
 
@@ -4518,41 +5000,39 @@ degrees, otherwise, they are measured in radians.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-phase ignores the bad-value flag of the input ndarrays.
+C<phase> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4530 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::phase {
   barf "Usage: PDL::OpenCV::phase(\$x,\$y,\$angleInDegrees)\n" if @_ < 2;
   my ($x,$y,$angleInDegrees) = @_;
+  barf "\$x undefined" if !defined $x;
+  barf "\$y undefined" if !defined $y;
   my ($angle);
   $angle = PDL->null if !defined $angle;
   $angleInDegrees = 0 if !defined $angleInDegrees;
   PDL::OpenCV::_phase_int($x,$y,$angle,$angleInDegrees);
   !wantarray ? $angle : ($angle)
 }
-#line 4545 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *phase = \&PDL::OpenCV::phase;
-#line 4552 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4560,7 +5040,15 @@ sub PDL::OpenCV::phase {
 
 =for sig
 
-  Signature: ([phys] x(l1,c1,r1); [phys] y(l2,c2,r2); [o,phys] magnitude(l3,c3,r3))
+ Signature: ([phys] x(l1,c1,r1); [phys] y(l2,c2,r2); [o,phys] magnitude(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $magnitude = magnitude($x, $y);
+ magnitude($x, $y, $magnitude);  # all arguments given
+ $magnitude = $x->magnitude($y); # method call
+ $x->magnitude($y, $magnitude);
 
 =for ref
 
@@ -4596,40 +5084,38 @@ output array of the same size and type as x.
 See also:
 cartToPolar, polarToCart, phase, sqrt
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-magnitude ignores the bad-value flag of the input ndarrays.
+C<magnitude> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4608 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::magnitude {
   barf "Usage: PDL::OpenCV::magnitude(\$x,\$y)\n" if @_ < 2;
   my ($x,$y) = @_;
+  barf "\$x undefined" if !defined $x;
+  barf "\$y undefined" if !defined $y;
   my ($magnitude);
   $magnitude = PDL->null if !defined $magnitude;
   PDL::OpenCV::_magnitude_int($x,$y,$magnitude);
   !wantarray ? $magnitude : ($magnitude)
 }
-#line 4622 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *magnitude = \&PDL::OpenCV::magnitude;
-#line 4629 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4637,7 +5123,15 @@ sub PDL::OpenCV::magnitude {
 
 =for sig
 
-  Signature: ([phys] a(l1,c1,r1); byte [phys] quiet(); indx [o,phys] pos(n3=2); double [phys] minVal(); double [phys] maxVal(); byte [o,phys] res())
+ Signature: ([phys] a(l1,c1,r1); byte [phys] quiet(); indx [o,phys] pos(n3=2); double [phys] minVal(); double [phys] maxVal(); byte [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($pos, $res) = checkRange($a, $quiet, $minVal, $maxVal);
+ checkRange($a, $quiet, $pos, $minVal, $maxVal, $res);    # all arguments given
+ ($pos, $res) = $a->checkRange($quiet, $minVal, $maxVal); # method call
+ $a->checkRange($quiet, $pos, $minVal, $maxVal, $res);
 
 =for ref
 
@@ -4682,23 +5176,25 @@ exclusive upper boundary of valid values range.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-checkRange ignores the bad-value flag of the input ndarrays.
+C<checkRange> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4694 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::checkRange {
   barf "Usage: PDL::OpenCV::checkRange(\$a,\$quiet,\$minVal,\$maxVal)\n" if @_ < 1;
   my ($a,$quiet,$minVal,$maxVal) = @_;
+  barf "\$a undefined" if !defined $a;
   my ($pos,$res);
   $quiet = 1 if !defined $quiet;
   $pos = PDL->null if !defined $pos;
@@ -4708,18 +5204,13 @@ sub PDL::OpenCV::checkRange {
   PDL::OpenCV::_checkRange_int($a,$quiet,$pos,$minVal,$maxVal,$res);
   !wantarray ? $res : ($pos,$res)
 }
-#line 4712 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *checkRange = \&PDL::OpenCV::checkRange;
-#line 4719 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4727,7 +5218,13 @@ sub PDL::OpenCV::checkRange {
 
 =for sig
 
-  Signature: ([io,phys] a(l1,c1,r1); double [phys] val())
+ Signature: ([io,phys] a(l1,c1,r1); double [phys] val())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ patchNaNs($a, $val); # all arguments given
+ $a->patchNaNs($val); # method call
 
 =for ref
 
@@ -4752,39 +5249,36 @@ value to convert the NaNs
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-patchNaNs ignores the bad-value flag of the input ndarrays.
+C<patchNaNs> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4764 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::patchNaNs {
   barf "Usage: PDL::OpenCV::patchNaNs(\$a,\$val)\n" if @_ < 1;
   my ($a,$val) = @_;
+  barf "\$a undefined" if !defined $a;
     $val = 0 if !defined $val;
   PDL::OpenCV::_patchNaNs_int($a,$val);
   
 }
-#line 4777 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *patchNaNs = \&PDL::OpenCV::patchNaNs;
-#line 4784 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4792,7 +5286,15 @@ sub PDL::OpenCV::patchNaNs {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); double [phys] alpha(); [phys] src3(l4,c4,r4); double [phys] beta(); [o,phys] dst(l6,c6,r6); int [phys] flags())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); double [phys] alpha(); [phys] src3(l4,c4,r4); double [phys] beta(); [o,phys] dst(l6,c6,r6); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = gemm($src1, $src2, $alpha, $src3, $beta, $flags);
+ gemm($src1, $src2, $alpha, $src3, $beta, $dst, $flags);  # all arguments given
+ $dst = $src1->gemm($src2, $alpha, $src3, $beta, $flags); # method call
+ $src1->gemm($src2, $alpha, $src3, $beta, $dst, $flags);
 
 =for ref
 
@@ -4856,41 +5358,42 @@ operation flags (cv::GemmFlags)
 See also:
 mulTransposed , transform
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-gemm ignores the bad-value flag of the input ndarrays.
+C<gemm> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4868 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::gemm {
   barf "Usage: PDL::OpenCV::gemm(\$src1,\$src2,\$alpha,\$src3,\$beta,\$flags)\n" if @_ < 5;
   my ($src1,$src2,$alpha,$src3,$beta,$flags) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
+  barf "\$alpha undefined" if !defined $alpha;
+  barf "\$src3 undefined" if !defined $src3;
+  barf "\$beta undefined" if !defined $beta;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $flags = 0 if !defined $flags;
   PDL::OpenCV::_gemm_int($src1,$src2,$alpha,$src3,$beta,$dst,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 4883 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *gemm = \&PDL::OpenCV::gemm;
-#line 4890 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4898,7 +5401,15 @@ sub PDL::OpenCV::gemm {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); byte [phys] aTa(); [phys] delta(l4,c4,r4); double [phys] scale(); int [phys] dtype())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); byte [phys] aTa(); [phys] delta(l4,c4,r4); double [phys] scale(); int [phys] dtype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = mulTransposed($src, $aTa, $delta, $scale, $dtype);
+ mulTransposed($src, $dst, $aTa, $delta, $scale, $dtype);  # all arguments given
+ $dst = $src->mulTransposed($aTa, $delta, $scale, $dtype); # method call
+ $src->mulTransposed($dst, $aTa, $delta, $scale, $dtype);
 
 =for ref
 
@@ -4961,23 +5472,26 @@ type=CV_MAT_DEPTH(dtype) that should be either CV_32F or CV_64F .
 See also:
 calcCovarMatrix, gemm, repeat, reduce
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-mulTransposed ignores the bad-value flag of the input ndarrays.
+C<mulTransposed> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4973 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::mulTransposed {
   barf "Usage: PDL::OpenCV::mulTransposed(\$src,\$aTa,\$delta,\$scale,\$dtype)\n" if @_ < 2;
   my ($src,$aTa,$delta,$scale,$dtype) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$aTa undefined" if !defined $aTa;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $delta = PDL->zeroes(sbyte,0,0,0) if !defined $delta;
@@ -4986,18 +5500,13 @@ sub PDL::OpenCV::mulTransposed {
   PDL::OpenCV::_mulTransposed_int($src,$dst,$aTa,$delta,$scale,$dtype);
   !wantarray ? $dst : ($dst)
 }
-#line 4990 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *mulTransposed = \&PDL::OpenCV::mulTransposed;
-#line 4997 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5005,7 +5514,15 @@ sub PDL::OpenCV::mulTransposed {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = transpose($src);
+ transpose($src, $dst);  # all arguments given
+ $dst = $src->transpose; # method call
+ $src->transpose($dst);
 
 =for ref
 
@@ -5034,40 +5551,120 @@ output array of the same type as src.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-transpose ignores the bad-value flag of the input ndarrays.
+C<transpose> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5046 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::transpose {
   barf "Usage: PDL::OpenCV::transpose(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_transpose_int($src,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 5060 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *transpose = \&PDL::OpenCV::transpose;
-#line 5067 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
+
+
+
+=head2 transposeND
+
+=for sig
+
+ Signature: ([phys] src(l1,c1,r1); int [phys] order(n2d0); [o,phys] dst(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = transposeND($src, $order);
+ transposeND($src, $order, $dst);  # all arguments given
+ $dst = $src->transposeND($order); # method call
+ $src->transposeND($order, $dst);
+
+=for ref
+
+Transpose for n-dimensional matrices.
+ *
+ *  NO BROADCASTING.
+
+=for example
+
+ $dst = transposeND($src,$order);
+
+@note Input should be continuous single-channel matrix.
+*
+
+Parameters:
+
+=over
+
+=item src
+
+input array.
+ *
+
+=item order
+
+a permutation of [0,1,..,N-1] where N is the number of axes of src.
+ * The i’th axis of dst will correspond to the axis numbered order[i] of the input.
+ *
+
+=item dst
+
+output array of the same type as src.
+
+=back
+
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
+=for bad
+
+C<transposeND> ignores the bad-value flag of the input ndarrays.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
+
+
+
+
+sub PDL::OpenCV::transposeND {
+  barf "Usage: PDL::OpenCV::transposeND(\$src,\$order)\n" if @_ < 2;
+  my ($src,$order) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$order undefined" if !defined $order;
+  my ($dst);
+  $dst = PDL->null if !defined $dst;
+  PDL::OpenCV::_transposeND_int($src,$order,$dst);
+  !wantarray ? $dst : ($dst)
+}
+
+
+
+*transposeND = \&PDL::OpenCV::transposeND;
+
+
+
 
 
 
@@ -5075,7 +5672,15 @@ sub PDL::OpenCV::transpose {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] m(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] m(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = transform($src, $m);
+ transform($src, $dst, $m);  # all arguments given
+ $dst = $src->transform($m); # method call
+ $src->transform($dst, $m);
 
 =for ref
 
@@ -5122,40 +5727,38 @@ transformation 2x2 or 2x3 floating-point matrix.
 See also:
 perspectiveTransform, getAffineTransform, estimateAffine2D, warpAffine, warpPerspective
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-transform ignores the bad-value flag of the input ndarrays.
+C<transform> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5134 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::transform {
   barf "Usage: PDL::OpenCV::transform(\$src,\$m)\n" if @_ < 2;
   my ($src,$m) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$m undefined" if !defined $m;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_transform_int($src,$dst,$m);
   !wantarray ? $dst : ($dst)
 }
-#line 5148 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *transform = \&PDL::OpenCV::transform;
-#line 5155 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5163,7 +5766,15 @@ sub PDL::OpenCV::transform {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] m(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] m(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = perspectiveTransform($src, $m);
+ perspectiveTransform($src, $dst, $m);  # all arguments given
+ $dst = $src->perspectiveTransform($m); # method call
+ $src->perspectiveTransform($dst, $m);
 
 =for ref
 
@@ -5211,40 +5822,38 @@ output array of the same size and type as src.
 See also:
 transform, warpPerspective, getPerspectiveTransform, findHomography
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-perspectiveTransform ignores the bad-value flag of the input ndarrays.
+C<perspectiveTransform> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5223 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::perspectiveTransform {
   barf "Usage: PDL::OpenCV::perspectiveTransform(\$src,\$m)\n" if @_ < 2;
   my ($src,$m) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$m undefined" if !defined $m;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_perspectiveTransform_int($src,$dst,$m);
   !wantarray ? $dst : ($dst)
 }
-#line 5237 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *perspectiveTransform = \&PDL::OpenCV::perspectiveTransform;
-#line 5244 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5252,7 +5861,13 @@ sub PDL::OpenCV::perspectiveTransform {
 
 =for sig
 
-  Signature: ([io,phys] m(l1,c1,r1); byte [phys] lowerToUpper())
+ Signature: ([io,phys] m(l1,c1,r1); byte [phys] lowerToUpper())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ completeSymm($m, $lowerToUpper); # all arguments given
+ $m->completeSymm($lowerToUpper); # method call
 
 =for ref
 
@@ -5288,39 +5903,36 @@ the upper half. Otherwise, the upper half is copied to the lower half.
 See also:
 flip, transpose
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-completeSymm ignores the bad-value flag of the input ndarrays.
+C<completeSymm> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5300 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::completeSymm {
   barf "Usage: PDL::OpenCV::completeSymm(\$m,\$lowerToUpper)\n" if @_ < 1;
   my ($m,$lowerToUpper) = @_;
+  barf "\$m undefined" if !defined $m;
     $lowerToUpper = 0 if !defined $lowerToUpper;
   PDL::OpenCV::_completeSymm_int($m,$lowerToUpper);
   
 }
-#line 5313 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *completeSymm = \&PDL::OpenCV::completeSymm;
-#line 5320 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5328,7 +5940,13 @@ sub PDL::OpenCV::completeSymm {
 
 =for sig
 
-  Signature: ([io,phys] mtx(l1,c1,r1); double [phys] s(n2=4))
+ Signature: ([io,phys] mtx(l1,c1,r1); double [phys] s(n2=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ setIdentity($mtx, $s); # all arguments given
+ $mtx->setIdentity($s); # method call
 
 =for ref
 
@@ -5364,39 +5982,36 @@ value to assign to diagonal elements.
 See also:
 Mat::zeros, Mat::ones, Mat::setTo, Mat::operator=
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-setIdentity ignores the bad-value flag of the input ndarrays.
+C<setIdentity> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5376 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::setIdentity {
   barf "Usage: PDL::OpenCV::setIdentity(\$mtx,\$s)\n" if @_ < 1;
   my ($mtx,$s) = @_;
+  barf "\$mtx undefined" if !defined $mtx;
     $s = double(1) if !defined $s;
   PDL::OpenCV::_setIdentity_int($mtx,$s);
   
 }
-#line 5389 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *setIdentity = \&PDL::OpenCV::setIdentity;
-#line 5396 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5404,7 +6019,15 @@ sub PDL::OpenCV::setIdentity {
 
 =for sig
 
-  Signature: ([phys] mtx(l1,c1,r1); double [o,phys] res())
+ Signature: ([phys] mtx(l1,c1,r1); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = determinant($mtx);
+ determinant($mtx, $res);  # all arguments given
+ $res = $mtx->determinant; # method call
+ $mtx->determinant($res);
 
 =for ref
 
@@ -5436,40 +6059,37 @@ square size.
 See also:
 trace, invert, solve, eigen,
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-determinant ignores the bad-value flag of the input ndarrays.
+C<determinant> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5448 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::determinant {
   barf "Usage: PDL::OpenCV::determinant(\$mtx)\n" if @_ < 1;
   my ($mtx) = @_;
+  barf "\$mtx undefined" if !defined $mtx;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_determinant_int($mtx,$res);
   !wantarray ? $res : ($res)
 }
-#line 5462 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *determinant = \&PDL::OpenCV::determinant;
-#line 5469 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5477,7 +6097,15 @@ sub PDL::OpenCV::determinant {
 
 =for sig
 
-  Signature: ([phys] mtx(l1,c1,r1); double [o,phys] res(n2=4))
+ Signature: ([phys] mtx(l1,c1,r1); double [o,phys] res(n2=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = trace($mtx);
+ trace($mtx, $res);  # all arguments given
+ $res = $mtx->trace; # method call
+ $mtx->trace($res);
 
 =for ref
 
@@ -5501,40 +6129,37 @@ input matrix.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-trace ignores the bad-value flag of the input ndarrays.
+C<trace> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5513 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::trace {
   barf "Usage: PDL::OpenCV::trace(\$mtx)\n" if @_ < 1;
   my ($mtx) = @_;
+  barf "\$mtx undefined" if !defined $mtx;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_trace_int($mtx,$res);
   !wantarray ? $res : ($res)
 }
-#line 5527 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *trace = \&PDL::OpenCV::trace;
-#line 5534 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5542,7 +6167,15 @@ sub PDL::OpenCV::trace {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags(); double [o,phys] res())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($dst, $res) = invert($src, $flags);
+ invert($src, $dst, $flags, $res);    # all arguments given
+ ($dst, $res) = $src->invert($flags); # method call
+ $src->invert($dst, $flags, $res);
 
 =for ref
 
@@ -5589,23 +6222,25 @@ inversion method (cv::DecompTypes)
 See also:
 solve, SVD
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-invert ignores the bad-value flag of the input ndarrays.
+C<invert> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5601 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::invert {
   barf "Usage: PDL::OpenCV::invert(\$src,\$flags)\n" if @_ < 1;
   my ($src,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst,$res);
   $dst = PDL->null if !defined $dst;
   $flags = DECOMP_LU() if !defined $flags;
@@ -5613,18 +6248,13 @@ sub PDL::OpenCV::invert {
   PDL::OpenCV::_invert_int($src,$dst,$flags,$res);
   !wantarray ? $res : ($dst,$res)
 }
-#line 5617 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *invert = \&PDL::OpenCV::invert;
-#line 5624 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5632,7 +6262,15 @@ sub PDL::OpenCV::invert {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] flags(); byte [o,phys] res())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] flags(); byte [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($dst, $res) = solve($src1, $src2, $flags);
+ solve($src1, $src2, $dst, $flags, $res);    # all arguments given
+ ($dst, $res) = $src1->solve($src2, $flags); # method call
+ $src1->solve($src2, $dst, $flags, $res);
 
 =for ref
 
@@ -5680,23 +6318,26 @@ solution (matrix inversion) method (#DecompTypes)
 See also:
 invert, SVD, eigen
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-solve ignores the bad-value flag of the input ndarrays.
+C<solve> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5692 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::solve {
   barf "Usage: PDL::OpenCV::solve(\$src1,\$src2,\$flags)\n" if @_ < 2;
   my ($src1,$src2,$flags) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($dst,$res);
   $dst = PDL->null if !defined $dst;
   $flags = DECOMP_LU() if !defined $flags;
@@ -5704,18 +6345,13 @@ sub PDL::OpenCV::solve {
   PDL::OpenCV::_solve_int($src1,$src2,$dst,$flags,$res);
   !wantarray ? $res : ($dst,$res)
 }
-#line 5708 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *solve = \&PDL::OpenCV::solve;
-#line 5715 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5723,7 +6359,15 @@ sub PDL::OpenCV::solve {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = sort($src, $flags);
+ sort($src, $dst, $flags);  # all arguments given
+ $dst = $src->sort($flags); # method call
+ $src->sort($dst, $flags);
 
 =for ref
 
@@ -5760,40 +6404,38 @@ operation flags, a combination of #SortFlags
 See also:
 sortIdx, randShuffle
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-sort ignores the bad-value flag of the input ndarrays.
+C<sort> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5772 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::sort {
   barf "Usage: PDL::OpenCV::sort(\$src,\$flags)\n" if @_ < 2;
   my ($src,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$flags undefined" if !defined $flags;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_sort_int($src,$dst,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 5786 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *sort = \&PDL::OpenCV::sort;
-#line 5793 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5801,7 +6443,15 @@ sub PDL::OpenCV::sort {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = sortIdx($src, $flags);
+ sortIdx($src, $dst, $flags);  # all arguments given
+ $dst = $src->sortIdx($flags); # method call
+ $src->sortIdx($dst, $flags);
 
 =for ref
 
@@ -5843,40 +6493,38 @@ operation flags that could be a combination of cv::SortFlags
 See also:
 sort, randShuffle
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-sortIdx ignores the bad-value flag of the input ndarrays.
+C<sortIdx> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5855 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::sortIdx {
   barf "Usage: PDL::OpenCV::sortIdx(\$src,\$flags)\n" if @_ < 2;
   my ($src,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$flags undefined" if !defined $flags;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_sortIdx_int($src,$dst,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 5869 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *sortIdx = \&PDL::OpenCV::sortIdx;
-#line 5876 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5884,7 +6532,15 @@ sub PDL::OpenCV::sortIdx {
 
 =for sig
 
-  Signature: ([phys] coeffs(l1,c1,r1); [o,phys] roots(l2,c2,r2); int [o,phys] res())
+ Signature: ([phys] coeffs(l1,c1,r1); [o,phys] roots(l2,c2,r2); int [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($roots, $res) = solveCubic($coeffs);
+ solveCubic($coeffs, $roots, $res);    # all arguments given
+ ($roots, $res) = $coeffs->solveCubic; # method call
+ $coeffs->solveCubic($roots, $res);
 
 =for ref
 
@@ -5915,41 +6571,38 @@ output array of real roots that has 1 or 3 elements.
 
 Returns: number of real roots. It can be 0, 1 or 2.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-solveCubic ignores the bad-value flag of the input ndarrays.
+C<solveCubic> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5927 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::solveCubic {
   barf "Usage: PDL::OpenCV::solveCubic(\$coeffs)\n" if @_ < 1;
   my ($coeffs) = @_;
+  barf "\$coeffs undefined" if !defined $coeffs;
   my ($roots,$res);
   $roots = PDL->null if !defined $roots;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_solveCubic_int($coeffs,$roots,$res);
   !wantarray ? $res : ($roots,$res)
 }
-#line 5942 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *solveCubic = \&PDL::OpenCV::solveCubic;
-#line 5949 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5957,7 +6610,15 @@ sub PDL::OpenCV::solveCubic {
 
 =for sig
 
-  Signature: ([phys] coeffs(l1,c1,r1); [o,phys] roots(l2,c2,r2); int [phys] maxIters(); double [o,phys] res())
+ Signature: ([phys] coeffs(l1,c1,r1); [o,phys] roots(l2,c2,r2); int [phys] maxIters(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($roots, $res) = solvePoly($coeffs, $maxIters);
+ solvePoly($coeffs, $roots, $maxIters, $res);    # all arguments given
+ ($roots, $res) = $coeffs->solvePoly($maxIters); # method call
+ $coeffs->solvePoly($roots, $maxIters, $res);
 
 =for ref
 
@@ -5989,23 +6650,25 @@ maximum number of iterations the algorithm does.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-solvePoly ignores the bad-value flag of the input ndarrays.
+C<solvePoly> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6001 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::solvePoly {
   barf "Usage: PDL::OpenCV::solvePoly(\$coeffs,\$maxIters)\n" if @_ < 1;
   my ($coeffs,$maxIters) = @_;
+  barf "\$coeffs undefined" if !defined $coeffs;
   my ($roots,$res);
   $roots = PDL->null if !defined $roots;
   $maxIters = 300 if !defined $maxIters;
@@ -6013,18 +6676,13 @@ sub PDL::OpenCV::solvePoly {
   PDL::OpenCV::_solvePoly_int($coeffs,$roots,$maxIters,$res);
   !wantarray ? $res : ($roots,$res)
 }
-#line 6017 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *solvePoly = \&PDL::OpenCV::solvePoly;
-#line 6024 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6032,7 +6690,15 @@ sub PDL::OpenCV::solvePoly {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] eigenvalues(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); byte [o,phys] res())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] eigenvalues(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); byte [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($eigenvalues, $eigenvectors, $res) = eigen($src);
+ eigen($src, $eigenvalues, $eigenvectors, $res);    # all arguments given
+ ($eigenvalues, $eigenvectors, $res) = $src->eigen; # method call
+ $src->eigen($eigenvalues, $eigenvectors, $res);
 
 =for ref
 
@@ -6074,23 +6740,25 @@ eigenvalues.
 See also:
 eigenNonSymmetric, completeSymm , PCA
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-eigen ignores the bad-value flag of the input ndarrays.
+C<eigen> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6086 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::eigen {
   barf "Usage: PDL::OpenCV::eigen(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($eigenvalues,$eigenvectors,$res);
   $eigenvalues = PDL->null if !defined $eigenvalues;
   $eigenvectors = PDL->null if !defined $eigenvectors;
@@ -6098,18 +6766,13 @@ sub PDL::OpenCV::eigen {
   PDL::OpenCV::_eigen_int($src,$eigenvalues,$eigenvectors,$res);
   !wantarray ? $res : ($eigenvalues,$eigenvectors,$res)
 }
-#line 6102 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *eigen = \&PDL::OpenCV::eigen;
-#line 6109 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6117,7 +6780,15 @@ sub PDL::OpenCV::eigen {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] eigenvalues(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] eigenvalues(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($eigenvalues, $eigenvectors) = eigenNonSymmetric($src);
+ eigenNonSymmetric($src, $eigenvalues, $eigenvectors);    # all arguments given
+ ($eigenvalues, $eigenvectors) = $src->eigenNonSymmetric; # method call
+ $src->eigenNonSymmetric($eigenvalues, $eigenvectors);
 
 =for ref
 
@@ -6153,41 +6824,38 @@ output matrix of eigenvectors (type is the same type as src). The eigenvectors a
 See also:
 eigen
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-eigenNonSymmetric ignores the bad-value flag of the input ndarrays.
+C<eigenNonSymmetric> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6165 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::eigenNonSymmetric {
   barf "Usage: PDL::OpenCV::eigenNonSymmetric(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($eigenvalues,$eigenvectors);
   $eigenvalues = PDL->null if !defined $eigenvalues;
   $eigenvectors = PDL->null if !defined $eigenvectors;
   PDL::OpenCV::_eigenNonSymmetric_int($src,$eigenvalues,$eigenvectors);
   !wantarray ? $eigenvectors : ($eigenvalues,$eigenvectors)
 }
-#line 6180 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *eigenNonSymmetric = \&PDL::OpenCV::eigenNonSymmetric;
-#line 6187 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6195,7 +6863,15 @@ sub PDL::OpenCV::eigenNonSymmetric {
 
 =for sig
 
-  Signature: ([phys] samples(l1,c1,r1); [o,phys] covar(l2,c2,r2); [io,phys] mean(l3,c3,r3); int [phys] flags(); int [phys] ctype())
+ Signature: ([phys] samples(l1,c1,r1); [o,phys] covar(l2,c2,r2); [io,phys] mean(l3,c3,r3); int [phys] flags(); int [phys] ctype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $covar = calcCovarMatrix($samples, $mean, $flags, $ctype);
+ calcCovarMatrix($samples, $covar, $mean, $flags, $ctype);  # all arguments given
+ $covar = $samples->calcCovarMatrix($mean, $flags, $ctype); # method call
+ $samples->calcCovarMatrix($covar, $mean, $flags, $ctype);
 
 =for ref
 
@@ -6235,41 +6911,40 @@ type of the matrixl; it equals 'CV_64F' by default.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-calcCovarMatrix ignores the bad-value flag of the input ndarrays.
+C<calcCovarMatrix> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6247 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::calcCovarMatrix {
   barf "Usage: PDL::OpenCV::calcCovarMatrix(\$samples,\$mean,\$flags,\$ctype)\n" if @_ < 3;
   my ($samples,$mean,$flags,$ctype) = @_;
+  barf "\$samples undefined" if !defined $samples;
+  barf "\$mean undefined" if !defined $mean;
+  barf "\$flags undefined" if !defined $flags;
   my ($covar);
   $covar = PDL->null if !defined $covar;
   $ctype = CV_64F() if !defined $ctype;
   PDL::OpenCV::_calcCovarMatrix_int($samples,$covar,$mean,$flags,$ctype);
   !wantarray ? $covar : ($covar)
 }
-#line 6262 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *calcCovarMatrix = \&PDL::OpenCV::calcCovarMatrix;
-#line 6269 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6277,7 +6952,15 @@ sub PDL::OpenCV::calcCovarMatrix {
 
 =for sig
 
-  Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); int [phys] maxComponents())
+ Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); int [phys] maxComponents())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $eigenvectors = PCACompute($data, $mean, $maxComponents);
+ PCACompute($data, $mean, $eigenvectors, $maxComponents);  # all arguments given
+ $eigenvectors = $data->PCACompute($mean, $maxComponents); # method call
+ $data->PCACompute($mean, $eigenvectors, $maxComponents);
 
 =for ref
 
@@ -6290,40 +6973,39 @@ sub PDL::OpenCV::calcCovarMatrix {
 
 wrap PCA::operator()
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-PCACompute ignores the bad-value flag of the input ndarrays.
+C<PCACompute> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6301 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::PCACompute {
   barf "Usage: PDL::OpenCV::PCACompute(\$data,\$mean,\$maxComponents)\n" if @_ < 2;
   my ($data,$mean,$maxComponents) = @_;
+  barf "\$data undefined" if !defined $data;
+  barf "\$mean undefined" if !defined $mean;
   my ($eigenvectors);
   $eigenvectors = PDL->null if !defined $eigenvectors;
   $maxComponents = 0 if !defined $maxComponents;
   PDL::OpenCV::_PCACompute_int($data,$mean,$eigenvectors,$maxComponents);
   !wantarray ? $eigenvectors : ($eigenvectors)
 }
-#line 6316 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *PCACompute = \&PDL::OpenCV::PCACompute;
-#line 6323 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6331,7 +7013,15 @@ sub PDL::OpenCV::PCACompute {
 
 =for sig
 
-  Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); [o,phys] eigenvalues(l4,c4,r4); int [phys] maxComponents())
+ Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); [o,phys] eigenvalues(l4,c4,r4); int [phys] maxComponents())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($eigenvectors, $eigenvalues) = PCACompute2($data, $mean, $maxComponents);
+ PCACompute2($data, $mean, $eigenvectors, $eigenvalues, $maxComponents);    # all arguments given
+ ($eigenvectors, $eigenvalues) = $data->PCACompute2($mean, $maxComponents); # method call
+ $data->PCACompute2($mean, $eigenvectors, $eigenvalues, $maxComponents);
 
 =for ref
 
@@ -6344,22 +7034,26 @@ sub PDL::OpenCV::PCACompute {
 
 wrap PCA::operator() and add eigenvalues output parameter
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-PCACompute2 ignores the bad-value flag of the input ndarrays.
+C<PCACompute2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6355 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::PCACompute2 {
   barf "Usage: PDL::OpenCV::PCACompute2(\$data,\$mean,\$maxComponents)\n" if @_ < 2;
   my ($data,$mean,$maxComponents) = @_;
+  barf "\$data undefined" if !defined $data;
+  barf "\$mean undefined" if !defined $mean;
   my ($eigenvectors,$eigenvalues);
   $eigenvectors = PDL->null if !defined $eigenvectors;
   $eigenvalues = PDL->null if !defined $eigenvalues;
@@ -6367,18 +7061,13 @@ sub PDL::OpenCV::PCACompute2 {
   PDL::OpenCV::_PCACompute2_int($data,$mean,$eigenvectors,$eigenvalues,$maxComponents);
   !wantarray ? $eigenvalues : ($eigenvectors,$eigenvalues)
 }
-#line 6371 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *PCACompute2 = \&PDL::OpenCV::PCACompute2;
-#line 6378 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6386,7 +7075,15 @@ sub PDL::OpenCV::PCACompute2 {
 
 =for sig
 
-  Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); double [phys] retainedVariance())
+ Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); double [phys] retainedVariance())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $eigenvectors = PCACompute3($data, $mean, $retainedVariance);
+ PCACompute3($data, $mean, $eigenvectors, $retainedVariance);  # all arguments given
+ $eigenvectors = $data->PCACompute3($mean, $retainedVariance); # method call
+ $data->PCACompute3($mean, $eigenvectors, $retainedVariance);
 
 =for ref
 
@@ -6398,39 +7095,39 @@ sub PDL::OpenCV::PCACompute2 {
 
 wrap PCA::operator()
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-PCACompute3 ignores the bad-value flag of the input ndarrays.
+C<PCACompute3> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6409 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::PCACompute3 {
   barf "Usage: PDL::OpenCV::PCACompute3(\$data,\$mean,\$retainedVariance)\n" if @_ < 3;
   my ($data,$mean,$retainedVariance) = @_;
+  barf "\$data undefined" if !defined $data;
+  barf "\$mean undefined" if !defined $mean;
+  barf "\$retainedVariance undefined" if !defined $retainedVariance;
   my ($eigenvectors);
   $eigenvectors = PDL->null if !defined $eigenvectors;
   PDL::OpenCV::_PCACompute3_int($data,$mean,$eigenvectors,$retainedVariance);
   !wantarray ? $eigenvectors : ($eigenvectors)
 }
-#line 6423 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *PCACompute3 = \&PDL::OpenCV::PCACompute3;
-#line 6430 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6438,7 +7135,15 @@ sub PDL::OpenCV::PCACompute3 {
 
 =for sig
 
-  Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); [o,phys] eigenvalues(l4,c4,r4); double [phys] retainedVariance())
+ Signature: ([phys] data(l1,c1,r1); [io,phys] mean(l2,c2,r2); [o,phys] eigenvectors(l3,c3,r3); [o,phys] eigenvalues(l4,c4,r4); double [phys] retainedVariance())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($eigenvectors, $eigenvalues) = PCACompute4($data, $mean, $retainedVariance);
+ PCACompute4($data, $mean, $eigenvectors, $eigenvalues, $retainedVariance);    # all arguments given
+ ($eigenvectors, $eigenvalues) = $data->PCACompute4($mean, $retainedVariance); # method call
+ $data->PCACompute4($mean, $eigenvectors, $eigenvalues, $retainedVariance);
 
 =for ref
 
@@ -6450,40 +7155,40 @@ sub PDL::OpenCV::PCACompute3 {
 
 wrap PCA::operator() and add eigenvalues output parameter
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-PCACompute4 ignores the bad-value flag of the input ndarrays.
+C<PCACompute4> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6461 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::PCACompute4 {
   barf "Usage: PDL::OpenCV::PCACompute4(\$data,\$mean,\$retainedVariance)\n" if @_ < 3;
   my ($data,$mean,$retainedVariance) = @_;
+  barf "\$data undefined" if !defined $data;
+  barf "\$mean undefined" if !defined $mean;
+  barf "\$retainedVariance undefined" if !defined $retainedVariance;
   my ($eigenvectors,$eigenvalues);
   $eigenvectors = PDL->null if !defined $eigenvectors;
   $eigenvalues = PDL->null if !defined $eigenvalues;
   PDL::OpenCV::_PCACompute4_int($data,$mean,$eigenvectors,$eigenvalues,$retainedVariance);
   !wantarray ? $eigenvalues : ($eigenvectors,$eigenvalues)
 }
-#line 6476 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *PCACompute4 = \&PDL::OpenCV::PCACompute4;
-#line 6483 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6491,7 +7196,15 @@ sub PDL::OpenCV::PCACompute4 {
 
 =for sig
 
-  Signature: ([phys] data(l1,c1,r1); [phys] mean(l2,c2,r2); [phys] eigenvectors(l3,c3,r3); [o,phys] result(l4,c4,r4))
+ Signature: ([phys] data(l1,c1,r1); [phys] mean(l2,c2,r2); [phys] eigenvectors(l3,c3,r3); [o,phys] result(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $result = PCAProject($data, $mean, $eigenvectors);
+ PCAProject($data, $mean, $eigenvectors, $result);  # all arguments given
+ $result = $data->PCAProject($mean, $eigenvectors); # method call
+ $data->PCAProject($mean, $eigenvectors, $result);
 
 =for ref
 
@@ -6503,39 +7216,39 @@ sub PDL::OpenCV::PCACompute4 {
 
 wrap PCA::project
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-PCAProject ignores the bad-value flag of the input ndarrays.
+C<PCAProject> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6514 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::PCAProject {
   barf "Usage: PDL::OpenCV::PCAProject(\$data,\$mean,\$eigenvectors)\n" if @_ < 3;
   my ($data,$mean,$eigenvectors) = @_;
+  barf "\$data undefined" if !defined $data;
+  barf "\$mean undefined" if !defined $mean;
+  barf "\$eigenvectors undefined" if !defined $eigenvectors;
   my ($result);
   $result = PDL->null if !defined $result;
   PDL::OpenCV::_PCAProject_int($data,$mean,$eigenvectors,$result);
   !wantarray ? $result : ($result)
 }
-#line 6528 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *PCAProject = \&PDL::OpenCV::PCAProject;
-#line 6535 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6543,7 +7256,15 @@ sub PDL::OpenCV::PCAProject {
 
 =for sig
 
-  Signature: ([phys] data(l1,c1,r1); [phys] mean(l2,c2,r2); [phys] eigenvectors(l3,c3,r3); [o,phys] result(l4,c4,r4))
+ Signature: ([phys] data(l1,c1,r1); [phys] mean(l2,c2,r2); [phys] eigenvectors(l3,c3,r3); [o,phys] result(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $result = PCABackProject($data, $mean, $eigenvectors);
+ PCABackProject($data, $mean, $eigenvectors, $result);  # all arguments given
+ $result = $data->PCABackProject($mean, $eigenvectors); # method call
+ $data->PCABackProject($mean, $eigenvectors, $result);
 
 =for ref
 
@@ -6555,39 +7276,39 @@ sub PDL::OpenCV::PCAProject {
 
 wrap PCA::backProject
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-PCABackProject ignores the bad-value flag of the input ndarrays.
+C<PCABackProject> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6566 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::PCABackProject {
   barf "Usage: PDL::OpenCV::PCABackProject(\$data,\$mean,\$eigenvectors)\n" if @_ < 3;
   my ($data,$mean,$eigenvectors) = @_;
+  barf "\$data undefined" if !defined $data;
+  barf "\$mean undefined" if !defined $mean;
+  barf "\$eigenvectors undefined" if !defined $eigenvectors;
   my ($result);
   $result = PDL->null if !defined $result;
   PDL::OpenCV::_PCABackProject_int($data,$mean,$eigenvectors,$result);
   !wantarray ? $result : ($result)
 }
-#line 6580 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *PCABackProject = \&PDL::OpenCV::PCABackProject;
-#line 6587 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6595,7 +7316,15 @@ sub PDL::OpenCV::PCABackProject {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] w(l2,c2,r2); [o,phys] u(l3,c3,r3); [o,phys] vt(l4,c4,r4); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] w(l2,c2,r2); [o,phys] u(l3,c3,r3); [o,phys] vt(l4,c4,r4); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($w, $u, $vt) = SVDecomp($src, $flags);
+ SVDecomp($src, $w, $u, $vt, $flags);    # all arguments given
+ ($w, $u, $vt) = $src->SVDecomp($flags); # method call
+ $src->SVDecomp($w, $u, $vt, $flags);
 
 =for ref
 
@@ -6608,22 +7337,25 @@ sub PDL::OpenCV::PCABackProject {
 
 wrap SVD::compute
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-SVDecomp ignores the bad-value flag of the input ndarrays.
+C<SVDecomp> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6619 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::SVDecomp {
   barf "Usage: PDL::OpenCV::SVDecomp(\$src,\$flags)\n" if @_ < 1;
   my ($src,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($w,$u,$vt);
   $w = PDL->null if !defined $w;
   $u = PDL->null if !defined $u;
@@ -6632,18 +7364,13 @@ sub PDL::OpenCV::SVDecomp {
   PDL::OpenCV::_SVDecomp_int($src,$w,$u,$vt,$flags);
   !wantarray ? $vt : ($w,$u,$vt)
 }
-#line 6636 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *SVDecomp = \&PDL::OpenCV::SVDecomp;
-#line 6643 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6651,7 +7378,15 @@ sub PDL::OpenCV::SVDecomp {
 
 =for sig
 
-  Signature: ([phys] w(l1,c1,r1); [phys] u(l2,c2,r2); [phys] vt(l3,c3,r3); [phys] rhs(l4,c4,r4); [o,phys] dst(l5,c5,r5))
+ Signature: ([phys] w(l1,c1,r1); [phys] u(l2,c2,r2); [phys] vt(l3,c3,r3); [phys] rhs(l4,c4,r4); [o,phys] dst(l5,c5,r5))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = SVBackSubst($w, $u, $vt, $rhs);
+ SVBackSubst($w, $u, $vt, $rhs, $dst);  # all arguments given
+ $dst = $w->SVBackSubst($u, $vt, $rhs); # method call
+ $w->SVBackSubst($u, $vt, $rhs, $dst);
 
 =for ref
 
@@ -6663,39 +7398,40 @@ sub PDL::OpenCV::SVDecomp {
 
 wrap SVD::backSubst
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-SVBackSubst ignores the bad-value flag of the input ndarrays.
+C<SVBackSubst> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6674 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::SVBackSubst {
   barf "Usage: PDL::OpenCV::SVBackSubst(\$w,\$u,\$vt,\$rhs)\n" if @_ < 4;
   my ($w,$u,$vt,$rhs) = @_;
+  barf "\$w undefined" if !defined $w;
+  barf "\$u undefined" if !defined $u;
+  barf "\$vt undefined" if !defined $vt;
+  barf "\$rhs undefined" if !defined $rhs;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::_SVBackSubst_int($w,$u,$vt,$rhs,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 6688 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *SVBackSubst = \&PDL::OpenCV::SVBackSubst;
-#line 6695 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6703,7 +7439,15 @@ sub PDL::OpenCV::SVBackSubst {
 
 =for sig
 
-  Signature: ([phys] v1(l1,c1,r1); [phys] v2(l2,c2,r2); [phys] icovar(l3,c3,r3); double [o,phys] res())
+ Signature: ([phys] v1(l1,c1,r1); [phys] v2(l2,c2,r2); [phys] icovar(l3,c3,r3); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = Mahalanobis($v1, $v2, $icovar);
+ Mahalanobis($v1, $v2, $icovar, $res);  # all arguments given
+ $res = $v1->Mahalanobis($v2, $icovar); # method call
+ $v1->Mahalanobis($v2, $icovar, $res);
 
 =for ref
 
@@ -6736,40 +7480,39 @@ inverse covariance matrix.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Mahalanobis ignores the bad-value flag of the input ndarrays.
+C<Mahalanobis> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6748 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Mahalanobis {
   barf "Usage: PDL::OpenCV::Mahalanobis(\$v1,\$v2,\$icovar)\n" if @_ < 3;
   my ($v1,$v2,$icovar) = @_;
+  barf "\$v1 undefined" if !defined $v1;
+  barf "\$v2 undefined" if !defined $v2;
+  barf "\$icovar undefined" if !defined $icovar;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_Mahalanobis_int($v1,$v2,$icovar,$res);
   !wantarray ? $res : ($res)
 }
-#line 6762 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *Mahalanobis = \&PDL::OpenCV::Mahalanobis;
-#line 6769 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6777,7 +7520,15 @@ sub PDL::OpenCV::Mahalanobis {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags(); int [phys] nonzeroRows())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags(); int [phys] nonzeroRows())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = dft($src, $flags, $nonzeroRows);
+ dft($src, $dst, $flags, $nonzeroRows);  # all arguments given
+ $dst = $src->dft($flags, $nonzeroRows); # method call
+ $src->dft($dst, $flags, $nonzeroRows);
 
 =for ref
 
@@ -6898,23 +7649,25 @@ See also:
 dct , getOptimalDFTSize , mulSpectrums, filter2D , matchTemplate , flip , cartToPolar ,
 magnitude , phase
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-dft ignores the bad-value flag of the input ndarrays.
+C<dft> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6910 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::dft {
   barf "Usage: PDL::OpenCV::dft(\$src,\$flags,\$nonzeroRows)\n" if @_ < 1;
   my ($src,$flags,$nonzeroRows) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $flags = 0 if !defined $flags;
@@ -6922,18 +7675,13 @@ sub PDL::OpenCV::dft {
   PDL::OpenCV::_dft_int($src,$dst,$flags,$nonzeroRows);
   !wantarray ? $dst : ($dst)
 }
-#line 6926 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *dft = \&PDL::OpenCV::dft;
-#line 6933 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6941,7 +7689,15 @@ sub PDL::OpenCV::dft {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags(); int [phys] nonzeroRows())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags(); int [phys] nonzeroRows())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = idft($src, $flags, $nonzeroRows);
+ idft($src, $dst, $flags, $nonzeroRows);  # all arguments given
+ $dst = $src->idft($flags, $nonzeroRows); # method call
+ $src->idft($dst, $flags, $nonzeroRows);
 
 =for ref
 
@@ -6982,23 +7738,25 @@ the convolution sample in dft description.
 See also:
 dft, dct, idct, mulSpectrums, getOptimalDFTSize
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-idft ignores the bad-value flag of the input ndarrays.
+C<idft> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6994 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::idft {
   barf "Usage: PDL::OpenCV::idft(\$src,\$flags,\$nonzeroRows)\n" if @_ < 1;
   my ($src,$flags,$nonzeroRows) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $flags = 0 if !defined $flags;
@@ -7006,18 +7764,13 @@ sub PDL::OpenCV::idft {
   PDL::OpenCV::_idft_int($src,$dst,$flags,$nonzeroRows);
   !wantarray ? $dst : ($dst)
 }
-#line 7010 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *idft = \&PDL::OpenCV::idft;
-#line 7017 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7025,7 +7778,15 @@ sub PDL::OpenCV::idft {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = dct($src, $flags);
+ dct($src, $dst, $flags);  # all arguments given
+ $dst = $src->dct($flags); # method call
+ $src->dct($dst, $flags);
 
 =for ref
 
@@ -7087,41 +7848,38 @@ transformation flags as a combination of cv::DftFlags (DCT_*)
 See also:
 dft , getOptimalDFTSize , idct
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-dct ignores the bad-value flag of the input ndarrays.
+C<dct> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7099 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::dct {
   barf "Usage: PDL::OpenCV::dct(\$src,\$flags)\n" if @_ < 1;
   my ($src,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $flags = 0 if !defined $flags;
   PDL::OpenCV::_dct_int($src,$dst,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 7114 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *dct = \&PDL::OpenCV::dct;
-#line 7121 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7129,7 +7887,15 @@ sub PDL::OpenCV::dct {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = idct($src, $flags);
+ idct($src, $dst, $flags);  # all arguments given
+ $dst = $src->idct($flags); # method call
+ $src->idct($dst, $flags);
 
 =for ref
 
@@ -7163,41 +7929,38 @@ operation flags.
 See also:
 dct, dft, idft, getOptimalDFTSize
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-idct ignores the bad-value flag of the input ndarrays.
+C<idct> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7175 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::idct {
   barf "Usage: PDL::OpenCV::idct(\$src,\$flags)\n" if @_ < 1;
   my ($src,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $flags = 0 if !defined $flags;
   PDL::OpenCV::_idct_int($src,$dst,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 7190 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *idct = \&PDL::OpenCV::idct;
-#line 7197 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7205,7 +7968,15 @@ sub PDL::OpenCV::idct {
 
 =for sig
 
-  Signature: ([phys] a(l1,c1,r1); [phys] b(l2,c2,r2); [o,phys] c(l3,c3,r3); int [phys] flags(); byte [phys] conjB())
+ Signature: ([phys] a(l1,c1,r1); [phys] b(l2,c2,r2); [o,phys] c(l3,c3,r3); int [phys] flags(); byte [phys] conjB())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $c = mulSpectrums($a, $b, $flags, $conjB);
+ mulSpectrums($a, $b, $c, $flags, $conjB);  # all arguments given
+ $c = $a->mulSpectrums($b, $flags, $conjB); # method call
+ $a->mulSpectrums($b, $c, $flags, $conjB);
 
 =for ref
 
@@ -7251,41 +8022,43 @@ or not (false).
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-mulSpectrums ignores the bad-value flag of the input ndarrays.
+C<mulSpectrums> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7263 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::mulSpectrums {
   barf "Usage: PDL::OpenCV::mulSpectrums(\$a,\$b,\$flags,\$conjB)\n" if @_ < 3;
   my ($a,$b,$flags,$conjB) = @_;
+  barf "\$a undefined" if !defined $a;
+  barf "\$b undefined" if !defined $b;
+  barf "\$flags undefined" if !defined $flags;
   my ($c);
   $c = PDL->null if !defined $c;
   $conjB = 0 if !defined $conjB;
   PDL::OpenCV::_mulSpectrums_int($a,$b,$c,$flags,$conjB);
   !wantarray ? $c : ($c)
 }
-#line 7278 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *mulSpectrums = \&PDL::OpenCV::mulSpectrums;
-#line 7285 "OpenCV.pm"
 
 
 
-#line 274 "./genpp.pl"
+
+
+#line 275 "./genpp.pl"
 
 =head2 getOptimalDFTSize
 
@@ -7324,20 +8097,12 @@ vector size.
 See also:
 dft , dct , idft , idct , mulSpectrums
 
-
 =cut
-#line 7330 "OpenCV.pm"
 
-
+#line 276 "./genpp.pl"
+*getOptimalDFTSize = \&PDL::OpenCV::getOptimalDFTSize;
 
 #line 275 "./genpp.pl"
-
-*getOptimalDFTSize = \&PDL::OpenCV::getOptimalDFTSize;
-#line 7337 "OpenCV.pm"
-
-
-
-#line 274 "./genpp.pl"
 
 =head2 setRNGSeed
 
@@ -7364,28 +8129,24 @@ new state for default random number generator
 See also:
 RNG, randu, randn
 
-
 =cut
-#line 7370 "OpenCV.pm"
 
-
-
-#line 275 "./genpp.pl"
-
+#line 276 "./genpp.pl"
 *setRNGSeed = \&PDL::OpenCV::setRNGSeed;
-#line 7377 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 8137 "OpenCV.pm"
 
 
 =head2 randu
 
 =for sig
 
-  Signature: ([io,phys] dst(l1,c1,r1); [phys] low(l2,c2,r2); [phys] high(l3,c3,r3))
+ Signature: ([io,phys] dst(l1,c1,r1); [phys] low(l2,c2,r2); [phys] high(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ randu($dst, $low, $high); # all arguments given
+ $dst->randu($low, $high); # method call
 
 =for ref
 
@@ -7420,39 +8181,38 @@ exclusive upper boundary of the generated random numbers.
 See also:
 RNG, randn, theRNG
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-randu ignores the bad-value flag of the input ndarrays.
+C<randu> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7432 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::randu {
   barf "Usage: PDL::OpenCV::randu(\$dst,\$low,\$high)\n" if @_ < 3;
   my ($dst,$low,$high) = @_;
+  barf "\$dst undefined" if !defined $dst;
+  barf "\$low undefined" if !defined $low;
+  barf "\$high undefined" if !defined $high;
     
   PDL::OpenCV::_randu_int($dst,$low,$high);
   
 }
-#line 7445 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *randu = \&PDL::OpenCV::randu;
-#line 7452 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7460,7 +8220,13 @@ sub PDL::OpenCV::randu {
 
 =for sig
 
-  Signature: ([io,phys] dst(l1,c1,r1); [phys] mean(l2,c2,r2); [phys] stddev(l3,c3,r3))
+ Signature: ([io,phys] dst(l1,c1,r1); [phys] mean(l2,c2,r2); [phys] stddev(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ randn($dst, $mean, $stddev); # all arguments given
+ $dst->randn($mean, $stddev); # method call
 
 =for ref
 
@@ -7496,39 +8262,38 @@ which case a diagonal standard deviation matrix is assumed) or a square matrix.
 See also:
 RNG, randu
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-randn ignores the bad-value flag of the input ndarrays.
+C<randn> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7508 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::randn {
   barf "Usage: PDL::OpenCV::randn(\$dst,\$mean,\$stddev)\n" if @_ < 3;
   my ($dst,$mean,$stddev) = @_;
+  barf "\$dst undefined" if !defined $dst;
+  barf "\$mean undefined" if !defined $mean;
+  barf "\$stddev undefined" if !defined $stddev;
     
   PDL::OpenCV::_randn_int($dst,$mean,$stddev);
   
 }
-#line 7521 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *randn = \&PDL::OpenCV::randn;
-#line 7528 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7536,7 +8301,13 @@ sub PDL::OpenCV::randn {
 
 =for sig
 
-  Signature: ([io,phys] dst(l1,c1,r1); double [phys] iterFactor(); RNGWrapper * rng)
+ Signature: ([io,phys] dst(l1,c1,r1); double [phys] iterFactor(); RNGWrapper * rng)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ randShuffle($dst, $iterFactor, $rng); # all arguments given
+ $dst->randShuffle($iterFactor, $rng); # method call
 
 =for ref
 
@@ -7573,40 +8344,37 @@ instead.
 See also:
 RNG, sort
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-randShuffle ignores the bad-value flag of the input ndarrays.
+C<randShuffle> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7585 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::randShuffle {
   barf "Usage: PDL::OpenCV::randShuffle(\$dst,\$iterFactor,\$rng)\n" if @_ < 1;
   my ($dst,$iterFactor,$rng) = @_;
+  barf "\$dst undefined" if !defined $dst;
     $iterFactor = 1. if !defined $iterFactor;
   $rng = 0 if !defined $rng;
   PDL::OpenCV::_randShuffle_int($dst,$iterFactor,$rng);
   
 }
-#line 7599 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *randShuffle = \&PDL::OpenCV::randShuffle;
-#line 7606 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7614,7 +8382,15 @@ sub PDL::OpenCV::randShuffle {
 
 =for sig
 
-  Signature: ([phys] data(l1,c1,r1); int [phys] K(); [io,phys] bestLabels(l3,c3,r3); int [phys] attempts(); int [phys] flags(); [o,phys] centers(l7,c7,r7); double [o,phys] res(); TermCriteriaWrapper * criteria)
+ Signature: ([phys] data(l1,c1,r1); int [phys] K(); [io,phys] bestLabels(l3,c3,r3); int [phys] attempts(); int [phys] flags(); [o,phys] centers(l7,c7,r7); double [o,phys] res(); TermCriteriaWrapper * criteria)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($centers, $res) = kmeans($data, $K, $bestLabels, $attempts, $flags, $criteria);
+ kmeans($data, $K, $bestLabels, $attempts, $flags, $centers, $res, $criteria);    # all arguments given
+ ($centers, $res) = $data->kmeans($K, $bestLabels, $attempts, $flags, $criteria); # method call
+ $data->kmeans($K, $bestLabels, $attempts, $flags, $centers, $res, $criteria);
 
 =for ref
 
@@ -7683,44 +8459,467 @@ Output matrix of the cluster centers, one row per each cluster center.
 
 Returns: The function returns the compactness measure that is computed as
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-kmeans ignores the bad-value flag of the input ndarrays.
+C<kmeans> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7695 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::kmeans {
   barf "Usage: PDL::OpenCV::kmeans(\$data,\$K,\$bestLabels,\$criteria,\$attempts,\$flags)\n" if @_ < 6;
   my ($data,$K,$bestLabels,$criteria,$attempts,$flags) = @_;
+  barf "\$data undefined" if !defined $data;
+  barf "\$K undefined" if !defined $K;
+  barf "\$bestLabels undefined" if !defined $bestLabels;
+  barf "\$criteria undefined" if !defined $criteria;
+  barf "\$attempts undefined" if !defined $attempts;
+  barf "\$flags undefined" if !defined $flags;
   my ($centers,$res);
   $centers = PDL->null if !defined $centers;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::_kmeans_int($data,$K,$bestLabels,$attempts,$flags,$centers,$res,$criteria);
   !wantarray ? $res : ($centers,$res)
 }
-#line 7710 "OpenCV.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *kmeans = \&PDL::OpenCV::kmeans;
-#line 7717 "OpenCV.pm"
 
 
 
-#line 394 "./genpp.pl"
+
+
+#line 275 "./genpp.pl"
+
+=head2 setNumThreads
+
+=for ref
+
+OpenCV will try to set the number of threads for the next parallel region.
+
+=for example
+
+ setNumThreads($nthreads);
+
+If threads == 0, OpenCV will disable threading optimizations and run all it's functions
+sequentially. Passing threads \< 0 will reset threads number to system default. This function must
+be called outside of parallel region.
+OpenCV will try to run its functions with specified threads number, but some behaviour differs from
+framework:
+=over
+=item *
+`OpenMP` - No special defined behaviour.
+=item *
+`GCD` - Supports only values \<= 0.
+=back
+
+Parameters:
+
+=over
+
+=item nthreads
+
+Number of threads used by OpenCV.
+
+=back
+
+See also:
+getNumThreads, getThreadNum
+
+=cut
+
+#line 276 "./genpp.pl"
+*setNumThreads = \&PDL::OpenCV::setNumThreads;
+
+#line 275 "./genpp.pl"
+
+=head2 getNumThreads
+
+=for ref
+
+Returns the number of threads used by OpenCV for parallel regions.
+
+=for example
+
+ $res = getNumThreads;
+
+Always returns 1 if OpenCV is built without threading support.
+The exact meaning of return value depends on the threading framework used by OpenCV library:
+=over
+=item *
+`OpenMP` - An upper bound on the number of threads that could be used to form a new team.
+=item *
+`Concurrency` - The number of threads, that OpenCV will try to use for parallel regions.
+=item *
+`GCD` - Unsupported; returns the GCD thread pool limit (512) for compatibility.
+=back
+See also:
+setNumThreads, getThreadNum
+
+=cut
+
+#line 276 "./genpp.pl"
+*getNumThreads = \&PDL::OpenCV::getNumThreads;
+
+#line 275 "./genpp.pl"
+
+=head2 getThreadNum
+
+=for ref
+
+Returns the index of the currently executed thread within the current parallel region. Always
+returns 0 if called outside of parallel region.
+
+=for example
+
+ $res = getThreadNum;
+
+@deprecated Current implementation doesn't corresponding to this documentation.
+The exact meaning of the return value depends on the threading framework used by OpenCV library:
+=over
+=item *
+`TBB` - Unsupported with current 4.1 TBB release. Maybe will be supported in future.
+=item *
+`OpenMP` - The thread number, within the current team, of the calling thread.
+=item *
+`GCD` - System calling thread's ID. Never returns 0 inside parallel region.
+=back
+See also:
+setNumThreads, getNumThreads
+
+=cut
+
+#line 276 "./genpp.pl"
+*getThreadNum = \&PDL::OpenCV::getThreadNum;
+
+#line 275 "./genpp.pl"
+
+=head2 getBuildInformation
+
+=for ref
+
+Returns full configuration time cmake output.
+
+=for example
+
+ $res = getBuildInformation;
+
+Returned value is raw cmake output including version control system revision, compiler version,
+compiler flags, enabled modules and third party libraries, etc. Output format depends on target
+architecture.
+
+=cut
+
+#line 276 "./genpp.pl"
+*getBuildInformation = \&PDL::OpenCV::getBuildInformation;
+
+#line 275 "./genpp.pl"
+
+=head2 getVersionString
+
+=for ref
+
+Returns library version string
+
+=for example
+
+ $res = getVersionString;
+
+For example "3.4.1-dev".
+See also:
+getMajorVersion, getMinorVersion, getRevisionVersion
+
+=cut
+
+#line 276 "./genpp.pl"
+*getVersionString = \&PDL::OpenCV::getVersionString;
+
+#line 275 "./genpp.pl"
+
+=head2 getVersionMajor
+
+=for ref
+
+Returns major library version
+
+=for example
+
+ $res = getVersionMajor;
+
+=cut
+
+#line 276 "./genpp.pl"
+*getVersionMajor = \&PDL::OpenCV::getVersionMajor;
+
+#line 275 "./genpp.pl"
+
+=head2 getVersionMinor
+
+=for ref
+
+Returns minor library version
+
+=for example
+
+ $res = getVersionMinor;
+
+=cut
+
+#line 276 "./genpp.pl"
+*getVersionMinor = \&PDL::OpenCV::getVersionMinor;
+
+#line 275 "./genpp.pl"
+
+=head2 getVersionRevision
+
+=for ref
+
+Returns revision field of the library version
+
+=for example
+
+ $res = getVersionRevision;
+
+=cut
+
+#line 276 "./genpp.pl"
+*getVersionRevision = \&PDL::OpenCV::getVersionRevision;
+
+#line 275 "./genpp.pl"
+
+=head2 getTickCount
+
+=for ref
+
+Returns the number of ticks.
+
+=for example
+
+ $res = getTickCount;
+
+The function returns the number of ticks after the certain event (for example, when the machine was
+turned on). It can be used to initialize RNG or to measure a function execution time by reading the
+tick count before and after the function call.
+See also:
+getTickFrequency, TickMeter
+
+=cut
+
+#line 276 "./genpp.pl"
+*getTickCount = \&PDL::OpenCV::getTickCount;
+
+#line 275 "./genpp.pl"
+
+=head2 getTickFrequency
+
+=for ref
+
+Returns the number of ticks per second.
+
+=for example
+
+ $res = getTickFrequency;
+
+The function returns the number of ticks per second. That is, the following code computes the
+execution time in seconds:
+
+     double t = (double)getTickCount();
+     // do something ...
+     t = ((double)getTickCount() - t)/getTickFrequency();
+
+See also:
+getTickCount, TickMeter
+
+=cut
+
+#line 276 "./genpp.pl"
+*getTickFrequency = \&PDL::OpenCV::getTickFrequency;
+
+#line 275 "./genpp.pl"
+
+=head2 getCPUTickCount
+
+=for ref
+
+Returns the number of CPU ticks.
+
+=for example
+
+ $res = getCPUTickCount;
+
+The function returns the current number of CPU ticks on some architectures (such as x86, x64,
+PowerPC). On other platforms the function is equivalent to getTickCount. It can also be used for
+very accurate time measurements, as well as for RNG initialization. Note that in case of multi-CPU
+systems a thread, from which getCPUTickCount is called, can be suspended and resumed at another CPU
+with its own counter. So, theoretically (and practically) the subsequent calls to the function do
+not necessary return the monotonously increasing values. Also, since a modern CPU varies the CPU
+frequency depending on the load, the number of CPU clocks spent in some code cannot be directly
+converted to time units. Therefore, getTickCount is generally a preferable solution for measuring
+execution time.
+
+=cut
+
+#line 276 "./genpp.pl"
+*getCPUTickCount = \&PDL::OpenCV::getCPUTickCount;
+
+#line 275 "./genpp.pl"
+
+=head2 checkHardwareSupport
+
+=for ref
+
+Returns true if the specified feature is supported by the host hardware.
+
+=for example
+
+ $res = checkHardwareSupport($feature);
+
+The function returns true if the host hardware supports the specified feature. When user calls
+setUseOptimized(false), the subsequent calls to checkHardwareSupport() will return false until
+setUseOptimized(true) is called. This way user can dynamically switch on and off the optimized code
+in OpenCV.
+
+Parameters:
+
+=over
+
+=item feature
+
+The feature of interest, one of cv::CpuFeatures
+
+=back
+
+=cut
+
+#line 276 "./genpp.pl"
+*checkHardwareSupport = \&PDL::OpenCV::checkHardwareSupport;
+
+#line 275 "./genpp.pl"
+
+=head2 getHardwareFeatureName
+
+=for ref
+
+Returns feature name by ID
+
+=for example
+
+ $res = getHardwareFeatureName($feature);
+
+Returns empty string if feature is not defined
+
+=cut
+
+#line 276 "./genpp.pl"
+*getHardwareFeatureName = \&PDL::OpenCV::getHardwareFeatureName;
+
+#line 275 "./genpp.pl"
+
+=head2 getCPUFeaturesLine
+
+=for ref
+
+Returns list of CPU features enabled during compilation.
+
+=for example
+
+ $res = getCPUFeaturesLine;
+
+Returned value is a string containing space separated list of CPU features with following markers:
+- no markers - baseline features
+- prefix `*` - features enabled in dispatcher
+- suffix `?` - features enabled but not available in HW
+Example: `SSE SSE2 SSE3 *SSE4.1 *SSE4.2 *FP16 *AVX *AVX2 *AVX512-SKX?`
+
+=cut
+
+#line 276 "./genpp.pl"
+*getCPUFeaturesLine = \&PDL::OpenCV::getCPUFeaturesLine;
+
+#line 275 "./genpp.pl"
+
+=head2 getNumberOfCPUs
+
+=for ref
+
+Returns the number of logical CPUs available for the process.
+
+=for example
+
+ $res = getNumberOfCPUs;
+
+=cut
+
+#line 276 "./genpp.pl"
+*getNumberOfCPUs = \&PDL::OpenCV::getNumberOfCPUs;
+
+#line 275 "./genpp.pl"
+
+=head2 setUseOptimized
+
+=for ref
+
+Enables or disables the optimized code.
+
+=for example
+
+ setUseOptimized($onoff);
+
+The function can be used to dynamically turn on and off optimized dispatched code (code that uses SSE4.2, AVX/AVX2,
+and other instructions on the platforms that support it). It sets a global flag that is further
+checked by OpenCV functions. Since the flag is not checked in the inner OpenCV loops, it is only
+safe to call the function on the very top level in your application where you can be sure that no
+other OpenCV function is currently executed.
+By default, the optimized code is enabled unless you disable it in CMake. The current status can be
+retrieved using useOptimized.
+
+Parameters:
+
+=over
+
+=item onoff
+
+The boolean flag specifying whether the optimized code should be used (onoff=true)
+or not (onoff=false).
+
+=back
+
+=cut
+
+#line 276 "./genpp.pl"
+*setUseOptimized = \&PDL::OpenCV::setUseOptimized;
+
+#line 275 "./genpp.pl"
+
+=head2 useOptimized
+
+=for ref
+
+Returns the status of optimized code usage.
+
+=for example
+
+ $res = useOptimized;
+
+The function returns true if the optimized code is enabled. Otherwise, it returns false.
+
+=cut
+
+#line 276 "./genpp.pl"
+*useOptimized = \&PDL::OpenCV::useOptimized;
+
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::Algorithm
-
 
 =for ref
 
@@ -7734,15 +8933,11 @@ etc.).
 Here is example of SimpleBlobDetector use in your application via Algorithm interface:
 @snippet snippets/core_various.cpp Algorithm
 
-
 =cut
 
 @PDL::OpenCV::Algorithm::ISA = qw();
-#line 7742 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 clear
 
@@ -7754,13 +8949,9 @@ Clears the algorithm state
 
  $obj->clear;
 
-
 =cut
-#line 7760 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 write
 
@@ -7777,11 +8968,8 @@ simplified API for language bindings
 @overload
 
 =cut
-#line 7781 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 read
 
@@ -7793,13 +8981,9 @@ Reads algorithm parameters from a file storage
 
  $obj->read($fn);
 
-
 =cut
-#line 7799 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 empty
 
@@ -7811,13 +8995,9 @@ Returns true if the Algorithm is empty (e.g. in the very beginning or after unsu
 
  $res = $obj->empty;
 
-
 =cut
-#line 7817 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 save
 
@@ -7831,11 +9011,8 @@ Saves the algorithm to a file.
 In order to make this method work, the derived class must implement Algorithm::write(FileStorage& fs).
 
 =cut
-#line 7835 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 getDefaultName
 
@@ -7849,14 +9026,10 @@ Returns the algorithm string identifier.
 This string is used as top level xml/yml node tag when the object is saved to a file or string.
 
 =cut
-#line 7853 "OpenCV.pm"
 
-
-
-#line 394 "./genpp.pl"
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::DMatch
-
 
 =for ref
 
@@ -7865,15 +9038,11 @@ Class for matching keypoint descriptors
 query descriptor index, train descriptor index, train image index, and distance between
 descriptors.
 
-
 =cut
 
 @PDL::OpenCV::DMatch::ISA = qw();
-#line 7873 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new
 
@@ -7883,13 +9052,9 @@ descriptors.
 
  $obj = PDL::OpenCV::DMatch->new;
 
-
 =cut
-#line 7889 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new2
 
@@ -7899,13 +9064,9 @@ descriptors.
 
  $obj = PDL::OpenCV::DMatch->new2($_queryIdx,$_trainIdx,$_distance);
 
-
 =cut
-#line 7905 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new3
 
@@ -7915,16 +9076,11 @@ descriptors.
 
  $obj = PDL::OpenCV::DMatch->new3($_queryIdx,$_trainIdx,$_imgIdx,$_distance);
 
-
 =cut
-#line 7921 "OpenCV.pm"
 
-
-
-#line 394 "./genpp.pl"
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::FileNode
-
 
 =for ref
 
@@ -7939,15 +9095,11 @@ accessed by index. Type of the file node can be determined using FileNode::type 
 Note that file nodes are only used for navigating file storages opened for reading. When a file
 storage is opened for writing, no data is stored in memory after it is written.
 
-
 =cut
 
 @PDL::OpenCV::FileNode::ISA = qw();
-#line 7947 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new
 
@@ -7963,11 +9115,8 @@ These constructors are used to create a default file node, construct it from obs
 from the another file node.
 
 =cut
-#line 7967 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 getNode
 
@@ -7989,13 +9138,9 @@ Name of an element in the mapping node.
 
 =back
 
-
 =cut
-#line 7995 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 at
 
@@ -8017,21 +9162,21 @@ Index of an element in the sequence node.
 
 =back
 
-
 =cut
-#line 8023 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 9167 "OpenCV.pm"
 
 
 =head2 FileNode_keys
 
 =for sig
 
-  Signature: (P(); C(); FileNodeWrapper * self; [o] vector_StringWrapper * res)
+ Signature: (; FileNodeWrapper * self; [o] vector_StringWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = FileNode_keys($self);
+ FileNode_keys($self, $res);  # all arguments given
 
 =for ref
 
@@ -8043,38 +9188,39 @@ Returns keys of a mapping node.
 
 Returns: Keys of a mapping node.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-FileNode_keys ignores the bad-value flag of the input ndarrays.
+C<FileNode_keys> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8055 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::FileNode::keys {
   barf "Usage: PDL::OpenCV::FileNode::keys(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($res);
   
   PDL::OpenCV::FileNode::_FileNode_keys_int($self,$res);
   !wantarray ? $res : ($res)
 }
-#line 8069 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 8074 "OpenCV.pm"
 
 
 
-#line 274 "./genpp.pl"
+
+
+#line 275 "./genpp.pl"
 
 =head2 type
 
@@ -8088,13 +9234,9 @@ Returns type of the node.
 
 Returns: Type of the node. See FileNode::Type
 
-
 =cut
-#line 8094 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 empty
 
@@ -8104,13 +9246,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->empty;
 
-
 =cut
-#line 8110 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isNone
 
@@ -8120,13 +9258,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->isNone;
 
-
 =cut
-#line 8126 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isSeq
 
@@ -8136,13 +9270,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->isSeq;
 
-
 =cut
-#line 8142 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isMap
 
@@ -8152,13 +9282,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->isMap;
 
-
 =cut
-#line 8158 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isInt
 
@@ -8168,13 +9294,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->isInt;
 
-
 =cut
-#line 8174 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isReal
 
@@ -8184,13 +9306,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->isReal;
 
-
 =cut
-#line 8190 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isString
 
@@ -8200,13 +9318,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->isString;
 
-
 =cut
-#line 8206 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isNamed
 
@@ -8216,13 +9330,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->isNamed;
 
-
 =cut
-#line 8222 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 name
 
@@ -8232,13 +9342,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->name;
 
-
 =cut
-#line 8238 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 size
 
@@ -8248,13 +9354,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->size;
 
-
 =cut
-#line 8254 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 rawSize
 
@@ -8264,13 +9366,9 @@ Returns: Type of the node. See FileNode::Type
 
  $res = $obj->rawSize;
 
-
 =cut
-#line 8270 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 real
 
@@ -8284,11 +9382,8 @@ Internal method used when reading FileStorage.
 Sets the type (int, real or string) and value of the previously created node.
 
 =cut
-#line 8288 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 string
 
@@ -8298,21 +9393,21 @@ Sets the type (int, real or string) and value of the previously created node.
 
  $res = $obj->string;
 
-
 =cut
-#line 8304 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 9398 "OpenCV.pm"
 
 
 =head2 FileNode_mat
 
 =for sig
 
-  Signature: ([o,phys] res(l2,c2,r2); FileNodeWrapper * self)
+ Signature: ([o,phys] res(l2,c2,r2); FileNodeWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = FileNode_mat($self);
+ FileNode_mat($res, $self);  # all arguments given
 
 =for ref
 
@@ -8322,57 +9417,52 @@ Sets the type (int, real or string) and value of the previously created node.
 
  $res = $obj->mat;
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-FileNode_mat ignores the bad-value flag of the input ndarrays.
+C<FileNode_mat> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8334 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::FileNode::mat {
   barf "Usage: PDL::OpenCV::FileNode::mat(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::FileNode::_FileNode_mat_int($res,$self);
   !wantarray ? $res : ($res)
 }
-#line 8348 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 8353 "OpenCV.pm"
 
 
 
-#line 394 "./genpp.pl"
+
+
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::FileStorage
-
 
 =for ref
 
 XML/YAML/JSON file storage class that encapsulates all the information necessary for writing or
 reading data to/from a file.
 
-
-
 =cut
 
 @PDL::OpenCV::FileStorage::ISA = qw();
-#line 8372 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new
 
@@ -8388,11 +9478,8 @@ The full constructor opens the file. Alternatively you can use the default const
 call FileStorage::open.
 
 =cut
-#line 8392 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new2
 
@@ -8407,11 +9494,8 @@ call FileStorage::open.
 @copydoc open()
 
 =cut
-#line 8411 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 open
 
@@ -8452,13 +9536,9 @@ Encoding of the file. Note that UTF-16 XML encoding is not supported currently a
 
 =back
 
-
 =cut
-#line 8458 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 isOpened
 
@@ -8473,13 +9553,9 @@ Checks whether the file is opened.
 Returns: true if the object is associated with the current file and false otherwise. It is a
      good practice to call this method after you tried to open a file.
 
-
 =cut
-#line 8479 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 release
 
@@ -8494,11 +9570,8 @@ Closes the file and releases all the memory buffers.
 Call this method after all I/O operations with the storage are finished.
 
 =cut
-#line 8498 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 releaseAndGetString
 
@@ -8514,11 +9587,8 @@ Call this method after all I/O operations with the storage are finished. If the 
 opened for writing data and FileStorage::WRITE was specified
 
 =cut
-#line 8518 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 getFirstTopLevelNode
 
@@ -8532,13 +9602,9 @@ Returns the first element of the top-level mapping.
 
 Returns: The first element of the top-level mapping.
 
-
 =cut
-#line 8538 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 root
 
@@ -8564,13 +9630,9 @@ Zero-based index of the stream. In most cases there is only one stream in the fi
 
 Returns: The top-level mapping.
 
-
 =cut
-#line 8570 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 getNode
 
@@ -8583,11 +9645,8 @@ Returns: The top-level mapping.
 @overload
 
 =cut
-#line 8587 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 write
 
@@ -8617,13 +9676,9 @@ Value of the written object.
 
 =back
 
-
 =cut
-#line 8623 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 write2
 
@@ -8633,13 +9688,9 @@ Value of the written object.
 
  $obj->write2($name,$val);
 
-
 =cut
-#line 8639 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 write3
 
@@ -8649,21 +9700,21 @@ Value of the written object.
 
  $obj->write3($name,$val);
 
-
 =cut
-#line 8655 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 9705 "OpenCV.pm"
 
 
 =head2 FileStorage_write4
 
 =for sig
 
-  Signature: ([phys] val(l3,c3,r3); FileStorageWrapper * self; StringWrapper* name)
+ Signature: ([phys] val(l3,c3,r3); FileStorageWrapper * self; StringWrapper* name)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ FileStorage_write4($val, $self, $name); # all arguments given
+ $val->FileStorage_write4($self, $name); # method call
 
 =for ref
 
@@ -8671,37 +9722,37 @@ Value of the written object.
 
  $obj->write4($name,$val);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-FileStorage_write4 ignores the bad-value flag of the input ndarrays.
+C<FileStorage_write4> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8683 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::FileStorage::write4 {
   barf "Usage: PDL::OpenCV::FileStorage::write4(\$self,\$name,\$val)\n" if @_ < 3;
   my ($self,$name,$val) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$name undefined" if !defined $name;
+  barf "\$val undefined" if !defined $val;
     
   PDL::OpenCV::FileStorage::_FileStorage_write4_int($val,$self,$name);
   
 }
-#line 8696 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 8701 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8709,7 +9760,12 @@ sub PDL::OpenCV::FileStorage::write4 {
 
 =for sig
 
-  Signature: (P(); C(); FileStorageWrapper * self; StringWrapper* name; vector_StringWrapper * val)
+ Signature: (; FileStorageWrapper * self; StringWrapper* name; vector_StringWrapper * val)
+ Types: (double)
+
+=for usage
+
+ FileStorage_write5($self, $name, $val); # all arguments given
 
 =for ref
 
@@ -8717,37 +9773,40 @@ sub PDL::OpenCV::FileStorage::write4 {
 
  $obj->write5($name,$val);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-FileStorage_write5 ignores the bad-value flag of the input ndarrays.
+C<FileStorage_write5> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8729 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::FileStorage::write5 {
   barf "Usage: PDL::OpenCV::FileStorage::write5(\$self,\$name,\$val)\n" if @_ < 3;
   my ($self,$name,$val) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$name undefined" if !defined $name;
+  barf "\$val undefined" if !defined $val;
     
   PDL::OpenCV::FileStorage::_FileStorage_write5_int($self,$name,$val);
   
 }
-#line 8742 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 8747 "OpenCV.pm"
 
 
 
-#line 274 "./genpp.pl"
+
+
+#line 275 "./genpp.pl"
 
 =head2 writeComment
 
@@ -8778,13 +9837,9 @@ If true, the function tries to put the comment at the end of current line.
 
 =back
 
-
 =cut
-#line 8784 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 startWriteStruct
 
@@ -8816,13 +9871,9 @@ optional name of the type you store. The effect of setting this depends on the s
 
 =back
 
-
 =cut
-#line 8822 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 endWriteStruct
 
@@ -8834,13 +9885,9 @@ Finishes writing nested structure (should pair startWriteStruct())
 
  $obj->endWriteStruct;
 
-
 =cut
-#line 8840 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 getFormat
 
@@ -8855,16 +9902,11 @@ Returns the current format.
 
 Returns: The current format, see FileStorage::Mode
 
-
 =cut
-#line 8861 "OpenCV.pm"
 
-
-
-#line 394 "./genpp.pl"
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::KeyPoint
-
 
 =for ref
 
@@ -8878,15 +9920,11 @@ keypoint neighborhood is then analyzed by another algorithm that builds a descri
 represented as a feature vector). The keypoints representing the same object in different images
 can then be matched using %KDTree or another method.
 
-
 =cut
 
 @PDL::OpenCV::KeyPoint::ISA = qw();
-#line 8886 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new
 
@@ -8896,13 +9934,9 @@ can then be matched using %KDTree or another method.
 
  $obj = PDL::OpenCV::KeyPoint->new;
 
-
 =cut
-#line 8902 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new2
 
@@ -8947,21 +9981,23 @@ object id
 
 =back
 
-
 =cut
-#line 8953 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 9986 "OpenCV.pm"
 
 
 =head2 KeyPoint_convert
 
 =for sig
 
-  Signature: (float [o,phys] points2f(n2=2,n2d0); int [phys] keypointIndexes(n3d0); vector_KeyPointWrapper * keypoints)
+ Signature: (float [o,phys] points2f(n2=2,n2d0); int [phys] keypointIndexes(n3d0); vector_KeyPointWrapper * keypoints)
+ Types: (double)
+
+=for usage
+
+ $points2f = KeyPoint_convert($keypointIndexes, $keypoints);
+ KeyPoint_convert($points2f, $keypointIndexes, $keypoints);  # all arguments given
+ $points2f = $keypointIndexes->KeyPoint_convert($keypoints); # method call
+ $points2f->KeyPoint_convert($keypointIndexes, $keypoints);
 
 =for ref
 
@@ -8994,39 +10030,37 @@ Array of indexes of keypoints to be converted to points. (Acts like a mask to
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-KeyPoint_convert ignores the bad-value flag of the input ndarrays.
+C<KeyPoint_convert> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9006 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::KeyPoint::convert {
   barf "Usage: PDL::OpenCV::KeyPoint::convert(\$keypoints,\$keypointIndexes)\n" if @_ < 1;
   my ($keypoints,$keypointIndexes) = @_;
+  barf "\$keypoints undefined" if !defined $keypoints;
   my ($points2f);
   $points2f = PDL->null if !defined $points2f;
   $keypointIndexes = empty(long) if !defined $keypointIndexes;
   PDL::OpenCV::KeyPoint::_KeyPoint_convert_int($points2f,$keypointIndexes,$keypoints);
   !wantarray ? $points2f : ($points2f)
 }
-#line 9021 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 9026 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9034,7 +10068,15 @@ sub PDL::OpenCV::KeyPoint::convert {
 
 =for sig
 
-  Signature: (float [phys] points2f(n1=2,n1d0); float [phys] size(); float [phys] response(); int [phys] octave(); int [phys] class_id(); [o] vector_KeyPointWrapper * keypoints)
+ Signature: (float [phys] points2f(n1=2,n1d0); float [phys] size(); float [phys] response(); int [phys] octave(); int [phys] class_id(); [o] vector_KeyPointWrapper * keypoints)
+ Types: (double)
+
+=for usage
+
+ $keypoints = KeyPoint_convert2($points2f, $size, $response, $octave, $class_id);
+ KeyPoint_convert2($points2f, $size, $response, $octave, $class_id, $keypoints);  # all arguments given
+ $keypoints = $points2f->KeyPoint_convert2($size, $response, $octave, $class_id); # method call
+ $points2f->KeyPoint_convert2($size, $response, $octave, $class_id, $keypoints);
 
 =for ref
 
@@ -9075,23 +10117,25 @@ object id
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-KeyPoint_convert2 ignores the bad-value flag of the input ndarrays.
+C<KeyPoint_convert2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9087 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::KeyPoint::convert2 {
   barf "Usage: PDL::OpenCV::KeyPoint::convert2(\$points2f,\$size,\$response,\$octave,\$class_id)\n" if @_ < 1;
   my ($points2f,$size,$response,$octave,$class_id) = @_;
+  barf "\$points2f undefined" if !defined $points2f;
   my ($keypoints);
   $size = 1 if !defined $size;
   $response = 1 if !defined $response;
@@ -9100,16 +10144,15 @@ sub PDL::OpenCV::KeyPoint::convert2 {
   PDL::OpenCV::KeyPoint::_KeyPoint_convert2_int($points2f,$size,$response,$octave,$class_id,$keypoints);
   !wantarray ? $keypoints : ($keypoints)
 }
-#line 9104 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 9109 "OpenCV.pm"
 
 
 
-#line 274 "./genpp.pl"
+
+
+#line 275 "./genpp.pl"
 
 =head2 overlap
 
@@ -9137,16 +10180,11 @@ Second keypoint
 
 =back
 
-
 =cut
-#line 9143 "OpenCV.pm"
 
-
-
-#line 394 "./genpp.pl"
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::Moments
-
 
 =for ref
 
@@ -9171,18 +10209,13 @@ contour.
 Since the contour moments are computed using Green formula, you may get seemingly odd results for
 contours with self-intersections, e.g. a zero area (m00) for butterfly-shaped contours.
 
-
 =cut
 
 @PDL::OpenCV::Moments::ISA = qw();
-#line 9179 "OpenCV.pm"
 
-
-
-#line 394 "./genpp.pl"
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::RNG
-
 
 =for ref
 
@@ -9198,15 +10231,11 @@ Gaussian-distribution random numbers are generated using the Ziggurat
 algorithm ( <http://en.wikipedia.org/wiki/Ziggurat_algorithm> ),
 introduced by G. Marsaglia and W. W. Tsang.
 
-
 =cut
 
 @PDL::OpenCV::RNG::ISA = qw();
-#line 9206 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new
 
@@ -9225,11 +10254,8 @@ second form sets the state to the specified value. If you passed state=0
 singular random number sequence, consisting of all zeros.
 
 =cut
-#line 9229 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new2
 
@@ -9251,21 +10277,21 @@ Parameters:
 
 =back
 
-
 =cut
-#line 9257 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 10282 "OpenCV.pm"
 
 
 =head2 RNG_fill
 
 =for sig
 
-  Signature: ([io,phys] mat(l2,c2,r2); int [phys] distType(); [phys] a(l4,c4,r4); [phys] b(l5,c5,r5); byte [phys] saturateRange(); RNGWrapper * self)
+ Signature: ([io,phys] mat(l2,c2,r2); int [phys] distType(); [phys] a(l4,c4,r4); [phys] b(l5,c5,r5); byte [phys] saturateRange(); RNGWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ RNG_fill($mat, $distType, $a, $b, $saturateRange, $self); # all arguments given
+ $mat->RNG_fill($distType, $a, $b, $saturateRange, $self); # method call
 
 =for ref
 
@@ -9328,40 +10354,44 @@ pre-saturation flag; for uniform distribution only;
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-RNG_fill ignores the bad-value flag of the input ndarrays.
+C<RNG_fill> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9340 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::RNG::fill {
   barf "Usage: PDL::OpenCV::RNG::fill(\$self,\$mat,\$distType,\$a,\$b,\$saturateRange)\n" if @_ < 5;
   my ($self,$mat,$distType,$a,$b,$saturateRange) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$mat undefined" if !defined $mat;
+  barf "\$distType undefined" if !defined $distType;
+  barf "\$a undefined" if !defined $a;
+  barf "\$b undefined" if !defined $b;
     $saturateRange = 0 if !defined $saturateRange;
   PDL::OpenCV::RNG::_RNG_fill_int($mat,$distType,$a,$b,$saturateRange,$self);
   
 }
-#line 9353 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 9358 "OpenCV.pm"
 
 
 
-#line 394 "./genpp.pl"
+
+
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::RNG_MT19937
-
 
 =for ref
 
@@ -9370,18 +10400,13 @@ Mersenne Twister random number generator
 Inspired by http://www.math.sci.hiroshima-u.ac.jp/~m-mat/MT/MT2002/CODES/mt19937ar.c
 @todo document
 
-
 =cut
 
 @PDL::OpenCV::RNG_MT19937::ISA = qw();
-#line 9378 "OpenCV.pm"
 
-
-
-#line 394 "./genpp.pl"
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::RotatedRect
-
 
 =for ref
 
@@ -9395,16 +10420,11 @@ The sample below demonstrates how to use RotatedRect:
 See also:
 CamShift, fitEllipse, minAreaRect, CvBox2D
 
-
-
 =cut
 
 @PDL::OpenCV::RotatedRect::ISA = qw();
-#line 9404 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new
 
@@ -9414,21 +10434,23 @@ CamShift, fitEllipse, minAreaRect, CvBox2D
 
  $obj = PDL::OpenCV::RotatedRect->new;
 
-
 =cut
-#line 9420 "OpenCV.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 10439 "OpenCV.pm"
 
 
 =head2 RotatedRect_new2
 
 =for sig
 
-  Signature: (float [phys] center(n2=2); float [phys] size(n3=2); float [phys] angle(); char * klass; [o] RotatedRectWrapper * res)
+ Signature: (float [phys] center(n2=2); float [phys] size(n3=2); float [phys] angle(); char * klass; [o] RotatedRectWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = RotatedRect_new2($center, $size, $angle, $klass);
+ RotatedRect_new2($center, $size, $angle, $klass, $res);  # all arguments given
+ $res = $center->RotatedRect_new2($size, $angle, $klass); # method call
+ $center->RotatedRect_new2($size, $angle, $klass, $res);
 
 =for ref
 
@@ -9457,38 +10479,39 @@ The rotation angle in a clockwise direction. When the angle is 0, 90, 180, 270 e
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-RotatedRect_new2 ignores the bad-value flag of the input ndarrays.
+C<RotatedRect_new2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9469 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::RotatedRect::new2 {
   barf "Usage: PDL::OpenCV::RotatedRect::new2(\$klass,\$center,\$size,\$angle)\n" if @_ < 4;
   my ($klass,$center,$size,$angle) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$center undefined" if !defined $center;
+  barf "\$size undefined" if !defined $size;
+  barf "\$angle undefined" if !defined $angle;
   my ($res);
   
   PDL::OpenCV::RotatedRect::_RotatedRect_new2_int($center,$size,$angle,$klass,$res);
   !wantarray ? $res : ($res)
 }
-#line 9483 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 9488 "OpenCV.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9496,7 +10519,13 @@ sub PDL::OpenCV::RotatedRect::new2 {
 
 =for sig
 
-  Signature: (indx [o,phys] res(n2=4); RotatedRectWrapper * self)
+ Signature: (indx [o,phys] res(n2=4); RotatedRectWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $res = RotatedRect_boundingRect($self);
+ RotatedRect_boundingRect($res, $self);  # all arguments given
 
 =for ref
 
@@ -9516,41 +10545,41 @@ The points array for storing rectangle vertices. The order is bottomLeft, topLef
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-RotatedRect_boundingRect ignores the bad-value flag of the input ndarrays.
+C<RotatedRect_boundingRect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9528 "OpenCV.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::RotatedRect::boundingRect {
   barf "Usage: PDL::OpenCV::RotatedRect::boundingRect(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::RotatedRect::_RotatedRect_boundingRect_int($res,$self);
   !wantarray ? $res : ($res)
 }
-#line 9542 "OpenCV.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 9547 "OpenCV.pm"
 
 
 
-#line 394 "./genpp.pl"
+
+
+#line 392 "./genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::TermCriteria
-
 
 =for ref
 
@@ -9559,15 +10588,11 @@ The class defining termination criteria for iterative algorithms.
 You can initialize it by default constructor and then override any parameters, or the structure may
 be fully initialized using the advanced variant of the constructor.
 
-
 =cut
 
 @PDL::OpenCV::TermCriteria::ISA = qw();
-#line 9567 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new
 
@@ -9577,13 +10602,9 @@ be fully initialized using the advanced variant of the constructor.
 
  $obj = PDL::OpenCV::TermCriteria->new;
 
-
 =cut
-#line 9583 "OpenCV.pm"
 
-
-
-#line 274 "./genpp.pl"
+#line 275 "./genpp.pl"
 
 =head2 new2
 
@@ -9611,13 +10632,173 @@ The desired accuracy or change in parameters at which the iterative algorithm st
 
 =back
 
+=cut
+
+#line 392 "./genpp.pl"
+
+=head1 METHODS for PDL::OpenCV::TickMeter
+
+=for ref
+
+a Class to measure passing time.
+
+The class computes passing time by counting the number of ticks per second. That is, the following code computes the
+execution time in seconds:
+@snippet snippets/core_various.cpp TickMeter_total
+It is also possible to compute the average time over multiple runs:
+@snippet snippets/core_various.cpp TickMeter_average
+See also:
+getTickCount, getTickFrequency
 
 =cut
-#line 9617 "OpenCV.pm"
 
+@PDL::OpenCV::TickMeter::ISA = qw();
 
+#line 275 "./genpp.pl"
 
-#line 441 "./genpp.pl"
+=head2 new
+
+=for ref
+
+=for example
+
+ $obj = PDL::OpenCV::TickMeter->new;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 start
+
+=for ref
+
+=for example
+
+ $obj->start;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 stop
+
+=for ref
+
+=for example
+
+ $obj->stop;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getTimeTicks
+
+=for ref
+
+=for example
+
+ $res = $obj->getTimeTicks;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getTimeMicro
+
+=for ref
+
+=for example
+
+ $res = $obj->getTimeMicro;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getTimeMilli
+
+=for ref
+
+=for example
+
+ $res = $obj->getTimeMilli;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getTimeSec
+
+=for ref
+
+=for example
+
+ $res = $obj->getTimeSec;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getCounter
+
+=for ref
+
+=for example
+
+ $res = $obj->getCounter;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getFPS
+
+=for ref
+
+=for example
+
+ $res = $obj->getFPS;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getAvgTimeSec
+
+=for ref
+
+=for example
+
+ $res = $obj->getAvgTimeSec;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 getAvgTimeMilli
+
+=for ref
+
+=for example
+
+ $res = $obj->getAvgTimeMilli;
+
+=cut
+
+#line 275 "./genpp.pl"
+
+=head2 reset
+
+=for ref
+
+=for example
+
+ $obj->reset;
+
+=cut
+
+#line 440 "./genpp.pl"
 
 =head1 CONSTANTS
 
@@ -9849,13 +11030,13 @@ The desired accuracy or change in parameters at which the iterative algorithm st
 
 =item PDL::OpenCV::CV_64FC(int n)
 
+=item PDL::OpenCV::INT_MAX()
+
 =item PDL::OpenCV::CV_PI()
 
 =item PDL::OpenCV::CV_2PI()
 
 =item PDL::OpenCV::CV_LOG2()
-
-=item PDL::OpenCV::INT_MAX()
 
 =item PDL::OpenCV::Error::StsOk()
 
@@ -10197,17 +11378,38 @@ The desired accuracy or change in parameters at which the iterative algorithm st
 
 =item PDL::OpenCV::_OutputArray::DEPTH_MASK_FLT()
 
-
 =back
 
 =cut
-#line 10205 "OpenCV.pm"
 
+#line 151 "opencv.pd"
 
+=head1 MAINTENANCE
 
+If the user wants to add additional OpenCV functions and classes
+to the automatic wrapper generator scripts, the user must optionally
+edit the F<maint/genlists> script, specifically the C<%force> hash
+with additional functions, and/or optionally, add a header file to
+F<maint/headers.txt> for the automatic generation of function
+wrappers from those headers. If the headers are in a module in
+OpenCV, the user may have to declare the module in F<maint/headers.txt>
+to include it.
 
+To run and auto-generate the wrapper scripts the user must do the
+following in order, one level up from the repository code, as shown
+below:
 
-#line 129 "opencv.pd"
+  git clone https://github.com/opencv/opencv.git opencv
+  cd opencv
+  git checkout 4.5.0 ## or whatever 4.x.0 version you want to try
+  cd ../PDL-OpenCV
+  perl ./maint/genlists all
+  perl Makefile.PL
+  make
+  make test
+
+The developer must add tests for any new functions they add to the
+C<%force> hash in the F<maint/genlists> script.
 
 =head1 BUGS
 
@@ -10219,10 +11421,7 @@ or on the mailing list(s) at L<https://pdl.perl.org/?page=mailing-lists>.
 Ingo Schmid and the PDL Porters. Same terms as PDL itself.
 
 =cut
-#line 10223 "OpenCV.pm"
-
-
-
+#line 11425 "OpenCV.pm"
 
 # Exit with OK status
 

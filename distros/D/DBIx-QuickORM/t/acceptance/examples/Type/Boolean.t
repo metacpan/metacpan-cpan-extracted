@@ -91,6 +91,13 @@ do_for_pg {
     ref_is($false, JSON::PP::false(), "inflate false");
 }
 
+# TO_JSON
+{
+    my $true = DBIx::QuickORM::Type::Boolean->TO_JSON('t');                                             # JSON::PP::true
+
+    ref_is($true, JSON::PP::true(), "TO_JSON()");
+}
+
 # deflate
 {
     my $type = 'DBIx::QuickORM::Type::Boolean';

@@ -52,6 +52,9 @@ is(get(file('failure')),'original','failed save preserves original bytes');
 my @leftovers=glob(File::Spec->catfile($dir,'.pvim-save-*')); is(scalar @leftovers,0,'failed save removes temporary output');
 SKIP: {
     skip 'Perl without large file seek',2 unless ($Config{lseeksize} || 0) >= 8;
+    # Windows may allocate the entire gap when writing beyond EOF.
+    skip 'Set PVIM_TEST_LARGE_OFFSET=1 on Windows to exercise a 3 GiB temporary file',2
+        if $^O eq 'MSWin32' && ($ENV{PVIM_TEST_LARGE_OFFSET} || '') ne '1';
     my $large=PVim::Store->new; my $offset=3*1024*1024*1024;
     seek($large->{data},$offset,0) or die $!; print {$large->{data}} "tail\n" or die $!;
     $large->_record($offset,4,1); $large->{pieces}=[[0,1]]; $large->reindex;

@@ -42,7 +42,7 @@ my %WriteMakefileArgs = (
     "utf8" => 0,
     "vars" => 0
   },
-  "VERSION" => "1.77",
+  "VERSION" => "1.78",
   "test" => {
     "TESTS" => "t/*.t"
   }

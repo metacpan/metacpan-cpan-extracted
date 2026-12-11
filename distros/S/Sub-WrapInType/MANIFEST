@@ -4,7 +4,8 @@ LICENSE
 META.json
 README.md
 cpanfile
-cpanfile.snapshot
+lib/Error/TypeTiny/Assertion/ReturnValue.pm
+lib/Error/TypeTiny/WrongNumberOfParameters/ReturnValue.pm
 lib/Sub/WrapInType.pm
 minil.toml
 t/00_compile.t

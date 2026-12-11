@@ -28,7 +28,7 @@ documentation uses.
 A database is scanned once per process, whichever way you connect. After
 changing its tables, pass `rescan => 1` to `new()`.
 
-For more details see [new](#attributes-and-methods).
+For more details see [new](#construction).
 
 ### CREDENTIALS
 
@@ -415,104 +415,230 @@ For more details see [DBIx::QuickORM::Manual::Background](https://metacpan.org/p
 
 See [DBIx::QuickORM::Manual](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual) for the manual's index.
 
-# ATTRIBUTES AND METHODS
+# CONSTRUCTION
 
 - $orm = DBIx::QuickORM->new(credentials => \\%credentials, %OPTS)
 - $orm = DBIx::QuickORM->new(connect => sub { ... }, %OPTS)
-- $orm = DBIx::QuickORM->new(%OPTS)
+- $orm = DBIx::QuickORM->new(dbh => $dbh, %OPTS)
 
-    Connects, scans the database, applies the options to what the scan found, and
-    returns the ORM.
+Connects, scans the database, applies the options to what the scan found, and
+returns the ORM.
 
-    **Arguments:**
+    my $orm = DBIx::QuickORM->new(
+        credentials  => {
+            dsn  => $dsn,
+            user => $user,
+            pass => $pass,
+        },
+        omit         => {users => ['prefs']},    # selected only when asked for
+        row_classes  => {posts => undef},        # posts come back as hashrefs
+        retain_cache => 1,
+    );
 
-    - credentials => {dsn => $dsn, user => $user, pass => $pass, attrs => \\%attrs} - Required, or `connect` or `dbh`: Arguments for `DBI->connect`.
-    - connect => sub { ... } - Required, or `credentials` or `dbh`: Returns a new DBI handle each time it is called.
-    - dbh => $dbh - Required, or `credentials` or `connect`: A DBI handle the ORM takes over (see ["EXISTING DBH"](#existing-dbh)).
-    - db\_map => $map - Optional: A [DBIx::QuickORM::Map](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AMap), or its data, used instead of a scan.
-    - rescan => $bool - Optional: Scan again even when this process scanned the database before.
-    - autotype => \\@types - Optional: The types tried on each field. Pass undef for none.
-    - append\_autotype => \\@types - Optional: More types, tried after `autotype`.
-    - types => {$table => {$field => $type}} - Optional: Set a field's type, or remove it with undef.
-    - type\_options => {$type => \\%hints} - Optional: Field hints for every field of a type.
-    - time\_zone => $zone - Optional: The session time zone, `UTC` by default. Alias: `tz`.
-    - datetime\_parsers => \\@parsers - Optional: More parsers for date and time text.
-    - fks => {$table => {$other\_table => \[\\%link, ...\]}} - Optional: Foreign keys the database does not declare.
-    - pks => {$table => \\@fields} - Optional: Primary keys for views, and tables without one.
-    - elective => \\@tables - Optional: Tables the database may lack.
-    - omit => {$table => \\@fields} - Optional: Fields left out of default selects.
-    - default\_fields => {$table => \\@fields} - Optional: The only fields selected by default, plus the primary key.
-    - auto\_omit => {types => \\@types, db\_types => \\@db\_types} - Optional: Leave fields of these types out of default selects.
-    - row\_class => $class - Optional: The default row class, [DBIx::QuickORM::Row](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARow). Pass undef for hashrefs.
-    - row\_classes => {$table => $class} - Optional: Row classes for single tables. Pass undef for hashrefs.
-    - row\_namespace => $namespace - Optional: Each table gets the row class named after it under this namespace, when one exists.
-    - row\_class\_name => sub { my ($table) = @\_; ... } - Optional: Returns a table's class name under `row_namespace`.
-    - lookup => $class - Optional: The lookup table class, `Identity` by default (see [DBIx::QuickORM::LookupTable](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ALookupTable)).
-    - retain\_cache => $bool - Optional: Keep cached rows until you call `clear_cache()`.
-    - enforce\_canon => $bool - Optional: Refuse writes of rows that are not canonical. Default 1.
-    - debug => $bool - Optional: Record which call made a row stop being canonical.
-    - isolation => $level - Optional: The isolation level of outermost transactions.
-    - ping\_after => $seconds - Optional: Ping a connection idle this many whole seconds before its next query, and connect again if the ping fails. With 0 it pings before every query. If a query fails, the next query outside a transaction pings. Off by default, and not allowed with `dbh`. On DuckDB or an in-memory SQLite database a failed ping croaks, since the database cannot be opened again.
-    - dialect => $class\_or\_object - Optional: A [DBIx::QuickORM::Dialect](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ADialect) class (loaded when missing) or object to use in place of the driver's, such as a subclass with your changes.
-    - sql\_builder => $builder - Optional: A [DBIx::QuickORM::Role::SQLBuilder](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARole%3A%3ASQLBuilder) class or object.
-    - where\_builders => \\@builders - Optional: [DBIx::QuickORM::Role::WhereBuilder](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARole%3A%3AWhereBuilder) classes or objects, tried in order.
-    - arrays\_as => 'in' - Optional: How `where()` writes an arrayref of values under a field, `'in'` (the default) or `'or'`. See `arrays_as_in()` in [DBIx::QuickORM::Handle](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AHandle).
-    - like\_aggregates => \\@names - Optional: Aggregate functions whose result keeps the field's type, like `min` and `max`.
+This example uses most of the options. The `My::...` classes are your own:
 
-        my $orm = DBIx::QuickORM->new(
-            credentials  => {
-                dsn  => $dsn,
-                user => $user,
-                pass => $pass,
-            },
-            omit         => {users => ['prefs']},    # selected only when asked for
-            row_classes  => {posts => undef},        # posts come back as hashrefs
-            retain_cache => 1,
-        );
+    my $orm = DBIx::QuickORM->new(
+        credentials      => {
+            dsn   => $dsn,
+            user  => $user,
+            pass  => $pass,
+            attrs => {pg_enable_utf8 => 1},
+        },
+        rescan           => 1,                                                        # scan again, even if this process did
+        dialect          => 'DBIx::QuickORM::Dialect::PostgreSQL',                    # or a subclass of your own
+        autotype         => ['JSON', 'UUID', 'DateTime', 'Boolean'],                  # the types tried on each field
+        append_autotype  => ['+My::Type::Trimmed'],                                   # tried after those
+        types            => {users => {prefs => undef}},                              # prefs stays JSON text
+        type_options     => {DateTime => {format => sub { $_[0] =~ s/\.\d+//r }}},    # no fractional seconds
+        time_zone        => 'America/New_York',
+        datetime_parsers => ['My::DateParser'],                                       # any class with parse_datetime
+        elective         => ['audit_log'],                                            # the database may lack it
+        omit             => {users => ['prefs']},                                     # selected only when asked for
+        default_fields   => {posts => ['title', 'status']},                           # plus the primary key
+        auto_omit        => {types => ['JSON']},                                      # every JSON field omitted
+        row_class        => 'My::Row',                                                # the default row class
+        row_classes      => {posts => undef},                                         # posts come back as hashrefs
+        row_namespace    => 'My::App::Row',                                           # My::App::Row::Users, if it exists
+        lookup           => 'Identity',                                               # the default, needed by retain_cache
+        retain_cache     => 1,
+        enforce_canon    => 1,
+        debug            => 1,
+        isolation        => 'repeatable read',
+        ping_after       => 300,                                                      # ping a connection idle 5 minutes
+        sql_builder      => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',
+        where_builders   => ['DBIx::QuickORM::WhereBuilder::Simple', 'DBIx::QuickORM::WhereBuilder::SQLAbstract'],
+        arrays_as        => 'in',                                                     # {id => \@ids} is id IN (...)
+        like_aggregates  => ['any_value'],
+    );
 
-    This example uses most of the options. The `My::...` classes are your own:
+**NOTES:**
 
-        my $orm = DBIx::QuickORM->new(
-            credentials      => {
-                dsn   => $dsn,
-                user  => $user,
-                pass  => $pass,
-                attrs => {pg_enable_utf8 => 1},
-            },
-            rescan           => 1,                                                        # scan again, even if this process did
-            dialect          => 'DBIx::QuickORM::Dialect::PostgreSQL',                    # or a subclass of your own
-            autotype         => ['JSON', 'UUID', 'DateTime', 'Boolean'],                  # the types tried on each field
-            append_autotype  => ['+My::Type::Trimmed'],                                   # tried after those
-            types            => {users => {prefs => undef}},                              # prefs stays JSON text
-            type_options     => {DateTime => {format => sub { $_[0] =~ s/\.\d+//r }}},    # no fractional seconds
-            time_zone        => 'America/New_York',
-            datetime_parsers => ['My::DateParser'],                                       # any class with parse_datetime
-            elective         => ['audit_log'],                                            # the database may lack it
-            omit             => {users => ['prefs']},                                     # selected only when asked for
-            default_fields   => {posts => ['title', 'status']},                           # plus the primary key
-            auto_omit        => {types => ['JSON']},                                      # every JSON field omitted
-            row_class        => 'My::Row',                                                # the default row class
-            row_classes      => {posts => undef},                                         # posts come back as hashrefs
-            row_namespace    => 'My::App::Row',                                           # My::App::Row::Users, if it exists
-            lookup           => 'Identity',                                               # the default, needed by retain_cache
-            retain_cache     => 1,
-            enforce_canon    => 1,
-            debug            => 1,
-            isolation        => 'repeatable read',
-            ping_after       => 300,                                                      # ping a connection idle 5 minutes
-            sql_builder      => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',
-            where_builders   => ['DBIx::QuickORM::WhereBuilder::Simple', 'DBIx::QuickORM::WhereBuilder::SQLAbstract'],
-            arrays_as        => 'in',                                                     # {id => \@ids} is id IN (...)
-            like_aggregates  => ['any_value'],
-        );
+1. Croaks if given an unknown argument, or a table or field the database lacks.
+2. The first scan of a database is reused by later `new()` calls in the process. Pass `rescan` after you change its tables.
+3. Every DBI handle needs `AutoCommit` on and no open transaction.
 
-    **NOTES:**
+For more details see [DBIx::QuickORM::Manual::ScanOverrides](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AScanOverrides).
 
-    1. Croaks if given an unknown argument, or a table or field the database lacks.
-    2. The first scan of a database is reused by later `new()` calls in the process. Pass `rescan` after you change its tables.
-    3. Every DBI handle needs `AutoCommit` on and no open transaction.
+## credentials => {dsn => $dsn, user => $user, pass => $pass, attrs => \\%attrs}
 
-    For more details see [DBIx::QuickORM::Manual::ScanOverrides](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AScanOverrides).
+Required, unless `connect` or `dbh` is given. Arguments for
+`DBI->connect`. See ["CREDENTIALS"](#credentials).
+
+## connect => sub { ... }
+
+Required, unless `credentials` or `dbh` is given. A code reference that
+returns a new DBI handle each time it is called. See ["CONNECT SUB"](#connect-sub).
+
+## dbh => $dbh
+
+Required, unless `credentials` or `connect` is given. A DBI handle the ORM
+takes over. See ["EXISTING DBH"](#existing-dbh).
+
+## db\_map => $map
+
+Optional. A [DBIx::QuickORM::Map](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AMap), or its data, used instead of a scan.
+
+## rescan => $bool
+
+Optional. Scan again even when this process scanned the database before.
+
+## autotype => \\@types
+
+Optional. The types tried on each field. Pass undef for none.
+
+## append\_autotype => \\@types
+
+Optional. More types, tried after `autotype`.
+
+## types => {$table => {$field => $type}}
+
+Optional. Set a field's type, or remove it with undef.
+
+## type\_options => {$type => \\%hints}
+
+Optional. Field hints for every field of a type.
+
+## time\_zone => $zone
+
+Optional. The session time zone, `UTC` by default. Alias: `tz`.
+
+## datetime\_parsers => \\@parsers
+
+Optional. More parsers for date and time text.
+
+## fks => {$table => {$other\_table => \[\\%link, ...\]}}
+
+Optional. Foreign keys the database does not declare.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        fks         => {posts => {users => [{user_id => 'id'}]}},    # only needed where the database lacks this foreign key
+    );
+
+## pks => {$table => \\@fields}
+
+Optional. Primary keys for views, and tables without one.
+
+## elective => \\@tables
+
+Optional. Tables the database may lack.
+
+## omit => {$table => \\@fields}
+
+Optional. Fields left out of default selects.
+
+## default\_fields => {$table => \\@fields}
+
+Optional. The only fields selected by default, plus the primary key.
+
+## auto\_omit => {types => \\@types, db\_types => \\@db\_types}
+
+Optional. Leave fields of these types out of default selects.
+
+## row\_class => $class
+
+Optional. The default row class, [DBIx::QuickORM::Row](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARow). Pass undef for
+hashrefs.
+
+## row\_classes => {$table => $class}
+
+Optional. Row classes for single tables. Pass undef for hashrefs.
+
+## row\_namespace => $namespace
+
+Optional. Each table gets the row class named after it under this namespace,
+when one exists.
+
+## row\_class\_name => sub { my ($table) = @\_; ... }
+
+Optional. Returns a table's class name under `row_namespace`. See
+[DBIx::QuickORM::Manual::RowClasses](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ARowClasses).
+
+    my $orm = DBIx::QuickORM->new(
+        credentials    => \%credentials,
+        row_namespace  => 'My::App::Row',
+        row_class_name => sub {
+            my ($table) = @_;
+            return ucfirst($table =~ s/s\z//r);    # rows of users are My::App::Row::User
+        },
+    );
+
+## lookup => $class
+
+Optional. The lookup table class, `Identity` by default (see
+[DBIx::QuickORM::LookupTable](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ALookupTable)).
+
+## retain\_cache => $bool
+
+Optional. Keep cached rows until you call `clear_cache()`.
+
+## enforce\_canon => $bool
+
+Optional. Refuse writes of rows that are not canonical. Default 1.
+
+## debug => $bool
+
+Optional. Record which call made a row stop being canonical.
+
+## isolation => $level
+
+Optional. The isolation level of outermost transactions.
+
+## ping\_after => $seconds
+
+Optional, off by default, and not allowed with `dbh`. Ping a connection idle
+this many whole seconds before its next query, and connect again if the ping
+fails. With 0 it pings before every query. If a query fails, the next query
+outside a transaction pings.
+
+On DuckDB or an in-memory SQLite database a failed ping croaks, since the
+database cannot be opened again.
+
+## dialect => $class\_or\_object
+
+Optional. A [DBIx::QuickORM::Dialect](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ADialect) class (loaded when missing) or object
+to use in place of the driver's, such as a subclass with your changes.
+
+## sql\_builder => $builder
+
+Optional. A [DBIx::QuickORM::Role::SQLBuilder](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARole%3A%3ASQLBuilder) class or object.
+
+## where\_builders => \\@builders
+
+Optional. [DBIx::QuickORM::Role::WhereBuilder](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARole%3A%3AWhereBuilder) classes or objects, tried in
+order.
+
+## arrays\_as => 'in'
+
+Optional. How `where()` writes an arrayref of values under a field, `'in'`
+(the default) or `'or'`. See `arrays_as_in()` in [DBIx::QuickORM::Handle](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AHandle).
+
+## like\_aggregates => \\@names
+
+Optional. Aggregate functions whose result keeps the field's type, like
+`min` and `max`.
+
+# ATTRIBUTES AND METHODS
 
 - $conn = $orm->connection
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::SchemaBuilding;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 =pod
 
@@ -366,6 +366,45 @@ The ORM does not check index SQL. If the build fails, the error names the statem
 =item 4.
 
 On MySQL and MariaDB, indexes go inside C<CREATE TABLE>, except whole statements, which follow it.
+
+=back
+
+=head2 Table options
+
+    table events => schema {
+        column id   => sub { db_type 'integer'; primary_key };
+        column body => sub { db_type 'text' };
+        table_options
+            any_mysql  => 'ROW_FORMAT=COMPRESSED',
+            postgresql => 'WITH (fillfactor = 70)';
+    };
+
+C<table_options()> adds SQL after the closing parenthesis of C<CREATE TABLE>,
+per dialect. On MySQL and MariaDB this table is created as:
+
+=for highlighter language=sql
+
+    CREATE TABLE `events` (
+        `id`      integer,
+
+        `body`    text,
+
+        PRIMARY KEY (`id`)
+    ) ROW_FORMAT=COMPRESSED;
+
+=for highlighter language=perl
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If a dialect has no entry, or an undef one, the table gets no options there.
+
+=item 2.
+
+You cannot use C<table_options()> on a table given as SQL. Put the options in its SQL.
 
 =back
 

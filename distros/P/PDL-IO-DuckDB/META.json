@@ -27,6 +27,7 @@
       },
       "configure" : {
          "requires" : {
+            "Alien::DuckDB" : "0.011",
             "ExtUtils::MakeMaker" : "0",
             "PDL" : "2.093"
          }
@@ -54,6 +55,6 @@
          "web" : "https://github.com/PDLPorters/PDL-IO-DuckDB"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::RawSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Scalar::Util qw/blessed/;
 use DBIx::QuickORM::Util qw/is_sql/;

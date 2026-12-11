@@ -3,6 +3,7 @@ use Test2::V0;
 
 use DateTime;
 use Data::Dumper;
+use JSON::PP();
 use Scalar::Util qw/refaddr/;
 use DBIx::QuickORM::Type::DateTime::Lazy;
 
@@ -44,6 +45,25 @@ subtest string => sub {
 
     my $bad = $LAZY->new(sub { die "Cannot parse 'soon'\n" }, 'timestamp');
     like(dies { "$bad" }, qr/^Cannot parse 'soon'/, "A value that does not parse croaks when stringified");
+};
+
+subtest TO_JSON => sub {
+    is(lazy('timestamp')->TO_JSON,                                                    '2024-02-03T04:00:00',     "A floating timestamp is its wall clock");
+    is(lazy('timestamp', time_zone => '+0530')->TO_JSON,                              '2024-02-02T22:30:00Z',    "A timestamp with a zone is the UTC instant");
+    is(lazy('timestamptz', time_zone => '-0700', nanosecond => 250_000_000)->TO_JSON, '2024-02-03T11:00:00.25Z', "with its fraction");
+    is(lazy('date', time_zone => '+0530')->TO_JSON,                                   '2024-02-03',              "A date is only its date");
+    is(JSON::PP->new->convert_blessed->encode([lazy('timestamp')]),                   '["2024-02-03T04:00:00"]', "A JSON encoder calls it");
+};
+
+subtest infinite => sub {
+    for my $kind (qw/date timestamp timestamptz/) {
+        my $future = $LAZY->new(sub { DateTime::Infinite::Future->new }, $kind);
+        my $past   = $LAZY->new(sub { DateTime::Infinite::Past->new },   $kind);
+        is($future->string,  'infinity',  "An infinite future $kind is 'infinity'");
+        is($past->string,    '-infinity', "An infinite past $kind is '-infinity'");
+        is($future->TO_JSON, 'infinity',  "TO_JSON() gives 'infinity' for a $kind");
+        is($past->TO_JSON,   '-infinity', "TO_JSON() gives '-infinity' for a $kind");
+    }
 };
 
 subtest compare => sub {

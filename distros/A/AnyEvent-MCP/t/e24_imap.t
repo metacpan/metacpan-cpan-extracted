@@ -613,13 +613,17 @@ SKIP: {
 
 {
    no warnings "redefine";
-   my (%args, $upgrades, $handshakes, $mock);
+   my (%args, $upgrades, $handshakes, $mock, $plaintext, $logins);
    local *Mail::IMAPTalk::new = sub {
       my ($class, %options) = @_;
       %args = %options;
       $mock = IMAPMock->new;
    };
-   local *IMAPMock::_imap_cmd = sub { ++$upgrades; 1 };
+   local *IMAPMock::_imap_cmd = sub {
+      $_[0]{ReadBuf} = $plaintext;
+      ++$upgrades;
+   };
+   local *IMAPMock::login = sub { ++$logins; 1 };
    local *IO::Socket::SSL::start_SSL = sub { ++$handshakes; 1 };
    my %login = (server => "localhost", user => "alice", password => "secret");
 
@@ -643,6 +647,17 @@ SKIP: {
       { %login, port => 143, tls => "starttls" });
    ok $ok && !$args{UseSSL} && $upgrades == 1 && $handshakes == 1,
       "tls starttls performs explicit upgrade before authentication";
+
+   $plaintext = "0";
+   my ($connected);
+   ($success, $error, $connected) = AnyEvent::MCP::Worker::IMAP::run ("connect",
+      { %login, port => 143, tls => "starttls" });
+   ok !$success && !$connected && $error =~ /unexpected buffered plaintext/,
+      "starttls rejects any remaining plaintext, even a false string";
+   ($success, $error, $connected) = AnyEvent::MCP::Worker::IMAP::run ("mailboxes", {});
+   ok !$success && !$connected && $error =~ /unexpected buffered plaintext/,
+      "automatic reconnect also discards a contaminated connection";
+   is_deeply [$handshakes, $logins], [1, 3], "buffered plaintext prevents TLS upgrade and authentication";
 }
 
 {

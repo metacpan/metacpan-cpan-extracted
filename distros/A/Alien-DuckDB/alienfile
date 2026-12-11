@@ -117,9 +117,14 @@ meta->around_hook(
   }
 );
 
-# Share install: download official prebuilt DuckDB binaries
+# Share install: download official prebuilt DuckDB binaries.
+# Pinned to 1.5.4 because DuckDB 2.0.x omitted libduckdb-linux-{amd64,arm64}.zip assets.
 share {
-  my $duckdb_version = '1.5.3';
+  requires 'IO::Socket::SSL' => '1.56';
+  requires 'Net::SSLeay'     => '1.49';
+  requires 'URI'             => '0';
+
+  my $duckdb_version = $ENV{ALIEN_DUCKDB_VERSION} || '1.5.4';
 
   my $os = $^O;
   my $arch = '';

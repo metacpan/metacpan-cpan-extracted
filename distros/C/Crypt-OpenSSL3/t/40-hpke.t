@@ -10,9 +10,9 @@ use Test::More Crypt::OpenSSL3::version() <= version->new('v3.2.0') ? (skip_all 
 my $suite = Crypt::OpenSSL3::HPKE->from_string("x25519,hkdf-sha256,aes-128-gcm");
 
 ok $suite, 'Could instantiate suite';
-is $suite->kem_id, Crypt::OpenSSL3::HPKE::KEM_ID_X25519;
-is $suite->kdf_id, Crypt::OpenSSL3::HPKE::KDF_ID_HKDF_SHA256;
-is $suite->aead_id, Crypt::OpenSSL3::HPKE::AEAD_ID_AES_GCM_128;
+is $suite->get_kem_id, Crypt::OpenSSL3::HPKE::KEM_ID_X25519;
+is $suite->get_kdf_id, Crypt::OpenSSL3::HPKE::KDF_ID_HKDF_SHA256;
+is $suite->get_aead_id, Crypt::OpenSSL3::HPKE::AEAD_ID_AES_GCM_128;
 ok $suite->check, 'Suite is supported';
 
 my ($public, $private) = $suite->keygen;

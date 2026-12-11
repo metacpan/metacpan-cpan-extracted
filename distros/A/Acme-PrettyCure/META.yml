@@ -27,13 +27,23 @@ no_index:
 provides:
   Acme::PrettyCure:
     file: lib/Acme/PrettyCure.pm
-    version: v2.1.0
+    version: v3.0.0
+  Acme::PrettyCure::CLI:
+    file: lib/Acme/PrettyCure/CLI.pm
   Acme::PrettyCure::Data:
     file: lib/Acme/PrettyCure/Data.pm
   Acme::PrettyCure::Fairy:
     file: lib/Acme/PrettyCure/Fairy.pm
   Acme::PrettyCure::Girl:
     file: lib/Acme/PrettyCure/Girl.pm
+  Acme::PrettyCure::Girl::AngelBerry:
+    file: lib/Acme/PrettyCure/Girl/AngelBerry.pm
+  Acme::PrettyCure::Girl::AngelPassion:
+    file: lib/Acme/PrettyCure/Girl/AngelPassion.pm
+  Acme::PrettyCure::Girl::AngelPeach:
+    file: lib/Acme/PrettyCure/Girl/AngelPeach.pm
+  Acme::PrettyCure::Girl::AngelPine:
+    file: lib/Acme/PrettyCure/Girl/AngelPine.pm
   Acme::PrettyCure::Girl::CureAce:
     file: lib/Acme/PrettyCure/Girl/CureAce.pm
   Acme::PrettyCure::Girl::CureAmour:
@@ -46,6 +56,8 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CureAqua.pm
   Acme::PrettyCure::Girl::CureArcana:
     file: lib/Acme/PrettyCure/Girl/CureArcana.pm
+  Acme::PrettyCure::Girl::CureArcanaShadow:
+    file: lib/Acme/PrettyCure/Girl/CureArcanaShadow.pm
   Acme::PrettyCure::Girl::CureBeat:
     file: lib/Acme/PrettyCure/Girl/CureBeat.pm
   Acme::PrettyCure::Girl::CureBeauty:
@@ -64,6 +76,8 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CureBright.pm
   Acme::PrettyCure::Girl::CureButterfly:
     file: lib/Acme/PrettyCure/Girl/CureButterfly.pm
+  Acme::PrettyCure::Girl::CureCandy:
+    file: lib/Acme/PrettyCure/Girl/CureCandy.pm
   Acme::PrettyCure::Girl::CureChocolat:
     file: lib/Acme/PrettyCure/Girl/CureChocolat.pm
   Acme::PrettyCure::Girl::CureCoral:
@@ -114,6 +128,8 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CureHoney.pm
   Acme::PrettyCure::Girl::CureIdol:
     file: lib/Acme/PrettyCure/Girl/CureIdol.pm
+  Acme::PrettyCure::Girl::CureInfini:
+    file: lib/Acme/PrettyCure/Girl/CureInfini.pm
   Acme::PrettyCure::Girl::CureKiss:
     file: lib/Acme/PrettyCure/Girl/CureKiss.pm
   Acme::PrettyCure::Girl::CureKyunKyun:
@@ -148,14 +164,22 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CureMint.pm
   Acme::PrettyCure::Girl::CureMiracle:
     file: lib/Acme/PrettyCure/Girl/CureMiracle.pm
+  Acme::PrettyCure::Girl::CureMirage:
+    file: lib/Acme/PrettyCure/Girl/CureMirage.pm
+  Acme::PrettyCure::Girl::CureMofurun:
+    file: lib/Acme/PrettyCure/Girl/CureMofurun.pm
   Acme::PrettyCure::Girl::CureMoonlight:
     file: lib/Acme/PrettyCure/Girl/CureMoonlight.pm
   Acme::PrettyCure::Girl::CureMuse:
     file: lib/Acme/PrettyCure/Girl/CureMuse.pm
   Acme::PrettyCure::Girl::CureMystic:
     file: lib/Acme/PrettyCure/Girl/CureMystic.pm
+  Acme::PrettyCure::Girl::CureNoble:
+    file: lib/Acme/PrettyCure/Girl/CureNoble.pm
   Acme::PrettyCure::Girl::CureNyammy:
     file: lib/Acme/PrettyCure/Girl/CureNyammy.pm
+  Acme::PrettyCure::Girl::CureOasis:
+    file: lib/Acme/PrettyCure/Girl/CureOasis.pm
   Acme::PrettyCure::Girl::CurePapaya:
     file: lib/Acme/PrettyCure/Girl/CurePapaya.pm
   Acme::PrettyCure::Girl::CureParfait:
@@ -174,6 +198,8 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CurePrincess.pm
   Acme::PrettyCure::Girl::CurePrism:
     file: lib/Acme/PrettyCure/Girl/CurePrism.pm
+  Acme::PrettyCure::Girl::CurePuka:
+    file: lib/Acme/PrettyCure/Girl/CurePuka.pm
   Acme::PrettyCure::Girl::CureRhythm:
     file: lib/Acme/PrettyCure/Girl/CureRhythm.pm
   Acme::PrettyCure::Girl::CureRosetta:
@@ -200,8 +226,14 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CureSunny.pm
   Acme::PrettyCure::Girl::CureSunshine:
     file: lib/Acme/PrettyCure/Girl/CureSunshine.pm
+  Acme::PrettyCure::Girl::CureSupreme:
+    file: lib/Acme/PrettyCure/Girl/CureSupreme.pm
   Acme::PrettyCure::Girl::CureSword:
     file: lib/Acme/PrettyCure/Girl/CureSword.pm
+  Acme::PrettyCure::Girl::CureTender:
+    file: lib/Acme/PrettyCure/Girl/CureTender.pm
+  Acme::PrettyCure::Girl::CureTomorrow:
+    file: lib/Acme/PrettyCure/Girl/CureTomorrow.pm
   Acme::PrettyCure::Girl::CureTwinkle:
     file: lib/Acme/PrettyCure/Girl/CureTwinkle.pm
   Acme::PrettyCure::Girl::CureWhip:
@@ -224,10 +256,46 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CureYumYum.pm
   Acme::PrettyCure::Girl::CureZukyoon:
     file: lib/Acme/PrettyCure/Girl/CureZukyoon.pm
+  Acme::PrettyCure::Girl::ForeverLovely:
+    file: lib/Acme/PrettyCure/Girl/ForeverLovely.pm
   Acme::PrettyCure::Girl::MilkyRose:
     file: lib/Acme/PrettyCure/Girl/MilkyRose.pm
+  Acme::PrettyCure::Girl::PrincessBeauty:
+    file: lib/Acme/PrettyCure/Girl/PrincessBeauty.pm
+  Acme::PrettyCure::Girl::PrincessHappy:
+    file: lib/Acme/PrettyCure/Girl/PrincessHappy.pm
+  Acme::PrettyCure::Girl::PrincessMarch:
+    file: lib/Acme/PrettyCure/Girl/PrincessMarch.pm
+  Acme::PrettyCure::Girl::PrincessPeace:
+    file: lib/Acme/PrettyCure/Girl/PrincessPeace.pm
+  Acme::PrettyCure::Girl::PrincessSunny:
+    file: lib/Acme/PrettyCure/Girl/PrincessSunny.pm
   Acme::PrettyCure::Girl::ShinyLuminous:
     file: lib/Acme/PrettyCure/Girl/ShinyLuminous.pm
+  Acme::PrettyCure::Girl::SuperCureBlossom:
+    file: lib/Acme/PrettyCure/Girl/SuperCureBlossom.pm
+  Acme::PrettyCure::Girl::SuperCureMarine:
+    file: lib/Acme/PrettyCure/Girl/SuperCureMarine.pm
+  Acme::PrettyCure::Girl::SuperCureMoonlight:
+    file: lib/Acme/PrettyCure/Girl/SuperCureMoonlight.pm
+  Acme::PrettyCure::Girl::SuperCureSunshine:
+    file: lib/Acme/PrettyCure/Girl/SuperCureSunshine.pm
+  Acme::PrettyCure::Girl::UltraBeauty:
+    file: lib/Acme/PrettyCure/Girl/UltraBeauty.pm
+  Acme::PrettyCure::Girl::UltraHappy:
+    file: lib/Acme/PrettyCure/Girl/UltraHappy.pm
+  Acme::PrettyCure::Girl::UltraMarch:
+    file: lib/Acme/PrettyCure/Girl/UltraMarch.pm
+  Acme::PrettyCure::Girl::UltraPeace:
+    file: lib/Acme/PrettyCure/Girl/UltraPeace.pm
+  Acme::PrettyCure::Girl::UltraSunny:
+    file: lib/Acme/PrettyCure/Girl/UltraSunny.pm
+  Acme::PrettyCure::I18N:
+    file: lib/Acme/PrettyCure/I18N.pm
+  Acme::PrettyCure::I18N::en:
+    file: lib/Acme/PrettyCure/I18N/en.pm
+  Acme::PrettyCure::I18N::ja:
+    file: lib/Acme/PrettyCure/I18N/ja.pm
   Acme::PrettyCure::Image:
     file: lib/Acme/PrettyCure/Image.pm
   Acme::PrettyCure::Image::PNG:
@@ -244,6 +312,10 @@ provides:
     file: lib/Acme/PrettyCure/Image/Terminal.pm
   Acme::PrettyCure::Image::Terminal::Sixel:
     file: lib/Acme/PrettyCure/Image/Terminal.pm
+  Acme::PrettyCure::Movie:
+    file: lib/Acme/PrettyCure/Movie.pm
+  Acme::PrettyCure::SuperMove:
+    file: lib/Acme/PrettyCure/SuperMove.pm
   Acme::PrettyCure::Team:
     file: lib/Acme/PrettyCure/Team.pm
   Acme::PrettyCure::Team::Chain:
@@ -260,13 +332,14 @@ recommends:
 requires:
   IO::Socket::SSL: '1.968'
   Imager: '0'
+  Locale::Maketext: '0'
   Time::Piece: '0'
   perl: v5.44.0
 resources:
   bugtracker: https://github.com/kan/p5-acme-prettycure/issues
   homepage: https://github.com/kan/p5-acme-prettycure
   repository: https://github.com/kan/p5-acme-prettycure.git
-version: 2.1.0
+version: 3.0.0
 x_contributors:
   - 'Claude <noreply@anthropic.com>'
   - 'Kan Fushihara <kan.fushihara@gmail.com>'

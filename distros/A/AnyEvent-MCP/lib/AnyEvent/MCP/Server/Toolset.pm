@@ -206,6 +206,10 @@ C<openWorldHint: false>. Explicit false values are accepted but omitted,
 leaving the MCP protocol's conservative defaults in effect. These are hints
 to clients, not permission checks.
 
+The optional C<_meta> hash reference is copied to the tool descriptor
+without interpreting its keys or values. Use it for client-specific
+tool metadata.
+
 C<$callback> receives an L<AnyEvent::MCP::Server::Request> object C<$req>
 and its C<< $req->{args} >> hash reference as C<$args>, for convenience:
 
@@ -271,6 +275,10 @@ sub tool {
    my $callback = pop;
    my ($self, $name, $description, $input_schema, %options) = @_;
 
+   my $meta = delete $options{_meta};
+   !defined $meta || ref $meta eq "HASH"
+      or die "invalid MCP tool _meta (expected object)\n";
+
    my %hints = (readonly => 0, nondestructive => 0, idempotent => 0, closedworld => 0);
    for (keys %options) {
       exists $hints{$_} or die "unknown MCP tool option '$_'\n";
@@ -296,6 +304,7 @@ sub tool {
       description => AnyEvent::MCP::_clean_text $description,
       inputSchema => $input_schema,
       (keys %annotations ? (annotations => \%annotations) : ()),
+      (defined $meta ? (_meta => $meta) : ()),
    };
 
    $self->{tool}{$name} = {

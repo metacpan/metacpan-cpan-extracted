@@ -24,6 +24,7 @@ use Try::Tiny;
 use Types::Common qw( ArrayRef Bool ConsumerOf Enum HashRef InstanceOf Maybe PositiveInt );
 
 # RECOMMEND PREREQ: CHI 0.40
+# RECOMMEND PREREQ: HTTP::Message::Signature v0.2.1
 # RECOMMEND PREREQ: Ref::Util::XS
 # RECOMMEND PREREQ: Type::Tiny::XS
 
@@ -31,7 +32,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.5.2';
+our $VERSION = 'v0.5.3';
 
 
 has resolver => (
@@ -678,7 +679,7 @@ Robots::Validate - Validate that IP addresses are associated with known robots
 
 =head1 VERSION
 
-version v0.5.2
+version v0.5.3
 
 =head1 SYNOPSIS
 
@@ -1007,13 +1008,15 @@ Please see the UPGRADING section of the module documentation when upgrading to v
 
 =head1 KNOWN ISSUES
 
-Many of these rules are not documented, but have been guessed from web traffic.
+Some of these rules are not officially documented, but domain or auth rules been guessed from web traffic.
 
-Bots that use cloud services without documenting what hosts they use are not added here.
+Decentralised crawlers such as yacybot cannot be verified.
 
-Decentralised bots such as yacybot cannot be verified.
+The networks used by some crawlers do not consistently support reverse DNS lookups, and may randomly fail.
 
-The networks used by some robots do not consistently support reverse DNS lookups, and may randomly fail.
+Many crawlers use cloud services, which are often blocked.
+For crawlers that use web-bot-auth in lieu of published lists of IP addresses,
+a workaround is to allow requests for F<robots.txt>, and then temporarily allow the remote address when the signature is verified.
 
 =head1 SECURITY CONSIDERATIONS
 

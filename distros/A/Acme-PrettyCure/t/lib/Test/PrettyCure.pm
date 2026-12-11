@@ -9,7 +9,20 @@ use Test2::Tools::Compare ();
 use Encode                qw(decode_utf8);
 use Exporter 'import';
 
-our @EXPORT = qw(is_output);
+our @EXPORT = qw(is_output quietly);
+
+# The tests check the default, Japanese: not the language of the environment of the user (#53).
+delete $ENV{ACME_PRETTYCURE_LANG};
+
+# quietly { CODE };
+#
+# Runs CODE without what it prints to STDOUT, and returns what it returns (in the context of the call).
+sub quietly(&) {
+    my ($code) = @_;
+    open my $out, '>', \my $output or die "Cannot open a scalar: $!";
+    local *STDOUT = $out;
+    return $code->();
+}
 
 # The test names and the diagnostics are Japanese: print them as UTF-8, as Test2::Plugin::UTF8 does
 # (without its `use utf8`, which would not reach the test file from here).

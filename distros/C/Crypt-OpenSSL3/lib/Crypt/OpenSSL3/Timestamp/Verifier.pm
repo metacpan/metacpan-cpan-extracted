@@ -1,5 +1,5 @@
 package Crypt::OpenSSL3::Timestamp::Verifier;
-$Crypt::OpenSSL3::Timestamp::Verifier::VERSION = '0.013';
+$Crypt::OpenSSL3::Timestamp::Verifier::VERSION = '0.014';
 use strict;
 use warnings;
 
@@ -21,7 +21,7 @@ Crypt::OpenSSL3::Timestamp::Verifier - A Timestamp Protocol verifier
 
 =head1 VERSION
 
-version 0.013
+version 0.014
 
 =head1 METHODS
 

@@ -1,5 +1,5 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from module.pd! Don't modify!
 #
 package PDL::OpenCV::Highgui;
 
@@ -21,7 +21,9 @@ use DynaLoader;
 
 
 
-#line 364 "../genpp.pl"
+
+
+#line 366 "../genpp.pl"
 
 =head1 NAME
 
@@ -36,11 +38,7 @@ PDL::OpenCV::Highgui - PDL bindings for OpenCV Highgui
 use strict;
 use warnings;
 use PDL::OpenCV; # get constants
-#line 40 "Highgui.pm"
-
-
-
-
+#line 42 "Highgui.pm"
 
 
 =head1 FUNCTIONS
@@ -50,7 +48,8 @@ use PDL::OpenCV; # get constants
 
 
 
-#line 274 "../genpp.pl"
+
+#line 275 "../genpp.pl"
 
 =head2 namedWindow
 
@@ -94,20 +93,12 @@ Flags of the window. The supported flags are: (cv::WindowFlags)
 
 =back
 
-
 =cut
-#line 100 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*namedWindow = \&PDL::OpenCV::Highgui::namedWindow;
 
 #line 275 "../genpp.pl"
-
-*namedWindow = \&PDL::OpenCV::Highgui::namedWindow;
-#line 107 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 destroyWindow
 
@@ -131,20 +122,12 @@ Name of the window to be destroyed.
 
 =back
 
-
 =cut
-#line 137 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*destroyWindow = \&PDL::OpenCV::Highgui::destroyWindow;
 
 #line 275 "../genpp.pl"
-
-*destroyWindow = \&PDL::OpenCV::Highgui::destroyWindow;
-#line 144 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 destroyAllWindows
 
@@ -159,18 +142,11 @@ Destroys all of the HighGUI windows.
 The function destroyAllWindows destroys all of the opened HighGUI windows.
 
 =cut
-#line 163 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*destroyAllWindows = \&PDL::OpenCV::Highgui::destroyAllWindows;
 
 #line 275 "../genpp.pl"
-
-*destroyAllWindows = \&PDL::OpenCV::Highgui::destroyAllWindows;
-#line 170 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 startWindowThread
 
@@ -180,20 +156,12 @@ The function destroyAllWindows destroys all of the opened HighGUI windows.
 
  $res = startWindowThread;
 
-
 =cut
-#line 186 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*startWindowThread = \&PDL::OpenCV::Highgui::startWindowThread;
 
 #line 275 "../genpp.pl"
-
-*startWindowThread = \&PDL::OpenCV::Highgui::startWindowThread;
-#line 193 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 waitKeyEx
 
@@ -210,18 +178,11 @@ Similar to #waitKey, but returns full key code.
 Key code is implementation specific and depends on used backend: QT/GTK/Win32/etc
 
 =cut
-#line 214 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*waitKeyEx = \&PDL::OpenCV::Highgui::waitKeyEx;
 
 #line 275 "../genpp.pl"
-
-*waitKeyEx = \&PDL::OpenCV::Highgui::waitKeyEx;
-#line 221 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 waitKey
 
@@ -256,20 +217,12 @@ Delay in milliseconds. 0 is the special value that means "forever".
 
 =back
 
-
 =cut
-#line 262 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*waitKey = \&PDL::OpenCV::Highgui::waitKey;
 
 #line 275 "../genpp.pl"
-
-*waitKey = \&PDL::OpenCV::Highgui::waitKey;
-#line 269 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 pollKey
 
@@ -290,26 +243,23 @@ HighGUI is used within an environment that takes care of event processing.
 active. If there are several HighGUI windows, any of them can be active.
 
 =cut
-#line 294 "Highgui.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *pollKey = \&PDL::OpenCV::Highgui::pollKey;
-#line 301 "Highgui.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 250 "Highgui.pm"
 
 
 =head2 imshow
 
 =for sig
 
-  Signature: ([phys] mat(l2,c2,r2); StringWrapper* winname)
+ Signature: ([phys] mat(l2,c2,r2); StringWrapper* winname)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ imshow($mat, $winname); # all arguments given
+ $mat->imshow($winname); # method call
 
 =for ref
 
@@ -357,39 +307,40 @@ Image to be shown.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-imshow ignores the bad-value flag of the input ndarrays.
+C<imshow> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 369 "Highgui.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Highgui::imshow {
   barf "Usage: PDL::OpenCV::Highgui::imshow(\$winname,\$mat)\n" if @_ < 2;
   my ($winname,$mat) = @_;
+  barf "\$winname undefined" if !defined $winname;
+  barf "\$mat undefined" if !defined $mat;
     
   PDL::OpenCV::Highgui::_imshow_int($mat,$winname);
   
 }
-#line 382 "Highgui.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *imshow = \&PDL::OpenCV::Highgui::imshow;
-#line 389 "Highgui.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 resizeWindow
 
@@ -423,28 +374,24 @@ The new window height.
 
 =back
 
-
 =cut
-#line 429 "Highgui.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *resizeWindow = \&PDL::OpenCV::Highgui::resizeWindow;
-#line 436 "Highgui.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 382 "Highgui.pm"
 
 
 =head2 resizeWindow2
 
 =for sig
 
-  Signature: (indx [phys] size(n2=2); StringWrapper* winname)
+ Signature: (indx [phys] size(n2=2); StringWrapper* winname)
+ Types: (double)
+
+=for usage
+
+ resizeWindow2($size, $winname); # all arguments given
+ $size->resizeWindow2($winname); # method call
 
 =for ref
 
@@ -468,39 +415,40 @@ The new window size.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-resizeWindow2 ignores the bad-value flag of the input ndarrays.
+C<resizeWindow2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 480 "Highgui.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Highgui::resizeWindow2 {
   barf "Usage: PDL::OpenCV::Highgui::resizeWindow2(\$winname,\$size)\n" if @_ < 2;
   my ($winname,$size) = @_;
+  barf "\$winname undefined" if !defined $winname;
+  barf "\$size undefined" if !defined $size;
     
   PDL::OpenCV::Highgui::_resizeWindow2_int($size,$winname);
   
 }
-#line 493 "Highgui.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *resizeWindow2 = \&PDL::OpenCV::Highgui::resizeWindow2;
-#line 500 "Highgui.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 moveWindow
 
@@ -530,20 +478,12 @@ The new y-coordinate of the window.
 
 =back
 
-
 =cut
-#line 536 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*moveWindow = \&PDL::OpenCV::Highgui::moveWindow;
 
 #line 275 "../genpp.pl"
-
-*moveWindow = \&PDL::OpenCV::Highgui::moveWindow;
-#line 543 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 setWindowProperty
 
@@ -575,20 +515,12 @@ New value of the window property. The supported flags are: (cv::WindowFlags)
 
 =back
 
-
 =cut
-#line 581 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*setWindowProperty = \&PDL::OpenCV::Highgui::setWindowProperty;
 
 #line 275 "../genpp.pl"
-
-*setWindowProperty = \&PDL::OpenCV::Highgui::setWindowProperty;
-#line 588 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 setWindowTitle
 
@@ -614,20 +546,12 @@ New title.
 
 =back
 
-
 =cut
-#line 620 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*setWindowTitle = \&PDL::OpenCV::Highgui::setWindowTitle;
 
 #line 275 "../genpp.pl"
-
-*setWindowTitle = \&PDL::OpenCV::Highgui::setWindowTitle;
-#line 627 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 getWindowProperty
 
@@ -658,28 +582,24 @@ Window property to retrieve. The following operation flags are available: (cv::W
 See also:
 setWindowProperty
 
-
 =cut
-#line 664 "Highgui.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *getWindowProperty = \&PDL::OpenCV::Highgui::getWindowProperty;
-#line 671 "Highgui.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 590 "Highgui.pm"
 
 
 =head2 getWindowImageRect
 
 =for sig
 
-  Signature: (indx [o,phys] res(n2=4); StringWrapper* winname)
+ Signature: (indx [o,phys] res(n2=4); StringWrapper* winname)
+ Types: (double)
+
+=for usage
+
+ $res = getWindowImageRect($winname);
+ getWindowImageRect($res, $winname);  # all arguments given
 
 =for ref
 
@@ -704,40 +624,37 @@ Name of the window.
 See also:
 resizeWindow moveWindow
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getWindowImageRect ignores the bad-value flag of the input ndarrays.
+C<getWindowImageRect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 716 "Highgui.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Highgui::getWindowImageRect {
   barf "Usage: PDL::OpenCV::Highgui::getWindowImageRect(\$winname)\n" if @_ < 1;
   my ($winname) = @_;
+  barf "\$winname undefined" if !defined $winname;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Highgui::_getWindowImageRect_int($res,$winname);
   !wantarray ? $res : ($res)
 }
-#line 730 "Highgui.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getWindowImageRect = \&PDL::OpenCV::Highgui::getWindowImageRect;
-#line 737 "Highgui.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -745,7 +662,15 @@ sub PDL::OpenCV::Highgui::getWindowImageRect {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); byte [phys] showCrosshair(); byte [phys] fromCenter(); indx [o,phys] res(n5=4); StringWrapper* windowName)
+ Signature: ([phys] img(l2,c2,r2); byte [phys] showCrosshair(); byte [phys] fromCenter(); indx [o,phys] res(n5=4); StringWrapper* windowName)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = selectROI($img, $showCrosshair, $fromCenter, $windowName);
+ selectROI($img, $showCrosshair, $fromCenter, $res, $windowName);  # all arguments given
+ $res = $img->selectROI($showCrosshair, $fromCenter, $windowName); # method call
+ $img->selectROI($showCrosshair, $fromCenter, $res, $windowName);
 
 =for ref
 
@@ -786,23 +711,26 @@ selection rectangle will correspont to the initial mouse position.
 
 Returns: selected ROI or empty rect if selection canceled.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-selectROI ignores the bad-value flag of the input ndarrays.
+C<selectROI> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 798 "Highgui.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Highgui::selectROI {
   barf "Usage: PDL::OpenCV::Highgui::selectROI(\$windowName,\$img,\$showCrosshair,\$fromCenter)\n" if @_ < 2;
   my ($windowName,$img,$showCrosshair,$fromCenter) = @_;
+  barf "\$windowName undefined" if !defined $windowName;
+  barf "\$img undefined" if !defined $img;
   my ($res);
   $showCrosshair = 1 if !defined $showCrosshair;
   $fromCenter = 0 if !defined $fromCenter;
@@ -810,18 +738,13 @@ sub PDL::OpenCV::Highgui::selectROI {
   PDL::OpenCV::Highgui::_selectROI_int($img,$showCrosshair,$fromCenter,$res,$windowName);
   !wantarray ? $res : ($res)
 }
-#line 814 "Highgui.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *selectROI = \&PDL::OpenCV::Highgui::selectROI;
-#line 821 "Highgui.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -829,7 +752,15 @@ sub PDL::OpenCV::Highgui::selectROI {
 
 =for sig
 
-  Signature: ([phys] img(l1,c1,r1); byte [phys] showCrosshair(); byte [phys] fromCenter(); indx [o,phys] res(n4=4))
+ Signature: ([phys] img(l1,c1,r1); byte [phys] showCrosshair(); byte [phys] fromCenter(); indx [o,phys] res(n4=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = selectROI2($img, $showCrosshair, $fromCenter);
+ selectROI2($img, $showCrosshair, $fromCenter, $res);  # all arguments given
+ $res = $img->selectROI2($showCrosshair, $fromCenter); # method call
+ $img->selectROI2($showCrosshair, $fromCenter, $res);
 
 =for ref
 
@@ -840,22 +771,25 @@ sub PDL::OpenCV::Highgui::selectROI {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-selectROI2 ignores the bad-value flag of the input ndarrays.
+C<selectROI2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 851 "Highgui.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Highgui::selectROI2 {
   barf "Usage: PDL::OpenCV::Highgui::selectROI2(\$img,\$showCrosshair,\$fromCenter)\n" if @_ < 1;
   my ($img,$showCrosshair,$fromCenter) = @_;
+  barf "\$img undefined" if !defined $img;
   my ($res);
   $showCrosshair = 1 if !defined $showCrosshair;
   $fromCenter = 0 if !defined $fromCenter;
@@ -863,18 +797,13 @@ sub PDL::OpenCV::Highgui::selectROI2 {
   PDL::OpenCV::Highgui::_selectROI2_int($img,$showCrosshair,$fromCenter,$res);
   !wantarray ? $res : ($res)
 }
-#line 867 "Highgui.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *selectROI2 = \&PDL::OpenCV::Highgui::selectROI2;
-#line 874 "Highgui.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -882,7 +811,15 @@ sub PDL::OpenCV::Highgui::selectROI2 {
 
 =for sig
 
-  Signature: ([phys] img(l2,c2,r2); indx [o,phys] boundingBoxes(n3=4,n3d0); byte [phys] showCrosshair(); byte [phys] fromCenter(); StringWrapper* windowName)
+ Signature: ([phys] img(l2,c2,r2); indx [o,phys] boundingBoxes(n3=4,n3d0); byte [phys] showCrosshair(); byte [phys] fromCenter(); StringWrapper* windowName)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $boundingBoxes = selectROIs($img, $showCrosshair, $fromCenter, $windowName);
+ selectROIs($img, $boundingBoxes, $showCrosshair, $fromCenter, $windowName);  # all arguments given
+ $boundingBoxes = $img->selectROIs($showCrosshair, $fromCenter, $windowName); # method call
+ $img->selectROIs($boundingBoxes, $showCrosshair, $fromCenter, $windowName);
 
 =for ref
 
@@ -926,23 +863,26 @@ selection rectangle will correspont to the initial mouse position.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-selectROIs ignores the bad-value flag of the input ndarrays.
+C<selectROIs> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 938 "Highgui.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Highgui::selectROIs {
   barf "Usage: PDL::OpenCV::Highgui::selectROIs(\$windowName,\$img,\$showCrosshair,\$fromCenter)\n" if @_ < 2;
   my ($windowName,$img,$showCrosshair,$fromCenter) = @_;
+  barf "\$windowName undefined" if !defined $windowName;
+  barf "\$img undefined" if !defined $img;
   my ($boundingBoxes);
   $boundingBoxes = PDL->null if !defined $boundingBoxes;
   $showCrosshair = 1 if !defined $showCrosshair;
@@ -950,18 +890,16 @@ sub PDL::OpenCV::Highgui::selectROIs {
   PDL::OpenCV::Highgui::_selectROIs_int($img,$boundingBoxes,$showCrosshair,$fromCenter,$windowName);
   !wantarray ? $boundingBoxes : ($boundingBoxes)
 }
-#line 954 "Highgui.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *selectROIs = \&PDL::OpenCV::Highgui::selectROIs;
-#line 961 "Highgui.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 getTrackbarPos
 
@@ -992,20 +930,12 @@ Name of the window that is the parent of the trackbar.
 
 =back
 
-
 =cut
-#line 998 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*getTrackbarPos = \&PDL::OpenCV::Highgui::getTrackbarPos;
 
 #line 275 "../genpp.pl"
-
-*getTrackbarPos = \&PDL::OpenCV::Highgui::getTrackbarPos;
-#line 1005 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 setTrackbarPos
 
@@ -1040,20 +970,12 @@ New position.
 
 =back
 
-
 =cut
-#line 1046 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*setTrackbarPos = \&PDL::OpenCV::Highgui::setTrackbarPos;
 
 #line 275 "../genpp.pl"
-
-*setTrackbarPos = \&PDL::OpenCV::Highgui::setTrackbarPos;
-#line 1053 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 setTrackbarMax
 
@@ -1088,20 +1010,12 @@ New maximum position.
 
 =back
 
-
 =cut
-#line 1094 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*setTrackbarMax = \&PDL::OpenCV::Highgui::setTrackbarMax;
 
 #line 275 "../genpp.pl"
-
-*setTrackbarMax = \&PDL::OpenCV::Highgui::setTrackbarMax;
-#line 1101 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 setTrackbarMin
 
@@ -1136,28 +1050,24 @@ New minimum position.
 
 =back
 
-
 =cut
-#line 1142 "Highgui.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *setTrackbarMin = \&PDL::OpenCV::Highgui::setTrackbarMin;
-#line 1149 "Highgui.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 1058 "Highgui.pm"
 
 
 =head2 addText
 
 =for sig
 
-  Signature: ([phys] img(l1,c1,r1); indx [phys] org(n3=2); int [phys] pointSize(); double [phys] color(n6=4); int [phys] weight(); int [phys] style(); int [phys] spacing(); StringWrapper* text; StringWrapper* nameFont)
+ Signature: ([phys] img(l1,c1,r1); indx [phys] org(n3=2); int [phys] pointSize(); double [phys] color(n6=4); int [phys] weight(); int [phys] style(); int [phys] spacing(); StringWrapper* text; StringWrapper* nameFont)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ addText($img, $org, $pointSize, $color, $weight, $style, $spacing, $text, $nameFont); # all arguments given
+ $img->addText($org, $pointSize, $color, $weight, $style, $spacing, $text, $nameFont); # method call
 
 =for ref
 
@@ -1212,23 +1122,28 @@ Spacing between characters. It can be negative or positive.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-addText ignores the bad-value flag of the input ndarrays.
+C<addText> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1224 "Highgui.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Highgui::addText {
   barf "Usage: PDL::OpenCV::Highgui::addText(\$img,\$text,\$org,\$nameFont,\$pointSize,\$color,\$weight,\$style,\$spacing)\n" if @_ < 4;
   my ($img,$text,$org,$nameFont,$pointSize,$color,$weight,$style,$spacing) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$text undefined" if !defined $text;
+  barf "\$org undefined" if !defined $org;
+  barf "\$nameFont undefined" if !defined $nameFont;
     $pointSize = -1 if !defined $pointSize;
   $color = [0,0,0,0] if !defined $color;
   $weight = QT_FONT_NORMAL() if !defined $weight;
@@ -1237,18 +1152,16 @@ sub PDL::OpenCV::Highgui::addText {
   PDL::OpenCV::Highgui::_addText_int($img,$org,$pointSize,$color,$weight,$style,$spacing,$text,$nameFont);
   
 }
-#line 1241 "Highgui.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *addText = \&PDL::OpenCV::Highgui::addText;
-#line 1248 "Highgui.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 displayOverlay
 
@@ -1285,20 +1198,12 @@ is updated. If this value is zero, the text never disappears.
 
 =back
 
-
 =cut
-#line 1291 "Highgui.pm"
 
-
+#line 276 "../genpp.pl"
+*displayOverlay = \&PDL::OpenCV::Highgui::displayOverlay;
 
 #line 275 "../genpp.pl"
-
-*displayOverlay = \&PDL::OpenCV::Highgui::displayOverlay;
-#line 1298 "Highgui.pm"
-
-
-
-#line 274 "../genpp.pl"
 
 =head2 displayStatusBar
 
@@ -1335,20 +1240,12 @@ zero, the text never disappears.
 
 =back
 
-
 =cut
-#line 1341 "Highgui.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *displayStatusBar = \&PDL::OpenCV::Highgui::displayStatusBar;
-#line 1348 "Highgui.pm"
 
-
-
-#line 441 "../genpp.pl"
+#line 440 "../genpp.pl"
 
 =head1 CONSTANTS
 
@@ -1444,16 +1341,10 @@ zero, the text never disappears.
 
 =item PDL::OpenCV::Highgui::QT_NEW_BUTTONBAR()
 
-
 =back
 
 =cut
-#line 1452 "Highgui.pm"
-
-
-
-
-
+#line 1348 "Highgui.pm"
 
 # Exit with OK status
 

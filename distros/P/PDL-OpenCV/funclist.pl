@@ -499,7 +499,33 @@ mixChannels , or split .
 @param minLoc pointer to the returned minimum location (in 2D case); NULL is used if not required.
 @param maxLoc pointer to the returned maximum location (in 2D case); NULL is used if not required.
 @param mask optional mask used to select a sub-array.
-@sa max, min, compare, inRange, extractImageCOI, mixChannels, split, Mat::reshape',0,'void',['Mat','src','',[]],['double*','minVal','',['/O']],['double*','maxVal','0',['/O']],['Point*','minLoc','0',['/O']],['Point*','maxLoc','0',['/O']],['Mat','mask','Mat()',[]]],
+@sa max, min, reduceArgMin, reduceArgMax, compare, inRange, extractImageCOI, mixChannels, split, Mat::reshape',0,'void',['Mat','src','',[]],['double*','minVal','',['/O']],['double*','maxVal','0',['/O']],['Point*','minLoc','0',['/O']],['Point*','maxLoc','0',['/O']],['Mat','mask','Mat()',[]]],
+['','reduceArgMin','* @brief Finds indices of min elements along provided axis
+ *
+ * @note
+ *      - If input or output array is not continuous, this function will create an internal copy.
+ *      - NaN handling is left unspecified, see patchNaNs().
+ *      - The returned index is always in bounds of input matrix.
+ *
+ * @param src input single-channel array.
+ * @param dst output array of type CV_32SC1 with the same dimensionality as src,
+ * except for axis being reduced - it should be set to 1.
+ * @param lastIndex whether to get the index of first or last occurrence of min.
+ * @param axis axis to reduce along.
+ * @sa reduceArgMax, minMaxLoc, min, max, compare, reduce',0,'void',['Mat','src','',[]],['Mat','dst','',['/O']],['int','axis','',[]],['bool','lastIndex','false',[]]],
+['','reduceArgMax','* @brief Finds indices of max elements along provided axis
+ *
+ * @note
+ *      - If input or output array is not continuous, this function will create an internal copy.
+ *      - NaN handling is left unspecified, see patchNaNs().
+ *      - The returned index is always in bounds of input matrix.
+ *
+ * @param src input single-channel array.
+ * @param dst output array of type CV_32SC1 with the same dimensionality as src,
+ * except for axis being reduced - it should be set to 1.
+ * @param lastIndex whether to get the index of first or last occurrence of max.
+ * @param axis axis to reduce along.
+ * @sa reduceArgMin, minMaxLoc, min, max, compare, reduce',0,'void',['Mat','src','',[]],['Mat','dst','',['/O']],['int','axis','',[]],['bool','lastIndex','false',[]]],
 ['','reduce','@brief Reduces a matrix to a vector.
 
 The function #reduce reduces the matrix to a vector by treating the matrix rows/columns as a set of
@@ -522,7 +548,7 @@ a single row. 1 means that the matrix is reduced to a single column.
 @param rtype reduction operation that could be one of #ReduceTypes
 @param dtype when negative, the output vector will have the same type as the input matrix,
 otherwise, its type will be CV_MAKE_TYPE(CV_MAT_DEPTH(dtype), src.channels()).
-@sa repeat',0,'void',['Mat','src','',[]],['Mat','dst','',['/O']],['int','dim','',[]],['int','rtype','',[]],['int','dtype','-1',[]]],
+@sa repeat, reduceArgMin, reduceArgMax',0,'void',['Mat','src','',[]],['Mat','dst','',['/O']],['int','dim','',[]],['int','rtype','',[]],['int','dtype','-1',[]]],
 ['','merge','@overload
 @param mv input vector of matrices to be merged; all the matrices in mv must have the same
 size and the same depth.
@@ -1009,6 +1035,13 @@ The function cv::transpose transposes the matrix src :
 should be done separately if needed.
 @param src input array.
 @param dst output array of the same type as src.',0,'void',['Mat','src','',[]],['Mat','dst','',['/O']]],
+['','transposeND',"\@brief Transpose for n-dimensional matrices.
+ *
+ * \@note Input should be continuous single-channel matrix.
+ * \@param src input array.
+ * \@param order a permutation of [0,1,..,N-1] where N is the number of axes of src.
+ * The i\x{2019}th axis of dst will correspond to the axis numbered order[i] of the input.
+ * \@param dst output array of the same type as src.",0,'void',['Mat','src','',[]],['vector_int','order','',['/C','/Ref']],['Mat','dst','',['/O']]],
 ['','transform','@brief Performs the matrix transformation of every array element.
 
 The function cv::transform performs the matrix transformation of every
@@ -1657,4 +1690,170 @@ This string is used as top level xml/yml node tag when the object is saved to a 
      Sets the type (int, real or string) and value of the previously created node.',1,'double'],
 ['FileNode','string','',1,'string'],
 ['FileNode','mat','',1,'Mat'],
+['','setNumThreads','@brief OpenCV will try to set the number of threads for the next parallel region.
+
+If threads == 0, OpenCV will disable threading optimizations and run all it\'s functions
+sequentially. Passing threads \\< 0 will reset threads number to system default. This function must
+be called outside of parallel region.
+
+OpenCV will try to run its functions with specified threads number, but some behaviour differs from
+framework:
+-   `TBB` - User-defined parallel constructions will run with the same threads number, if
+    another is not specified. If later on user creates his own scheduler, OpenCV will use it.
+-   `OpenMP` - No special defined behaviour.
+-   `Concurrency` - If threads == 1, OpenCV will disable threading optimizations and run its
+    functions sequentially.
+-   `GCD` - Supports only values \\<= 0.
+-   `C=` - No special defined behaviour.
+@param nthreads Number of threads used by OpenCV.
+@sa getNumThreads, getThreadNum',0,'void',['int','nthreads','',[]]],
+['','getNumThreads','@brief Returns the number of threads used by OpenCV for parallel regions.
+
+Always returns 1 if OpenCV is built without threading support.
+
+The exact meaning of return value depends on the threading framework used by OpenCV library:
+- `TBB` - The number of threads, that OpenCV will try to use for parallel regions. If there is
+  any tbb::thread_scheduler_init in user code conflicting with OpenCV, then function returns
+  default number of threads used by TBB library.
+- `OpenMP` - An upper bound on the number of threads that could be used to form a new team.
+- `Concurrency` - The number of threads, that OpenCV will try to use for parallel regions.
+- `GCD` - Unsupported; returns the GCD thread pool limit (512) for compatibility.
+- `C=` - The number of threads, that OpenCV will try to use for parallel regions, if before
+  called setNumThreads with threads \\> 0, otherwise returns the number of logical CPUs,
+  available for the process.
+@sa setNumThreads, getThreadNum',0,'int'],
+['','getThreadNum','@brief Returns the index of the currently executed thread within the current parallel region. Always
+returns 0 if called outside of parallel region.
+
+@deprecated Current implementation doesn\'t corresponding to this documentation.
+
+The exact meaning of the return value depends on the threading framework used by OpenCV library:
+- `TBB` - Unsupported with current 4.1 TBB release. Maybe will be supported in future.
+- `OpenMP` - The thread number, within the current team, of the calling thread.
+- `Concurrency` - An ID for the virtual processor that the current context is executing on (0
+  for master thread and unique number for others, but not necessary 1,2,3,...).
+- `GCD` - System calling thread\'s ID. Never returns 0 inside parallel region.
+- `C=` - The index of the current parallel task.
+@sa setNumThreads, getNumThreads',0,'int'],
+['','getBuildInformation','@brief Returns full configuration time cmake output.
+
+Returned value is raw cmake output including version control system revision, compiler version,
+compiler flags, enabled modules and third party libraries, etc. Output format depends on target
+architecture.',0,'String'],
+['','getVersionString','@brief Returns library version string
+
+For example "3.4.1-dev".
+
+@sa getMajorVersion, getMinorVersion, getRevisionVersion',0,'String'],
+['','getVersionMajor','@brief Returns major library version',0,'int'],
+['','getVersionMinor','@brief Returns minor library version',0,'int'],
+['','getVersionRevision','@brief Returns revision field of the library version',0,'int'],
+['','getTickCount','@brief Returns the number of ticks.
+
+The function returns the number of ticks after the certain event (for example, when the machine was
+turned on). It can be used to initialize RNG or to measure a function execution time by reading the
+tick count before and after the function call.
+@sa getTickFrequency, TickMeter',0,'int64'],
+['','getTickFrequency','@brief Returns the number of ticks per second.
+
+The function returns the number of ticks per second. That is, the following code computes the
+execution time in seconds:
+@code
+    double t = (double)getTickCount();
+    // do something ...
+    t = ((double)getTickCount() - t)/getTickFrequency();
+@endcode
+@sa getTickCount, TickMeter',0,'double'],
+['TickMeter','start','',1,'void'],
+['TickMeter','stop','',1,'void'],
+['TickMeter','getTimeTicks','',1,'int64'],
+['TickMeter','getTimeMicro','',1,'double'],
+['TickMeter','getTimeMilli','',1,'double'],
+['TickMeter','getTimeSec','',1,'double'],
+['TickMeter','getCounter','',1,'int64'],
+['TickMeter','getFPS','',1,'double'],
+['TickMeter','getAvgTimeSec','',1,'double'],
+['TickMeter','getAvgTimeMilli','',1,'double'],
+['TickMeter','reset','',1,'void'],
+['','getCPUTickCount','@brief Returns the number of CPU ticks.
+
+The function returns the current number of CPU ticks on some architectures (such as x86, x64,
+PowerPC). On other platforms the function is equivalent to getTickCount. It can also be used for
+very accurate time measurements, as well as for RNG initialization. Note that in case of multi-CPU
+systems a thread, from which getCPUTickCount is called, can be suspended and resumed at another CPU
+with its own counter. So, theoretically (and practically) the subsequent calls to the function do
+not necessary return the monotonously increasing values. Also, since a modern CPU varies the CPU
+frequency depending on the load, the number of CPU clocks spent in some code cannot be directly
+converted to time units. Therefore, getTickCount is generally a preferable solution for measuring
+execution time.',0,'int64'],
+['','checkHardwareSupport','@brief Returns true if the specified feature is supported by the host hardware.
+
+The function returns true if the host hardware supports the specified feature. When user calls
+setUseOptimized(false), the subsequent calls to checkHardwareSupport() will return false until
+setUseOptimized(true) is called. This way user can dynamically switch on and off the optimized code
+in OpenCV.
+@param feature The feature of interest, one of cv::CpuFeatures',0,'bool',['int','feature','',[]]],
+['','getHardwareFeatureName','@brief Returns feature name by ID
+
+Returns empty string if feature is not defined',0,'String',['int','feature','',[]]],
+['','getCPUFeaturesLine','@brief Returns list of CPU features enabled during compilation.
+
+Returned value is a string containing space separated list of CPU features with following markers:
+
+- no markers - baseline features
+- prefix `*` - features enabled in dispatcher
+- suffix `?` - features enabled but not available in HW
+
+Example: `SSE SSE2 SSE3 *SSE4.1 *SSE4.2 *FP16 *AVX *AVX2 *AVX512-SKX?`',0,'string'],
+['','getNumberOfCPUs','@brief Returns the number of logical CPUs available for the process.',0,'int'],
+['','setUseOptimized','@brief Enables or disables the optimized code.
+
+The function can be used to dynamically turn on and off optimized dispatched code (code that uses SSE4.2, AVX/AVX2,
+and other instructions on the platforms that support it). It sets a global flag that is further
+checked by OpenCV functions. Since the flag is not checked in the inner OpenCV loops, it is only
+safe to call the function on the very top level in your application where you can be sure that no
+other OpenCV function is currently executed.
+
+By default, the optimized code is enabled unless you disable it in CMake. The current status can be
+retrieved using useOptimized.
+@param onoff The boolean flag specifying whether the optimized code should be used (onoff=true)
+or not (onoff=false).',0,'void',['bool','onoff','',[]]],
+['','useOptimized','@brief Returns the status of optimized code usage.
+
+The function returns true if the optimized code is enabled. Otherwise, it returns false.',0,'bool'],
+['samples','findFile','@brief Try to find requested data file
+
+Search directories:
+
+1. Directories passed via `addSamplesDataSearchPath()`
+2. OPENCV_SAMPLES_DATA_PATH_HINT environment variable
+3. OPENCV_SAMPLES_DATA_PATH environment variable
+   If parameter value is not empty and nothing is found then stop searching.
+4. Detects install path based on:
+   a. current working directory (CWD)
+   b. and/or binary module location (opencv_core/opencv_world, doesn\'t work with static linkage)
+5. Scan `<source>/{,data,samples/data}` directories if the current directory is in source tree.
+6. Scan `<install>/share/OpenCV` directory if install directory is detected.
+
+@see cv::utils::findDataFile
+
+@param relative_path Relative path to data file
+@param required Specify "file not found" handling.
+       If true, function prints information message and raises cv::Exception.
+       If false, function returns empty result
+@param silentMode Disables messages
+@return Returns path (absolute or relative to the current directory) or empty string if file is not found',0,'String',['String','relative_path','',['/C','/Ref']],['bool','required','true',[]],['bool','silentMode','false',[]]],
+['samples','findFileOrKeep','',0,'String',['String','relative_path','',['/C','/Ref']],['bool','silentMode','false',[]]],
+['samples','addSamplesDataSearchPath','@brief Override search data path by adding new search location
+
+Use this only to override default behavior
+Passed paths are used in LIFO order.
+
+@param path Path to used samples data',0,'void',['String','path','',['/C','/Ref']]],
+['samples','addSamplesDataSearchSubDirectory','@brief Append samples search data sub directory
+
+General usage is to add OpenCV modules name (`<opencv_contrib>/modules/<name>/samples/data` -> `<name>/samples/data` + `modules/<name>/samples/data`).
+Passed subdirectories are used in LIFO order.
+
+@param subdir samples data sub directory',0,'void',['String','subdir','',['/C','/Ref']]],
 );

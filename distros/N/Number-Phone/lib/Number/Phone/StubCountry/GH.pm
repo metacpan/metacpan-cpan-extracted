@@ -22,16 +22,13 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101550;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
                   'format' => '$1 $2',
                   'intl_format' => 'NA',
-                  'leading_digits' => '
-            [237]|
-            8[0-2]
-          ',
+                  'leading_digits' => '[236-9]',
                   'pattern' => '(\\d{3})(\\d{4})'
                 },
                 {
@@ -50,11 +47,15 @@ my $formatters = [
 
 my $validators = {
                 'fixed_line' => '
-          3082[0-5]\\d{4}|
+          3(?:
+            181[0-5]|
+            285[0-7]|
+            3810
+          )\\d{4}|
           3(?:
             0(?:
-              [237]\\d|
-              8[01]
+              [237-9]\\d|
+              60
             )|
             [167](?:
               2[0-6]|
@@ -64,7 +65,7 @@ my $validators = {
             2(?:
               2[0-5]|
               7\\d|
-              80
+              8[0-4]
             )|
             3(?:
               2[0-3]|
@@ -94,11 +95,15 @@ my $validators = {
           )\\d{5}
         ',
                 'geographic' => '
-          3082[0-5]\\d{4}|
+          3(?:
+            181[0-5]|
+            285[0-7]|
+            3810
+          )\\d{4}|
           3(?:
             0(?:
-              [237]\\d|
-              8[01]
+              [237-9]\\d|
+              60
             )|
             [167](?:
               2[0-6]|
@@ -108,7 +113,7 @@ my $validators = {
             2(?:
               2[0-5]|
               7\\d|
-              80
+              8[0-4]
             )|
             3(?:
               2[0-3]|
@@ -156,83 +161,90 @@ my $validators = {
                 'voip' => ''
               };
 my %areanames = ();
-$areanames{en} = {"2333122", "Elubo",
-"2333120", "Takoradi",
-"2333431", "Nkawkaw",
-"2333035", "Ada",
-"2333525", "Techiman",
-"2333621", "Amedzofe",
-"2333722", "Buipe",
-"2333720", "Tamale",
-"2333626", "Keta\/Akatsi",
-"2333123", "Tarkwa",
-"2333524", "Wenchi",
-"233368", "Volta\ Region",
-"233367", "Volta\ Region",
-"2333723", "Damongo",
-"233308", "Greater\ Accra\ Region",
-"233307", "Greater\ Accra\ Region",
-"2333424", "Donkorkrom",
-"2333121", "Axim",
-"2333428", "Aburi",
-"2333430", "Akosombo",
-"233392", "Wa",
-"233398", "Upper\ West\ Region",
-"2333721", "Walewale",
-"233397", "Upper\ West\ Region",
+$areanames{en} = {"2333180", "Western\ Region",
+"2333320", "Swedru",
+"2333321", "Cape\ Coast",
+"2333822", "Bawku",
+"2333122", "Elubo",
 "2333224", "Bekwai",
+"2333820", "Bolgatanga",
+"2333120", "Takoradi",
+"23330821", "Greater\ Accra\ Region",
+"2333821", "Navrongo",
+"2333121", "Axim",
+"233378", "Northern\ Region",
+"2333223", "Ejura",
+"2333625", "Denu\/Aflao",
+"233327", "Ashanti\ Region",
+"2333322", "Dunkwa",
+"2333425", "Suhum",
 "233302", "Accra",
+"2333380", "Central\ Region",
+"233358", "Brong\-Ahafo\ Region",
+"2333420", "Koforidua",
+"23330823", "Greater\ Accra\ Region",
+"233307", "Greater\ Accra\ Region",
+"2333421", "Nsawam",
+"23330820", "Greater\ Accra\ Region",
+"2333527", "Yeji",
+"2333125", "Samreboi",
+"23330822", "Greater\ Accra\ Region",
+"2333035", "Ada",
+"2333621", "Amedzofe",
 "2333620", "Ho",
 "2333622", "Hohoe",
-"2333726", "Salaga",
-"233318", "Western\ Region",
-"233317", "Western\ Region",
-"2333425", "Suhum",
-"2333623", "Kpandu",
-"233377", "Northern\ Region",
-"233378", "Northern\ Region",
-"2333225", "Obuasi",
-"2333126", "Enchi",
-"2333323", "Winneba",
-"233387", "Upper\ East\ Region",
-"233388", "Upper\ East\ Region",
-"2333625", "Denu\/Aflao",
-"2333223", "Ejura",
-"2333521", "Bechem",
-"2333423", "Mpraeso",
-"2333527", "Yeji",
-"2333220", "Kumasi",
-"2333222", "Ashanti\ Mampong",
-"2333821", "Navrongo",
-"2333624", "Kete\-Krachi",
-"233303", "Tema",
-"233358", "Brong\-Ahafo\ Region",
-"2333322", "Dunkwa",
 "233357", "Brong\-Ahafo\ Region",
-"2333320", "Swedru",
-"2333420", "Koforidua",
-"2333526", "Atebubu",
-"233338", "Central\ Region",
-"2333522", "Berekum",
-"233337", "Central\ Region",
-"2333426", "Asamankese",
-"2333520", "Sunyani",
-"233327", "Ashanti\ Region",
-"2333725", "Bole",
-"233328", "Ashanti\ Region",
-"23334292", "Akim\ Oda",
-"2333125", "Samreboi",
-"233347", "Eastern\ Region",
-"233348", "Eastern\ Region",
-"2333321", "Cape\ Coast",
-"2333221", "Konongo",
 "2333523", "Dormaa\ Ahenkro",
+"2333726", "Salaga",
+"23334292", "Akim\ Oda",
+"2333524", "Wenchi",
+"2333723", "Damongo",
+"233377", "Northern\ Region",
 "2333724", "Yendi",
-"2333822", "Bawku",
-"2333820", "Bolgatanga",
+"2333526", "Atebubu",
+"233348", "Eastern\ Region",
+"2333428", "Aburi",
+"2333222", "Ashanti\ Mampong",
+"233337", "Central\ Region",
+"2333323", "Winneba",
+"2333525", "Techiman",
+"233392", "Wa",
+"2333725", "Bole",
+"2333280", "Ashanti\ Region",
+"233368", "Volta\ Region",
+"2333126", "Enchi",
+"2333124", "Asankragwa",
+"2333431", "Nkawkaw",
+"2333220", "Kumasi",
+"2333221", "Konongo",
+"2333430", "Akosombo",
+"233317", "Western\ Region",
+"233398", "Upper\ West\ Region",
+"233387", "Upper\ East\ Region",
+"2333123", "Tarkwa",
+"2333225", "Obuasi",
+"2333623", "Kpandu",
+"2333426", "Asamankese",
+"233367", "Volta\ Region",
+"2333522", "Berekum",
+"23330824", "Greater\ Accra\ Region",
+"233303", "Tema",
+"2333624", "Kete\-Krachi",
+"2333424", "Donkorkrom",
+"2333722", "Buipe",
+"2333423", "Mpraeso",
+"2333626", "Keta\/Akatsi",
+"233347", "Eastern\ Region",
+"2333721", "Walewale",
+"233397", "Upper\ West\ Region",
+"233388", "Upper\ East\ Region",
+"2333720", "Tamale",
 "2333427", "Akuapim\ Mampong",
-"2333421", "Nsawam",
-"2333124", "Asankragwa",};
+"2333080", "Greater\ Accra\ Region",
+"2333521", "Bechem",
+"2333520", "Sunyani",
+"23330825", "Greater\ Accra\ Region",
+"2333081", "Greater\ Accra\ Region",};
 my $timezones = {
                '' => [
                        'Africa/Accra'

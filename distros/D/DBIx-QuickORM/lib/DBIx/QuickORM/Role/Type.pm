@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Type;
 use strict;
 use warnings;
 
-our $VERSION = '0.000035';
+our $VERSION = '0.000037';
 
 use Carp qw/croak/;
 use Storable();
@@ -76,7 +76,7 @@ For C<autotype> to pick a type, the type needs C<base_types()> or C<matches()>. 
 
 =item 3.
 
-A type class that does not consume this role must provide C<inflated_is_immutable_for_cache()> and C<db_type_for()>. It must also provide C<clone_inflated()> unless C<inflated_is_immutable_for_cache()> or C<inflate_on_each_read()> returns true.
+A type class that does not consume this role must provide C<inflated_is_immutable_for_cache()>, C<db_type_for()>, and C<TO_JSON()>. It must also provide C<clone_inflated()> unless C<inflated_is_immutable_for_cache()> or C<inflate_on_each_read()> returns true.
 
 =back
 
@@ -529,6 +529,73 @@ A subclass that overrides C<inflate()> must override C<inflate_is_identity()> to
 =cut
 
 sub inflate_is_identity { 0 }
+
+=pod
+
+=over 4
+
+=item $json = $type->TO_JSON(\%field, $conn, $raw)
+
+Converts the value, or the invocant, into a form suitable as a value in a
+JSON hash. The last argument is always assumed to be the value to convert. The
+default returns it unmodified. The default C<TO_JSON()> on rows
+(L<DBIx::QuickORM::Role::Row>) calls this for each typed field that is not
+NULL.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+\%field - Optional: The field's record. Rows always pass it.
+
+=item 2.
+
+$conn - Optional: The L<DBIx::QuickORM::Connection>. Rows always pass it.
+
+=item 3.
+
+$raw - Required unless the invocant is the value: The value to convert, always the last argument. From a row it is the value in its database form, as read or as the row will write it, and never undef.
+
+=back
+
+    package My::Type::Money;    # cents in the database, a Math::BigFloat in Perl
+    use Math::BigFloat;
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+
+    sub inflate { my ($class, $raw,   $field, $conn) = @_; Math::BigFloat->new($raw) / 100 }
+    sub deflate { my ($class, $value, $field, $conn) = @_; $value->copy->bmul(100)->bstr }
+
+    sub clone_inflated { my ($class, $value) = @_; $value->copy }
+
+    # JSON gets the dollars as a string, which keeps every digit
+    sub TO_JSON { my $class = shift; $class->inflate($_[-1])->bstr }
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Because the value is the last argument, C<< $value->TO_JSON >> also works when a type blesses its inflated values into itself.
+
+=item 2.
+
+Return something a JSON encoder accepts: a plain value, a JSON boolean, an array or hash of those, or an object with its own C<TO_JSON()>.
+
+=item 3.
+
+To change the JSON form of a type, subclass it and override C<TO_JSON()>.
+
+=back
+
+=back
+
+=cut
+
+sub TO_JSON { $_[-1] }
 
 =pod
 

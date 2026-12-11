@@ -1,9 +1,9 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from module.pd! Don't modify!
 #
 package PDL::OpenCV::Imgproc;
 
-our @EXPORT_OK = qw( getGaussianKernel getDerivKernels getGaborKernel getStructuringElement medianBlur GaussianBlur bilateralFilter boxFilter sqrBoxFilter blur filter2D sepFilter2D Sobel spatialGradient Scharr Laplacian Canny Canny2 cornerMinEigenVal cornerHarris cornerEigenValsAndVecs preCornerDetect cornerSubPix goodFeaturesToTrack goodFeaturesToTrack2 goodFeaturesToTrackWithQuality HoughLines HoughLinesP HoughLinesPointSet HoughCircles erode dilate morphologyEx resize warpAffine warpPerspective remap convertMaps getRotationMatrix2D invertAffineTransform getPerspectiveTransform getAffineTransform getRectSubPix logPolar linearPolar warpPolar integral integral2 integral3 accumulate accumulateSquare accumulateProduct accumulateWeighted phaseCorrelate createHanningWindow divSpectrums threshold adaptiveThreshold pyrDown pyrUp calcHist calcBackProject compareHist equalizeHist EMD watershed pyrMeanShiftFiltering grabCut distanceTransformWithLabels distanceTransform floodFill blendLinear cvtColor cvtColorTwoPlane demosaicing matchTemplate connectedComponentsWithAlgorithm connectedComponents connectedComponentsWithStatsWithAlgorithm connectedComponentsWithStats findContours approxPolyDP arcLength boundingRect contourArea minAreaRect boxPoints minEnclosingCircle minEnclosingTriangle matchShapes convexHull convexityDefects isContourConvex intersectConvexConvex fitEllipse fitEllipseAMS fitEllipseDirect fitLine pointPolygonTest rotatedRectangleIntersection applyColorMap applyColorMap2 line arrowedLine rectangle rectangle2 circle ellipse ellipse2 drawMarker fillConvexPoly fillPoly polylines drawContours clipLine ellipse2Poly putText getTextSize getFontScaleFromHeight FILTER_SCHARR MORPH_ERODE MORPH_DILATE MORPH_OPEN MORPH_CLOSE MORPH_GRADIENT MORPH_TOPHAT MORPH_BLACKHAT MORPH_HITMISS MORPH_RECT MORPH_CROSS MORPH_ELLIPSE INTER_NEAREST INTER_LINEAR INTER_CUBIC INTER_AREA INTER_LANCZOS4 INTER_LINEAR_EXACT INTER_NEAREST_EXACT INTER_MAX WARP_FILL_OUTLIERS WARP_INVERSE_MAP WARP_POLAR_LINEAR WARP_POLAR_LOG INTER_BITS INTER_BITS2 INTER_TAB_SIZE INTER_TAB_SIZE2 DIST_USER DIST_L1 DIST_L2 DIST_C DIST_L12 DIST_FAIR DIST_WELSCH DIST_HUBER DIST_MASK_3 DIST_MASK_5 DIST_MASK_PRECISE THRESH_BINARY THRESH_BINARY_INV THRESH_TRUNC THRESH_TOZERO THRESH_TOZERO_INV THRESH_MASK THRESH_OTSU THRESH_TRIANGLE ADAPTIVE_THRESH_MEAN_C ADAPTIVE_THRESH_GAUSSIAN_C GC_BGD GC_FGD GC_PR_BGD GC_PR_FGD GC_INIT_WITH_RECT GC_INIT_WITH_MASK GC_EVAL GC_EVAL_FREEZE_MODEL DIST_LABEL_CCOMP DIST_LABEL_PIXEL FLOODFILL_FIXED_RANGE FLOODFILL_MASK_ONLY CC_STAT_LEFT CC_STAT_TOP CC_STAT_WIDTH CC_STAT_HEIGHT CC_STAT_AREA CC_STAT_MAX CCL_DEFAULT CCL_WU CCL_GRANA CCL_BOLELLI CCL_SAUF CCL_BBDT CCL_SPAGHETTI RETR_EXTERNAL RETR_LIST RETR_CCOMP RETR_TREE RETR_FLOODFILL CHAIN_APPROX_NONE CHAIN_APPROX_SIMPLE CHAIN_APPROX_TC89_L1 CHAIN_APPROX_TC89_KCOS CONTOURS_MATCH_I1 CONTOURS_MATCH_I2 CONTOURS_MATCH_I3 HOUGH_STANDARD HOUGH_PROBABILISTIC HOUGH_MULTI_SCALE HOUGH_GRADIENT HOUGH_GRADIENT_ALT LSD_REFINE_NONE LSD_REFINE_STD LSD_REFINE_ADV HISTCMP_CORREL HISTCMP_CHISQR HISTCMP_INTERSECT HISTCMP_BHATTACHARYYA HISTCMP_HELLINGER HISTCMP_CHISQR_ALT HISTCMP_KL_DIV COLOR_BGR2BGRA COLOR_RGB2RGBA COLOR_BGRA2BGR COLOR_RGBA2RGB COLOR_BGR2RGBA COLOR_RGB2BGRA COLOR_RGBA2BGR COLOR_BGRA2RGB COLOR_BGR2RGB COLOR_RGB2BGR COLOR_BGRA2RGBA COLOR_RGBA2BGRA COLOR_BGR2GRAY COLOR_RGB2GRAY COLOR_GRAY2BGR COLOR_GRAY2RGB COLOR_GRAY2BGRA COLOR_GRAY2RGBA COLOR_BGRA2GRAY COLOR_RGBA2GRAY COLOR_BGR2BGR565 COLOR_RGB2BGR565 COLOR_BGR5652BGR COLOR_BGR5652RGB COLOR_BGRA2BGR565 COLOR_RGBA2BGR565 COLOR_BGR5652BGRA COLOR_BGR5652RGBA COLOR_GRAY2BGR565 COLOR_BGR5652GRAY COLOR_BGR2BGR555 COLOR_RGB2BGR555 COLOR_BGR5552BGR COLOR_BGR5552RGB COLOR_BGRA2BGR555 COLOR_RGBA2BGR555 COLOR_BGR5552BGRA COLOR_BGR5552RGBA COLOR_GRAY2BGR555 COLOR_BGR5552GRAY COLOR_BGR2XYZ COLOR_RGB2XYZ COLOR_XYZ2BGR COLOR_XYZ2RGB COLOR_BGR2YCrCb COLOR_RGB2YCrCb COLOR_YCrCb2BGR COLOR_YCrCb2RGB COLOR_BGR2HSV COLOR_RGB2HSV COLOR_BGR2Lab COLOR_RGB2Lab COLOR_BGR2Luv COLOR_RGB2Luv COLOR_BGR2HLS COLOR_RGB2HLS COLOR_HSV2BGR COLOR_HSV2RGB COLOR_Lab2BGR COLOR_Lab2RGB COLOR_Luv2BGR COLOR_Luv2RGB COLOR_HLS2BGR COLOR_HLS2RGB COLOR_BGR2HSV_FULL COLOR_RGB2HSV_FULL COLOR_BGR2HLS_FULL COLOR_RGB2HLS_FULL COLOR_HSV2BGR_FULL COLOR_HSV2RGB_FULL COLOR_HLS2BGR_FULL COLOR_HLS2RGB_FULL COLOR_LBGR2Lab COLOR_LRGB2Lab COLOR_LBGR2Luv COLOR_LRGB2Luv COLOR_Lab2LBGR COLOR_Lab2LRGB COLOR_Luv2LBGR COLOR_Luv2LRGB COLOR_BGR2YUV COLOR_RGB2YUV COLOR_YUV2BGR COLOR_YUV2RGB COLOR_YUV2RGB_NV12 COLOR_YUV2BGR_NV12 COLOR_YUV2RGB_NV21 COLOR_YUV2BGR_NV21 COLOR_YUV420sp2RGB COLOR_YUV420sp2BGR COLOR_YUV2RGBA_NV12 COLOR_YUV2BGRA_NV12 COLOR_YUV2RGBA_NV21 COLOR_YUV2BGRA_NV21 COLOR_YUV420sp2RGBA COLOR_YUV420sp2BGRA COLOR_YUV2RGB_YV12 COLOR_YUV2BGR_YV12 COLOR_YUV2RGB_IYUV COLOR_YUV2BGR_IYUV COLOR_YUV2RGB_I420 COLOR_YUV2BGR_I420 COLOR_YUV420p2RGB COLOR_YUV420p2BGR COLOR_YUV2RGBA_YV12 COLOR_YUV2BGRA_YV12 COLOR_YUV2RGBA_IYUV COLOR_YUV2BGRA_IYUV COLOR_YUV2RGBA_I420 COLOR_YUV2BGRA_I420 COLOR_YUV420p2RGBA COLOR_YUV420p2BGRA COLOR_YUV2GRAY_420 COLOR_YUV2GRAY_NV21 COLOR_YUV2GRAY_NV12 COLOR_YUV2GRAY_YV12 COLOR_YUV2GRAY_IYUV COLOR_YUV2GRAY_I420 COLOR_YUV420sp2GRAY COLOR_YUV420p2GRAY COLOR_YUV2RGB_UYVY COLOR_YUV2BGR_UYVY COLOR_YUV2RGB_Y422 COLOR_YUV2BGR_Y422 COLOR_YUV2RGB_UYNV COLOR_YUV2BGR_UYNV COLOR_YUV2RGBA_UYVY COLOR_YUV2BGRA_UYVY COLOR_YUV2RGBA_Y422 COLOR_YUV2BGRA_Y422 COLOR_YUV2RGBA_UYNV COLOR_YUV2BGRA_UYNV COLOR_YUV2RGB_YUY2 COLOR_YUV2BGR_YUY2 COLOR_YUV2RGB_YVYU COLOR_YUV2BGR_YVYU COLOR_YUV2RGB_YUYV COLOR_YUV2BGR_YUYV COLOR_YUV2RGB_YUNV COLOR_YUV2BGR_YUNV COLOR_YUV2RGBA_YUY2 COLOR_YUV2BGRA_YUY2 COLOR_YUV2RGBA_YVYU COLOR_YUV2BGRA_YVYU COLOR_YUV2RGBA_YUYV COLOR_YUV2BGRA_YUYV COLOR_YUV2RGBA_YUNV COLOR_YUV2BGRA_YUNV COLOR_YUV2GRAY_UYVY COLOR_YUV2GRAY_YUY2 COLOR_YUV2GRAY_Y422 COLOR_YUV2GRAY_UYNV COLOR_YUV2GRAY_YVYU COLOR_YUV2GRAY_YUYV COLOR_YUV2GRAY_YUNV COLOR_RGBA2mRGBA COLOR_mRGBA2RGBA COLOR_RGB2YUV_I420 COLOR_BGR2YUV_I420 COLOR_RGB2YUV_IYUV COLOR_BGR2YUV_IYUV COLOR_RGBA2YUV_I420 COLOR_BGRA2YUV_I420 COLOR_RGBA2YUV_IYUV COLOR_BGRA2YUV_IYUV COLOR_RGB2YUV_YV12 COLOR_BGR2YUV_YV12 COLOR_RGBA2YUV_YV12 COLOR_BGRA2YUV_YV12 COLOR_BayerBG2BGR COLOR_BayerGB2BGR COLOR_BayerRG2BGR COLOR_BayerGR2BGR COLOR_BayerBG2RGB COLOR_BayerGB2RGB COLOR_BayerRG2RGB COLOR_BayerGR2RGB COLOR_BayerBG2GRAY COLOR_BayerGB2GRAY COLOR_BayerRG2GRAY COLOR_BayerGR2GRAY COLOR_BayerBG2BGR_VNG COLOR_BayerGB2BGR_VNG COLOR_BayerRG2BGR_VNG COLOR_BayerGR2BGR_VNG COLOR_BayerBG2RGB_VNG COLOR_BayerGB2RGB_VNG COLOR_BayerRG2RGB_VNG COLOR_BayerGR2RGB_VNG COLOR_BayerBG2BGR_EA COLOR_BayerGB2BGR_EA COLOR_BayerRG2BGR_EA COLOR_BayerGR2BGR_EA COLOR_BayerBG2RGB_EA COLOR_BayerGB2RGB_EA COLOR_BayerRG2RGB_EA COLOR_BayerGR2RGB_EA COLOR_BayerBG2BGRA COLOR_BayerGB2BGRA COLOR_BayerRG2BGRA COLOR_BayerGR2BGRA COLOR_BayerBG2RGBA COLOR_BayerGB2RGBA COLOR_BayerRG2RGBA COLOR_BayerGR2RGBA COLOR_COLORCVT_MAX INTERSECT_NONE INTERSECT_PARTIAL INTERSECT_FULL FILLED LINE_4 LINE_8 LINE_AA FONT_HERSHEY_SIMPLEX FONT_HERSHEY_PLAIN FONT_HERSHEY_DUPLEX FONT_HERSHEY_COMPLEX FONT_HERSHEY_TRIPLEX FONT_HERSHEY_COMPLEX_SMALL FONT_HERSHEY_SCRIPT_SIMPLEX FONT_HERSHEY_SCRIPT_COMPLEX FONT_ITALIC MARKER_CROSS MARKER_TILTED_CROSS MARKER_STAR MARKER_DIAMOND MARKER_SQUARE MARKER_TRIANGLE_UP MARKER_TRIANGLE_DOWN TM_SQDIFF TM_SQDIFF_NORMED TM_CCORR TM_CCORR_NORMED TM_CCOEFF TM_CCOEFF_NORMED COLORMAP_AUTUMN COLORMAP_BONE COLORMAP_JET COLORMAP_WINTER COLORMAP_RAINBOW COLORMAP_OCEAN COLORMAP_SUMMER COLORMAP_SPRING COLORMAP_COOL COLORMAP_HSV COLORMAP_PINK COLORMAP_HOT COLORMAP_PARULA COLORMAP_MAGMA COLORMAP_INFERNO COLORMAP_PLASMA COLORMAP_VIRIDIS COLORMAP_CIVIDIS COLORMAP_TWILIGHT COLORMAP_TWILIGHT_SHIFTED COLORMAP_TURBO COLORMAP_DEEPGREEN );
+our @EXPORT_OK = qw( getGaussianKernel getDerivKernels getGaborKernel getStructuringElement medianBlur GaussianBlur bilateralFilter boxFilter sqrBoxFilter blur filter2D sepFilter2D Sobel spatialGradient Scharr Laplacian Canny Canny2 cornerMinEigenVal cornerHarris cornerEigenValsAndVecs preCornerDetect cornerSubPix goodFeaturesToTrack goodFeaturesToTrack2 goodFeaturesToTrackWithQuality HoughLines HoughLinesP HoughLinesPointSet HoughCircles erode dilate morphologyEx resize warpAffine warpPerspective remap convertMaps getRotationMatrix2D invertAffineTransform getPerspectiveTransform getAffineTransform getRectSubPix logPolar linearPolar warpPolar integral integral2 integral3 accumulate accumulateSquare accumulateProduct accumulateWeighted phaseCorrelate createHanningWindow divSpectrums threshold adaptiveThreshold pyrDown pyrUp calcHist calcBackProject compareHist equalizeHist EMD watershed pyrMeanShiftFiltering grabCut distanceTransformWithLabels distanceTransform floodFill blendLinear cvtColor cvtColorTwoPlane demosaicing matchTemplate connectedComponentsWithAlgorithm connectedComponents connectedComponentsWithStatsWithAlgorithm connectedComponentsWithStats findContours approxPolyDP arcLength boundingRect contourArea minAreaRect boxPoints minEnclosingCircle minEnclosingTriangle matchShapes convexHull convexityDefects isContourConvex intersectConvexConvex fitEllipse fitEllipseAMS fitEllipseDirect fitLine pointPolygonTest rotatedRectangleIntersection applyColorMap applyColorMap2 line arrowedLine rectangle rectangle2 circle ellipse ellipse2 drawMarker fillConvexPoly fillPoly polylines drawContours clipLine ellipse2Poly putText getTextSize getFontScaleFromHeight FILTER_SCHARR MORPH_ERODE MORPH_DILATE MORPH_OPEN MORPH_CLOSE MORPH_GRADIENT MORPH_TOPHAT MORPH_BLACKHAT MORPH_HITMISS MORPH_RECT MORPH_CROSS MORPH_ELLIPSE INTER_NEAREST INTER_LINEAR INTER_CUBIC INTER_AREA INTER_LANCZOS4 INTER_LINEAR_EXACT INTER_NEAREST_EXACT INTER_MAX WARP_FILL_OUTLIERS WARP_INVERSE_MAP WARP_POLAR_LINEAR WARP_POLAR_LOG INTER_BITS INTER_BITS2 INTER_TAB_SIZE INTER_TAB_SIZE2 DIST_USER DIST_L1 DIST_L2 DIST_C DIST_L12 DIST_FAIR DIST_WELSCH DIST_HUBER DIST_MASK_3 DIST_MASK_5 DIST_MASK_PRECISE THRESH_BINARY THRESH_BINARY_INV THRESH_TRUNC THRESH_TOZERO THRESH_TOZERO_INV THRESH_MASK THRESH_OTSU THRESH_TRIANGLE ADAPTIVE_THRESH_MEAN_C ADAPTIVE_THRESH_GAUSSIAN_C GC_BGD GC_FGD GC_PR_BGD GC_PR_FGD GC_INIT_WITH_RECT GC_INIT_WITH_MASK GC_EVAL GC_EVAL_FREEZE_MODEL DIST_LABEL_CCOMP DIST_LABEL_PIXEL FLOODFILL_FIXED_RANGE FLOODFILL_MASK_ONLY CC_STAT_LEFT CC_STAT_TOP CC_STAT_WIDTH CC_STAT_HEIGHT CC_STAT_AREA CC_STAT_MAX CCL_DEFAULT CCL_WU CCL_GRANA CCL_BOLELLI CCL_SAUF CCL_BBDT CCL_SPAGHETTI RETR_EXTERNAL RETR_LIST RETR_CCOMP RETR_TREE RETR_FLOODFILL CHAIN_APPROX_NONE CHAIN_APPROX_SIMPLE CHAIN_APPROX_TC89_L1 CHAIN_APPROX_TC89_KCOS CONTOURS_MATCH_I1 CONTOURS_MATCH_I2 CONTOURS_MATCH_I3 HOUGH_STANDARD HOUGH_PROBABILISTIC HOUGH_MULTI_SCALE HOUGH_GRADIENT HOUGH_GRADIENT_ALT LSD_REFINE_NONE LSD_REFINE_STD LSD_REFINE_ADV HISTCMP_CORREL HISTCMP_CHISQR HISTCMP_INTERSECT HISTCMP_BHATTACHARYYA HISTCMP_HELLINGER HISTCMP_CHISQR_ALT HISTCMP_KL_DIV COLOR_BGR2BGRA COLOR_RGB2RGBA COLOR_BGRA2BGR COLOR_RGBA2RGB COLOR_BGR2RGBA COLOR_RGB2BGRA COLOR_RGBA2BGR COLOR_BGRA2RGB COLOR_BGR2RGB COLOR_RGB2BGR COLOR_BGRA2RGBA COLOR_RGBA2BGRA COLOR_BGR2GRAY COLOR_RGB2GRAY COLOR_GRAY2BGR COLOR_GRAY2RGB COLOR_GRAY2BGRA COLOR_GRAY2RGBA COLOR_BGRA2GRAY COLOR_RGBA2GRAY COLOR_BGR2BGR565 COLOR_RGB2BGR565 COLOR_BGR5652BGR COLOR_BGR5652RGB COLOR_BGRA2BGR565 COLOR_RGBA2BGR565 COLOR_BGR5652BGRA COLOR_BGR5652RGBA COLOR_GRAY2BGR565 COLOR_BGR5652GRAY COLOR_BGR2BGR555 COLOR_RGB2BGR555 COLOR_BGR5552BGR COLOR_BGR5552RGB COLOR_BGRA2BGR555 COLOR_RGBA2BGR555 COLOR_BGR5552BGRA COLOR_BGR5552RGBA COLOR_GRAY2BGR555 COLOR_BGR5552GRAY COLOR_BGR2XYZ COLOR_RGB2XYZ COLOR_XYZ2BGR COLOR_XYZ2RGB COLOR_BGR2YCrCb COLOR_RGB2YCrCb COLOR_YCrCb2BGR COLOR_YCrCb2RGB COLOR_BGR2HSV COLOR_RGB2HSV COLOR_BGR2Lab COLOR_RGB2Lab COLOR_BGR2Luv COLOR_RGB2Luv COLOR_BGR2HLS COLOR_RGB2HLS COLOR_HSV2BGR COLOR_HSV2RGB COLOR_Lab2BGR COLOR_Lab2RGB COLOR_Luv2BGR COLOR_Luv2RGB COLOR_HLS2BGR COLOR_HLS2RGB COLOR_BGR2HSV_FULL COLOR_RGB2HSV_FULL COLOR_BGR2HLS_FULL COLOR_RGB2HLS_FULL COLOR_HSV2BGR_FULL COLOR_HSV2RGB_FULL COLOR_HLS2BGR_FULL COLOR_HLS2RGB_FULL COLOR_LBGR2Lab COLOR_LRGB2Lab COLOR_LBGR2Luv COLOR_LRGB2Luv COLOR_Lab2LBGR COLOR_Lab2LRGB COLOR_Luv2LBGR COLOR_Luv2LRGB COLOR_BGR2YUV COLOR_RGB2YUV COLOR_YUV2BGR COLOR_YUV2RGB COLOR_YUV2RGB_NV12 COLOR_YUV2BGR_NV12 COLOR_YUV2RGB_NV21 COLOR_YUV2BGR_NV21 COLOR_YUV420sp2RGB COLOR_YUV420sp2BGR COLOR_YUV2RGBA_NV12 COLOR_YUV2BGRA_NV12 COLOR_YUV2RGBA_NV21 COLOR_YUV2BGRA_NV21 COLOR_YUV420sp2RGBA COLOR_YUV420sp2BGRA COLOR_YUV2RGB_YV12 COLOR_YUV2BGR_YV12 COLOR_YUV2RGB_IYUV COLOR_YUV2BGR_IYUV COLOR_YUV2RGB_I420 COLOR_YUV2BGR_I420 COLOR_YUV420p2RGB COLOR_YUV420p2BGR COLOR_YUV2RGBA_YV12 COLOR_YUV2BGRA_YV12 COLOR_YUV2RGBA_IYUV COLOR_YUV2BGRA_IYUV COLOR_YUV2RGBA_I420 COLOR_YUV2BGRA_I420 COLOR_YUV420p2RGBA COLOR_YUV420p2BGRA COLOR_YUV2GRAY_420 COLOR_YUV2GRAY_NV21 COLOR_YUV2GRAY_NV12 COLOR_YUV2GRAY_YV12 COLOR_YUV2GRAY_IYUV COLOR_YUV2GRAY_I420 COLOR_YUV420sp2GRAY COLOR_YUV420p2GRAY COLOR_YUV2RGB_UYVY COLOR_YUV2BGR_UYVY COLOR_YUV2RGB_Y422 COLOR_YUV2BGR_Y422 COLOR_YUV2RGB_UYNV COLOR_YUV2BGR_UYNV COLOR_YUV2RGBA_UYVY COLOR_YUV2BGRA_UYVY COLOR_YUV2RGBA_Y422 COLOR_YUV2BGRA_Y422 COLOR_YUV2RGBA_UYNV COLOR_YUV2BGRA_UYNV COLOR_YUV2RGB_YUY2 COLOR_YUV2BGR_YUY2 COLOR_YUV2RGB_YVYU COLOR_YUV2BGR_YVYU COLOR_YUV2RGB_YUYV COLOR_YUV2BGR_YUYV COLOR_YUV2RGB_YUNV COLOR_YUV2BGR_YUNV COLOR_YUV2RGBA_YUY2 COLOR_YUV2BGRA_YUY2 COLOR_YUV2RGBA_YVYU COLOR_YUV2BGRA_YVYU COLOR_YUV2RGBA_YUYV COLOR_YUV2BGRA_YUYV COLOR_YUV2RGBA_YUNV COLOR_YUV2BGRA_YUNV COLOR_YUV2GRAY_UYVY COLOR_YUV2GRAY_YUY2 COLOR_YUV2GRAY_Y422 COLOR_YUV2GRAY_UYNV COLOR_YUV2GRAY_YVYU COLOR_YUV2GRAY_YUYV COLOR_YUV2GRAY_YUNV COLOR_RGBA2mRGBA COLOR_mRGBA2RGBA COLOR_RGB2YUV_I420 COLOR_BGR2YUV_I420 COLOR_RGB2YUV_IYUV COLOR_BGR2YUV_IYUV COLOR_RGBA2YUV_I420 COLOR_BGRA2YUV_I420 COLOR_RGBA2YUV_IYUV COLOR_BGRA2YUV_IYUV COLOR_RGB2YUV_YV12 COLOR_BGR2YUV_YV12 COLOR_RGBA2YUV_YV12 COLOR_BGRA2YUV_YV12 COLOR_BayerBG2BGR COLOR_BayerGB2BGR COLOR_BayerRG2BGR COLOR_BayerGR2BGR COLOR_BayerRGGB2BGR COLOR_BayerGRBG2BGR COLOR_BayerBGGR2BGR COLOR_BayerGBRG2BGR COLOR_BayerRGGB2RGB COLOR_BayerGRBG2RGB COLOR_BayerBGGR2RGB COLOR_BayerGBRG2RGB COLOR_BayerBG2RGB COLOR_BayerGB2RGB COLOR_BayerRG2RGB COLOR_BayerGR2RGB COLOR_BayerBG2GRAY COLOR_BayerGB2GRAY COLOR_BayerRG2GRAY COLOR_BayerGR2GRAY COLOR_BayerRGGB2GRAY COLOR_BayerGRBG2GRAY COLOR_BayerBGGR2GRAY COLOR_BayerGBRG2GRAY COLOR_BayerBG2BGR_VNG COLOR_BayerGB2BGR_VNG COLOR_BayerRG2BGR_VNG COLOR_BayerGR2BGR_VNG COLOR_BayerRGGB2BGR_VNG COLOR_BayerGRBG2BGR_VNG COLOR_BayerBGGR2BGR_VNG COLOR_BayerGBRG2BGR_VNG COLOR_BayerRGGB2RGB_VNG COLOR_BayerGRBG2RGB_VNG COLOR_BayerBGGR2RGB_VNG COLOR_BayerGBRG2RGB_VNG COLOR_BayerBG2RGB_VNG COLOR_BayerGB2RGB_VNG COLOR_BayerRG2RGB_VNG COLOR_BayerGR2RGB_VNG COLOR_BayerBG2BGR_EA COLOR_BayerGB2BGR_EA COLOR_BayerRG2BGR_EA COLOR_BayerGR2BGR_EA COLOR_BayerRGGB2BGR_EA COLOR_BayerGRBG2BGR_EA COLOR_BayerBGGR2BGR_EA COLOR_BayerGBRG2BGR_EA COLOR_BayerRGGB2RGB_EA COLOR_BayerGRBG2RGB_EA COLOR_BayerBGGR2RGB_EA COLOR_BayerGBRG2RGB_EA COLOR_BayerBG2RGB_EA COLOR_BayerGB2RGB_EA COLOR_BayerRG2RGB_EA COLOR_BayerGR2RGB_EA COLOR_BayerBG2BGRA COLOR_BayerGB2BGRA COLOR_BayerRG2BGRA COLOR_BayerGR2BGRA COLOR_BayerRGGB2BGRA COLOR_BayerGRBG2BGRA COLOR_BayerBGGR2BGRA COLOR_BayerGBRG2BGRA COLOR_BayerRGGB2RGBA COLOR_BayerGRBG2RGBA COLOR_BayerBGGR2RGBA COLOR_BayerGBRG2RGBA COLOR_BayerBG2RGBA COLOR_BayerGB2RGBA COLOR_BayerRG2RGBA COLOR_BayerGR2RGBA COLOR_COLORCVT_MAX INTERSECT_NONE INTERSECT_PARTIAL INTERSECT_FULL FILLED LINE_4 LINE_8 LINE_AA FONT_HERSHEY_SIMPLEX FONT_HERSHEY_PLAIN FONT_HERSHEY_DUPLEX FONT_HERSHEY_COMPLEX FONT_HERSHEY_TRIPLEX FONT_HERSHEY_COMPLEX_SMALL FONT_HERSHEY_SCRIPT_SIMPLEX FONT_HERSHEY_SCRIPT_COMPLEX FONT_ITALIC MARKER_CROSS MARKER_TILTED_CROSS MARKER_STAR MARKER_DIAMOND MARKER_SQUARE MARKER_TRIANGLE_UP MARKER_TRIANGLE_DOWN TM_SQDIFF TM_SQDIFF_NORMED TM_CCORR TM_CCORR_NORMED TM_CCOEFF TM_CCOEFF_NORMED COLORMAP_AUTUMN COLORMAP_BONE COLORMAP_JET COLORMAP_WINTER COLORMAP_RAINBOW COLORMAP_OCEAN COLORMAP_SUMMER COLORMAP_SPRING COLORMAP_COOL COLORMAP_HSV COLORMAP_PINK COLORMAP_HOT COLORMAP_PARULA COLORMAP_MAGMA COLORMAP_INFERNO COLORMAP_PLASMA COLORMAP_VIRIDIS COLORMAP_CIVIDIS COLORMAP_TWILIGHT COLORMAP_TWILIGHT_SHIFTED COLORMAP_TURBO COLORMAP_DEEPGREEN );
 our %EXPORT_TAGS = (Func=>\@EXPORT_OK);
 
 use PDL::Core;
@@ -21,7 +21,9 @@ use DynaLoader;
 
 
 
-#line 364 "../genpp.pl"
+
+
+#line 366 "../genpp.pl"
 
 =head1 NAME
 
@@ -36,11 +38,7 @@ PDL::OpenCV::Imgproc - PDL bindings for OpenCV CLAHE, GeneralizedHough, Generali
 use strict;
 use warnings;
 use PDL::OpenCV; # get constants
-#line 40 "Imgproc.pm"
-
-
-
-
+#line 42 "Imgproc.pm"
 
 
 =head1 FUNCTIONS
@@ -50,15 +48,21 @@ use PDL::OpenCV; # get constants
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
 
 
 =head2 getGaussianKernel
 
 =for sig
 
-  Signature: (int [phys] ksize(); double [phys] sigma(); int [phys] ktype(); [o,phys] res(l4,c4,r4))
+ Signature: (int [phys] ksize(); double [phys] sigma(); int [phys] ktype(); [o,phys] res(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = getGaussianKernel($ksize, $sigma, $ktype);
+ getGaussianKernel($ksize, $sigma, $ktype, $res);  # all arguments given
+ $res = $ksize->getGaussianKernel($sigma, $ktype); # method call
+ $ksize->getGaussianKernel($sigma, $ktype, $res);
 
 =for ref
 
@@ -100,41 +104,39 @@ Type of filter coefficients. It can be CV_32F or CV_64F .
 See also:
 sepFilter2D, getDerivKernels, getStructuringElement, GaussianBlur
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getGaussianKernel ignores the bad-value flag of the input ndarrays.
+C<getGaussianKernel> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 112 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getGaussianKernel {
   barf "Usage: PDL::OpenCV::Imgproc::getGaussianKernel(\$ksize,\$sigma,\$ktype)\n" if @_ < 2;
   my ($ksize,$sigma,$ktype) = @_;
+  barf "\$ksize undefined" if !defined $ksize;
+  barf "\$sigma undefined" if !defined $sigma;
   my ($res);
   $ktype = CV_64F() if !defined $ktype;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_getGaussianKernel_int($ksize,$sigma,$ktype,$res);
   !wantarray ? $res : ($res)
 }
-#line 127 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getGaussianKernel = \&PDL::OpenCV::Imgproc::getGaussianKernel;
-#line 134 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -142,7 +144,15 @@ sub PDL::OpenCV::Imgproc::getGaussianKernel {
 
 =for sig
 
-  Signature: ([o,phys] kx(l1,c1,r1); [o,phys] ky(l2,c2,r2); int [phys] dx(); int [phys] dy(); int [phys] ksize(); byte [phys] normalize(); int [phys] ktype())
+ Signature: ([o,phys] kx(l1,c1,r1); [o,phys] ky(l2,c2,r2); int [phys] dx(); int [phys] dy(); int [phys] ksize(); byte [phys] normalize(); int [phys] ktype())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($kx, $ky) = getDerivKernels($dx, $dy, $ksize, $normalize, $ktype);
+ getDerivKernels($kx, $ky, $dx, $dy, $ksize, $normalize, $ktype);    # all arguments given
+ ($kx, $ky) = $dx->getDerivKernels($dy, $ksize, $normalize, $ktype); # method call
+ $kx->getDerivKernels($ky, $dx, $dy, $ksize, $normalize, $ktype);
 
 =for ref
 
@@ -196,23 +206,27 @@ Type of filter coefficients. It can be CV_32f or CV_64F .
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getDerivKernels ignores the bad-value flag of the input ndarrays.
+C<getDerivKernels> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 208 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getDerivKernels {
   barf "Usage: PDL::OpenCV::Imgproc::getDerivKernels(\$dx,\$dy,\$ksize,\$normalize,\$ktype)\n" if @_ < 3;
   my ($dx,$dy,$ksize,$normalize,$ktype) = @_;
+  barf "\$dx undefined" if !defined $dx;
+  barf "\$dy undefined" if !defined $dy;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($kx,$ky);
   $kx = PDL->null if !defined $kx;
   $ky = PDL->null if !defined $ky;
@@ -221,18 +235,13 @@ sub PDL::OpenCV::Imgproc::getDerivKernels {
   PDL::OpenCV::Imgproc::_getDerivKernels_int($kx,$ky,$dx,$dy,$ksize,$normalize,$ktype);
   !wantarray ? $ky : ($kx,$ky)
 }
-#line 225 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getDerivKernels = \&PDL::OpenCV::Imgproc::getDerivKernels;
-#line 232 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -240,7 +249,15 @@ sub PDL::OpenCV::Imgproc::getDerivKernels {
 
 =for sig
 
-  Signature: (indx [phys] ksize(n1=2); double [phys] sigma(); double [phys] theta(); double [phys] lambd(); double [phys] gamma(); double [phys] psi(); int [phys] ktype(); [o,phys] res(l8,c8,r8))
+ Signature: (indx [phys] ksize(n1=2); double [phys] sigma(); double [phys] theta(); double [phys] lambd(); double [phys] gamma(); double [phys] psi(); int [phys] ktype(); [o,phys] res(l8,c8,r8))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = getGaborKernel($ksize, $sigma, $theta, $lambd, $gamma, $psi, $ktype);
+ getGaborKernel($ksize, $sigma, $theta, $lambd, $gamma, $psi, $ktype, $res);  # all arguments given
+ $res = $ksize->getGaborKernel($sigma, $theta, $lambd, $gamma, $psi, $ktype); # method call
+ $ksize->getGaborKernel($sigma, $theta, $lambd, $gamma, $psi, $ktype, $res);
 
 =for ref
 
@@ -288,23 +305,29 @@ Type of filter coefficients. It can be CV_32F or CV_64F .
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getGaborKernel ignores the bad-value flag of the input ndarrays.
+C<getGaborKernel> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 300 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getGaborKernel {
   barf "Usage: PDL::OpenCV::Imgproc::getGaborKernel(\$ksize,\$sigma,\$theta,\$lambd,\$gamma,\$psi,\$ktype)\n" if @_ < 5;
   my ($ksize,$sigma,$theta,$lambd,$gamma,$psi,$ktype) = @_;
+  barf "\$ksize undefined" if !defined $ksize;
+  barf "\$sigma undefined" if !defined $sigma;
+  barf "\$theta undefined" if !defined $theta;
+  barf "\$lambd undefined" if !defined $lambd;
+  barf "\$gamma undefined" if !defined $gamma;
   my ($res);
   $psi = CV_PI()*0.5 if !defined $psi;
   $ktype = CV_64F() if !defined $ktype;
@@ -312,18 +335,13 @@ sub PDL::OpenCV::Imgproc::getGaborKernel {
   PDL::OpenCV::Imgproc::_getGaborKernel_int($ksize,$sigma,$theta,$lambd,$gamma,$psi,$ktype,$res);
   !wantarray ? $res : ($res)
 }
-#line 316 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getGaborKernel = \&PDL::OpenCV::Imgproc::getGaborKernel;
-#line 323 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -331,7 +349,15 @@ sub PDL::OpenCV::Imgproc::getGaborKernel {
 
 =for sig
 
-  Signature: (int [phys] shape(); indx [phys] ksize(n2=2); indx [phys] anchor(n3=2); [o,phys] res(l4,c4,r4))
+ Signature: (int [phys] shape(); indx [phys] ksize(n2=2); indx [phys] anchor(n3=2); [o,phys] res(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = getStructuringElement($shape, $ksize, $anchor);
+ getStructuringElement($shape, $ksize, $anchor, $res);  # all arguments given
+ $res = $shape->getStructuringElement($ksize, $anchor); # method call
+ $shape->getStructuringElement($ksize, $anchor, $res);
 
 =for ref
 
@@ -368,41 +394,39 @@ Anchor position within the element. The default value
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getStructuringElement ignores the bad-value flag of the input ndarrays.
+C<getStructuringElement> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 380 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getStructuringElement {
   barf "Usage: PDL::OpenCV::Imgproc::getStructuringElement(\$shape,\$ksize,\$anchor)\n" if @_ < 2;
   my ($shape,$ksize,$anchor) = @_;
+  barf "\$shape undefined" if !defined $shape;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($res);
   $anchor = indx(-1,-1) if !defined $anchor;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_getStructuringElement_int($shape,$ksize,$anchor,$res);
   !wantarray ? $res : ($res)
 }
-#line 395 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getStructuringElement = \&PDL::OpenCV::Imgproc::getStructuringElement;
-#line 402 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -410,7 +434,15 @@ sub PDL::OpenCV::Imgproc::getStructuringElement {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ksize())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ksize())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = medianBlur($src, $ksize);
+ medianBlur($src, $dst, $ksize);  # all arguments given
+ $dst = $src->medianBlur($ksize); # method call
+ $src->medianBlur($dst, $ksize);
 
 =for ref
 
@@ -447,40 +479,38 @@ aperture linear size; it must be odd and greater than 1, for example: 3, 5, 7 ..
 See also:
 bilateralFilter, blur, boxFilter, GaussianBlur
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-medianBlur ignores the bad-value flag of the input ndarrays.
+C<medianBlur> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 459 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::medianBlur {
   barf "Usage: PDL::OpenCV::Imgproc::medianBlur(\$src,\$ksize)\n" if @_ < 2;
   my ($src,$ksize) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_medianBlur_int($src,$dst,$ksize);
   !wantarray ? $dst : ($dst)
 }
-#line 473 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *medianBlur = \&PDL::OpenCV::Imgproc::medianBlur;
-#line 480 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -488,7 +518,15 @@ sub PDL::OpenCV::Imgproc::medianBlur {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] ksize(n3=2); double [phys] sigmaX(); double [phys] sigmaY(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] ksize(n3=2); double [phys] sigmaX(); double [phys] sigmaY(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = GaussianBlur($src, $ksize, $sigmaX, $sigmaY, $borderType);
+ GaussianBlur($src, $dst, $ksize, $sigmaX, $sigmaY, $borderType);  # all arguments given
+ $dst = $src->GaussianBlur($ksize, $sigmaX, $sigmaY, $borderType); # method call
+ $src->GaussianBlur($dst, $ksize, $sigmaX, $sigmaY, $borderType);
 
 =for ref
 
@@ -541,23 +579,27 @@ pixel extrapolation method, see #BorderTypes. #BORDER_WRAP is not supported.
 See also:
 sepFilter2D, filter2D, blur, boxFilter, bilateralFilter, medianBlur
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-GaussianBlur ignores the bad-value flag of the input ndarrays.
+C<GaussianBlur> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 553 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::GaussianBlur {
   barf "Usage: PDL::OpenCV::Imgproc::GaussianBlur(\$src,\$ksize,\$sigmaX,\$sigmaY,\$borderType)\n" if @_ < 3;
   my ($src,$ksize,$sigmaX,$sigmaY,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ksize undefined" if !defined $ksize;
+  barf "\$sigmaX undefined" if !defined $sigmaX;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $sigmaY = 0 if !defined $sigmaY;
@@ -565,18 +607,13 @@ sub PDL::OpenCV::Imgproc::GaussianBlur {
   PDL::OpenCV::Imgproc::_GaussianBlur_int($src,$dst,$ksize,$sigmaX,$sigmaY,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 569 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *GaussianBlur = \&PDL::OpenCV::Imgproc::GaussianBlur;
-#line 576 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -584,7 +621,15 @@ sub PDL::OpenCV::Imgproc::GaussianBlur {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] d(); double [phys] sigmaColor(); double [phys] sigmaSpace(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] d(); double [phys] sigmaColor(); double [phys] sigmaSpace(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = bilateralFilter($src, $d, $sigmaColor, $sigmaSpace, $borderType);
+ bilateralFilter($src, $dst, $d, $sigmaColor, $sigmaSpace, $borderType);  # all arguments given
+ $dst = $src->bilateralFilter($d, $sigmaColor, $sigmaSpace, $borderType); # method call
+ $src->bilateralFilter($dst, $d, $sigmaColor, $sigmaSpace, $borderType);
 
 =for ref
 
@@ -643,41 +688,41 @@ border mode used to extrapolate pixels outside of the image, see #BorderTypes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-bilateralFilter ignores the bad-value flag of the input ndarrays.
+C<bilateralFilter> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 655 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::bilateralFilter {
   barf "Usage: PDL::OpenCV::Imgproc::bilateralFilter(\$src,\$d,\$sigmaColor,\$sigmaSpace,\$borderType)\n" if @_ < 4;
   my ($src,$d,$sigmaColor,$sigmaSpace,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$d undefined" if !defined $d;
+  barf "\$sigmaColor undefined" if !defined $sigmaColor;
+  barf "\$sigmaSpace undefined" if !defined $sigmaSpace;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $borderType = BORDER_DEFAULT() if !defined $borderType;
   PDL::OpenCV::Imgproc::_bilateralFilter_int($src,$dst,$d,$sigmaColor,$sigmaSpace,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 670 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *bilateralFilter = \&PDL::OpenCV::Imgproc::bilateralFilter;
-#line 677 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -685,7 +730,15 @@ sub PDL::OpenCV::Imgproc::bilateralFilter {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); indx [phys] ksize(n4=2); indx [phys] anchor(n5=2); byte [phys] normalize(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); indx [phys] ksize(n4=2); indx [phys] anchor(n5=2); byte [phys] normalize(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = boxFilter($src, $ddepth, $ksize, $anchor, $normalize, $borderType);
+ boxFilter($src, $dst, $ddepth, $ksize, $anchor, $normalize, $borderType);  # all arguments given
+ $dst = $src->boxFilter($ddepth, $ksize, $anchor, $normalize, $borderType); # method call
+ $src->boxFilter($dst, $ddepth, $ksize, $anchor, $normalize, $borderType);
 
 =for ref
 
@@ -742,23 +795,27 @@ border mode used to extrapolate pixels outside of the image, see #BorderTypes. #
 See also:
 blur, bilateralFilter, GaussianBlur, medianBlur, integral
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-boxFilter ignores the bad-value flag of the input ndarrays.
+C<boxFilter> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 754 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::boxFilter {
   barf "Usage: PDL::OpenCV::Imgproc::boxFilter(\$src,\$ddepth,\$ksize,\$anchor,\$normalize,\$borderType)\n" if @_ < 3;
   my ($src,$ddepth,$ksize,$anchor,$normalize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ddepth undefined" if !defined $ddepth;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1,-1) if !defined $anchor;
@@ -767,18 +824,13 @@ sub PDL::OpenCV::Imgproc::boxFilter {
   PDL::OpenCV::Imgproc::_boxFilter_int($src,$dst,$ddepth,$ksize,$anchor,$normalize,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 771 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *boxFilter = \&PDL::OpenCV::Imgproc::boxFilter;
-#line 778 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -786,7 +838,15 @@ sub PDL::OpenCV::Imgproc::boxFilter {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); indx [phys] ksize(n4=2); indx [phys] anchor(n5=2); byte [phys] normalize(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); indx [phys] ksize(n4=2); indx [phys] anchor(n5=2); byte [phys] normalize(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = sqrBoxFilter($src, $ddepth, $ksize, $anchor, $normalize, $borderType);
+ sqrBoxFilter($src, $dst, $ddepth, $ksize, $anchor, $normalize, $borderType);  # all arguments given
+ $dst = $src->sqrBoxFilter($ddepth, $ksize, $anchor, $normalize, $borderType); # method call
+ $src->sqrBoxFilter($dst, $ddepth, $ksize, $anchor, $normalize, $borderType);
 
 =for ref
 
@@ -799,7 +859,7 @@ Calculates the normalized sum of squares of the pixel values overlapping the fil
 
 For every pixel C<<<  (x, y)  >>>in the source image, the function calculates the sum of squares of those neighboring
 pixel values which overlap the filter placed over the pixel C<<<  (x, y)  >>>.
-The unnormalized square box filter can be useful in computing local image statistics such as the the local
+The unnormalized square box filter can be useful in computing local image statistics such as the local
 variance and standard deviation around the neighborhood of a pixel.
 
 Parameters:
@@ -840,23 +900,27 @@ border mode used to extrapolate pixels outside of the image, see #BorderTypes. #
 See also:
 boxFilter
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-sqrBoxFilter ignores the bad-value flag of the input ndarrays.
+C<sqrBoxFilter> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 852 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::sqrBoxFilter {
   barf "Usage: PDL::OpenCV::Imgproc::sqrBoxFilter(\$src,\$ddepth,\$ksize,\$anchor,\$normalize,\$borderType)\n" if @_ < 3;
   my ($src,$ddepth,$ksize,$anchor,$normalize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ddepth undefined" if !defined $ddepth;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1, -1) if !defined $anchor;
@@ -865,18 +929,13 @@ sub PDL::OpenCV::Imgproc::sqrBoxFilter {
   PDL::OpenCV::Imgproc::_sqrBoxFilter_int($src,$dst,$ddepth,$ksize,$anchor,$normalize,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 869 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *sqrBoxFilter = \&PDL::OpenCV::Imgproc::sqrBoxFilter;
-#line 876 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -884,7 +943,15 @@ sub PDL::OpenCV::Imgproc::sqrBoxFilter {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] ksize(n3=2); indx [phys] anchor(n4=2); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] ksize(n3=2); indx [phys] anchor(n4=2); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = blur($src, $ksize, $anchor, $borderType);
+ blur($src, $dst, $ksize, $anchor, $borderType);  # all arguments given
+ $dst = $src->blur($ksize, $anchor, $borderType); # method call
+ $src->blur($dst, $ksize, $anchor, $borderType);
 
 =for ref
 
@@ -931,23 +998,26 @@ border mode used to extrapolate pixels outside of the image, see #BorderTypes. #
 See also:
 boxFilter, bilateralFilter, GaussianBlur, medianBlur
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-blur ignores the bad-value flag of the input ndarrays.
+C<blur> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 943 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::blur {
   barf "Usage: PDL::OpenCV::Imgproc::blur(\$src,\$ksize,\$anchor,\$borderType)\n" if @_ < 2;
   my ($src,$ksize,$anchor,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1,-1) if !defined $anchor;
@@ -955,18 +1025,13 @@ sub PDL::OpenCV::Imgproc::blur {
   PDL::OpenCV::Imgproc::_blur_int($src,$dst,$ksize,$anchor,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 959 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *blur = \&PDL::OpenCV::Imgproc::blur;
-#line 966 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -974,7 +1039,15 @@ sub PDL::OpenCV::Imgproc::blur {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); [phys] kernel(l4,c4,r4); indx [phys] anchor(n5=2); double [phys] delta(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); [phys] kernel(l4,c4,r4); indx [phys] anchor(n5=2); double [phys] delta(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = filter2D($src, $ddepth, $kernel, $anchor, $delta, $borderType);
+ filter2D($src, $dst, $ddepth, $kernel, $anchor, $delta, $borderType);  # all arguments given
+ $dst = $src->filter2D($ddepth, $kernel, $anchor, $delta, $borderType); # method call
+ $src->filter2D($dst, $ddepth, $kernel, $anchor, $delta, $borderType);
 
 =for ref
 
@@ -1038,23 +1111,27 @@ pixel extrapolation method, see #BorderTypes. #BORDER_WRAP is not supported.
 See also:
 sepFilter2D, dft, matchTemplate
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-filter2D ignores the bad-value flag of the input ndarrays.
+C<filter2D> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1050 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::filter2D {
   barf "Usage: PDL::OpenCV::Imgproc::filter2D(\$src,\$ddepth,\$kernel,\$anchor,\$delta,\$borderType)\n" if @_ < 3;
   my ($src,$ddepth,$kernel,$anchor,$delta,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ddepth undefined" if !defined $ddepth;
+  barf "\$kernel undefined" if !defined $kernel;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1,-1) if !defined $anchor;
@@ -1063,18 +1140,13 @@ sub PDL::OpenCV::Imgproc::filter2D {
   PDL::OpenCV::Imgproc::_filter2D_int($src,$dst,$ddepth,$kernel,$anchor,$delta,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 1067 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *filter2D = \&PDL::OpenCV::Imgproc::filter2D;
-#line 1074 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1082,7 +1154,15 @@ sub PDL::OpenCV::Imgproc::filter2D {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); [phys] kernelX(l4,c4,r4); [phys] kernelY(l5,c5,r5); indx [phys] anchor(n6=2); double [phys] delta(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); [phys] kernelX(l4,c4,r4); [phys] kernelY(l5,c5,r5); indx [phys] anchor(n6=2); double [phys] delta(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = sepFilter2D($src, $ddepth, $kernelX, $kernelY, $anchor, $delta, $borderType);
+ sepFilter2D($src, $dst, $ddepth, $kernelX, $kernelY, $anchor, $delta, $borderType);  # all arguments given
+ $dst = $src->sepFilter2D($ddepth, $kernelX, $kernelY, $anchor, $delta, $borderType); # method call
+ $src->sepFilter2D($dst, $ddepth, $kernelX, $kernelY, $anchor, $delta, $borderType);
 
 =for ref
 
@@ -1141,23 +1221,28 @@ Pixel extrapolation method, see #BorderTypes. #BORDER_WRAP is not supported.
 See also:
 filter2D, Sobel, GaussianBlur, boxFilter, blur
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-sepFilter2D ignores the bad-value flag of the input ndarrays.
+C<sepFilter2D> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1153 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::sepFilter2D {
   barf "Usage: PDL::OpenCV::Imgproc::sepFilter2D(\$src,\$ddepth,\$kernelX,\$kernelY,\$anchor,\$delta,\$borderType)\n" if @_ < 4;
   my ($src,$ddepth,$kernelX,$kernelY,$anchor,$delta,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ddepth undefined" if !defined $ddepth;
+  barf "\$kernelX undefined" if !defined $kernelX;
+  barf "\$kernelY undefined" if !defined $kernelY;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1,-1) if !defined $anchor;
@@ -1166,18 +1251,13 @@ sub PDL::OpenCV::Imgproc::sepFilter2D {
   PDL::OpenCV::Imgproc::_sepFilter2D_int($src,$dst,$ddepth,$kernelX,$kernelY,$anchor,$delta,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 1170 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *sepFilter2D = \&PDL::OpenCV::Imgproc::sepFilter2D;
-#line 1177 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1185,7 +1265,15 @@ sub PDL::OpenCV::Imgproc::sepFilter2D {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); int [phys] dx(); int [phys] dy(); int [phys] ksize(); double [phys] scale(); double [phys] delta(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); int [phys] dx(); int [phys] dy(); int [phys] ksize(); double [phys] scale(); double [phys] delta(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = Sobel($src, $ddepth, $dx, $dy, $ksize, $scale, $delta, $borderType);
+ Sobel($src, $dst, $ddepth, $dx, $dy, $ksize, $scale, $delta, $borderType);  # all arguments given
+ $dst = $src->Sobel($ddepth, $dx, $dy, $ksize, $scale, $delta, $borderType); # method call
+ $src->Sobel($dst, $ddepth, $dx, $dy, $ksize, $scale, $delta, $borderType);
 
 =for ref
 
@@ -1261,23 +1349,28 @@ pixel extrapolation method, see #BorderTypes. #BORDER_WRAP is not supported.
 See also:
 Scharr, Laplacian, sepFilter2D, filter2D, GaussianBlur, cartToPolar
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Sobel ignores the bad-value flag of the input ndarrays.
+C<Sobel> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1273 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::Sobel {
   barf "Usage: PDL::OpenCV::Imgproc::Sobel(\$src,\$ddepth,\$dx,\$dy,\$ksize,\$scale,\$delta,\$borderType)\n" if @_ < 4;
   my ($src,$ddepth,$dx,$dy,$ksize,$scale,$delta,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ddepth undefined" if !defined $ddepth;
+  barf "\$dx undefined" if !defined $dx;
+  barf "\$dy undefined" if !defined $dy;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $ksize = 3 if !defined $ksize;
@@ -1287,18 +1380,13 @@ sub PDL::OpenCV::Imgproc::Sobel {
   PDL::OpenCV::Imgproc::_Sobel_int($src,$dst,$ddepth,$dx,$dy,$ksize,$scale,$delta,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 1291 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *Sobel = \&PDL::OpenCV::Imgproc::Sobel;
-#line 1298 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1306,7 +1394,15 @@ sub PDL::OpenCV::Imgproc::Sobel {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dx(l2,c2,r2); [o,phys] dy(l3,c3,r3); int [phys] ksize(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dx(l2,c2,r2); [o,phys] dy(l3,c3,r3); int [phys] ksize(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($dx, $dy) = spatialGradient($src, $ksize, $borderType);
+ spatialGradient($src, $dx, $dy, $ksize, $borderType);    # all arguments given
+ ($dx, $dy) = $src->spatialGradient($ksize, $borderType); # method call
+ $src->spatialGradient($dx, $dy, $ksize, $borderType);
 
 =for ref
 
@@ -1352,23 +1448,25 @@ pixel extrapolation method, see #BorderTypes.
 See also:
 Sobel
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-spatialGradient ignores the bad-value flag of the input ndarrays.
+C<spatialGradient> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1364 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::spatialGradient {
   barf "Usage: PDL::OpenCV::Imgproc::spatialGradient(\$src,\$ksize,\$borderType)\n" if @_ < 1;
   my ($src,$ksize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dx,$dy);
   $dx = PDL->null if !defined $dx;
   $dy = PDL->null if !defined $dy;
@@ -1377,18 +1475,13 @@ sub PDL::OpenCV::Imgproc::spatialGradient {
   PDL::OpenCV::Imgproc::_spatialGradient_int($src,$dx,$dy,$ksize,$borderType);
   !wantarray ? $dy : ($dx,$dy)
 }
-#line 1381 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *spatialGradient = \&PDL::OpenCV::Imgproc::spatialGradient;
-#line 1388 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1396,7 +1489,15 @@ sub PDL::OpenCV::Imgproc::spatialGradient {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); int [phys] dx(); int [phys] dy(); double [phys] scale(); double [phys] delta(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); int [phys] dx(); int [phys] dy(); double [phys] scale(); double [phys] delta(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = Scharr($src, $ddepth, $dx, $dy, $scale, $delta, $borderType);
+ Scharr($src, $dst, $ddepth, $dx, $dy, $scale, $delta, $borderType);  # all arguments given
+ $dst = $src->Scharr($ddepth, $dx, $dy, $scale, $delta, $borderType); # method call
+ $src->Scharr($dst, $ddepth, $dx, $dy, $scale, $delta, $borderType);
 
 =for ref
 
@@ -1456,23 +1557,28 @@ pixel extrapolation method, see #BorderTypes. #BORDER_WRAP is not supported.
 See also:
 cartToPolar
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Scharr ignores the bad-value flag of the input ndarrays.
+C<Scharr> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1468 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::Scharr {
   barf "Usage: PDL::OpenCV::Imgproc::Scharr(\$src,\$ddepth,\$dx,\$dy,\$scale,\$delta,\$borderType)\n" if @_ < 4;
   my ($src,$ddepth,$dx,$dy,$scale,$delta,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ddepth undefined" if !defined $ddepth;
+  barf "\$dx undefined" if !defined $dx;
+  barf "\$dy undefined" if !defined $dy;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $scale = 1 if !defined $scale;
@@ -1481,18 +1587,13 @@ sub PDL::OpenCV::Imgproc::Scharr {
   PDL::OpenCV::Imgproc::_Scharr_int($src,$dst,$ddepth,$dx,$dy,$scale,$delta,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 1485 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *Scharr = \&PDL::OpenCV::Imgproc::Scharr;
-#line 1492 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1500,7 +1601,15 @@ sub PDL::OpenCV::Imgproc::Scharr {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); int [phys] ksize(); double [phys] scale(); double [phys] delta(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ddepth(); int [phys] ksize(); double [phys] scale(); double [phys] delta(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = Laplacian($src, $ddepth, $ksize, $scale, $delta, $borderType);
+ Laplacian($src, $dst, $ddepth, $ksize, $scale, $delta, $borderType);  # all arguments given
+ $dst = $src->Laplacian($ddepth, $ksize, $scale, $delta, $borderType); # method call
+ $src->Laplacian($dst, $ddepth, $ksize, $scale, $delta, $borderType);
 
 =for ref
 
@@ -1557,23 +1666,26 @@ Pixel extrapolation method, see #BorderTypes. #BORDER_WRAP is not supported.
 See also:
 Sobel, Scharr
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Laplacian ignores the bad-value flag of the input ndarrays.
+C<Laplacian> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1569 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::Laplacian {
   barf "Usage: PDL::OpenCV::Imgproc::Laplacian(\$src,\$ddepth,\$ksize,\$scale,\$delta,\$borderType)\n" if @_ < 2;
   my ($src,$ddepth,$ksize,$scale,$delta,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ddepth undefined" if !defined $ddepth;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $ksize = 1 if !defined $ksize;
@@ -1583,18 +1695,13 @@ sub PDL::OpenCV::Imgproc::Laplacian {
   PDL::OpenCV::Imgproc::_Laplacian_int($src,$dst,$ddepth,$ksize,$scale,$delta,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 1587 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *Laplacian = \&PDL::OpenCV::Imgproc::Laplacian;
-#line 1594 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1602,7 +1709,15 @@ sub PDL::OpenCV::Imgproc::Laplacian {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] edges(l2,c2,r2); double [phys] threshold1(); double [phys] threshold2(); int [phys] apertureSize(); byte [phys] L2gradient())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] edges(l2,c2,r2); double [phys] threshold1(); double [phys] threshold2(); int [phys] apertureSize(); byte [phys] L2gradient())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $edges = Canny($image, $threshold1, $threshold2, $apertureSize, $L2gradient);
+ Canny($image, $edges, $threshold1, $threshold2, $apertureSize, $L2gradient);  # all arguments given
+ $edges = $image->Canny($threshold1, $threshold2, $apertureSize, $L2gradient); # method call
+ $image->Canny($edges, $threshold1, $threshold2, $apertureSize, $L2gradient);
 
 =for ref
 
@@ -1653,23 +1768,27 @@ a flag, indicating whether a more accurate
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Canny ignores the bad-value flag of the input ndarrays.
+C<Canny> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1665 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::Canny {
   barf "Usage: PDL::OpenCV::Imgproc::Canny(\$image,\$threshold1,\$threshold2,\$apertureSize,\$L2gradient)\n" if @_ < 3;
   my ($image,$threshold1,$threshold2,$apertureSize,$L2gradient) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$threshold1 undefined" if !defined $threshold1;
+  barf "\$threshold2 undefined" if !defined $threshold2;
   my ($edges);
   $edges = PDL->null if !defined $edges;
   $apertureSize = 3 if !defined $apertureSize;
@@ -1677,18 +1796,13 @@ sub PDL::OpenCV::Imgproc::Canny {
   PDL::OpenCV::Imgproc::_Canny_int($image,$edges,$threshold1,$threshold2,$apertureSize,$L2gradient);
   !wantarray ? $edges : ($edges)
 }
-#line 1681 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *Canny = \&PDL::OpenCV::Imgproc::Canny;
-#line 1688 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1696,7 +1810,15 @@ sub PDL::OpenCV::Imgproc::Canny {
 
 =for sig
 
-  Signature: ([phys] dx(l1,c1,r1); [phys] dy(l2,c2,r2); [o,phys] edges(l3,c3,r3); double [phys] threshold1(); double [phys] threshold2(); byte [phys] L2gradient())
+ Signature: ([phys] dx(l1,c1,r1); [phys] dy(l2,c2,r2); [o,phys] edges(l3,c3,r3); double [phys] threshold1(); double [phys] threshold2(); byte [phys] L2gradient())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $edges = Canny2($dx, $dy, $threshold1, $threshold2, $L2gradient);
+ Canny2($dx, $dy, $edges, $threshold1, $threshold2, $L2gradient);  # all arguments given
+ $edges = $dx->Canny2($dy, $threshold1, $threshold2, $L2gradient); # method call
+ $dx->Canny2($dy, $edges, $threshold1, $threshold2, $L2gradient);
 
 =for ref
 
@@ -1744,41 +1866,41 @@ a flag, indicating whether a more accurate
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Canny2 ignores the bad-value flag of the input ndarrays.
+C<Canny2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1756 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::Canny2 {
   barf "Usage: PDL::OpenCV::Imgproc::Canny2(\$dx,\$dy,\$threshold1,\$threshold2,\$L2gradient)\n" if @_ < 4;
   my ($dx,$dy,$threshold1,$threshold2,$L2gradient) = @_;
+  barf "\$dx undefined" if !defined $dx;
+  barf "\$dy undefined" if !defined $dy;
+  barf "\$threshold1 undefined" if !defined $threshold1;
+  barf "\$threshold2 undefined" if !defined $threshold2;
   my ($edges);
   $edges = PDL->null if !defined $edges;
   $L2gradient = 0 if !defined $L2gradient;
   PDL::OpenCV::Imgproc::_Canny2_int($dx,$dy,$edges,$threshold1,$threshold2,$L2gradient);
   !wantarray ? $edges : ($edges)
 }
-#line 1771 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *Canny2 = \&PDL::OpenCV::Imgproc::Canny2;
-#line 1778 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1786,7 +1908,15 @@ sub PDL::OpenCV::Imgproc::Canny2 {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] blockSize(); int [phys] ksize(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] blockSize(); int [phys] ksize(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = cornerMinEigenVal($src, $blockSize, $ksize, $borderType);
+ cornerMinEigenVal($src, $dst, $blockSize, $ksize, $borderType);  # all arguments given
+ $dst = $src->cornerMinEigenVal($blockSize, $ksize, $borderType); # method call
+ $src->cornerMinEigenVal($dst, $blockSize, $ksize, $borderType);
 
 =for ref
 
@@ -1828,23 +1958,26 @@ Pixel extrapolation method. See #BorderTypes. #BORDER_WRAP is not supported.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-cornerMinEigenVal ignores the bad-value flag of the input ndarrays.
+C<cornerMinEigenVal> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1840 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::cornerMinEigenVal {
   barf "Usage: PDL::OpenCV::Imgproc::cornerMinEigenVal(\$src,\$blockSize,\$ksize,\$borderType)\n" if @_ < 2;
   my ($src,$blockSize,$ksize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$blockSize undefined" if !defined $blockSize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $ksize = 3 if !defined $ksize;
@@ -1852,18 +1985,13 @@ sub PDL::OpenCV::Imgproc::cornerMinEigenVal {
   PDL::OpenCV::Imgproc::_cornerMinEigenVal_int($src,$dst,$blockSize,$ksize,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 1856 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *cornerMinEigenVal = \&PDL::OpenCV::Imgproc::cornerMinEigenVal;
-#line 1863 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1871,7 +1999,15 @@ sub PDL::OpenCV::Imgproc::cornerMinEigenVal {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] blockSize(); int [phys] ksize(); double [phys] k(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] blockSize(); int [phys] ksize(); double [phys] k(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = cornerHarris($src, $blockSize, $ksize, $k, $borderType);
+ cornerHarris($src, $dst, $blockSize, $ksize, $k, $borderType);  # all arguments given
+ $dst = $src->cornerHarris($blockSize, $ksize, $k, $borderType); # method call
+ $src->cornerHarris($dst, $blockSize, $ksize, $k, $borderType);
 
 =for ref
 
@@ -1920,41 +2056,41 @@ Pixel extrapolation method. See #BorderTypes. #BORDER_WRAP is not supported.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-cornerHarris ignores the bad-value flag of the input ndarrays.
+C<cornerHarris> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1932 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::cornerHarris {
   barf "Usage: PDL::OpenCV::Imgproc::cornerHarris(\$src,\$blockSize,\$ksize,\$k,\$borderType)\n" if @_ < 4;
   my ($src,$blockSize,$ksize,$k,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$blockSize undefined" if !defined $blockSize;
+  barf "\$ksize undefined" if !defined $ksize;
+  barf "\$k undefined" if !defined $k;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $borderType = BORDER_DEFAULT() if !defined $borderType;
   PDL::OpenCV::Imgproc::_cornerHarris_int($src,$dst,$blockSize,$ksize,$k,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 1947 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *cornerHarris = \&PDL::OpenCV::Imgproc::cornerHarris;
-#line 1954 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1962,7 +2098,15 @@ sub PDL::OpenCV::Imgproc::cornerHarris {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] blockSize(); int [phys] ksize(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] blockSize(); int [phys] ksize(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = cornerEigenValsAndVecs($src, $blockSize, $ksize, $borderType);
+ cornerEigenValsAndVecs($src, $dst, $blockSize, $ksize, $borderType);  # all arguments given
+ $dst = $src->cornerEigenValsAndVecs($blockSize, $ksize, $borderType); # method call
+ $src->cornerEigenValsAndVecs($dst, $blockSize, $ksize, $borderType);
 
 =for ref
 
@@ -2010,41 +2154,40 @@ Pixel extrapolation method. See #BorderTypes. #BORDER_WRAP is not supported.
 See also:
 cornerMinEigenVal, cornerHarris, preCornerDetect
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-cornerEigenValsAndVecs ignores the bad-value flag of the input ndarrays.
+C<cornerEigenValsAndVecs> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2022 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::cornerEigenValsAndVecs {
   barf "Usage: PDL::OpenCV::Imgproc::cornerEigenValsAndVecs(\$src,\$blockSize,\$ksize,\$borderType)\n" if @_ < 3;
   my ($src,$blockSize,$ksize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$blockSize undefined" if !defined $blockSize;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $borderType = BORDER_DEFAULT() if !defined $borderType;
   PDL::OpenCV::Imgproc::_cornerEigenValsAndVecs_int($src,$dst,$blockSize,$ksize,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 2037 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *cornerEigenValsAndVecs = \&PDL::OpenCV::Imgproc::cornerEigenValsAndVecs;
-#line 2044 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2052,7 +2195,15 @@ sub PDL::OpenCV::Imgproc::cornerEigenValsAndVecs {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ksize(); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] ksize(); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = preCornerDetect($src, $ksize, $borderType);
+ preCornerDetect($src, $dst, $ksize, $borderType);  # all arguments given
+ $dst = $src->preCornerDetect($ksize, $borderType); # method call
+ $src->preCornerDetect($dst, $ksize, $borderType);
 
 =for ref
 
@@ -2097,41 +2248,39 @@ Pixel extrapolation method. See #BorderTypes. #BORDER_WRAP is not supported.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-preCornerDetect ignores the bad-value flag of the input ndarrays.
+C<preCornerDetect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2109 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::preCornerDetect {
   barf "Usage: PDL::OpenCV::Imgproc::preCornerDetect(\$src,\$ksize,\$borderType)\n" if @_ < 2;
   my ($src,$ksize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$ksize undefined" if !defined $ksize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $borderType = BORDER_DEFAULT() if !defined $borderType;
   PDL::OpenCV::Imgproc::_preCornerDetect_int($src,$dst,$ksize,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 2124 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *preCornerDetect = \&PDL::OpenCV::Imgproc::preCornerDetect;
-#line 2131 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2139,7 +2288,13 @@ sub PDL::OpenCV::Imgproc::preCornerDetect {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [io,phys] corners(l2,c2,r2); indx [phys] winSize(n3=2); indx [phys] zeroZone(n4=2); TermCriteriaWrapper * criteria)
+ Signature: ([phys] image(l1,c1,r1); [io,phys] corners(l2,c2,r2); indx [phys] winSize(n3=2); indx [phys] zeroZone(n4=2); TermCriteriaWrapper * criteria)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ cornerSubPix($image, $corners, $winSize, $zeroZone, $criteria); # all arguments given
+ $image->cornerSubPix($corners, $winSize, $zeroZone, $criteria); # method call
 
 =for ref
 
@@ -2198,39 +2353,40 @@ the corner position moves by less than criteria.epsilon on some iteration.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-cornerSubPix ignores the bad-value flag of the input ndarrays.
+C<cornerSubPix> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2210 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::cornerSubPix {
   barf "Usage: PDL::OpenCV::Imgproc::cornerSubPix(\$image,\$corners,\$winSize,\$zeroZone,\$criteria)\n" if @_ < 5;
   my ($image,$corners,$winSize,$zeroZone,$criteria) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$corners undefined" if !defined $corners;
+  barf "\$winSize undefined" if !defined $winSize;
+  barf "\$zeroZone undefined" if !defined $zeroZone;
+  barf "\$criteria undefined" if !defined $criteria;
     
   PDL::OpenCV::Imgproc::_cornerSubPix_int($image,$corners,$winSize,$zeroZone,$criteria);
   
 }
-#line 2223 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *cornerSubPix = \&PDL::OpenCV::Imgproc::cornerSubPix;
-#line 2230 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2238,7 +2394,15 @@ sub PDL::OpenCV::Imgproc::cornerSubPix {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] corners(l2,c2,r2); int [phys] maxCorners(); double [phys] qualityLevel(); double [phys] minDistance(); [phys] mask(l6,c6,r6); int [phys] blockSize(); byte [phys] useHarrisDetector(); double [phys] k())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] corners(l2,c2,r2); int [phys] maxCorners(); double [phys] qualityLevel(); double [phys] minDistance(); [phys] mask(l6,c6,r6); int [phys] blockSize(); byte [phys] useHarrisDetector(); double [phys] k())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $corners = goodFeaturesToTrack($image, $maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $useHarrisDetector, $k);
+ goodFeaturesToTrack($image, $corners, $maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $useHarrisDetector, $k);  # all arguments given
+ $corners = $image->goodFeaturesToTrack($maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $useHarrisDetector, $k); # method call
+ $image->goodFeaturesToTrack($corners, $maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $useHarrisDetector, $k);
 
 =for ref
 
@@ -2320,23 +2484,28 @@ Free parameter of the Harris detector.
 See also:
 cornerMinEigenVal, cornerHarris, calcOpticalFlowPyrLK, estimateRigidTransform,
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-goodFeaturesToTrack ignores the bad-value flag of the input ndarrays.
+C<goodFeaturesToTrack> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2332 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::goodFeaturesToTrack {
   barf "Usage: PDL::OpenCV::Imgproc::goodFeaturesToTrack(\$image,\$maxCorners,\$qualityLevel,\$minDistance,\$mask,\$blockSize,\$useHarrisDetector,\$k)\n" if @_ < 4;
   my ($image,$maxCorners,$qualityLevel,$minDistance,$mask,$blockSize,$useHarrisDetector,$k) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$maxCorners undefined" if !defined $maxCorners;
+  barf "\$qualityLevel undefined" if !defined $qualityLevel;
+  barf "\$minDistance undefined" if !defined $minDistance;
   my ($corners);
   $corners = PDL->null if !defined $corners;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
@@ -2346,18 +2515,13 @@ sub PDL::OpenCV::Imgproc::goodFeaturesToTrack {
   PDL::OpenCV::Imgproc::_goodFeaturesToTrack_int($image,$corners,$maxCorners,$qualityLevel,$minDistance,$mask,$blockSize,$useHarrisDetector,$k);
   !wantarray ? $corners : ($corners)
 }
-#line 2350 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *goodFeaturesToTrack = \&PDL::OpenCV::Imgproc::goodFeaturesToTrack;
-#line 2357 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2365,7 +2529,15 @@ sub PDL::OpenCV::Imgproc::goodFeaturesToTrack {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] corners(l2,c2,r2); int [phys] maxCorners(); double [phys] qualityLevel(); double [phys] minDistance(); [phys] mask(l6,c6,r6); int [phys] blockSize(); int [phys] gradientSize(); byte [phys] useHarrisDetector(); double [phys] k())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] corners(l2,c2,r2); int [phys] maxCorners(); double [phys] qualityLevel(); double [phys] minDistance(); [phys] mask(l6,c6,r6); int [phys] blockSize(); int [phys] gradientSize(); byte [phys] useHarrisDetector(); double [phys] k())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $corners = goodFeaturesToTrack2($image, $maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $gradientSize, $useHarrisDetector, $k);
+ goodFeaturesToTrack2($image, $corners, $maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $gradientSize, $useHarrisDetector, $k);  # all arguments given
+ $corners = $image->goodFeaturesToTrack2($maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $gradientSize, $useHarrisDetector, $k); # method call
+ $image->goodFeaturesToTrack2($corners, $maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $gradientSize, $useHarrisDetector, $k);
 
 =for ref
 
@@ -2376,23 +2548,31 @@ sub PDL::OpenCV::Imgproc::goodFeaturesToTrack {
  $corners = goodFeaturesToTrack2($image,$maxCorners,$qualityLevel,$minDistance,$mask,$blockSize,$gradientSize); # with defaults
  $corners = goodFeaturesToTrack2($image,$maxCorners,$qualityLevel,$minDistance,$mask,$blockSize,$gradientSize,$useHarrisDetector,$k);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-goodFeaturesToTrack2 ignores the bad-value flag of the input ndarrays.
+C<goodFeaturesToTrack2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2388 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::goodFeaturesToTrack2 {
   barf "Usage: PDL::OpenCV::Imgproc::goodFeaturesToTrack2(\$image,\$maxCorners,\$qualityLevel,\$minDistance,\$mask,\$blockSize,\$gradientSize,\$useHarrisDetector,\$k)\n" if @_ < 7;
   my ($image,$maxCorners,$qualityLevel,$minDistance,$mask,$blockSize,$gradientSize,$useHarrisDetector,$k) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$maxCorners undefined" if !defined $maxCorners;
+  barf "\$qualityLevel undefined" if !defined $qualityLevel;
+  barf "\$minDistance undefined" if !defined $minDistance;
+  barf "\$mask undefined" if !defined $mask;
+  barf "\$blockSize undefined" if !defined $blockSize;
+  barf "\$gradientSize undefined" if !defined $gradientSize;
   my ($corners);
   $corners = PDL->null if !defined $corners;
   $useHarrisDetector = 0 if !defined $useHarrisDetector;
@@ -2400,18 +2580,13 @@ sub PDL::OpenCV::Imgproc::goodFeaturesToTrack2 {
   PDL::OpenCV::Imgproc::_goodFeaturesToTrack2_int($image,$corners,$maxCorners,$qualityLevel,$minDistance,$mask,$blockSize,$gradientSize,$useHarrisDetector,$k);
   !wantarray ? $corners : ($corners)
 }
-#line 2404 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *goodFeaturesToTrack2 = \&PDL::OpenCV::Imgproc::goodFeaturesToTrack2;
-#line 2411 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2419,7 +2594,15 @@ sub PDL::OpenCV::Imgproc::goodFeaturesToTrack2 {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] corners(l2,c2,r2); int [phys] maxCorners(); double [phys] qualityLevel(); double [phys] minDistance(); [phys] mask(l6,c6,r6); [o,phys] cornersQuality(l7,c7,r7); int [phys] blockSize(); int [phys] gradientSize(); byte [phys] useHarrisDetector(); double [phys] k())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] corners(l2,c2,r2); int [phys] maxCorners(); double [phys] qualityLevel(); double [phys] minDistance(); [phys] mask(l6,c6,r6); [o,phys] cornersQuality(l7,c7,r7); int [phys] blockSize(); int [phys] gradientSize(); byte [phys] useHarrisDetector(); double [phys] k())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($corners, $cornersQuality) = goodFeaturesToTrackWithQuality($image, $maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $gradientSize, $useHarrisDetector, $k);
+ goodFeaturesToTrackWithQuality($image, $corners, $maxCorners, $qualityLevel, $minDistance, $mask, $cornersQuality, $blockSize, $gradientSize, $useHarrisDetector, $k);    # all arguments given
+ ($corners, $cornersQuality) = $image->goodFeaturesToTrackWithQuality($maxCorners, $qualityLevel, $minDistance, $mask, $blockSize, $gradientSize, $useHarrisDetector, $k); # method call
+ $image->goodFeaturesToTrackWithQuality($corners, $maxCorners, $qualityLevel, $minDistance, $mask, $cornersQuality, $blockSize, $gradientSize, $useHarrisDetector, $k);
 
 =for ref
 
@@ -2491,23 +2674,29 @@ Free parameter of the Harris detector.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-goodFeaturesToTrackWithQuality ignores the bad-value flag of the input ndarrays.
+C<goodFeaturesToTrackWithQuality> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2503 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::goodFeaturesToTrackWithQuality {
   barf "Usage: PDL::OpenCV::Imgproc::goodFeaturesToTrackWithQuality(\$image,\$maxCorners,\$qualityLevel,\$minDistance,\$mask,\$blockSize,\$gradientSize,\$useHarrisDetector,\$k)\n" if @_ < 5;
   my ($image,$maxCorners,$qualityLevel,$minDistance,$mask,$blockSize,$gradientSize,$useHarrisDetector,$k) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$maxCorners undefined" if !defined $maxCorners;
+  barf "\$qualityLevel undefined" if !defined $qualityLevel;
+  barf "\$minDistance undefined" if !defined $minDistance;
+  barf "\$mask undefined" if !defined $mask;
   my ($corners,$cornersQuality);
   $corners = PDL->null if !defined $corners;
   $cornersQuality = PDL->null if !defined $cornersQuality;
@@ -2518,18 +2707,13 @@ sub PDL::OpenCV::Imgproc::goodFeaturesToTrackWithQuality {
   PDL::OpenCV::Imgproc::_goodFeaturesToTrackWithQuality_int($image,$corners,$maxCorners,$qualityLevel,$minDistance,$mask,$cornersQuality,$blockSize,$gradientSize,$useHarrisDetector,$k);
   !wantarray ? $cornersQuality : ($corners,$cornersQuality)
 }
-#line 2522 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *goodFeaturesToTrackWithQuality = \&PDL::OpenCV::Imgproc::goodFeaturesToTrackWithQuality;
-#line 2529 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2537,7 +2721,15 @@ sub PDL::OpenCV::Imgproc::goodFeaturesToTrackWithQuality {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] lines(l2,c2,r2); double [phys] rho(); double [phys] theta(); int [phys] threshold(); double [phys] srn(); double [phys] stn(); double [phys] min_theta(); double [phys] max_theta())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] lines(l2,c2,r2); double [phys] rho(); double [phys] theta(); int [phys] threshold(); double [phys] srn(); double [phys] stn(); double [phys] min_theta(); double [phys] max_theta())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $lines = HoughLines($image, $rho, $theta, $threshold, $srn, $stn, $min_theta, $max_theta);
+ HoughLines($image, $lines, $rho, $theta, $threshold, $srn, $stn, $min_theta, $max_theta);  # all arguments given
+ $lines = $image->HoughLines($rho, $theta, $threshold, $srn, $stn, $min_theta, $max_theta); # method call
+ $image->HoughLines($lines, $rho, $theta, $threshold, $srn, $stn, $min_theta, $max_theta);
 
 =for ref
 
@@ -2605,23 +2797,28 @@ Must fall between min_theta and CV_PI.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HoughLines ignores the bad-value flag of the input ndarrays.
+C<HoughLines> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2617 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::HoughLines {
   barf "Usage: PDL::OpenCV::Imgproc::HoughLines(\$image,\$rho,\$theta,\$threshold,\$srn,\$stn,\$min_theta,\$max_theta)\n" if @_ < 4;
   my ($image,$rho,$theta,$threshold,$srn,$stn,$min_theta,$max_theta) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$rho undefined" if !defined $rho;
+  barf "\$theta undefined" if !defined $theta;
+  barf "\$threshold undefined" if !defined $threshold;
   my ($lines);
   $lines = PDL->null if !defined $lines;
   $srn = 0 if !defined $srn;
@@ -2631,18 +2828,13 @@ sub PDL::OpenCV::Imgproc::HoughLines {
   PDL::OpenCV::Imgproc::_HoughLines_int($image,$lines,$rho,$theta,$threshold,$srn,$stn,$min_theta,$max_theta);
   !wantarray ? $lines : ($lines)
 }
-#line 2635 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *HoughLines = \&PDL::OpenCV::Imgproc::HoughLines;
-#line 2642 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2650,7 +2842,15 @@ sub PDL::OpenCV::Imgproc::HoughLines {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] lines(l2,c2,r2); double [phys] rho(); double [phys] theta(); int [phys] threshold(); double [phys] minLineLength(); double [phys] maxLineGap())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] lines(l2,c2,r2); double [phys] rho(); double [phys] theta(); int [phys] threshold(); double [phys] minLineLength(); double [phys] maxLineGap())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $lines = HoughLinesP($image, $rho, $theta, $threshold, $minLineLength, $maxLineGap);
+ HoughLinesP($image, $lines, $rho, $theta, $threshold, $minLineLength, $maxLineGap);  # all arguments given
+ $lines = $image->HoughLinesP($rho, $theta, $threshold, $minLineLength, $maxLineGap); # method call
+ $image->HoughLinesP($lines, $rho, $theta, $threshold, $minLineLength, $maxLineGap);
 
 =for ref
 
@@ -2711,23 +2911,28 @@ Maximum allowed gap between points on the same line to link them.
 See also:
 LineSegmentDetector
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HoughLinesP ignores the bad-value flag of the input ndarrays.
+C<HoughLinesP> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2723 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::HoughLinesP {
   barf "Usage: PDL::OpenCV::Imgproc::HoughLinesP(\$image,\$rho,\$theta,\$threshold,\$minLineLength,\$maxLineGap)\n" if @_ < 4;
   my ($image,$rho,$theta,$threshold,$minLineLength,$maxLineGap) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$rho undefined" if !defined $rho;
+  barf "\$theta undefined" if !defined $theta;
+  barf "\$threshold undefined" if !defined $threshold;
   my ($lines);
   $lines = PDL->null if !defined $lines;
   $minLineLength = 0 if !defined $minLineLength;
@@ -2735,18 +2940,13 @@ sub PDL::OpenCV::Imgproc::HoughLinesP {
   PDL::OpenCV::Imgproc::_HoughLinesP_int($image,$lines,$rho,$theta,$threshold,$minLineLength,$maxLineGap);
   !wantarray ? $lines : ($lines)
 }
-#line 2739 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *HoughLinesP = \&PDL::OpenCV::Imgproc::HoughLinesP;
-#line 2746 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2754,7 +2954,15 @@ sub PDL::OpenCV::Imgproc::HoughLinesP {
 
 =for sig
 
-  Signature: ([phys] point(l1,c1,r1); [o,phys] lines(l2,c2,r2); int [phys] lines_max(); int [phys] threshold(); double [phys] min_rho(); double [phys] max_rho(); double [phys] rho_step(); double [phys] min_theta(); double [phys] max_theta(); double [phys] theta_step())
+ Signature: ([phys] point(l1,c1,r1); [o,phys] lines(l2,c2,r2); int [phys] lines_max(); int [phys] threshold(); double [phys] min_rho(); double [phys] max_rho(); double [phys] rho_step(); double [phys] min_theta(); double [phys] max_theta(); double [phys] theta_step())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $lines = HoughLinesPointSet($point, $lines_max, $threshold, $min_rho, $max_rho, $rho_step, $min_theta, $max_theta, $theta_step);
+ HoughLinesPointSet($point, $lines, $lines_max, $threshold, $min_rho, $max_rho, $rho_step, $min_theta, $max_theta, $theta_step);  # all arguments given
+ $lines = $point->HoughLinesPointSet($lines_max, $threshold, $min_rho, $max_rho, $rho_step, $min_theta, $max_theta, $theta_step); # method call
+ $point->HoughLinesPointSet($lines, $lines_max, $threshold, $min_rho, $max_rho, $rho_step, $min_theta, $max_theta, $theta_step);
 
 =for ref
 
@@ -2769,7 +2977,9 @@ The function finds lines in a set of points using a modification of the Hough tr
 C<<< (x,y) >>>. Type must be CV_32FC2 or CV_32SC2.
 C<<< (votes, rho, theta) >>>.
 The larger the value of 'votes', the higher the reliability of the Hough line.
-C<<< >\texttt{threshold} >>>)
+C<<< >\texttt{threshold} >>>).
+C<<< \rho >>>for the accumulator (Note: C<<< \rho >>>can be negative. The absolute value C<<< |\rho| >>>is the distance of a line to the origin.).
+C<<< \rho >>>for the accumulator.
 
 Parameters:
 
@@ -2785,7 +2995,7 @@ Output vector of found lines. Each vector is encoded as a vector<Vec3d>
 
 =item lines_max
 
-Max count of hough lines.
+Max count of Hough lines.
 
 =item threshold
 
@@ -2794,15 +3004,15 @@ votes (
 
 =item min_rho
 
-Minimum Distance value of the accumulator in pixels.
+Minimum value for
 
 =item max_rho
 
-Maximum Distance value of the accumulator in pixels.
+Maximum value for
 
 =item rho_step
 
-Distance resolution of the accumulator in pixels.
+Distance resolution of the accumulator.
 
 =item min_theta
 
@@ -2818,40 +3028,45 @@ Angle resolution of the accumulator in radians.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HoughLinesPointSet ignores the bad-value flag of the input ndarrays.
+C<HoughLinesPointSet> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2830 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::HoughLinesPointSet {
   barf "Usage: PDL::OpenCV::Imgproc::HoughLinesPointSet(\$point,\$lines_max,\$threshold,\$min_rho,\$max_rho,\$rho_step,\$min_theta,\$max_theta,\$theta_step)\n" if @_ < 9;
   my ($point,$lines_max,$threshold,$min_rho,$max_rho,$rho_step,$min_theta,$max_theta,$theta_step) = @_;
+  barf "\$point undefined" if !defined $point;
+  barf "\$lines_max undefined" if !defined $lines_max;
+  barf "\$threshold undefined" if !defined $threshold;
+  barf "\$min_rho undefined" if !defined $min_rho;
+  barf "\$max_rho undefined" if !defined $max_rho;
+  barf "\$rho_step undefined" if !defined $rho_step;
+  barf "\$min_theta undefined" if !defined $min_theta;
+  barf "\$max_theta undefined" if !defined $max_theta;
+  barf "\$theta_step undefined" if !defined $theta_step;
   my ($lines);
   $lines = PDL->null if !defined $lines;
   PDL::OpenCV::Imgproc::_HoughLinesPointSet_int($point,$lines,$lines_max,$threshold,$min_rho,$max_rho,$rho_step,$min_theta,$max_theta,$theta_step);
   !wantarray ? $lines : ($lines)
 }
-#line 2844 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *HoughLinesPointSet = \&PDL::OpenCV::Imgproc::HoughLinesPointSet;
-#line 2851 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2859,7 +3074,15 @@ sub PDL::OpenCV::Imgproc::HoughLinesPointSet {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] circles(l2,c2,r2); int [phys] method(); double [phys] dp(); double [phys] minDist(); double [phys] param1(); double [phys] param2(); int [phys] minRadius(); int [phys] maxRadius())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] circles(l2,c2,r2); int [phys] method(); double [phys] dp(); double [phys] minDist(); double [phys] param1(); double [phys] param2(); int [phys] minRadius(); int [phys] maxRadius())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $circles = HoughCircles($image, $method, $dp, $minDist, $param1, $param2, $minRadius, $maxRadius);
+ HoughCircles($image, $circles, $method, $dp, $minDist, $param1, $param2, $minRadius, $maxRadius);  # all arguments given
+ $circles = $image->HoughCircles($method, $dp, $minDist, $param1, $param2, $minRadius, $maxRadius); # method call
+ $image->HoughCircles($circles, $method, $dp, $minDist, $param1, $param2, $minRadius, $maxRadius);
 
 =for ref
 
@@ -2942,23 +3165,28 @@ centers without finding the radius. #HOUGH_GRADIENT_ALT always computes circle r
 See also:
 fitEllipse, minEnclosingCircle
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-HoughCircles ignores the bad-value flag of the input ndarrays.
+C<HoughCircles> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2954 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::HoughCircles {
   barf "Usage: PDL::OpenCV::Imgproc::HoughCircles(\$image,\$method,\$dp,\$minDist,\$param1,\$param2,\$minRadius,\$maxRadius)\n" if @_ < 4;
   my ($image,$method,$dp,$minDist,$param1,$param2,$minRadius,$maxRadius) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$method undefined" if !defined $method;
+  barf "\$dp undefined" if !defined $dp;
+  barf "\$minDist undefined" if !defined $minDist;
   my ($circles);
   $circles = PDL->null if !defined $circles;
   $param1 = 100 if !defined $param1;
@@ -2968,18 +3196,13 @@ sub PDL::OpenCV::Imgproc::HoughCircles {
   PDL::OpenCV::Imgproc::_HoughCircles_int($image,$circles,$method,$dp,$minDist,$param1,$param2,$minRadius,$maxRadius);
   !wantarray ? $circles : ($circles)
 }
-#line 2972 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *HoughCircles = \&PDL::OpenCV::Imgproc::HoughCircles;
-#line 2979 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2987,7 +3210,15 @@ sub PDL::OpenCV::Imgproc::HoughCircles {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] kernel(l3,c3,r3); indx [phys] anchor(n4=2); int [phys] iterations(); int [phys] borderType(); double [phys] borderValue(n7=4))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] kernel(l3,c3,r3); indx [phys] anchor(n4=2); int [phys] iterations(); int [phys] borderType(); double [phys] borderValue(n7=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = erode($src, $kernel, $anchor, $iterations, $borderType, $borderValue);
+ erode($src, $dst, $kernel, $anchor, $iterations, $borderType, $borderValue);  # all arguments given
+ $dst = $src->erode($kernel, $anchor, $iterations, $borderType, $borderValue); # method call
+ $src->erode($dst, $kernel, $anchor, $iterations, $borderType, $borderValue);
 
 =for ref
 
@@ -3044,23 +3275,26 @@ border value in case of a constant border
 See also:
 dilate, morphologyEx, getStructuringElement
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-erode ignores the bad-value flag of the input ndarrays.
+C<erode> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3056 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::erode {
   barf "Usage: PDL::OpenCV::Imgproc::erode(\$src,\$kernel,\$anchor,\$iterations,\$borderType,\$borderValue)\n" if @_ < 2;
   my ($src,$kernel,$anchor,$iterations,$borderType,$borderValue) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$kernel undefined" if !defined $kernel;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1,-1) if !defined $anchor;
@@ -3070,18 +3304,13 @@ sub PDL::OpenCV::Imgproc::erode {
   PDL::OpenCV::Imgproc::_erode_int($src,$dst,$kernel,$anchor,$iterations,$borderType,$borderValue);
   !wantarray ? $dst : ($dst)
 }
-#line 3074 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *erode = \&PDL::OpenCV::Imgproc::erode;
-#line 3081 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3089,7 +3318,15 @@ sub PDL::OpenCV::Imgproc::erode {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] kernel(l3,c3,r3); indx [phys] anchor(n4=2); int [phys] iterations(); int [phys] borderType(); double [phys] borderValue(n7=4))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] kernel(l3,c3,r3); indx [phys] anchor(n4=2); int [phys] iterations(); int [phys] borderType(); double [phys] borderValue(n7=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = dilate($src, $kernel, $anchor, $iterations, $borderType, $borderValue);
+ dilate($src, $dst, $kernel, $anchor, $iterations, $borderType, $borderValue);  # all arguments given
+ $dst = $src->dilate($kernel, $anchor, $iterations, $borderType, $borderValue); # method call
+ $src->dilate($dst, $kernel, $anchor, $iterations, $borderType, $borderValue);
 
 =for ref
 
@@ -3146,23 +3383,26 @@ border value in case of a constant border
 See also:
 erode, morphologyEx, getStructuringElement
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-dilate ignores the bad-value flag of the input ndarrays.
+C<dilate> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3158 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::dilate {
   barf "Usage: PDL::OpenCV::Imgproc::dilate(\$src,\$kernel,\$anchor,\$iterations,\$borderType,\$borderValue)\n" if @_ < 2;
   my ($src,$kernel,$anchor,$iterations,$borderType,$borderValue) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$kernel undefined" if !defined $kernel;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1,-1) if !defined $anchor;
@@ -3172,18 +3412,13 @@ sub PDL::OpenCV::Imgproc::dilate {
   PDL::OpenCV::Imgproc::_dilate_int($src,$dst,$kernel,$anchor,$iterations,$borderType,$borderValue);
   !wantarray ? $dst : ($dst)
 }
-#line 3176 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *dilate = \&PDL::OpenCV::Imgproc::dilate;
-#line 3183 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3191,7 +3426,15 @@ sub PDL::OpenCV::Imgproc::dilate {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] op(); [phys] kernel(l4,c4,r4); indx [phys] anchor(n5=2); int [phys] iterations(); int [phys] borderType(); double [phys] borderValue(n8=4))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] op(); [phys] kernel(l4,c4,r4); indx [phys] anchor(n5=2); int [phys] iterations(); int [phys] borderType(); double [phys] borderValue(n8=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = morphologyEx($src, $op, $kernel, $anchor, $iterations, $borderType, $borderValue);
+ morphologyEx($src, $dst, $op, $kernel, $anchor, $iterations, $borderType, $borderValue);  # all arguments given
+ $dst = $src->morphologyEx($op, $kernel, $anchor, $iterations, $borderType, $borderValue); # method call
+ $src->morphologyEx($dst, $op, $kernel, $anchor, $iterations, $borderType, $borderValue);
 
 =for ref
 
@@ -3254,23 +3497,27 @@ meaning.
 See also:
 dilate, erode, getStructuringElement
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-morphologyEx ignores the bad-value flag of the input ndarrays.
+C<morphologyEx> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3266 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::morphologyEx {
   barf "Usage: PDL::OpenCV::Imgproc::morphologyEx(\$src,\$op,\$kernel,\$anchor,\$iterations,\$borderType,\$borderValue)\n" if @_ < 3;
   my ($src,$op,$kernel,$anchor,$iterations,$borderType,$borderValue) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$op undefined" if !defined $op;
+  barf "\$kernel undefined" if !defined $kernel;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $anchor = indx(-1,-1) if !defined $anchor;
@@ -3280,18 +3527,13 @@ sub PDL::OpenCV::Imgproc::morphologyEx {
   PDL::OpenCV::Imgproc::_morphologyEx_int($src,$dst,$op,$kernel,$anchor,$iterations,$borderType,$borderValue);
   !wantarray ? $dst : ($dst)
 }
-#line 3284 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *morphologyEx = \&PDL::OpenCV::Imgproc::morphologyEx;
-#line 3291 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3299,7 +3541,15 @@ sub PDL::OpenCV::Imgproc::morphologyEx {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dsize(n3=2); double [phys] fx(); double [phys] fy(); int [phys] interpolation())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dsize(n3=2); double [phys] fx(); double [phys] fy(); int [phys] interpolation())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = resize($src, $dsize, $fx, $fy, $interpolation);
+ resize($src, $dst, $dsize, $fx, $fy, $interpolation);  # all arguments given
+ $dst = $src->resize($dsize, $fx, $fy, $interpolation); # method call
+ $src->resize($dst, $dsize, $fx, $fy, $interpolation);
 
 =for ref
 
@@ -3325,7 +3575,7 @@ way:
      resize(src, dst, Size(), 0.5, 0.5, interpolation);
 
 To shrink an image, it will generally look best with #INTER_AREA interpolation, whereas to
-enlarge an image, it will generally look best with c#INTER_CUBIC (slow) or #INTER_LINEAR
+enlarge an image, it will generally look best with #INTER_CUBIC (slow) or #INTER_LINEAR
 (faster but still looks OK).
 \f[\texttt{dsize = Size(round(fx*src.cols), round(fy*src.rows))}\f]
 Either dsize or both fx and fy must be non-zero.
@@ -3366,23 +3616,26 @@ interpolation method, see #InterpolationFlags
 See also:
 warpAffine, warpPerspective, remap
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-resize ignores the bad-value flag of the input ndarrays.
+C<resize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3378 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::resize {
   barf "Usage: PDL::OpenCV::Imgproc::resize(\$src,\$dsize,\$fx,\$fy,\$interpolation)\n" if @_ < 2;
   my ($src,$dsize,$fx,$fy,$interpolation) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dsize undefined" if !defined $dsize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $fx = 0 if !defined $fx;
@@ -3391,18 +3644,13 @@ sub PDL::OpenCV::Imgproc::resize {
   PDL::OpenCV::Imgproc::_resize_int($src,$dst,$dsize,$fx,$fy,$interpolation);
   !wantarray ? $dst : ($dst)
 }
-#line 3395 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *resize = \&PDL::OpenCV::Imgproc::resize;
-#line 3402 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3410,7 +3658,15 @@ sub PDL::OpenCV::Imgproc::resize {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] M(l3,c3,r3); indx [phys] dsize(n4=2); int [phys] flags(); int [phys] borderMode(); double [phys] borderValue(n7))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] M(l3,c3,r3); indx [phys] dsize(n4=2); int [phys] flags(); int [phys] borderMode(); double [phys] borderValue(n7))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = warpAffine($src, $M, $dsize, $flags, $borderMode, $borderValue);
+ warpAffine($src, $dst, $M, $dsize, $flags, $borderMode, $borderValue);  # all arguments given
+ $dst = $src->warpAffine($M, $dsize, $flags, $borderMode, $borderValue); # method call
+ $src->warpAffine($dst, $M, $dsize, $flags, $borderMode, $borderValue);
 
 =for ref
 
@@ -3467,23 +3723,27 @@ value used in case of a constant border; by default, it is 0.
 See also:
 warpPerspective, resize, remap, getRectSubPix, transform
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-warpAffine ignores the bad-value flag of the input ndarrays.
+C<warpAffine> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3479 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::warpAffine {
   barf "Usage: PDL::OpenCV::Imgproc::warpAffine(\$src,\$M,\$dsize,\$flags,\$borderMode,\$borderValue)\n" if @_ < 3;
   my ($src,$M,$dsize,$flags,$borderMode,$borderValue) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$M undefined" if !defined $M;
+  barf "\$dsize undefined" if !defined $dsize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $flags = INTER_LINEAR() if !defined $flags;
@@ -3492,18 +3752,13 @@ sub PDL::OpenCV::Imgproc::warpAffine {
   PDL::OpenCV::Imgproc::_warpAffine_int($src,$dst,$M,$dsize,$flags,$borderMode,$borderValue);
   !wantarray ? $dst : ($dst)
 }
-#line 3496 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *warpAffine = \&PDL::OpenCV::Imgproc::warpAffine;
-#line 3503 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3511,7 +3766,15 @@ sub PDL::OpenCV::Imgproc::warpAffine {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] M(l3,c3,r3); indx [phys] dsize(n4=2); int [phys] flags(); int [phys] borderMode(); double [phys] borderValue(n7))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] M(l3,c3,r3); indx [phys] dsize(n4=2); int [phys] flags(); int [phys] borderMode(); double [phys] borderValue(n7))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = warpPerspective($src, $M, $dsize, $flags, $borderMode, $borderValue);
+ warpPerspective($src, $dst, $M, $dsize, $flags, $borderMode, $borderValue);  # all arguments given
+ $dst = $src->warpPerspective($M, $dsize, $flags, $borderMode, $borderValue); # method call
+ $src->warpPerspective($dst, $M, $dsize, $flags, $borderMode, $borderValue);
 
 =for ref
 
@@ -3566,23 +3829,27 @@ value used in case of a constant border; by default, it equals 0.
 See also:
 warpAffine, resize, remap, getRectSubPix, perspectiveTransform
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-warpPerspective ignores the bad-value flag of the input ndarrays.
+C<warpPerspective> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3578 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::warpPerspective {
   barf "Usage: PDL::OpenCV::Imgproc::warpPerspective(\$src,\$M,\$dsize,\$flags,\$borderMode,\$borderValue)\n" if @_ < 3;
   my ($src,$M,$dsize,$flags,$borderMode,$borderValue) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$M undefined" if !defined $M;
+  barf "\$dsize undefined" if !defined $dsize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $flags = INTER_LINEAR() if !defined $flags;
@@ -3591,18 +3858,13 @@ sub PDL::OpenCV::Imgproc::warpPerspective {
   PDL::OpenCV::Imgproc::_warpPerspective_int($src,$dst,$M,$dsize,$flags,$borderMode,$borderValue);
   !wantarray ? $dst : ($dst)
 }
-#line 3595 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *warpPerspective = \&PDL::OpenCV::Imgproc::warpPerspective;
-#line 3602 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3610,7 +3872,15 @@ sub PDL::OpenCV::Imgproc::warpPerspective {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] map1(l3,c3,r3); [phys] map2(l4,c4,r4); int [phys] interpolation(); int [phys] borderMode(); double [phys] borderValue(n7))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] map1(l3,c3,r3); [phys] map2(l4,c4,r4); int [phys] interpolation(); int [phys] borderMode(); double [phys] borderValue(n7))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = remap($src, $map1, $map2, $interpolation, $borderMode, $borderValue);
+ remap($src, $dst, $map1, $map2, $interpolation, $borderMode, $borderValue);  # all arguments given
+ $dst = $src->remap($map1, $map2, $interpolation, $borderMode, $borderValue); # method call
+ $src->remap($dst, $map1, $map2, $interpolation, $borderMode, $borderValue);
 
 =for ref
 
@@ -3626,7 +3896,7 @@ The function remap transforms the source image using the specified map:
 where values of pixels with non-integer coordinates are computed using one of available
 interpolation methods. C<<< map_x >>>and C<<< map_y >>>can be encoded as separate floating-point maps
 in C<<< map_1 >>>and C<<< map_2 >>>respectively, or interleaved floating-point maps of C<<< (x,y) >>>in
-C<<< map_1 >>>, or fixed-point maps created by using convertMaps. The reason you might want to
+C<<< map_1 >>>, or fixed-point maps created by using #convertMaps. The reason you might want to
 convert from floating to fixed-point representations of a map is that they can yield much faster
 (\~2x) remapping operations. In the converted case, C<<< map_1 >>>contains pairs (cvFloor(x),
 cvFloor(y)) and C<<< map_2 >>>contains indices in a table of interpolation coefficients.
@@ -3649,7 +3919,7 @@ Destination image. It has the same size as map1 and the same type as src .
 =item map1
 
 The first map of either (x,y) points or just x values having the type CV_16SC2 ,
-CV_32FC1, or CV_32FC2. See convertMaps for details on converting a floating point
+CV_32FC1, or CV_32FC2. See #convertMaps for details on converting a floating point
 representation to fixed-point for speed.
 
 =item map2
@@ -3674,23 +3944,28 @@ Value used in case of a constant border. By default, it is 0.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-remap ignores the bad-value flag of the input ndarrays.
+C<remap> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3686 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::remap {
   barf "Usage: PDL::OpenCV::Imgproc::remap(\$src,\$map1,\$map2,\$interpolation,\$borderMode,\$borderValue)\n" if @_ < 4;
   my ($src,$map1,$map2,$interpolation,$borderMode,$borderValue) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$map1 undefined" if !defined $map1;
+  barf "\$map2 undefined" if !defined $map2;
+  barf "\$interpolation undefined" if !defined $interpolation;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $borderMode = BORDER_CONSTANT() if !defined $borderMode;
@@ -3698,18 +3973,13 @@ sub PDL::OpenCV::Imgproc::remap {
   PDL::OpenCV::Imgproc::_remap_int($src,$dst,$map1,$map2,$interpolation,$borderMode,$borderValue);
   !wantarray ? $dst : ($dst)
 }
-#line 3702 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *remap = \&PDL::OpenCV::Imgproc::remap;
-#line 3709 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3717,7 +3987,15 @@ sub PDL::OpenCV::Imgproc::remap {
 
 =for sig
 
-  Signature: ([phys] map1(l1,c1,r1); [phys] map2(l2,c2,r2); [o,phys] dstmap1(l3,c3,r3); [o,phys] dstmap2(l4,c4,r4); int [phys] dstmap1type(); byte [phys] nninterpolation())
+ Signature: ([phys] map1(l1,c1,r1); [phys] map2(l2,c2,r2); [o,phys] dstmap1(l3,c3,r3); [o,phys] dstmap2(l4,c4,r4); int [phys] dstmap1type(); byte [phys] nninterpolation())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($dstmap1, $dstmap2) = convertMaps($map1, $map2, $dstmap1type, $nninterpolation);
+ convertMaps($map1, $map2, $dstmap1, $dstmap2, $dstmap1type, $nninterpolation);    # all arguments given
+ ($dstmap1, $dstmap2) = $map1->convertMaps($map2, $dstmap1type, $nninterpolation); # method call
+ $map1->convertMaps($map2, $dstmap1, $dstmap2, $dstmap1type, $nninterpolation);
 
 =for ref
 
@@ -3732,7 +4010,7 @@ The function converts a pair of maps for remap from one representation to anothe
 options ( (map1.type(), map2.type()) C<<< \rightarrow >>>(dstmap1.type(), dstmap2.type()) ) are
 supported:
 - C<<< \texttt{(CV_32FC1, CV_32FC1)} \rightarrow \texttt{(CV_16SC2, CV_16UC1)} >>>. This is the
-most frequently used conversion operation, in which the original floating-point maps (see remap )
+most frequently used conversion operation, in which the original floating-point maps (see #remap)
 are converted to a more compact and much faster fixed-point representation. The first output array
 contains the rounded coordinates and the second array (created only when nninterpolation=false )
 contains indices in the interpolation tables.
@@ -3777,23 +4055,27 @@ nearest-neighbor or for a more complex interpolation.
 See also:
 remap, undistort, initUndistortRectifyMap
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-convertMaps ignores the bad-value flag of the input ndarrays.
+C<convertMaps> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3789 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::convertMaps {
   barf "Usage: PDL::OpenCV::Imgproc::convertMaps(\$map1,\$map2,\$dstmap1type,\$nninterpolation)\n" if @_ < 3;
   my ($map1,$map2,$dstmap1type,$nninterpolation) = @_;
+  barf "\$map1 undefined" if !defined $map1;
+  barf "\$map2 undefined" if !defined $map2;
+  barf "\$dstmap1type undefined" if !defined $dstmap1type;
   my ($dstmap1,$dstmap2);
   $dstmap1 = PDL->null if !defined $dstmap1;
   $dstmap2 = PDL->null if !defined $dstmap2;
@@ -3801,18 +4083,13 @@ sub PDL::OpenCV::Imgproc::convertMaps {
   PDL::OpenCV::Imgproc::_convertMaps_int($map1,$map2,$dstmap1,$dstmap2,$dstmap1type,$nninterpolation);
   !wantarray ? $dstmap2 : ($dstmap1,$dstmap2)
 }
-#line 3805 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *convertMaps = \&PDL::OpenCV::Imgproc::convertMaps;
-#line 3812 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3820,7 +4097,15 @@ sub PDL::OpenCV::Imgproc::convertMaps {
 
 =for sig
 
-  Signature: (float [phys] center(n1=2); double [phys] angle(); double [phys] scale(); [o,phys] res(l4,c4,r4))
+ Signature: (float [phys] center(n1=2); double [phys] angle(); double [phys] scale(); [o,phys] res(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = getRotationMatrix2D($center, $angle, $scale);
+ getRotationMatrix2D($center, $angle, $scale, $res);  # all arguments given
+ $res = $center->getRotationMatrix2D($angle, $scale); # method call
+ $center->getRotationMatrix2D($angle, $scale, $res);
 
 =for ref
 
@@ -3858,40 +4143,39 @@ Isotropic scale factor.
 See also:
 getAffineTransform, warpAffine, transform
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getRotationMatrix2D ignores the bad-value flag of the input ndarrays.
+C<getRotationMatrix2D> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3870 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getRotationMatrix2D {
   barf "Usage: PDL::OpenCV::Imgproc::getRotationMatrix2D(\$center,\$angle,\$scale)\n" if @_ < 3;
   my ($center,$angle,$scale) = @_;
+  barf "\$center undefined" if !defined $center;
+  barf "\$angle undefined" if !defined $angle;
+  barf "\$scale undefined" if !defined $scale;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_getRotationMatrix2D_int($center,$angle,$scale,$res);
   !wantarray ? $res : ($res)
 }
-#line 3884 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getRotationMatrix2D = \&PDL::OpenCV::Imgproc::getRotationMatrix2D;
-#line 3891 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3899,7 +4183,15 @@ sub PDL::OpenCV::Imgproc::getRotationMatrix2D {
 
 =for sig
 
-  Signature: ([phys] M(l1,c1,r1); [o,phys] iM(l2,c2,r2))
+ Signature: ([phys] M(l1,c1,r1); [o,phys] iM(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $iM = invertAffineTransform($M);
+ invertAffineTransform($M, $iM);  # all arguments given
+ $iM = $M->invertAffineTransform; # method call
+ $M->invertAffineTransform($iM);
 
 =for ref
 
@@ -3927,40 +4219,37 @@ Output reverse affine transformation.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-invertAffineTransform ignores the bad-value flag of the input ndarrays.
+C<invertAffineTransform> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 3939 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::invertAffineTransform {
   barf "Usage: PDL::OpenCV::Imgproc::invertAffineTransform(\$M)\n" if @_ < 1;
   my ($M) = @_;
+  barf "\$M undefined" if !defined $M;
   my ($iM);
   $iM = PDL->null if !defined $iM;
   PDL::OpenCV::Imgproc::_invertAffineTransform_int($M,$iM);
   !wantarray ? $iM : ($iM)
 }
-#line 3953 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *invertAffineTransform = \&PDL::OpenCV::Imgproc::invertAffineTransform;
-#line 3960 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -3968,7 +4257,15 @@ sub PDL::OpenCV::Imgproc::invertAffineTransform {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [phys] dst(l2,c2,r2); int [phys] solveMethod(); [o,phys] res(l4,c4,r4))
+ Signature: ([phys] src(l1,c1,r1); [phys] dst(l2,c2,r2); int [phys] solveMethod(); [o,phys] res(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = getPerspectiveTransform($src, $dst, $solveMethod);
+ getPerspectiveTransform($src, $dst, $solveMethod, $res);  # all arguments given
+ $res = $src->getPerspectiveTransform($dst, $solveMethod); # method call
+ $src->getPerspectiveTransform($dst, $solveMethod, $res);
 
 =for ref
 
@@ -4005,41 +4302,39 @@ method passed to cv::solve (#DecompTypes)
 See also:
 findHomography, warpPerspective, perspectiveTransform
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getPerspectiveTransform ignores the bad-value flag of the input ndarrays.
+C<getPerspectiveTransform> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4017 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getPerspectiveTransform {
   barf "Usage: PDL::OpenCV::Imgproc::getPerspectiveTransform(\$src,\$dst,\$solveMethod)\n" if @_ < 2;
   my ($src,$dst,$solveMethod) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
   my ($res);
   $solveMethod = DECOMP_LU() if !defined $solveMethod;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_getPerspectiveTransform_int($src,$dst,$solveMethod,$res);
   !wantarray ? $res : ($res)
 }
-#line 4032 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getPerspectiveTransform = \&PDL::OpenCV::Imgproc::getPerspectiveTransform;
-#line 4039 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4047,7 +4342,15 @@ sub PDL::OpenCV::Imgproc::getPerspectiveTransform {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [phys] dst(l2,c2,r2); [o,phys] res(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [phys] dst(l2,c2,r2); [o,phys] res(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = getAffineTransform($src, $dst);
+ getAffineTransform($src, $dst, $res);  # all arguments given
+ $res = $src->getAffineTransform($dst); # method call
+ $src->getAffineTransform($dst, $res);
 
 =for ref
 
@@ -4059,39 +4362,38 @@ sub PDL::OpenCV::Imgproc::getPerspectiveTransform {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-getAffineTransform ignores the bad-value flag of the input ndarrays.
+C<getAffineTransform> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4070 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getAffineTransform {
   barf "Usage: PDL::OpenCV::Imgproc::getAffineTransform(\$src,\$dst)\n" if @_ < 2;
   my ($src,$dst) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_getAffineTransform_int($src,$dst,$res);
   !wantarray ? $res : ($res)
 }
-#line 4084 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getAffineTransform = \&PDL::OpenCV::Imgproc::getAffineTransform;
-#line 4091 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4099,7 +4401,15 @@ sub PDL::OpenCV::Imgproc::getAffineTransform {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); indx [phys] patchSize(n2=2); float [phys] center(n3=2); [o,phys] patch(l4,c4,r4); int [phys] patchType())
+ Signature: ([phys] image(l1,c1,r1); indx [phys] patchSize(n2=2); float [phys] center(n3=2); [o,phys] patch(l4,c4,r4); int [phys] patchType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $patch = getRectSubPix($image, $patchSize, $center, $patchType);
+ getRectSubPix($image, $patchSize, $center, $patch, $patchType);  # all arguments given
+ $patch = $image->getRectSubPix($patchSize, $center, $patchType); # method call
+ $image->getRectSubPix($patchSize, $center, $patch, $patchType);
 
 =for ref
 
@@ -4147,41 +4457,40 @@ Depth of the extracted pixels. By default, they have the same depth as src .
 See also:
 warpAffine, warpPerspective
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getRectSubPix ignores the bad-value flag of the input ndarrays.
+C<getRectSubPix> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4159 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getRectSubPix {
   barf "Usage: PDL::OpenCV::Imgproc::getRectSubPix(\$image,\$patchSize,\$center,\$patchType)\n" if @_ < 3;
   my ($image,$patchSize,$center,$patchType) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$patchSize undefined" if !defined $patchSize;
+  barf "\$center undefined" if !defined $center;
   my ($patch);
   $patch = PDL->null if !defined $patch;
   $patchType = -1 if !defined $patchType;
   PDL::OpenCV::Imgproc::_getRectSubPix_int($image,$patchSize,$center,$patch,$patchType);
   !wantarray ? $patch : ($patch)
 }
-#line 4174 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getRectSubPix = \&PDL::OpenCV::Imgproc::getRectSubPix;
-#line 4181 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4189,7 +4498,15 @@ sub PDL::OpenCV::Imgproc::getRectSubPix {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); float [phys] center(n3=2); double [phys] M(); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); float [phys] center(n3=2); double [phys] M(); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = logPolar($src, $center, $M, $flags);
+ logPolar($src, $dst, $center, $M, $flags);  # all arguments given
+ $dst = $src->logPolar($center, $M, $flags); # method call
+ $src->logPolar($dst, $center, $M, $flags);
 
 =for ref
 
@@ -4253,40 +4570,40 @@ A combination of interpolation methods, see #InterpolationFlags
 See also:
 cv::linearPolar
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-logPolar ignores the bad-value flag of the input ndarrays.
+C<logPolar> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4265 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::logPolar {
   barf "Usage: PDL::OpenCV::Imgproc::logPolar(\$src,\$center,\$M,\$flags)\n" if @_ < 4;
   my ($src,$center,$M,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$center undefined" if !defined $center;
+  barf "\$M undefined" if !defined $M;
+  barf "\$flags undefined" if !defined $flags;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_logPolar_int($src,$dst,$center,$M,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 4279 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *logPolar = \&PDL::OpenCV::Imgproc::logPolar;
-#line 4286 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4294,7 +4611,15 @@ sub PDL::OpenCV::Imgproc::logPolar {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); float [phys] center(n3=2); double [phys] maxRadius(); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); float [phys] center(n3=2); double [phys] maxRadius(); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = linearPolar($src, $center, $maxRadius, $flags);
+ linearPolar($src, $dst, $center, $maxRadius, $flags);  # all arguments given
+ $dst = $src->linearPolar($center, $maxRadius, $flags); # method call
+ $src->linearPolar($dst, $center, $maxRadius, $flags);
 
 =for ref
 
@@ -4356,40 +4681,40 @@ A combination of interpolation methods, see #InterpolationFlags
 See also:
 cv::logPolar
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-linearPolar ignores the bad-value flag of the input ndarrays.
+C<linearPolar> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4368 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::linearPolar {
   barf "Usage: PDL::OpenCV::Imgproc::linearPolar(\$src,\$center,\$maxRadius,\$flags)\n" if @_ < 4;
   my ($src,$center,$maxRadius,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$center undefined" if !defined $center;
+  barf "\$maxRadius undefined" if !defined $maxRadius;
+  barf "\$flags undefined" if !defined $flags;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_linearPolar_int($src,$dst,$center,$maxRadius,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 4382 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *linearPolar = \&PDL::OpenCV::Imgproc::linearPolar;
-#line 4389 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4397,7 +4722,15 @@ sub PDL::OpenCV::Imgproc::linearPolar {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dsize(n3=2); float [phys] center(n4=2); double [phys] maxRadius(); int [phys] flags())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dsize(n3=2); float [phys] center(n4=2); double [phys] maxRadius(); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = warpPolar($src, $dsize, $center, $maxRadius, $flags);
+ warpPolar($src, $dst, $dsize, $center, $maxRadius, $flags);  # all arguments given
+ $dst = $src->warpPolar($dsize, $center, $maxRadius, $flags); # method call
+ $src->warpPolar($dst, $dsize, $center, $maxRadius, $flags);
 
 =for ref
 
@@ -4499,40 +4832,41 @@ A combination of interpolation methods, #InterpolationFlags + #WarpPolarMode.
 See also:
 cv::remap
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-warpPolar ignores the bad-value flag of the input ndarrays.
+C<warpPolar> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4511 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::warpPolar {
   barf "Usage: PDL::OpenCV::Imgproc::warpPolar(\$src,\$dsize,\$center,\$maxRadius,\$flags)\n" if @_ < 5;
   my ($src,$dsize,$center,$maxRadius,$flags) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dsize undefined" if !defined $dsize;
+  barf "\$center undefined" if !defined $center;
+  barf "\$maxRadius undefined" if !defined $maxRadius;
+  barf "\$flags undefined" if !defined $flags;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_warpPolar_int($src,$dst,$dsize,$center,$maxRadius,$flags);
   !wantarray ? $dst : ($dst)
 }
-#line 4525 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *warpPolar = \&PDL::OpenCV::Imgproc::warpPolar;
-#line 4532 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4540,7 +4874,15 @@ sub PDL::OpenCV::Imgproc::warpPolar {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] sum(l2,c2,r2); [o,phys] sqsum(l3,c3,r3); [o,phys] tilted(l4,c4,r4); int [phys] sdepth(); int [phys] sqdepth())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] sum(l2,c2,r2); [o,phys] sqsum(l3,c3,r3); [o,phys] tilted(l4,c4,r4); int [phys] sdepth(); int [phys] sqdepth())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($sum, $sqsum, $tilted) = integral($src, $sdepth, $sqdepth);
+ integral($src, $sum, $sqsum, $tilted, $sdepth, $sqdepth);    # all arguments given
+ ($sum, $sqsum, $tilted) = $src->integral($sdepth, $sqdepth); # method call
+ $src->integral($sum, $sqsum, $tilted, $sdepth, $sqdepth);
 
 =for ref
 
@@ -4602,23 +4944,25 @@ desired depth of the integral image of squared pixel values, CV_32F or CV_64F.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-integral ignores the bad-value flag of the input ndarrays.
+C<integral> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4614 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::integral {
   barf "Usage: PDL::OpenCV::Imgproc::integral(\$src,\$sdepth,\$sqdepth)\n" if @_ < 1;
   my ($src,$sdepth,$sqdepth) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($sum,$sqsum,$tilted);
   $sum = PDL->null if !defined $sum;
   $sqsum = PDL->null if !defined $sqsum;
@@ -4628,18 +4972,13 @@ sub PDL::OpenCV::Imgproc::integral {
   PDL::OpenCV::Imgproc::_integral_int($src,$sum,$sqsum,$tilted,$sdepth,$sqdepth);
   !wantarray ? $tilted : ($sum,$sqsum,$tilted)
 }
-#line 4632 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *integral = \&PDL::OpenCV::Imgproc::integral;
-#line 4639 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4647,7 +4986,15 @@ sub PDL::OpenCV::Imgproc::integral {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] sum(l2,c2,r2); int [phys] sdepth())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] sum(l2,c2,r2); int [phys] sdepth())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $sum = integral2($src, $sdepth);
+ integral2($src, $sum, $sdepth);  # all arguments given
+ $sum = $src->integral2($sdepth); # method call
+ $src->integral2($sum, $sdepth);
 
 =for ref
 
@@ -4660,40 +5007,38 @@ sub PDL::OpenCV::Imgproc::integral {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-integral2 ignores the bad-value flag of the input ndarrays.
+C<integral2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4671 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::integral2 {
   barf "Usage: PDL::OpenCV::Imgproc::integral2(\$src,\$sdepth)\n" if @_ < 1;
   my ($src,$sdepth) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($sum);
   $sum = PDL->null if !defined $sum;
   $sdepth = -1 if !defined $sdepth;
   PDL::OpenCV::Imgproc::_integral2_int($src,$sum,$sdepth);
   !wantarray ? $sum : ($sum)
 }
-#line 4686 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *integral2 = \&PDL::OpenCV::Imgproc::integral2;
-#line 4693 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4701,7 +5046,15 @@ sub PDL::OpenCV::Imgproc::integral2 {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] sum(l2,c2,r2); [o,phys] sqsum(l3,c3,r3); int [phys] sdepth(); int [phys] sqdepth())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] sum(l2,c2,r2); [o,phys] sqsum(l3,c3,r3); int [phys] sdepth(); int [phys] sqdepth())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($sum, $sqsum) = integral3($src, $sdepth, $sqdepth);
+ integral3($src, $sum, $sqsum, $sdepth, $sqdepth);    # all arguments given
+ ($sum, $sqsum) = $src->integral3($sdepth, $sqdepth); # method call
+ $src->integral3($sum, $sqsum, $sdepth, $sqdepth);
 
 =for ref
 
@@ -4714,22 +5067,25 @@ sub PDL::OpenCV::Imgproc::integral2 {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-integral3 ignores the bad-value flag of the input ndarrays.
+C<integral3> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4725 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::integral3 {
   barf "Usage: PDL::OpenCV::Imgproc::integral3(\$src,\$sdepth,\$sqdepth)\n" if @_ < 1;
   my ($src,$sdepth,$sqdepth) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($sum,$sqsum);
   $sum = PDL->null if !defined $sum;
   $sqsum = PDL->null if !defined $sqsum;
@@ -4738,18 +5094,13 @@ sub PDL::OpenCV::Imgproc::integral3 {
   PDL::OpenCV::Imgproc::_integral3_int($src,$sum,$sqsum,$sdepth,$sqdepth);
   !wantarray ? $sqsum : ($sum,$sqsum)
 }
-#line 4742 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *integral3 = \&PDL::OpenCV::Imgproc::integral3;
-#line 4749 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4757,7 +5108,13 @@ sub PDL::OpenCV::Imgproc::integral3 {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ accumulate($src, $dst, $mask); # all arguments given
+ $src->accumulate($dst, $mask); # method call
 
 =for ref
 
@@ -4795,39 +5152,37 @@ Optional operation mask.
 See also:
 accumulateSquare, accumulateProduct, accumulateWeighted
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-accumulate ignores the bad-value flag of the input ndarrays.
+C<accumulate> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4807 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::accumulate {
   barf "Usage: PDL::OpenCV::Imgproc::accumulate(\$src,\$dst,\$mask)\n" if @_ < 2;
   my ($src,$dst,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
     $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::Imgproc::_accumulate_int($src,$dst,$mask);
   
 }
-#line 4820 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *accumulate = \&PDL::OpenCV::Imgproc::accumulate;
-#line 4827 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4835,7 +5190,13 @@ sub PDL::OpenCV::Imgproc::accumulate {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); [phys] mask(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ accumulateSquare($src, $dst, $mask); # all arguments given
+ $src->accumulateSquare($dst, $mask); # method call
 
 =for ref
 
@@ -4873,39 +5234,37 @@ Optional operation mask.
 See also:
 accumulateSquare, accumulateProduct, accumulateWeighted
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-accumulateSquare ignores the bad-value flag of the input ndarrays.
+C<accumulateSquare> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4885 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::accumulateSquare {
   barf "Usage: PDL::OpenCV::Imgproc::accumulateSquare(\$src,\$dst,\$mask)\n" if @_ < 2;
   my ($src,$dst,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
     $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::Imgproc::_accumulateSquare_int($src,$dst,$mask);
   
 }
-#line 4898 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *accumulateSquare = \&PDL::OpenCV::Imgproc::accumulateSquare;
-#line 4905 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4913,7 +5272,13 @@ sub PDL::OpenCV::Imgproc::accumulateSquare {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [io,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [io,phys] dst(l3,c3,r3); [phys] mask(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ accumulateProduct($src1, $src2, $dst, $mask); # all arguments given
+ $src1->accumulateProduct($src2, $dst, $mask); # method call
 
 =for ref
 
@@ -4954,39 +5319,38 @@ Optional operation mask.
 See also:
 accumulate, accumulateSquare, accumulateWeighted
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-accumulateProduct ignores the bad-value flag of the input ndarrays.
+C<accumulateProduct> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 4966 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::accumulateProduct {
   barf "Usage: PDL::OpenCV::Imgproc::accumulateProduct(\$src1,\$src2,\$dst,\$mask)\n" if @_ < 3;
   my ($src1,$src2,$dst,$mask) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
+  barf "\$dst undefined" if !defined $dst;
     $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::Imgproc::_accumulateProduct_int($src1,$src2,$dst,$mask);
   
 }
-#line 4979 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *accumulateProduct = \&PDL::OpenCV::Imgproc::accumulateProduct;
-#line 4986 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -4994,7 +5358,13 @@ sub PDL::OpenCV::Imgproc::accumulateProduct {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); double [phys] alpha(); [phys] mask(l4,c4,r4))
+ Signature: ([phys] src(l1,c1,r1); [io,phys] dst(l2,c2,r2); double [phys] alpha(); [phys] mask(l4,c4,r4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ accumulateWeighted($src, $dst, $alpha, $mask); # all arguments given
+ $src->accumulateWeighted($dst, $alpha, $mask); # method call
 
 =for ref
 
@@ -5037,39 +5407,38 @@ Optional operation mask.
 See also:
 accumulate, accumulateSquare, accumulateProduct
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-accumulateWeighted ignores the bad-value flag of the input ndarrays.
+C<accumulateWeighted> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5049 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::accumulateWeighted {
   barf "Usage: PDL::OpenCV::Imgproc::accumulateWeighted(\$src,\$dst,\$alpha,\$mask)\n" if @_ < 3;
   my ($src,$dst,$alpha,$mask) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$dst undefined" if !defined $dst;
+  barf "\$alpha undefined" if !defined $alpha;
     $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::Imgproc::_accumulateWeighted_int($src,$dst,$alpha,$mask);
   
 }
-#line 5062 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *accumulateWeighted = \&PDL::OpenCV::Imgproc::accumulateWeighted;
-#line 5069 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5077,7 +5446,15 @@ sub PDL::OpenCV::Imgproc::accumulateWeighted {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [phys] window(l3,c3,r3); double [o,phys] response(); double [o,phys] res(n5=2))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [phys] window(l3,c3,r3); double [o,phys] response(); double [o,phys] res(n5=2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($response, $res) = phaseCorrelate($src1, $src2, $window);
+ phaseCorrelate($src1, $src2, $window, $response, $res);    # all arguments given
+ ($response, $res) = $src1->phaseCorrelate($src2, $window); # method call
+ $src1->phaseCorrelate($src2, $window, $response, $res);
 
 =for ref
 
@@ -5135,23 +5512,26 @@ Returns: detected phase shift (sub-pixel) between the two arrays.
 See also:
 dft, getOptimalDFTSize, idft, mulSpectrums createHanningWindow
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-phaseCorrelate ignores the bad-value flag of the input ndarrays.
+C<phaseCorrelate> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5147 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::phaseCorrelate {
   barf "Usage: PDL::OpenCV::Imgproc::phaseCorrelate(\$src1,\$src2,\$window)\n" if @_ < 2;
   my ($src1,$src2,$window) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
   my ($response,$res);
   $window = PDL->zeroes(sbyte,0,0,0) if !defined $window;
   $response = PDL->null if !defined $response;
@@ -5159,18 +5539,13 @@ sub PDL::OpenCV::Imgproc::phaseCorrelate {
   PDL::OpenCV::Imgproc::_phaseCorrelate_int($src1,$src2,$window,$response,$res);
   !wantarray ? $res : ($response,$res)
 }
-#line 5163 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *phaseCorrelate = \&PDL::OpenCV::Imgproc::phaseCorrelate;
-#line 5170 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5178,7 +5553,15 @@ sub PDL::OpenCV::Imgproc::phaseCorrelate {
 
 =for sig
 
-  Signature: ([o,phys] dst(l1,c1,r1); indx [phys] winSize(n2=2); int [phys] type())
+ Signature: ([o,phys] dst(l1,c1,r1); indx [phys] winSize(n2=2); int [phys] type())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = createHanningWindow($winSize, $type);
+ createHanningWindow($dst, $winSize, $type);  # all arguments given
+ $dst = $winSize->createHanningWindow($type); # method call
+ $dst->createHanningWindow($winSize, $type);
 
 =for ref
 
@@ -5214,40 +5597,38 @@ Created array type
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-createHanningWindow ignores the bad-value flag of the input ndarrays.
+C<createHanningWindow> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5226 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::createHanningWindow {
   barf "Usage: PDL::OpenCV::Imgproc::createHanningWindow(\$winSize,\$type)\n" if @_ < 2;
   my ($winSize,$type) = @_;
+  barf "\$winSize undefined" if !defined $winSize;
+  barf "\$type undefined" if !defined $type;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_createHanningWindow_int($dst,$winSize,$type);
   !wantarray ? $dst : ($dst)
 }
-#line 5240 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *createHanningWindow = \&PDL::OpenCV::Imgproc::createHanningWindow;
-#line 5247 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5255,7 +5636,15 @@ sub PDL::OpenCV::Imgproc::createHanningWindow {
 
 =for sig
 
-  Signature: ([phys] a(l1,c1,r1); [phys] b(l2,c2,r2); [o,phys] c(l3,c3,r3); int [phys] flags(); byte [phys] conjB())
+ Signature: ([phys] a(l1,c1,r1); [phys] b(l2,c2,r2); [o,phys] c(l3,c3,r3); int [phys] flags(); byte [phys] conjB())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $c = divSpectrums($a, $b, $flags, $conjB);
+ divSpectrums($a, $b, $c, $flags, $conjB);  # all arguments given
+ $c = $a->divSpectrums($b, $flags, $conjB); # method call
+ $a->divSpectrums($b, $c, $flags, $conjB);
 
 =for ref
 
@@ -5297,41 +5686,40 @@ or not (false).
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-divSpectrums ignores the bad-value flag of the input ndarrays.
+C<divSpectrums> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5309 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::divSpectrums {
   barf "Usage: PDL::OpenCV::Imgproc::divSpectrums(\$a,\$b,\$flags,\$conjB)\n" if @_ < 3;
   my ($a,$b,$flags,$conjB) = @_;
+  barf "\$a undefined" if !defined $a;
+  barf "\$b undefined" if !defined $b;
+  barf "\$flags undefined" if !defined $flags;
   my ($c);
   $c = PDL->null if !defined $c;
   $conjB = 0 if !defined $conjB;
   PDL::OpenCV::Imgproc::_divSpectrums_int($a,$b,$c,$flags,$conjB);
   !wantarray ? $c : ($c)
 }
-#line 5324 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *divSpectrums = \&PDL::OpenCV::Imgproc::divSpectrums;
-#line 5331 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5339,7 +5727,15 @@ sub PDL::OpenCV::Imgproc::divSpectrums {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] thresh(); double [phys] maxval(); int [phys] type(); double [o,phys] res())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] thresh(); double [phys] maxval(); int [phys] type(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($dst, $res) = threshold($src, $thresh, $maxval, $type);
+ threshold($src, $dst, $thresh, $maxval, $type, $res);    # all arguments given
+ ($dst, $res) = $src->threshold($thresh, $maxval, $type); # method call
+ $src->threshold($dst, $thresh, $maxval, $type, $res);
 
 =for ref
 
@@ -5391,41 +5787,41 @@ Returns: the computed threshold value if Otsu's or Triangle methods used.
 See also:
 adaptiveThreshold, findContours, compare, min, max
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-threshold ignores the bad-value flag of the input ndarrays.
+C<threshold> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5403 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::threshold {
   barf "Usage: PDL::OpenCV::Imgproc::threshold(\$src,\$thresh,\$maxval,\$type)\n" if @_ < 4;
   my ($src,$thresh,$maxval,$type) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$thresh undefined" if !defined $thresh;
+  barf "\$maxval undefined" if !defined $maxval;
+  barf "\$type undefined" if !defined $type;
   my ($dst,$res);
   $dst = PDL->null if !defined $dst;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_threshold_int($src,$dst,$thresh,$maxval,$type,$res);
   !wantarray ? $res : ($dst,$res)
 }
-#line 5418 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *threshold = \&PDL::OpenCV::Imgproc::threshold;
-#line 5425 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5433,7 +5829,15 @@ sub PDL::OpenCV::Imgproc::threshold {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] maxValue(); int [phys] adaptiveMethod(); int [phys] thresholdType(); int [phys] blockSize(); double [phys] C())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] maxValue(); int [phys] adaptiveMethod(); int [phys] thresholdType(); int [phys] blockSize(); double [phys] C())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = adaptiveThreshold($src, $maxValue, $adaptiveMethod, $thresholdType, $blockSize, $C);
+ adaptiveThreshold($src, $dst, $maxValue, $adaptiveMethod, $thresholdType, $blockSize, $C);  # all arguments given
+ $dst = $src->adaptiveThreshold($maxValue, $adaptiveMethod, $thresholdType, $blockSize, $C); # method call
+ $src->adaptiveThreshold($dst, $maxValue, $adaptiveMethod, $thresholdType, $blockSize, $C);
 
 =for ref
 
@@ -5490,40 +5894,42 @@ is positive but may be zero or negative as well.
 See also:
 threshold, blur, GaussianBlur
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-adaptiveThreshold ignores the bad-value flag of the input ndarrays.
+C<adaptiveThreshold> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5502 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::adaptiveThreshold {
   barf "Usage: PDL::OpenCV::Imgproc::adaptiveThreshold(\$src,\$maxValue,\$adaptiveMethod,\$thresholdType,\$blockSize,\$C)\n" if @_ < 6;
   my ($src,$maxValue,$adaptiveMethod,$thresholdType,$blockSize,$C) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$maxValue undefined" if !defined $maxValue;
+  barf "\$adaptiveMethod undefined" if !defined $adaptiveMethod;
+  barf "\$thresholdType undefined" if !defined $thresholdType;
+  barf "\$blockSize undefined" if !defined $blockSize;
+  barf "\$C undefined" if !defined $C;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_adaptiveThreshold_int($src,$dst,$maxValue,$adaptiveMethod,$thresholdType,$blockSize,$C);
   !wantarray ? $dst : ($dst)
 }
-#line 5516 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *adaptiveThreshold = \&PDL::OpenCV::Imgproc::adaptiveThreshold;
-#line 5523 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5531,7 +5937,15 @@ sub PDL::OpenCV::Imgproc::adaptiveThreshold {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dstsize(n3); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dstsize(n3); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = pyrDown($src, $dstsize, $borderType);
+ pyrDown($src, $dst, $dstsize, $borderType);  # all arguments given
+ $dst = $src->pyrDown($dstsize, $borderType); # method call
+ $src->pyrDown($dst, $dstsize, $borderType);
 
 =for ref
 
@@ -5572,23 +5986,25 @@ Pixel extrapolation method, see #BorderTypes (#BORDER_CONSTANT isn't supported)
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-pyrDown ignores the bad-value flag of the input ndarrays.
+C<pyrDown> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5584 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::pyrDown {
   barf "Usage: PDL::OpenCV::Imgproc::pyrDown(\$src,\$dstsize,\$borderType)\n" if @_ < 1;
   my ($src,$dstsize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dstsize = empty(indx) if !defined $dstsize;
@@ -5596,18 +6012,13 @@ sub PDL::OpenCV::Imgproc::pyrDown {
   PDL::OpenCV::Imgproc::_pyrDown_int($src,$dst,$dstsize,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 5600 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *pyrDown = \&PDL::OpenCV::Imgproc::pyrDown;
-#line 5607 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5615,7 +6026,15 @@ sub PDL::OpenCV::Imgproc::pyrDown {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dstsize(n3); int [phys] borderType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); indx [phys] dstsize(n3); int [phys] borderType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = pyrUp($src, $dstsize, $borderType);
+ pyrUp($src, $dst, $dstsize, $borderType);  # all arguments given
+ $dst = $src->pyrUp($dstsize, $borderType); # method call
+ $src->pyrUp($dst, $dstsize, $borderType);
 
 =for ref
 
@@ -5656,23 +6075,25 @@ Pixel extrapolation method, see #BorderTypes (only #BORDER_DEFAULT is supported)
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-pyrUp ignores the bad-value flag of the input ndarrays.
+C<pyrUp> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5668 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::pyrUp {
   barf "Usage: PDL::OpenCV::Imgproc::pyrUp(\$src,\$dstsize,\$borderType)\n" if @_ < 1;
   my ($src,$dstsize,$borderType) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dstsize = empty(indx) if !defined $dstsize;
@@ -5680,18 +6101,13 @@ sub PDL::OpenCV::Imgproc::pyrUp {
   PDL::OpenCV::Imgproc::_pyrUp_int($src,$dst,$dstsize,$borderType);
   !wantarray ? $dst : ($dst)
 }
-#line 5684 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *pyrUp = \&PDL::OpenCV::Imgproc::pyrUp;
-#line 5691 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5699,7 +6115,15 @@ sub PDL::OpenCV::Imgproc::pyrUp {
 
 =for sig
 
-  Signature: (int [phys] channels(n2d0); [phys] mask(l3,c3,r3); [o,phys] hist(l4,c4,r4); int [phys] histSize(n5d0); float [phys] ranges(n6d0); byte [phys] accumulate(); vector_MatWrapper * images)
+ Signature: (int [phys] channels(n2d0); [phys] mask(l3,c3,r3); [o,phys] hist(l4,c4,r4); int [phys] histSize(n5d0); float [phys] ranges(n6d0); byte [phys] accumulate(); vector_MatWrapper * images)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $hist = calcHist($channels, $mask, $histSize, $ranges, $accumulate, $images);
+ calcHist($channels, $mask, $hist, $histSize, $ranges, $accumulate, $images);  # all arguments given
+ $hist = $channels->calcHist($mask, $histSize, $ranges, $accumulate, $images); # method call
+ $channels->calcHist($mask, $hist, $histSize, $ranges, $accumulate, $images);
 
 =for ref
 
@@ -5712,40 +6136,42 @@ sub PDL::OpenCV::Imgproc::pyrUp {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-calcHist ignores the bad-value flag of the input ndarrays.
+C<calcHist> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5723 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::calcHist {
   barf "Usage: PDL::OpenCV::Imgproc::calcHist(\$images,\$channels,\$mask,\$histSize,\$ranges,\$accumulate)\n" if @_ < 5;
   my ($images,$channels,$mask,$histSize,$ranges,$accumulate) = @_;
+  barf "\$images undefined" if !defined $images;
+  barf "\$channels undefined" if !defined $channels;
+  barf "\$mask undefined" if !defined $mask;
+  barf "\$histSize undefined" if !defined $histSize;
+  barf "\$ranges undefined" if !defined $ranges;
   my ($hist);
   $hist = PDL->null if !defined $hist;
   $accumulate = 0 if !defined $accumulate;
   PDL::OpenCV::Imgproc::_calcHist_int($channels,$mask,$hist,$histSize,$ranges,$accumulate,$images);
   !wantarray ? $hist : ($hist)
 }
-#line 5738 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *calcHist = \&PDL::OpenCV::Imgproc::calcHist;
-#line 5745 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5753,7 +6179,15 @@ sub PDL::OpenCV::Imgproc::calcHist {
 
 =for sig
 
-  Signature: (int [phys] channels(n2d0); [phys] hist(l3,c3,r3); [o,phys] dst(l4,c4,r4); float [phys] ranges(n5d0); double [phys] scale(); vector_MatWrapper * images)
+ Signature: (int [phys] channels(n2d0); [phys] hist(l3,c3,r3); [o,phys] dst(l4,c4,r4); float [phys] ranges(n5d0); double [phys] scale(); vector_MatWrapper * images)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = calcBackProject($channels, $hist, $ranges, $scale, $images);
+ calcBackProject($channels, $hist, $dst, $ranges, $scale, $images);  # all arguments given
+ $dst = $channels->calcBackProject($hist, $ranges, $scale, $images); # method call
+ $channels->calcBackProject($hist, $dst, $ranges, $scale, $images);
 
 =for ref
 
@@ -5765,39 +6199,41 @@ sub PDL::OpenCV::Imgproc::calcHist {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-calcBackProject ignores the bad-value flag of the input ndarrays.
+C<calcBackProject> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5776 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::calcBackProject {
   barf "Usage: PDL::OpenCV::Imgproc::calcBackProject(\$images,\$channels,\$hist,\$ranges,\$scale)\n" if @_ < 5;
   my ($images,$channels,$hist,$ranges,$scale) = @_;
+  barf "\$images undefined" if !defined $images;
+  barf "\$channels undefined" if !defined $channels;
+  barf "\$hist undefined" if !defined $hist;
+  barf "\$ranges undefined" if !defined $ranges;
+  barf "\$scale undefined" if !defined $scale;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_calcBackProject_int($channels,$hist,$dst,$ranges,$scale,$images);
   !wantarray ? $dst : ($dst)
 }
-#line 5790 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *calcBackProject = \&PDL::OpenCV::Imgproc::calcBackProject;
-#line 5797 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5805,7 +6241,15 @@ sub PDL::OpenCV::Imgproc::calcBackProject {
 
 =for sig
 
-  Signature: ([phys] H1(l1,c1,r1); [phys] H2(l2,c2,r2); int [phys] method(); double [o,phys] res())
+ Signature: ([phys] H1(l1,c1,r1); [phys] H2(l2,c2,r2); int [phys] method(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = compareHist($H1, $H2, $method);
+ compareHist($H1, $H2, $method, $res);  # all arguments given
+ $res = $H1->compareHist($H2, $method); # method call
+ $H1->compareHist($H2, $method, $res);
 
 =for ref
 
@@ -5840,40 +6284,39 @@ Comparison method, see #HistCompMethods
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-compareHist ignores the bad-value flag of the input ndarrays.
+C<compareHist> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5852 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::compareHist {
   barf "Usage: PDL::OpenCV::Imgproc::compareHist(\$H1,\$H2,\$method)\n" if @_ < 3;
   my ($H1,$H2,$method) = @_;
+  barf "\$H1 undefined" if !defined $H1;
+  barf "\$H2 undefined" if !defined $H2;
+  barf "\$method undefined" if !defined $method;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_compareHist_int($H1,$H2,$method,$res);
   !wantarray ? $res : ($res)
 }
-#line 5866 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *compareHist = \&PDL::OpenCV::Imgproc::compareHist;
-#line 5873 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5881,7 +6324,15 @@ sub PDL::OpenCV::Imgproc::compareHist {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = equalizeHist($src);
+ equalizeHist($src, $dst);  # all arguments given
+ $dst = $src->equalizeHist; # method call
+ $src->equalizeHist($dst);
 
 =for ref
 
@@ -5912,40 +6363,37 @@ Destination image of the same size and type as src .
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-equalizeHist ignores the bad-value flag of the input ndarrays.
+C<equalizeHist> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 5924 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::equalizeHist {
   barf "Usage: PDL::OpenCV::Imgproc::equalizeHist(\$src)\n" if @_ < 1;
   my ($src) = @_;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_equalizeHist_int($src,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 5938 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *equalizeHist = \&PDL::OpenCV::Imgproc::equalizeHist;
-#line 5945 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -5953,7 +6401,15 @@ sub PDL::OpenCV::Imgproc::equalizeHist {
 
 =for sig
 
-  Signature: ([phys] signature1(l1,c1,r1); [phys] signature2(l2,c2,r2); int [phys] distType(); [phys] cost(l4,c4,r4); float [io,phys] lowerBound(n5); [o,phys] flow(l6,c6,r6); float [o,phys] res())
+ Signature: ([phys] signature1(l1,c1,r1); [phys] signature2(l2,c2,r2); int [phys] distType(); [phys] cost(l4,c4,r4); float [io,phys] lowerBound(n5); [o,phys] flow(l6,c6,r6); float [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($flow, $res) = EMD($signature1, $signature2, $distType, $cost, $lowerBound);
+ EMD($signature1, $signature2, $distType, $cost, $lowerBound, $flow, $res);    # all arguments given
+ ($flow, $res) = $signature1->EMD($signature2, $distType, $cost, $lowerBound); # method call
+ $signature1->EMD($signature2, $distType, $cost, $lowerBound, $flow, $res);
 
 =for ref
 
@@ -6023,23 +6479,27 @@ Resultant
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-EMD ignores the bad-value flag of the input ndarrays.
+C<EMD> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6035 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::EMD {
   barf "Usage: PDL::OpenCV::Imgproc::EMD(\$signature1,\$signature2,\$distType,\$cost,\$lowerBound)\n" if @_ < 3;
   my ($signature1,$signature2,$distType,$cost,$lowerBound) = @_;
+  barf "\$signature1 undefined" if !defined $signature1;
+  barf "\$signature2 undefined" if !defined $signature2;
+  barf "\$distType undefined" if !defined $distType;
   my ($flow,$res);
   $cost = PDL->zeroes(sbyte,0,0,0) if !defined $cost;
   $lowerBound = empty(float) if !defined $lowerBound;
@@ -6048,18 +6508,13 @@ sub PDL::OpenCV::Imgproc::EMD {
   PDL::OpenCV::Imgproc::_EMD_int($signature1,$signature2,$distType,$cost,$lowerBound,$flow,$res);
   !wantarray ? $res : ($flow,$res)
 }
-#line 6052 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *EMD = \&PDL::OpenCV::Imgproc::EMD;
-#line 6059 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6067,7 +6522,13 @@ sub PDL::OpenCV::Imgproc::EMD {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [io,phys] markers(l2,c2,r2))
+ Signature: ([phys] image(l1,c1,r1); [io,phys] markers(l2,c2,r2))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ watershed($image, $markers); # all arguments given
+ $image->watershed($markers); # method call
 
 =for ref
 
@@ -6109,39 +6570,37 @@ size as image .
 See also:
 findContours
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-watershed ignores the bad-value flag of the input ndarrays.
+C<watershed> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6121 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::watershed {
   barf "Usage: PDL::OpenCV::Imgproc::watershed(\$image,\$markers)\n" if @_ < 2;
   my ($image,$markers) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$markers undefined" if !defined $markers;
     
   PDL::OpenCV::Imgproc::_watershed_int($image,$markers);
   
 }
-#line 6134 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *watershed = \&PDL::OpenCV::Imgproc::watershed;
-#line 6141 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6149,7 +6608,15 @@ sub PDL::OpenCV::Imgproc::watershed {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] sp(); double [phys] sr(); int [phys] maxLevel(); TermCriteriaWrapper * termcrit)
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); double [phys] sp(); double [phys] sr(); int [phys] maxLevel(); TermCriteriaWrapper * termcrit)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = pyrMeanShiftFiltering($src, $sp, $sr, $maxLevel, $termcrit);
+ pyrMeanShiftFiltering($src, $dst, $sp, $sr, $maxLevel, $termcrit);  # all arguments given
+ $dst = $src->pyrMeanShiftFiltering($sp, $sr, $maxLevel, $termcrit); # method call
+ $src->pyrMeanShiftFiltering($dst, $sp, $sr, $maxLevel, $termcrit);
 
 =for ref
 
@@ -6211,23 +6678,27 @@ Termination criteria: when to stop meanshift iterations.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-pyrMeanShiftFiltering ignores the bad-value flag of the input ndarrays.
+C<pyrMeanShiftFiltering> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6223 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::pyrMeanShiftFiltering {
   barf "Usage: PDL::OpenCV::Imgproc::pyrMeanShiftFiltering(\$src,\$sp,\$sr,\$maxLevel,\$termcrit)\n" if @_ < 3;
   my ($src,$sp,$sr,$maxLevel,$termcrit) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$sp undefined" if !defined $sp;
+  barf "\$sr undefined" if !defined $sr;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $maxLevel = 1 if !defined $maxLevel;
@@ -6235,18 +6706,13 @@ sub PDL::OpenCV::Imgproc::pyrMeanShiftFiltering {
   PDL::OpenCV::Imgproc::_pyrMeanShiftFiltering_int($src,$dst,$sp,$sr,$maxLevel,$termcrit);
   !wantarray ? $dst : ($dst)
 }
-#line 6239 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *pyrMeanShiftFiltering = \&PDL::OpenCV::Imgproc::pyrMeanShiftFiltering;
-#line 6246 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6254,7 +6720,13 @@ sub PDL::OpenCV::Imgproc::pyrMeanShiftFiltering {
 
 =for sig
 
-  Signature: ([phys] img(l1,c1,r1); [io,phys] mask(l2,c2,r2); indx [phys] rect(n3=4); [io,phys] bgdModel(l4,c4,r4); [io,phys] fgdModel(l5,c5,r5); int [phys] iterCount(); int [phys] mode())
+ Signature: ([phys] img(l1,c1,r1); [io,phys] mask(l2,c2,r2); indx [phys] rect(n3=4); [io,phys] bgdModel(l4,c4,r4); [io,phys] fgdModel(l5,c5,r5); int [phys] iterCount(); int [phys] mode())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ grabCut($img, $mask, $rect, $bgdModel, $fgdModel, $iterCount, $mode); # all arguments given
+ $img->grabCut($mask, $rect, $bgdModel, $fgdModel, $iterCount, $mode); # method call
 
 =for ref
 
@@ -6307,39 +6779,41 @@ Operation mode that could be one of the #GrabCutModes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-grabCut ignores the bad-value flag of the input ndarrays.
+C<grabCut> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6319 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::grabCut {
   barf "Usage: PDL::OpenCV::Imgproc::grabCut(\$img,\$mask,\$rect,\$bgdModel,\$fgdModel,\$iterCount,\$mode)\n" if @_ < 6;
   my ($img,$mask,$rect,$bgdModel,$fgdModel,$iterCount,$mode) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$mask undefined" if !defined $mask;
+  barf "\$rect undefined" if !defined $rect;
+  barf "\$bgdModel undefined" if !defined $bgdModel;
+  barf "\$fgdModel undefined" if !defined $fgdModel;
+  barf "\$iterCount undefined" if !defined $iterCount;
     $mode = GC_EVAL() if !defined $mode;
   PDL::OpenCV::Imgproc::_grabCut_int($img,$mask,$rect,$bgdModel,$fgdModel,$iterCount,$mode);
   
 }
-#line 6332 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *grabCut = \&PDL::OpenCV::Imgproc::grabCut;
-#line 6339 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6347,7 +6821,15 @@ sub PDL::OpenCV::Imgproc::grabCut {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [o,phys] labels(l3,c3,r3); int [phys] distanceType(); int [phys] maskSize(); int [phys] labelType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [o,phys] labels(l3,c3,r3); int [phys] distanceType(); int [phys] maskSize(); int [phys] labelType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($dst, $labels) = distanceTransformWithLabels($src, $distanceType, $maskSize, $labelType);
+ distanceTransformWithLabels($src, $dst, $labels, $distanceType, $maskSize, $labelType);    # all arguments given
+ ($dst, $labels) = $src->distanceTransformWithLabels($distanceType, $maskSize, $labelType); # method call
+ $src->distanceTransformWithLabels($dst, $labels, $distanceType, $maskSize, $labelType);
 
 =for ref
 
@@ -6428,23 +6910,27 @@ Type of the label array to build, see #DistanceTransformLabelTypes.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-distanceTransformWithLabels ignores the bad-value flag of the input ndarrays.
+C<distanceTransformWithLabels> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6440 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::distanceTransformWithLabels {
   barf "Usage: PDL::OpenCV::Imgproc::distanceTransformWithLabels(\$src,\$distanceType,\$maskSize,\$labelType)\n" if @_ < 3;
   my ($src,$distanceType,$maskSize,$labelType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$distanceType undefined" if !defined $distanceType;
+  barf "\$maskSize undefined" if !defined $maskSize;
   my ($dst,$labels);
   $dst = PDL->null if !defined $dst;
   $labels = PDL->null if !defined $labels;
@@ -6452,18 +6938,13 @@ sub PDL::OpenCV::Imgproc::distanceTransformWithLabels {
   PDL::OpenCV::Imgproc::_distanceTransformWithLabels_int($src,$dst,$labels,$distanceType,$maskSize,$labelType);
   !wantarray ? $labels : ($dst,$labels)
 }
-#line 6456 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *distanceTransformWithLabels = \&PDL::OpenCV::Imgproc::distanceTransformWithLabels;
-#line 6463 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6471,7 +6952,15 @@ sub PDL::OpenCV::Imgproc::distanceTransformWithLabels {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] distanceType(); int [phys] maskSize(); int [phys] dstType())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] distanceType(); int [phys] maskSize(); int [phys] dstType())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = distanceTransform($src, $distanceType, $maskSize, $dstType);
+ distanceTransform($src, $dst, $distanceType, $maskSize, $dstType);  # all arguments given
+ $dst = $src->distanceTransform($distanceType, $maskSize, $dstType); # method call
+ $src->distanceTransform($dst, $distanceType, $maskSize, $dstType);
 
 =for ref
 
@@ -6515,41 +7004,40 @@ the first variant of the function and distanceType == #DIST_L1.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-distanceTransform ignores the bad-value flag of the input ndarrays.
+C<distanceTransform> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6527 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::distanceTransform {
   barf "Usage: PDL::OpenCV::Imgproc::distanceTransform(\$src,\$distanceType,\$maskSize,\$dstType)\n" if @_ < 3;
   my ($src,$distanceType,$maskSize,$dstType) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$distanceType undefined" if !defined $distanceType;
+  barf "\$maskSize undefined" if !defined $maskSize;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dstType = CV_32F() if !defined $dstType;
   PDL::OpenCV::Imgproc::_distanceTransform_int($src,$dst,$distanceType,$maskSize,$dstType);
   !wantarray ? $dst : ($dst)
 }
-#line 6542 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *distanceTransform = \&PDL::OpenCV::Imgproc::distanceTransform;
-#line 6549 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6557,7 +7045,15 @@ sub PDL::OpenCV::Imgproc::distanceTransform {
 
 =for sig
 
-  Signature: ([io,phys] image(l1,c1,r1); [io,phys] mask(l2,c2,r2); indx [phys] seedPoint(n3=2); double [phys] newVal(n4=4); indx [o,phys] rect(n5=4); double [phys] loDiff(n6); double [phys] upDiff(n7); int [phys] flags(); int [o,phys] res())
+ Signature: ([io,phys] image(l1,c1,r1); [io,phys] mask(l2,c2,r2); indx [phys] seedPoint(n3=2); double [phys] newVal(n4=4); indx [o,phys] rect(n5=4); double [phys] loDiff(n6); double [phys] upDiff(n7); int [phys] flags(); int [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($rect, $res) = floodFill($image, $mask, $seedPoint, $newVal, $loDiff, $upDiff, $flags);
+ floodFill($image, $mask, $seedPoint, $newVal, $rect, $loDiff, $upDiff, $flags, $res);    # all arguments given
+ ($rect, $res) = $image->floodFill($mask, $seedPoint, $newVal, $loDiff, $upDiff, $flags); # method call
+ $image->floodFill($mask, $seedPoint, $newVal, $rect, $loDiff, $upDiff, $flags, $res);
 
 =for ref
 
@@ -6614,10 +7110,11 @@ the details below.
 =item mask
 
 Operation mask that should be a single-channel 8-bit image, 2 pixels wider and 2 pixels
-taller than image. Since this is both an input and output parameter, you must take responsibility
-of initializing it. Flood-filling cannot go across non-zero pixels in the input mask. For example,
+taller than image. If an empty Mat is passed it will be created automatically. Since this is both an
+input and output parameter, you must take responsibility of initializing it.
+Flood-filling cannot go across non-zero pixels in the input mask. For example,
 an edge detector output can be used as a mask to stop filling at edges. On output, pixels in the
-mask corresponding to filled pixels in the image are set to 1 or to the a value specified in flags
+mask corresponding to filled pixels in the image are set to 1 or to the specified value in flags
 as described below. Additionally, the function fills the border of the mask with ones to simplify
 internal processing. It is therefore possible to use the same mask in multiple calls to the function
 to make sure the filled areas do not overlap.
@@ -6658,23 +7155,28 @@ the mask (the default value is 1). For example, 4 | ( 255
 See also:
 findContours
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-floodFill ignores the bad-value flag of the input ndarrays.
+C<floodFill> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6670 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::floodFill {
   barf "Usage: PDL::OpenCV::Imgproc::floodFill(\$image,\$mask,\$seedPoint,\$newVal,\$loDiff,\$upDiff,\$flags)\n" if @_ < 4;
   my ($image,$mask,$seedPoint,$newVal,$loDiff,$upDiff,$flags) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$mask undefined" if !defined $mask;
+  barf "\$seedPoint undefined" if !defined $seedPoint;
+  barf "\$newVal undefined" if !defined $newVal;
   my ($rect,$res);
   $rect = PDL->null if !defined $rect;
   $loDiff = empty(double) if !defined $loDiff;
@@ -6684,18 +7186,13 @@ sub PDL::OpenCV::Imgproc::floodFill {
   PDL::OpenCV::Imgproc::_floodFill_int($image,$mask,$seedPoint,$newVal,$rect,$loDiff,$upDiff,$flags,$res);
   !wantarray ? $res : ($rect,$res)
 }
-#line 6688 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *floodFill = \&PDL::OpenCV::Imgproc::floodFill;
-#line 6695 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6703,7 +7200,15 @@ sub PDL::OpenCV::Imgproc::floodFill {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [phys] weights1(l3,c3,r3); [phys] weights2(l4,c4,r4); [o,phys] dst(l5,c5,r5))
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [phys] weights1(l3,c3,r3); [phys] weights2(l4,c4,r4); [o,phys] dst(l5,c5,r5))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = blendLinear($src1, $src2, $weights1, $weights2);
+ blendLinear($src1, $src2, $weights1, $weights2, $dst);  # all arguments given
+ $dst = $src1->blendLinear($src2, $weights1, $weights2); # method call
+ $src1->blendLinear($src2, $weights1, $weights2, $dst);
 
 =for ref
 
@@ -6716,39 +7221,40 @@ sub PDL::OpenCV::Imgproc::floodFill {
 @overload
 variant without `mask` parameter
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-blendLinear ignores the bad-value flag of the input ndarrays.
+C<blendLinear> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6727 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::blendLinear {
   barf "Usage: PDL::OpenCV::Imgproc::blendLinear(\$src1,\$src2,\$weights1,\$weights2)\n" if @_ < 4;
   my ($src1,$src2,$weights1,$weights2) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
+  barf "\$weights1 undefined" if !defined $weights1;
+  barf "\$weights2 undefined" if !defined $weights2;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_blendLinear_int($src1,$src2,$weights1,$weights2,$dst);
   !wantarray ? $dst : ($dst)
 }
-#line 6741 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *blendLinear = \&PDL::OpenCV::Imgproc::blendLinear;
-#line 6748 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6756,7 +7262,15 @@ sub PDL::OpenCV::Imgproc::blendLinear {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] code(); int [phys] dstCn())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] code(); int [phys] dstCn())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = cvtColor($src, $code, $dstCn);
+ cvtColor($src, $dst, $code, $dstCn);  # all arguments given
+ $dst = $src->cvtColor($code, $dstCn); # method call
+ $src->cvtColor($dst, $code, $dstCn);
 
 =for ref
 
@@ -6826,41 +7340,39 @@ channels is derived automatically from src and code.
 
 See also:
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-cvtColor ignores the bad-value flag of the input ndarrays.
+C<cvtColor> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6838 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::cvtColor {
   barf "Usage: PDL::OpenCV::Imgproc::cvtColor(\$src,\$code,\$dstCn)\n" if @_ < 2;
   my ($src,$code,$dstCn) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$code undefined" if !defined $code;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dstCn = 0 if !defined $dstCn;
   PDL::OpenCV::Imgproc::_cvtColor_int($src,$dst,$code,$dstCn);
   !wantarray ? $dst : ($dst)
 }
-#line 6853 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *cvtColor = \&PDL::OpenCV::Imgproc::cvtColor;
-#line 6860 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6868,7 +7380,15 @@ sub PDL::OpenCV::Imgproc::cvtColor {
 
 =for sig
 
-  Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] code())
+ Signature: ([phys] src1(l1,c1,r1); [phys] src2(l2,c2,r2); [o,phys] dst(l3,c3,r3); int [phys] code())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = cvtColorTwoPlane($src1, $src2, $code);
+ cvtColorTwoPlane($src1, $src2, $dst, $code);  # all arguments given
+ $dst = $src1->cvtColorTwoPlane($src2, $code); # method call
+ $src1->cvtColorTwoPlane($src2, $dst, $code);
 
 =for ref
 
@@ -6911,40 +7431,39 @@ Specifies the type of conversion. It can take any of the following values:
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-cvtColorTwoPlane ignores the bad-value flag of the input ndarrays.
+C<cvtColorTwoPlane> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 6923 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::cvtColorTwoPlane {
   barf "Usage: PDL::OpenCV::Imgproc::cvtColorTwoPlane(\$src1,\$src2,\$code)\n" if @_ < 3;
   my ($src1,$src2,$code) = @_;
+  barf "\$src1 undefined" if !defined $src1;
+  barf "\$src2 undefined" if !defined $src2;
+  barf "\$code undefined" if !defined $code;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_cvtColorTwoPlane_int($src1,$src2,$dst,$code);
   !wantarray ? $dst : ($dst)
 }
-#line 6937 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *cvtColorTwoPlane = \&PDL::OpenCV::Imgproc::cvtColorTwoPlane;
-#line 6944 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -6952,7 +7471,15 @@ sub PDL::OpenCV::Imgproc::cvtColorTwoPlane {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] code(); int [phys] dstCn())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] code(); int [phys] dstCn())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = demosaicing($src, $code, $dstCn);
+ demosaicing($src, $dst, $code, $dstCn);  # all arguments given
+ $dst = $src->demosaicing($code, $dstCn); # method call
+ $src->demosaicing($dst, $code, $dstCn);
 
 =for ref
 
@@ -7000,41 +7527,39 @@ channels is derived automatically from src and code.
 See also:
 cvtColor
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-demosaicing ignores the bad-value flag of the input ndarrays.
+C<demosaicing> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7012 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::demosaicing {
   barf "Usage: PDL::OpenCV::Imgproc::demosaicing(\$src,\$code,\$dstCn)\n" if @_ < 2;
   my ($src,$code,$dstCn) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$code undefined" if !defined $code;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   $dstCn = 0 if !defined $dstCn;
   PDL::OpenCV::Imgproc::_demosaicing_int($src,$dst,$code,$dstCn);
   !wantarray ? $dst : ($dst)
 }
-#line 7027 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *demosaicing = \&PDL::OpenCV::Imgproc::demosaicing;
-#line 7034 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7042,7 +7567,15 @@ sub PDL::OpenCV::Imgproc::demosaicing {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [phys] templ(l2,c2,r2); [o,phys] result(l3,c3,r3); int [phys] method(); [phys] mask(l5,c5,r5))
+ Signature: ([phys] image(l1,c1,r1); [phys] templ(l2,c2,r2); [o,phys] result(l3,c3,r3); int [phys] method(); [phys] mask(l5,c5,r5))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $result = matchTemplate($image, $templ, $method, $mask);
+ matchTemplate($image, $templ, $result, $method, $mask);  # all arguments given
+ $result = $image->matchTemplate($templ, $method, $mask); # method call
+ $image->matchTemplate($templ, $result, $method, $mask);
 
 =for ref
 
@@ -7097,41 +7630,40 @@ Optional mask. It must have the same size as templ. It must either have the same
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-matchTemplate ignores the bad-value flag of the input ndarrays.
+C<matchTemplate> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7109 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::matchTemplate {
   barf "Usage: PDL::OpenCV::Imgproc::matchTemplate(\$image,\$templ,\$method,\$mask)\n" if @_ < 3;
   my ($image,$templ,$method,$mask) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$templ undefined" if !defined $templ;
+  barf "\$method undefined" if !defined $method;
   my ($result);
   $result = PDL->null if !defined $result;
   $mask = PDL->zeroes(sbyte,0,0,0) if !defined $mask;
   PDL::OpenCV::Imgproc::_matchTemplate_int($image,$templ,$result,$method,$mask);
   !wantarray ? $result : ($result)
 }
-#line 7124 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *matchTemplate = \&PDL::OpenCV::Imgproc::matchTemplate;
-#line 7131 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7139,7 +7671,15 @@ sub PDL::OpenCV::Imgproc::matchTemplate {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); int [phys] connectivity(); int [phys] ltype(); int [phys] ccltype(); int [o,phys] res())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); int [phys] connectivity(); int [phys] ltype(); int [phys] ccltype(); int [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($labels, $res) = connectedComponentsWithAlgorithm($image, $connectivity, $ltype, $ccltype);
+ connectedComponentsWithAlgorithm($image, $labels, $connectivity, $ltype, $ccltype, $res);    # all arguments given
+ ($labels, $res) = $image->connectedComponentsWithAlgorithm($connectivity, $ltype, $ccltype); # method call
+ $image->connectedComponentsWithAlgorithm($labels, $connectivity, $ltype, $ccltype, $res);
 
 =for ref
 
@@ -7153,9 +7693,10 @@ image with 4 or 8 way connectivity - returns N, the total number of labels [0, N
 represents the background label. ltype specifies the output label image type, an important
 consideration based on the total number of labels or alternatively the total number of pixels in
 the source image. ccltype specifies the connected components labeling algorithm to use, currently
-Grana (BBDT) and Wu's (SAUF) @cite Wu2009 algorithms are supported, see the #ConnectedComponentsAlgorithmsTypes
-for details. Note that SAUF algorithm forces a row major ordering of labels while BBDT does not.
-This function uses parallel version of both Grana and Wu's algorithms if at least one allowed
+Bolelli (Spaghetti) @cite Bolelli2019, Grana (BBDT) @cite Grana2010 and Wu's (SAUF) @cite Wu2009 algorithms
+are supported, see the #ConnectedComponentsAlgorithmsTypes for details. Note that SAUF algorithm forces
+a row major ordering of labels while Spaghetti and BBDT do not.
+This function uses parallel version of the algorithms if at least one allowed
 parallel framework is enabled and if the rows of the image are at least twice the number returned by #getNumberOfCPUs.
 
 Parameters:
@@ -7184,41 +7725,41 @@ connected components algorithm type (see the #ConnectedComponentsAlgorithmsTypes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-connectedComponentsWithAlgorithm ignores the bad-value flag of the input ndarrays.
+C<connectedComponentsWithAlgorithm> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7196 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::connectedComponentsWithAlgorithm {
   barf "Usage: PDL::OpenCV::Imgproc::connectedComponentsWithAlgorithm(\$image,\$connectivity,\$ltype,\$ccltype)\n" if @_ < 4;
   my ($image,$connectivity,$ltype,$ccltype) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$connectivity undefined" if !defined $connectivity;
+  barf "\$ltype undefined" if !defined $ltype;
+  barf "\$ccltype undefined" if !defined $ccltype;
   my ($labels,$res);
   $labels = PDL->null if !defined $labels;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_connectedComponentsWithAlgorithm_int($image,$labels,$connectivity,$ltype,$ccltype,$res);
   !wantarray ? $res : ($labels,$res)
 }
-#line 7211 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *connectedComponentsWithAlgorithm = \&PDL::OpenCV::Imgproc::connectedComponentsWithAlgorithm;
-#line 7218 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7226,7 +7767,15 @@ sub PDL::OpenCV::Imgproc::connectedComponentsWithAlgorithm {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); int [phys] connectivity(); int [phys] ltype(); int [o,phys] res())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); int [phys] connectivity(); int [phys] ltype(); int [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($labels, $res) = connectedComponents($image, $connectivity, $ltype);
+ connectedComponents($image, $labels, $connectivity, $ltype, $res);    # all arguments given
+ ($labels, $res) = $image->connectedComponents($connectivity, $ltype); # method call
+ $image->connectedComponents($labels, $connectivity, $ltype, $res);
 
 =for ref
 
@@ -7261,23 +7810,25 @@ output image label type. Currently CV_32S and CV_16U are supported.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-connectedComponents ignores the bad-value flag of the input ndarrays.
+C<connectedComponents> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7273 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::connectedComponents {
   barf "Usage: PDL::OpenCV::Imgproc::connectedComponents(\$image,\$connectivity,\$ltype)\n" if @_ < 1;
   my ($image,$connectivity,$ltype) = @_;
+  barf "\$image undefined" if !defined $image;
   my ($labels,$res);
   $labels = PDL->null if !defined $labels;
   $connectivity = 8 if !defined $connectivity;
@@ -7286,18 +7837,13 @@ sub PDL::OpenCV::Imgproc::connectedComponents {
   PDL::OpenCV::Imgproc::_connectedComponents_int($image,$labels,$connectivity,$ltype,$res);
   !wantarray ? $res : ($labels,$res)
 }
-#line 7290 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *connectedComponents = \&PDL::OpenCV::Imgproc::connectedComponents;
-#line 7297 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7305,7 +7851,15 @@ sub PDL::OpenCV::Imgproc::connectedComponents {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); [o,phys] stats(l3,c3,r3); [o,phys] centroids(l4,c4,r4); int [phys] connectivity(); int [phys] ltype(); int [phys] ccltype(); int [o,phys] res())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); [o,phys] stats(l3,c3,r3); [o,phys] centroids(l4,c4,r4); int [phys] connectivity(); int [phys] ltype(); int [phys] ccltype(); int [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($labels, $stats, $centroids, $res) = connectedComponentsWithStatsWithAlgorithm($image, $connectivity, $ltype, $ccltype);
+ connectedComponentsWithStatsWithAlgorithm($image, $labels, $stats, $centroids, $connectivity, $ltype, $ccltype, $res);    # all arguments given
+ ($labels, $stats, $centroids, $res) = $image->connectedComponentsWithStatsWithAlgorithm($connectivity, $ltype, $ccltype); # method call
+ $image->connectedComponentsWithStatsWithAlgorithm($labels, $stats, $centroids, $connectivity, $ltype, $ccltype, $res);
 
 =for ref
 
@@ -7319,9 +7873,10 @@ image with 4 or 8 way connectivity - returns N, the total number of labels [0, N
 represents the background label. ltype specifies the output label image type, an important
 consideration based on the total number of labels or alternatively the total number of pixels in
 the source image. ccltype specifies the connected components labeling algorithm to use, currently
-Grana's (BBDT) and Wu's (SAUF) @cite Wu2009 algorithms are supported, see the #ConnectedComponentsAlgorithmsTypes
-for details. Note that SAUF algorithm forces a row major ordering of labels while BBDT does not.
-This function uses parallel version of both Grana and Wu's algorithms (statistics included) if at least one allowed
+Bolelli (Spaghetti) @cite Bolelli2019, Grana (BBDT) @cite Grana2010 and Wu's (SAUF) @cite Wu2009 algorithms
+are supported, see the #ConnectedComponentsAlgorithmsTypes for details. Note that SAUF algorithm forces
+a row major ordering of labels while Spaghetti and BBDT do not.
+This function uses parallel version of the algorithms (statistics included) if at least one allowed
 parallel framework is enabled and if the rows of the image are at least twice the number returned by #getNumberOfCPUs.
 
 Parameters:
@@ -7361,23 +7916,28 @@ connected components algorithm type (see #ConnectedComponentsAlgorithmsTypes).
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-connectedComponentsWithStatsWithAlgorithm ignores the bad-value flag of the input ndarrays.
+C<connectedComponentsWithStatsWithAlgorithm> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7373 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::connectedComponentsWithStatsWithAlgorithm {
   barf "Usage: PDL::OpenCV::Imgproc::connectedComponentsWithStatsWithAlgorithm(\$image,\$connectivity,\$ltype,\$ccltype)\n" if @_ < 4;
   my ($image,$connectivity,$ltype,$ccltype) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$connectivity undefined" if !defined $connectivity;
+  barf "\$ltype undefined" if !defined $ltype;
+  barf "\$ccltype undefined" if !defined $ccltype;
   my ($labels,$stats,$centroids,$res);
   $labels = PDL->null if !defined $labels;
   $stats = PDL->null if !defined $stats;
@@ -7386,18 +7946,13 @@ sub PDL::OpenCV::Imgproc::connectedComponentsWithStatsWithAlgorithm {
   PDL::OpenCV::Imgproc::_connectedComponentsWithStatsWithAlgorithm_int($image,$labels,$stats,$centroids,$connectivity,$ltype,$ccltype,$res);
   !wantarray ? $res : ($labels,$stats,$centroids,$res)
 }
-#line 7390 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *connectedComponentsWithStatsWithAlgorithm = \&PDL::OpenCV::Imgproc::connectedComponentsWithStatsWithAlgorithm;
-#line 7397 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7405,7 +7960,15 @@ sub PDL::OpenCV::Imgproc::connectedComponentsWithStatsWithAlgorithm {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); [o,phys] stats(l3,c3,r3); [o,phys] centroids(l4,c4,r4); int [phys] connectivity(); int [phys] ltype(); int [o,phys] res())
+ Signature: ([phys] image(l1,c1,r1); [o,phys] labels(l2,c2,r2); [o,phys] stats(l3,c3,r3); [o,phys] centroids(l4,c4,r4); int [phys] connectivity(); int [phys] ltype(); int [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($labels, $stats, $centroids, $res) = connectedComponentsWithStats($image, $connectivity, $ltype);
+ connectedComponentsWithStats($image, $labels, $stats, $centroids, $connectivity, $ltype, $res);    # all arguments given
+ ($labels, $stats, $centroids, $res) = $image->connectedComponentsWithStats($connectivity, $ltype); # method call
+ $image->connectedComponentsWithStats($labels, $stats, $centroids, $connectivity, $ltype, $res);
 
 =for ref
 
@@ -7451,23 +8014,25 @@ output image label type. Currently CV_32S and CV_16U are supported.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-connectedComponentsWithStats ignores the bad-value flag of the input ndarrays.
+C<connectedComponentsWithStats> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7463 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::connectedComponentsWithStats {
   barf "Usage: PDL::OpenCV::Imgproc::connectedComponentsWithStats(\$image,\$connectivity,\$ltype)\n" if @_ < 1;
   my ($image,$connectivity,$ltype) = @_;
+  barf "\$image undefined" if !defined $image;
   my ($labels,$stats,$centroids,$res);
   $labels = PDL->null if !defined $labels;
   $stats = PDL->null if !defined $stats;
@@ -7478,18 +8043,13 @@ sub PDL::OpenCV::Imgproc::connectedComponentsWithStats {
   PDL::OpenCV::Imgproc::_connectedComponentsWithStats_int($image,$labels,$stats,$centroids,$connectivity,$ltype,$res);
   !wantarray ? $res : ($labels,$stats,$centroids,$res)
 }
-#line 7482 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *connectedComponentsWithStats = \&PDL::OpenCV::Imgproc::connectedComponentsWithStats;
-#line 7489 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7497,7 +8057,15 @@ sub PDL::OpenCV::Imgproc::connectedComponentsWithStats {
 
 =for sig
 
-  Signature: ([phys] image(l1,c1,r1); [o,phys] hierarchy(l3,c3,r3); int [phys] mode(); int [phys] method(); indx [phys] offset(n6); [o] vector_MatWrapper * contours)
+ Signature: ([phys] image(l1,c1,r1); [o,phys] hierarchy(l3,c3,r3); int [phys] mode(); int [phys] method(); indx [phys] offset(n6); [o] vector_MatWrapper * contours)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($hierarchy, $contours) = findContours($image, $mode, $method, $offset);
+ findContours($image, $hierarchy, $mode, $method, $offset, $contours);    # all arguments given
+ ($hierarchy, $contours) = $image->findContours($mode, $method, $offset); # method call
+ $image->findContours($hierarchy, $mode, $method, $offset, $contours);
 
 =for ref
 
@@ -7555,41 +8123,40 @@ context.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-findContours ignores the bad-value flag of the input ndarrays.
+C<findContours> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7567 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::findContours {
   barf "Usage: PDL::OpenCV::Imgproc::findContours(\$image,\$mode,\$method,\$offset)\n" if @_ < 3;
   my ($image,$mode,$method,$offset) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$mode undefined" if !defined $mode;
+  barf "\$method undefined" if !defined $method;
   my ($contours,$hierarchy);
   $hierarchy = PDL->null if !defined $hierarchy;
   $offset = empty(indx) if !defined $offset;
   PDL::OpenCV::Imgproc::_findContours_int($image,$hierarchy,$mode,$method,$offset,$contours);
   !wantarray ? $hierarchy : ($contours,$hierarchy)
 }
-#line 7582 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *findContours = \&PDL::OpenCV::Imgproc::findContours;
-#line 7589 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7597,7 +8164,15 @@ sub PDL::OpenCV::Imgproc::findContours {
 
 =for sig
 
-  Signature: ([phys] curve(l1,c1,r1); [o,phys] approxCurve(l2,c2,r2); double [phys] epsilon(); byte [phys] closed())
+ Signature: ([phys] curve(l1,c1,r1); [o,phys] approxCurve(l2,c2,r2); double [phys] epsilon(); byte [phys] closed())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $approxCurve = approxPolyDP($curve, $epsilon, $closed);
+ approxPolyDP($curve, $approxCurve, $epsilon, $closed);  # all arguments given
+ $approxCurve = $curve->approxPolyDP($epsilon, $closed); # method call
+ $curve->approxPolyDP($approxCurve, $epsilon, $closed);
 
 =for ref
 
@@ -7635,40 +8210,39 @@ connected). Otherwise, it is not closed.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-approxPolyDP ignores the bad-value flag of the input ndarrays.
+C<approxPolyDP> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7647 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::approxPolyDP {
   barf "Usage: PDL::OpenCV::Imgproc::approxPolyDP(\$curve,\$epsilon,\$closed)\n" if @_ < 3;
   my ($curve,$epsilon,$closed) = @_;
+  barf "\$curve undefined" if !defined $curve;
+  barf "\$epsilon undefined" if !defined $epsilon;
+  barf "\$closed undefined" if !defined $closed;
   my ($approxCurve);
   $approxCurve = PDL->null if !defined $approxCurve;
   PDL::OpenCV::Imgproc::_approxPolyDP_int($curve,$approxCurve,$epsilon,$closed);
   !wantarray ? $approxCurve : ($approxCurve)
 }
-#line 7661 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *approxPolyDP = \&PDL::OpenCV::Imgproc::approxPolyDP;
-#line 7668 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7676,7 +8250,15 @@ sub PDL::OpenCV::Imgproc::approxPolyDP {
 
 =for sig
 
-  Signature: ([phys] curve(l1,c1,r1); byte [phys] closed(); double [o,phys] res())
+ Signature: ([phys] curve(l1,c1,r1); byte [phys] closed(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = arcLength($curve, $closed);
+ arcLength($curve, $closed, $res);  # all arguments given
+ $res = $curve->arcLength($closed); # method call
+ $curve->arcLength($closed, $res);
 
 =for ref
 
@@ -7702,40 +8284,38 @@ Flag indicating whether the curve is closed or not.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-arcLength ignores the bad-value flag of the input ndarrays.
+C<arcLength> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7714 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::arcLength {
   barf "Usage: PDL::OpenCV::Imgproc::arcLength(\$curve,\$closed)\n" if @_ < 2;
   my ($curve,$closed) = @_;
+  barf "\$curve undefined" if !defined $curve;
+  barf "\$closed undefined" if !defined $closed;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_arcLength_int($curve,$closed,$res);
   !wantarray ? $res : ($res)
 }
-#line 7728 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *arcLength = \&PDL::OpenCV::Imgproc::arcLength;
-#line 7735 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7743,7 +8323,15 @@ sub PDL::OpenCV::Imgproc::arcLength {
 
 =for sig
 
-  Signature: ([phys] array(l1,c1,r1); indx [o,phys] res(n2=4))
+ Signature: ([phys] array(l1,c1,r1); indx [o,phys] res(n2=4))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = boundingRect($array);
+ boundingRect($array, $res);  # all arguments given
+ $res = $array->boundingRect; # method call
+ $array->boundingRect($res);
 
 =for ref
 
@@ -7766,40 +8354,37 @@ Input gray-scale image or 2D point set, stored in std::vector or Mat.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-boundingRect ignores the bad-value flag of the input ndarrays.
+C<boundingRect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7778 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::boundingRect {
   barf "Usage: PDL::OpenCV::Imgproc::boundingRect(\$array)\n" if @_ < 1;
   my ($array) = @_;
+  barf "\$array undefined" if !defined $array;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_boundingRect_int($array,$res);
   !wantarray ? $res : ($res)
 }
-#line 7792 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *boundingRect = \&PDL::OpenCV::Imgproc::boundingRect;
-#line 7799 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7807,7 +8392,15 @@ sub PDL::OpenCV::Imgproc::boundingRect {
 
 =for sig
 
-  Signature: ([phys] contour(l1,c1,r1); byte [phys] oriented(); double [o,phys] res())
+ Signature: ([phys] contour(l1,c1,r1); byte [phys] oriented(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = contourArea($contour, $oriented);
+ contourArea($contour, $oriented, $res);  # all arguments given
+ $res = $contour->contourArea($oriented); # method call
+ $contour->contourArea($oriented, $res);
 
 =for ref
 
@@ -7856,41 +8449,38 @@ false, which means that the absolute value is returned.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-contourArea ignores the bad-value flag of the input ndarrays.
+C<contourArea> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7868 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::contourArea {
   barf "Usage: PDL::OpenCV::Imgproc::contourArea(\$contour,\$oriented)\n" if @_ < 1;
   my ($contour,$oriented) = @_;
+  barf "\$contour undefined" if !defined $contour;
   my ($res);
   $oriented = 0 if !defined $oriented;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_contourArea_int($contour,$oriented,$res);
   !wantarray ? $res : ($res)
 }
-#line 7883 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *contourArea = \&PDL::OpenCV::Imgproc::contourArea;
-#line 7890 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7898,7 +8488,15 @@ sub PDL::OpenCV::Imgproc::contourArea {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = minAreaRect($points);
+ minAreaRect($points, $res);  # all arguments given
+ $res = $points->minAreaRect; # method call
+ $points->minAreaRect($res);
 
 =for ref
 
@@ -7923,40 +8521,37 @@ Input vector of 2D points, stored in std::vector
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-minAreaRect ignores the bad-value flag of the input ndarrays.
+C<minAreaRect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 7935 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::minAreaRect {
   barf "Usage: PDL::OpenCV::Imgproc::minAreaRect(\$points)\n" if @_ < 1;
   my ($points) = @_;
+  barf "\$points undefined" if !defined $points;
   my ($res);
   
   PDL::OpenCV::Imgproc::_minAreaRect_int($points,$res);
   !wantarray ? $res : ($res)
 }
-#line 7949 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *minAreaRect = \&PDL::OpenCV::Imgproc::minAreaRect;
-#line 7956 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -7964,7 +8559,13 @@ sub PDL::OpenCV::Imgproc::minAreaRect {
 
 =for sig
 
-  Signature: ([o,phys] points(l2,c2,r2); RotatedRectWrapper * box)
+ Signature: ([o,phys] points(l2,c2,r2); RotatedRectWrapper * box)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $points = boxPoints($box);
+ boxPoints($points, $box);  # all arguments given
 
 =for ref
 
@@ -7992,40 +8593,37 @@ The output array of four vertices of rectangles.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-boxPoints ignores the bad-value flag of the input ndarrays.
+C<boxPoints> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8004 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::boxPoints {
   barf "Usage: PDL::OpenCV::Imgproc::boxPoints(\$box)\n" if @_ < 1;
   my ($box) = @_;
+  barf "\$box undefined" if !defined $box;
   my ($points);
   $points = PDL->null if !defined $points;
   PDL::OpenCV::Imgproc::_boxPoints_int($points,$box);
   !wantarray ? $points : ($points)
 }
-#line 8018 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *boxPoints = \&PDL::OpenCV::Imgproc::boxPoints;
-#line 8025 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8033,7 +8631,15 @@ sub PDL::OpenCV::Imgproc::boxPoints {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); float [o,phys] center(n2=2); float [o,phys] radius())
+ Signature: ([phys] points(l1,c1,r1); float [o,phys] center(n2=2); float [o,phys] radius())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($center, $radius) = minEnclosingCircle($points);
+ minEnclosingCircle($points, $center, $radius);    # all arguments given
+ ($center, $radius) = $points->minEnclosingCircle; # method call
+ $points->minEnclosingCircle($center, $radius);
 
 =for ref
 
@@ -8064,41 +8670,38 @@ Output radius of the circle.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-minEnclosingCircle ignores the bad-value flag of the input ndarrays.
+C<minEnclosingCircle> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8076 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::minEnclosingCircle {
   barf "Usage: PDL::OpenCV::Imgproc::minEnclosingCircle(\$points)\n" if @_ < 1;
   my ($points) = @_;
+  barf "\$points undefined" if !defined $points;
   my ($center,$radius);
   $center = PDL->null if !defined $center;
   $radius = PDL->null if !defined $radius;
   PDL::OpenCV::Imgproc::_minEnclosingCircle_int($points,$center,$radius);
   !wantarray ? $radius : ($center,$radius)
 }
-#line 8091 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *minEnclosingCircle = \&PDL::OpenCV::Imgproc::minEnclosingCircle;
-#line 8098 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8106,7 +8709,15 @@ sub PDL::OpenCV::Imgproc::minEnclosingCircle {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); [o,phys] triangle(l2,c2,r2); double [o,phys] res())
+ Signature: ([phys] points(l1,c1,r1); [o,phys] triangle(l2,c2,r2); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($triangle, $res) = minEnclosingTriangle($points);
+ minEnclosingTriangle($points, $triangle, $res);    # all arguments given
+ ($triangle, $res) = $points->minEnclosingTriangle; # method call
+ $points->minEnclosingTriangle($triangle, $res);
 
 =for ref
 
@@ -8143,41 +8754,38 @@ of the OutputArray must be CV_32F.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-minEnclosingTriangle ignores the bad-value flag of the input ndarrays.
+C<minEnclosingTriangle> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8155 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::minEnclosingTriangle {
   barf "Usage: PDL::OpenCV::Imgproc::minEnclosingTriangle(\$points)\n" if @_ < 1;
   my ($points) = @_;
+  barf "\$points undefined" if !defined $points;
   my ($triangle,$res);
   $triangle = PDL->null if !defined $triangle;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_minEnclosingTriangle_int($points,$triangle,$res);
   !wantarray ? $res : ($triangle,$res)
 }
-#line 8170 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *minEnclosingTriangle = \&PDL::OpenCV::Imgproc::minEnclosingTriangle;
-#line 8177 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8185,7 +8793,15 @@ sub PDL::OpenCV::Imgproc::minEnclosingTriangle {
 
 =for sig
 
-  Signature: ([phys] contour1(l1,c1,r1); [phys] contour2(l2,c2,r2); int [phys] method(); double [phys] parameter(); double [o,phys] res())
+ Signature: ([phys] contour1(l1,c1,r1); [phys] contour2(l2,c2,r2); int [phys] method(); double [phys] parameter(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = matchShapes($contour1, $contour2, $method, $parameter);
+ matchShapes($contour1, $contour2, $method, $parameter, $res);  # all arguments given
+ $res = $contour1->matchShapes($contour2, $method, $parameter); # method call
+ $contour1->matchShapes($contour2, $method, $parameter, $res);
 
 =for ref
 
@@ -8219,40 +8835,40 @@ Method-specific parameter (not supported now).
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-matchShapes ignores the bad-value flag of the input ndarrays.
+C<matchShapes> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8231 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::matchShapes {
   barf "Usage: PDL::OpenCV::Imgproc::matchShapes(\$contour1,\$contour2,\$method,\$parameter)\n" if @_ < 4;
   my ($contour1,$contour2,$method,$parameter) = @_;
+  barf "\$contour1 undefined" if !defined $contour1;
+  barf "\$contour2 undefined" if !defined $contour2;
+  barf "\$method undefined" if !defined $method;
+  barf "\$parameter undefined" if !defined $parameter;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_matchShapes_int($contour1,$contour2,$method,$parameter,$res);
   !wantarray ? $res : ($res)
 }
-#line 8245 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *matchShapes = \&PDL::OpenCV::Imgproc::matchShapes;
-#line 8252 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8260,7 +8876,15 @@ sub PDL::OpenCV::Imgproc::matchShapes {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); [o,phys] hull(l2,c2,r2); byte [phys] clockwise(); byte [phys] returnPoints())
+ Signature: ([phys] points(l1,c1,r1); [o,phys] hull(l2,c2,r2); byte [phys] clockwise(); byte [phys] returnPoints())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $hull = convexHull($points, $clockwise, $returnPoints);
+ convexHull($points, $hull, $clockwise, $returnPoints);  # all arguments given
+ $hull = $points->convexHull($clockwise, $returnPoints); # method call
+ $points->convexHull($hull, $clockwise, $returnPoints);
 
 =for ref
 
@@ -8310,23 +8934,25 @@ vector: std::vector
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-convexHull ignores the bad-value flag of the input ndarrays.
+C<convexHull> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8322 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::convexHull {
   barf "Usage: PDL::OpenCV::Imgproc::convexHull(\$points,\$clockwise,\$returnPoints)\n" if @_ < 1;
   my ($points,$clockwise,$returnPoints) = @_;
+  barf "\$points undefined" if !defined $points;
   my ($hull);
   $hull = PDL->null if !defined $hull;
   $clockwise = 0 if !defined $clockwise;
@@ -8334,18 +8960,13 @@ sub PDL::OpenCV::Imgproc::convexHull {
   PDL::OpenCV::Imgproc::_convexHull_int($points,$hull,$clockwise,$returnPoints);
   !wantarray ? $hull : ($hull)
 }
-#line 8338 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *convexHull = \&PDL::OpenCV::Imgproc::convexHull;
-#line 8345 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8353,7 +8974,15 @@ sub PDL::OpenCV::Imgproc::convexHull {
 
 =for sig
 
-  Signature: ([phys] contour(l1,c1,r1); [phys] convexhull(l2,c2,r2); [o,phys] convexityDefects(l3,c3,r3))
+ Signature: ([phys] contour(l1,c1,r1); [phys] convexhull(l2,c2,r2); [o,phys] convexityDefects(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $convexityDefects = convexityDefects($contour, $convexhull);
+ convexityDefects($contour, $convexhull, $convexityDefects);  # all arguments given
+ $convexityDefects = $contour->convexityDefects($convexhull); # method call
+ $contour->convexityDefects($convexhull, $convexityDefects);
 
 =for ref
 
@@ -8391,40 +9020,38 @@ fixpt_depth/256.0.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-convexityDefects ignores the bad-value flag of the input ndarrays.
+C<convexityDefects> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8403 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::convexityDefects {
   barf "Usage: PDL::OpenCV::Imgproc::convexityDefects(\$contour,\$convexhull)\n" if @_ < 2;
   my ($contour,$convexhull) = @_;
+  barf "\$contour undefined" if !defined $contour;
+  barf "\$convexhull undefined" if !defined $convexhull;
   my ($convexityDefects);
   $convexityDefects = PDL->null if !defined $convexityDefects;
   PDL::OpenCV::Imgproc::_convexityDefects_int($contour,$convexhull,$convexityDefects);
   !wantarray ? $convexityDefects : ($convexityDefects)
 }
-#line 8417 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *convexityDefects = \&PDL::OpenCV::Imgproc::convexityDefects;
-#line 8424 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8432,7 +9059,15 @@ sub PDL::OpenCV::Imgproc::convexityDefects {
 
 =for sig
 
-  Signature: ([phys] contour(l1,c1,r1); byte [o,phys] res())
+ Signature: ([phys] contour(l1,c1,r1); byte [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = isContourConvex($contour);
+ isContourConvex($contour, $res);  # all arguments given
+ $res = $contour->isContourConvex; # method call
+ $contour->isContourConvex($res);
 
 =for ref
 
@@ -8456,40 +9091,37 @@ Input vector of 2D points, stored in std::vector
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-isContourConvex ignores the bad-value flag of the input ndarrays.
+C<isContourConvex> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8468 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::isContourConvex {
   barf "Usage: PDL::OpenCV::Imgproc::isContourConvex(\$contour)\n" if @_ < 1;
   my ($contour) = @_;
+  barf "\$contour undefined" if !defined $contour;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_isContourConvex_int($contour,$res);
   !wantarray ? $res : ($res)
 }
-#line 8482 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *isContourConvex = \&PDL::OpenCV::Imgproc::isContourConvex;
-#line 8489 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8497,7 +9129,15 @@ sub PDL::OpenCV::Imgproc::isContourConvex {
 
 =for sig
 
-  Signature: ([phys] p1(l1,c1,r1); [phys] p2(l2,c2,r2); [o,phys] p12(l3,c3,r3); byte [phys] handleNested(); float [o,phys] res())
+ Signature: ([phys] p1(l1,c1,r1); [phys] p2(l2,c2,r2); [o,phys] p12(l3,c3,r3); byte [phys] handleNested(); float [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($p12, $res) = intersectConvexConvex($p1, $p2, $handleNested);
+ intersectConvexConvex($p1, $p2, $p12, $handleNested, $res);    # all arguments given
+ ($p12, $res) = $p1->intersectConvexConvex($p2, $handleNested); # method call
+ $p1->intersectConvexConvex($p2, $p12, $handleNested, $res);
 
 =for ref
 
@@ -8536,23 +9176,26 @@ of the other, they are not considered nested and an intersection will be found r
 
 Returns: Absolute value of area of intersecting polygon
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-intersectConvexConvex ignores the bad-value flag of the input ndarrays.
+C<intersectConvexConvex> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8548 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::intersectConvexConvex {
   barf "Usage: PDL::OpenCV::Imgproc::intersectConvexConvex(\$p1,\$p2,\$handleNested)\n" if @_ < 2;
   my ($p1,$p2,$handleNested) = @_;
+  barf "\$p1 undefined" if !defined $p1;
+  barf "\$p2 undefined" if !defined $p2;
   my ($p12,$res);
   $p12 = PDL->null if !defined $p12;
   $handleNested = 1 if !defined $handleNested;
@@ -8560,18 +9203,13 @@ sub PDL::OpenCV::Imgproc::intersectConvexConvex {
   PDL::OpenCV::Imgproc::_intersectConvexConvex_int($p1,$p2,$p12,$handleNested,$res);
   !wantarray ? $res : ($p12,$res)
 }
-#line 8564 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *intersectConvexConvex = \&PDL::OpenCV::Imgproc::intersectConvexConvex;
-#line 8571 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8579,7 +9217,15 @@ sub PDL::OpenCV::Imgproc::intersectConvexConvex {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = fitEllipse($points);
+ fitEllipse($points, $res);  # all arguments given
+ $res = $points->fitEllipse; # method call
+ $points->fitEllipse($res);
 
 =for ref
 
@@ -8606,40 +9252,37 @@ Input 2D point set, stored in std::vector
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-fitEllipse ignores the bad-value flag of the input ndarrays.
+C<fitEllipse> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8618 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::fitEllipse {
   barf "Usage: PDL::OpenCV::Imgproc::fitEllipse(\$points)\n" if @_ < 1;
   my ($points) = @_;
+  barf "\$points undefined" if !defined $points;
   my ($res);
   
   PDL::OpenCV::Imgproc::_fitEllipse_int($points,$res);
   !wantarray ? $res : ($res)
 }
-#line 8632 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *fitEllipse = \&PDL::OpenCV::Imgproc::fitEllipse;
-#line 8639 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8647,7 +9290,15 @@ sub PDL::OpenCV::Imgproc::fitEllipse {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = fitEllipseAMS($points);
+ fitEllipseAMS($points, $res);  # all arguments given
+ $res = $points->fitEllipseAMS; # method call
+ $points->fitEllipseAMS($res);
 
 =for ref
 
@@ -8696,40 +9347,37 @@ Input 2D point set, stored in std::vector
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-fitEllipseAMS ignores the bad-value flag of the input ndarrays.
+C<fitEllipseAMS> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8708 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::fitEllipseAMS {
   barf "Usage: PDL::OpenCV::Imgproc::fitEllipseAMS(\$points)\n" if @_ < 1;
   my ($points) = @_;
+  barf "\$points undefined" if !defined $points;
   my ($res);
   
   PDL::OpenCV::Imgproc::_fitEllipseAMS_int($points,$res);
   !wantarray ? $res : ($res)
 }
-#line 8722 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *fitEllipseAMS = \&PDL::OpenCV::Imgproc::fitEllipseAMS;
-#line 8729 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8737,7 +9385,15 @@ sub PDL::OpenCV::Imgproc::fitEllipseAMS {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Signature: ([phys] points(l1,c1,r1); [o] RotatedRectWrapper * res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = fitEllipseDirect($points);
+ fitEllipseDirect($points, $res);  # all arguments given
+ $res = $points->fitEllipseDirect; # method call
+ $points->fitEllipseDirect($res);
 
 =for ref
 
@@ -8790,40 +9446,37 @@ Input 2D point set, stored in std::vector
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-fitEllipseDirect ignores the bad-value flag of the input ndarrays.
+C<fitEllipseDirect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8802 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::fitEllipseDirect {
   barf "Usage: PDL::OpenCV::Imgproc::fitEllipseDirect(\$points)\n" if @_ < 1;
   my ($points) = @_;
+  barf "\$points undefined" if !defined $points;
   my ($res);
   
   PDL::OpenCV::Imgproc::_fitEllipseDirect_int($points,$res);
   !wantarray ? $res : ($res)
 }
-#line 8816 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *fitEllipseDirect = \&PDL::OpenCV::Imgproc::fitEllipseDirect;
-#line 8823 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8831,7 +9484,15 @@ sub PDL::OpenCV::Imgproc::fitEllipseDirect {
 
 =for sig
 
-  Signature: ([phys] points(l1,c1,r1); [o,phys] line(l2,c2,r2); int [phys] distType(); double [phys] param(); double [phys] reps(); double [phys] aeps())
+ Signature: ([phys] points(l1,c1,r1); [o,phys] line(l2,c2,r2); int [phys] distType(); double [phys] param(); double [phys] reps(); double [phys] aeps())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $line = fitLine($points, $distType, $param, $reps, $aeps);
+ fitLine($points, $line, $distType, $param, $reps, $aeps);  # all arguments given
+ $line = $points->fitLine($distType, $param, $reps, $aeps); # method call
+ $points->fitLine($line, $distType, $param, $reps, $aeps);
 
 =for ref
 
@@ -8886,40 +9547,41 @@ Sufficient accuracy for the angle. 0.01 would be a good default value for reps a
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-fitLine ignores the bad-value flag of the input ndarrays.
+C<fitLine> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8898 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::fitLine {
   barf "Usage: PDL::OpenCV::Imgproc::fitLine(\$points,\$distType,\$param,\$reps,\$aeps)\n" if @_ < 5;
   my ($points,$distType,$param,$reps,$aeps) = @_;
+  barf "\$points undefined" if !defined $points;
+  barf "\$distType undefined" if !defined $distType;
+  barf "\$param undefined" if !defined $param;
+  barf "\$reps undefined" if !defined $reps;
+  barf "\$aeps undefined" if !defined $aeps;
   my ($line);
   $line = PDL->null if !defined $line;
   PDL::OpenCV::Imgproc::_fitLine_int($points,$line,$distType,$param,$reps,$aeps);
   !wantarray ? $line : ($line)
 }
-#line 8912 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *fitLine = \&PDL::OpenCV::Imgproc::fitLine;
-#line 8919 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -8927,7 +9589,15 @@ sub PDL::OpenCV::Imgproc::fitLine {
 
 =for sig
 
-  Signature: ([phys] contour(l1,c1,r1); float [phys] pt(n2=2); byte [phys] measureDist(); double [o,phys] res())
+ Signature: ([phys] contour(l1,c1,r1); float [phys] pt(n2=2); byte [phys] measureDist(); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = pointPolygonTest($contour, $pt, $measureDist);
+ pointPolygonTest($contour, $pt, $measureDist, $res);  # all arguments given
+ $res = $contour->pointPolygonTest($pt, $measureDist); # method call
+ $contour->pointPolygonTest($pt, $measureDist, $res);
 
 =for ref
 
@@ -8963,40 +9633,39 @@ nearest contour edge. Otherwise, the function only checks if the point is inside
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-pointPolygonTest ignores the bad-value flag of the input ndarrays.
+C<pointPolygonTest> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 8975 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::pointPolygonTest {
   barf "Usage: PDL::OpenCV::Imgproc::pointPolygonTest(\$contour,\$pt,\$measureDist)\n" if @_ < 3;
   my ($contour,$pt,$measureDist) = @_;
+  barf "\$contour undefined" if !defined $contour;
+  barf "\$pt undefined" if !defined $pt;
+  barf "\$measureDist undefined" if !defined $measureDist;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_pointPolygonTest_int($contour,$pt,$measureDist,$res);
   !wantarray ? $res : ($res)
 }
-#line 8989 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *pointPolygonTest = \&PDL::OpenCV::Imgproc::pointPolygonTest;
-#line 8996 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9004,7 +9673,13 @@ sub PDL::OpenCV::Imgproc::pointPolygonTest {
 
 =for sig
 
-  Signature: ([o,phys] intersectingRegion(l3,c3,r3); int [o,phys] res(); RotatedRectWrapper * rect1; RotatedRectWrapper * rect2)
+ Signature: ([o,phys] intersectingRegion(l3,c3,r3); int [o,phys] res(); RotatedRectWrapper * rect1; RotatedRectWrapper * rect2)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($intersectingRegion, $res) = rotatedRectangleIntersection($rect1, $rect2);
+ rotatedRectangleIntersection($intersectingRegion, $res, $rect1, $rect2);    # all arguments given
 
 =for ref
 
@@ -9041,41 +9716,39 @@ at most 8 vertices. Stored as std::vector
 
 Returns: One of #RectanglesIntersectTypes
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-rotatedRectangleIntersection ignores the bad-value flag of the input ndarrays.
+C<rotatedRectangleIntersection> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9053 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::rotatedRectangleIntersection {
   barf "Usage: PDL::OpenCV::Imgproc::rotatedRectangleIntersection(\$rect1,\$rect2)\n" if @_ < 2;
   my ($rect1,$rect2) = @_;
+  barf "\$rect1 undefined" if !defined $rect1;
+  barf "\$rect2 undefined" if !defined $rect2;
   my ($intersectingRegion,$res);
   $intersectingRegion = PDL->null if !defined $intersectingRegion;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_rotatedRectangleIntersection_int($intersectingRegion,$res,$rect1,$rect2);
   !wantarray ? $res : ($intersectingRegion,$res)
 }
-#line 9068 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *rotatedRectangleIntersection = \&PDL::OpenCV::Imgproc::rotatedRectangleIntersection;
-#line 9075 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9083,7 +9756,15 @@ sub PDL::OpenCV::Imgproc::rotatedRectangleIntersection {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] colormap())
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); int [phys] colormap())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = applyColorMap($src, $colormap);
+ applyColorMap($src, $dst, $colormap);  # all arguments given
+ $dst = $src->applyColorMap($colormap); # method call
+ $src->applyColorMap($dst, $colormap);
 
 =for ref
 
@@ -9111,40 +9792,38 @@ The colormap to apply, see #ColormapTypes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-applyColorMap ignores the bad-value flag of the input ndarrays.
+C<applyColorMap> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9123 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::applyColorMap {
   barf "Usage: PDL::OpenCV::Imgproc::applyColorMap(\$src,\$colormap)\n" if @_ < 2;
   my ($src,$colormap) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$colormap undefined" if !defined $colormap;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_applyColorMap_int($src,$dst,$colormap);
   !wantarray ? $dst : ($dst)
 }
-#line 9137 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *applyColorMap = \&PDL::OpenCV::Imgproc::applyColorMap;
-#line 9144 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9152,7 +9831,15 @@ sub PDL::OpenCV::Imgproc::applyColorMap {
 
 =for sig
 
-  Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] userColor(l3,c3,r3))
+ Signature: ([phys] src(l1,c1,r1); [o,phys] dst(l2,c2,r2); [phys] userColor(l3,c3,r3))
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = applyColorMap2($src, $userColor);
+ applyColorMap2($src, $dst, $userColor);  # all arguments given
+ $dst = $src->applyColorMap2($userColor); # method call
+ $src->applyColorMap2($dst, $userColor);
 
 =for ref
 
@@ -9180,40 +9867,38 @@ The colormap to apply of type CV_8UC1 or CV_8UC3 and size 256
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-applyColorMap2 ignores the bad-value flag of the input ndarrays.
+C<applyColorMap2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9192 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::applyColorMap2 {
   barf "Usage: PDL::OpenCV::Imgproc::applyColorMap2(\$src,\$userColor)\n" if @_ < 2;
   my ($src,$userColor) = @_;
+  barf "\$src undefined" if !defined $src;
+  barf "\$userColor undefined" if !defined $userColor;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::Imgproc::_applyColorMap2_int($src,$dst,$userColor);
   !wantarray ? $dst : ($dst)
 }
-#line 9206 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *applyColorMap2 = \&PDL::OpenCV::Imgproc::applyColorMap2;
-#line 9213 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9221,7 +9906,13 @@ sub PDL::OpenCV::Imgproc::applyColorMap2 {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] pt1(n2=2); indx [phys] pt2(n3=2); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] pt1(n2=2); indx [phys] pt2(n3=2); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ line($img, $pt1, $pt2, $color, $thickness, $lineType, $shift); # all arguments given
+ $img->line($pt1, $pt2, $color, $thickness, $lineType, $shift); # method call
 
 =for ref
 
@@ -9271,41 +9962,41 @@ Number of fractional bits in the point coordinates.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-line ignores the bad-value flag of the input ndarrays.
+C<line> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9283 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::line {
   barf "Usage: PDL::OpenCV::Imgproc::line(\$img,\$pt1,\$pt2,\$color,\$thickness,\$lineType,\$shift)\n" if @_ < 4;
   my ($img,$pt1,$pt2,$color,$thickness,$lineType,$shift) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$pt1 undefined" if !defined $pt1;
+  barf "\$pt2 undefined" if !defined $pt2;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   PDL::OpenCV::Imgproc::_line_int($img,$pt1,$pt2,$color,$thickness,$lineType,$shift);
   
 }
-#line 9298 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *line = \&PDL::OpenCV::Imgproc::line;
-#line 9305 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9313,7 +10004,13 @@ sub PDL::OpenCV::Imgproc::line {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] pt1(n2=2); indx [phys] pt2(n3=2); double [phys] color(n4=4); int [phys] thickness(); int [phys] line_type(); int [phys] shift(); double [phys] tipLength())
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] pt1(n2=2); indx [phys] pt2(n3=2); double [phys] color(n4=4); int [phys] thickness(); int [phys] line_type(); int [phys] shift(); double [phys] tipLength())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ arrowedLine($img, $pt1, $pt2, $color, $thickness, $line_type, $shift, $tipLength); # all arguments given
+ $img->arrowedLine($pt1, $pt2, $color, $thickness, $line_type, $shift, $tipLength); # method call
 
 =for ref
 
@@ -9364,23 +10061,28 @@ The length of the arrow tip in relation to the arrow length
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-arrowedLine ignores the bad-value flag of the input ndarrays.
+C<arrowedLine> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9376 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::arrowedLine {
   barf "Usage: PDL::OpenCV::Imgproc::arrowedLine(\$img,\$pt1,\$pt2,\$color,\$thickness,\$line_type,\$shift,\$tipLength)\n" if @_ < 4;
   my ($img,$pt1,$pt2,$color,$thickness,$line_type,$shift,$tipLength) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$pt1 undefined" if !defined $pt1;
+  barf "\$pt2 undefined" if !defined $pt2;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $line_type = 8 if !defined $line_type;
   $shift = 0 if !defined $shift;
@@ -9388,18 +10090,13 @@ sub PDL::OpenCV::Imgproc::arrowedLine {
   PDL::OpenCV::Imgproc::_arrowedLine_int($img,$pt1,$pt2,$color,$thickness,$line_type,$shift,$tipLength);
   
 }
-#line 9392 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *arrowedLine = \&PDL::OpenCV::Imgproc::arrowedLine;
-#line 9399 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9407,7 +10104,13 @@ sub PDL::OpenCV::Imgproc::arrowedLine {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] pt1(n2=2); indx [phys] pt2(n3=2); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] pt1(n2=2); indx [phys] pt2(n3=2); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ rectangle($img, $pt1, $pt2, $color, $thickness, $lineType, $shift); # all arguments given
+ $img->rectangle($pt1, $pt2, $color, $thickness, $lineType, $shift); # method call
 
 =for ref
 
@@ -9456,41 +10159,41 @@ Number of fractional bits in the point coordinates.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-rectangle ignores the bad-value flag of the input ndarrays.
+C<rectangle> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9468 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::rectangle {
   barf "Usage: PDL::OpenCV::Imgproc::rectangle(\$img,\$pt1,\$pt2,\$color,\$thickness,\$lineType,\$shift)\n" if @_ < 4;
   my ($img,$pt1,$pt2,$color,$thickness,$lineType,$shift) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$pt1 undefined" if !defined $pt1;
+  barf "\$pt2 undefined" if !defined $pt2;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   PDL::OpenCV::Imgproc::_rectangle_int($img,$pt1,$pt2,$color,$thickness,$lineType,$shift);
   
 }
-#line 9483 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *rectangle = \&PDL::OpenCV::Imgproc::rectangle;
-#line 9490 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9498,7 +10201,13 @@ sub PDL::OpenCV::Imgproc::rectangle {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] rec(n2=4); double [phys] color(n3=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] rec(n2=4); double [phys] color(n3=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ rectangle2($img, $rec, $color, $thickness, $lineType, $shift); # all arguments given
+ $img->rectangle2($rec, $color, $thickness, $lineType, $shift); # method call
 
 =for ref
 
@@ -9511,40 +10220,40 @@ sub PDL::OpenCV::Imgproc::rectangle {
 use `rec` parameter as alternative specification of the drawn rectangle: `r.tl() and
 r.br()-Point(1,1)` are opposite corners
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-rectangle2 ignores the bad-value flag of the input ndarrays.
+C<rectangle2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9522 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::rectangle2 {
   barf "Usage: PDL::OpenCV::Imgproc::rectangle2(\$img,\$rec,\$color,\$thickness,\$lineType,\$shift)\n" if @_ < 3;
   my ($img,$rec,$color,$thickness,$lineType,$shift) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$rec undefined" if !defined $rec;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   PDL::OpenCV::Imgproc::_rectangle2_int($img,$rec,$color,$thickness,$lineType,$shift);
   
 }
-#line 9537 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *rectangle2 = \&PDL::OpenCV::Imgproc::rectangle2;
-#line 9544 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9552,7 +10261,13 @@ sub PDL::OpenCV::Imgproc::rectangle2 {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] center(n2=2); int [phys] radius(); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] center(n2=2); int [phys] radius(); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ circle($img, $center, $radius, $color, $thickness, $lineType, $shift); # all arguments given
+ $img->circle($center, $radius, $color, $thickness, $lineType, $shift); # method call
 
 =for ref
 
@@ -9600,41 +10315,41 @@ Number of fractional bits in the coordinates of the center and in the radius val
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-circle ignores the bad-value flag of the input ndarrays.
+C<circle> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9612 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::circle {
   barf "Usage: PDL::OpenCV::Imgproc::circle(\$img,\$center,\$radius,\$color,\$thickness,\$lineType,\$shift)\n" if @_ < 4;
   my ($img,$center,$radius,$color,$thickness,$lineType,$shift) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$center undefined" if !defined $center;
+  barf "\$radius undefined" if !defined $radius;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   PDL::OpenCV::Imgproc::_circle_int($img,$center,$radius,$color,$thickness,$lineType,$shift);
   
 }
-#line 9627 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *circle = \&PDL::OpenCV::Imgproc::circle;
-#line 9634 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9642,7 +10357,13 @@ sub PDL::OpenCV::Imgproc::circle {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] center(n2=2); indx [phys] axes(n3=2); double [phys] angle(); double [phys] startAngle(); double [phys] endAngle(); double [phys] color(n7=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] center(n2=2); indx [phys] axes(n3=2); double [phys] angle(); double [phys] startAngle(); double [phys] endAngle(); double [phys] color(n7=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ellipse($img, $center, $axes, $angle, $startAngle, $endAngle, $color, $thickness, $lineType, $shift); # all arguments given
+ $img->ellipse($center, $axes, $angle, $startAngle, $endAngle, $color, $thickness, $lineType, $shift); # method call
 
 =for ref
 
@@ -9710,41 +10431,44 @@ Number of fractional bits in the coordinates of the center and values of axes.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-ellipse ignores the bad-value flag of the input ndarrays.
+C<ellipse> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9722 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::ellipse {
   barf "Usage: PDL::OpenCV::Imgproc::ellipse(\$img,\$center,\$axes,\$angle,\$startAngle,\$endAngle,\$color,\$thickness,\$lineType,\$shift)\n" if @_ < 7;
   my ($img,$center,$axes,$angle,$startAngle,$endAngle,$color,$thickness,$lineType,$shift) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$center undefined" if !defined $center;
+  barf "\$axes undefined" if !defined $axes;
+  barf "\$angle undefined" if !defined $angle;
+  barf "\$startAngle undefined" if !defined $startAngle;
+  barf "\$endAngle undefined" if !defined $endAngle;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   PDL::OpenCV::Imgproc::_ellipse_int($img,$center,$axes,$angle,$startAngle,$endAngle,$color,$thickness,$lineType,$shift);
   
 }
-#line 9737 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *ellipse = \&PDL::OpenCV::Imgproc::ellipse;
-#line 9744 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9752,7 +10476,13 @@ sub PDL::OpenCV::Imgproc::ellipse {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); double [phys] color(n3=4); int [phys] thickness(); int [phys] lineType(); RotatedRectWrapper * box)
+ Signature: ([io,phys] img(l1,c1,r1); double [phys] color(n3=4); int [phys] thickness(); int [phys] lineType(); RotatedRectWrapper * box)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ellipse2($img, $color, $thickness, $lineType, $box); # all arguments given
+ $img->ellipse2($color, $thickness, $lineType, $box); # method call
 
 =for ref
 
@@ -9791,40 +10521,39 @@ Type of the ellipse boundary. See #LineTypes
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-ellipse2 ignores the bad-value flag of the input ndarrays.
+C<ellipse2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9803 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::ellipse2 {
   barf "Usage: PDL::OpenCV::Imgproc::ellipse2(\$img,\$box,\$color,\$thickness,\$lineType)\n" if @_ < 3;
   my ($img,$box,$color,$thickness,$lineType) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$box undefined" if !defined $box;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   PDL::OpenCV::Imgproc::_ellipse2_int($img,$color,$thickness,$lineType,$box);
   
 }
-#line 9817 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *ellipse2 = \&PDL::OpenCV::Imgproc::ellipse2;
-#line 9824 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9832,7 +10561,13 @@ sub PDL::OpenCV::Imgproc::ellipse2 {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] position(n2=2); double [phys] color(n3=4); int [phys] markerType(); int [phys] markerSize(); int [phys] thickness(); int [phys] line_type())
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] position(n2=2); double [phys] color(n3=4); int [phys] markerType(); int [phys] markerSize(); int [phys] thickness(); int [phys] line_type())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ drawMarker($img, $position, $color, $markerType, $markerSize, $thickness, $line_type); # all arguments given
+ $img->drawMarker($position, $color, $markerType, $markerSize, $thickness, $line_type); # method call
 
 =for ref
 
@@ -9880,23 +10615,27 @@ The length of the marker axis [default = 20 pixels]
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-drawMarker ignores the bad-value flag of the input ndarrays.
+C<drawMarker> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9892 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::drawMarker {
   barf "Usage: PDL::OpenCV::Imgproc::drawMarker(\$img,\$position,\$color,\$markerType,\$markerSize,\$thickness,\$line_type)\n" if @_ < 3;
   my ($img,$position,$color,$markerType,$markerSize,$thickness,$line_type) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$position undefined" if !defined $position;
+  barf "\$color undefined" if !defined $color;
     $markerType = MARKER_CROSS() if !defined $markerType;
   $markerSize = 20 if !defined $markerSize;
   $thickness = 1 if !defined $thickness;
@@ -9904,18 +10643,13 @@ sub PDL::OpenCV::Imgproc::drawMarker {
   PDL::OpenCV::Imgproc::_drawMarker_int($img,$position,$color,$markerType,$markerSize,$thickness,$line_type);
   
 }
-#line 9908 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *drawMarker = \&PDL::OpenCV::Imgproc::drawMarker;
-#line 9915 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -9923,7 +10657,13 @@ sub PDL::OpenCV::Imgproc::drawMarker {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); [phys] points(l2,c2,r2); double [phys] color(n3=4); int [phys] lineType(); int [phys] shift())
+ Signature: ([io,phys] img(l1,c1,r1); [phys] points(l2,c2,r2); double [phys] color(n3=4); int [phys] lineType(); int [phys] shift())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ fillConvexPoly($img, $points, $color, $lineType, $shift); # all arguments given
+ $img->fillConvexPoly($points, $color, $lineType, $shift); # method call
 
 =for ref
 
@@ -9965,40 +10705,39 @@ Number of fractional bits in the vertex coordinates.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-fillConvexPoly ignores the bad-value flag of the input ndarrays.
+C<fillConvexPoly> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 9977 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::fillConvexPoly {
   barf "Usage: PDL::OpenCV::Imgproc::fillConvexPoly(\$img,\$points,\$color,\$lineType,\$shift)\n" if @_ < 3;
   my ($img,$points,$color,$lineType,$shift) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$points undefined" if !defined $points;
+  barf "\$color undefined" if !defined $color;
     $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   PDL::OpenCV::Imgproc::_fillConvexPoly_int($img,$points,$color,$lineType,$shift);
   
 }
-#line 9991 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *fillConvexPoly = \&PDL::OpenCV::Imgproc::fillConvexPoly;
-#line 9998 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10006,7 +10745,13 @@ sub PDL::OpenCV::Imgproc::fillConvexPoly {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); double [phys] color(n3=4); int [phys] lineType(); int [phys] shift(); indx [phys] offset(n6); vector_MatWrapper * pts)
+ Signature: ([io,phys] img(l1,c1,r1); double [phys] color(n3=4); int [phys] lineType(); int [phys] shift(); indx [phys] offset(n6); vector_MatWrapper * pts)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ fillPoly($img, $color, $lineType, $shift, $offset, $pts); # all arguments given
+ $img->fillPoly($color, $lineType, $shift, $offset, $pts); # method call
 
 =for ref
 
@@ -10051,41 +10796,40 @@ Optional offset of all points of the contours.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-fillPoly ignores the bad-value flag of the input ndarrays.
+C<fillPoly> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10063 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::fillPoly {
   barf "Usage: PDL::OpenCV::Imgproc::fillPoly(\$img,\$pts,\$color,\$lineType,\$shift,\$offset)\n" if @_ < 3;
   my ($img,$pts,$color,$lineType,$shift,$offset) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$pts undefined" if !defined $pts;
+  barf "\$color undefined" if !defined $color;
     $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   $offset = empty(indx) if !defined $offset;
   PDL::OpenCV::Imgproc::_fillPoly_int($img,$color,$lineType,$shift,$offset,$pts);
   
 }
-#line 10078 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *fillPoly = \&PDL::OpenCV::Imgproc::fillPoly;
-#line 10085 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10093,7 +10837,13 @@ sub PDL::OpenCV::Imgproc::fillPoly {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); byte [phys] isClosed(); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift(); vector_MatWrapper * pts)
+ Signature: ([io,phys] img(l1,c1,r1); byte [phys] isClosed(); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); int [phys] shift(); vector_MatWrapper * pts)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ polylines($img, $isClosed, $color, $thickness, $lineType, $shift, $pts); # all arguments given
+ $img->polylines($isClosed, $color, $thickness, $lineType, $shift, $pts); # method call
 
 =for ref
 
@@ -10141,41 +10891,41 @@ Number of fractional bits in the vertex coordinates.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-polylines ignores the bad-value flag of the input ndarrays.
+C<polylines> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10153 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::polylines {
   barf "Usage: PDL::OpenCV::Imgproc::polylines(\$img,\$pts,\$isClosed,\$color,\$thickness,\$lineType,\$shift)\n" if @_ < 4;
   my ($img,$pts,$isClosed,$color,$thickness,$lineType,$shift) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$pts undefined" if !defined $pts;
+  barf "\$isClosed undefined" if !defined $isClosed;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $shift = 0 if !defined $shift;
   PDL::OpenCV::Imgproc::_polylines_int($img,$isClosed,$color,$thickness,$lineType,$shift,$pts);
   
 }
-#line 10168 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *polylines = \&PDL::OpenCV::Imgproc::polylines;
-#line 10175 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10183,7 +10933,13 @@ sub PDL::OpenCV::Imgproc::polylines {
 
 =for sig
 
-  Signature: ([io,phys] image(l1,c1,r1); int [phys] contourIdx(); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); [phys] hierarchy(l7,c7,r7); int [phys] maxLevel(); indx [phys] offset(n9); vector_MatWrapper * contours)
+ Signature: ([io,phys] image(l1,c1,r1); int [phys] contourIdx(); double [phys] color(n4=4); int [phys] thickness(); int [phys] lineType(); [phys] hierarchy(l7,c7,r7); int [phys] maxLevel(); indx [phys] offset(n9); vector_MatWrapper * contours)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ drawContours($image, $contourIdx, $color, $thickness, $lineType, $hierarchy, $maxLevel, $offset, $contours); # all arguments given
+ $image->drawContours($contourIdx, $color, $thickness, $lineType, $hierarchy, $maxLevel, $offset, $contours); # method call
 
 =for ref
 
@@ -10252,23 +11008,28 @@ Optional contour shift parameter. Shift all the drawn contours by the specified
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-drawContours ignores the bad-value flag of the input ndarrays.
+C<drawContours> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10264 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::drawContours {
   barf "Usage: PDL::OpenCV::Imgproc::drawContours(\$image,\$contours,\$contourIdx,\$color,\$thickness,\$lineType,\$hierarchy,\$maxLevel,\$offset)\n" if @_ < 4;
   my ($image,$contours,$contourIdx,$color,$thickness,$lineType,$hierarchy,$maxLevel,$offset) = @_;
+  barf "\$image undefined" if !defined $image;
+  barf "\$contours undefined" if !defined $contours;
+  barf "\$contourIdx undefined" if !defined $contourIdx;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $hierarchy = PDL->zeroes(sbyte,0,0,0) if !defined $hierarchy;
@@ -10277,18 +11038,13 @@ sub PDL::OpenCV::Imgproc::drawContours {
   PDL::OpenCV::Imgproc::_drawContours_int($image,$contourIdx,$color,$thickness,$lineType,$hierarchy,$maxLevel,$offset,$contours);
   
 }
-#line 10281 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *drawContours = \&PDL::OpenCV::Imgproc::drawContours;
-#line 10288 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10296,7 +11052,15 @@ sub PDL::OpenCV::Imgproc::drawContours {
 
 =for sig
 
-  Signature: (indx [phys] imgRect(n1=4); indx [o,phys] pt1(n2=2); indx [o,phys] pt2(n3=2); byte [o,phys] res())
+ Signature: (indx [phys] imgRect(n1=4); indx [o,phys] pt1(n2=2); indx [o,phys] pt2(n3=2); byte [o,phys] res())
+ Types: (double)
+
+=for usage
+
+ ($pt1, $pt2, $res) = clipLine($imgRect);
+ clipLine($imgRect, $pt1, $pt2, $res);    # all arguments given
+ ($pt1, $pt2, $res) = $imgRect->clipLine; # method call
+ $imgRect->clipLine($pt1, $pt2, $res);
 
 =for ref
 
@@ -10324,23 +11088,25 @@ Second line point.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-clipLine ignores the bad-value flag of the input ndarrays.
+C<clipLine> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10336 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::clipLine {
   barf "Usage: PDL::OpenCV::Imgproc::clipLine(\$imgRect)\n" if @_ < 1;
   my ($imgRect) = @_;
+  barf "\$imgRect undefined" if !defined $imgRect;
   my ($pt1,$pt2,$res);
   $pt1 = PDL->null if !defined $pt1;
   $pt2 = PDL->null if !defined $pt2;
@@ -10348,18 +11114,13 @@ sub PDL::OpenCV::Imgproc::clipLine {
   PDL::OpenCV::Imgproc::_clipLine_int($imgRect,$pt1,$pt2,$res);
   !wantarray ? $res : ($pt1,$pt2,$res)
 }
-#line 10352 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *clipLine = \&PDL::OpenCV::Imgproc::clipLine;
-#line 10359 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10367,7 +11128,15 @@ sub PDL::OpenCV::Imgproc::clipLine {
 
 =for sig
 
-  Signature: (indx [phys] center(n1=2); indx [phys] axes(n2=2); int [phys] angle(); int [phys] arcStart(); int [phys] arcEnd(); int [phys] delta(); indx [o,phys] pts(n7=2,n7d0))
+ Signature: (indx [phys] center(n1=2); indx [phys] axes(n2=2); int [phys] angle(); int [phys] arcStart(); int [phys] arcEnd(); int [phys] delta(); indx [o,phys] pts(n7=2,n7d0))
+ Types: (double)
+
+=for usage
+
+ $pts = ellipse2Poly($center, $axes, $angle, $arcStart, $arcEnd, $delta);
+ ellipse2Poly($center, $axes, $angle, $arcStart, $arcEnd, $delta, $pts);  # all arguments given
+ $pts = $center->ellipse2Poly($axes, $angle, $arcStart, $arcEnd, $delta); # method call
+ $center->ellipse2Poly($axes, $angle, $arcStart, $arcEnd, $delta, $pts);
 
 =for ref
 
@@ -10415,40 +11184,42 @@ Output vector of polyline vertices.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-ellipse2Poly ignores the bad-value flag of the input ndarrays.
+C<ellipse2Poly> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10427 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::ellipse2Poly {
   barf "Usage: PDL::OpenCV::Imgproc::ellipse2Poly(\$center,\$axes,\$angle,\$arcStart,\$arcEnd,\$delta)\n" if @_ < 6;
   my ($center,$axes,$angle,$arcStart,$arcEnd,$delta) = @_;
+  barf "\$center undefined" if !defined $center;
+  barf "\$axes undefined" if !defined $axes;
+  barf "\$angle undefined" if !defined $angle;
+  barf "\$arcStart undefined" if !defined $arcStart;
+  barf "\$arcEnd undefined" if !defined $arcEnd;
+  barf "\$delta undefined" if !defined $delta;
   my ($pts);
   $pts = PDL->null if !defined $pts;
   PDL::OpenCV::Imgproc::_ellipse2Poly_int($center,$axes,$angle,$arcStart,$arcEnd,$delta,$pts);
   !wantarray ? $pts : ($pts)
 }
-#line 10441 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *ellipse2Poly = \&PDL::OpenCV::Imgproc::ellipse2Poly;
-#line 10448 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10456,7 +11227,13 @@ sub PDL::OpenCV::Imgproc::ellipse2Poly {
 
 =for sig
 
-  Signature: ([io,phys] img(l1,c1,r1); indx [phys] org(n3=2); int [phys] fontFace(); double [phys] fontScale(); double [phys] color(n6=4); int [phys] thickness(); int [phys] lineType(); byte [phys] bottomLeftOrigin(); StringWrapper* text)
+ Signature: ([io,phys] img(l1,c1,r1); indx [phys] org(n3=2); int [phys] fontFace(); double [phys] fontScale(); double [phys] color(n6=4); int [phys] thickness(); int [phys] lineType(); byte [phys] bottomLeftOrigin(); StringWrapper* text)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ putText($img, $org, $fontFace, $fontScale, $color, $thickness, $lineType, $bottomLeftOrigin, $text); # all arguments given
+ $img->putText($org, $fontFace, $fontScale, $color, $thickness, $lineType, $bottomLeftOrigin, $text); # method call
 
 =for ref
 
@@ -10514,41 +11291,43 @@ it is at the top-left corner.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-putText ignores the bad-value flag of the input ndarrays.
+C<putText> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10526 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::putText {
   barf "Usage: PDL::OpenCV::Imgproc::putText(\$img,\$text,\$org,\$fontFace,\$fontScale,\$color,\$thickness,\$lineType,\$bottomLeftOrigin)\n" if @_ < 6;
   my ($img,$text,$org,$fontFace,$fontScale,$color,$thickness,$lineType,$bottomLeftOrigin) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$text undefined" if !defined $text;
+  barf "\$org undefined" if !defined $org;
+  barf "\$fontFace undefined" if !defined $fontFace;
+  barf "\$fontScale undefined" if !defined $fontScale;
+  barf "\$color undefined" if !defined $color;
     $thickness = 1 if !defined $thickness;
   $lineType = LINE_8() if !defined $lineType;
   $bottomLeftOrigin = 0 if !defined $bottomLeftOrigin;
   PDL::OpenCV::Imgproc::_putText_int($img,$org,$fontFace,$fontScale,$color,$thickness,$lineType,$bottomLeftOrigin,$text);
   
 }
-#line 10541 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *putText = \&PDL::OpenCV::Imgproc::putText;
-#line 10548 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10556,7 +11335,15 @@ sub PDL::OpenCV::Imgproc::putText {
 
 =for sig
 
-  Signature: (int [phys] fontFace(); double [phys] fontScale(); int [phys] thickness(); int [o,phys] baseLine(); indx [o,phys] res(n6=2); StringWrapper* text)
+ Signature: (int [phys] fontFace(); double [phys] fontScale(); int [phys] thickness(); int [o,phys] baseLine(); indx [o,phys] res(n6=2); StringWrapper* text)
+ Types: (double)
+
+=for usage
+
+ ($baseLine, $res) = getTextSize($fontFace, $fontScale, $thickness, $text);
+ getTextSize($fontFace, $fontScale, $thickness, $baseLine, $res, $text);    # all arguments given
+ ($baseLine, $res) = $fontFace->getTextSize($fontScale, $thickness, $text); # method call
+ $fontFace->getTextSize($fontScale, $thickness, $baseLine, $res, $text);
 
 =for ref
 
@@ -10628,41 +11415,44 @@ Returns: The size of a box that contains the specified text.
 See also:
 putText
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-getTextSize ignores the bad-value flag of the input ndarrays.
+C<getTextSize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10640 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Imgproc::getTextSize {
   barf "Usage: PDL::OpenCV::Imgproc::getTextSize(\$text,\$fontFace,\$fontScale,\$thickness)\n" if @_ < 4;
   my ($text,$fontFace,$fontScale,$thickness) = @_;
+  barf "\$text undefined" if !defined $text;
+  barf "\$fontFace undefined" if !defined $fontFace;
+  barf "\$fontScale undefined" if !defined $fontScale;
+  barf "\$thickness undefined" if !defined $thickness;
   my ($baseLine,$res);
   $baseLine = PDL->null if !defined $baseLine;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Imgproc::_getTextSize_int($fontFace,$fontScale,$thickness,$baseLine,$res,$text);
   !wantarray ? $res : ($baseLine,$res)
 }
-#line 10655 "Imgproc.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *getTextSize = \&PDL::OpenCV::Imgproc::getTextSize;
-#line 10662 "Imgproc.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 getFontScaleFromHeight
 
@@ -10698,48 +11488,40 @@ Returns: The fontSize to use for cv::putText
 See also:
 cv::putText
 
-
 =cut
-#line 10704 "Imgproc.pm"
 
-
-
-#line 275 "../genpp.pl"
-
+#line 276 "../genpp.pl"
 *getFontScaleFromHeight = \&PDL::OpenCV::Imgproc::getFontScaleFromHeight;
-#line 10711 "Imgproc.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::CLAHE
-
 
 =for ref
 
 Base class for Contrast Limited Adaptive Histogram Equalization.
 
-
 Subclass of PDL::OpenCV::Algorithm
-
 
 =cut
 
 @PDL::OpenCV::CLAHE::ISA = qw(PDL::OpenCV::Algorithm);
-#line 10731 "Imgproc.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 11510 "Imgproc.pm"
 
 
 =head2 CLAHE_new
 
 =for sig
 
-  Signature: (double [phys] clipLimit(); indx [phys] tileGridSize(n3=2); char * klass; [o] CLAHEWrapper * res)
+ Signature: (double [phys] clipLimit(); indx [phys] tileGridSize(n3=2); char * klass; [o] CLAHEWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = CLAHE_new($clipLimit, $tileGridSize, $klass);
+ CLAHE_new($clipLimit, $tileGridSize, $klass, $res);  # all arguments given
+ $res = $clipLimit->CLAHE_new($tileGridSize, $klass); # method call
+ $clipLimit->CLAHE_new($tileGridSize, $klass, $res);
 
 =for ref
 
@@ -10765,39 +11547,37 @@ equally sized rectangular tiles. tileGridSize defines the number of tiles in row
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CLAHE_new ignores the bad-value flag of the input ndarrays.
+C<CLAHE_new> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10777 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CLAHE::new {
   barf "Usage: PDL::OpenCV::CLAHE::new(\$klass,\$clipLimit,\$tileGridSize)\n" if @_ < 1;
   my ($klass,$clipLimit,$tileGridSize) = @_;
+  barf "\$klass undefined" if !defined $klass;
   my ($res);
   $clipLimit = 40.0 if !defined $clipLimit;
   $tileGridSize = indx(8, 8) if !defined $tileGridSize;
   PDL::OpenCV::CLAHE::_CLAHE_new_int($clipLimit,$tileGridSize,$klass,$res);
   !wantarray ? $res : ($res)
 }
-#line 10792 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 10797 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10805,7 +11585,15 @@ sub PDL::OpenCV::CLAHE::new {
 
 =for sig
 
-  Signature: ([phys] src(l2,c2,r2); [o,phys] dst(l3,c3,r3); CLAHEWrapper * self)
+ Signature: ([phys] src(l2,c2,r2); [o,phys] dst(l3,c3,r3); CLAHEWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $dst = CLAHE_apply($src, $self);
+ CLAHE_apply($src, $dst, $self);  # all arguments given
+ $dst = $src->CLAHE_apply($self); # method call
+ $src->CLAHE_apply($dst, $self);
 
 =for ref
 
@@ -10829,38 +11617,40 @@ Destination image.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CLAHE_apply ignores the bad-value flag of the input ndarrays.
+C<CLAHE_apply> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10841 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CLAHE::apply {
   barf "Usage: PDL::OpenCV::CLAHE::apply(\$self,\$src)\n" if @_ < 2;
   my ($self,$src) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$src undefined" if !defined $src;
   my ($dst);
   $dst = PDL->null if !defined $dst;
   PDL::OpenCV::CLAHE::_CLAHE_apply_int($src,$dst,$self);
   !wantarray ? $dst : ($dst)
 }
-#line 10855 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 10860 "Imgproc.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 setClipLimit
 
@@ -10882,13 +11672,9 @@ threshold value.
 
 =back
 
-
 =cut
-#line 10888 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getClipLimit
 
@@ -10898,21 +11684,21 @@ threshold value.
 
  $res = $obj->getClipLimit;
 
-
 =cut
-#line 10904 "Imgproc.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 11689 "Imgproc.pm"
 
 
 =head2 CLAHE_setTilesGridSize
 
 =for sig
 
-  Signature: (indx [phys] tileGridSize(n2=2); CLAHEWrapper * self)
+ Signature: (indx [phys] tileGridSize(n2=2); CLAHEWrapper * self)
+ Types: (double)
+
+=for usage
+
+ CLAHE_setTilesGridSize($tileGridSize, $self); # all arguments given
+ $tileGridSize->CLAHE_setTilesGridSize($self); # method call
 
 =for ref
 
@@ -10933,37 +11719,36 @@ defines the number of tiles in row and column.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CLAHE_setTilesGridSize ignores the bad-value flag of the input ndarrays.
+C<CLAHE_setTilesGridSize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10945 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CLAHE::setTilesGridSize {
   barf "Usage: PDL::OpenCV::CLAHE::setTilesGridSize(\$self,\$tileGridSize)\n" if @_ < 2;
   my ($self,$tileGridSize) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$tileGridSize undefined" if !defined $tileGridSize;
     
   PDL::OpenCV::CLAHE::_CLAHE_setTilesGridSize_int($tileGridSize,$self);
   
 }
-#line 10958 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 10963 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -10971,7 +11756,13 @@ sub PDL::OpenCV::CLAHE::setTilesGridSize {
 
 =for sig
 
-  Signature: (indx [o,phys] res(n2=2); CLAHEWrapper * self)
+ Signature: (indx [o,phys] res(n2=2); CLAHEWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $res = CLAHE_getTilesGridSize($self);
+ CLAHE_getTilesGridSize($res, $self);  # all arguments given
 
 =for ref
 
@@ -10979,38 +11770,39 @@ sub PDL::OpenCV::CLAHE::setTilesGridSize {
 
  $res = $obj->getTilesGridSize;
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CLAHE_getTilesGridSize ignores the bad-value flag of the input ndarrays.
+C<CLAHE_getTilesGridSize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 10991 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::CLAHE::getTilesGridSize {
   barf "Usage: PDL::OpenCV::CLAHE::getTilesGridSize(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::CLAHE::_CLAHE_getTilesGridSize_int($res,$self);
   !wantarray ? $res : ($res)
 }
-#line 11005 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 11010 "Imgproc.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 collectGarbage
 
@@ -11020,41 +11812,35 @@ sub PDL::OpenCV::CLAHE::getTilesGridSize {
 
  $obj->collectGarbage;
 
-
 =cut
-#line 11026 "Imgproc.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::GeneralizedHough
-
 
 =for ref
 
 finds arbitrary template in the grayscale image using Generalized Hough Transform
 
-
 Subclass of PDL::OpenCV::Algorithm
-
 
 =cut
 
 @PDL::OpenCV::GeneralizedHough::ISA = qw(PDL::OpenCV::Algorithm);
-#line 11046 "Imgproc.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 11831 "Imgproc.pm"
 
 
 =head2 GeneralizedHough_setTemplate
 
 =for sig
 
-  Signature: ([phys] templ(l2,c2,r2); indx [phys] templCenter(n3=2); GeneralizedHoughWrapper * self)
+ Signature: ([phys] templ(l2,c2,r2); indx [phys] templCenter(n3=2); GeneralizedHoughWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ GeneralizedHough_setTemplate($templ, $templCenter, $self); # all arguments given
+ $templ->GeneralizedHough_setTemplate($templCenter, $self); # method call
 
 =for ref
 
@@ -11063,37 +11849,36 @@ Subclass of PDL::OpenCV::Algorithm
  $obj->setTemplate($templ); # with defaults
  $obj->setTemplate($templ,$templCenter);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-GeneralizedHough_setTemplate ignores the bad-value flag of the input ndarrays.
+C<GeneralizedHough_setTemplate> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 11075 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::GeneralizedHough::setTemplate {
   barf "Usage: PDL::OpenCV::GeneralizedHough::setTemplate(\$self,\$templ,\$templCenter)\n" if @_ < 2;
   my ($self,$templ,$templCenter) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$templ undefined" if !defined $templ;
     $templCenter = indx(-1, -1) if !defined $templCenter;
   PDL::OpenCV::GeneralizedHough::_GeneralizedHough_setTemplate_int($templ,$templCenter,$self);
   
 }
-#line 11088 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 11093 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -11101,7 +11886,13 @@ sub PDL::OpenCV::GeneralizedHough::setTemplate {
 
 =for sig
 
-  Signature: ([phys] edges(l2,c2,r2); [phys] dx(l3,c3,r3); [phys] dy(l4,c4,r4); indx [phys] templCenter(n5=2); GeneralizedHoughWrapper * self)
+ Signature: ([phys] edges(l2,c2,r2); [phys] dx(l3,c3,r3); [phys] dy(l4,c4,r4); indx [phys] templCenter(n5=2); GeneralizedHoughWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ GeneralizedHough_setTemplate2($edges, $dx, $dy, $templCenter, $self); # all arguments given
+ $edges->GeneralizedHough_setTemplate2($dx, $dy, $templCenter, $self); # method call
 
 =for ref
 
@@ -11110,37 +11901,38 @@ sub PDL::OpenCV::GeneralizedHough::setTemplate {
  $obj->setTemplate2($edges,$dx,$dy); # with defaults
  $obj->setTemplate2($edges,$dx,$dy,$templCenter);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-GeneralizedHough_setTemplate2 ignores the bad-value flag of the input ndarrays.
+C<GeneralizedHough_setTemplate2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 11122 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::GeneralizedHough::setTemplate2 {
   barf "Usage: PDL::OpenCV::GeneralizedHough::setTemplate2(\$self,\$edges,\$dx,\$dy,\$templCenter)\n" if @_ < 4;
   my ($self,$edges,$dx,$dy,$templCenter) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$edges undefined" if !defined $edges;
+  barf "\$dx undefined" if !defined $dx;
+  barf "\$dy undefined" if !defined $dy;
     $templCenter = indx(-1, -1) if !defined $templCenter;
   PDL::OpenCV::GeneralizedHough::_GeneralizedHough_setTemplate2_int($edges,$dx,$dy,$templCenter,$self);
   
 }
-#line 11135 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 11140 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -11148,7 +11940,15 @@ sub PDL::OpenCV::GeneralizedHough::setTemplate2 {
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); [o,phys] positions(l3,c3,r3); [o,phys] votes(l4,c4,r4); GeneralizedHoughWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); [o,phys] positions(l3,c3,r3); [o,phys] votes(l4,c4,r4); GeneralizedHoughWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($positions, $votes) = GeneralizedHough_detect($image, $self);
+ GeneralizedHough_detect($image, $positions, $votes, $self);    # all arguments given
+ ($positions, $votes) = $image->GeneralizedHough_detect($self); # method call
+ $image->GeneralizedHough_detect($positions, $votes, $self);
 
 =for ref
 
@@ -11158,39 +11958,38 @@ sub PDL::OpenCV::GeneralizedHough::setTemplate2 {
 
  ($positions,$votes) = $obj->detect($image);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-GeneralizedHough_detect ignores the bad-value flag of the input ndarrays.
+C<GeneralizedHough_detect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 11170 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::GeneralizedHough::detect {
   barf "Usage: PDL::OpenCV::GeneralizedHough::detect(\$self,\$image)\n" if @_ < 2;
   my ($self,$image) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
   my ($positions,$votes);
   $positions = PDL->null if !defined $positions;
   $votes = PDL->null if !defined $votes;
   PDL::OpenCV::GeneralizedHough::_GeneralizedHough_detect_int($image,$positions,$votes,$self);
   !wantarray ? $votes : ($positions,$votes)
 }
-#line 11185 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 11190 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -11198,7 +11997,15 @@ sub PDL::OpenCV::GeneralizedHough::detect {
 
 =for sig
 
-  Signature: ([phys] edges(l2,c2,r2); [phys] dx(l3,c3,r3); [phys] dy(l4,c4,r4); [o,phys] positions(l5,c5,r5); [o,phys] votes(l6,c6,r6); GeneralizedHoughWrapper * self)
+ Signature: ([phys] edges(l2,c2,r2); [phys] dx(l3,c3,r3); [phys] dy(l4,c4,r4); [o,phys] positions(l5,c5,r5); [o,phys] votes(l6,c6,r6); GeneralizedHoughWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($positions, $votes) = GeneralizedHough_detect2($edges, $dx, $dy, $self);
+ GeneralizedHough_detect2($edges, $dx, $dy, $positions, $votes, $self);    # all arguments given
+ ($positions, $votes) = $edges->GeneralizedHough_detect2($dx, $dy, $self); # method call
+ $edges->GeneralizedHough_detect2($dx, $dy, $positions, $votes, $self);
 
 =for ref
 
@@ -11208,39 +12015,43 @@ sub PDL::OpenCV::GeneralizedHough::detect {
 
  ($positions,$votes) = $obj->detect2($edges,$dx,$dy);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-GeneralizedHough_detect2 ignores the bad-value flag of the input ndarrays.
+C<GeneralizedHough_detect2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 11220 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::GeneralizedHough::detect2 {
   barf "Usage: PDL::OpenCV::GeneralizedHough::detect2(\$self,\$edges,\$dx,\$dy)\n" if @_ < 4;
   my ($self,$edges,$dx,$dy) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$edges undefined" if !defined $edges;
+  barf "\$dx undefined" if !defined $dx;
+  barf "\$dy undefined" if !defined $dy;
   my ($positions,$votes);
   $positions = PDL->null if !defined $positions;
   $votes = PDL->null if !defined $votes;
   PDL::OpenCV::GeneralizedHough::_GeneralizedHough_detect2_int($edges,$dx,$dy,$positions,$votes,$self);
   !wantarray ? $votes : ($positions,$votes)
 }
-#line 11235 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 11240 "Imgproc.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 setCannyLowThresh
 
@@ -11250,13 +12061,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $obj->setCannyLowThresh($cannyLowThresh);
 
-
 =cut
-#line 11256 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getCannyLowThresh
 
@@ -11266,13 +12073,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $res = $obj->getCannyLowThresh;
 
-
 =cut
-#line 11272 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setCannyHighThresh
 
@@ -11282,13 +12085,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $obj->setCannyHighThresh($cannyHighThresh);
 
-
 =cut
-#line 11288 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getCannyHighThresh
 
@@ -11298,13 +12097,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $res = $obj->getCannyHighThresh;
 
-
 =cut
-#line 11304 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMinDist
 
@@ -11314,13 +12109,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $obj->setMinDist($minDist);
 
-
 =cut
-#line 11320 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getMinDist
 
@@ -11330,13 +12121,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $res = $obj->getMinDist;
 
-
 =cut
-#line 11336 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setDp
 
@@ -11346,13 +12133,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $obj->setDp($dp);
 
-
 =cut
-#line 11352 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getDp
 
@@ -11362,13 +12145,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $res = $obj->getDp;
 
-
 =cut
-#line 11368 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMaxBufferSize
 
@@ -11378,13 +12157,9 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $obj->setMaxBufferSize($maxBufferSize);
 
-
 =cut
-#line 11384 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getMaxBufferSize
 
@@ -11394,16 +12169,11 @@ sub PDL::OpenCV::GeneralizedHough::detect2 {
 
  $res = $obj->getMaxBufferSize;
 
-
 =cut
-#line 11400 "Imgproc.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::GeneralizedHoughBallard
-
 
 =for ref
 
@@ -11413,15 +12183,11 @@ Detects position only without translation and rotation @cite Ballard1981 .
 
 Subclass of PDL::OpenCV::GeneralizedHough
 
-
 =cut
 
 @PDL::OpenCV::GeneralizedHoughBallard::ISA = qw(PDL::OpenCV::GeneralizedHough);
-#line 11421 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -11433,13 +12199,9 @@ Creates a smart pointer to a cv::GeneralizedHoughBallard class and initializes i
 
  $obj = PDL::OpenCV::GeneralizedHoughBallard->new;
 
-
 =cut
-#line 11439 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setLevels
 
@@ -11449,13 +12211,9 @@ Creates a smart pointer to a cv::GeneralizedHoughBallard class and initializes i
 
  $obj->setLevels($levels);
 
-
 =cut
-#line 11455 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getLevels
 
@@ -11465,13 +12223,9 @@ Creates a smart pointer to a cv::GeneralizedHoughBallard class and initializes i
 
  $res = $obj->getLevels;
 
-
 =cut
-#line 11471 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setVotesThreshold
 
@@ -11481,13 +12235,9 @@ Creates a smart pointer to a cv::GeneralizedHoughBallard class and initializes i
 
  $obj->setVotesThreshold($votesThreshold);
 
-
 =cut
-#line 11487 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getVotesThreshold
 
@@ -11497,16 +12247,11 @@ Creates a smart pointer to a cv::GeneralizedHoughBallard class and initializes i
 
  $res = $obj->getVotesThreshold;
 
-
 =cut
-#line 11503 "Imgproc.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::GeneralizedHoughGuil
-
 
 =for ref
 
@@ -11516,15 +12261,11 @@ Detects position, translation and rotation @cite Guil1999 .
 
 Subclass of PDL::OpenCV::GeneralizedHough
 
-
 =cut
 
 @PDL::OpenCV::GeneralizedHoughGuil::ISA = qw(PDL::OpenCV::GeneralizedHough);
-#line 11524 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -11536,13 +12277,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj = PDL::OpenCV::GeneralizedHoughGuil->new;
 
-
 =cut
-#line 11542 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setXi
 
@@ -11552,13 +12289,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setXi($xi);
 
-
 =cut
-#line 11558 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getXi
 
@@ -11568,13 +12301,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getXi;
 
-
 =cut
-#line 11574 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setLevels
 
@@ -11584,13 +12313,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setLevels($levels);
 
-
 =cut
-#line 11590 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getLevels
 
@@ -11600,13 +12325,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getLevels;
 
-
 =cut
-#line 11606 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setAngleEpsilon
 
@@ -11616,13 +12337,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setAngleEpsilon($angleEpsilon);
 
-
 =cut
-#line 11622 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getAngleEpsilon
 
@@ -11632,13 +12349,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getAngleEpsilon;
 
-
 =cut
-#line 11638 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMinAngle
 
@@ -11648,13 +12361,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setMinAngle($minAngle);
 
-
 =cut
-#line 11654 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getMinAngle
 
@@ -11664,13 +12373,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getMinAngle;
 
-
 =cut
-#line 11670 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMaxAngle
 
@@ -11680,13 +12385,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setMaxAngle($maxAngle);
 
-
 =cut
-#line 11686 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getMaxAngle
 
@@ -11696,13 +12397,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getMaxAngle;
 
-
 =cut
-#line 11702 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setAngleStep
 
@@ -11712,13 +12409,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setAngleStep($angleStep);
 
-
 =cut
-#line 11718 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getAngleStep
 
@@ -11728,13 +12421,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getAngleStep;
 
-
 =cut
-#line 11734 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setAngleThresh
 
@@ -11744,13 +12433,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setAngleThresh($angleThresh);
 
-
 =cut
-#line 11750 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getAngleThresh
 
@@ -11760,13 +12445,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getAngleThresh;
 
-
 =cut
-#line 11766 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMinScale
 
@@ -11776,13 +12457,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setMinScale($minScale);
 
-
 =cut
-#line 11782 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getMinScale
 
@@ -11792,13 +12469,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getMinScale;
 
-
 =cut
-#line 11798 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMaxScale
 
@@ -11808,13 +12481,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setMaxScale($maxScale);
 
-
 =cut
-#line 11814 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getMaxScale
 
@@ -11824,13 +12493,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getMaxScale;
 
-
 =cut
-#line 11830 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setScaleStep
 
@@ -11840,13 +12505,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setScaleStep($scaleStep);
 
-
 =cut
-#line 11846 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getScaleStep
 
@@ -11856,13 +12517,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getScaleStep;
 
-
 =cut
-#line 11862 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setScaleThresh
 
@@ -11872,13 +12529,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setScaleThresh($scaleThresh);
 
-
 =cut
-#line 11878 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getScaleThresh
 
@@ -11888,13 +12541,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getScaleThresh;
 
-
 =cut
-#line 11894 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setPosThresh
 
@@ -11904,13 +12553,9 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $obj->setPosThresh($posThresh);
 
-
 =cut
-#line 11910 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getPosThresh
 
@@ -11920,16 +12565,11 @@ Creates a smart pointer to a cv::GeneralizedHoughGuil class and initializes it.
 
  $res = $obj->getPosThresh;
 
-
 =cut
-#line 11926 "Imgproc.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::LineSegmentDetector
-
 
 =for ref
 
@@ -11941,15 +12581,11 @@ restored again after [Computation of a NFA](https://github.com/rafael-grompone-v
 
 Subclass of PDL::OpenCV::Algorithm
 
-
 =cut
 
 @PDL::OpenCV::LineSegmentDetector::ISA = qw(PDL::OpenCV::Algorithm);
-#line 11949 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -12004,21 +12640,23 @@ Number of bins in pseudo-ordering of gradient modulus.
 
 =back
 
-
 =cut
-#line 12010 "Imgproc.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 12645 "Imgproc.pm"
 
 
 =head2 LineSegmentDetector_detect
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); [o,phys] lines(l3,c3,r3); [o,phys] width(l4,c4,r4); [o,phys] prec(l5,c5,r5); [o,phys] nfa(l6,c6,r6); LineSegmentDetectorWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); [o,phys] lines(l3,c3,r3); [o,phys] width(l4,c4,r4); [o,phys] prec(l5,c5,r5); [o,phys] nfa(l6,c6,r6); LineSegmentDetectorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($lines, $width, $prec, $nfa) = LineSegmentDetector_detect($image, $self);
+ LineSegmentDetector_detect($image, $lines, $width, $prec, $nfa, $self);    # all arguments given
+ ($lines, $width, $prec, $nfa) = $image->LineSegmentDetector_detect($self); # method call
+ $image->LineSegmentDetector_detect($lines, $width, $prec, $nfa, $self);
 
 =for ref
 
@@ -12066,23 +12704,26 @@ Vector containing number of false alarms in the line region, with precision of 1
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-LineSegmentDetector_detect ignores the bad-value flag of the input ndarrays.
+C<LineSegmentDetector_detect> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12078 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::LineSegmentDetector::detect {
   barf "Usage: PDL::OpenCV::LineSegmentDetector::detect(\$self,\$image)\n" if @_ < 2;
   my ($self,$image) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
   my ($lines,$width,$prec,$nfa);
   $lines = PDL->null if !defined $lines;
   $width = PDL->null if !defined $width;
@@ -12091,16 +12732,12 @@ sub PDL::OpenCV::LineSegmentDetector::detect {
   PDL::OpenCV::LineSegmentDetector::_LineSegmentDetector_detect_int($image,$lines,$width,$prec,$nfa,$self);
   !wantarray ? $nfa : ($lines,$width,$prec,$nfa)
 }
-#line 12095 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12100 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12108,7 +12745,13 @@ sub PDL::OpenCV::LineSegmentDetector::detect {
 
 =for sig
 
-  Signature: ([io,phys] image(l2,c2,r2); [phys] lines(l3,c3,r3); LineSegmentDetectorWrapper * self)
+ Signature: ([io,phys] image(l2,c2,r2); [phys] lines(l3,c3,r3); LineSegmentDetectorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ LineSegmentDetector_drawSegments($image, $lines, $self); # all arguments given
+ $image->LineSegmentDetector_drawSegments($lines, $self); # method call
 
 =for ref
 
@@ -12133,37 +12776,37 @@ A vector of the lines that needed to be drawn.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-LineSegmentDetector_drawSegments ignores the bad-value flag of the input ndarrays.
+C<LineSegmentDetector_drawSegments> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12145 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::LineSegmentDetector::drawSegments {
   barf "Usage: PDL::OpenCV::LineSegmentDetector::drawSegments(\$self,\$image,\$lines)\n" if @_ < 3;
   my ($self,$image,$lines) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
+  barf "\$lines undefined" if !defined $lines;
     
   PDL::OpenCV::LineSegmentDetector::_LineSegmentDetector_drawSegments_int($image,$lines,$self);
   
 }
-#line 12158 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12163 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12171,7 +12814,15 @@ sub PDL::OpenCV::LineSegmentDetector::drawSegments {
 
 =for sig
 
-  Signature: (indx [phys] size(n2=2); [phys] lines1(l3,c3,r3); [phys] lines2(l4,c4,r4); [io,phys] image(l5,c5,r5); int [o,phys] res(); LineSegmentDetectorWrapper * self)
+ Signature: (indx [phys] size(n2=2); [phys] lines1(l3,c3,r3); [phys] lines2(l4,c4,r4); [io,phys] image(l5,c5,r5); int [o,phys] res(); LineSegmentDetectorWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = LineSegmentDetector_compareSegments($size, $lines1, $lines2, $image, $self);
+ LineSegmentDetector_compareSegments($size, $lines1, $lines2, $image, $res, $self);  # all arguments given
+ $res = $size->LineSegmentDetector_compareSegments($lines1, $lines2, $image, $self); # method call
+ $size->LineSegmentDetector_compareSegments($lines1, $lines2, $image, $res, $self);
 
 =for ref
 
@@ -12205,54 +12856,51 @@ Optional image, where the lines will be drawn. The image should be color(3-chann
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-LineSegmentDetector_compareSegments ignores the bad-value flag of the input ndarrays.
+C<LineSegmentDetector_compareSegments> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12217 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::LineSegmentDetector::compareSegments {
   barf "Usage: PDL::OpenCV::LineSegmentDetector::compareSegments(\$self,\$size,\$lines1,\$lines2,\$image)\n" if @_ < 4;
   my ($self,$size,$lines1,$lines2,$image) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$size undefined" if !defined $size;
+  barf "\$lines1 undefined" if !defined $lines1;
+  barf "\$lines2 undefined" if !defined $lines2;
   my ($res);
   $image = PDL->zeroes(sbyte,0,0,0) if !defined $image;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::LineSegmentDetector::_LineSegmentDetector_compareSegments_int($size,$lines1,$lines2,$image,$res,$self);
   !wantarray ? $res : ($res)
 }
-#line 12232 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12237 "Imgproc.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::Subdiv2D
-
-
-
-
 
 =cut
 
 @PDL::OpenCV::Subdiv2D::ISA = qw();
-#line 12252 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -12266,19 +12914,22 @@ creates an empty Subdiv2D object.
 To create a new empty Delaunay subdivision you need to use the #initDelaunay function.
 
 =cut
-#line 12270 "Imgproc.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 12918 "Imgproc.pm"
 
 
 =head2 Subdiv2D_new2
 
 =for sig
 
-  Signature: (indx [phys] rect(n2=4); char * klass; [o] Subdiv2DWrapper * res)
+ Signature: (indx [phys] rect(n2=4); char * klass; [o] Subdiv2DWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = Subdiv2D_new2($rect, $klass);
+ Subdiv2D_new2($rect, $klass, $res);  # all arguments given
+ $res = $rect->Subdiv2D_new2($klass); # method call
+ $rect->Subdiv2D_new2($klass, $res);
 
 =for ref
 
@@ -12301,38 +12952,37 @@ Rectangle that includes all of the 2D points that are to be added to the subdivi
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_new2 ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_new2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12313 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::new2 {
   barf "Usage: PDL::OpenCV::Subdiv2D::new2(\$klass,\$rect)\n" if @_ < 2;
   my ($klass,$rect) = @_;
+  barf "\$klass undefined" if !defined $klass;
+  barf "\$rect undefined" if !defined $rect;
   my ($res);
   
   PDL::OpenCV::Subdiv2D::_Subdiv2D_new2_int($rect,$klass,$res);
   !wantarray ? $res : ($res)
 }
-#line 12327 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12332 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12340,7 +12990,13 @@ sub PDL::OpenCV::Subdiv2D::new2 {
 
 =for sig
 
-  Signature: (indx [phys] rect(n2=4); Subdiv2DWrapper * self)
+ Signature: (indx [phys] rect(n2=4); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ Subdiv2D_initDelaunay($rect, $self); # all arguments given
+ $rect->Subdiv2D_initDelaunay($self); # method call
 
 =for ref
 
@@ -12360,37 +13016,36 @@ Rectangle that includes all of the 2D points that are to be added to the subdivi
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_initDelaunay ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_initDelaunay> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12372 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::initDelaunay {
   barf "Usage: PDL::OpenCV::Subdiv2D::initDelaunay(\$self,\$rect)\n" if @_ < 2;
   my ($self,$rect) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$rect undefined" if !defined $rect;
     
   PDL::OpenCV::Subdiv2D::_Subdiv2D_initDelaunay_int($rect,$self);
   
 }
-#line 12385 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12390 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12398,7 +13053,15 @@ sub PDL::OpenCV::Subdiv2D::initDelaunay {
 
 =for sig
 
-  Signature: (float [phys] pt(n2=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Signature: (float [phys] pt(n2=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $res = Subdiv2D_insert($pt, $self);
+ Subdiv2D_insert($pt, $res, $self);  # all arguments given
+ $res = $pt->Subdiv2D_insert($self); # method call
+ $pt->Subdiv2D_insert($res, $self);
 
 =for ref
 
@@ -12424,38 +13087,37 @@ Point to insert.
 
 Returns: the ID of the point.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_insert ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_insert> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12436 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::insert {
   barf "Usage: PDL::OpenCV::Subdiv2D::insert(\$self,\$pt)\n" if @_ < 2;
   my ($self,$pt) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$pt undefined" if !defined $pt;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_insert_int($pt,$res,$self);
   !wantarray ? $res : ($res)
 }
-#line 12450 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12455 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12463,7 +13125,13 @@ sub PDL::OpenCV::Subdiv2D::insert {
 
 =for sig
 
-  Signature: (float [phys] ptvec(n2=2,n2d0); Subdiv2DWrapper * self)
+ Signature: (float [phys] ptvec(n2=2,n2d0); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ Subdiv2D_insert2($ptvec, $self); # all arguments given
+ $ptvec->Subdiv2D_insert2($self); # method call
 
 =for ref
 
@@ -12486,37 +13154,36 @@ Points to insert.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_insert2 ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_insert2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12498 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::insert2 {
   barf "Usage: PDL::OpenCV::Subdiv2D::insert2(\$self,\$ptvec)\n" if @_ < 2;
   my ($self,$ptvec) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$ptvec undefined" if !defined $ptvec;
     
   PDL::OpenCV::Subdiv2D::_Subdiv2D_insert2_int($ptvec,$self);
   
 }
-#line 12511 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12516 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12524,7 +13191,15 @@ sub PDL::OpenCV::Subdiv2D::insert2 {
 
 =for sig
 
-  Signature: (float [phys] pt(n2=2); int [o,phys] edge(); int [o,phys] vertex(); int [o,phys] res(); Subdiv2DWrapper * self)
+ Signature: (float [phys] pt(n2=2); int [o,phys] edge(); int [o,phys] vertex(); int [o,phys] res(); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ ($edge, $vertex, $res) = Subdiv2D_locate($pt, $self);
+ Subdiv2D_locate($pt, $edge, $vertex, $res, $self);    # all arguments given
+ ($edge, $vertex, $res) = $pt->Subdiv2D_locate($self); # method call
+ $pt->Subdiv2D_locate($edge, $vertex, $res, $self);
 
 =for ref
 
@@ -12566,23 +13241,26 @@ Returns: an integer which specify one of the following five cases for point loca
     -  One of input arguments is invalid. A runtime error is raised or, if silent or "parent" error
        processing mode is selected, #PTLOC_ERROR is returned.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_locate ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_locate> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12578 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::locate {
   barf "Usage: PDL::OpenCV::Subdiv2D::locate(\$self,\$pt)\n" if @_ < 2;
   my ($self,$pt) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$pt undefined" if !defined $pt;
   my ($edge,$vertex,$res);
   $edge = PDL->null if !defined $edge;
   $vertex = PDL->null if !defined $vertex;
@@ -12590,16 +13268,12 @@ sub PDL::OpenCV::Subdiv2D::locate {
   PDL::OpenCV::Subdiv2D::_Subdiv2D_locate_int($pt,$edge,$vertex,$res,$self);
   !wantarray ? $res : ($edge,$vertex,$res)
 }
-#line 12594 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12599 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12607,7 +13281,15 @@ sub PDL::OpenCV::Subdiv2D::locate {
 
 =for sig
 
-  Signature: (float [phys] pt(n2=2); float [o,phys] nearestPt(n3=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Signature: (float [phys] pt(n2=2); float [o,phys] nearestPt(n3=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ ($nearestPt, $res) = Subdiv2D_findNearest($pt, $self);
+ Subdiv2D_findNearest($pt, $nearestPt, $res, $self);    # all arguments given
+ ($nearestPt, $res) = $pt->Subdiv2D_findNearest($self); # method call
+ $pt->Subdiv2D_findNearest($nearestPt, $res, $self);
 
 =for ref
 
@@ -12638,39 +13320,38 @@ Output subdivision vertex point.
 
 Returns: vertex ID.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_findNearest ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_findNearest> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12650 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::findNearest {
   barf "Usage: PDL::OpenCV::Subdiv2D::findNearest(\$self,\$pt)\n" if @_ < 2;
   my ($self,$pt) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$pt undefined" if !defined $pt;
   my ($nearestPt,$res);
   $nearestPt = PDL->null if !defined $nearestPt;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_findNearest_int($pt,$nearestPt,$res,$self);
   !wantarray ? $res : ($nearestPt,$res)
 }
-#line 12665 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12670 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12678,7 +13359,13 @@ sub PDL::OpenCV::Subdiv2D::findNearest {
 
 =for sig
 
-  Signature: (float [o,phys] edgeList(n2=4,n2d0); Subdiv2DWrapper * self)
+ Signature: (float [o,phys] edgeList(n2=4,n2d0); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $edgeList = Subdiv2D_getEdgeList($self);
+ Subdiv2D_getEdgeList($edgeList, $self);  # all arguments given
 
 =for ref
 
@@ -12701,38 +13388,36 @@ Output vector.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_getEdgeList ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_getEdgeList> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12713 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::getEdgeList {
   barf "Usage: PDL::OpenCV::Subdiv2D::getEdgeList(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($edgeList);
   $edgeList = PDL->null if !defined $edgeList;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_getEdgeList_int($edgeList,$self);
   !wantarray ? $edgeList : ($edgeList)
 }
-#line 12727 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12732 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12740,7 +13425,13 @@ sub PDL::OpenCV::Subdiv2D::getEdgeList {
 
 =for sig
 
-  Signature: (int [o,phys] leadingEdgeList(n2d0); Subdiv2DWrapper * self)
+ Signature: (int [o,phys] leadingEdgeList(n2d0); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $leadingEdgeList = Subdiv2D_getLeadingEdgeList($self);
+ Subdiv2D_getLeadingEdgeList($leadingEdgeList, $self);  # all arguments given
 
 =for ref
 
@@ -12762,38 +13453,36 @@ Output vector.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_getLeadingEdgeList ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_getLeadingEdgeList> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12774 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::getLeadingEdgeList {
   barf "Usage: PDL::OpenCV::Subdiv2D::getLeadingEdgeList(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($leadingEdgeList);
   $leadingEdgeList = PDL->null if !defined $leadingEdgeList;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_getLeadingEdgeList_int($leadingEdgeList,$self);
   !wantarray ? $leadingEdgeList : ($leadingEdgeList)
 }
-#line 12788 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12793 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12801,7 +13490,13 @@ sub PDL::OpenCV::Subdiv2D::getLeadingEdgeList {
 
 =for sig
 
-  Signature: (float [o,phys] triangleList(n2=6,n2d0); Subdiv2DWrapper * self)
+ Signature: (float [o,phys] triangleList(n2=6,n2d0); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $triangleList = Subdiv2D_getTriangleList($self);
+ Subdiv2D_getTriangleList($triangleList, $self);  # all arguments given
 
 =for ref
 
@@ -12824,38 +13519,36 @@ Output vector.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_getTriangleList ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_getTriangleList> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12836 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::getTriangleList {
   barf "Usage: PDL::OpenCV::Subdiv2D::getTriangleList(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($triangleList);
   $triangleList = PDL->null if !defined $triangleList;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_getTriangleList_int($triangleList,$self);
   !wantarray ? $triangleList : ($triangleList)
 }
-#line 12850 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12855 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12863,7 +13556,15 @@ sub PDL::OpenCV::Subdiv2D::getTriangleList {
 
 =for sig
 
-  Signature: (int [phys] idx(n2d0); float [o,phys] facetCenters(n4=2,n4d0); Subdiv2DWrapper * self; [o] vector_vector_Point2fWrapper * facetList)
+ Signature: (int [phys] idx(n2d0); float [o,phys] facetCenters(n4=2,n4d0); Subdiv2DWrapper * self; [o] vector_vector_Point2fWrapper * facetList)
+ Types: (double)
+
+=for usage
+
+ ($facetCenters, $facetList) = Subdiv2D_getVoronoiFacetList($idx, $self);
+ Subdiv2D_getVoronoiFacetList($idx, $facetCenters, $self, $facetList);    # all arguments given
+ ($facetCenters, $facetList) = $idx->Subdiv2D_getVoronoiFacetList($self); # method call
+ $idx->Subdiv2D_getVoronoiFacetList($facetCenters, $self, $facetList);
 
 =for ref
 
@@ -12891,38 +13592,37 @@ Output vector of the Voronoi facets center points.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_getVoronoiFacetList ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_getVoronoiFacetList> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12903 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::getVoronoiFacetList {
   barf "Usage: PDL::OpenCV::Subdiv2D::getVoronoiFacetList(\$self,\$idx)\n" if @_ < 2;
   my ($self,$idx) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$idx undefined" if !defined $idx;
   my ($facetList,$facetCenters);
   $facetCenters = PDL->null if !defined $facetCenters;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_getVoronoiFacetList_int($idx,$facetCenters,$self,$facetList);
   !wantarray ? $facetCenters : ($facetList,$facetCenters)
 }
-#line 12917 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12922 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -12930,7 +13630,15 @@ sub PDL::OpenCV::Subdiv2D::getVoronoiFacetList {
 
 =for sig
 
-  Signature: (int [phys] vertex(); int [o,phys] firstEdge(); float [o,phys] res(n4=2); Subdiv2DWrapper * self)
+ Signature: (int [phys] vertex(); int [o,phys] firstEdge(); float [o,phys] res(n4=2); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ ($firstEdge, $res) = Subdiv2D_getVertex($vertex, $self);
+ Subdiv2D_getVertex($vertex, $firstEdge, $res, $self);    # all arguments given
+ ($firstEdge, $res) = $vertex->Subdiv2D_getVertex($self); # method call
+ $vertex->Subdiv2D_getVertex($firstEdge, $res, $self);
 
 =for ref
 
@@ -12956,39 +13664,41 @@ Optional. The first edge ID which is connected to the vertex.
 
 Returns: vertex (x,y)
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_getVertex ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_getVertex> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 12968 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::getVertex {
   barf "Usage: PDL::OpenCV::Subdiv2D::getVertex(\$self,\$vertex)\n" if @_ < 2;
   my ($self,$vertex) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$vertex undefined" if !defined $vertex;
   my ($firstEdge,$res);
   $firstEdge = PDL->null if !defined $firstEdge;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_getVertex_int($vertex,$firstEdge,$res,$self);
   !wantarray ? $res : ($firstEdge,$res)
 }
-#line 12983 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 12988 "Imgproc.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 getEdge
 
@@ -13027,13 +13737,9 @@ Parameter specifying which of the related edges to return.
 
 Returns: edge ID related to the input edge.
 
-
 =cut
-#line 13033 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 nextEdge
 
@@ -13058,13 +13764,9 @@ Subdivision edge ID.
 Returns: an integer which is next edge ID around the edge origin: eOnext on the
     picture above if e is the input edge).
 
-
 =cut
-#line 13064 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 rotateEdge
 
@@ -13097,13 +13799,9 @@ Parameter specifying which of the edges of the same quad-edge as the input
 
 Returns: one of the edges ID of the same quad-edge as the input edge.
 
-
 =cut
-#line 13103 "Imgproc.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 symEdge
 
@@ -13113,21 +13811,23 @@ Returns: one of the edges ID of the same quad-edge as the input edge.
 
  $res = $obj->symEdge($edge);
 
-
 =cut
-#line 13119 "Imgproc.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 13816 "Imgproc.pm"
 
 
 =head2 Subdiv2D_edgeOrg
 
 =for sig
 
-  Signature: (int [phys] edge(); float [o,phys] orgpt(n3=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Signature: (int [phys] edge(); float [o,phys] orgpt(n3=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ ($orgpt, $res) = Subdiv2D_edgeOrg($edge, $self);
+ Subdiv2D_edgeOrg($edge, $orgpt, $res, $self);    # all arguments given
+ ($orgpt, $res) = $edge->Subdiv2D_edgeOrg($self); # method call
+ $edge->Subdiv2D_edgeOrg($orgpt, $res, $self);
 
 =for ref
 
@@ -13153,39 +13853,38 @@ Output vertex location.
 
 Returns: vertex ID.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_edgeOrg ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_edgeOrg> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 13165 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::edgeOrg {
   barf "Usage: PDL::OpenCV::Subdiv2D::edgeOrg(\$self,\$edge)\n" if @_ < 2;
   my ($self,$edge) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$edge undefined" if !defined $edge;
   my ($orgpt,$res);
   $orgpt = PDL->null if !defined $orgpt;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_edgeOrg_int($edge,$orgpt,$res,$self);
   !wantarray ? $res : ($orgpt,$res)
 }
-#line 13180 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 13185 "Imgproc.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -13193,7 +13892,15 @@ sub PDL::OpenCV::Subdiv2D::edgeOrg {
 
 =for sig
 
-  Signature: (int [phys] edge(); float [o,phys] dstpt(n3=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Signature: (int [phys] edge(); float [o,phys] dstpt(n3=2); int [o,phys] res(); Subdiv2DWrapper * self)
+ Types: (double)
+
+=for usage
+
+ ($dstpt, $res) = Subdiv2D_edgeDst($edge, $self);
+ Subdiv2D_edgeDst($edge, $dstpt, $res, $self);    # all arguments given
+ ($dstpt, $res) = $edge->Subdiv2D_edgeDst($self); # method call
+ $edge->Subdiv2D_edgeDst($dstpt, $res, $self);
 
 =for ref
 
@@ -13219,39 +13926,41 @@ Output vertex location.
 
 Returns: vertex ID.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Subdiv2D_edgeDst ignores the bad-value flag of the input ndarrays.
+C<Subdiv2D_edgeDst> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 13231 "Imgproc.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Subdiv2D::edgeDst {
   barf "Usage: PDL::OpenCV::Subdiv2D::edgeDst(\$self,\$edge)\n" if @_ < 2;
   my ($self,$edge) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$edge undefined" if !defined $edge;
   my ($dstpt,$res);
   $dstpt = PDL->null if !defined $dstpt;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Subdiv2D::_Subdiv2D_edgeDst_int($edge,$dstpt,$res,$self);
   !wantarray ? $res : ($dstpt,$res)
 }
-#line 13246 "Imgproc.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 13251 "Imgproc.pm"
 
 
 
-#line 441 "../genpp.pl"
+
+
+#line 440 "../genpp.pl"
 
 =head1 CONSTANTS
 
@@ -13805,6 +14514,22 @@ sub PDL::OpenCV::Subdiv2D::edgeDst {
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGR2BGR()
 
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2BGR()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2BGR()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2BGR()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2BGR()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2RGB()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2RGB()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2RGB()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2RGB()
+
 =item PDL::OpenCV::Imgproc::COLOR_BayerBG2RGB()
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGB2RGB()
@@ -13821,6 +14546,14 @@ sub PDL::OpenCV::Subdiv2D::edgeDst {
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGR2GRAY()
 
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2GRAY()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2GRAY()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2GRAY()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2GRAY()
+
 =item PDL::OpenCV::Imgproc::COLOR_BayerBG2BGR_VNG()
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGB2BGR_VNG()
@@ -13828,6 +14561,22 @@ sub PDL::OpenCV::Subdiv2D::edgeDst {
 =item PDL::OpenCV::Imgproc::COLOR_BayerRG2BGR_VNG()
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGR2BGR_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2BGR_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2BGR_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2BGR_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2BGR_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2RGB_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2RGB_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2RGB_VNG()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2RGB_VNG()
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerBG2RGB_VNG()
 
@@ -13845,6 +14594,22 @@ sub PDL::OpenCV::Subdiv2D::edgeDst {
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGR2BGR_EA()
 
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2BGR_EA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2BGR_EA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2BGR_EA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2BGR_EA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2RGB_EA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2RGB_EA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2RGB_EA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2RGB_EA()
+
 =item PDL::OpenCV::Imgproc::COLOR_BayerBG2RGB_EA()
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGB2RGB_EA()
@@ -13860,6 +14625,22 @@ sub PDL::OpenCV::Subdiv2D::edgeDst {
 =item PDL::OpenCV::Imgproc::COLOR_BayerRG2BGRA()
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerGR2BGRA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2BGRA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2BGRA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2BGRA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2BGRA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerRGGB2RGBA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGRBG2RGBA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerBGGR2RGBA()
+
+=item PDL::OpenCV::Imgproc::COLOR_BayerGBRG2RGBA()
 
 =item PDL::OpenCV::Imgproc::COLOR_BayerBG2RGBA()
 
@@ -13999,16 +14780,10 @@ sub PDL::OpenCV::Subdiv2D::edgeDst {
 
 =item PDL::OpenCV::Imgproc::Subdiv2D::PREV_AROUND_RIGHT()
 
-
 =back
 
 =cut
-#line 14007 "Imgproc.pm"
-
-
-
-
-
+#line 14787 "Imgproc.pm"
 
 # Exit with OK status
 

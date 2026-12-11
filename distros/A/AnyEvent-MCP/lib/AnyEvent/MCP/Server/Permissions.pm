@@ -122,11 +122,13 @@ Rules are evaluated in order, with the first match deciding. For example:
    decision=deny
    action=^
 
-If any saved rule is invalid (including an obsolete pre-1.0 field), all
-saved rules are silently ignored and permissions are requested normally.
-Reading does not modify the file; the next ordinary save replaces it,
-discarding all old rules. Explicit saves do not validate rule semantics;
-file I/O errors still fail normally.
+An invalid saved rule (including an obsolete pre-1.0 field) is an error.
+The server checks the rules at construction and when reading them for
+permission checks. Repair the file explicitly; invalid rules are never
+silently ignored or discarded by saving a new permission. Automatic rules
+still take precedence. Explicit saves do not validate the supplied rule
+semantics; reading an existing malformed policy and file I/O errors fail.
+The standalone rule editor can inspect rules without the application's grant registry.
 
 An optional C<[preferences]> section stores the last selected scope kind
 as C<choice.NAME> and the last selected C<lifetime>. These values only
@@ -224,6 +226,14 @@ Every requested or implied grant must be declared.
 Optional display descriptions. The callback returns a description hash
 reference. These labels come from the server; request-supplied overrides
 are ignored.
+
+=item sandbox_grant_severities => { $grant => $severity, ... }
+
+Optional presentation hints for declared grants: C<normal> (the default),
+C<warning> or C<danger>. Helpers may use these to emphasize individual
+capabilities. They describe the server's assessment of the authority,
+not the authorization policy. Request-supplied overrides are ignored.
+They do not change grant implications, rule matching or critical requests.
 
 =item sandbox_implementation => $description
 
@@ -444,7 +454,7 @@ process-local rules instead of replacing them.
 
 Each rule is a pair C<[DECISION, SPEC]>. A specification consists of
 comma-separated names, without whitespace. An explicit selector
-C<action=>, C<tool=> or C<grants=> changes the axis; subsequent bare
+C<action=>, C<tool=>, C<grants=> or C<user=> changes the axis; subsequent bare
 names belong to that selector, starting with C<auto_axis> by default.
 
 For example, with mcp-fs:
@@ -452,16 +462,25 @@ For example, with mcp-fs:
    --auto-allow workdir-write,shared-tmp
    --auto-allow 'world-write,action!=admin,vcs-publish'
    --auto-allow action=inspect,read,grants=workdir-read
+   --auto-allow user=alice
+   --auto-allow 'user=global:alice,action!=admin'
 
 Tool and action names are exact, case-sensitive names, not patterns.
 Use the dispatched tool name, including any multibroker prefix.
-C<action!=> and C<tool!=> exclude the following names, up to the next
+C<action!=>, C<tool!=> and C<user!=> exclude the following names, up to the next
 explicit selector. Positive lists match any of their names, negative
 lists exclude all of theirs, and all specified axes must match.
 Repeated selectors accumulate names. Unspecified axes and C<*> match
 anything; C<*> cannot be combined with named values in the same positive
 selector. C<*> alone matches every permission request. Negated wildcards
 and C<grants!=> are not supported.
+
+User names match the authenticated (or trusted delegated) principal,
+as shown by C<--print-urls>. C<user=alice> is shorthand for
+C<user=global:alice>; use C<program:alice> or C<instance:alice> for
+other scopes. Named positive and negative user selectors require an
+identified user, and never match an anonymous request. C<user=*> alone
+places no restriction on the user, including anonymous requests.
 
 An allow rule with a grant list matches requests whose required grants
 are contained in the closure of that list. A deny rule with a grant
@@ -521,6 +540,7 @@ sub new {
       unless ref $ask eq "CODE" || !ref $ask && $ask =~ /\A(?:helper|tty|tk|ansi|xterm-ansi|auto|mcp|none)\z/;
 
    my $self = $class->SUPER::new (sandbox_grants => {}, actions => {}, rules => [], preferences => {},
+      sandbox_grant_severities => {},
       ask => $ask, timeout => 300, auto_axis => "action", %kv);
    $self->{auto_axis} =~ /\A(?:tool|action|grants)\z/
       or die "Invalid automatic permission default axis\n";
@@ -533,6 +553,14 @@ sub new {
    }
 
    $self->closure ([keys %{$self->{sandbox_grants}}]);
+   ref $self->{sandbox_grant_severities} eq "HASH"
+      or die "Invalid sandbox grant severities\n";
+   for my $grant (keys %{$self->{sandbox_grant_severities}}) {
+      my $severity = $self->{sandbox_grant_severities}{$grant};
+      exists $self->{sandbox_grants}{$grant} && defined $severity && !ref $severity
+         && $severity =~ /\A(?:normal|warning|danger)\z/
+         or die "Invalid sandbox grant severity for '$grant'\n";
+   }
    $self->_rule ($_) for @{$self->rules};
    $self->auto_rules ($auto_rules);
    $self
@@ -555,7 +583,7 @@ sub auto_rules {
       my %sets;
       my $axis = $self->{auto_axis};
       for my $value (split /,/, $spec, -1) {
-         my $explicit = $value =~ s/\A(tool|action|grants)(!?=)//;
+         my $explicit = $value =~ s/\A(tool|action|grants|user)(!?=)//;
          if ($explicit) {
             $axis = $1 . ($2 eq "!=" ? "!" : "");
             $axis ne "grants!" or die $error;
@@ -565,6 +593,12 @@ sub auto_rules {
          next if $explicit && $axis eq "grants" && !length $value;
          length $value && $value !~ /[\s=]/ && ($value eq "*" ? $axis !~ /!\z/ : $value !~ /\*/)
             or die $error;
+
+         if ($axis =~ /\Auser!?\z/ && $value ne "*") {
+            $value = "global:$value" unless $value =~ /:/;
+            $value =~ /\A(?:global|program|instance):[A-Za-z_][A-Za-z0-9_-]*\z/
+               or die $error;
+         }
          die "Unknown action '$value' in automatic permission rule '$spec'\n"
             if $axis =~ /\Aaction!?\z/ && $value ne "*"
                && keys %{$self->{actions}} && !exists $self->{actions}{$value};
@@ -576,7 +610,7 @@ sub auto_rules {
       }
 
       my %rule = (decision => $decision, action => "^");
-      for my $axis (qw(action tool)) {
+      for my $axis (qw(action tool user)) {
          my $pattern = "^";
          if (my $not = $sets{"$axis!"}) {
             $pattern .= "(?!(?:" . join ("|", map quotemeta $_, sort keys %$not) . ")\\z)";
@@ -585,7 +619,7 @@ sub auto_rules {
             $pattern .= "(?:" . join ("|", map quotemeta $_, sort keys %$yes) . ")\\z"
                unless $yes->{"*"};
          }
-         $rule{$axis} = $pattern if $pattern ne "^";
+         $rule{$axis eq "user" ? "match.user" : $axis} = $pattern if $pattern ne "^";
       }
 
       my $grants = $sets{grants};
@@ -720,28 +754,23 @@ sub _read_rules {
 
    my @rules;
    my %preferences;
-   my $valid = eval {
-      for (@{AnyEvent::MCP::Config::parse_ini (AnyEvent::MCP::file_load ($self->{file}, $fh), $self->{file})}) {
-         my ($name, $kv) = @$_;
-         if ($name eq "") {
-            %$kv and die "$self->{file}: permission rule outside [rule]\n";
-         } elsif ($name eq "rule") {
-            push @rules, $kv;
-         } elsif ($name eq "preferences") {
-            %preferences = (%preferences, %$kv);
-         } else {
-            die "$self->{file}: invalid permission rule section '$name'\n";
-         }
+   for (@{AnyEvent::MCP::Config::parse_ini (AnyEvent::MCP::file_load ($self->{file}, $fh), $self->{file})}) {
+      my ($name, $kv) = @$_;
+      if ($name eq "") {
+         %$kv and die "$self->{file}: permission rule outside [rule]\n";
+      } elsif ($name eq "rule") {
+         push @rules, $kv;
+      } elsif ($name eq "preferences") {
+         %preferences = (%preferences, %$kv);
+      } else {
+         die "$self->{file}: invalid permission rule section '$name'\n";
       }
-      1
-   };
-   my $error = $@;
+   }
    close $fh or die "$self->{file}: $!\n";
 
-   die $error if $edit && !$valid;
-   $valid or return ([], {});
    # The standalone editor has no application-specific capability registry.
-   $edit or eval { $self->_rule ($_) for @rules; 1 } or @rules = ();
+   $edit or eval { $self->_rule ($_) for @rules; 1 }
+      or die "$self->{file}: $@";
    (\@rules, \%preferences)
 }
 
@@ -927,6 +956,7 @@ sub check {
          action_matcher             => $action_class,
          sandbox_grant_choices      => [sort keys %{$self->{sandbox_grants}}],
          sandbox_grant_descriptions => $descriptions || {},
+         sandbox_grant_severities   => $self->{sandbox_grant_severities},
          action_description         => $self->{actions}{$request->{action}},
          sandbox_implementation     => $implementation,
       }
@@ -973,7 +1003,7 @@ sub offer {
       (map { $_ => $prepared->{$_} } grep exists $prepared->{$_},
          qw(version name program multibroker_alias tool action action_description reason context
             selected_workdir paths details dimension_order sandbox_grants sandbox_grant_closure
-            sandbox_grant_choices sandbox_grant_descriptions sandbox_implementation lifetime_default)),
+            sandbox_grant_choices sandbox_grant_descriptions sandbox_grant_severities sandbox_implementation lifetime_default)),
       ($prepared->{critical} ? (critical => \1) : ()),
       decisions => [_decisions $prepared],
       lifetimes => [map { +{ value => $_->[0], label => $_->[1] } } @lifetimes],

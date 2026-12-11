@@ -15,6 +15,17 @@
 //   D2WS.unsubscribe('ws:collector:build');
 //   D2WS.resubscribe('ws:collector:build');
 //   D2WS.onstate(function (state) { ... });
+//   D2WS.send('ws:cmd@d2.ws.echo', 'ping');
+//
+// A state handler registered with onstate after the connection
+// already has a state is told the current state immediately, so
+// a late subscriber is never left guessing; a handler registered
+// before the first state fires hears the states as they come.
+// D2WS.send reports its outcome in its return value: true when
+// the frame went on the wire, false when the socket was not open
+// and nothing was sent. A failed send is never dropped silently
+// and never queued for later - the caller decides what to do
+// with the false.
 //
 // Handlers receive one frame object per frame: { raw, json },
 // where raw is the frame text and json is the parsed JSON value
@@ -26,7 +37,14 @@
 // text line stays a string, a JSON snapshot stays a value). The
 // library routes on the envelope identity alone and delivers
 // the payload unwrapped, so each handler hears only its own
-// subscription. A refusal travels in an envelope naming the
+// subscription. One identity has two spellings: a command
+// subscription whose name is the command itself can be written
+// in the long form (ws:cmd:<command>:<command>) or the short
+// form (ws:cmd@<command>), and the server treats the two as one
+// subscription whose frames travel under the short form. The
+// library canonicalises that pair the same way wherever an
+// identity enters or leaves it, so a page may subscribe with
+// either spelling and hear the stream. A refusal travels in an envelope naming the
 // identity it answers: it is delivered to that subscription's
 // handlers (with the envelope itself as the frame's json, so the
 // caller can see which identity was refused) and marks the
@@ -46,6 +64,21 @@
 
   var subscriptions = {};    // identity -> { handlers: [], live: bool }
   var stateHandlers = [];
+  var currentState = null;   // the last state fired, for late onstate replay
+
+  // The canonical form of a subscription identity: the long
+  // form of a command subscription whose name is the command
+  // itself (ws:cmd:<command>:<command>, with any arguments
+  // suffix kept) canonicalises to the short form
+  // (ws:cmd@<command>), the spelling the server sends that
+  // producer's frames under. Every other identity is its own
+  // canonical form.
+  function canonicalIdentity(identity) {
+    if (typeof identity !== 'string') return identity;
+    var m = /^ws:cmd:([^:]+):([^?]+)(?:\?([\s\S]*))?$/.exec(identity);
+    if (!m || m[1] !== m[2]) return identity;
+    return 'ws:cmd@' + m[2] + (m[3] ? '?' + m[3] : '');
+  }
   var socket = null;
   var connecting = false;
   var closedByUser = false;
@@ -78,14 +111,17 @@
     return scheme() + '//' + host + ':' + port;
   }
 
-  function fireState(state) {
-    stateHandlers.slice().forEach(function (fn) {
-      try { fn(state); } catch (err) {
-        if (global.console && typeof global.console.error === 'function') {
-          global.console.error('D2WS: a connection state handler threw for state ' + state + ':', err);
-        }
+  function deliverState(fn, state) {
+    try { fn(state); } catch (err) {
+      if (global.console && typeof global.console.error === 'function') {
+        global.console.error('D2WS: a connection state handler threw for state ' + state + ':', err);
       }
-    });
+    }
+  }
+
+  function fireState(state) {
+    currentState = state;
+    stateHandlers.slice().forEach(function (fn) { deliverState(fn, state); });
   }
 
   function deliver(identity, frame) {
@@ -140,21 +176,22 @@
     // subscribe attempt on the reserved identity and takes the
     // ordinary path below, refusal handling included.
     if (env.identity === LIVENESS_IDENTITY && typeof env.payload !== 'string') return;
+    var identity = canonicalIdentity(env.identity);
     var payload = env.payload;
     if (typeof payload === 'string') {
       if (/^(Subscription|Send) refused:/.test(payload)) {
-        deliverRefusal(env.identity, { raw: payload, json: env });
+        deliverRefusal(identity, { raw: payload, json: env });
         return;
       }
       var json = null;
       try { json = JSON.parse(payload); } catch (err) { json = null; }
-      deliver(env.identity, {
+      deliver(identity, {
         raw: payload,
         json: json && typeof json === 'object' ? json : null
       });
       return;
     }
-    deliver(env.identity, { raw: JSON.stringify(payload), json: payload });
+    deliver(identity, { raw: JSON.stringify(payload), json: payload });
   }
 
   function sendRaw(text) {
@@ -200,6 +237,7 @@
       openSocket();
     },
     subscribe: function (identity, handler) {
+      identity = canonicalIdentity(identity);
       var sub = subscriptions[identity] || (subscriptions[identity] = { handlers: [], live: false });
       if (handler && sub.handlers.indexOf(handler) < 0) sub.handlers.push(handler);
       if (!sub.live) {
@@ -209,12 +247,14 @@
       }
     },
     unsubscribe: function (identity) {
+      identity = canonicalIdentity(identity);
       var sub = subscriptions[identity];
       if (!sub || !sub.live) return;
       sub.live = false;
       sendRaw('unsubscribe ' + identity);
     },
     resubscribe: function (identity) {
+      identity = canonicalIdentity(identity);
       var sub = subscriptions[identity];
       if (!sub) return;
       if (sub.live) sendRaw('unsubscribe ' + identity);
@@ -223,16 +263,23 @@
       else openSocket();
     },
     send: function (identity, text) {
-      sendRaw('send ' + identity + ' ' + text);
+      if (socket && socket.readyState === 1) {
+        socket.send('send ' + canonicalIdentity(identity) + ' ' + text);
+        return true;
+      }
+      return false;
     },
     onstate: function (fn) {
-      if (fn && stateHandlers.indexOf(fn) < 0) stateHandlers.push(fn);
+      if (!fn) return;
+      if (stateHandlers.indexOf(fn) < 0) stateHandlers.push(fn);
+      if (currentState !== null) deliverState(fn, currentState);
     },
     unsubscribeAll: function () {
       Object.keys(subscriptions).forEach(function (identity) { D2WS.unsubscribe(identity); });
     },
     close: function () {
       closedByUser = true;
+      currentState = null;
       stale = false;
       if (staleTimer) { if (clearIntervalFn) clearIntervalFn(staleTimer); staleTimer = null; }
       if (reconnectTimer) { global.clearTimeout(reconnectTimer); reconnectTimer = null; }

@@ -11,7 +11,7 @@ configure_requires:
   ExtUtils::MakeMaker: '6.3002'
   PDL: '2.082'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.44, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.72, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -23,5 +23,10 @@ no_index:
     - inc
 requires:
   PDL: '2.079'
-version: 0.001
+resources:
+  IRC: irc://irc.perl.org/#pdl
+  bugtracker: https://github.com/PDLPorters/PDL-OpenCV/issues
+  homepage: http://pdl.perl.org/
+  repository: git://github.com/PDLPorters/PDL-OpenCV.git
+version: '0.002'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

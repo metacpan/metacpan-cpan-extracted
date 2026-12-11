@@ -67,9 +67,17 @@ and bearer header present the same static credential.
 
 =item name => $name
 
-Loads C<url>, C<bearer> and C<timeout> defaults from C<[client NAME]>.
+Loads C<url>, C<bearer>, C<proxy> and C<timeout> defaults from C<[client NAME]>.
 Explicit constructor arguments override them, including explicitly undefined
 credentials. Without a name no global configuration is accessed.
+
+=item proxy => $proxy
+
+An HTTP proxy URL (C<http://host:port>, default port 3128), C<none>
+or C<undef> to connect directly, or an AnyEvent::HTTP proxy array.
+Omitting this option uses the default AnyEvent::HTTP proxy, normally
+obtained from C<http_proxy> in the environment. Named configurations
+accept the URL or C<none>.
 
 =item timeout => $seconds
 
@@ -108,6 +116,7 @@ use common::sense;
 use AnyEvent::MCP ();
 use parent "AnyEvent::MCP::Client";
 use AnyEvent::HTTP ();
+use AnyEvent::Socket ();
 use MIME::Base64 ();
 use Scalar::Util qw(weaken);
 use AnyEvent::MCP::Config ();
@@ -119,7 +128,7 @@ sub new {
       my $settings = (AnyEvent::MCP::Config::global_config)->{section}{"client $kv{name}"} || {};
       %kv = (
          (map { exists $settings->{$_} ? ($_ => $settings->{$_}) : () }
-            qw(url bearer timeout)),
+            qw(url bearer proxy timeout)),
          %kv,
       );
    }
@@ -130,6 +139,17 @@ sub new {
       or die "HTTP Basic authentication is unsupported\n";
    die "Invalid bearer token\n" if defined $kv{bearer} && $kv{bearer} !~ /\A[^\s]+\z/;
 
+   if (defined $kv{proxy} && !ref $kv{proxy}) {
+      if ($kv{proxy} eq "none") {
+         $kv{proxy} = undef;
+      } else {
+         my ($authority) = $kv{proxy} =~ m{\Ahttp://([^/\s?#@]+)/?\z}i;
+         my ($host, $port) = defined $authority ? AnyEvent::Socket::parse_hostport ($authority, 3128) : ();
+         defined $host && length $host && $port =~ /\A[0-9]+\z/ && $port > 0 && $port <= 65535
+            or die "Invalid HTTP proxy URL (expected http://host:port or none)\n";
+         $kv{proxy} = [$host, $port, "http"];
+      }
+   }
    $class->SUPER::new (timeout => 300, %kv)
 }
 

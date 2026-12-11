@@ -2,16 +2,36 @@ package Acme::PrettyCure;
 use v5.44;
 use utf8;
 use experimental qw(builtin signature_named_parameters);
-our $VERSION = '2.1.0';
+our $VERSION = '3.0.0';
 
 use Acme::PrettyCure::Data;
 use Acme::PrettyCure::Work;
+use Acme::PrettyCure::Movie;
+use Acme::PrettyCure::I18N;
+
+# `use Acme::PrettyCure lang => 'en'`: the language of the names and the words (#53).
+sub import ($class, @args) {
+    die "Acme::PrettyCure takes lang => \$lang only: @args\n" if @args % 2;
+    my %args = @args;
+    die "Acme::PrettyCure takes lang => \$lang only: " . join(', ', sort keys %args) . "\n"
+        if grep { $_ ne 'lang' } keys %args;
+    $class->lang($args{lang}) if exists $args{lang};
+}
+
+# The language of the names and the words (Acme::PrettyCure::I18N); given one, sets it.
+sub lang ($class, @value) { Acme::PrettyCure::I18N->lang(@value) }
 
 # The girls of a team: a series (First, Smile, ...) or a team of the movies (AllStar, ...).
 sub girls ($class, $team = undef) {
-    $team ||= 'First';
-    my @names = Acme::PrettyCure::Data->members($team) or die "can't find $team at pretty cure";
+    $team //= 'First';    # only left out: 0 and '' are names of no team (#69)
+    my @names = Acme::PrettyCure::Data->members($team) or die "can't find $team at pretty cure\n";
     return $class->_get(@names);
+}
+
+# A girl by the name of her class (CureBlack, ...).
+sub girl ($class, $name) {
+    Acme::PrettyCure::Data->girl($name) or die "can't find $name at pretty cure\n";
+    return ($class->_get($name))[0];
 }
 
 sub members ($class, @args) { $class->girls(@args) }
@@ -32,6 +52,10 @@ sub now ($class, :$on = undef) {
 # A TV series (Acme::PrettyCure::Work) by its name, and all of them in the order they were on air.
 sub work  ($class, $name) { Acme::PrettyCure::Work->new(name => $name) }
 sub works ($class)        { Acme::PrettyCure::Work->all }
+
+# A movie (Acme::PrettyCure::Movie) by its name, and all of them in the order they were released.
+sub movie  ($class, $name) { Acme::PrettyCure::Movie->new(name => $name) }
+sub movies ($class)        { Acme::PrettyCure::Movie->all }
 
 # Every girl of AllStar transforms, team by team.
 sub allstar ($class) {
@@ -84,8 +108,26 @@ Acme::PrettyCure - All about Japanese battle heroine "Pretty Cure"
   say $work->title;                   # ハートキャッチプリキュア!
   say $tsubomi->fairy->name;          # シプレ
 
+  # 映画
+  my $movie = Acme::PrettyCure->movie('AllStarF');
+  say $movie->title;                  # 映画 プリキュアオールスターズF
+  my @f = Acme::PrettyCure->girls('AllStarF');    # 80 人
+
+  # 必殺技
+  my ($nagisa, $honoka) = Acme::PrettyCure->girls('First');
+  $nagisa->transform($honoka);
+  $nagisa->marble_screw($honoka);     # ブラックサンダー! ホワイトサンダー! ...
+
   # 端末に画像を出す（Kitty / iTerm2 / Sixel / 半ブロック）
   $tsubomi->image;
+
+  # 端末から（下の「precure コマンド」）
+  #   $ precure transform HeartCatch
+
+  # 誰も得をしない I18N
+  Acme::PrettyCure->lang('en');       # use Acme::PrettyCure lang => 'en'; でも
+  say $tsubomi->name;                 # Cure Blossom
+  say $work->title;                   # Heart Catch Precure
 
 =head1 DESCRIPTION
 
@@ -127,7 +169,7 @@ Moo は使わず、Perl 本体の C<feature 'class'> で書いています。キ
 
 =item * C<class> / C<field> / C<method> / C<ADJUST> / C<:isa> / C<:param>（5.38、試験的）
 
-L<Acme::PrettyCure::Girl>、L<Acme::PrettyCure::Team>、L<Acme::PrettyCure::Work>、L<Acme::PrettyCure::Fairy>、L<Acme::PrettyCure::Image> と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに C<Team> を C<:isa> で継いだクラス（futari / each / chain）
+L<Acme::PrettyCure::Girl>、L<Acme::PrettyCure::Team>、L<Acme::PrettyCure::Work>、L<Acme::PrettyCure::Fairy>、L<Acme::PrettyCure::SuperMove>、L<Acme::PrettyCure::Image> と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに C<Team> を C<:isa> で継いだクラス（futari / each / chain）
 
 =item * C<field :reader>、フィールドの初期値での C<__CLASS__>（5.40）
 
@@ -173,7 +215,13 @@ C<is_precure> の真偽値、クラスの読み込み（UNIVERSAL::require の�
 
   my @girls = Acme::PrettyCure->girls('AllStar');
 
-チーム（作品、またはオールスターズ映画のチーム）のメンバーを、L<Acme::PrettyCure::Girl> のオブジェクトで返す。チームを省くと C<First>（ふたりはプリキュア）。チームの名前は C<all_series> で分かる。
+チーム（作品、テレビシリーズの全員の C<AllStar>、またはオールスターズなどの作品をまたぐ映画）のメンバーを、L<Acme::PrettyCure::Girl> のオブジェクトで返す。チームを省くと C<First>（ふたりはプリキュア）。チームの名前は C<all_series> で分かる。作品の映画の名前（C<HappinessChargeMovie> など。C<movies> で分かる）も渡せる。
+
+=head2 girl
+
+  my $nagisa = Acme::PrettyCure->girl('CureBlack');
+
+キャラクターをひとり、クラスの名前（C<Acme::PrettyCure::Girl::> の後ろ）で返す。いない名前は死ぬ。
 
 =head2 members
 
@@ -189,7 +237,7 @@ C<girls> と同じ。
 
   my @names = Acme::PrettyCure->all_series;
 
-テレビシリーズと、オールスターズ映画のチームの名前を返す。
+テレビシリーズと、チーム（C<AllStar> と、作品をまたぐ映画）の名前を返す。
 
 =head2 now
 
@@ -213,11 +261,96 @@ C<girls> と同じ。
 
 すべての作品を、放送の順に返す。
 
+=head2 movie
+
+  my $movie = Acme::PrettyCure->movie('HappinessChargeMovie');
+  say $movie->title;              # 映画 ハピネスチャージプリキュア! 人形の国のバレリーナ
+  say $movie->released->ymd;      # 2014-10-11
+  my @girls = $movie->girls;
+
+映画を L<Acme::PrettyCure::Movie> のオブジェクトで返す。作品の映画と、オールスターズなどの作品をまたぐ映画がある。作品の映画は C<< $work->movies >> でも分かる。
+
+=head2 movies
+
+  my @movies = Acme::PrettyCure->movies;
+
+すべての映画を、公開の順に返す。
+
 =head2 allstar
 
   Acme::PrettyCure->allstar;
 
-オールスターズの全員が、作品ごとに変身する。
+テレビシリーズの全員（C<AllStar>）が、作品ごとに変身する。映画だけのプリキュア（キュアエコーなど）は入らない。
+
+=head2 lang
+
+  use Acme::PrettyCure lang => 'en';
+  Acme::PrettyCure->lang('en');
+  say Acme::PrettyCure->lang;     # en
+
+名前、題名、台詞の言語（下の「I18N」）。渡すと、その言語にする。
+
+=head1 precure コマンド
+
+  precure now                       # 今放送中の作品のメンバー（--on YYYY-MM-DD でその日）
+  precure works                     # テレビシリーズの一覧
+  precure girls Smile               # 作品やチームのメンバー（名前と、プリキュアの名前）
+  precure transform HeartCatch      # 変身
+  precure move First                # 変身して、最初の必殺技
+  precure allstar                   # テレビシリーズの全員が変身
+  precure image CureBlack           # 端末に画像を出す（--protocol、--width）
+  precure --lang en girls           # 英語で（下の「I18N」）
+  precure help                      # サブコマンドの一覧
+
+C<cpanm Acme::PrettyCure> で入る。チームを省くと C<First>。終了コードは、成功が 0、実行中の失敗（いないチーム、いない子）が 1、引数の誤り（知らないサブコマンドやオプション）が 2 で、誤りは使い方を添えて標準エラーに出す。中身は L<Acme::PrettyCure::CLI>。
+
+=head2 Docker で試す
+
+手元に Perl 5.44 が無くても、Docker のイメージ（C<ghcr.io/kan/p5-acme-prettycure>）で C<precure> を試せる。イメージの入口が C<precure> なので、C<docker run> の後ろにサブコマンドを書く。版ごとのタグ（C<3.0.0> など）と C<latest> があり、amd64 と arm64 で動く。
+
+  docker run --rm -it ghcr.io/kan/p5-acme-prettycure transform HeartCatch
+  docker run --rm -it ghcr.io/kan/p5-acme-prettycure --lang en girls Smile
+
+C<image> を試すときは、次のことに気を付ける。
+
+=over 4
+
+=item *
+
+端末の判定に使う環境変数（C<TERM>、C<TERM_PROGRAM>、C<KITTY_WINDOW_ID>、C<LC_TERMINAL>）は、C<-e> で渡さないとコンテナに届かない。C<TERM> は、C<-t> を付けると Docker が C<xterm> にするので、手元の値（C<xterm-kitty> など）を使うには C<-e TERM> が要る。判定できないと C<halfblock> で描く。描き方は C<--protocol> でも選べる。
+
+  docker run --rm -it -e TERM -e TERM_PROGRAM -e KITTY_WINDOW_ID -e LC_TERMINAL \
+      ghcr.io/kan/p5-acme-prettycure image CureBlack
+
+=item *
+
+Sixel が使えるかは端末に問い合わせて判定する（DA1）ので、C<-it> が要る。
+
+=item *
+
+画像は初回に公式サイトから取ってきて、コンテナの中の C<~/.cache/acme-prettycure> にキャッシュする。C<--rm> で消えないようにするには、そこをボリュームにする。
+
+  docker run --rm -it -v precure-cache:/home/precure/.cache ghcr.io/kan/p5-acme-prettycure image CureBlack
+
+=back
+
+=head1 I18N
+
+誰も得をしない I18N（L<Acme::PrettyCure::I18N>）。既定は日本語で、出力は今までと変わらない。英語（C<en>）にすると、次のように出る。
+
+=over 4
+
+=item *
+
+キャラクターの名前、妖精の名前、作品と映画の題名は、公式の英語の表記（海外での配信の名前と題名。無ければ英語版の Wikipedia）。映画の題名は、公式サイトの書き方のまま大文字のものが多い。Netflix の吹き替え版（Glitter Force）の名前は使わない
+
+=item *
+
+公式の訳が無い台詞と技の名前は、訳さずにヘボン式のローマ字にする（「プリキュア・マーブル・スクリュー」は「Purikyua Māburu Sukuryū」）。漢字を含む台詞は、辞書が無いと読めないので日本語のまま
+
+=back
+
+言語は C<lang> か、環境変数 C<ACME_PRETTYCURE_LANG> で決める。システムのロケール（C<LANG>）は見ない。
 
 =head1 キャラクター
 

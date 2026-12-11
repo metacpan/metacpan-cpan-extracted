@@ -574,6 +574,15 @@ normal prompt and browser status flow
 
 =item *
 
+a skill can carry a child skill - a skill folder inside its own
+C<skills> tree, with a config of its own - and collectors the child
+declares join the same fleet the same way, under names qualified by
+both skills, C<E<lt>parentE<gt>.E<lt>childE<gt>.E<lt>collector-nameE<gt>>:
+they run, earn records and reach the prompt and the menu exactly as a
+root-level skill's collectors do
+
+=item *
+
 disabled skills are excluded from that fleet until they are re-enabled
 
 =back

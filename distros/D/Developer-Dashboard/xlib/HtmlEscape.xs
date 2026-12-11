@@ -7,6 +7,7 @@
 #include "SystemMenuNative.h"
 #include "GoRoutineEvent.h"
 #include "GoRoutineEngine.h"
+#include "Ps1Engine.h"
 
 /* Native.xs is included at the end to keep every XSUB in one boot module. */
 
@@ -218,3 +219,4 @@ INCLUDE: Native.xs
 INCLUDE: GoRoutine012.xs
 INCLUDE: GoRoutineProcess.xs
 INCLUDE: SystemMenu.xs
+INCLUDE: Ps1.xs

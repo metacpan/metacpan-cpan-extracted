@@ -3,6 +3,9 @@
 requires 'perl' => '5.044';
 requires 'Time::Piece';
 
+# The language of the names and the words (Acme::PrettyCure::I18N). In the core.
+requires 'Locale::Maketext';
+
 # For `image`: fetched with HTTP::Tiny (core) over HTTPS, read and scaled with Imager.
 requires 'Imager';
 requires 'IO::Socket::SSL', '1.968';

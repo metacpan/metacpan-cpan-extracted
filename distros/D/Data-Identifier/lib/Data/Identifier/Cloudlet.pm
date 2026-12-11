@@ -17,7 +17,7 @@ use Carp;
 
 use Data::Identifier;
 
-our $VERSION = v0.39.04;
+our $VERSION = v0.39.05;
 
 my @_old_subobjects = qw(db extractor fii store);
 
@@ -177,7 +177,7 @@ Data::Identifier::Cloudlet - cloudlets of identifiable objects
 
 =head1 VERSION
 
-version v0.39.04
+version v0.39.05
 
 =head1 SYNOPSIS
 

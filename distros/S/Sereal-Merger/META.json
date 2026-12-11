@@ -41,8 +41,8 @@
       "test" : {
          "requires" : {
             "Data::Dumper" : "0",
-            "Sereal::Decoder" : "7.012",
-            "Sereal::Encoder" : "7.012",
+            "Sereal::Decoder" : "7.013",
+            "Sereal::Encoder" : "7.013",
             "Test::LongString" : "0",
             "Test::More" : "0.98"
          }
@@ -54,10 +54,9 @@
          "web" : "https://github.com/Sereal/Sereal/issues"
       },
       "repository" : {
-         "type" : "git",
-         "url" : "git://github.com/Sereal/Sereal.git"
+         "url" : "https://github.com/Sereal/Sereal.git"
       }
    },
-   "version" : "7.012",
+   "version" : "7.013",
    "x_serialization_backend" : "JSON::PP version 4.07"
 }

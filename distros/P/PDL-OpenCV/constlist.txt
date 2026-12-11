@@ -281,7 +281,7 @@ CV_64FC2
 CV_64FC3
 CV_64FC4
 CV_64FC|int n
-CV_PI
-CV_2PI
-CV_LOG2
 INT_MAX
+CV_PI||double
+CV_2PI||double
+CV_LOG2||double

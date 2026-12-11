@@ -609,6 +609,9 @@ boolean options describe tool behavior. All default to false; setting one
 to true emits its corresponding non-default MCP annotation. See
 L<AnyEvent::MCP::Server::Toolset/METHODS>.
 
+Optional C<_meta> supplies an arbitrary metadata object on the tool
+descriptor.
+
 C<$callback> receives an L<AnyEvent::MCP::Server::Request> object C<$req>
 and its C<< $req->{args} >> hash reference as C<$args>, for convenience.
 
@@ -714,6 +717,10 @@ which manage their own toolsets. Only registered tools appear.
 
 Emit operator-facing activity to the configured AnyEvent::Log destination,
 bypassing its diagnostic verbosity filter. C<--quiet> suppresses this log.
+
+The process-wide default log formatter installed by C<mcp_getoptions>
+escapes ASCII control characters (except line feeds, which delimit
+individually prefixed log lines). Custom formatters remain unaffected.
 
 =item mcp_log_request ($server, $req, %extra)
 
@@ -892,9 +899,11 @@ Add a repeatable process-local permission allow rule. C<*> matches every
 permission request; other values are comma-separated selectors. Bare names
 use the server's default selector, normally C<action>, for example
 C<--auto-allow GET,HEAD> with mcp-http or C<--auto-allow workdir-write>
-with mcp-fs. Explicit C<action=>, C<tool=> and C<grants=> selectors can
-be combined, for example C<--auto-allow 'world-write,action!=admin'>
-with mcp-fs. First matching rule wins, before saved rules and prompting.
+with mcp-fs. Explicit C<action=>, C<tool=>, C<grants=> and C<user=>
+selectors can be combined, for example
+C<--auto-allow 'world-write,action!=admin,user=alice'> with mcp-fs.
+User names default to the global scope; other scopes require their prefix.
+First matching rule wins, before saved rules and prompting.
 Only permission-checked operations are affected. See
 L<AnyEvent::MCP::Server::Permissions/auto_rules> for the complete syntax.
 
@@ -1070,6 +1079,7 @@ sub _mcp_log_init {
       my ($when, $ctx, $level, $message) = @_;
       my $stamp = substr +(AnyEvent::Log::format_time $when), 8, 14;
       my $source = $ctx == $AnyEvent::Log::LOG ? "" : "$AnyEvent::Log::LEVEL2STR[$level] $ctx->[0]: ";
+      $message =~ s/([\x00-\x09\x0b-\x1f\x7f])/sprintf "\\x%02x", ord $1/ge;
       join "", map "$stamp $identity $source$_\n", split /\n/, $message;
    };
 }

@@ -51,6 +51,13 @@ subtest convert => sub {
     is($T->deflate($T->clone_inflated($bools), \%STRING), '{"f":false,"t":true}', "Copied booleans still deflate as booleans");
 };
 
+subtest TO_JSON => sub {
+    is($T->TO_JSON(\%STRING, undef, '{"a":[1,2]}'), {a => [1, 2]}, "The JSON text decodes to its data");
+    is($T->TO_JSON('[null]'),                       [undef],       "with only the raw value given too");
+    my $data = {a => 1};
+    ref_is($T->TO_JSON(\%STRING, undef, $data), $data, "Data already decoded is returned unchanged");
+};
+
 subtest through_the_orm => sub {
     my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
     $dbh->do("CREATE TABLE docs (id INTEGER PRIMARY KEY, data JSON, extra_json TEXT, note TEXT)");

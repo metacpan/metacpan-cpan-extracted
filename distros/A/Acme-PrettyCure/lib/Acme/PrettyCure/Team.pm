@@ -12,6 +12,7 @@ use experimental qw(class keyword_any);
 class Acme::PrettyCure::Team;
 
 use Acme::PrettyCure::Data;
+use Acme::PrettyCure::I18N qw(loc);
 
 # `transform` of the series (the calls, the finale), or empty for a girl on her own.
 field $how :param :reader = {};
@@ -37,7 +38,7 @@ method transform ($leader, @buddies) {
 method check_needs ($leader, @buddies) {
     my $needs = $leader->needs or return;
     my $buddy = "Acme::PrettyCure::Girl::$needs->{buddy}";
-    die "$needs->{message}\n" unless any { $_ isa $buddy } @buddies;
+    die loc($needs->{message}) . "\n" unless any { $_ isa $buddy } @buddies;
 }
 
 # The name of the user, to call out to: of the account, or else of USER, LOGNAME or USERNAME (a uid
@@ -59,12 +60,13 @@ method after  ($leader, @buddies) { return }
 # Whether the leader starts the transform of her team: the first buddy has not transformed yet.
 method is_first (@buddies) { !($buddies[0] && $buddies[0]->is_precure) }
 
-# Says the lines with the placeholders filled in for this many buddies ({!}, {count}).
+# Says the lines with the placeholders filled in for this many buddies ({!}, {count}), in the language:
+# the whole line, filled in, as one (届けふたりの組曲! has a kanji, and is in Japanese as a whole).
 method say_lines ($leader, $lines, @buddies) {
     my $excla = '!' x (@buddies + 1);
     my $count = ($how->{count} // [])->[ scalar @buddies ] // '';
     for my $line (@$lines) {
-        $leader->say($line =~ s/\{!\}/$excla/gr =~ s/\{count\}/$count/gr);
+        $leader->say(loc($line =~ s/\{!\}/$excla/gr =~ s/\{count\}/$count/gr));
     }
 }
 
@@ -74,7 +76,7 @@ class Acme::PrettyCure::Team::Futari :isa(Acme::PrettyCure::Team);
 method check_needs ($leader, @buddies) {
     my $needs = $leader->needs or return;
     my $buddy = "Acme::PrettyCure::Girl::$needs->{buddy}";
-    die "$needs->{message}\n" unless $buddies[0] && $buddies[0] isa $buddy;
+    die loc($needs->{message}) . "\n" unless $buddies[0] && $buddies[0] isa $buddy;
 }
 
 method after ($leader, @buddies) {

@@ -353,6 +353,12 @@ nowhere: not in the menu, not on the dashboard and not in
 the prompt. If no collector opts in, there is no D2 item in
 the menu bar at all.
 
+A disabled collector is not a menu member at all. Whatever
+its indicator says, a collector whose configuration disables
+it does not appear in the click list and is not counted in
+any bucket, so it contributes nothing to the title; enabling
+it again restores it under the live membership rule below.
+
 Membership is live, not settled when the service starts.
 The menu follows the collectors while the service runs:
 stopping a collector removes it from the menu, and starting
@@ -371,7 +377,11 @@ collector has produced real output it appears as missing.
 Prompt output
 renders an explicit status glyph in front of the collector icon, so
 successful checks show fragments such as C<✅🔑> while failing or not-yet-run
-checks show fragments such as C<🚨🔑>. Under C<DD-OOP-LAYERS>, a deeper child layer no longer pins an inherited
+checks show fragments such as C<🚨🔑>. A paused collector - a
+timer-controlled collector outside its window, for example - shows
+the pause glyph, not the alarm: the alarm belongs to error states
+only, and the same mark is drawn on every surface that shows one,
+the prompt, the menu entries and the page's status icons. Under C<DD-OOP-LAYERS>, a deeper child layer no longer pins an inherited
 collector indicator at that default C<missing> placeholder just because the
 child runtime has its own F<.developer-dashboard/> folder.
 

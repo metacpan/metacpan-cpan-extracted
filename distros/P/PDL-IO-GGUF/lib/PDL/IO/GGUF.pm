@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.014';
+our $VERSION   = '0.015';
 our @EXPORT_OK = qw(rgguf wgguf gguf_header);
 
 # GGUF v3 constants
@@ -335,7 +335,7 @@ C<PDL::IO::GGUF> provides pure-Perl reading and writing of GGUF v3 binary files
 =head1 TUTORIAL
 
 This tutorial demonstrates the GGUF v3 model weight and metadata workflow
-(analogous to C<gguf-py> / C<llama.cpp> inspection tools) in idiomatic Perl
+(analogous to C<gguf-py> / C<llama.cpp> inspection tools) in Perl
 and L<PDL>.
 
 =head2 1. Write Tensors and Model Metadata to a GGUF File

@@ -6,6 +6,8 @@
 #include <memory>
 #include <string>
 
+using PdlFaissIdx = decltype(faiss::Index::ntotal);
+
 struct PdlFaissIndex {
     std::unique_ptr<faiss::Index> index;
 };
@@ -52,7 +54,7 @@ extern "C" int64_t pdl_faiss_ntotal(const PdlFaissIndex* idx) {
 
 extern "C" int pdl_faiss_add(PdlFaissIndex* idx, int64_t n, const float* x) {
     try {
-        idx->index->add(static_cast<faiss::idx_t>(n), x);
+        idx->index->add(static_cast<PdlFaissIdx>(n), x);
         return 1;
     } catch (const std::exception& e) {
         g_last_error = e.what();
@@ -70,11 +72,11 @@ extern "C" int pdl_faiss_search(
 ) {
     try {
         idx->index->search(
-            static_cast<faiss::idx_t>(nq),
+            static_cast<PdlFaissIdx>(nq),
             xq,
-            static_cast<faiss::idx_t>(k),
+            static_cast<PdlFaissIdx>(k),
             distances,
-            reinterpret_cast<faiss::idx_t*>(labels)
+            reinterpret_cast<PdlFaissIdx*>(labels)
         );
         return 1;
     } catch (const std::exception& e) {

@@ -1,6 +1,0 @@
-{
-   "detail" : "Findings ledger item 19 (Test2-Harness-UI quickorm worktree, AI_DOCS/quickorm-migration-findings.md). 0.002011 would still work functionally, but the chain-wide v7 default needs this release.",
-   "kind" : "note",
-   "sentence" : "Release order: Test2-Plugin-UUID 0.002012 ships before Test2-Harness, which requires it.",
-   "time" : 1796373288
-}

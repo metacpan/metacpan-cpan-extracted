@@ -44,7 +44,7 @@ no_index:
 provides:
   YAML::Tiny:
     file: lib/YAML/Tiny.pm
-    version: '1.77'
+    version: '1.78'
 requires:
   B: '0'
   Carp: '0'
@@ -59,7 +59,7 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=YAML-Tiny
   homepage: https://github.com/Perl-Toolchain-Gang/YAML-Tiny
   repository: https://github.com/Perl-Toolchain-Gang/YAML-Tiny.git
-version: '1.77'
+version: '1.78'
 x_Dist_Zilla:
   perl:
     version: '5.045005'
@@ -604,7 +604,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: v1.77
+          tag: v1.78
           tag_format: v%V
           tag_message: v%v%t%n%n%c
         Dist::Zilla::Role::Git::Repo:

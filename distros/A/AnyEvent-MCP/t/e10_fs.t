@@ -11,6 +11,7 @@ BEGIN { delete $ENV{http_proxy} }
 use AnyEvent ();
 use AnyEvent::Util ();
 use AnyEvent::Handle ();
+use AnyEvent::Socket ();
 use AnyEvent::MCP::Client::HTTP ();
 use AnyEvent::MCP::Client::JSONL ();
 use AnyEvent::MCP::Server::Permissions ();
@@ -193,6 +194,7 @@ exit ((grep $_ eq "diff", @ARGV) ? 1 : 0);
 my @command = ($^X, "-Ilib", "bin/mcp-fs", "--stdio", "--ask", "mcp", "--bwrap", "$dir/bwrap", "$dir/work");
 my %env = (
    HOME => "$dir/home", XDG_CONFIG_HOME => "$dir/config",
+   no_proxy => "127.0.0.1",
    SSH_AUTH_SOCK => "$dir/agent", MCP_TEST_INHERIT => "inherited value",
    DISPLAY => ":91.2",
    WAYLAND_DISPLAY => "wayland-test",
@@ -270,8 +272,7 @@ my @probes = map AnyEvent::MCP::decode_json ($_), split /\n/, read_file "$dir/sa
 ok (grep {
    index (join ("\0", @$_), "--setenv\0PATH\0/usr/bin:/usr/sbin:/bin:/sbin:/usr/local/bin:/usr/local/sbin") >= 0
 } @probes), "sandbox PATH prefers base-system bin/sbin pairs over local programs";
-ok (grep { $_->[-30] eq "perl" && $_->[-29] eq "-e"
-   && $_->[-28] =~ /use 5\.008004/ } @probes),
+ok (grep { join ("\0", @$_) =~ /\0perl\0-e\0#perl\n   use 5\.008004;/ } @probes),
    "automatic Perl bootstrap and executable discovery run inside the sandbox";
 
 my ($exec_tool) = grep $_->{name} eq "exec", @$tools;
@@ -363,9 +364,12 @@ ok MIME::Base64::decode_base64 ($result->{structuredContent}{data}) eq "one\ntwo
    "successive compatible Perl calls reuse one sandbox worker";
 
 SKIP: {
-   skip "extended GNU sed tests (PERL_ANYEVENT_MCP_TESTS=1)", 16
+   skip "extended GNU sed tests (PERL_ANYEVENT_MCP_TESTS=1)", 17
       unless ($ENV{PERL_ANYEVENT_MCP_TESTS} || 0) >= 1;
-   skip "GNU sed is unavailable", 16 unless $utility{sed};
+   skip "GNU sed is unavailable", 17 unless $utility{sed};
+
+   $result = call "read-lines" => { path => "read", ranges => ["1\x{661}"] };
+   ok $result->{isError}, "read-lines rejects non-ASCII digits";
 
    $result = call "read-lines" => { path => "read", ranges => ["2,3", "1"] };
    ok @{$result->{content}} == 4
@@ -488,6 +492,99 @@ $evicted->recv;
 undef $eviction_poll;
 undef $eviction_deadline;
 ok !(kill 0 => $cached_pid), "evicting an incompatible cached worker terminates and reaps it";
+
+SKIP: {
+   skip "curl unavailable in filesystem worker", 25 unless $tool{"import-file"};
+   require Digest::SHA;
+   my $definition = $tool{"import-file"};
+   is_deeply $definition->{_meta}, { "openai/fileParams" => ["file"] }, "native file metadata";
+   my $file_schema = $definition->{inputSchema}{properties}{file};
+   is_deeply [sort keys %{$file_schema->{properties}}], [qw(download_url file_id file_name mime_type)], "all four file fields declared";
+   is_deeply [sort @{$file_schema->{required}}], [qw(download_url file_id)], "only mandatory file fields required";
+   ok !grep ($_->{type} ne "string", values %{$file_schema->{properties}}), "file fields have string type";
+
+   my $body = pack ("C*", 0..255) x 8193;
+   my ($port, @requests);
+   my $listener = AnyEvent::Socket::tcp_server "127.0.0.1", 0, sub {
+      my $h;
+      $h = AnyEvent::Handle->new (
+         fh => $_[0],
+         on_error => sub { $h->destroy; undef $h },
+         on_eof   => sub { $h->destroy; undef $h },
+      );
+      $h->push_read (line => "\r\n\r\n", sub {
+         my ($h, $head) = @_;
+         my ($uri) = $head =~ m{\AGET (\S+) HTTP/};
+         push @requests, $uri;
+         my ($code, $extra, $data) = (200, "", $body);
+         if ($uri =~ m{\A/redirect\?}) {
+            ($code, $extra, $data) = (302, "Location: /binary?signature=a%2Bb\r\n", "");
+         } elsif ($uri eq "/denied") {
+            ($code, $data) = (403, "expired signature");
+         } elsif ($uri eq "/partial") {
+            ($code, $data) = (206, "partial");
+         } elsif ($uri eq "/badredirect") {
+            ($code, $extra, $data) = (302, "Location: file:///etc/passwd\r\n", "");
+         } elsif ($uri eq "/empty") {
+            $data = "";
+         } elsif ($uri eq "/race") {
+            write_file "$dir/work/import-race", "other writer";
+         } elsif ($uri eq "/slow") {
+            return;
+         }
+         my $framing = $uri eq "/chunked"
+            ? "Transfer-Encoding: chunked\r\n" : "Content-Length: " . (length ($data) + ($uri eq "/short" ? 1 : 0)) . "\r\n";
+         $data = (sprintf "%x\r\n", length $data) . $data . "\r\n0\r\n\r\n" if $uri eq "/chunked";
+         $h->push_write ("HTTP/1.1 $code Test\r\nConnection: close\r\n$framing$extra\r\n$data");
+         $h->on_drain (sub { $h->destroy; undef $h });
+      });
+   }, sub { $port = $_[2] };
+   my $origin = "http://127.0.0.1:$port";
+   my $import = sub {
+      my ($path, $uri, %options) = @_;
+      call "import-file", {
+         file => { download_url => "$origin$uri", file_id => "file_fixture" },
+         path => $path, %options,
+      }
+   };
+   $result = $import->("import-binary", "/redirect?signature=a%2Bb");
+   is_deeply $result->{structuredContent}, { bytes => length ($body), sha256 => Digest::SHA::sha256_hex ($body) },
+      "large binary import returns exact size and hash" or diag AnyEvent::MCP::encode_json ($result);
+   ok -f "$dir/work/import-binary" && read_file ("$dir/work/import-binary") eq $body, "import preserves binary contents";
+   is_deeply \@requests, ["/redirect?signature=a%2Bb", "/binary?signature=a%2Bb"], "signed URL and redirect preserved";
+   is_deeply [sort @{$prompts[-1]{sandbox_grants}}], [qw(host-network workdir-write)], "import requests both write and network";
+   ok !(grep $_ eq "--unshare-net", @{sandbox_args ()}), "import worker uses granted network";
+   unlike read_file ("$dir/sandbox.log"), qr/signature=a%2Bb/, "signed URL not in argv";
+   unlike AnyEvent::MCP::encode_json ($prompts[-1]), qr/signature=a%2Bb/, "signed URL not in permission details";
+   my $n = @requests;
+   $result = $import->("import-binary", "/empty");
+   ok $result->{isError} && @requests == $n, "existing destination refused before download";
+   ok -f "$dir/work/import-binary" && read_file ("$dir/work/import-binary") eq $body, "existing destination unchanged";
+   $result = $import->("import-empty", "/empty");
+   ok !$result->{isError} && -f "$dir/work/import-empty" && !-s _, "empty file imported successfully";
+   for my $uri (qw(denied partial short badredirect)) {
+      $result = $import->("import-$uri", "/$uri");
+      ok $result->{isError} && !-e "$dir/work/import-$uri", "$uri response leaves no destination";
+   }
+   $result = $import->("import-chunked", "/chunked", max_bytes => 65536);
+   ok $result->{isError} && !-e "$dir/work/import-chunked", "unknown-length response obeys byte cap";
+   $result = $import->("import-slow", "/slow", timeout => 1);
+   ok $result->{isError} && !-e "$dir/work/import-slow", "slow response times out without destination";
+   $result = $import->("import-race", "/race");
+   ok $result->{isError} && read_file ("$dir/work/import-race") eq "other writer", "concurrent destination not clobbered";
+   ok !glob ("$dir/work/.mcp-import-*"), "normal success and failure clean up temporary files";
+   $n = @requests;
+   $deny = 1;
+   $result = $import->("import-denied-permission", "/empty");
+   ok $result->{isError} && @requests == $n && !-e "$dir/work/import-denied-permission", "permission denial precedes network";
+   $deny = 0;
+   $reduce = 1;
+   $result = $import->("import-reduced", "/empty");
+   ok $result->{isError} && @requests == $n && !-e "$dir/work/import-reduced", "reduced grants cannot fetch";
+   $reduce = 0;
+   $result = call "import-file", { path => "import-bad", file => { file_id => "file_fixture", download_url => "file:///etc/passwd" } };
+   ok $result->{isError} && @requests == $n && !-e "$dir/work/import-bad", "non-HTTP source rejected";
+}
 
 SKIP: {
    skip "extended GNU find test (PERL_ANYEVENT_MCP_TESTS=1)", 5
@@ -745,6 +842,11 @@ for my $backend (qw(git svn cvs hg)) {
    ok join (",", sort @{$prompts[-1]{sandbox_grants}}) eq
       ($backend eq "cvs" ? "ssh-agent,workdir-read" : "workdir-read"),
       "$backend diff requests the appropriate sandbox grants";
+   is_deeply $prompts[-1]{sandbox_grant_severities}, {
+      (map { $_ => "warning" } qw(homedir-read world-read host-network host-gpu shared-tmp host-process-read)),
+      (map { $_ => "danger" } qw(homedir-write world-write ssh-agent host-x11 host-wayland
+         user-dbus host-dbus host-proc host-process-debug host-process-environment host-process-memory)),
+   }, "$backend prompt describes the mcp-fs security boundary";
    my $mounts = sandbox_args ();
    is mount_for ($mounts, "$dir/home/.gitconfig"), $backend eq "git" ? "--ro-bind-try" : undef,
       "$backend read mounts Git config only for Git";
@@ -755,7 +857,8 @@ for my $backend (qw(git svn cvs hg)) {
    ok !mount_for ($mounts, "$dir/home"), "$backend read does not mount entire home";
    my @log = split /\n/, read_file "$dir/vcs.log";
    my $argv = AnyEvent::MCP::decode_json $log[-1];
-   ok $argv->[-1] eq ($backend eq "svn" ? "./-strange@" : "./-strange")
+   my $operand = $backend eq "cvs" ? "-strange" : $backend eq "svn" ? "./-strange@" : "./-strange";
+   ok $argv->[-1] eq $operand
       && grep ($_ eq "--", @$argv), "$backend filenames cannot become options";
    $result = call "vcs-read" => { operation => "status", backend => $backend, max_lines => 1 };
    ok !$result->{isError} && $result->{structuredContent}{exit} == 0
@@ -773,7 +876,7 @@ for my $backend (qw(git svn cvs hg)) {
       "$backend log requests appropriate network/SSH authority";
    @log = split /\n/, read_file "$dir/vcs.log";
    $argv = AnyEvent::MCP::decode_json $log[-1];
-   ok $argv->[-1] eq ($backend eq "svn" ? "./-strange@" : "./-strange")
+   ok $argv->[-1] eq $operand
       && grep ($_ eq "--", @$argv), "$backend log file path remains a literal argument";
    ok (($backend eq "git" && grep ($_ eq "--no-decorate", @$argv))
       || ($backend eq "cvs" && grep ($_ eq "-N", @$argv))
@@ -795,12 +898,17 @@ for my $backend (qw(git svn cvs hg)) {
 
 }
 File::Path::mkpath ("$dir/work/sub", 0, 0700);
+$result = call "vcs-read" => { operation => "status", backend => "cvs", files => ["./sub/file", "./-strange"] };
+my $cvs_argv = AnyEvent::MCP::decode_json ((split /\n/, read_file "$dir/vcs.log")[-1]);
+ok !$result->{isError} && $result->{structuredContent}{exit} == 0, "CVS status accepts operands in different directories";
+is_deeply [@$cvs_argv[-3 .. -1]], ["--", "sub/file", "-strange"], "CVS omits redundant ./ from nested and root operands";
+
 for my $backend (qw(git svn cvs hg)) {
    $result = call "vcs-read" => { operation => "diff", backend => $backend, cwd => "sub", files => ["../-strange"] };
    my @log = split /\n/, read_file "$dir/vcs.log";
    my $argv = AnyEvent::MCP::decode_json $log[-1];
    ok !$result->{isError} && read_file ("$dir/vcs-cwd.log") eq "$dir/work/sub"
-      && $argv->[-1] eq ($backend eq "svn" ? "./../-strange@" : "./../-strange")
+      && $argv->[-1] eq ($backend eq "cvs" ? "../-strange" : $backend eq "svn" ? "./../-strange@" : "./../-strange")
       && $prompts[-1]{reason} =~ /\Q$dir\/work\/sub\E/,
       "$backend runs in cwd with relative filenames and displays command directory";
 }
@@ -859,7 +967,7 @@ ok !$result->{isError} && $result->{structuredContent}{exit} == 1
    && $prompts[-1]{dimensions}{workdir}{value} eq "$dir/work",
    "VCS infers combined cwd, external file and SSH grants";
 my $external_argv = AnyEvent::MCP::decode_json ((split /\n/, read_file "$dir/vcs.log")[-1]);
-is $external_argv->[-1], "./../home/.gitconfig", "external file is passed as a literal relative operand";
+is $external_argv->[-1], "../home/.gitconfig", "external file is passed as a literal relative operand";
 $before_vcs = read_file "$dir/vcs.log";
 $reduce = 1;
 $result = call "vcs-read" => { operation => "status", backend => "git", files => ["../home/.gitconfig"] };
@@ -902,10 +1010,10 @@ for my $case (
    [svn => switch   => "write",   1, { destination => "^/branches/topic" }, [qw(switch -- ^/branches/topic .)]],
    [svn => branch   => "publish", 1, { source => "^/trunk", destination => "^/branches/topic", message => $message },
       ["copy", "-m", $message_bytes, "--", "^/trunk", "^/branches/topic"]],
-   [cvs => add      => "write",   1, { files => ["-strange"] }, [qw(add -- ./-strange)]],
-   [cvs => commit   => "publish", 1, { files => ["-strange"], message => $message }, ["commit", "-m", $message_bytes, "--", "./-strange"]],
+   [cvs => add      => "write",   1, { files => ["-strange"] }, [qw(add -- -strange)]],
+   [cvs => commit   => "publish", 1, { files => ["-strange"], message => $message }, ["commit", "-m", $message_bytes, "--", "-strange"]],
    [cvs => update   => "write",   1, { revision => "topic" }, [qw(update -d -r topic --)]],
-   [cvs => branch   => "publish", 1, { branch => "topic", files => ["-strange"] }, [qw(tag -b -- topic ./-strange)]],
+   [cvs => branch   => "publish", 1, { branch => "topic", files => ["-strange"] }, [qw(tag -b -- topic -strange)]],
    [hg  => add      => "write",   0, { files => ["-strange"] }, [qw(add -- ./-strange)]],
    [hg  => commit   => "write",   0, { files => ["-strange"], message => $message }, ["commit", "-m", $message_bytes, "--", "./-strange"]],
    [hg  => pull     => "write",   1, { remote => "default" }, [qw(pull -- default)]],
@@ -1412,7 +1520,7 @@ $client->close;
 
 my (@dynamic_prompts, $dynamic_deny, $dynamic_reduce);
 $client = AnyEvent::MCP::Client::JSONL->new (
-   command => [@command[0 .. $#command - 1], "--dynamic", "$dir/work"], env => \%env,
+   command => \@command, env => \%env,
    client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => sub {
       my ($client, $req) = @_;
@@ -1435,8 +1543,9 @@ $result = call "workdir-add" => { path => "$dir/other" };
 my $dynamic_id = $result->{structuredContent}{id};
 ok !$result->{isError} && $dynamic_id < 0 && $dynamic_id >= -99999 && @dynamic_prompts == 3
    && $dynamic_prompts[-1]{action} eq "admin"
+   && $dynamic_prompts[-1]{critical}
    && $dynamic_prompts[-1]{dimensions}{subject}{value} eq "$dir/other"
-   && join (",", @{$dynamic_prompts[-1]{sandbox_grants}}) eq "world-write", "adding workdir requires path-scoped admin approval";
+   && join (",", @{$dynamic_prompts[-1]{sandbox_grants}}) eq "world-write", "adding workdir requires critical path-scoped admin approval";
 $result = call "file-read" => { workdir => $dynamic_id, path => "data" };
 ok !$result->{isError} && @dynamic_prompts == 4
    && $dynamic_prompts[-1]{dimensions}{workdir}{value} eq "$dir/other", "temporary workdir uses normal path-specific approval";
@@ -1446,6 +1555,75 @@ call "workdir-remove" => { workdir => $dynamic_id };
 $result = call exec => { workdir => 1, argv => [$^X, "-e", "print 1"], sandbox_grants => ["all-workdirs-read"], reason => "read all after removal" };
 ok !$result->{isError} && !exists last_workdir_mounts ()->{"$dir/other"}, "all-workdirs excludes removed directory";
 $client->close;
+
+# Saved approvals belong to logical paths, not temporary workdir IDs.
+{
+   my @dynamic_command = (@command[0 .. $#command - 1], "--name", "dynamic-rules");
+   my ($approve, $prompts) = (1, 0);
+   my $start = sub {
+      $client = AnyEvent::MCP::Client::JSONL->new (
+         command => [@dynamic_command, @_], env => \%env,
+         client_capabilities => { elicitation => { form => {} },
+            extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
+         on_request => sub {
+            my ($client, $req) = @_;
+            ++$prompts;
+            my $request = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
+            $req->reply ($approve ? { action => "accept", content => {
+               decision => "allow-always", sandbox_grants => $request->{sandbox_grants},
+               map { ("dim_$_", "exact") } keys %{$request->{dimensions}},
+            } } : { action => "decline" });
+         },
+      );
+   };
+   $start->("$dir/work");
+   my $result = call "workdir-add" => { path => "$dir/other" };
+   my $id = $result->{structuredContent}{id};
+   ok !$result->{isError} && $id < 0 && $prompts == 1, "save exact administrative approval for temporary path";
+   $result = call "file-read" => { workdir => $id, path => "data" };
+   ok !$result->{isError} && $prompts == 2, "save exact read approval for temporary workdir";
+   my $file = "$dir/config/anyevent-mcp/rules/fs-dynamic-rules.ini";
+   my $rules = read_file $file;
+   like $rules, qr{^match\.subject\s*=\s*\Q$dir/other\E$}m, "administrative rule matches logical pathname";
+   like $rules, qr{^match\.workdir\s*=\s*\Q$dir/other\E$}m, "read rule matches logical pathname";
+
+   $approve = 0;
+   $result = call "workdir-remove" => { workdir => $id };
+   ok !$result->{isError}, "remove approved temporary workdir";
+   is read_file ($file), $rules, "removal preserves saved rules unchanged";
+   $result = call "file-read" => { workdir => $id, path => "data" };
+   ok $result->{isError} && $result->{content}[0]{text} =~ /Unknown workdir ID/,
+      "saved rules do not keep a removed workdir ID usable";
+
+   $result = call "workdir-add" => { path => "$dir/other" };
+   $id = $result->{structuredContent}{id};
+   ok !$result->{isError} && $id < 0, "saved admin approval permits re-adding the same path";
+   $result = call "file-read" => { workdir => $id, path => "data" };
+   ok !$result->{isError} && $prompts == 2, "saved read approval applies after re-adding the path";
+   $result = call "file-read" => { workdir => 1, path => "read" };
+   ok $result->{isError} && $prompts == 3, "saved read approval does not extend to another workdir";
+
+   $client->close;
+   $client->wait_stopped;
+   $start->("$dir/work");
+   $result = call workdirs => {};
+   unlike $result->{content}[0]{text}, qr/^-\d+\t/m, "temporary registration disappears on restart";
+   $result = call "workdir-add" => { path => "$dir/other" };
+   $id = $result->{structuredContent}{id};
+   ok !$result->{isError} && $id < 0, "saved admin approval survives restart";
+   $result = call "file-read" => { workdir => $id, path => "data" };
+   ok !$result->{isError} && $prompts == 3, "saved read approval survives restart";
+   is read_file ($file), $rules, "restart and re-add preserve saved rules unchanged";
+
+   $client->close;
+   $client->wait_stopped;
+   $start->("$dir/other");
+   $result = call "file-read" => { path => "data" };
+   ok !$result->{isError} && $prompts == 3, "temporary workdir approval also applies to same configured path";
+   $client->close;
+   $client->wait_stopped;
+}
+
 
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@command[0 .. $#command - 1], $other_identity, "$dir/work"], env => \%env,
@@ -1566,6 +1744,15 @@ $full_grant = 1;
 $result = call exec => { argv => $direct_argv, sandbox_grants => [], reason => "direct test" };
 ok !$result->{isError} && $result->{structuredContent}{stdout} eq "direct" && -f "$dir/work/direct-exec-ran",
    "unsandboxed exec runs after full approval even with a narrow client request";
+{
+   my $path = "$dir/work/one argument";
+   open my $fh, ">", $path or die "$path: $!";
+   print {$fh} "#!/bin/sh\nprintf literal\n";
+   close $fh or die "$path: $!";
+   chmod 0700, $path or die "$path: $!";
+   $result = call exec => { argv => ["./one argument"], reason => "literal executable name" };
+   is $result->{structuredContent}{stdout}, "literal", "single argv element is executed literally";
+}
 $client->close;
 
 # Persist exactly this command with the full authority direct execution receives.

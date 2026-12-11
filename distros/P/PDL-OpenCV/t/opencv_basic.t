@@ -13,6 +13,20 @@ my $data = (xvals(5,8,3)+10*yvals(5,8,3)+zvals(1,1,3))->mv(2,0);
 my $slice = float $data(0);
 my $slice2 = long $data(0:2);
 
+my $buildinfo = PDL::OpenCV::getBuildInformation();
+like $buildinfo, qr/General configuration for OpenCV/, 'has OpenCV build information';
+like PDL::OpenCV::getVersionString(), qr/[45]\.\d+\.\d+/, 'has valid OpenCV version';
+like PDL::OpenCV::getVersionMajor(), qr/^[45]$/, 'has valid OpenCV major version';
+like PDL::OpenCV::getVersionMinor(), qr/^\d+$/, 'has valid OpenCV minor version';
+like PDL::OpenCV::getVersionRevision(), qr/^\d+$/, 'has valid OpenCV revision';
+my $tick_count = long PDL::OpenCV::getTickCount();
+isa_ok $tick_count, 'PDL', 'has valid OpenCV tick count';
+my $tick_freq = float PDL::OpenCV::getTickFrequency();
+isa_ok $tick_freq, 'PDL', 'has valid OpenCV tick frequency';
+is sprintf("%0.07f", PDL::OpenCV::CV_PI), '3.1415927', "PI is a double";
+is sprintf("%0.07f", PDL::OpenCV::CV_2PI), '6.2831853', "2PI is a double";
+is sprintf("%0.07f", PDL::OpenCV::CV_LOG2), '0.6931472', "LOG2 is a double";
+
 is_deeply [map $_->sclr, (minMaxLoc $slice)[0..1]], [0,74],'minMaxIdx';
 is PDL::OpenCV::CV_8UC3(), 16, 'depth constant';
 is COLOR_GRAY2RGB, 8, 'colour-conversion constant exported';

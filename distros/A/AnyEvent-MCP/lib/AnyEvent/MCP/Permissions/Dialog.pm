@@ -16,6 +16,23 @@ sub label {
    [label => { text => display ($text), role => $role || "normal" }]
 }
 
+sub grant_role {
+   my ($request, $grant) = @_;
+   my $severity = $request->{sandbox_grant_severities}{$grant};
+   $severity eq "warning" || $severity eq "danger" ? $severity : "strong"
+}
+
+sub grant_summary {
+   my ($request, $title, @grants) = @_;
+   return label ("$title (none)", "strong") unless @grants;
+
+   [spans => {runs => [
+      [$title, "strong"],
+      (map [display ($grants[$_] . ($_ < $#grants ? "," : "")),
+         grant_role ($request, $grants[$_])], 0 .. $#grants),
+   ]}]
+}
+
 sub button {
    my ($action, $label, $role) = @_;
    [button => { action => $action, label => $label, role => $role || "normal", expand => 1 }]
@@ -130,16 +147,18 @@ sub header {
    my @implied = grep !$requested{$_}, @{$request->{sandbox_grant_closure} || []};
    (
       label (join (" / ", ($demo ? "DEMO ONLY" : "ANYEVENT::MCP"),
-         $critical ? "CRITICAL REQUEST" : $rule ? "PERSISTENT RULE" : "PERMISSION REQUEST",
-         (length $identity ? $identity : ())), $critical ? "danger" : "eyebrow"),
+         $critical ? "CRITICAL REQUEST" : $rule ? "PERSISTENT RULE" : "PERMISSION REQUEST"), $critical ? "danger" : "eyebrow"),
+      (length $identity ? label ($identity, "heading") : ()),
       label ($title, "operation"),
       ($rule ? label ($decision eq "allow-always" ? "Allow future matching requests" : "Deny future matching requests", "section")
              : length $request->{action_description} ? label ($request->{action_description}, "caption") : ()),
-      label (($rule ? "Originally requested: " : "Requested capabilities: ") . (@grants ? join (", ", @grants) : "(none)"), "section"),
-      (@implied ? label ("Implied capabilities: " . join (", ", @implied), "caption") : ()),
+      grant_summary ($request, $rule ? "Originally requested:" : "Requested capabilities:", @grants),
+      (@implied ? grant_summary ($request, "Implied capabilities:", @implied) : ()),
       ($demo ? label ("Simulation: no execution or saved rules.", "caption") : ()),
       ($critical || $admin || $unsandboxed ? [vbox => { style => "alert" },
-         ($critical ? label ("CRITICAL: Return does nothing. Approve deliberately (click or Space).", "danger") : ()),
+         ($critical ? label ($rule
+            ? "CRITICAL: Return does nothing. Approve deliberately. When in doubt, deny."
+            : "CRITICAL: Return never allows. Enter a denial message and press Return to deny.", "danger") : ()),
          ($admin ? label ("ADMINISTRATIVE ACTION: can change available authority.", "danger") : ()),
          ($unsandboxed ? label ("NO SANDBOX: full host-user privileges.", "danger") : ()),
       ] : ()),
@@ -157,7 +176,7 @@ sub authority {
       label ("Sandbox: " . ($request->{sandbox_implementation} || "not specified"), "caption"),
       (@grants || @implied
          ? [pairs => {rows => [map [display ($_), display (($requested{$_} ? "" : "(implied) ")
-               . ($request->{sandbox_grant_descriptions}{$_} || ""))], @grants, @implied]}]
+               . ($request->{sandbox_grant_descriptions}{$_} || "")), grant_role ($request, $_)], @grants, @implied]}]
          : label ("No additional sandbox grants requested.")),
    )
 }
@@ -176,7 +195,8 @@ sub prompt {
    while (1) {
       my ($action, $values) = $ui->dialog (
          title   => $demo ? "MCP permission demo" : $request->{critical} ? "MCP critical permission request" : "MCP permission request",
-         default => $request->{critical} ? "" : "default",
+         default => "default",
+         ($request->{critical} ? (default_nonblank => "message") : ()),
          focus   => "message",
          values  => { message => $message },
          width   => 1060,
@@ -194,7 +214,7 @@ sub prompt {
                ),
             ],
             [entry => {name => "message", label => $request->{critical}
-               ? "Denial message (optional; sent to caller)"
+               ? "Denial message (Return denies if nonblank)"
                : "Denial message (Return allows if blank, denies otherwise)", max => 2048}],
             [hbox => {},
                button ("deny-once", "Deny once"),
@@ -210,7 +230,7 @@ sub prompt {
       return {decision => "deny-once"} unless defined $action;
       $message = $values->{message};
       if ($action eq "default") {
-         next if $request->{critical};
+         next if $request->{critical} && $message !~ /\S/;
          $action = $message =~ /\S/ ? "deny-once" : "allow-once";
       }
       my $answer = AnyEvent::MCP::Permissions::Ask::decision ($request, {
@@ -291,11 +311,11 @@ sub rule {
    }
    if ($allow) {
       my %selected = map { $_ => 1 } @{$request->{sandbox_grants}};
-      for my $grant (@{$request->{sandbox_grant_choices}}) {
+      for my $grant (sort {$selected{$b} <=> $selected{$a}} @{$request->{sandbox_grant_choices}}) {
          $values{"grant_$grant"} = $selected{$grant} ? 1 : 0;
          my $description = $request->{sandbox_grant_descriptions}{$grant};
          push @grants, [check => {name => "grant_$grant",
-            label => display ($grant)}];
+            label => display ($grant), role => grant_role ($request, $grant)}];
          push @grants, label ($description, "caption") if length $description;
       }
    }

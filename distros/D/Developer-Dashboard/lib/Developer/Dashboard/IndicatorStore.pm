@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '6.50';
+our $VERSION = '6.55';
 
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
 use Fcntl qw(:flock);
@@ -28,7 +28,7 @@ my $STATUS_ICONS = {
     error => {
         wrong     => '&#x1F6A8;',
         stopped   => '&#x1F6A8;',
-        paused    => '&#x1F6A8;',
+        paused    => '&#x23F8;&#xFE0F;',
         insecure  => '&#x1F6A8;',
         reloading => '&#x1F6A8;',
         missing   => '&#x1F6A8;',
@@ -58,7 +58,7 @@ my $PROMPT_STATUS_ICONS = {
     error => {
         wrong     => '🚨',
         stopped   => '🚨',
-        paused    => '🚨',
+        paused    => "\x{23F8}\x{FE0F}",
         insecure  => '🚨',
         reloading => '🚨',
         missing   => '🚨',
@@ -932,13 +932,18 @@ sub page_header_items {
     my @indicators = ref($indicators) eq 'ARRAY' ? @{$indicators} : $self->list_indicators;
     for my $indicator (@indicators) {
         next if exists $indicator->{prompt_visible} && !$indicator->{prompt_visible};
+        # Item 99: the name is never displayed - the alias falls back
+        # alias, then icon, then a real label (a label equal to the
+        # name counts as no label), and to nothing after that.
+        my $real_label = defined $indicator->{label} && $indicator->{label} ne ''
+          && !( defined $indicator->{name} && $indicator->{label} eq $indicator->{name} )
+          ? $indicator->{label}
+          : '';
         my $alias = defined $indicator->{alias} && $indicator->{alias} ne ''
           ? $indicator->{alias}
           : defined $indicator->{icon} && $indicator->{icon} ne ''
           ? $indicator->{icon}
-          : defined $indicator->{label} && $indicator->{label} ne ''
-          ? $indicator->{label}
-          : $indicator->{name};
+          : $real_label;
         push @items, {
             prog   => $indicator->{name},
             alias  => $alias,

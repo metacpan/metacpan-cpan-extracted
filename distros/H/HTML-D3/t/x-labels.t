@@ -1,0 +1,57 @@
+#!/usr/bin/env perl
+
+# Category names along the x axis of a stacked bar or combo chart were always
+# level, so dates and other long names ran into each other.  Now each chart
+# measures the widest name against the width of a band and, when one does not
+# fit, draws them at 45 degrees and widens the bottom margin, so the names and
+# the axis title stay inside the chart.  What the browser lays out cannot be
+# checked here; these check that the charts do the measuring and turning.
+#
+# A stacked chart's segments also came out of a hash, in a new order (so new
+# colours) on every run; they now keep the order the data first names them.
+
+use strict;
+use warnings;
+
+use Test::Most;
+
+use HTML::D3;
+
+my @days = map { "2026-11-$_" } 10 .. 20;
+
+my %cases = (
+	render_stacked_bar_snippet => [ [ map { { cat => $_, seg => 'pass', val => 1 } } @days ], { x_label => 'day' } ],
+	render_combo_snippet       => [ [ map { { x => $_, bar_val => 1, line_val => 2 } } @days ] ],
+);
+
+for my $method (sort keys %cases) {
+	my $html = HTML::D3->new(title => 'T')->$method(@{ $cases{$method} })->{html};
+
+	like($html, qr/var rotateX = false;/, "$method decides whether to turn the names");
+	like($html, qr/getComputedTextLength\(\)/, "$method measures them");
+	like($html, qr/margin\.bottom \+= grow;\s+innerH\s+-= grow;/, "$method makes room below the plot");
+	like($html, qr/if \(rotateX\) xAxisG\.selectAll\("text"\)\.attr\("transform","rotate\(-45\)"\)/,
+		"$method turns them when they do not fit");
+	my ($fit)   = $html =~ /var rotateX = false;/g ? ($-[0]) : ();
+	my ($scale) = $html =~ /var xScale = d3\.scaleBand\(\)/g ? ($-[0]) : ();
+	ok(defined($fit) && defined($scale) && $fit < $scale, "$method measures before it lays out the axis");
+}
+
+subtest 'a horizontal stacked chart has nothing to turn' => sub {
+	my $html = HTML::D3->new(title => 'T')->render_stacked_bar_snippet(
+		[ map { { cat => $_, seg => 'a', val => 1 } } @days ], { orient => 'h' })->{html};
+	like($html, qr/var rotateX = false;/, 'rotateX is still defined');
+	unlike($html, qr/getComputedTextLength/, 'but nothing is measured');
+};
+
+subtest 'segments keep the order the data names them' => sub {
+	my @segs = map { "s$_" } 1 .. 20;
+	my $rows = [ map { { cat => 'c', seg => $_, val => 1 } } @segs ];
+	for my $run (1 .. 3) {
+		my $html = HTML::D3->new(title => 'T')->render_stacked_bar_snippet($rows)->{html};
+		my ($json) = $html =~ /var segs = (\[[^\]]*\]);/;
+		is($json, '[' . join(',', map { qq{"$_"} } @segs) . ']', "run $run: first named, first listed");
+	}
+};
+
+done_testing();

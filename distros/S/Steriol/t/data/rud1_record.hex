@@ -1,0 +1,6 @@
+# value: do { tie my %r, "Steriol::Hash::Ordered", zeta => 1, alpha => "a"; \%r }
+# options: plugin => rud1
+# show: ordered{U"zeta" => I1, U"alpha" => U"a"}
+3df3746c 010400
+52 27 04 7a 65 74 61 01 27 05 61 6c 70 68 61 27
+01 61

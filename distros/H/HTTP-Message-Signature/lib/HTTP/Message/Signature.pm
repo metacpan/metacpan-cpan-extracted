@@ -33,7 +33,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.2.1';
+our $VERSION = 'v0.2.2';
 
 
 
@@ -95,9 +95,11 @@ has signature_agent => (
             return $self->request->uri;
         }
         if ( $agent =~ /\A [a-z\*][a-z0-1_\-\.\*]* = /ax ) {
-            my ($key) = $self->headers->header("signature-agent-key") || $self->signature_labels;
+            my $key = $self->headers->header("signature-agent-key") || $self->_get_default_label ;
             my $agents = HTTP::StructuredField->parse_dictionary( $agent );
-            $agent = $agents->get( unquote($key) )->value;
+            $agent = $agents->get( unquote($key) );
+            croak "expected string or token" unless $agent->is_string || $agent->is_token;
+            return $agent->value;
         }
         return $agent;
     }
@@ -320,11 +322,12 @@ sub check_signature( $self, $options = undef ) {
 
     my $pk = $class->new($key);
 
-    my $sig = $self->signature_header->get($label)->value;
+    my $sig = $self->signature_header->get($label);
+    return "expected byte sequence for signature" unless $sig->is_byteseq;
 
     my $base = $self->_generate_signature_base($options);
 
-    $pk->verify_message( $sig, $base, @params )
+    $pk->verify_message( $sig->value, $base, @params )
         or return "signature failed";
 
     if ( $self->is_response && $options->{check_digest} ) {
@@ -338,11 +341,13 @@ sub check_signature( $self, $options = undef ) {
             my $digests = HTTP::StructuredField->parse_dictionary( join(",", @digests ) );
 
             my $alg = first { $digests->exists($_) } qw/ sha-512 sha-256 /;
+            my $dig = $digests->get($alg);
+            return "expected byte sequence for digest" unless $dig->is_byteseq;
 
             my $d = Crypt::Digest->new( uc( $alg =~ s/\-//gr ) );
             # Note: RFC 9530 the Content-Digest is of the encoded content
             $d->add( $self->message->content );
-            unless ( $d->digest eq $digests->get($alg)->value ) {
+            unless ( $d->digest eq $dig->value ) {
                 return "content-digest ${alg} does not match";
             }
 
@@ -366,6 +371,7 @@ sub _get_default_label($self) {
 
 sub _get_input_from_label( $self, $label ) {
     my $input = $self->signature_input->get($label) or croak "signature-input label ${label} was not found";
+    croak "expected inner list for signature-input label ${label}" unless $input->is_inner_list;
     return $input;
 }
 
@@ -510,11 +516,13 @@ HTTP::Message::Signature - Verify HTTP Message Signatures (RFC 9421)
 
 =head1 VERSION
 
-version v0.2.1
+version v0.2.2
 
 =head1 SYNOPSIS
 
     use HTTP::Message::Signature;
+
+    use Syntax::Keyword::Try;
 
     # To verify a request
 
@@ -534,6 +542,7 @@ version v0.2.1
 
     # To verify a response
 
+    use HTTP::Request;
     use LWP::UserAgent;
 
     my $agent    = LWP::UserAgent->new(...);
@@ -726,7 +735,7 @@ When true (by default), the created time is checked.
 
 When true, a digest of the encoded content is checked against the C<Content-Digest> header, if there is one.
 
-It is not enabled by default, and is only called for responses, if there is a header.
+It is not enabled by default, and is only called for responses, if there is a C<Signature-Input> header.
 
 Added in v0.2.0.
 

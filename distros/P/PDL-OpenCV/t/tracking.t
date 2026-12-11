@@ -21,8 +21,10 @@ use PDL::OpenCV::Objdetect;
 
 my $cc = PDL::OpenCV::CascadeClassifier->new;
 my $CC_DIR = '';
-my ($loaded) = $cc->load($CC_DIR.'/haarcascades/haarcascade_frontalface_alt.xml') if $CC_DIR;
-die "Failed to load" if $CC_DIR and !$loaded;
+if ($CC_DIR) {
+  my ($loaded) = $cc->load($CC_DIR.'/haarcascades/haarcascade_frontalface_alt.xml');
+  die "Failed to load" if $CC_DIR and !$loaded;
+}
 
 my $vfile='t/frames.avi';
 my $vc = PDL::OpenCV::VideoCapture->new;
@@ -53,7 +55,7 @@ while ($res) {
   my ($contours) = findContours($binary,RETR_TREE,CHAIN_APPROX_SIMPLE,[0,0]);
   rectangle2($frame, $box, [255,0,0,0]);
   drawContours($frame,$contours,-1,[0,255,0,0]);
-  $lsd->drawSegments($frame, $lines);
+  $lsd->drawSegments($frame->float, $lines);
   if ($CC_DIR) {
     my ($objects) = $cc->detectMultiScale(equalizeHist($gray));
     rectangle2($frame, $objects, [0,255,255,0]); # broadcasting

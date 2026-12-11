@@ -1,0 +1,12 @@
+Revision history for Alien-libggml
+
+0.004  2026-12-11
+        - Declare IO::Socket::SSL, Net::SSLeay, and URI in share {}.
+        - Standardize alienfile probe/share layout.
+        - Rename distribution and module from Alien-GGML / Alien::GGML to Alien-libggml / Alien::libggml and update repository metadata to PDLPorters/Alien-libggml.
+
+0.003  2026-12-07
+        - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
+
+0.001   2026-11-24
+        - Initial cross-platform Alien::Build distribution for ggml.

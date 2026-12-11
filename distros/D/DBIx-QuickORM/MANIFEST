@@ -141,6 +141,7 @@ t/acceptance/QueryDeflation.t
 t/acceptance/QueryValues.t
 t/acceptance/RowClassOption.t
 t/acceptance/RowDataCopies.t
+t/acceptance/RowJSON.t
 t/acceptance/RowLifecycle.t
 t/acceptance/Rows.t
 t/acceptance/SQLBuilder.t
@@ -247,6 +248,7 @@ t/unit/LookupTable/Identity.t
 t/unit/LookupTable/Scoped.t
 t/unit/LookupTable/Unchecked.t
 t/unit/Map.t
+t/unit/Map/Table.t
 t/unit/ORM.t
 t/unit/Process/BuildSchema.t
 t/unit/QuickORM.t

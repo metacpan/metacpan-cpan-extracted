@@ -61,6 +61,7 @@ do { my $x = {
                       'recommends' => {
                                         'Algorithm::AhoCorasick::XS' => '0.04',
                                         'CHI' => '0.40',
+                                        'HTTP::Message::Signature' => 'v0.2.1',
                                         'Module::Load' => '0.32',
                                         'Net::DNS' => '1.57',
                                         'Net::IP::LPM' => '1.12',

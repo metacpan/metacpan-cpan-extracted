@@ -1,5 +1,10 @@
 Revision history for PDL-IO-Protobuf
 
+0.015  2026-12-11
+        - Switch verify-readme/Dockerfile.debian to debian:trixie with pkg-config, libpcre2-dev, and protobuf-compiler.
+        - Trim filler wording in documentation.
+        - Wave 0/1 RFC v6 alignment (PDL >= 2.093, CLONE_SKIP, ->hdr metadata, tokenizer/hub/runner contracts).
+
 0.014  2026-12-07
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.
 

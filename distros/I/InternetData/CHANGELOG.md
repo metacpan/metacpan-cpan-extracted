@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.3.0 - 2026-12-11
+
+### Features
+
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`fe81ab5`](https://github.com/internetdata/sdk-perl/commit/fe81ab52bc4f91491cd44724184b91b352d6f499))
+
+### Fixes
+
+- Spec 2026.12.06: is_pubproxy names its 90-day window; list and downloads document a 503 ([`392c0a1`](https://github.com/internetdata/sdk-perl/commit/392c0a1bb3595dc9275dc3a91ebcfe99f1392466))
+
 ## 2.2.0 - 2026-12-05
 
 ### Features

@@ -1,5 +1,28 @@
 Revision history for Stats-LikeR
 
+0.3506 2026-12-10 CST
+
+ [Tests on DEBUGGING perls before 5.14]
+
+ - t/tied_cell.borrowed_after_fetch.t and t/tied_cell.reshape_mid_copy.t
+   aborted on a perl 5.12.2 built with -DDEBUGGING (one CPAN Testers
+   report of 0.3505), after 7 and 18 subtests. A tied row or column whose
+   FETCH frees it and returns a reference makes mg_get() before perl 5.14
+   call SvOK_off() on a reference, which such a perl asserts against
+   ("Perl_mg_get: Assertion `!SvROK(sv) || !SvRV(sv)' failed"). Plain
+   perl's own read of such a cell aborts the same way, so the module was
+   not at fault. The 10 subtests that build such a cell are now skipped
+   on those perls.
+
+ [Test prerequisites]
+
+ - Test::More 0.96 is now a test requirement. On a perl whose bundled
+   Test::More had not been upgraded, t/get.magic.args.t,
+   t/min.max.sum.ListUtil.t and t/write_table.longtable.t died on 5.10.1,
+   whose 0.92 has no subtest(), and the first two failed on 5.12, whose
+   0.94 fails a subtest that ends without a plan. No report showed it; the
+   rebuilt local matrix did.
+
 0.3505 2026-12-09 CST
 
  [Tied cells that change the frame they are read from]

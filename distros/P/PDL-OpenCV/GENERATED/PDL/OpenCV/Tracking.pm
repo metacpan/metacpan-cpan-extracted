@@ -1,5 +1,5 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from module.pd! Don't modify!
 #
 package PDL::OpenCV::Tracking;
 
@@ -21,7 +21,9 @@ use DynaLoader;
 
 
 
-#line 364 "../genpp.pl"
+
+
+#line 366 "../genpp.pl"
 
 =head1 NAME
 
@@ -36,11 +38,7 @@ PDL::OpenCV::Tracking - PDL bindings for OpenCV DISOpticalFlow, DenseOpticalFlow
 use strict;
 use warnings;
 use PDL::OpenCV; # get constants
-#line 40 "Tracking.pm"
-
-
-
-
+#line 42 "Tracking.pm"
 
 
 =head1 FUNCTIONS
@@ -50,15 +48,21 @@ use PDL::OpenCV; # get constants
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
 
 
 =head2 CamShift
 
 =for sig
 
-  Signature: ([phys] probImage(l1,c1,r1); indx [io,phys] window(n2=4); TermCriteriaWrapper * criteria; [o] RotatedRectWrapper * res)
+ Signature: ([phys] probImage(l1,c1,r1); indx [io,phys] window(n2=4); TermCriteriaWrapper * criteria; [o] RotatedRectWrapper * res)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = CamShift($probImage, $window, $criteria);
+ CamShift($probImage, $window, $criteria, $res);  # all arguments given
+ $res = $probImage->CamShift($window, $criteria); # method call
+ $probImage->CamShift($window, $criteria, $res);
 
 =for ref
 
@@ -98,40 +102,39 @@ The function implements the CAMSHIFT object tracking algorithm
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-CamShift ignores the bad-value flag of the input ndarrays.
+C<CamShift> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 110 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::CamShift {
   barf "Usage: PDL::OpenCV::Tracking::CamShift(\$probImage,\$window,\$criteria)\n" if @_ < 3;
   my ($probImage,$window,$criteria) = @_;
+  barf "\$probImage undefined" if !defined $probImage;
+  barf "\$window undefined" if !defined $window;
+  barf "\$criteria undefined" if !defined $criteria;
   my ($res);
   
   PDL::OpenCV::Tracking::_CamShift_int($probImage,$window,$criteria,$res);
   !wantarray ? $res : ($res)
 }
-#line 124 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *CamShift = \&PDL::OpenCV::Tracking::CamShift;
-#line 131 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -139,7 +142,15 @@ sub PDL::OpenCV::Tracking::CamShift {
 
 =for sig
 
-  Signature: ([phys] probImage(l1,c1,r1); indx [io,phys] window(n2=4); int [o,phys] res(); TermCriteriaWrapper * criteria)
+ Signature: ([phys] probImage(l1,c1,r1); indx [io,phys] window(n2=4); int [o,phys] res(); TermCriteriaWrapper * criteria)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = meanShift($probImage, $window, $criteria);
+ meanShift($probImage, $window, $res, $criteria);  # all arguments given
+ $res = $probImage->meanShift($window, $criteria); # method call
+ $probImage->meanShift($window, $res, $criteria);
 
 =for ref
 
@@ -179,40 +190,39 @@ remaining contours with drawContours.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-meanShift ignores the bad-value flag of the input ndarrays.
+C<meanShift> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 191 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::meanShift {
   barf "Usage: PDL::OpenCV::Tracking::meanShift(\$probImage,\$window,\$criteria)\n" if @_ < 3;
   my ($probImage,$window,$criteria) = @_;
+  barf "\$probImage undefined" if !defined $probImage;
+  barf "\$window undefined" if !defined $window;
+  barf "\$criteria undefined" if !defined $criteria;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Tracking::_meanShift_int($probImage,$window,$res,$criteria);
   !wantarray ? $res : ($res)
 }
-#line 205 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *meanShift = \&PDL::OpenCV::Tracking::meanShift;
-#line 212 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -220,7 +230,15 @@ sub PDL::OpenCV::Tracking::meanShift {
 
 =for sig
 
-  Signature: ([phys] img(l1,c1,r1); indx [phys] winSize(n3=2); int [phys] maxLevel(); byte [phys] withDerivatives(); int [phys] pyrBorder(); int [phys] derivBorder(); byte [phys] tryReuseInputImage(); int [o,phys] res(); [o] vector_MatWrapper * pyramid)
+ Signature: ([phys] img(l1,c1,r1); indx [phys] winSize(n3=2); int [phys] maxLevel(); byte [phys] withDerivatives(); int [phys] pyrBorder(); int [phys] derivBorder(); byte [phys] tryReuseInputImage(); int [o,phys] res(); [o] vector_MatWrapper * pyramid)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($res, $pyramid) = buildOpticalFlowPyramid($img, $winSize, $maxLevel, $withDerivatives, $pyrBorder, $derivBorder, $tryReuseInputImage);
+ buildOpticalFlowPyramid($img, $winSize, $maxLevel, $withDerivatives, $pyrBorder, $derivBorder, $tryReuseInputImage, $res, $pyramid);    # all arguments given
+ ($res, $pyramid) = $img->buildOpticalFlowPyramid($winSize, $maxLevel, $withDerivatives, $pyrBorder, $derivBorder, $tryReuseInputImage); # method call
+ $img->buildOpticalFlowPyramid($winSize, $maxLevel, $withDerivatives, $pyrBorder, $derivBorder, $tryReuseInputImage, $res, $pyramid);
 
 =for ref
 
@@ -274,23 +292,27 @@ to force data copying.
 
 Returns: number of levels in constructed pyramid. Can be less than maxLevel.
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-buildOpticalFlowPyramid ignores the bad-value flag of the input ndarrays.
+C<buildOpticalFlowPyramid> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 286 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::buildOpticalFlowPyramid {
   barf "Usage: PDL::OpenCV::Tracking::buildOpticalFlowPyramid(\$img,\$winSize,\$maxLevel,\$withDerivatives,\$pyrBorder,\$derivBorder,\$tryReuseInputImage)\n" if @_ < 3;
   my ($img,$winSize,$maxLevel,$withDerivatives,$pyrBorder,$derivBorder,$tryReuseInputImage) = @_;
+  barf "\$img undefined" if !defined $img;
+  barf "\$winSize undefined" if !defined $winSize;
+  barf "\$maxLevel undefined" if !defined $maxLevel;
   my ($pyramid,$res);
   $withDerivatives = 1 if !defined $withDerivatives;
   $pyrBorder = BORDER_REFLECT_101() if !defined $pyrBorder;
@@ -300,18 +322,13 @@ sub PDL::OpenCV::Tracking::buildOpticalFlowPyramid {
   PDL::OpenCV::Tracking::_buildOpticalFlowPyramid_int($img,$winSize,$maxLevel,$withDerivatives,$pyrBorder,$derivBorder,$tryReuseInputImage,$res,$pyramid);
   !wantarray ? $res : ($pyramid,$res)
 }
-#line 304 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *buildOpticalFlowPyramid = \&PDL::OpenCV::Tracking::buildOpticalFlowPyramid;
-#line 311 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -319,7 +336,15 @@ sub PDL::OpenCV::Tracking::buildOpticalFlowPyramid {
 
 =for sig
 
-  Signature: ([phys] prevImg(l1,c1,r1); [phys] nextImg(l2,c2,r2); [phys] prevPts(l3,c3,r3); [io,phys] nextPts(l4,c4,r4); [o,phys] status(l5,c5,r5); [o,phys] err(l6,c6,r6); indx [phys] winSize(n7=2); int [phys] maxLevel(); int [phys] flags(); double [phys] minEigThreshold(); TermCriteriaWrapper * criteria)
+ Signature: ([phys] prevImg(l1,c1,r1); [phys] nextImg(l2,c2,r2); [phys] prevPts(l3,c3,r3); [io,phys] nextPts(l4,c4,r4); [o,phys] status(l5,c5,r5); [o,phys] err(l6,c6,r6); indx [phys] winSize(n7=2); int [phys] maxLevel(); int [phys] flags(); double [phys] minEigThreshold(); TermCriteriaWrapper * criteria)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($status, $err) = calcOpticalFlowPyrLK($prevImg, $nextImg, $prevPts, $nextPts, $winSize, $maxLevel, $flags, $minEigThreshold, $criteria);
+ calcOpticalFlowPyrLK($prevImg, $nextImg, $prevPts, $nextPts, $status, $err, $winSize, $maxLevel, $flags, $minEigThreshold, $criteria);    # all arguments given
+ ($status, $err) = $prevImg->calcOpticalFlowPyrLK($nextImg, $prevPts, $nextPts, $winSize, $maxLevel, $flags, $minEigThreshold, $criteria); # method call
+ $prevImg->calcOpticalFlowPyrLK($nextImg, $prevPts, $nextPts, $status, $err, $winSize, $maxLevel, $flags, $minEigThreshold, $criteria);
 
 =for ref
 
@@ -412,23 +437,28 @@ optical flow equations (this matrix is called a spatial gradient matrix in
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-calcOpticalFlowPyrLK ignores the bad-value flag of the input ndarrays.
+C<calcOpticalFlowPyrLK> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 424 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::calcOpticalFlowPyrLK {
   barf "Usage: PDL::OpenCV::Tracking::calcOpticalFlowPyrLK(\$prevImg,\$nextImg,\$prevPts,\$nextPts,\$winSize,\$maxLevel,\$criteria,\$flags,\$minEigThreshold)\n" if @_ < 4;
   my ($prevImg,$nextImg,$prevPts,$nextPts,$winSize,$maxLevel,$criteria,$flags,$minEigThreshold) = @_;
+  barf "\$prevImg undefined" if !defined $prevImg;
+  barf "\$nextImg undefined" if !defined $nextImg;
+  barf "\$prevPts undefined" if !defined $prevPts;
+  barf "\$nextPts undefined" if !defined $nextPts;
   my ($status,$err);
   $status = PDL->null if !defined $status;
   $err = PDL->null if !defined $err;
@@ -440,18 +470,13 @@ sub PDL::OpenCV::Tracking::calcOpticalFlowPyrLK {
   PDL::OpenCV::Tracking::_calcOpticalFlowPyrLK_int($prevImg,$nextImg,$prevPts,$nextPts,$status,$err,$winSize,$maxLevel,$flags,$minEigThreshold,$criteria);
   !wantarray ? $err : ($status,$err)
 }
-#line 444 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *calcOpticalFlowPyrLK = \&PDL::OpenCV::Tracking::calcOpticalFlowPyrLK;
-#line 451 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -459,7 +484,13 @@ sub PDL::OpenCV::Tracking::calcOpticalFlowPyrLK {
 
 =for sig
 
-  Signature: ([phys] prev(l1,c1,r1); [phys] next(l2,c2,r2); [io,phys] flow(l3,c3,r3); double [phys] pyr_scale(); int [phys] levels(); int [phys] winsize(); int [phys] iterations(); int [phys] poly_n(); double [phys] poly_sigma(); int [phys] flags())
+ Signature: ([phys] prev(l1,c1,r1); [phys] next(l2,c2,r2); [io,phys] flow(l3,c3,r3); double [phys] pyr_scale(); int [phys] levels(); int [phys] winsize(); int [phys] iterations(); int [phys] poly_n(); double [phys] poly_sigma(); int [phys] flags())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ calcOpticalFlowFarneback($prev, $next, $flow, $pyr_scale, $levels, $winsize, $iterations, $poly_n, $poly_sigma, $flags); # all arguments given
+ $prev->calcOpticalFlowFarneback($next, $flow, $pyr_scale, $levels, $winsize, $iterations, $poly_n, $poly_sigma, $flags); # method call
 
 =for ref
 
@@ -538,39 +569,45 @@ operation flags that can be a combination of the following:
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-calcOpticalFlowFarneback ignores the bad-value flag of the input ndarrays.
+C<calcOpticalFlowFarneback> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 550 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::calcOpticalFlowFarneback {
   barf "Usage: PDL::OpenCV::Tracking::calcOpticalFlowFarneback(\$prev,\$next,\$flow,\$pyr_scale,\$levels,\$winsize,\$iterations,\$poly_n,\$poly_sigma,\$flags)\n" if @_ < 10;
   my ($prev,$next,$flow,$pyr_scale,$levels,$winsize,$iterations,$poly_n,$poly_sigma,$flags) = @_;
+  barf "\$prev undefined" if !defined $prev;
+  barf "\$next undefined" if !defined $next;
+  barf "\$flow undefined" if !defined $flow;
+  barf "\$pyr_scale undefined" if !defined $pyr_scale;
+  barf "\$levels undefined" if !defined $levels;
+  barf "\$winsize undefined" if !defined $winsize;
+  barf "\$iterations undefined" if !defined $iterations;
+  barf "\$poly_n undefined" if !defined $poly_n;
+  barf "\$poly_sigma undefined" if !defined $poly_sigma;
+  barf "\$flags undefined" if !defined $flags;
     
   PDL::OpenCV::Tracking::_calcOpticalFlowFarneback_int($prev,$next,$flow,$pyr_scale,$levels,$winsize,$iterations,$poly_n,$poly_sigma,$flags);
   
 }
-#line 563 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *calcOpticalFlowFarneback = \&PDL::OpenCV::Tracking::calcOpticalFlowFarneback;
-#line 570 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -578,7 +615,15 @@ sub PDL::OpenCV::Tracking::calcOpticalFlowFarneback {
 
 =for sig
 
-  Signature: ([phys] templateImage(l1,c1,r1); [phys] inputImage(l2,c2,r2); [phys] inputMask(l3,c3,r3); double [o,phys] res())
+ Signature: ([phys] templateImage(l1,c1,r1); [phys] inputImage(l2,c2,r2); [phys] inputMask(l3,c3,r3); double [o,phys] res())
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = computeECC($templateImage, $inputImage, $inputMask);
+ computeECC($templateImage, $inputImage, $inputMask, $res);  # all arguments given
+ $res = $templateImage->computeECC($inputImage, $inputMask); # method call
+ $templateImage->computeECC($inputImage, $inputMask, $res);
 
 =for ref
 
@@ -613,41 +658,39 @@ An optional mask to indicate valid values of inputImage.
 See also:
 findTransformECC
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-computeECC ignores the bad-value flag of the input ndarrays.
+C<computeECC> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 625 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::computeECC {
   barf "Usage: PDL::OpenCV::Tracking::computeECC(\$templateImage,\$inputImage,\$inputMask)\n" if @_ < 2;
   my ($templateImage,$inputImage,$inputMask) = @_;
+  barf "\$templateImage undefined" if !defined $templateImage;
+  barf "\$inputImage undefined" if !defined $inputImage;
   my ($res);
   $inputMask = PDL->zeroes(sbyte,0,0,0) if !defined $inputMask;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Tracking::_computeECC_int($templateImage,$inputImage,$inputMask,$res);
   !wantarray ? $res : ($res)
 }
-#line 640 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *computeECC = \&PDL::OpenCV::Tracking::computeECC;
-#line 647 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -655,7 +698,15 @@ sub PDL::OpenCV::Tracking::computeECC {
 
 =for sig
 
-  Signature: ([phys] templateImage(l1,c1,r1); [phys] inputImage(l2,c2,r2); [io,phys] warpMatrix(l3,c3,r3); int [phys] motionType(); [phys] inputMask(l6,c6,r6); int [phys] gaussFiltSize(); double [o,phys] res(); TermCriteriaWrapper * criteria)
+ Signature: ([phys] templateImage(l1,c1,r1); [phys] inputImage(l2,c2,r2); [io,phys] warpMatrix(l3,c3,r3); int [phys] motionType(); [phys] inputMask(l6,c6,r6); int [phys] gaussFiltSize(); double [o,phys] res(); TermCriteriaWrapper * criteria)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = findTransformECC($templateImage, $inputImage, $warpMatrix, $motionType, $inputMask, $gaussFiltSize, $criteria);
+ findTransformECC($templateImage, $inputImage, $warpMatrix, $motionType, $inputMask, $gaussFiltSize, $res, $criteria);  # all arguments given
+ $res = $templateImage->findTransformECC($inputImage, $warpMatrix, $motionType, $inputMask, $gaussFiltSize, $criteria); # method call
+ $templateImage->findTransformECC($inputImage, $warpMatrix, $motionType, $inputMask, $gaussFiltSize, $res, $criteria);
 
 =for ref
 
@@ -738,40 +789,43 @@ An optional value indicating size of gaussian blur filter; (DEFAULT: 5)
 See also:
 computeECC, estimateAffine2D, estimateAffinePartial2D, findHomography
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-findTransformECC ignores the bad-value flag of the input ndarrays.
+C<findTransformECC> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 750 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::findTransformECC {
   barf "Usage: PDL::OpenCV::Tracking::findTransformECC(\$templateImage,\$inputImage,\$warpMatrix,\$motionType,\$criteria,\$inputMask,\$gaussFiltSize)\n" if @_ < 7;
   my ($templateImage,$inputImage,$warpMatrix,$motionType,$criteria,$inputMask,$gaussFiltSize) = @_;
+  barf "\$templateImage undefined" if !defined $templateImage;
+  barf "\$inputImage undefined" if !defined $inputImage;
+  barf "\$warpMatrix undefined" if !defined $warpMatrix;
+  barf "\$motionType undefined" if !defined $motionType;
+  barf "\$criteria undefined" if !defined $criteria;
+  barf "\$inputMask undefined" if !defined $inputMask;
+  barf "\$gaussFiltSize undefined" if !defined $gaussFiltSize;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Tracking::_findTransformECC_int($templateImage,$inputImage,$warpMatrix,$motionType,$inputMask,$gaussFiltSize,$res,$criteria);
   !wantarray ? $res : ($res)
 }
-#line 764 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *findTransformECC = \&PDL::OpenCV::Tracking::findTransformECC;
-#line 771 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -779,7 +833,15 @@ sub PDL::OpenCV::Tracking::findTransformECC {
 
 =for sig
 
-  Signature: ([phys] templateImage(l1,c1,r1); [phys] inputImage(l2,c2,r2); [io,phys] warpMatrix(l3,c3,r3); int [phys] motionType(); [phys] inputMask(l6,c6,r6); double [o,phys] res(); TermCriteriaWrapper * criteria)
+ Signature: ([phys] templateImage(l1,c1,r1); [phys] inputImage(l2,c2,r2); [io,phys] warpMatrix(l3,c3,r3); int [phys] motionType(); [phys] inputMask(l6,c6,r6); double [o,phys] res(); TermCriteriaWrapper * criteria)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = findTransformECC2($templateImage, $inputImage, $warpMatrix, $motionType, $inputMask, $criteria);
+ findTransformECC2($templateImage, $inputImage, $warpMatrix, $motionType, $inputMask, $res, $criteria);  # all arguments given
+ $res = $templateImage->findTransformECC2($inputImage, $warpMatrix, $motionType, $inputMask, $criteria); # method call
+ $templateImage->findTransformECC2($inputImage, $warpMatrix, $motionType, $inputMask, $res, $criteria);
 
 =for ref
 
@@ -790,22 +852,27 @@ sub PDL::OpenCV::Tracking::findTransformECC {
 
 @overload
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-findTransformECC2 ignores the bad-value flag of the input ndarrays.
+C<findTransformECC2> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 801 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::findTransformECC2 {
   barf "Usage: PDL::OpenCV::Tracking::findTransformECC2(\$templateImage,\$inputImage,\$warpMatrix,\$motionType,\$criteria,\$inputMask)\n" if @_ < 3;
   my ($templateImage,$inputImage,$warpMatrix,$motionType,$criteria,$inputMask) = @_;
+  barf "\$templateImage undefined" if !defined $templateImage;
+  barf "\$inputImage undefined" if !defined $inputImage;
+  barf "\$warpMatrix undefined" if !defined $warpMatrix;
   my ($res);
   $motionType = MOTION_AFFINE() if !defined $motionType;
   $criteria = PDL::OpenCV::TermCriteria->new2(PDL::OpenCV::TermCriteria::COUNT()+PDL::OpenCV::TermCriteria::EPS(), 50, 0.001) if !defined $criteria;
@@ -814,18 +881,13 @@ sub PDL::OpenCV::Tracking::findTransformECC2 {
   PDL::OpenCV::Tracking::_findTransformECC2_int($templateImage,$inputImage,$warpMatrix,$motionType,$inputMask,$res,$criteria);
   !wantarray ? $res : ($res)
 }
-#line 818 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *findTransformECC2 = \&PDL::OpenCV::Tracking::findTransformECC2;
-#line 825 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -833,7 +895,13 @@ sub PDL::OpenCV::Tracking::findTransformECC2 {
 
 =for sig
 
-  Signature: ([o,phys] res(l2,c2,r2); StringWrapper* path)
+ Signature: ([o,phys] res(l2,c2,r2); StringWrapper* path)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = readOpticalFlow($path);
+ readOpticalFlow($res, $path);  # all arguments given
 
 =for ref
 
@@ -857,40 +925,37 @@ Path to the file to be loaded
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-readOpticalFlow ignores the bad-value flag of the input ndarrays.
+C<readOpticalFlow> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 869 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::readOpticalFlow {
   barf "Usage: PDL::OpenCV::Tracking::readOpticalFlow(\$path)\n" if @_ < 1;
   my ($path) = @_;
+  barf "\$path undefined" if !defined $path;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Tracking::_readOpticalFlow_int($res,$path);
   !wantarray ? $res : ($res)
 }
-#line 883 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *readOpticalFlow = \&PDL::OpenCV::Tracking::readOpticalFlow;
-#line 890 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -898,7 +963,15 @@ sub PDL::OpenCV::Tracking::readOpticalFlow {
 
 =for sig
 
-  Signature: ([phys] flow(l2,c2,r2); byte [o,phys] res(); StringWrapper* path)
+ Signature: ([phys] flow(l2,c2,r2); byte [o,phys] res(); StringWrapper* path)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = writeOpticalFlow($flow, $path);
+ writeOpticalFlow($flow, $res, $path);  # all arguments given
+ $res = $flow->writeOpticalFlow($path); # method call
+ $flow->writeOpticalFlow($res, $path);
 
 =for ref
 
@@ -926,43 +999,43 @@ Flow field to be stored
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-writeOpticalFlow ignores the bad-value flag of the input ndarrays.
+C<writeOpticalFlow> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 938 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracking::writeOpticalFlow {
   barf "Usage: PDL::OpenCV::Tracking::writeOpticalFlow(\$path,\$flow)\n" if @_ < 2;
   my ($path,$flow) = @_;
+  barf "\$path undefined" if !defined $path;
+  barf "\$flow undefined" if !defined $flow;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Tracking::_writeOpticalFlow_int($flow,$res,$path);
   !wantarray ? $res : ($res)
 }
-#line 952 "Tracking.pm"
 
 
-
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 *writeOpticalFlow = \&PDL::OpenCV::Tracking::writeOpticalFlow;
-#line 959 "Tracking.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::DISOpticalFlow
-
 
 =for ref
 
@@ -979,15 +1052,11 @@ if the previous frame's flow field is passed).
 
 Subclass of PDL::OpenCV::DenseOpticalFlow
 
-
 =cut
 
 @PDL::OpenCV::DISOpticalFlow::ISA = qw(PDL::OpenCV::DenseOpticalFlow);
-#line 987 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -1010,13 +1079,9 @@ one of PRESET_ULTRAFAST, PRESET_FAST and PRESET_MEDIUM
 
 =back
 
-
 =cut
-#line 1016 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getFinestScale
 
@@ -1032,13 +1097,9 @@ Finest level of the Gaussian pyramid on which the flow is computed (zero level
 See also:
 setFinestScale
 
-
 =cut
-#line 1038 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setFinestScale
 
@@ -1051,13 +1112,9 @@ setFinestScale
 @copybrief getFinestScale See also:
 getFinestScale
 
-
 =cut
-#line 1057 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getPatchSize
 
@@ -1073,13 +1130,9 @@ Size of an image patch for matching (in pixels). Normally, default 8x8 patches w
 See also:
 setPatchSize
 
-
 =cut
-#line 1079 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setPatchSize
 
@@ -1092,13 +1145,9 @@ setPatchSize
 @copybrief getPatchSize See also:
 getPatchSize
 
-
 =cut
-#line 1098 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getPatchStride
 
@@ -1114,13 +1163,9 @@ Stride between neighbor patches. Must be less than patch size. Lower values corr
 See also:
 setPatchStride
 
-
 =cut
-#line 1120 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setPatchStride
 
@@ -1133,13 +1178,9 @@ setPatchStride
 @copybrief getPatchStride See also:
 getPatchStride
 
-
 =cut
-#line 1139 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getGradientDescentIterations
 
@@ -1155,13 +1196,9 @@ Maximum number of gradient descent iterations in the patch inverse search stage.
 See also:
 setGradientDescentIterations
 
-
 =cut
-#line 1161 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setGradientDescentIterations
 
@@ -1174,13 +1211,9 @@ setGradientDescentIterations
 @copybrief getGradientDescentIterations See also:
 getGradientDescentIterations
 
-
 =cut
-#line 1180 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getVariationalRefinementIterations
 
@@ -1197,13 +1230,9 @@ Number of fixed point iterations of variational refinement per scale. Set to zer
 See also:
 setGradientDescentIterations
 
-
 =cut
-#line 1203 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setVariationalRefinementIterations
 
@@ -1216,13 +1245,9 @@ setGradientDescentIterations
 @copybrief getGradientDescentIterations See also:
 getGradientDescentIterations
 
-
 =cut
-#line 1222 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getVariationalRefinementAlpha
 
@@ -1237,13 +1262,9 @@ Weight of the smoothness term
 See also:
 setVariationalRefinementAlpha
 
-
 =cut
-#line 1243 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setVariationalRefinementAlpha
 
@@ -1256,13 +1277,9 @@ setVariationalRefinementAlpha
 @copybrief getVariationalRefinementAlpha See also:
 getVariationalRefinementAlpha
 
-
 =cut
-#line 1262 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getVariationalRefinementDelta
 
@@ -1277,13 +1294,9 @@ Weight of the color constancy term
 See also:
 setVariationalRefinementDelta
 
-
 =cut
-#line 1283 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setVariationalRefinementDelta
 
@@ -1296,13 +1309,9 @@ setVariationalRefinementDelta
 @copybrief getVariationalRefinementDelta See also:
 getVariationalRefinementDelta
 
-
 =cut
-#line 1302 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getVariationalRefinementGamma
 
@@ -1317,13 +1326,9 @@ Weight of the gradient constancy term
 See also:
 setVariationalRefinementGamma
 
-
 =cut
-#line 1323 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setVariationalRefinementGamma
 
@@ -1336,13 +1341,9 @@ setVariationalRefinementGamma
 @copybrief getVariationalRefinementGamma See also:
 getVariationalRefinementGamma
 
-
 =cut
-#line 1342 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getUseMeanNormalization
 
@@ -1360,13 +1361,9 @@ Whether to use mean-normalization of patches when computing patch distance. It i
 See also:
 setUseMeanNormalization
 
-
 =cut
-#line 1366 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setUseMeanNormalization
 
@@ -1379,13 +1376,9 @@ setUseMeanNormalization
 @copybrief getUseMeanNormalization See also:
 getUseMeanNormalization
 
-
 =cut
-#line 1385 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getUseSpatialPropagation
 
@@ -1403,13 +1396,9 @@ Whether to use spatial propagation of good optical flow vectors. This option is 
 See also:
 setUseSpatialPropagation
 
-
 =cut
-#line 1409 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setUseSpatialPropagation
 
@@ -1422,38 +1411,33 @@ setUseSpatialPropagation
 @copybrief getUseSpatialPropagation See also:
 getUseSpatialPropagation
 
-
 =cut
-#line 1428 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::DenseOpticalFlow
-
 
 Base class for dense optical flow algorithms
 
 Subclass of PDL::OpenCV::Algorithm
 
-
 =cut
 
 @PDL::OpenCV::DenseOpticalFlow::ISA = qw(PDL::OpenCV::Algorithm);
-#line 1445 "Tracking.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 1428 "Tracking.pm"
 
 
 =head2 DenseOpticalFlow_calc
 
 =for sig
 
-  Signature: ([phys] I0(l2,c2,r2); [phys] I1(l3,c3,r3); [io,phys] flow(l4,c4,r4); DenseOpticalFlowWrapper * self)
+ Signature: ([phys] I0(l2,c2,r2); [phys] I1(l3,c3,r3); [io,phys] flow(l4,c4,r4); DenseOpticalFlowWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ DenseOpticalFlow_calc($I0, $I1, $flow, $self); # all arguments given
+ $I0->DenseOpticalFlow_calc($I1, $flow, $self); # method call
 
 =for ref
 
@@ -1481,37 +1465,41 @@ computed flow image that has the same size as prev and type CV_32FC2.
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-DenseOpticalFlow_calc ignores the bad-value flag of the input ndarrays.
+C<DenseOpticalFlow_calc> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1493 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::DenseOpticalFlow::calc {
   barf "Usage: PDL::OpenCV::DenseOpticalFlow::calc(\$self,\$I0,\$I1,\$flow)\n" if @_ < 4;
   my ($self,$I0,$I1,$flow) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$I0 undefined" if !defined $I0;
+  barf "\$I1 undefined" if !defined $I1;
+  barf "\$flow undefined" if !defined $flow;
     
   PDL::OpenCV::DenseOpticalFlow::_DenseOpticalFlow_calc_int($I0,$I1,$flow,$self);
   
 }
-#line 1506 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1511 "Tracking.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 collectGarbage
 
@@ -1523,33 +1511,23 @@ Releases all inner buffers.
 
  $obj->collectGarbage;
 
-
 =cut
-#line 1529 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::FarnebackOpticalFlow
-
 
 =for ref
 
 Class computing a dense optical flow using the Gunnar Farneback's algorithm.
 
-
 Subclass of PDL::OpenCV::DenseOpticalFlow
-
 
 =cut
 
 @PDL::OpenCV::FarnebackOpticalFlow::ISA = qw(PDL::OpenCV::DenseOpticalFlow);
-#line 1549 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -1560,13 +1538,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
  $obj = PDL::OpenCV::FarnebackOpticalFlow->new; # with defaults
  $obj = PDL::OpenCV::FarnebackOpticalFlow->new($numLevels,$pyrScale,$fastPyramids,$winSize,$numIters,$polyN,$polySigma,$flags);
 
-
 =cut
-#line 1566 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getNumLevels
 
@@ -1576,13 +1550,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getNumLevels;
 
-
 =cut
-#line 1582 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setNumLevels
 
@@ -1592,13 +1562,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setNumLevels($numLevels);
 
-
 =cut
-#line 1598 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getPyrScale
 
@@ -1608,13 +1574,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getPyrScale;
 
-
 =cut
-#line 1614 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setPyrScale
 
@@ -1624,13 +1586,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setPyrScale($pyrScale);
 
-
 =cut
-#line 1630 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getFastPyramids
 
@@ -1640,13 +1598,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getFastPyramids;
 
-
 =cut
-#line 1646 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setFastPyramids
 
@@ -1656,13 +1610,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setFastPyramids($fastPyramids);
 
-
 =cut
-#line 1662 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getWinSize
 
@@ -1672,13 +1622,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getWinSize;
 
-
 =cut
-#line 1678 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setWinSize
 
@@ -1688,13 +1634,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setWinSize($winSize);
 
-
 =cut
-#line 1694 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getNumIters
 
@@ -1704,13 +1646,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getNumIters;
 
-
 =cut
-#line 1710 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setNumIters
 
@@ -1720,13 +1658,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setNumIters($numIters);
 
-
 =cut
-#line 1726 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getPolyN
 
@@ -1736,13 +1670,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getPolyN;
 
-
 =cut
-#line 1742 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setPolyN
 
@@ -1752,13 +1682,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setPolyN($polyN);
 
-
 =cut
-#line 1758 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getPolySigma
 
@@ -1768,13 +1694,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getPolySigma;
 
-
 =cut
-#line 1774 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setPolySigma
 
@@ -1784,13 +1706,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setPolySigma($polySigma);
 
-
 =cut
-#line 1790 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getFlags
 
@@ -1800,13 +1718,9 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $res = $obj->getFlags;
 
-
 =cut
-#line 1806 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setFlags
 
@@ -1816,16 +1730,11 @@ Subclass of PDL::OpenCV::DenseOpticalFlow
 
  $obj->setFlags($flags);
 
-
 =cut
-#line 1822 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::KalmanFilter
-
 
 =for ref
 
@@ -1837,15 +1746,11 @@ an extended Kalman filter functionality.
 @note In C API when CvKalman* kalmanFilter structure is not needed anymore, it should be released
 with cvReleaseKalman(&kalmanFilter)
 
-
 =cut
 
 @PDL::OpenCV::KalmanFilter::ISA = qw();
-#line 1845 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -1855,13 +1760,9 @@ with cvReleaseKalman(&kalmanFilter)
 
  $obj = PDL::OpenCV::KalmanFilter->new;
 
-
 =cut
-#line 1861 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new2
 
@@ -1896,21 +1797,23 @@ Type of the created matrices that should be CV_32F or CV_64F.
 
 =back
 
-
 =cut
-#line 1902 "Tracking.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 1802 "Tracking.pm"
 
 
 =head2 KalmanFilter_predict
 
 =for sig
 
-  Signature: ([phys] control(l2,c2,r2); [o,phys] res(l3,c3,r3); KalmanFilterWrapper * self)
+ Signature: ([phys] control(l2,c2,r2); [o,phys] res(l3,c3,r3); KalmanFilterWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = KalmanFilter_predict($control, $self);
+ KalmanFilter_predict($control, $res, $self);  # all arguments given
+ $res = $control->KalmanFilter_predict($self); # method call
+ $control->KalmanFilter_predict($res, $self);
 
 =for ref
 
@@ -1931,39 +1834,37 @@ The optional input control
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-KalmanFilter_predict ignores the bad-value flag of the input ndarrays.
+C<KalmanFilter_predict> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 1943 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::KalmanFilter::predict {
   barf "Usage: PDL::OpenCV::KalmanFilter::predict(\$self,\$control)\n" if @_ < 1;
   my ($self,$control) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($res);
   $control = PDL->zeroes(sbyte,0,0,0) if !defined $control;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::KalmanFilter::_KalmanFilter_predict_int($control,$res,$self);
   !wantarray ? $res : ($res)
 }
-#line 1958 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 1963 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -1971,7 +1872,15 @@ sub PDL::OpenCV::KalmanFilter::predict {
 
 =for sig
 
-  Signature: ([phys] measurement(l2,c2,r2); [o,phys] res(l3,c3,r3); KalmanFilterWrapper * self)
+ Signature: ([phys] measurement(l2,c2,r2); [o,phys] res(l3,c3,r3); KalmanFilterWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ $res = KalmanFilter_correct($measurement, $self);
+ KalmanFilter_correct($measurement, $res, $self);  # all arguments given
+ $res = $measurement->KalmanFilter_correct($self); # method call
+ $measurement->KalmanFilter_correct($res, $self);
 
 =for ref
 
@@ -1991,66 +1900,68 @@ The measured system parameters
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-KalmanFilter_correct ignores the bad-value flag of the input ndarrays.
+C<KalmanFilter_correct> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2003 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::KalmanFilter::correct {
   barf "Usage: PDL::OpenCV::KalmanFilter::correct(\$self,\$measurement)\n" if @_ < 2;
   my ($self,$measurement) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$measurement undefined" if !defined $measurement;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::KalmanFilter::_KalmanFilter_correct_int($measurement,$res,$self);
   !wantarray ? $res : ($res)
 }
-#line 2017 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2022 "Tracking.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::SparseOpticalFlow
-
 
 =for ref
 
 Base interface for sparse optical flow algorithms.
 
-
 Subclass of PDL::OpenCV::Algorithm
-
 
 =cut
 
 @PDL::OpenCV::SparseOpticalFlow::ISA = qw(PDL::OpenCV::Algorithm);
-#line 2042 "Tracking.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 1950 "Tracking.pm"
 
 
 =head2 SparseOpticalFlow_calc
 
 =for sig
 
-  Signature: ([phys] prevImg(l2,c2,r2); [phys] nextImg(l3,c3,r3); [phys] prevPts(l4,c4,r4); [io,phys] nextPts(l5,c5,r5); [o,phys] status(l6,c6,r6); [o,phys] err(l7,c7,r7); SparseOpticalFlowWrapper * self)
+ Signature: ([phys] prevImg(l2,c2,r2); [phys] nextImg(l3,c3,r3); [phys] prevPts(l4,c4,r4); [io,phys] nextPts(l5,c5,r5); [o,phys] status(l6,c6,r6); [o,phys] err(l7,c7,r7); SparseOpticalFlowWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($status, $err) = SparseOpticalFlow_calc($prevImg, $nextImg, $prevPts, $nextPts, $self);
+ SparseOpticalFlow_calc($prevImg, $nextImg, $prevPts, $nextPts, $status, $err, $self);    # all arguments given
+ ($status, $err) = $prevImg->SparseOpticalFlow_calc($nextImg, $prevPts, $nextPts, $self); # method call
+ $prevImg->SparseOpticalFlow_calc($nextImg, $prevPts, $nextPts, $status, $err, $self);
 
 =for ref
 
@@ -2091,42 +2002,46 @@ Optional output vector that contains error response for each point (inverse conf
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-SparseOpticalFlow_calc ignores the bad-value flag of the input ndarrays.
+C<SparseOpticalFlow_calc> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2103 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::SparseOpticalFlow::calc {
   barf "Usage: PDL::OpenCV::SparseOpticalFlow::calc(\$self,\$prevImg,\$nextImg,\$prevPts,\$nextPts)\n" if @_ < 5;
   my ($self,$prevImg,$nextImg,$prevPts,$nextPts) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$prevImg undefined" if !defined $prevImg;
+  barf "\$nextImg undefined" if !defined $nextImg;
+  barf "\$prevPts undefined" if !defined $prevPts;
+  barf "\$nextPts undefined" if !defined $nextPts;
   my ($status,$err);
   $status = PDL->null if !defined $status;
   $err = PDL->zeroes(sbyte,0,0,0) if !defined $err;
   PDL::OpenCV::SparseOpticalFlow::_SparseOpticalFlow_calc_int($prevImg,$nextImg,$prevPts,$nextPts,$status,$err,$self);
   !wantarray ? $err : ($status,$err)
 }
-#line 2118 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2123 "Tracking.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::SparsePyrLKOpticalFlow
-
 
 =for ref
 
@@ -2137,26 +2052,27 @@ iterative Lucas-Kanade method with pyramids.
 See also:
 calcOpticalFlowPyrLK
 
-
 Subclass of PDL::OpenCV::SparseOpticalFlow
-
 
 =cut
 
 @PDL::OpenCV::SparsePyrLKOpticalFlow::ISA = qw(PDL::OpenCV::SparseOpticalFlow);
-#line 2148 "Tracking.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 2061 "Tracking.pm"
 
 
 =head2 SparsePyrLKOpticalFlow_new
 
 =for sig
 
-  Signature: (indx [phys] winSize(n2=2); int [phys] maxLevel(); int [phys] flags(); double [phys] minEigThreshold(); char * klass; TermCriteriaWrapper * crit; [o] SparsePyrLKOpticalFlowWrapper * res)
+ Signature: (indx [phys] winSize(n2=2); int [phys] maxLevel(); int [phys] flags(); double [phys] minEigThreshold(); char * klass; TermCriteriaWrapper * crit; [o] SparsePyrLKOpticalFlowWrapper * res)
+ Types: (double)
+
+=for usage
+
+ $res = SparsePyrLKOpticalFlow_new($winSize, $maxLevel, $flags, $minEigThreshold, $klass, $crit);
+ SparsePyrLKOpticalFlow_new($winSize, $maxLevel, $flags, $minEigThreshold, $klass, $crit, $res);  # all arguments given
+ $res = $winSize->SparsePyrLKOpticalFlow_new($maxLevel, $flags, $minEigThreshold, $klass, $crit); # method call
+ $winSize->SparsePyrLKOpticalFlow_new($maxLevel, $flags, $minEigThreshold, $klass, $crit, $res);
 
 =for ref
 
@@ -2165,23 +2081,25 @@ Subclass of PDL::OpenCV::SparseOpticalFlow
  $obj = PDL::OpenCV::SparsePyrLKOpticalFlow->new; # with defaults
  $obj = PDL::OpenCV::SparsePyrLKOpticalFlow->new($winSize,$maxLevel,$crit,$flags,$minEigThreshold);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-SparsePyrLKOpticalFlow_new ignores the bad-value flag of the input ndarrays.
+C<SparsePyrLKOpticalFlow_new> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2177 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::SparsePyrLKOpticalFlow::new {
   barf "Usage: PDL::OpenCV::SparsePyrLKOpticalFlow::new(\$klass,\$winSize,\$maxLevel,\$crit,\$flags,\$minEigThreshold)\n" if @_ < 1;
   my ($klass,$winSize,$maxLevel,$crit,$flags,$minEigThreshold) = @_;
+  barf "\$klass undefined" if !defined $klass;
   my ($res);
   $winSize = indx(21, 21) if !defined $winSize;
   $maxLevel = 3 if !defined $maxLevel;
@@ -2191,16 +2109,12 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::new {
   PDL::OpenCV::SparsePyrLKOpticalFlow::_SparsePyrLKOpticalFlow_new_int($winSize,$maxLevel,$flags,$minEigThreshold,$klass,$crit,$res);
   !wantarray ? $res : ($res)
 }
-#line 2195 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2200 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2208,7 +2122,13 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::new {
 
 =for sig
 
-  Signature: (indx [o,phys] res(n2=2); SparsePyrLKOpticalFlowWrapper * self)
+ Signature: (indx [o,phys] res(n2=2); SparsePyrLKOpticalFlowWrapper * self)
+ Types: (double)
+
+=for usage
+
+ $res = SparsePyrLKOpticalFlow_getWinSize($self);
+ SparsePyrLKOpticalFlow_getWinSize($res, $self);  # all arguments given
 
 =for ref
 
@@ -2216,38 +2136,36 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::new {
 
  $res = $obj->getWinSize;
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-SparsePyrLKOpticalFlow_getWinSize ignores the bad-value flag of the input ndarrays.
+C<SparsePyrLKOpticalFlow_getWinSize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2228 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::SparsePyrLKOpticalFlow::getWinSize {
   barf "Usage: PDL::OpenCV::SparsePyrLKOpticalFlow::getWinSize(\$self)\n" if @_ < 1;
   my ($self) = @_;
+  barf "\$self undefined" if !defined $self;
   my ($res);
   $res = PDL->null if !defined $res;
   PDL::OpenCV::SparsePyrLKOpticalFlow::_SparsePyrLKOpticalFlow_getWinSize_int($res,$self);
   !wantarray ? $res : ($res)
 }
-#line 2242 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2247 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2255,7 +2173,13 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::getWinSize {
 
 =for sig
 
-  Signature: (indx [phys] winSize(n2=2); SparsePyrLKOpticalFlowWrapper * self)
+ Signature: (indx [phys] winSize(n2=2); SparsePyrLKOpticalFlowWrapper * self)
+ Types: (double)
+
+=for usage
+
+ SparsePyrLKOpticalFlow_setWinSize($winSize, $self); # all arguments given
+ $winSize->SparsePyrLKOpticalFlow_setWinSize($self); # method call
 
 =for ref
 
@@ -2263,37 +2187,39 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::getWinSize {
 
  $obj->setWinSize($winSize);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-SparsePyrLKOpticalFlow_setWinSize ignores the bad-value flag of the input ndarrays.
+C<SparsePyrLKOpticalFlow_setWinSize> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2275 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
   barf "Usage: PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize(\$self,\$winSize)\n" if @_ < 2;
   my ($self,$winSize) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$winSize undefined" if !defined $winSize;
     
   PDL::OpenCV::SparsePyrLKOpticalFlow::_SparsePyrLKOpticalFlow_setWinSize_int($winSize,$self);
   
 }
-#line 2288 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2293 "Tracking.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 getMaxLevel
 
@@ -2303,13 +2229,9 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $res = $obj->getMaxLevel;
 
-
 =cut
-#line 2309 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMaxLevel
 
@@ -2319,13 +2241,9 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $obj->setMaxLevel($maxLevel);
 
-
 =cut
-#line 2325 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getTermCriteria
 
@@ -2335,13 +2253,9 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $res = $obj->getTermCriteria;
 
-
 =cut
-#line 2341 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setTermCriteria
 
@@ -2351,13 +2265,9 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $obj->setTermCriteria($crit);
 
-
 =cut
-#line 2357 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getFlags
 
@@ -2367,13 +2277,9 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $res = $obj->getFlags;
 
-
 =cut
-#line 2373 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setFlags
 
@@ -2383,13 +2289,9 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $obj->setFlags($flags);
 
-
 =cut
-#line 2389 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getMinEigThreshold
 
@@ -2399,13 +2301,9 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $res = $obj->getMinEigThreshold;
 
-
 =cut
-#line 2405 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setMinEigThreshold
 
@@ -2415,39 +2313,33 @@ sub PDL::OpenCV::SparsePyrLKOpticalFlow::setWinSize {
 
  $obj->setMinEigThreshold($minEigThreshold);
 
-
 =cut
-#line 2421 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::Tracker
-
 
 =for ref
 
 Base abstract class for the long-term tracker
 
-
-
 =cut
 
 @PDL::OpenCV::Tracker::ISA = qw();
-#line 2439 "Tracking.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 2330 "Tracking.pm"
 
 
 =head2 Tracker_init
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); indx [phys] boundingBox(n3=4); TrackerWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); indx [phys] boundingBox(n3=4); TrackerWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ Tracker_init($image, $boundingBox, $self); # all arguments given
+ $image->Tracker_init($boundingBox, $self); # method call
 
 =for ref
 
@@ -2471,37 +2363,37 @@ The initial bounding box
 
 =back
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Tracker_init ignores the bad-value flag of the input ndarrays.
+C<Tracker_init> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2483 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracker::init {
   barf "Usage: PDL::OpenCV::Tracker::init(\$self,\$image,\$boundingBox)\n" if @_ < 3;
   my ($self,$image,$boundingBox) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
+  barf "\$boundingBox undefined" if !defined $boundingBox;
     
   PDL::OpenCV::Tracker::_Tracker_init_int($image,$boundingBox,$self);
   
 }
-#line 2496 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2501 "Tracking.pm"
 
 
 
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 
 
@@ -2509,7 +2401,15 @@ sub PDL::OpenCV::Tracker::init {
 
 =for sig
 
-  Signature: ([phys] image(l2,c2,r2); indx [o,phys] boundingBox(n3=4); byte [o,phys] res(); TrackerWrapper * self)
+ Signature: ([phys] image(l2,c2,r2); indx [o,phys] boundingBox(n3=4); byte [o,phys] res(); TrackerWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ ($boundingBox, $res) = Tracker_update($image, $self);
+ Tracker_update($image, $boundingBox, $res, $self);    # all arguments given
+ ($boundingBox, $res) = $image->Tracker_update($self); # method call
+ $image->Tracker_update($boundingBox, $res, $self);
 
 =for ref
 
@@ -2538,42 +2438,43 @@ Returns: True means that target was located and false means that tracker cannot 
     current frame. Note, that latter *does not* imply that tracker has failed, maybe target is indeed
     missing from the frame (say, out of sight)
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-Tracker_update ignores the bad-value flag of the input ndarrays.
+C<Tracker_update> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2550 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::Tracker::update {
   barf "Usage: PDL::OpenCV::Tracker::update(\$self,\$image)\n" if @_ < 2;
   my ($self,$image) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$image undefined" if !defined $image;
   my ($boundingBox,$res);
   $boundingBox = PDL->null if !defined $boundingBox;
   $res = PDL->null if !defined $res;
   PDL::OpenCV::Tracker::_Tracker_update_int($image,$boundingBox,$res,$self);
   !wantarray ? $res : ($boundingBox,$res)
 }
-#line 2565 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2570 "Tracking.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::TrackerCSRT
-
 
 =for ref
 
@@ -2583,15 +2484,11 @@ The implementation is based on @cite Lukezic_IJCV2018 Discriminative Correlation
 
 Subclass of PDL::OpenCV::Tracker
 
-
 =cut
 
 @PDL::OpenCV::TrackerCSRT::ISA = qw(PDL::OpenCV::Tracker);
-#line 2591 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -2613,21 +2510,21 @@ CSRT parameters TrackerCSRT::Params
 
 =back
 
-
 =cut
-#line 2619 "Tracking.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 2515 "Tracking.pm"
 
 
 =head2 TrackerCSRT_setInitialMask
 
 =for sig
 
-  Signature: ([phys] mask(l2,c2,r2); TrackerCSRTWrapper * self)
+ Signature: ([phys] mask(l2,c2,r2); TrackerCSRTWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ TrackerCSRT_setInitialMask($mask, $self); # all arguments given
+ $mask->TrackerCSRT_setInitialMask($self); # method call
 
 =for ref
 
@@ -2635,54 +2532,49 @@ CSRT parameters TrackerCSRT::Params
 
  $obj->setInitialMask($mask);
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
 
 =for bad
 
-TrackerCSRT_setInitialMask ignores the bad-value flag of the input ndarrays.
+C<TrackerCSRT_setInitialMask> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2647 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::TrackerCSRT::setInitialMask {
   barf "Usage: PDL::OpenCV::TrackerCSRT::setInitialMask(\$self,\$mask)\n" if @_ < 2;
   my ($self,$mask) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$mask undefined" if !defined $mask;
     
   PDL::OpenCV::TrackerCSRT::_TrackerCSRT_setInitialMask_int($mask,$self);
   
 }
-#line 2660 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2665 "Tracking.pm"
 
 
 
-#line 394 "../genpp.pl"
+
+
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::TrackerDaSiamRPN
 
-
-
-
 Subclass of PDL::OpenCV::Tracker
-
 
 =cut
 
 @PDL::OpenCV::TrackerDaSiamRPN::ISA = qw(PDL::OpenCV::Tracker);
-#line 2682 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -2704,13 +2596,9 @@ DaSiamRPN parameters TrackerDaSiamRPN::Params
 
 =back
 
-
 =cut
-#line 2710 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getTrackingScore
 
@@ -2722,16 +2610,11 @@ Return tracking score
 
  $res = $obj->getTrackingScore;
 
-
 =cut
-#line 2728 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::TrackerGOTURN
-
 
 =for ref
 
@@ -2754,15 +2637,11 @@ the GOTURN (Generic Object Tracking Using Regression Networks) tracker
 
 Subclass of PDL::OpenCV::Tracker
 
-
 =cut
 
 @PDL::OpenCV::TrackerGOTURN::ISA = qw(PDL::OpenCV::Tracker);
-#line 2762 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -2784,16 +2663,11 @@ GOTURN parameters TrackerGOTURN::Params
 
 =back
 
-
 =cut
-#line 2790 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::TrackerKCF
-
 
 =for ref
 
@@ -2807,15 +2681,11 @@ the KCF (Kernelized Correlation Filter) tracker
 
 Subclass of PDL::OpenCV::Tracker
 
-
 =cut
 
 @PDL::OpenCV::TrackerKCF::ISA = qw(PDL::OpenCV::Tracker);
-#line 2815 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -2837,16 +2707,11 @@ KCF parameters TrackerKCF::Params
 
 =back
 
-
 =cut
-#line 2843 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::TrackerMIL
-
 
 =for ref
 
@@ -2859,15 +2724,11 @@ Original code can be found here <http://vision.ucsd.edu/~bbabenko/project_miltra
 
 Subclass of PDL::OpenCV::Tracker
 
-
 =cut
 
 @PDL::OpenCV::TrackerMIL::ISA = qw(PDL::OpenCV::Tracker);
-#line 2867 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -2890,16 +2751,11 @@ MIL parameters TrackerMIL::Params
 
 =back
 
-
 =cut
-#line 2896 "Tracking.pm"
 
-
-
-#line 394 "../genpp.pl"
+#line 392 "../genpp.pl"
 
 =head1 METHODS for PDL::OpenCV::VariationalRefinement
-
 
 =for ref
 
@@ -2915,15 +2771,11 @@ procedure can be found in @cite Brox2004
 
 Subclass of PDL::OpenCV::DenseOpticalFlow
 
-
 =cut
 
 @PDL::OpenCV::VariationalRefinement::ISA = qw(PDL::OpenCV::DenseOpticalFlow);
-#line 2923 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 new
 
@@ -2935,21 +2787,21 @@ Creates an instance of VariationalRefinement
 
  $obj = PDL::OpenCV::VariationalRefinement->new;
 
-
 =cut
-#line 2941 "Tracking.pm"
-
-
-
-#line 958 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-
+#line 2792 "Tracking.pm"
 
 
 =head2 VariationalRefinement_calcUV
 
 =for sig
 
-  Signature: ([phys] I0(l2,c2,r2); [phys] I1(l3,c3,r3); [io,phys] flow_u(l4,c4,r4); [io,phys] flow_v(l5,c5,r5); VariationalRefinementWrapper * self)
+ Signature: ([phys] I0(l2,c2,r2); [phys] I1(l3,c3,r3); [io,phys] flow_u(l4,c4,r4); [io,phys] flow_v(l5,c5,r5); VariationalRefinementWrapper * self)
+ Types: (sbyte byte short ushort long float double)
+
+=for usage
+
+ VariationalRefinement_calcUV($I0, $I1, $flow_u, $flow_v, $self); # all arguments given
+ $I0->VariationalRefinement_calcUV($I1, $flow_u, $flow_v, $self); # method call
 
 =for ref
 
@@ -2960,36 +2812,42 @@ Creates an instance of VariationalRefinement
 @ref calc function overload to handle separate horizontal (u) and vertical (v) flow components
 (to avoid extra splits/merges)
 
+=pod
+
+Broadcasts over its inputs.
+Can't use POSIX threads.
+
 =for bad
 
-VariationalRefinement_calcUV ignores the bad-value flag of the input ndarrays.
+C<VariationalRefinement_calcUV> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
-
 =cut
-#line 2971 "Tracking.pm"
 
 
 
-#line 959 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
 
 sub PDL::OpenCV::VariationalRefinement::calcUV {
   barf "Usage: PDL::OpenCV::VariationalRefinement::calcUV(\$self,\$I0,\$I1,\$flow_u,\$flow_v)\n" if @_ < 5;
   my ($self,$I0,$I1,$flow_u,$flow_v) = @_;
+  barf "\$self undefined" if !defined $self;
+  barf "\$I0 undefined" if !defined $I0;
+  barf "\$I1 undefined" if !defined $I1;
+  barf "\$flow_u undefined" if !defined $flow_u;
+  barf "\$flow_v undefined" if !defined $flow_v;
     
   PDL::OpenCV::VariationalRefinement::_VariationalRefinement_calcUV_int($I0,$I1,$flow_u,$flow_v,$self);
   
 }
-#line 2984 "Tracking.pm"
 
 
 
-#line 960 "/home/osboxes/.perlbrew/libs/perl-5.32.0@normal/lib/perl5/x86_64-linux/PDL/PP.pm"
-#line 2989 "Tracking.pm"
 
 
 
-#line 274 "../genpp.pl"
+
+
+#line 275 "../genpp.pl"
 
 =head2 getFixedPointIterations
 
@@ -3004,13 +2862,9 @@ Number of outer (fixed-point) iterations in the minimization procedure.
 See also:
 setFixedPointIterations
 
-
 =cut
-#line 3010 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setFixedPointIterations
 
@@ -3023,13 +2877,9 @@ setFixedPointIterations
 @copybrief getFixedPointIterations See also:
 getFixedPointIterations
 
-
 =cut
-#line 3029 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getSorIterations
 
@@ -3045,13 +2895,9 @@ Number of inner successive over-relaxation (SOR) iterations
 See also:
 setSorIterations
 
-
 =cut
-#line 3051 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setSorIterations
 
@@ -3064,13 +2910,9 @@ setSorIterations
 @copybrief getSorIterations See also:
 getSorIterations
 
-
 =cut
-#line 3070 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getOmega
 
@@ -3085,13 +2927,9 @@ Relaxation factor in SOR
 See also:
 setOmega
 
-
 =cut
-#line 3091 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setOmega
 
@@ -3104,13 +2942,9 @@ setOmega
 @copybrief getOmega See also:
 getOmega
 
-
 =cut
-#line 3110 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getAlpha
 
@@ -3125,13 +2959,9 @@ Weight of the smoothness term
 See also:
 setAlpha
 
-
 =cut
-#line 3131 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setAlpha
 
@@ -3144,13 +2974,9 @@ setAlpha
 @copybrief getAlpha See also:
 getAlpha
 
-
 =cut
-#line 3150 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getDelta
 
@@ -3165,13 +2991,9 @@ Weight of the color constancy term
 See also:
 setDelta
 
-
 =cut
-#line 3171 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setDelta
 
@@ -3184,13 +3006,9 @@ setDelta
 @copybrief getDelta See also:
 getDelta
 
-
 =cut
-#line 3190 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 getGamma
 
@@ -3205,13 +3023,9 @@ Weight of the gradient constancy term
 See also:
 setGamma
 
-
 =cut
-#line 3211 "Tracking.pm"
 
-
-
-#line 274 "../genpp.pl"
+#line 275 "../genpp.pl"
 
 =head2 setGamma
 
@@ -3224,13 +3038,9 @@ setGamma
 @copybrief getGamma See also:
 getGamma
 
-
 =cut
-#line 3230 "Tracking.pm"
 
-
-
-#line 441 "../genpp.pl"
+#line 440 "../genpp.pl"
 
 =head1 CONSTANTS
 
@@ -3262,16 +3072,10 @@ getGamma
 
 =item PDL::OpenCV::Tracking::TrackerKCF::CUSTOM()
 
-
 =back
 
 =cut
-#line 3270 "Tracking.pm"
-
-
-
-
-
+#line 3079 "Tracking.pm"
 
 # Exit with OK status
 

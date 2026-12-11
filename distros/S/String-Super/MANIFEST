@@ -14,4 +14,6 @@ t/01_load.t
 t/02_base.t
 t/03_compact.t
 t/04_strings.t
+t/05_prefix_blob.t
+t/08_errors.t
 xt/author/pod-syntax.t

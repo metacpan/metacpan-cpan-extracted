@@ -80,10 +80,9 @@ my %WriteMakefileArgs = (
     "multidimensional" => 0,
     "parent" => 0,
     "threads" => 0,
-    "threads::shared" => 0,
-    "vars" => 0
+    "threads::shared" => 0
   },
-  "VERSION" => "8.002",
+  "VERSION" => "8.003",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -151,7 +150,6 @@ my %FallbackPrereqs = (
   "threads" => 0,
   "threads::shared" => 0,
   "utf8" => 0,
-  "vars" => 0,
   "warnings" => 0
 );
 

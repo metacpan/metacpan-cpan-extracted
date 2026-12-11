@@ -22,7 +22,7 @@ use base qw(Number::Phone::StubCountry);
 use strict;
 use warnings;
 use utf8;
-our $VERSION = 1.20260904101549;
+our $VERSION = 1.20261210201219;
 
 my $formatters = [
                 {
@@ -53,7 +53,13 @@ my $formatters = [
 my $validators = {
                 'geographic' => '(
           8(?:
-            [04]9[2-9]\\d\\d|
+            09(?:
+              2(?:
+                0[13-9]|
+                [1-9]\\d
+              )|
+              [3-9]\\d\\d
+            )|
             29(?:
               2(?:
                 [0-59]\\d|
@@ -99,9 +105,19 @@ my $validators = {
                 8[57-9]|
                 9[02-9]
               )
-            )
+            )|
+            49[2-9]\\d\\d
           )\\d{4}
-        |8[024]9[2-9]\\d{6})',
+        |
+          8092(?:
+            0[13-9]|
+            [1-9]\\d
+          )\\d{4}|
+          8(?:
+            09[3-9]|
+            [24]9[2-9]
+          )\\d{6}
+        )',
                 'pager' => '',
                 'personal_number' => '
           52(?:
@@ -143,11 +159,17 @@ my $validators = {
         ',
                 'specialrate' => '(900[2-9]\\d{6})',
                 'toll_free' => '
-          800(?:
-            14|
-            [2-9]\\d
-          )\\d{5}|
-          8[024]9[01]\\d{6}|
+          80(?:
+            014\\d|
+            920[02]
+          )\\d{4}|
+          8(?:
+            0(?:
+              0[2-9]|
+              9[01]
+            )|
+            [24]9[01]
+          )\\d{6}|
           8(?:
             33|
             44|
@@ -2179,6 +2201,9 @@ my $timezones = {
                            ],
                '272' => [
                           'America/New_York'
+                        ],
+               '273' => [
+                          'America/Toronto'
                         ],
                '274' => [
                           'America/Chicago'
@@ -4397,162 +4422,9 @@ my $timezones = {
                           'America/Chicago'
                         ],
                '709' => [
-                          'America/Puerto_Rico',
+                          'America/Halifax',
                           'America/St_Johns'
                         ],
-               '709227' => [
-                             'America/St_Johns'
-                           ],
-               '709229' => [
-                             'America/St_Johns'
-                           ],
-               '709237' => [
-                             'America/St_Johns'
-                           ],
-               '709256' => [
-                             'America/St_Johns'
-                           ],
-               '709257' => [
-                             'America/St_Johns'
-                           ],
-               '709279' => [
-                             'America/St_Johns'
-                           ],
-               '709282' => [
-                             'America/Halifax'
-                           ],
-               '709364' => [
-                             'America/St_Johns'
-                           ],
-               '709368' => [
-                             'America/St_Johns'
-                           ],
-               '709437' => [
-                             'America/St_Johns'
-                           ],
-               '709454' => [
-                             'America/St_Johns'
-                           ],
-               '709458' => [
-                             'America/St_Johns'
-                           ],
-               '709466' => [
-                             'America/St_Johns'
-                           ],
-               '709468' => [
-                             'America/St_Johns'
-                           ],
-               '709489' => [
-                             'America/St_Johns'
-                           ],
-               '709533' => [
-                             'America/St_Johns'
-                           ],
-               '709535' => [
-                             'America/St_Johns'
-                           ],
-               '709576' => [
-                             'America/St_Johns'
-                           ],
-               '709579' => [
-                             'America/St_Johns'
-                           ],
-               '709596' => [
-                             'America/St_Johns'
-                           ],
-               '709634' => [
-                             'America/St_Johns'
-                           ],
-               '709635' => [
-                             'America/St_Johns'
-                           ],
-               '709637' => [
-                             'America/St_Johns'
-                           ],
-               '709639' => [
-                             'America/St_Johns'
-                           ],
-               '709643' => [
-                             'America/St_Johns'
-                           ],
-               '709651' => [
-                             'America/St_Johns'
-                           ],
-               '709673' => [
-                             'America/St_Johns'
-                           ],
-               '709682' => [
-                             'America/St_Johns'
-                           ],
-               '709685' => [
-                             'America/St_Johns'
-                           ],
-               '709687' => [
-                             'America/St_Johns'
-                           ],
-               '709695' => [
-                             'America/St_Johns'
-                           ],
-               '709722' => [
-                             'America/St_Johns'
-                           ],
-               '709726' => [
-                             'America/St_Johns'
-                           ],
-               '709729' => [
-                             'America/St_Johns'
-                           ],
-               '709738' => [
-                             'America/St_Johns'
-                           ],
-               '709739' => [
-                             'America/St_Johns'
-                           ],
-               '709745' => [
-                             'America/St_Johns'
-                           ],
-               '709747' => [
-                             'America/St_Johns'
-                           ],
-               '709753' => [
-                             'America/St_Johns'
-                           ],
-               '709754' => [
-                             'America/St_Johns'
-                           ],
-               '709757' => [
-                             'America/St_Johns'
-                           ],
-               '709758' => [
-                             'America/St_Johns'
-                           ],
-               '709759' => [
-                             'America/St_Johns'
-                           ],
-               '709782' => [
-                             'America/St_Johns'
-                           ],
-               '709786' => [
-                             'America/St_Johns'
-                           ],
-               '709832' => [
-                             'America/St_Johns'
-                           ],
-               '709834' => [
-                             'America/St_Johns'
-                           ],
-               '709884' => [
-                             'America/St_Johns'
-                           ],
-               '709895' => [
-                             'America/St_Johns'
-                           ],
-               '709896' => [
-                             'America/Halifax'
-                           ],
-               '709944' => [
-                             'America/Halifax'
-                           ],
                '712' => [
                           'America/Chicago'
                         ],

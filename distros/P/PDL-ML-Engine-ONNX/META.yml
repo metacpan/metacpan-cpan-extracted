@@ -27,5 +27,5 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/PDL-ML-Engine-ONNX/issues
   repository: https://github.com/PDLPorters/PDL-ML-Engine-ONNX.git
-version: '0.016'
+version: '0.017'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

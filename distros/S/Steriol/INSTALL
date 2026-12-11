@@ -1,0 +1,21 @@
+Installing Steriol
+
+    perl Makefile.PL
+    make
+    make test
+    make install
+
+Steriol needs perl 5.36 or later. With a working C compiler, the XS
+backend is built (new C in lib/Steriol/XS.xs and src/steriol_core.h);
+without one, the pure-Perl backend does everything, with the same
+results, more slowly.
+
+Build options, as environment variables for perl Makefile.PL:
+
+    STERIOL_PP=1          build no XS backend, even with a compiler
+    STERIOL_NO_THREADS=1  build the XS backend without worker threads
+    STERIOL_OPTIMIZE=...  the C optimization flags (default -O2)
+
+At run time, STERIOL_PP=1 makes Steriol::Encoder and Steriol::Decoder
+use the pure-Perl backend, and STERIOL_THREADS sets the worker threads
+(0 is off).
