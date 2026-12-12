@@ -36,7 +36,7 @@ recommends:
   Geo::Coder::Free: '0.48'
   Geo::Coder::List: '0.39'
   Geo::Coder::OSM: '0.03'
-  HTML::OSM: '0.14'
+  HTML::OSM: '0.20'
   LWP::UserAgent::Throttled: '0.14'
   Text::CSV_XS: '0'
 requires:
@@ -60,7 +60,7 @@ requires:
   File::Temp: '0'
   FindBin: '0'
   Getopt::Long: '0'
-  HTML::D3: '0.30'
+  HTML::D3: '0.34'
   HTML::TableExtract: '0'
   HTML::TagCloud: '0.38'
   HTTP::Message: '0'
@@ -99,5 +99,5 @@ requires:
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Database-BI
   repository: https://github.com/nigelhorne/Database-BI.git
-version: 0.025.1
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: 0.026.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.021'

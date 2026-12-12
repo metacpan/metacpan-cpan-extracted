@@ -67,8 +67,11 @@ stdin import requires explicit `-`. See `pvim --manual` for limits and examples.
 - Move with `hjkl`, arrows, `w b e`, `0 ^ $`, `gg G`, counts, and paging.
 - Use `dd yy p P`, `x r R`, `o O`, same-line operators, `J`, `u` and Ctrl-R.
 - Search with `/`, `?`, `n`, `N`. `:%s/old/new/g` substitutes across the file.
-- File text is plain; syntax highlighting is deferred. Line numbers start off;
-  `:set number` enables a yellow, three-column number field.
+- Use `:syntax on` to highlight Perl, shell, HTML, CSS, JavaScript, JSON, YAML,
+  Windows batch and PowerShell. Use `:set number` to show line numbers.
+- The editor starts dark. Put `set background=light` in `~/.pvimrc` for light
+  colors. pvim applies supported settings from `~/.vimrc` first. Use
+  `pvim -u NONE` to start with built-in defaults.
 - `\t` (backslash then t), `:pt` / `:perltidy` formats with `-l 500` if the optional Perl::Tidy module is
   installed. It ignores tidy profiles, is undoable, and never saves automatically.
 - Ctrl-Z suspends cleanly; `fg` resumes the same buffer and editing mode.

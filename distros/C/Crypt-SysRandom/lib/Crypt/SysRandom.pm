@@ -1,5 +1,5 @@
 package Crypt::SysRandom;
-$Crypt::SysRandom::VERSION = '0.008';
+$Crypt::SysRandom::VERSION = '0.009';
 use strict;
 use warnings;
 
@@ -18,7 +18,8 @@ if (eval { require Crypt::SysRandom::XS }) {
 } elsif (my $genrand = eval { require Win32::API; Win32::API->new('advapi32', $rtl_gen_random) }) {
 	sub random_bytes_win32 {
 		my ($count) = @_;
-		return '' if $count == 0;
+		return '' if $count <= 0;
+		Carp::croak("Can't produce so much randomness") if $count > 0xFFFF_FFFF;
 		my $buffer = chr(0) x $count;
 		$genrand->Call($buffer, $count) or Carp::croak("Could not read random bytes");
 		return $buffer;
@@ -78,7 +79,7 @@ Crypt::SysRandom - Perl interface to system randomness
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 SYNOPSIS
 

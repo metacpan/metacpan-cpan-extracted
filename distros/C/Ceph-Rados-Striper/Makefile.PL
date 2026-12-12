@@ -6,11 +6,11 @@ WriteMakefile(
     NAME              => 'Ceph::Rados::Striper',
     VERSION_FROM      => 'lib/Ceph/Rados/Striper.pm', # finds $VERSION, requires EU::MM from perl >= 5.5
     PREREQ_PM         => {
-        'Ceph::Rados' => 0,
+        'Ceph::Rados' => '0.24',
     }, # e.g., Module::Name => 1.1
     ABSTRACT_FROM     => 'lib/Ceph/Rados/Striper.pm', # retrieve abstract from module
     AUTHOR            => 'alex <alex@>',
-    #LICENSE           => 'perl',
+    LICENSE           => 'perl_5',
     #Value must be from legacy list of licenses here
     #http://search.cpan.org/perldoc?Module%3A%3ABuild%3A%3AAPI
     LIBS              => ['-lrados -lradosstriper'], # e.g., '-lm'

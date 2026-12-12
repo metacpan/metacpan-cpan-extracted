@@ -275,9 +275,12 @@ or 'list'.
 =item unique
 
 If set to non-zero value then this property will have to be filled with
-values that are unique troughout the entire class. Placeholder with that
-modifier can only be added when there are no objects of that class in
-the database.
+values that are unique troughout the entire class -- or within each
+containing object for classes stored in lists deeper than the top level.
+Placeholder with that modifier can only be added when there are no
+objects of that class in the database, as they would all get the same
+default value. An existing field can be made unique with
+build_structure() if its values are already unique.
 
 =back
 
@@ -335,6 +338,12 @@ If any existing field has a different description than supplied
 build_structure() method will adjust the database structure when
 possible, or throw an error if an automatic adjustment is not supported.
 
+That includes indexes: adding 'index' or 'unique' to the description of
+an existing field builds the index, removing them drops it. A field
+description without 'index' and 'unique' means that the field should not
+be indexed at all. Making a field unique fails without any changes if
+the field already holds duplicate values.
+
 Upon return, the object will have at least the given fields. It can
 have some extra fields that were on the object before, but given fields
 guaranteed to exist and have the same descriptions as provided. The list
@@ -380,6 +389,7 @@ sub build_structure ($%) {
     my %changed_default;
     my %changed_maxlength;
     my %changed_minmax;
+    my %changed_index;
 
     my %result=(
         changed => 0,
@@ -400,11 +410,44 @@ sub build_structure ($%) {
 
         my $desc=$self->describe($name);
         if($desc) {
+
+            # Indexes are compared as a whole. A missing 'index' or
+            # 'unique' means there should be no such index, and 'unique'
+            # implies 'index'. Type mismatches are left to the loop below.
+            #
+            my $indexable=$type eq $desc->{'type'} && $type =~ /^(?:text|blob|integer|real)$/;
+            if($indexable) {
+                my %new=(
+                    index   => ($ph{'index'} || $ph{'unique'}) ? 1 : 0,
+                    unique  => $ph{'unique'} ? 1 : 0,
+                );
+
+                my %old=(
+                    index   => ($desc->{'index'} || $desc->{'unique'}) ? 1 : 0,
+                    unique  => $desc->{'unique'} ? 1 : 0,
+                );
+
+                if($new{'index'} != $old{'index'} || $new{'unique'} != $old{'unique'}) {
+                    if($new{'index'} && ($type eq 'text' || $type eq 'blob')) {
+                        my $maxlength=$ph{'maxlength'} // $desc->{'maxlength'} // 0;
+                        $maxlength<=255 ||
+                            throw $self "- '$name' is too long for an index (maxlength $maxlength)";
+                    }
+
+                    $changed_index{$name}=\%new;
+                    ++$result{'changed'};
+
+                    my $kind=sub { $_[0]->{'unique'} ? 'unique' : ($_[0]->{'index'} ? 'index' : 'none') };
+                    dprint "..changed 'index' for '$name': '".$kind->(\%old)."' => '".$kind->(\%new)."'";
+                }
+            }
+
             while(my ($n,$v)=each %ph) {
                 next if $n eq 'name';
                 next if $n eq 'structure';
                 next if $n =~ /^_/;
                 next if !defined $v;
+                next if $indexable && ($n eq 'index' || $n eq 'unique');
 
                 my $dbv=$desc->{$n};
 
@@ -511,6 +554,14 @@ sub build_structure ($%) {
         changes     => \%changed_default,
         structure   => $args,
         param       => 'default',
+    );
+
+    # Indexes go last, after any maxlength or charset changes.
+    #
+    $self->_build_structure_change(
+        changes     => \%changed_index,
+        structure   => $args,
+        param       => 'index',
     );
 
     # Checking for fields that are defined in the database structure,

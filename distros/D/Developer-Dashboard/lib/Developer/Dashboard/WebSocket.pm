@@ -2,7 +2,7 @@ package Developer::Dashboard::WebSocket;
 
 use strict;
 use warnings;
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 use Digest::SHA qw(sha1);
 use Errno ();
@@ -15,7 +15,8 @@ use Scalar::Util qw(refaddr);
 use Time::HiRes ();
 
 use Developer::Dashboard::Config;
-use Developer::Dashboard::GoRoutine qw(go channel choose context waitgroup spawn process_exited terminate_process wait_process);
+use Developer::Dashboard::EnvLoader;
+use Developer::Dashboard::GoRoutine qw(go channel choose context waitgroup spawn process_exited terminate_process wait_process write_stdin close_stdin);
 use Developer::Dashboard::JSON qw(json_encode json_encode_with_options);
 use Developer::Dashboard::Platform qw(is_windows);
 use POSIX ();
@@ -378,18 +379,16 @@ sub _send_refusal {
 # which inherits the every-bind session gate by construction.
 # Only command subscriptions take input; collector streams, the
 # collectors stream and internal producers draw the no-input
-# refusal. On Windows there is no FIFO shape in this item, the
-# command's stdin stays on the null device, and a send draws the
-# platform no-input refusal. A send to a command that has ended
-# draws the ended refusal, kept distinct from not-held by the
-# per-connection tombstone _detach_all leaves behind. An
-# accepted payload is queued on the producer (payload plus a
-# newline: the channel is line-oriented, as a terminal is),
-# bounded at INPUT_QUEUE_MAX buffered bytes - a single payload
-# over the bound is refused whole, and a send that would carry
-# the queue past it draws the queue-full refusal. _drain_input
-# moves the queue into the command's FIFO without ever blocking
-# the serving loop.
+# refusal. A send to a command that has ended draws the ended
+# refusal, kept distinct from not-held by the per-connection
+# tombstone _detach_all leaves behind. An accepted payload is
+# queued on the producer (payload plus a newline: the channel is
+# line-oriented, as a terminal is), bounded at INPUT_QUEUE_MAX
+# buffered bytes - a single payload over the bound is refused
+# whole, and a send that would carry the queue past it draws
+# the queue-full refusal. _drain_input moves the queue into the
+# command's input channel without ever blocking the serving
+# loop.
 # Input: configuration, serving state, client record, frame rest.
 # Output: nothing.
 sub _handle_send {
@@ -434,18 +433,6 @@ sub _handle_send {
         my ($token) = split /\s+/, $rest, 2;
         my ($parsed) = _parse_subscription( defined $token ? $token : '' );
         if ( $parsed && $client->{ended_subs}{ $parsed->{identity} } ) {
-            # Under the platform gate the ended answer would mask
-            # the platform one: a command whose stdin sits on the
-            # null device ends the moment it reads, so on Windows
-            # a held command is usually already ended by the time
-            # a send arrives - and the platform refusal is the
-            # true one there, since the command could never have
-            # taken input at all.
-            if ( $cfg->{windows} && $parsed->{kind} eq 'cmd' ) {
-                _send_refusal( $state, $client, $token,
-                    'Send refused: command input is not available on this platform (Windows)' );
-                return;
-            }
             _send_refusal( $state, $client, $token,
                 "Send refused: the command for '$token' has ended" );
             return;
@@ -457,11 +444,6 @@ sub _handle_send {
     my $producer = $state->{producers}{$identity};
     if ( $producer->{kind} ne 'cmd' || $producer->{internal_status} ) {
         _send_refusal( $state, $client, $form, "Send refused: '$form' takes no input" );
-        return;
-    }
-    if ( $cfg->{windows} ) {
-        _send_refusal( $state, $client, $form,
-            'Send refused: command input is not available on this platform (Windows)' );
         return;
     }
     if ( !$producer->{pid} || $producer->{terminating_at} ) {
@@ -482,20 +464,43 @@ sub _handle_send {
 }
 
 # _drain_input($producer)
-# Moves a command producer's queued input into its FIFO: opens
-# the write end nonblocking when it is not open (the open is
-# retried on a later pass when the reader is not there yet),
-# syswrites what fits, and keeps the remainder queued - a full
-# FIFO costs a later pass, never a stalled loop. The write end
-# closes again once the queue empties; the keeper handle opened
-# at creation (see _new_command_producer) holds the read side
-# open throughout, so the command never sees an end of input
-# between sends. A write to a dead reader drops the queue: the
-# exit path frees the producer itself.
+# Moves a command producer's queued input into its input
+# channel: on the FIFO path it opens the write end nonblocking
+# when it is not open (the open is retried on a later pass when
+# the reader is not there yet), syswrites what fits, and keeps
+# the remainder queued - a full channel costs a later pass,
+# never a stalled loop. The write end closes again once the
+# queue empties; the keeper handle opened at creation (see
+# _new_command_producer) holds the read side open throughout,
+# so the command never sees an end of input between sends. On
+# the pipe path (Windows) the same contract runs through
+# write_stdin against the producer's spawn pid: the write end
+# is held for the producer's whole life, which is what keeps
+# end of input away between sends there. A write to a dead
+# reader drops the queue: the exit path frees the producer
+# itself, and on the pipe path a fatal write error also closes
+# the pipe and clears the producer's pipe pid, as the FIFO path
+# closes its handle on the same condition, so a later drain
+# never retries the dead pipe.
 # Input: producer record.
 # Output: nothing.
 sub _drain_input {
     my ($producer) = @_;
+    if ( $producer->{in_pipe_pid} ) {
+        while ( length $producer->{in_queue} ) {
+            my $written = write_stdin( $producer->{in_pipe_pid}, $producer->{in_queue} );
+            if ( !defined $written ) {
+                return if $!{EAGAIN} || $!{EWOULDBLOCK};
+                close_stdin( $producer->{in_pipe_pid} );
+                $producer->{in_pipe_pid} = undef;
+                $producer->{in_queue}    = '';
+                return;
+            }
+            last if $written == 0;
+            substr( $producer->{in_queue}, 0, $written ) = '';
+        }
+        return;
+    }
     return if !$producer->{in_fifo};
     if ( !$producer->{in_fh} ) {
         my $fh;
@@ -744,6 +749,11 @@ sub _serve_setup {
     require Developer::Dashboard::FileRegistry;
     require Developer::Dashboard::Auth;
     require Developer::Dashboard::Config;
+    # Named in its own right, not left to arrive transitively:
+    # _command_env_overlay localises the EnvAudit inventory in
+    # this interpreter, and a local on a package that was never
+    # loaded here would isolate nothing.
+    require Developer::Dashboard::EnvAudit;
     require File::Temp;
 
     my $paths       = $cfg->{paths};
@@ -1938,18 +1948,92 @@ sub _new_collector_producer {
     return $producer;
 }
 
+# _command_env_overlay($cfg, $dispatcher, $skill, $spec)
+# Builds the environment overlay a command subscription hands to
+# its command, the same merged skill environment the normal
+# dispatcher builds for the same command: the dispatcher's skill
+# environment base (the DEVELOPER_DASHBOARD_SKILL_* values and the
+# child PERL5LIB) with EnvLoader's runtime layers loaded over it in
+# their established order (home first, then skill root layers, then
+# skill CLI layers, then deeper runtime layers, so a later layer
+# wins for the same name). The load runs against a localised copy
+# of the server environment, with the EnvAudit inventory and @INC
+# localised alongside it (the same isolation EnvLoader's own
+# into-hash loads use), so the server process's own environment is
+# never mutated; the result is only the keys the base and the
+# layers add or change, which is exactly the overlay spawn's env
+# option applies to the child. No environment value is placed in
+# the subscription identity or the status stream.
+# Input: configuration, the dispatcher, the skill name, and the
+# dispatcher's command spec for the command.
+# Output: overlay hash reference, or undef when the environment
+# could not be loaded (the caller then does not spawn at all; the
+# underlying error is deliberately not propagated, because it can
+# carry values from the failing environment file).
+sub _command_env_overlay {
+    my ( $cfg, $dispatcher, $skill, $spec ) = @_;
+    my @env_layers = @{ $spec->{env_skill_layers} || $spec->{skill_layers} || [] };
+    my $overlay = eval {
+        my %base = $dispatcher->skill_env(
+            skill_name   => $skill,
+            skill_path   => $spec->{skill_path},
+            skill_layers => \@env_layers,
+            command      => $spec->{command_name},
+        );
+        my %before = %ENV;
+        my %merged;
+        {
+            local %ENV = ( %ENV, %base );
+            local $ENV{DEVELOPER_DASHBOARD_ENV_AUDIT};
+            local %Developer::Dashboard::EnvAudit::AUDIT;
+            local @INC = @INC;
+            Developer::Dashboard::EnvLoader->load_skill_runtime_layers(
+                paths        => $cfg->{paths},
+                skill_layers => \@env_layers,
+            );
+            %merged = %ENV;
+        }
+        my %out;
+        for my $key ( sort keys %merged ) {
+            # The audit switch is server-side bookkeeping, not a
+            # skill environment value, and the localised copy above
+            # leaves it undefined in the merged hash; spawn env
+            # values must be defined scalars, so an undefined merged
+            # value never enters the overlay.
+            next if $key eq 'DEVELOPER_DASHBOARD_ENV_AUDIT';
+            next if !defined $merged{$key};
+            next
+              if exists $before{$key}
+              && defined $before{$key}
+              && $before{$key} eq $merged{$key};
+            $out{$key} = $merged{$key};
+        }
+        \%out;
+    };
+    return $overlay;
+}
+
 # _new_command_producer($cfg, $parsed, $dispatcher)
 # Resolves the dotted command through the skill dispatcher and
 # starts it once through spawn(), its merged output redirected to a
-# fresh file the producer tails.
+# fresh file the producer tails. The command is spawned with the
+# merged skill environment overlay the normal dispatcher would
+# give it (see _command_env_overlay), scoped to the child through
+# spawn's env option; when that environment cannot be loaded the
+# command is not spawned at all and the subscription is refused
+# with a terminal line naming the failure in general words.
 # Input: configuration, the parsed subscription, and the dispatcher.
 # Output: (producer record, undef) or (undef, refusal string).
 sub _new_command_producer {
     my ( $cfg, $parsed, $dispatcher ) = @_;
     my ( $skill, $command ) = split /\./, $parsed->{command}, 2;
-    my $path = $command ? $dispatcher->command_path( $skill, $command ) : undef;
+    my $spec = $command ? $dispatcher->command_spec( $skill, $command ) : undef;
+    my $path = $spec ? $spec->{cmd_path} : undef;
     return ( undef, "Subscription refused: unknown command '$parsed->{command}'" )
       if !$path;
+    my $env_overlay = _command_env_overlay( $cfg, $dispatcher, $skill, $spec );
+    return ( undef, "Subscription refused: the skill environment could not be loaded for command '$parsed->{command}'" )
+      if !$env_overlay;
     my @args = defined $parsed->{args} ? grep { $_ ne '' } split /\s+/, $parsed->{args} : ();
     my $tmp  = File::Temp->new( UNLINK => 0, SUFFIX => '.wslog' );
     my $file = $tmp->filename;
@@ -1980,9 +2064,11 @@ sub _new_command_producer {
     # real writer closes between sends. The write end is opened
     # per drain, nonblocking, in _drain_input. Any failure in
     # the FIFO setup falls back to the null device, the pre-item
-    # shape, and sends then drain nowhere. On Windows there is
-    # no FIFO shape in this item: stdin stays on the null device
-    # and the send verb answers with its platform refusal.
+    # shape, and sends then drain nowhere. On Windows the
+    # channel is the native spawn's stdin pipe (issue 272 part
+    # 1): the spawn creates the pipe, the serving side holds
+    # its write end against the child's pid, and _drain_input
+    # writes through it under the same contract.
     my ( $fifo, $keeper );
     if ( !$cfg->{windows} ) {
         my $candidate = "$file.fifo";
@@ -1996,16 +2082,20 @@ sub _new_command_producer {
             $keeper = undef;
         }
     }
+    my %spawn_options = (
+        stdout        => $file,
+        stderr        => File::Spec->devnull(),
+        process_group => 1,
+        env           => $env_overlay,
+    );
+    if ( $cfg->{windows} ) {
+        $spawn_options{stdin_pipe} = 1;
+    }
+    else {
+        $spawn_options{stdin} = defined $fifo ? $fifo : File::Spec->devnull();
+    }
     my $pid = eval {
-        spawn(
-            [ $^X, '-e', $wrapper, $path, @args ],
-            {
-                stdin         => defined $fifo ? $fifo : File::Spec->devnull(),
-                stdout        => $file,
-                stderr        => File::Spec->devnull(),
-                process_group => 1,
-            },
-        );
+        spawn( [ $^X, '-e', $wrapper, $path, @args ], \%spawn_options );
     };
     if ( !$pid ) {
         close $keeper if $keeper;
@@ -2030,8 +2120,11 @@ sub _new_command_producer {
             exit_seen_at  => undef,
             output_moved_at => undef,
             escape_warned => 0,
+            read_failed   => 0,
+            content_observed => 0,
             in_fifo       => $fifo,
             in_keeper     => $keeper,
+            in_pipe_pid   => $cfg->{windows} ? $pid : undef,
             in_fh         => undef,
             in_queue      => '',
         },
@@ -2201,31 +2294,69 @@ sub _poll_collector {
 # _poll_tail($producer)
 # Reads every complete line appended to the producer's file since
 # the last poll. A file that shrank (rotated or recreated) restarts
-# from its beginning.
+# from its beginning. The trailing segment without a newline stays
+# in the producer's partial field until a later segment completes
+# it; the completion path delivers a held partial as the final
+# line (see _tick_command). A file that can no longer be read is
+# not silent: once content has been observed from it, the loss is
+# noted on the record (see _note_output_read_failure).
 # Input: producer record.
 # Output: list of lines (no trailing newlines).
 sub _poll_tail {
     my ($producer) = @_;
     my $file = $producer->{file};
-    return if !-f $file;
+    if ( !-f $file ) {
+        _note_output_read_failure($producer);
+        return;
+    }
     my $size = -s $file;
     if ( $size < $producer->{offset} ) {
         $producer->{offset}  = 0;
         $producer->{partial} = '';
     }
     return if $size == $producer->{offset};
-    open my $fh, '<:raw', $file or return;
+    open my $fh, '<:raw', $file or do {
+        _note_output_read_failure($producer);
+        return;
+    };
     seek $fh, $producer->{offset}, 0;
     local $/;
     my $bytes = <$fh>;
     close $fh;
     return if !defined $bytes || $bytes eq '';
     $producer->{offset} += length $bytes;
+    $producer->{content_observed} = 1;
     my $data = $producer->{partial} . $bytes;
     my @lines = split /\n/, $data, -1;
     $producer->{partial} = pop @lines;
     for (@lines) { s/\r\z// }
     return @lines;
+}
+
+# _note_output_read_failure($producer)
+# The producer's output file can no longer be read. That is a
+# failure only once content has been observed from it: the witness
+# is the record's content_observed flag, set when the poll offset
+# first advances and never cleared - a shrink reset zeroes the
+# offset, but it must not erase the fact that reading had begun,
+# or a file that vanishes after a shrink would pass as one that
+# never held anything. A file gone before any content existed -
+# including the start window before the first write lands - is
+# not known to have lost anything and stays silent. The first
+# detection warns once, naming the producer by its subscription
+# form, and the record carries the fact so the completion closes
+# the stream with the loss named instead of the clean end (see
+# _tick_command). The record still completes; nothing wedges.
+# Input: producer record.
+# Output: nothing.
+sub _note_output_read_failure {
+    my ($producer) = @_;
+    return if $producer->{read_failed};
+    return if !$producer->{content_observed};
+    $producer->{read_failed} = 1;
+    warn "websocket producer " . _subscription_form($producer)
+      . ": its output can no longer be read\n";
+    return;
 }
 
 # _broadcast($state, $producer, $payload)
@@ -2357,6 +2488,68 @@ sub _tick_collector {
     return;
 }
 
+# _collect_ended_producer($producer)
+# Collects an ended command producer's child without ever
+# blocking the serving slice, and clears the recorded pid
+# when it collects. No call reachable from here may wait:
+# the blocking wait can stall the slice for seconds wherever
+# exit-confirmation and waitability diverge - the Windows
+# shape issue 291 pins - and while the slice stalls it
+# cannot fan out the surviving subscriptions' ticks. The
+# collection is therefore built only from calls that cannot
+# wait. On Windows: the native exited check (a zero-timeout
+# wait on a fresh handle) confirms the exit, and the child
+# is closed out by releasing the spawn registry's kept
+# handle - dropping it lets the terminated child's process
+# object go away, which is the whole of a Windows
+# collection once the exit status is not needed. reap_child
+# is deliberately not used here: its collection step is the
+# native wait itself, so it can block in the slice wherever
+# the native exited check and the native wait diverge,
+# which is the failure this helper exists to remove. On
+# POSIX: a WNOHANG waitpid collects a zombie, and an exited
+# child there is always waitable, so the diverged case does
+# not arise from the platform itself. The exit status is
+# not read on either arm: neither caller used the wait's
+# return.
+# Output: 1 when the child was collected by this call, -1
+# when there is nothing left to collect - the collection
+# already landed elsewhere, the issue 266 wedge, where the
+# recorded pid stands reaped and process_exited still reads
+# true through its no-longer-ours fallback - and 0 when the
+# collection is still pending, the exit confirmed but the
+# child not yet in a state the non-blocking calls can close
+# out. The distinction is the callers': the tick completes
+# its finalise on any answer, while the idle reaper frees
+# its record on a landed or a moot collection and stands
+# only on a pending one.
+sub _collect_ended_producer {
+    my ($producer) = @_;
+    my $pid = $producer->{pid} or return 0;
+    if ( is_windows() ) {
+        # A pid the registry no longer holds has nothing left
+        # to collect: its entry is released only by a
+        # collection or a release, so the collection already
+        # landed elsewhere.
+        return -1 if !Developer::Dashboard::GoRoutine::is_spawn_child($pid);
+        return 0 if !Developer::Dashboard::GoRoutine::process_exited($pid);
+        Developer::Dashboard::GoRoutine::release_child($pid);
+        $producer->{pid} = undef;
+        return 1;
+    }
+    # The waitpid reads the child's status into $?, which is
+    # the caller's own exit-status word: localise it so the
+    # collection never decides the serving process's $?.
+    local $?;
+    my $waited = waitpid( $pid, POSIX::WNOHANG() );
+    if ( $waited == $pid ) {
+        $producer->{pid} = undef;
+        return 1;
+    }
+    return -1 if $waited == -1 && $!{ECHILD};
+    return 0;
+}
+
 # _tick_command($cfg, $state, $producer)
 # One command producer pass: new output lines, then the exit check.
 # A command's exit is confirmed over its output, not just its
@@ -2415,9 +2608,25 @@ sub _tick_command {
     return if !$complete;
     my @rest = _poll_tail($producer);
     _broadcast( $state, $producer, $_, 1 ) for @rest;
+    # A held partial segment is the producer's final line: the
+    # command has ended, so no later segment can complete it,
+    # and discarding it would lose the tail of the output.
+    if ( length( $producer->{partial} // '' ) ) {
+        my $tail = $producer->{partial};
+        $tail =~ s/\r\z//;
+        _broadcast( $state, $producer, $tail, 1 );
+        $producer->{partial} = '';
+    }
     _broadcast( $state, $producer,
-        "Command '$producer->{command}' finished - stream ended" );
-    wait_process( $producer->{pid} ) if $producer->{pid};
+        $producer->{read_failed}
+          ? "Command '$producer->{command}' finished - output could not be read, stream ended"
+          : "Command '$producer->{command}' finished - stream ended" );
+    # The collection is attempted without blocking (issue
+    # 291): whether it lands now or is left outstanding, the
+    # finalise completes - the record goes either way, so an
+    # ending subscription can never stall the slice behind a
+    # wait the platform is not ready to answer.
+    _collect_ended_producer($producer);
     $producer->{pid} = undef;
     _detach_all( $state, $producer );
     _close_producer_files($producer);
@@ -2508,11 +2717,17 @@ sub _reap_idle {
             # stands until the surviving output stops.
             next if $producer->{escape_warned};
             if ( $producer->{pid} && process_exited( $producer->{pid} ) ) {
-                wait_process( $producer->{pid} );
-                $producer->{pid} = undef;
-                _close_producer_files($producer);
-                delete $state->{producers}{$identity};
-                $state->{dirty} = 1;
+                # The same non-blocking collection as the tick's
+                # finalise (issue 291): the record is freed once
+                # the collection lands - or once it is moot, the
+                # pid already reaped elsewhere (issue 266) - and
+                # stands for the next sweep only while a
+                # collection is genuinely pending.
+                if ( _collect_ended_producer($producer) != 0 ) {
+                    _close_producer_files($producer);
+                    delete $state->{producers}{$identity};
+                    $state->{dirty} = 1;
+                }
             }
             elsif ( $producer->{pid} && !$producer->{killed}
                 && $now - $producer->{terminating_at} >= 1 )
@@ -2578,13 +2793,17 @@ sub _terminate_command {
     if ( process_exited( $producer->{pid} ) ) {
         # Collecting the pid never frees the record: the record's
         # owner decides when it goes (the tick, under the
-        # quiet-output rule for an escaped producer). The wait
-        # itself must not be skipped for an escape-warned
-        # producer - on the shutdown path this call is the last
-        # chance to collect the pid, and skipping it leaves the
-        # exited pid standing as a zombie until the serving
-        # process itself exits.
-        wait_process( $producer->{pid} );
+        # quiet-output rule for an escaped producer). The
+        # collection itself is the non-blocking one (issue 291),
+        # and it is not a lesser collection for that: on the
+        # shutdown path this call is the last chance to collect
+        # the pid, and the non-blocking collection lands wherever
+        # the platform lets it land without waiting - a zombie is
+        # collected by the WNOHANG wait, and a terminated Windows
+        # child is closed out by releasing its kept handle - so
+        # no exited pid is left standing for want of a wait this
+        # path may not perform.
+        _collect_ended_producer($producer);
         $producer->{pid} = undef;
         return;
     }
@@ -2636,6 +2855,10 @@ sub _close_producer_files {
     if ( $producer->{in_fifo} ) {
         unlink $producer->{in_fifo};
         $producer->{in_fifo} = undef;
+    }
+    if ( $producer->{in_pipe_pid} ) {
+        close_stdin( $producer->{in_pipe_pid} );
+        $producer->{in_pipe_pid} = undef;
     }
     $producer->{in_queue} = '';
     return;
@@ -2797,9 +3020,9 @@ takes no input (collector streams, the status streams and the
 internal producers); a command that has already ended, kept
 distinct from not held while the connection lives; and a full
 input queue. Input is buffered per producer up to 64 KiB and a
-payload larger than the bound is refused whole. On Windows a
-command's stdin stays on devnull and send draws the named
-platform no-input refusal.
+payload larger than the bound is refused whole. Sending input
+works the same on Windows as on the other platforms: the same
+per-command queue, the same bound and the same refusals.
 
 The all-collectors identity, ws:collectors, takes no arguments
 and is a status stream, not a log: its one shared producer answers

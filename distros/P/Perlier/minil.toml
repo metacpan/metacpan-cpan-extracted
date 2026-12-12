@@ -1,0 +1,14 @@
+name = "Perlier"
+module_maker = "ModuleBuild"
+
+# The tarball is for installing: the corpus, the examples, the logo and the
+# author tools stay in the repository
+[FileGatherer]
+exclude_match = ['^corpus/', '^examples/', '^author/', '^logo/', '^xt/', '^\.github/']
+
+[no_index]
+directory = ['t', 'xt', 'builder', 'vendor', 'csrc', 'author', 'corpus', 'examples', 'logo']
+
+# Links the vendored tree-sitter runtime and grammar into Perlier::Tree
+[build]
+build_class = "builder::MyBuilder"

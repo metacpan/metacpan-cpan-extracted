@@ -16,10 +16,12 @@ both of these:
 Only the first will be generated. The constraints are:
 
 - The first node (gate or basic event) defined must be for the system event.
-- The definitions must be in order according to type (AND, then OR, then PAND,
-  etc.)
+- The other definitions must be in order according to type (AND, then OR,
+  PAND, THRESHOLD, SPARE, basic events, FDEP and SEQ).
 - Within the definitions for a type, the identifiers for the nodes must be in
   alphabetical order.
+- The inputs of AND, OR and THRESHOLD gates, and the dependents of FDEPs,
+  must be in alphabetical order.
 
 Run it with:
 

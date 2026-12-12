@@ -1,0 +1,1006 @@
+{
+  "swagger" : "2.0",
+  "info" : {
+    "title" : "Simple DNS Plus HTTP API v. 2.1",
+    "description" : "This specification is compatible with the HTTP API of Simple DNS Plus v. 8.0 build 100 and later.\r\n",
+    "contact" : {
+      "name" : "JH Software",
+      "url" : "https://simpledns.com",
+      "email" : "support@simpledns.com"
+    },
+    "version" : "2.1"
+  },
+  "basePath" : "/v2",
+  "paths" : {
+    "/zones" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns list of DNS zones",
+        "description" : "The returned JSON array contains one object for each zone.Each zone object has the following members:\r\n* **Name** - the name of the zone\r\n* **IDN** - the name of the zone converted to international characters (only present if different than Name)\r\n* **Type** - either 'primary' or 'secondary'\r\n* **Suspended** - 'true' - only present if the zone is suspended",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "type",
+            "in" : "query",
+            "description" : "Limit list to zones for which the server is either primary or secondary.",
+            "type" : "string",
+            "enum" : [
+              "primary",
+              "secondary"
+            ]
+          },
+          {
+            "name" : "account",
+            "in" : "query",
+            "description" : "Account ID. Limit list to zones which belong to a specific account.",
+            "type" : "string"
+          },
+          {
+            "name" : "group",
+            "in" : "query",
+            "description" : "Zone group ID. Limit list to zones in a specific zone group (0 = not in a zone group).",
+            "type" : "integer"
+          },
+          {
+            "name" : "suspended",
+            "in" : "query",
+            "description" : "Limit list to suspended (true) or non-suspended (false) zones.",
+            "type" : "boolean"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns the configuration of an existing zone",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Updates the configuration of an existing zone - or creates a new zone",
+        "description" : "Note - if this is a new primary zone, default records (SOA/NS) will be created automatically.",
+        "consumes" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "Zone configuration data (see format in output from GET)",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Deletes a zone",
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/records" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns the records in a zone",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "version",
+            "in" : "query",
+            "description" : "Specify zone serial number to get specific version. Leave out to get current version.",
+            "type" : "integer"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON array with zone records"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found / Zone version not found"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Updates an existing zone (primary only) or creates a new primary zone.",
+        "description" : "You must supply a JSON array containing an object for each DNS record in the zone.\r\n\r\nThis record object is in the same format as the objects returned the GET method. For example:\r\n```JSON\r\n{ Name: \"example.com\",\r\n  Type: \"A\",\r\n  TTL: 3600,\r\n  Data: \"1.2.3.4\",\r\n  Comment: \"This is a new host record\"}\r\n```\r\n* The \"Name\" setting is the name of the record (FQDN).\r\n* The \"Type\" setting is the DNS record type.\r\n* The \"TTL\" setting is the Time To Live setting specified in seconds. This is optional. If not specified, the zone default is used.\r\n* The \"Data\" setting is the DNS record data in master file format (depends on the record type).\r\n* The \"Comment\" setting is an internal comment for this record (not served in responses to DNS queries). This is optional.\r\n\r\nNote: The SOA-record serial number is automatically incremented if you don't do this yourself.\r\n\r\n",
+        "consumes" : [
+          "application/json"
+        ],
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "JSON array with zone records (see GET output)",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "New SOA-record serial number"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Add/remove individual records from a zone (primary only)",
+        "description" : "You must supply a JSON array containing an object for each DNS record to add or remove.\r\n\r\nThis record object is in the same format as the objects returned / required by the GET / PUT methods, except an additional `Remove: true` member must be included for records that are to be removed (`Remove: false` may be included for records to be added, but is not required).\r\n\r\nFor added records, the \"TTL\" and \"Comment\" settings are both optional. If the TTL setting is not specified, the zone default is used.\r\n\r\nFor removed records, the \"TTL\" and \"Comment\" settings are not used. The \"Data\" setting can be left out to remove all records of the specified name and type. Both the \"Type\" and \"Data\" settings can be left out to remove all records of the specified name.\r\n\r\nNote: The SOA-record serial number is automatically incremented if you don't do this yourself (include a remove/add set for the SOA-record with a higher serial number).\r\n\r\nRecords are added / removed in the order listed. So to replace a record, you must first remove the current record and then add the new one. Otherwise the operation may fail - for example with CNAME records (only one CNAME record is allowed per name).\r\n\r\nExamples:\r\n\r\nTo add a host record:\r\n\r\n```JSON\r\n[{ Name: \"example.com\", Type: \"A\", TTL: 3600, Data: \"1.2.3.4\", Comment: \"This is a new host record\"}]\r\n```\r\n\r\nTo remove a specific host record:\r\n\r\n```JSON\r\n[{ Remove: true, Name: \"example.com\", Type: \"A\", Data: \"1.2.3.4\"}]\r\n```\r\nTo remove all host records for a name:\r\n\r\n```JSON\r\n[{ Remove: true, Name: \"example.com\", Type: \"A\"}]\r\n```\r\n\r\nTo remove all records (any type) for a name:\r\n\r\n```JSON\r\n[{ Remove: true, Name: \"example.com\"}]\r\n```\r\n\r\nTo replace any existing host records for a name with two new host records:\r\n```JSON\r\n[{ Remove: true, Name: \"example.com\", Type: \"A\"},\r\n { Name: \"example.com\", Type: \"A\", Data: \"1.2.3.4\"},\r\n { Name: \"example.com\", Type: \"A\", Data: \"1.2.3.5\"}]\r\n```\r\n",
+        "consumes" : [
+          "application/json"
+        ],
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "JSON array with patching data",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "New SOA-record serial number"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/dnsseckeys" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns a list of on-line DNSSEC keys for a zone",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON array with DNSSEC keys"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/dnsseckeys/{keyid}" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns a specific on-line DNSSEC key",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "keyid",
+            "in" : "path",
+            "description" : "DNSSEC key ID",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON object representing DNSSEC key"
+          },
+          "404" : {
+            "description" : "Zone / key not found"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Creates a new, or updates an existing on-line DNSSEC key",
+        "description" : "See output from GET method for body JSON object format.\r\n\r\nWhen creating a new key, only the \"Algorithm\", \"KeySize\", \"Type\", \"NoSign\", \"Delete\" and \"Notes\" members of the supplied JSON object are used.\r\n\r\nWhen updating an existing key, only the \"NoSign\", \"Delete\" and \"Notes\" members of the supplied JSON object are used.",
+        "consumes" : [
+          "application/json"
+        ],
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "keyid",
+            "in" : "path",
+            "description" : "DNSSEC key ID",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "JSON object representing new DNSSEC key",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON object representing DNSSEC key"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Deletes an on-line DNSSEC key",
+        "consumes" : [
+          "application/json"
+        ],
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "keyid",
+            "in" : "path",
+            "description" : "DNSSEC key ID",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "404" : {
+            "description" : "Zone / key not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/dnssecds" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Generates a list of DNSSEC DS-records (for inclusion in parent zone) based on the DNSKEY-records in the zone. Same as 'DNSSEC / Generate DS-records...' function in the GUI.",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "digest",
+            "in" : "query",
+            "description" : "Digest type (1=SHA-1, 2=SHA-256, 4=SHA-384). Defaults to 2.",
+            "type" : "integer"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON array with DS-records"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone / key not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/masterfile" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns the DNS master file text for a zone",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "version",
+            "in" : "query",
+            "description" : "Specify zone serial number to get specific version. Leave out to get current version.",
+            "type" : "integer"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "DNS master file text"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found / Zone version not found"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Updates an existing zone (primary only) or creates a new primary zone.",
+        "consumes" : [
+          "text/plain"
+        ],
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "DNS master file text",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "New SOA-record serial number"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/versions" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns a list of stored versions of a zone",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/state" : {
+      "get" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Returns the synchronization state of a zone.",
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON object with zone synchronization state information"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/dnssecsign" : {
+      "post" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "DNSSEC signs a zone using the zone's on-line DNSSEC keys",
+        "description" : "This can only be used with primary zones that are configured NOT to automatically DNSSEC sign.",
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "expire",
+            "in" : "query",
+            "description" : "Signatures expire after this many days",
+            "required" : true,
+            "type" : "integer"
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/suspend" : {
+      "post" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Suspends a zone",
+        "description" : "This is a shortcut method for updating the configuration of a zone, setting the 'suspended' setting to 'true'.",
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      }
+    },
+    "/zones/{zonename}/resume" : {
+      "post" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Resumes a suspended zone",
+        "description" : "This is a shortcut method for updating the configuration of a zone, setting the 'suspended' setting to 'false'.",
+        "parameters" : [
+          {
+            "name" : "zonename",
+            "in" : "path",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "404" : {
+            "description" : "Zone not found"
+          }
+        }
+      }
+    },
+    "/updatehost" : {
+      "post" : {
+        "tags" : [
+          "DNS Zones"
+        ],
+        "summary" : "Creates/updates/removes DNS host records (A / AAAA) in an existing zone",
+        "description" : "Note:\r\n* A primary zone must already exist for the host name or ancestor.\r\n* Any pre-existing host records (A / AAAA) are removed.\r\n\r\nThis is a shortcut method for updating the DNS records of a zone. For updating other record types or more advanced scenarios, use PUT/PATCH 'zones/{zonename}/records'.",
+        "parameters" : [
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Host name (FQDN)",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "ip",
+            "in" : "query",
+            "description" : "One or more IP addresses (IPv4 and/or IPv6) separated by comma.\r\nIf left out or blank, name will have no host records (existing host records are always removed)",
+            "type" : "string"
+          },
+          {
+            "name" : "ttl",
+            "in" : "query",
+            "description" : "TTL (time to live)\r\nIf left out, the default TTL for containing zone will be used.",
+            "type" : "integer"
+          },
+          {
+            "name" : "comment",
+            "in" : "query",
+            "description" : "Store a comment with the host records",
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      }
+    },
+    "/zonegroups" : {
+      "get" : {
+        "tags" : [
+          "DNS Zone Groups"
+        ],
+        "summary" : "Returns the list of zone groups",
+        "produces" : [
+          "application/json"
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON array with zone groups"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "DNS Zone Groups"
+        ],
+        "summary" : "Updates the list of zone groups",
+        "description" : "Note: The update will fail if a group which contains one or more zones is deleted (not included in the updated list).",
+        "consumes" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "JSON array with zone groups (see format in GET output)",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      }
+    },
+    "/cache" : {
+      "delete" : {
+        "tags" : [
+          "DNS Cache"
+        ],
+        "summary" : "Clears the DNS cache",
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          }
+        }
+      }
+    },
+    "/options" : {
+      "get" : {
+        "tags" : [
+          "Server Options"
+        ],
+        "summary" : "Returns Simple DNS Plus configuration data (Options dialog settings)",
+        "produces" : [
+          "application/json"
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON object with configuration data"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "Server Options"
+        ],
+        "summary" : "Updates the Simple DNS Plus configuration (Options dialog settings). Full update - ALL configuration settings are required.",
+        "consumes" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "Configuration data (JSON object). Same format as JSON object returned by GET.",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      },
+      "patch" : {
+        "tags" : [
+          "Server Options"
+        ],
+        "summary" : "Updates the Simple DNS Plus configuration (Options dialog settings). Partial update - NOT all configuration settings are required.",
+        "description" : "Uses \"JSON Merge Patch\" format.\r\nBasically you include only the parts of the configuration (from GET) that need to be updated.\r\nFor details see <https://tools.ietf.org/html/rfc7396>",
+        "consumes" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "data",
+            "in" : "body",
+            "description" : "JSON merge patch data",
+            "required" : true,
+            "schema" : {
+              "type" : "object",
+              "example" : {
+                "General_Name" : "ns3.example.com"
+              }
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      }
+    },
+    "/statistics" : {
+      "get" : {
+        "tags" : [
+          "Server Statistics"
+        ],
+        "summary" : "Returns server statistics",
+        "produces" : [
+          "application/json"
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON document with server statistics"
+          }
+        }
+      }
+    },
+    "/ipblock" : {
+      "get" : {
+        "tags" : [
+          "IP Address Blocking"
+        ],
+        "summary" : "Returns the IP blocking configuration",
+        "produces" : [
+          "application/json"
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "IP Address Blocking"
+        ],
+        "summary" : "Updates the IP blocking configuration",
+        "consumes" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "Configuration data",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      }
+    },
+    "/plugins" : {
+      "get" : {
+        "tags" : [
+          "Plug-Ins"
+        ],
+        "summary" : "Returns the plug-in configuration",
+        "produces" : [
+          "application/json"
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "JSON object"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [
+          "Plug-Ins"
+        ],
+        "summary" : "Updates the plug-in configuration",
+        "consumes" : [
+          "application/json"
+        ],
+        "produces" : [
+          "application/json"
+        ],
+        "parameters" : [
+          {
+            "name" : "body",
+            "in" : "body",
+            "description" : "Configuration data",
+            "required" : true,
+            "schema" : {
+              "type" : "object"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "OK (empty response)"
+          },
+          "400" : {
+            "description" : "Bad request"
+          }
+        }
+      }
+    },
+    "/plugins/{id}/state" : {
+      "get" : {
+        "tags" : [
+          "Plug-Ins"
+        ],
+        "summary" : "Returns the state data for a plug-in instance (return value of SaveState method)",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "description" : "Plug-in instance ID (GUID)",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "404" : {
+            "description" : "Plug-in instance not found"
+          },
+          "500" : {
+            "description" : "Plug-in instance not loaded"
+          }
+        }
+      }
+    }
+  }
+}

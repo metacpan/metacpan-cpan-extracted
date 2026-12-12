@@ -27,7 +27,7 @@ no_index:
 provides:
   yagg:
     file: yagg
-    version: '1.4300'
+    version: '2.0000'
 requires:
   Carp: '0'
   Cwd: '0'
@@ -42,11 +42,12 @@ requires:
   IPC::Cmd: '0'
   IPC::Open3: '0'
   Parse::Yapp::Driver: '1.05'
+  Parse::Yapp::Lalr: '0'
   Text::Template: '0'
   URI: '0'
   perl: '5.008001'
 resources:
   bugtracker: https://github.com/coppit/yagg/issues
   repository: https://github.com/coppit/yagg.git
-version: '1.4300'
+version: '2.0000'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

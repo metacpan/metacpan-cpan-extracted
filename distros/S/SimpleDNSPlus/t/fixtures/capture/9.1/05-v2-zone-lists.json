@@ -1,0 +1,351 @@
+{
+   "exchanges" : [
+      {
+         "label" : "zone list",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, primary zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?type=primary"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, secondary zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?type=secondary"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, type in upper case",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?type=PRIMARY"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, an unknown type",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?type=tertiary"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, zones of a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=1001"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, zones in no group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=0"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, zones of an unknown group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=99999"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, suspended zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?suspended=true"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, zones not suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?suspended=false"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, zones of an account",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?account=nobody"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, an unknown filter",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?nosuch=1"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "state of capture.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/state"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Serial\" : 2026120901\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "versions of capture.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/versions"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Serial\" : 2026120901,\r\n    \"TimeUTC\" : \"2026-12-10T03:37:26\",\r\n    \"Current\" : true,\r\n    \"Description\" : \"Zone updated through HTTP API (v. 2) [History wiped because zone version with serial# 2026120901 already existed]\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "state of capture-sec.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-sec.test/state"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Serial\" : null,\r\n  \"Expired\" : true,\r\n  \"LastRefresh\" : \"1970-01-01T00:00:00\",\r\n  \"NextRefresh\" : \"2026-12-10T06:37:26\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "versions of capture-sec.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-sec.test/versions"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "versions, to pick one",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/versions"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Serial\" : 2026120901,\r\n    \"TimeUTC\" : \"2026-12-10T03:37:26\",\r\n    \"Current\" : true,\r\n    \"Description\" : \"Zone updated through HTTP API (v. 2) [History wiped because zone version with serial# 2026120901 already existed]\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "records of an earlier version",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/records?version=2026120901"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture.test. hostmaster.capture.test. 2026120901 7200 900 1209600 3600\",\r\n    \"Comment\" : \"minimum\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.10\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns2.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"MX\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"10 mail.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"v=spf1 mx -all\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"2001:db8::10\"\r\n  },\r\n  {\r\n    \"Name\" : \"mail.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.25\",\r\n    \"Comment\" : \"mail server\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns2.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.2\"\r\n  },\r\n  {\r\n    \"Name\" : \"quoted.capture.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"text with ; semicolon\\\" \\\"and \\\\\\\"escaped\\\\\\\" quotes\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"sip.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.60\"\r\n  },\r\n  {\r\n    \"Name\" : \"sub.capture.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns.sub.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"www.capture.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 300,\r\n    \"Data\" : \"capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"*.wild.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.99\"\r\n  },\r\n  {\r\n    \"Name\" : \"_sip._tcp.capture.test\",\r\n    \"Type\" : \"SRV\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"10 60 5060 sip.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns.sub.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.53\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of an earlier version",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/masterfile?version=2026120901"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120901   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns1.capture.test.\r\n\t\tNS\tns2.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "records of a version that does not exist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/records?version=1"
+         },
+         "response" : {
+            "body" : "Zone version not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "records of a version that is not a number",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/records?version=first"
+         },
+         "response" : {
+            "body" : "Error parsing serial number",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "settings, zone name in upper case",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/CAPTURE.TEST"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "settings, zone name with a trailing dot",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test."
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v2-zone-lists",
+   "server" : "9.1"
+}

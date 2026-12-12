@@ -1,0 +1,539 @@
+{
+   "exchanges" : [
+      {
+         "label" : "the zone groups before",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a zone group",
+         "request" : {
+            "body" : "[{\"ID\":1,\"Name\":\"Capture module first\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "add another",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add another",
+         "request" : {
+            "body" : "[{\"ID\":1,\"Name\":\"Capture module first\"},{\"ID\":2,\"Name\":\"Capture module second\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the zone groups with both",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"Capture module second\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add one whose name is taken",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"Capture module second\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename a zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"Capture module second\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename a zone group",
+         "request" : {
+            "body" : "[{\"ID\":1,\"Name\":\"Capture module first\"},{\"ID\":2,\"Name\":\"Capture module renamed\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "rename it to a name that is taken",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"Capture module renamed\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename it to the name it has",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"Capture module renamed\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename it to its name in other letters",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"Capture module renamed\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename it to its name in other letters",
+         "request" : {
+            "body" : "[{\"ID\":1,\"Name\":\"Capture module first\"},{\"ID\":2,\"Name\":\"CAPTURE MODULE RENAMED\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "rename one that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone groups after renaming",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add one with a name outside ASCII",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add one with a name outside ASCII",
+         "request" : {
+            "body" : "[{\"ID\":1,\"Name\":\"Capture module first\"},{\"ID\":2,\"Name\":\"CAPTURE MODULE RENAMED\"},{\"ID\":3,\"Name\":\"Grupo de se\u00f1ales\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the zone groups with it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  },\r\n  {\r\n    \"ID\" : 3,\r\n    \"Name\" : \"Grupo de se\u00f1ales\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  },\r\n  {\r\n    \"ID\" : 3,\r\n    \"Name\" : \"Grupo de se\u00f1ales\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=3"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove it",
+         "request" : {
+            "body" : "[{\"ID\":1,\"Name\":\"Capture module first\"},{\"ID\":2,\"Name\":\"CAPTURE MODULE RENAMED\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "a zone in the first group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-ingroup.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone in the first group",
+         "request" : {
+            "body" : "{\"Group\":1,\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-ingroup.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "remove a group that has a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a group that has a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=1"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-ingroup.test\",\r\n    \"Type\" : \"primary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone that was in it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-ingroup.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\",\r\n  \"Group\" : 1\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the zone",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-ingroup.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "remove the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture module first\"\r\n  },\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=1"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the group",
+         "request" : {
+            "body" : "[{\"ID\":2,\"Name\":\"CAPTURE MODULE RENAMED\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "remove it again",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the other",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 2,\r\n    \"Name\" : \"CAPTURE MODULE RENAMED\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the other",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=2"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the other",
+         "request" : {
+            "body" : "[]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the zone groups at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "module-zone-groups-v2",
+   "server" : "8.0"
+}

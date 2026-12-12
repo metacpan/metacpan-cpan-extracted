@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Tools::Memory;
 use v5.38;
 use Mojo::Base -strict, -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: The memory MCP tools, as an MCP::Server::KnowledgeStore::Tools plugin
 
@@ -33,7 +33,7 @@ MCP::Server::KnowledgeStore::Tools::Memory - The memory MCP tools, as an MCP::Se
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

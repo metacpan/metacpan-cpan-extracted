@@ -1,6 +1,68 @@
 
 Revision history for Perl extension Data::Tools::Process
 
+1.64 2026.12.12
+
+   - Data::Tools::Process::ForkPool fpool_recv_from( $pool, $pid ) API
+     changed, not compatible with earlier versions: returns the next queued
+     message or undef (empty queue, no such pool or pid), no scalar
+     reference 3rd argument; a message may be "0", check with defined()
+   - Data::Tools::Process::ForkPool fpool_recv_super() API changed, not
+     compatible with earlier versions: returns the next message from the
+     supervisor or undef (none or any error, $SOCK_ERR tells which:
+     SOCK_E_AGAIN nothing waiting, SOCK_E_EOF supervisor gone), no scalar
+     reference argument
+   - Data::Tools::Process::ForkPool new fpool_pid( $pool, $pid ): fork time
+     of a pid in the pool or undef; a pid stays in the pool until reaped
+   - Data::Tools::Process::ForkPool new fpool_set_policy( $pool,
+     MIN => 4, MAX => 64, STEP => 4, WAIT => 4 ) or ( $pool,
+     [ $min, $max, $step, $wait ] ): per pool min, max, step and the
+     seconds fpool_manage() waits for messages, or for exits when no socket
+     is left to poll (default 1, 0 does not wait); negative MIN is 0, MAX
+     below MIN is MIN, STEP below 1 is int( MAX / 10 ) + 1, negative WAIT
+     is 1
+   - Data::Tools::Process::ForkPool fpool_manage( $pool, \&sub, @args ) API
+     changed, not compatible with earlier versions: $min, $max and $step
+     are no longer arguments, they come from the pool policy, which must be
+     set first (undef without one); all args after \&sub are passed to it
+   - Data::Tools::Process::ForkPool fpool_manage() returns the total count
+     of changes (received messages + exits + new forks) instead of the new
+     forks count only, and waits up to the policy WAIT for messages: any
+     message or closed process socket ends the wait at once, so the main
+     loop needs no sleep. It now reads messages before reaping, so an
+     exited process is reaped and replaced in the same call and its last
+     messages are read
+   - Data::Tools::Process::ForkPool a forked process which closed its socket
+     is counted busy until reaped; when no socket is left to poll,
+     fpool_manage() waits up to the policy WAIT for the first exit instead
+     of polling; with no processes in the pool it does not wait
+   - Data::Tools::Process::ForkPool fpool_wait_all( $pool, $timeout ) with
+     negative $timeout waits up to abs( $timeout ) for any exit and returns
+     after the first reap (it did not wait before); 0 does not wait,
+     positive waits for all to exit as before
+   - Data::Tools::Process::ForkPool fpool_update_state( $pool, $timeout ):
+     optional poll timeout (default 0, do not wait), returns the count of
+     received messages (state ones included) instead of the busy count
+     (undef for no such pool or any error)
+   - Data::Tools::Process::ForkPool new $MSG_SINGLE_LOOP_MAX (default 32,
+     was fixed 8): most messages read from one forked process per
+     fpool_update_state() call
+   - Data::Tools::Process::ForkPool fpool_stats() shows the time of the last
+     state message of each forked process
+   - Data::Tools::Process::ForkPool no longer needs Exception::Sink
+   - Data::Tools::Process::Forks forks_set_max( $max ) is back (removed in
+     1.63): sets the default max for forks_start_one() when its $max is
+     undef, 8 initially, without argument the machine core count
+   - new tt/t11-data-tools-process-forkpool-perf.pl: ForkPool latency and
+     throughput, run by hand, prints a results table; sizes and policy are
+     set with FPOOL_PERF_* environment variables (WORKERS, ROUNDS,
+     MESSAGES, MSG_SIZE, LOOP_SLEEP, WAIT, MIN, MAX, STEP)
+   - new docs/benchmarks.txt: tt/t11 results with policy WAIT 1, 4 and
+     MIN 4, MAX 512, STEP 16, WAIT 8
+   - tests for fpool_set_policy(), fpool_manage() policy wait, closed
+     sockets and fpool_wait_all() negative timeout (t/t2, tt/t10), and for
+     forks_set_max() (t/t2, tt/t6)
+
 1.63 2026.12.05
 
    - Data::Tools::Process::Forks forks_setup_signals( $timeout ): the

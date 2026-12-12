@@ -26,7 +26,7 @@ my $mcp
 subtest 'this plugin registers exactly its own tools' => sub {
   my @names = sort map { $_->{name} } @{ $mcp->list_tools->{tools} };
   eq_or_diff \@names,
-    [sort qw(list_agents get_agent save_agent tag_agent untag_agent)],
+    [sort qw(list_agents get_agent save_agent rename_agent tag_agent untag_agent)],
     'nothing borrowed from another plugin';
 };
 
@@ -84,6 +84,18 @@ subtest 'agents are global; project is a separate tailoring tag' => sub {
   my $missing_tag
     = $mcp->call_tool(tag_agent => { name => 'absent', project => 'abto' });
   ok $missing_tag->{isError}, 'tagging a missing agent is an error too';
+};
+
+subtest 'rename preserves an agent tag' => sub {
+  $store->save_agent('old-agent', 'Agent body');
+  $store->tag_agent('old-agent', 'abto');
+  my $result = $mcp->call_tool(rename_agent => {
+    name => 'old-agent', new_name => 'new-agent',
+  });
+  eq_or_diff $result->{structuredContent}, {name => 'new-agent'},
+    'rename returned the new name';
+  eq_or_diff $store->get_agent('new-agent')->{projects}, ['abto'],
+    'project tag follows the agent';
 };
 
 done_testing;

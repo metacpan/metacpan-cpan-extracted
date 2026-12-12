@@ -593,6 +593,12 @@ Sets or gets an hash reference of metadata that serve to provide more context on
 
 This returns an L<hash object|Module::Generic::Hash>.
 
+=head2 clone
+
+This returns a cloned copy of the exception.
+
+It is used by the special C<PROPAGATE> method called by Perl's C<die>
+
 =head2 code
 
 Set or get the error code. It returns the current value.

@@ -1,0 +1,26 @@
+%{
+// Bison and yacc syntax that yagg didn't accept before: a mid-rule action in
+// the first rule, a declaration that spans lines, %type in the rules
+// section, a character literal with an alias in %token, a nonterminal whose
+// rules are split into groups, and "; |".
+int seen = 0;
+%}
+
+%union {
+  int number;
+}
+
+%token '+' "plus"
+%type <number>
+  sum
+  term
+
+%%
+
+start : { seen++; } sum { if ($2 > 2) yyerror("too big"); } ;
+
+%type <number> start ;
+
+sum : term ;
+term : WORD { $$ = 1; YAGG_PURE; } ; | NAME { $$ = 2; YAGG_PURE; } ;
+sum : sum "plus" term { $$ = $1 + $3; YAGG_PURE; } ;

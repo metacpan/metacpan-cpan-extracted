@@ -7,7 +7,7 @@ use Scalar::Util qw(reftype refaddr blessed);
 use Filter::Simple;
 use Time::HiRes ();
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 # Engine handoff state (see GoRoutineEngine.h): %_ENG_CB_POOL
 # carries each go() call's callback into its freshly cloned
@@ -29,6 +29,8 @@ our @EXPORT = qw(
     process_running
     process_exited
     wait_process
+    write_stdin
+    close_stdin
     terminate_process
 );
 
@@ -121,6 +123,12 @@ sub _keep_spawn_handle {
 sub _spawn_wrapper ($$) {
     my ( $argv, $options ) = @_;
     my $pid;
+    if (   ref($options) eq 'HASH'
+        && $options->{stdin_pipe}
+        && defined $options->{stdin} )
+    {
+        die "GoRoutine spawn options 'stdin' and 'stdin_pipe' are alternatives; give only one\n";
+    }
     if (   $^O eq 'MSWin32'
         && ref($options) eq 'HASH'
         && ref( $options->{env} ) eq 'HASH'
@@ -225,6 +233,25 @@ sub is_spawn_child {
     my ($pid) = @_;
     return 0 if !defined $pid || $pid !~ /^\d+$/ || $pid < 1;
     return exists $_SPAWN_CHILDREN{$pid} ? 1 : 0;
+}
+
+# release_child($pid)
+# Releases one registry-tracked spawned child's kept handle without
+# waiting for it, so a caller that has already confirmed the child's
+# exit through the native check can close the child out in a path
+# that must never wait: dropping the registry entry drops the last
+# reference to the kept process object, and its destruction closes
+# the handle, which is what lets a terminated child's process object
+# go away on Windows. The exit status is not collected and cannot be
+# recovered afterwards; a caller that needs it waits with
+# wait_process instead. Input: child process id integer.
+# Output: boolean true when a registry entry was released.
+sub release_child {
+    my ($pid) = @_;
+    return 0 if !defined $pid || $pid !~ /^\d+$/ || $pid < 1;
+    return 0 if !exists $_SPAWN_CHILDREN{$pid};
+    delete $_SPAWN_CHILDREN{$pid};
+    return 1;
 }
 
 # reap_any_exited()
@@ -368,6 +395,72 @@ sub _go_call {
 FILTER_ONLY code => sub {
     $_ = Developer::Dashboard::GoRoutine::_rewrite_user_syntax($_);
 };
+
+# -------------------------------------------------------------------------
+# import: filter registration only while the caller is compiling
+# -------------------------------------------------------------------------
+#
+# FILTER_ONLY replaced this package's import with the import
+# Filter::Simple generates. That generated import registers the source
+# filter on the caller's source stream on EVERY call (filter_add) and
+# only then chains to Exporter's import to copy the requested names.
+# Registration is the designed behaviour for a compile-time use: the
+# caller's file is still being read, the filter is consumed as the
+# source is read, and nothing is left registered.
+#
+# A runtime import (a require followed by an explicit import call,
+# after the caller's file has finished compiling) runs the same
+# registration against a source stream nobody will ever read again.
+# The filter closure is never consumed and never removed, and it is
+# left dangling into interpreter teardown, where the process dies by
+# SIGSEGV after all its work has completed (issue 276: a spawn and
+# wait cycle taken by runtime import completes, then the interpreter
+# segfaults at exit; the same cycle is clean at compile time and when
+# called fully qualified, because neither path registers a filter).
+# Whether the dangling registration is fatal depends on the layout of
+# the process around it - a compile-time load before the runtime
+# import, and the inherited environment, both flip it - which is why
+# the death is environment-sensitive. The registration is the defect,
+# not the layout, so the fix is to not register at runtime.
+#
+# The wrapper below keeps the generated import for the compile-time
+# case and exports directly for the runtime case. A compile-time use
+# always reaches import from a BEGIN block (that is how use is
+# executed, including a use inside a file that is itself being
+# required at runtime, and a use inside an eval string), so the
+# presence of a BEGIN frame in the caller stack is exactly the
+# "caller is compiling" test. A runtime import has no BEGIN frame
+# anywhere in its stack. Developer::Dashboard::import calls this
+# import from inside its own import, so the walk covers the whole
+# stack, not just the immediate caller: the BEGIN frame of the
+# original use is still there underneath it.
+
+my $_GENERATED_IMPORT = \&import;
+my $_EXPORTER_IMPORT  = \&Exporter::import;
+
+# _import_caller_is_compiling()
+# Walks the caller stack looking for a BEGIN frame, which marks an
+# import reached from a use while the caller's source is still being
+# compiled. The walk starts at level 2: level 1 is the import
+# wrapper frame itself, and the first frame that can carry evidence
+# is the one above it. Input: none. Output: boolean.
+sub _import_caller_is_compiling {
+    for ( my $level = 2; ; $level++ ) {
+        my $sub = ( caller($level) )[3];
+        return 0 if !defined $sub;
+        return 1 if $sub =~ /::BEGIN\z/;
+    }
+}
+
+{
+    no warnings 'redefine';
+    *import = sub {
+        if ( _import_caller_is_compiling() ) {
+            goto &$_GENERATED_IMPORT;
+        }
+        goto &$_EXPORTER_IMPORT;
+    };
+}
 
 # -------------------------------------------------------------------------
 # Engine: single-threaded event loop (Perl side)
@@ -2344,7 +2437,7 @@ drain, as before.
 
 C<spawn(\@argv, \%options)> starts an independent operating-system process
 through the Dashboard XS bundle. It accepts literal argument strings and
-supports C<cwd>, C<env>, C<stdin>, C<stdout>, C<stderr>, and C<process_group>
+supports C<cwd>, C<env>, C<stdin>, C<stdin_pipe>, C<stdout>, C<stderr>, and C<process_group>
 options. The returned positive process id identifies the child independently
 of the Perl interpreter. This API is separate from C<go>: a go routine runs a
 Perl callback inside this process, on the engine, while C<spawn> starts a
@@ -2392,6 +2485,16 @@ by name, as the SYNOPSIS shows. A function that is not exported is
 called by its fully qualified name. The module also installs a small
 source filter, so the named-call form of C<go> is rewritten into a
 plain call while the importing file compiles.
+
+The names can also be taken at runtime, by requiring the module and
+calling its import after the caller's file has compiled. A runtime
+import exports the names without registering the source filter -
+there is no source left for the filter to rewrite - so every
+function works under its imported name, and a program that loads
+the module this way, runs a spawn and wait cycle and finishes,
+exits clean. A compile-time use is unchanged, the filter and the
+prototypes exactly as before, including a use inside a file that
+is itself required at runtime, and a use inside an eval string.
 
 =head2 go
 
@@ -2903,8 +3006,15 @@ Takes: an array reference of literal argument strings, run without a
 shell, and an options hash reference. The options are C<cwd> (the
 child's working directory), C<env> (a hash reference of environment
 overrides), C<stdin>, C<stdout> and C<stderr> (stream redirection),
-and C<process_group> (a true value puts the child in its own process
-group).
+C<stdin_pipe> (a true value gives the child a pipe for its stdin
+instead of a C<stdin> path; the two are alternatives and giving
+both is an error), and C<process_group> (a true value puts the
+child in its own process group).
+
+With C<stdin_pipe>, the parent keeps the pipe's write end, held
+against the child's process id: L</write_stdin> writes to it and
+L</close_stdin> closes it to deliver end of input. The write end
+is never inherited by any child.
 
 Returns: the child's positive process id.
 
@@ -2964,6 +3074,32 @@ id of 0, or one above the Windows range, reaches the native layer,
 which reports C<invalid GoRoutine child process identifier>.
 Operating system errors are also reported as exceptions.
 
+=head2 write_stdin
+
+Exported. Writes bytes to the stdin pipe of a child spawned with
+the C<stdin_pipe> option (see L</spawn>). The return shape mirrors
+C<syswrite>, so a caller drains a queue through it exactly as it
+would through a nonblocking filehandle.
+
+Takes: a process id and a byte string. Returns: the number of
+bytes written, which may be less than the length given on a
+partial write (the caller keeps the rest). Returns C<undef> when
+nothing could be written: with C<$!{EAGAIN}> when the pipe is
+full and the child is not reading (the call never blocks), with
+C<$!{EPIPE}> when the child has exited or closed its stdin, and
+with C<$!{EBADF}> when the pid has no open stdin pipe (never
+spawned with C<stdin_pipe>, unknown, or already closed).
+
+=head2 close_stdin
+
+Exported. Closes the parent's write end of a child's stdin pipe,
+so the child sees end of input once it has read what was already
+written.
+
+Takes: a process id. Returns: 1 when this call closed an open
+pipe, and 0 when the pid had no open stdin pipe. Throws: nothing;
+calling it twice is safe.
+
 =head2 reap_child
 
 Not exported: call it as
@@ -3006,7 +3142,28 @@ that was never tracked.
 
 Takes: a process id. Returns: 1 when the registry holds an entry for
 the id, and 0 otherwise, including for invalid ids. Throws: nothing.
+
 On POSIX the registry stays empty, so the answer is always 0 there.
+
+=head2 release_child
+
+Not exported: call it as
+C<Developer::Dashboard::GoRoutine::release_child>. Releases one
+tracked child's kept handle without waiting for it, for a caller
+that has already confirmed the child's exit through the native
+check and is running in a path that must never wait: dropping the
+registry entry drops the last reference to the kept process
+object, and its destruction closes the handle, which is what lets
+a terminated child's process object go away on Windows.
+
+Takes: a process id. Returns: 1 when a registry entry was
+released, and 0 when the id is invalid or not tracked. Throws:
+nothing.
+
+The exit status is not collected and cannot be recovered
+afterwards; a caller that needs it waits with C<wait_process>
+instead. On POSIX the registry stays empty, as described under
+L</reap_child>, and the call returns 0.
 
 =head2 terminate_process
 

@@ -1,0 +1,18 @@
+%{
+// The values of LETTER, NAME and TEN come from classes in the .lg file.
+// TEN's values are ints, so the action can add them. letters has no
+// action, so its strings are cached.
+%}
+
+%union {
+  int number;
+}
+
+%token LETTER NAME EQUALS PLUS
+%token <number> TEN
+
+%%
+statements : statement | statement statements ;
+statement : NAME EQUALS letters
+          | NAME EQUALS TEN PLUS TEN { if ($3 + $5 != 30) yyerror("not 30"); YAGG_PURE; } ;
+letters : LETTER | LETTER PLUS letters ;

@@ -1,5 +1,8 @@
 #!/usr/bin/env perl
 
+# A heatmap's column names along the top were level too, and are now turned
+# the same way, rising to the right, with room made above the plot.
+#
 # Category names along the x axis of a stacked bar or combo chart were always
 # level, so dates and other long names ran into each other.  Now each chart
 # measures the widest name against the width of a band and, when one does not
@@ -36,6 +39,21 @@ for my $method (sort keys %cases) {
 	my ($scale) = $html =~ /var xScale = d3\.scaleBand\(\)/g ? ($-[0]) : ();
 	ok(defined($fit) && defined($scale) && $fit < $scale, "$method measures before it lays out the axis");
 }
+
+subtest 'a heatmap turns its column names along the top' => sub {
+	my $html = HTML::D3->new(title => 'T')->render_heatmap_snippet(
+		[ map { [ $_, 'owner', 1 ] } @days ], { y_label => 'owner' })->{html};
+	like($html, qr/var rotateX = false;/, 'it decides whether to turn the names');
+	like($html, qr/axisTop\(d3\.scaleBand\(\)\.domain\(xLabels\)[^\n]*\n[^\n]*\n\s+probe\.selectAll\("text"\)\.each\(function\(\) \{\n\s+try \{ widest = Math\.max\(widest, this\.getComputedTextLength\(\)\)/,
+		'it measures the column names');
+	like($html, qr/margin\.top \+= growTop;\s+innerH\s+-= growTop;/, 'it makes room above the plot');
+	like($html, qr/margin\.right \+= growRight;\s+innerW\s+-= growRight;/, 'and to the right for the last name');
+	like($html, qr/if \(rotateX\) xAxisG\.selectAll\("text"\)\.attr\("transform", "rotate\(-45\)"\)\.style\("text-anchor", "start"\)/,
+		'it turns them, rising to the right, when they do not fit');
+	my ($fit)   = $html =~ /var rotateX = false;/g ? ($-[0]) : ();
+	my ($scale) = $html =~ /var xScale = d3\.scaleBand\(\)/g ? ($-[0]) : ();
+	ok(defined($fit) && defined($scale) && $fit < $scale, 'it measures before it lays out the columns');
+};
 
 subtest 'a horizontal stacked chart has nothing to turn' => sub {
 	my $html = HTML::D3->new(title => 'T')->render_stacked_bar_snippet(

@@ -63,6 +63,6 @@
          "web" : "https://github.com/jkeenan/File-Path"
       }
    },
-   "version" : "2.20",
+   "version" : "2.21",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

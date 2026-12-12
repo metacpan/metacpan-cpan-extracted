@@ -1,5 +1,29 @@
 Revision history for Perl extension Ceph::Rados::Striper.
 
+0.13 Fri 11 Dec 2026 15:42:36 CET
+  - write() replaces existing object content; shorter data left the old tail in place
+  - source handles are read to end of file, and read errors croak
+  - closed handles and plain references are rejected as sources, targets and data
+  - wide characters are rejected before any chunk is written
+  - append() splits data above the OSD write limit
+  - chunked writes and appends follow the pool's required alignment
+  - object names containing NUL bytes are rejected
+  - stripers are released at exit too, before their io context and cluster handle
+  - stripers croak on use after cluster shutdown; forks, threads and copies no longer release the original's striper
+  - unknown methods are no longer reported as invalid macros
+  - tied handles work as write sources and read targets
+  - requires Ceph::Rados 0.24
+
+0.12 Thu 19 Nov 2026 08:20:41 EET
+  - stripers were only destroyed at global destruction, fixed
+  - calling object_layout() is no longer undone by the next write or remove
+  - XS filehandle reads and writes honour short reads and writes and free their buffers
+  - fixes length underflow for read offsets past the end of an object
+  - scalars are written as bytes; wide characters are rejected
+  - empty data or filehandle should create empty object
+  - destroy() may be called explicitly without a later double free
+  - debug output goes to stderr and the stray unconditional prints are gone
+
 0.11 Fri 30 Oct 2026 10:23:58 EET
   - Fixes "Ceph::Rados::Striper::read_handle_perl() reads 0 bytes when the offset is non-zero"
 

@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* Modified for yagg on 11 December 2026 from dtc-parser.y in https://github.com/dgibson/dtc:
+   its actions, value types, code and code-only declarations were removed. */
+/*
+ * (C) Copyright David Gibson <dwg@au1.ibm.com>, IBM Corporation.  2005.
+ */
+
+%token DT_V1
+%token DT_PLUGIN
+%token DT_MEMRESERVE
+%token DT_LSHIFT DT_RSHIFT DT_LE DT_GE DT_EQ DT_NE DT_AND DT_OR
+%token DT_BITS
+%token DT_DEL_PROP
+%token DT_DEL_NODE
+%token DT_OMIT_NO_REF
+%token  DT_PROPNODENAME
+%token  DT_LITERAL
+%token  DT_CHAR_LITERAL
+%token  DT_BYTE
+%token  DT_STRING
+%token  DT_LABEL
+%token  DT_LABEL_REF
+%token  DT_PATH_REF
+%token DT_INCBIN
+
+%type  propdata
+%type  propdataprefix
+%type  header
+%type  headers
+%type  memreserve
+%type  memreserves
+%type  arrayprefix
+%type  bytestring
+%type  propdef
+%type  proplist
+%type  dt_ref
+
+%type  devicetree
+%type  nodedef
+%type  subnode
+%type  subnodes
+
+%type  integer_prim
+%type  integer_unary
+%type  integer_mul
+%type  integer_add
+%type  integer_shift
+%type  integer_rela
+%type  integer_eq
+%type  integer_bitand
+%type  integer_bitxor
+%type  integer_bitor
+%type  integer_and
+%type  integer_or
+%type  integer_trinary
+%type  integer_expr
+
+%%
+
+sourcefile:
+	  headers memreserves devicetree
+		
+	;
+
+header:
+	  DT_V1 ';'
+		
+	| DT_V1 ';' DT_PLUGIN ';'
+		
+	;
+
+headers:
+	  header
+	| header headers
+		
+	;
+
+memreserves:
+	  /* empty */
+		
+	| memreserve memreserves
+		
+	;
+
+memreserve:
+	  DT_MEMRESERVE integer_prim integer_prim ';'
+		
+	| DT_LABEL memreserve
+		
+	;
+
+dt_ref: DT_LABEL_REF | DT_PATH_REF;
+
+devicetree:
+	  '/' nodedef
+		
+	| devicetree '/' nodedef
+		
+	| dt_ref nodedef
+		
+	| devicetree DT_LABEL dt_ref nodedef
+		
+	| devicetree dt_ref nodedef
+		
+	| devicetree DT_DEL_NODE dt_ref ';'
+		
+	| devicetree DT_OMIT_NO_REF dt_ref ';'
+		
+	;
+
+nodedef:
+	  '{' proplist subnodes '}' ';'
+		
+	| '{' subnodes '}' ';'
+		
+	;
+
+proplist:
+	  propdef
+		
+	| proplist propdef
+		
+	;
+
+propdef:
+	  DT_PROPNODENAME '=' propdata ';'
+		
+	| DT_PROPNODENAME ';'
+		
+	| DT_DEL_PROP DT_PROPNODENAME ';'
+		
+	| DT_LABEL propdef
+		
+	;
+
+propdata:
+	  propdataprefix DT_STRING
+		
+	| propdataprefix arrayprefix '>'
+		
+	| propdataprefix '[' bytestring ']'
+		
+	| propdataprefix dt_ref
+		
+	| propdataprefix DT_INCBIN '(' DT_STRING ',' integer_prim ',' integer_prim ')'
+		
+	| propdataprefix DT_INCBIN '(' DT_STRING ')'
+		
+	| propdata DT_LABEL
+		
+	;
+
+propdataprefix:
+	  /* empty */
+		
+	| propdata ','
+		
+	| propdataprefix DT_LABEL
+		
+	;
+
+arrayprefix:
+	DT_BITS DT_LITERAL '<'
+		
+	| '<'
+		
+	| arrayprefix integer_prim
+		
+	| arrayprefix dt_ref
+		
+	| arrayprefix DT_LABEL
+		
+	;
+
+integer_prim:
+	  DT_LITERAL
+	| DT_CHAR_LITERAL
+	| '(' integer_expr ')'
+		
+	;
+
+integer_expr:
+	integer_trinary
+	;
+
+integer_trinary:
+	  integer_or
+	| integer_or '?' integer_expr ':' integer_trinary 
+	;
+
+integer_or:
+	  integer_and
+	| integer_or DT_OR integer_and 
+	;
+
+integer_and:
+	  integer_bitor
+	| integer_and DT_AND integer_bitor 
+	;
+
+integer_bitor:
+	  integer_bitxor
+	| integer_bitor '|' integer_bitxor 
+	;
+
+integer_bitxor:
+	  integer_bitand
+	| integer_bitxor '^' integer_bitand 
+	;
+
+integer_bitand:
+	  integer_eq
+	| integer_bitand '&' integer_eq 
+	;
+
+integer_eq:
+	  integer_rela
+	| integer_eq DT_EQ integer_rela 
+	| integer_eq DT_NE integer_rela 
+	;
+
+integer_rela:
+	  integer_shift
+	| integer_rela '<' integer_shift 
+	| integer_rela '>' integer_shift 
+	| integer_rela DT_LE integer_shift 
+	| integer_rela DT_GE integer_shift 
+	;
+
+integer_shift:
+	  integer_shift DT_LSHIFT integer_add 
+	| integer_shift DT_RSHIFT integer_add 
+	| integer_add
+	;
+
+integer_add:
+	  integer_add '+' integer_mul 
+	| integer_add '-' integer_mul 
+	| integer_mul
+	;
+
+integer_mul:
+	  integer_mul '*' integer_unary 
+	| integer_mul '/' integer_unary
+		
+	| integer_mul '%' integer_unary
+		
+	| integer_unary
+	;
+
+integer_unary:
+	  integer_prim
+	| '-' integer_unary 
+	| '~' integer_unary 
+	| '!' integer_unary 
+	;
+
+bytestring:
+	  /* empty */
+		
+	| bytestring DT_BYTE
+		
+	| bytestring DT_LABEL
+		
+	;
+
+subnodes:
+	  /* empty */
+		
+	| subnode subnodes
+		
+	| subnode propdef
+		
+	;
+
+subnode:
+	  DT_PROPNODENAME nodedef
+		
+	| DT_DEL_NODE DT_PROPNODENAME ';'
+		
+	| DT_OMIT_NO_REF subnode
+		
+	| DT_LABEL subnode
+		
+	;
+

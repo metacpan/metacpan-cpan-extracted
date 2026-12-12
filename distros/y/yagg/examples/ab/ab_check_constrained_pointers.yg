@@ -36,15 +36,17 @@ node_list :
     }
 
     delete $2;
-  } %pure |
+    YAGG_PURE;
+  } |
   node
   {
     $$ = new list<string>;
     $$->push_back(*$1);
 
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 node :
-  A { $$ = new string("a"); } %pure |
-  B { $$ = new string("b"); } %pure ;
+  A { $$ = new string("a"); YAGG_PURE; } |
+  B { $$ = new string("b"); YAGG_PURE; } ;

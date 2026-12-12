@@ -1,0 +1,97 @@
+{
+   "exchanges" : [
+      {
+         "label" : "v1: add a zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addzonegroup?name=Capture+group"
+         },
+         "response" : {
+            "body" : "1",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: zone groups",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1,\r\n    \"Name\" : \"Capture group\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v1: zone group list as XML",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture group\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: put the zone in the group",
+         "request" : {
+            "body" : "{\"Group\":1,\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-cross.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "v1: zone list of the group, as XML",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml&zonegroup=1"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-cross.test\" type=\"primary\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: zone list of the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?group=1"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"primary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "both-zonegroups",
+   "server" : "8.0"
+}

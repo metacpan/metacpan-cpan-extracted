@@ -1,0 +1,7 @@
+%{
+// Without precedence, "n + n + n" has two parse trees. yagg should warn
+// about it when bison is installed.
+%}
+
+%%
+expression : expression '+' expression | 'n' ;

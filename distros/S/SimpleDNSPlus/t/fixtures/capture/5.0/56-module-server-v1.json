@@ -1,0 +1,36 @@
+{
+   "exchanges" : [
+      {
+         "label" : "the statistics",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><status><section id=\"general\" text=\"General Status\"><item id=\"state\" text=\"Current state\" value=\"1\" valueText=\"Running\" /><item id=\"uptime\" text=\"Server uptime\" value=\"92722\" valueText=\"1 day, 1 hour, 45 minutes, 22 seconds\" /><item id=\"zones\" text=\"DNS zones\" value=\"0\" /><item id=\"cached\" text=\"DNS records cached\" value=\"0\" /></section><section id=\"InReq\" text=\"DNS Requests Received\"><item id=\"total\" text=\"Total\" value=\"2\" /><item id=\"udp\" text=\"UDP\" value=\"2\" /><item id=\"tcp\" text=\"TCP\" value=\"0\" /><item id=\"rd\" text=\"Recursive (RD)\" value=\"2\" /><item id=\"OpCode0\" text=\"OpCode 0 - Request\" value=\"2\" /><item id=\"QType6\" text=\"Query record type SOA\" value=\"1\" /><item id=\"QType12\" text=\"Query record type PTR\" value=\"1\" /><item id=\"classIN\" text=\"Query class IN\" value=\"2\" /></section><section id=\"DropReq\" text=\"Dropped/Ignored DNS Requests\"><item id=\"total\" text=\"Total\" value=\"0\" /><item id=\"repeat\" text=\"Repeat requests\" value=\"0\" /><item id=\"ipblock\" text=\"IP Blocking\" value=\"0\" /><item id=\"stealth\" text=\"Lame request Stealth option\" value=\"0\" /><item id=\"notify\" text=\"Notify request not matched\" value=\"0\" /><item id=\"maxrecur\" text=\"Exceeded max. parallel recursive\" value=\"0\" /></section><section id=\"OutResp\" text=\"DNS Responses Sent\"><item id=\"total\" text=\"Total\" value=\"2\" /><item id=\"aa\" text=\"Authoritative (AA)\" value=\"0\" /><item id=\"tc\" text=\"Truncated (TC)\" value=\"0\" /><item id=\"ra\" text=\"Recursion Available (RA)\" value=\"2\" /><item id=\"rcode0\" text=\"RCODE 0 - No Error\" value=\"1\" /><item id=\"rcode3\" text=\"RCODE 3 - Non-Existent Domain\" value=\"1\" /></section><section id=\"OutReq\" text=\"DNS Requests Sent\"><item id=\"total\" text=\"Total\" value=\"109\" /><item id=\"notify\" text=\"Notify\" value=\"104\" /><item id=\"zt\" text=\"Zone transfer\" value=\"4\" /><item id=\"ixfr\" text=\"Incremental zone transfer (IXFR)\" value=\"0\" /><item id=\"soarefresh\" text=\"Zone SOA refresh\" value=\"0\" /></section><section id=\"InResp\" text=\"DNS Responses Received\"><item id=\"total\" text=\"Total\" value=\"1\" /></section><ReqPerSec>0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0</ReqPerSec></status>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "clear the cache",
+         "request" : {
+            "method" : "POST",
+            "target" : "/clearcache"
+         },
+         "response" : {
+            "body" : "OK - Cache cleared\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "module-server-v1",
+   "server" : "5.0"
+}

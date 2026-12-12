@@ -30,6 +30,8 @@
 			<a href="canvas.html">Canvases</a>
 			<a href="data.html">Data</a>
 			<a href="api.html">API</a>
+			<a href="recipes.html">Recipes</a>
+			<a href="cookbook.html">Cookbook</a>
 			<a href="install.html" aria-current="page">Install</a>
 		</nav>
 	</div>
@@ -91,9 +93,10 @@
 
 <p>
 	Some modules are recommended rather than required, so the application installs,
-	starts and tests without them. <strong>HTML::OSM</strong> (0.14 or later) draws
+	starts and tests without them. <strong>HTML::OSM</strong> (0.20 or later) draws
 	maps, with a scale bar, a key on the map that follows the view, and a first
-	view that fits every marker. A place column is turned into coordinates by <strong>Geo::Coder::List</strong>
+	view that fits every marker. A map zoomed right out shows the world once,
+	filling it, rather than repeated side by side. A place column is turned into coordinates by <strong>Geo::Coder::List</strong>
 	(0.39 or later), which asks <strong>Geo::Coder::Free</strong> (0.48 or later) and
 	its local database first, then OpenStreetMap's Nominatim service through
 	<strong>Geo::Coder::OSM</strong> (0.03 or later) for the places the local data does
@@ -735,7 +738,7 @@ BI_OPEN=/full/path/store.db hypnotoad script/database-bi</code></pre>
 <p>
 	The scripts are installed with the distribution, each with a manual page
 	(<code>man bi-geocode</code>, <code>man bi-extract</code>,
-	<code>man bi-alert</code>, <code>man database-bi</code>). In a source folder
+	<code>man bi-alert</code>, <code>man bi-recipe</code>, <code>man database-bi</code>). In a source folder
 	they are under <code>script/</code>.
 </p>
 
@@ -781,6 +784,23 @@ BI_OPEN=/full/path/store.db hypnotoad script/database-bi</code></pre>
 	is 0 on success, 1 when an extract could not be built, and 2 on bad
 	arguments. Run <code>--all</code> from cron after the files are refreshed.
 </p>
+
+<h3 id="bi-recipe"><code>script/bi-recipe</code></h3>
+<p>
+	Runs a <a href="recipes.html">recipe</a> as the Recipes page does, through
+	the application&rsquo;s own routes in this process, so
+	<code>database_bi.conf</code> applies just as it does to the server:
+</p>
+<pre><code>./script/bi-recipe [--dry-run] [--set NAME=VALUE ...] [--quiet] \
+                   [--data-dir DIR] [--model-dir DIR] RECIPE-FILE</code></pre>
+<p>
+	It prints each step and the address of each canvas. Exit status is 0 when
+	everything was done, 1 when the recipe has a mistake or a step was refused,
+	2 on bad arguments, and 3 when everything was done but some cards could not
+	be drawn. A canvas it makes is on the running server at once. From cron, it
+	keeps a canvas over a folder of reports up to date:
+</p>
+<pre><code>15 6 * * * cd /opt/database-bi &amp;&amp; ./script/bi-recipe -q recipes/dmarc.recipe</code></pre>
 
 <h3><code>script/bi-alert</code></h3>
 <p>

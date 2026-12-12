@@ -73,7 +73,8 @@ rbd:
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed component defs. and block outputs.\n";
 #endif // RBD_PARSER_DEBUG
-  } %pure;
+    YAGG_PURE;
+  };
 
 eof:
   END_OF_FILE {
@@ -89,7 +90,8 @@ eof:
     Ensure_Proper_Structure();
 
     Ensure_No_Cycles_In_Inputs();
-  } %pure;
+    YAGG_PURE;
+  };
 
 
 component_def_list:
@@ -97,12 +99,14 @@ component_def_list:
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a component.\n";
 #endif // RBD_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   component_def_list component_def {
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed multiple components.\n";
 #endif // RBD_PARSER_DEBUG
-  } %pure;
+    YAGG_PURE;
+  };
 
 
 component_def:
@@ -151,25 +155,26 @@ component_def:
 
     delete $2;
     delete $4;
-  }
-	{
-		if (!m_error_occurred)
-		{
-			Component component = identifiers_to_components[*$2];
-			identifiers_to_components.erase(*$2);
 
-			parsed_rbd.Remove_Component(component);
-			parsed_rbd.Remove_Component_Description(component);
-			parsed_rbd.Remove_Phys_To_Log_Map(component);
+    YAGG_UNDO {
+  		if (!m_error_occurred)
+  		{
+  			Component component = identifiers_to_components[*$2];
+  			identifiers_to_components.erase(*$2);
 
-			for (list<string>::const_iterator it = $4->begin(); it != $4->end(); it++)
-				if (!parsed_rbd.Block_Is_Referenced(Block_By_Identifier(*it)))
-					identifiers_to_blocks.erase(*it);
-		}
+  			parsed_rbd.Remove_Component(component);
+  			parsed_rbd.Remove_Component_Description(component);
+  			parsed_rbd.Remove_Phys_To_Log_Map(component);
 
-    delete $2;
-    delete $4;
-	};
+  			for (list<string>::const_iterator it = $4->begin(); it != $4->end(); it++)
+  				if (!parsed_rbd.Block_Is_Referenced(Block_By_Identifier(*it)))
+  					identifiers_to_blocks.erase(*it);
+  		}
+
+      delete $2;
+      delete $4;
+    }
+  };
 
 block_output_def_list:
   source_block_output_def nonsource_block_output_def_list;
@@ -179,12 +184,14 @@ nonsource_block_output_def_list:
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a block's output.\n";
 #endif // RBD_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   block_output_def nonsource_block_output_def_list {
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed multiple blocks' outputs.\n";
 #endif // RBD_PARSER_DEBUG
-  } %pure;
+    YAGG_PURE;
+  };
 
 source_block_output_def:
   BLOCK "source" OUTPUTSTO block_identifier_list SEMICOLON {
@@ -197,17 +204,18 @@ source_block_output_def:
 		parsed_rbd.Set_Block_Description(parsed_rbd.Get_Source_Block(),"source");
 
     delete $4;
-  }
-	{
-		parsed_rbd.Remove_Block_Outputs(parsed_rbd.Get_Source_Block());
-		parsed_rbd.Remove_Block_Description(parsed_rbd.Get_Source_Block());
 
-		for (list<string>::const_iterator it = $4->begin(); it != $4->end(); it++)
-			if (!parsed_rbd.Block_Is_Referenced(Block_By_Identifier(*it)))
-				identifiers_to_blocks.erase(*it);
+    YAGG_UNDO {
+  		parsed_rbd.Remove_Block_Outputs(parsed_rbd.Get_Source_Block());
+  		parsed_rbd.Remove_Block_Description(parsed_rbd.Get_Source_Block());
 
-		delete $4;
-	};
+  		for (list<string>::const_iterator it = $4->begin(); it != $4->end(); it++)
+  			if (!parsed_rbd.Block_Is_Referenced(Block_By_Identifier(*it)))
+  				identifiers_to_blocks.erase(*it);
+
+  		delete $4;
+    }
+  };
 
 block_output_def:
   BLOCK block_identifier_nonterminal OUTPUTSTO block_identifier_list SEMICOLON {
@@ -278,28 +286,29 @@ block_output_def:
 
     delete $2;
     delete $4;
-  }
-	{
-    Block block = Block_By_Identifier(*$2);
 
-    if (!m_error_occurred)
-    {
-			if (*$2 != "source" && *$2 != "sink")
-				parsed_rbd.Remove_Reliability_Block(block);
-			parsed_rbd.Remove_Block_Outputs(block);
-      parsed_rbd.Remove_Block_Description(block);
-		}
+    YAGG_UNDO {
+      Block block = Block_By_Identifier(*$2);
 
-		if (!parsed_rbd.Block_Is_Referenced(block))
-			identifiers_to_blocks.erase(*$2);
+      if (!m_error_occurred)
+      {
+  			if (*$2 != "source" && *$2 != "sink")
+  				parsed_rbd.Remove_Reliability_Block(block);
+  			parsed_rbd.Remove_Block_Outputs(block);
+        parsed_rbd.Remove_Block_Description(block);
+  		}
 
-		for (list<string>::const_iterator it = $4->begin(); it != $4->end(); it++)
-			if (!parsed_rbd.Block_Is_Referenced(Block_By_Identifier(*it)))
-				identifiers_to_blocks.erase(*it);
+  		if (!parsed_rbd.Block_Is_Referenced(block))
+  			identifiers_to_blocks.erase(*$2);
 
-		delete $2;
-		delete $4;
-	};
+  		for (list<string>::const_iterator it = $4->begin(); it != $4->end(); it++)
+  			if (!parsed_rbd.Block_Is_Referenced(Block_By_Identifier(*it)))
+  				identifiers_to_blocks.erase(*it);
+
+  		delete $2;
+  		delete $4;
+    }
+  };
 
 component_identifier_nonterminal:
   COMPONENT_IDENTIFIER {
@@ -310,7 +319,8 @@ component_identifier_nonterminal:
 #endif // RBD_PARSER_DEBUG
     $$ = new string(*$1);
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 block_identifier_list:
   block_identifier_nonterminal {
@@ -322,7 +332,8 @@ block_identifier_list:
     $$ = new list<string>;
     $$->push_back(*$1);
     delete $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   block_identifier_list block_identifier_nonterminal {
 #ifdef RBD_PARSER_DEBUG
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed multiple block identifiers\n";
@@ -359,7 +370,8 @@ block_identifier_list:
 			$$->push_back(*$2);
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 block_identifier_nonterminal:
   BLOCK_IDENTIFIER {
@@ -370,7 +382,8 @@ block_identifier_nonterminal:
 #endif // RBD_PARSER_DEBUG
     $$ = new string(*$1);
     delete $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   "source" {
 #ifdef RBD_PARSER_DEBUG
     ostringstream temp_string;
@@ -378,7 +391,8 @@ block_identifier_nonterminal:
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a block identifier: \"" + temp_string.str() + "\"\n";
 #endif // RBD_PARSER_DEBUG
     $$ = new string("source");
-  } %pure |
+    YAGG_PURE;
+  } |
   "sink" {
 #ifdef RBD_PARSER_DEBUG
     ostringstream temp_string;
@@ -386,7 +400,8 @@ block_identifier_nonterminal:
     rbd_textual_parser_debug_string += "RBD_PARSER: Parsed a block identifier: \"" + temp_string.str() + "\"\n";
 #endif // RBD_PARSER_DEBUG
     $$ = new string("sink");
-  } %pure;
+    YAGG_PURE;
+  };
 
 /* ----------------------------------------------------------------- */
 

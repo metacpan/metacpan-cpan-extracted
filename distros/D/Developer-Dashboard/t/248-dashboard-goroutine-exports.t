@@ -3,6 +3,9 @@
 use strict;
 use warnings;
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 
 use Developer::Dashboard;
 
@@ -22,7 +25,7 @@ package main;
 # is red on exactly that one name, by design.
 my @api = qw(
     go wait_all channel choose waitgroup context spawn
-    process_running process_exited wait_process terminate_process
+    process_running process_exited wait_process write_stdin close_stdin terminate_process
 );
 
 ok( defined &d2, 'use Developer::Dashboard continues to import d2' );

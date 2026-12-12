@@ -1,0 +1,28 @@
+%{
+#include <string>
+using namespace std;
+
+// Rules and tokens named like C++ keywords (and, not, class), standard
+// library names (string, list, size_t, printf), macros (EOF, NULL), and
+// yagg's own classes (Rule, Utility). yagg gives each rule's class a yagg_
+// prefix, so none of these clash with the generated code.
+%}
+
+%union {
+  string* text;
+}
+
+%token EOF NULL
+%type <text> string list
+
+%%
+Rule : and | or EOF | class ;
+and : 'a' string | 'a' not ;
+or : 'b' NULL ;
+not : 'c' | Utility ;
+Utility : 'd' ;
+class : size_t printf ;
+size_t : 'e' ;
+printf : 'f' ;
+string : list { $$ = $1; } ;
+list : 'g' { $$ = new string("g"); } ;

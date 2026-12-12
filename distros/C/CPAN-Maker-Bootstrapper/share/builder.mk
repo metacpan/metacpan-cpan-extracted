@@ -37,7 +37,7 @@ build-ci: ## build your project in a clean-room environment
 	  -e MODULE_NAME="$(MODULE_NAME)" \
 	  -e CMB_VERSION_DRIFT=ignore \
 	  $(DOCKER_BUILD_IMAGE) \
-	  bash -c 'cp -a /src /build && /build/$(BUILDER) /build' \
+	  bash -c 'cp -a /src /build && rm -rf /build/local && /build/$(BUILDER) /build' \
 	  2>&1 | tee "$(BUILD_LOG)"; \
 	end_time=$$(date +%s); \
 	total_time=$$(($$end_time - $$start_time)); \

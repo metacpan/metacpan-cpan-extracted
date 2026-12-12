@@ -101,20 +101,32 @@
     return new Blob([bytes], { type: 'application/pdf' });
   }
 
-  var TEXT_STYLES = ['font-family', 'font-size', 'font-style', 'font-weight', 'fill'];
+  var TEXT_STYLES  = ['font-family', 'font-size', 'font-style', 'font-weight', 'fill'];
+  var SHAPE        = 'path, line, polyline, polygon, rect, circle, ellipse';
+  var SHAPE_STYLES = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity',
+                      'stroke-dasharray', 'opacity'];
+
+  /* Each element of the copy gets the computed value of each named style. */
+  function copyStyles(svg, clone, selector, names) {
+    var copies = clone.querySelectorAll(selector);
+    svg.querySelectorAll(selector).forEach(function (el, i) {
+      var style = window.getComputedStyle(el);
+      names.forEach(function (name) {
+        copies[i].style.setProperty(name, style.getPropertyValue(name));
+      });
+    });
+  }
 
   /* A saved chart is the same in either theme: it goes on a white background,
-   * where text in the dark theme's pale colors could not be read. */
+   * where text in the dark theme's pale colors could not be read.  Shapes
+   * keep their paint too: a chart that sets a line's fill: none in a
+   * stylesheet rule (HTML::D3's multi-series line, .msl-line) would otherwise
+   * be saved with the area under each line filled black, the SVG default. */
   window.biChartExportClone = function (svg) {
     return window.biTheme.asLight(function () {
-      var clone  = svg.cloneNode(true);
-      var copies = clone.querySelectorAll('text');
-      svg.querySelectorAll('text').forEach(function (text, i) {
-        var style = window.getComputedStyle(text);
-        TEXT_STYLES.forEach(function (name) {
-          copies[i].style.setProperty(name, style.getPropertyValue(name));
-        });
-      });
+      var clone = svg.cloneNode(true);
+      copyStyles(svg, clone, 'text', TEXT_STYLES);
+      copyStyles(svg, clone, SHAPE, SHAPE_STYLES);
       return clone;
     });
   };

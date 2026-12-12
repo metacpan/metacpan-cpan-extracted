@@ -23,6 +23,9 @@ use warnings;
 # fails as assertions - it never dies with the child.
 
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use FindBin ();
 use File::Temp ();
 use File::Spec ();

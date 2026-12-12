@@ -1,0 +1,550 @@
+{
+   "exchanges" : [
+      {
+         "label" : "a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone",
+         "request" : {
+            "body" : "{\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-dnssec.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the keys of a zone that has none",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "sign a zone that has no keys",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "Zone has no on-line DNSSEC keys",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "a key that signs keys",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-ksk"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a key that signs keys",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"Notes\":\"capture\",\"Type\":\"KSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-ksk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-ksk\",\r\n  \"Type\" : \"KSK\",\r\n  \"Created\" : \"2026-12-11T13:06:08\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 28309,\r\n  \"Notes\" : \"capture\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a key that signs the zone, as the module makes one",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a key that signs the zone, as the module makes one",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a key whose ID is taken",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/CAPTURE-MODULE-ZSK"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the keys",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : \"capture-module-ksk\",\r\n    \"Type\" : \"KSK\",\r\n    \"Created\" : \"2026-12-11T13:06:08\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 28309,\r\n    \"Notes\" : \"capture\"\r\n  },\r\n  {\r\n    \"ID\" : \"capture-module-zsk\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-11T13:06:09\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 35166\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "one key",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a key that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-nokey"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "say of a key that it does not sign, with a note",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "say of a key that it does not sign, with a note",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"NoSign\":true,\"Notes\":\"not yet\",\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166,\r\n  \"NoSign\" : true,\r\n  \"Notes\" : \"not yet\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change the note alone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166,\r\n  \"NoSign\" : true,\r\n  \"Notes\" : \"not yet\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change the note alone",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"NoSign\":true,\"Notes\":\"soon\",\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166,\r\n  \"NoSign\" : true,\r\n  \"Notes\" : \"soon\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "say that it signs, with no note",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166,\r\n  \"NoSign\" : true,\r\n  \"Notes\" : \"soon\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "say that it signs, with no note",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"NoSign\":false,\"Notes\":\"\",\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 35166\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change a key that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-nokey"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "sign the zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the DS records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnssecds"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"KeyTag\" : 28309,\r\n    \"Algorithm\" : \"RSA/SHA-256\",\r\n    \"AlgorithmNumeric\" : 8,\r\n    \"DigestType\" : \"SHA-256\",\r\n    \"DigestTypeNumeric\" : 2,\r\n    \"Digest\" : \"8C2C8265E433FBF04DE45F54A460B877CB5A6B2DC6C6C8F92EA2E671BC06A347\",\r\n    \"MasterFileData\" : \"28309 8 2 8C2C8265E433FBF04DE45F54A460B877CB5A6B2DC6C6C8F92EA2E671BC06A347\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the DS records with SHA-384",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnssecds?digest=4"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"KeyTag\" : 28309,\r\n    \"Algorithm\" : \"RSA/SHA-256\",\r\n    \"AlgorithmNumeric\" : 8,\r\n    \"DigestType\" : \"SHA-384\",\r\n    \"DigestTypeNumeric\" : 4,\r\n    \"Digest\" : \"C541901EFC4CD39E0F401BE71F1EAE0F5E111155B41C9131BC20F633955DCAFA51993976604DAD9D31A2562EE264B653\",\r\n    \"MasterFileData\" : \"28309 8 4 C541901EFC4CD39E0F401BE71F1EAE0F5E111155B41C9131BC20F633955DCAFA51993976604DAD9D31A2562EE264B653\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete a key",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-zsk"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete a key that is not there",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-nokey"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "the keys that are left",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : \"capture-module-ksk\",\r\n    \"Type\" : \"KSK\",\r\n    \"Created\" : \"2026-12-11T13:06:08\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 28309,\r\n    \"Notes\" : \"capture\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the other key",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-ksk"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "a key that signs both keys and the zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-both"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a key that signs both keys and the zone",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"Type\":\"Simple\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnsseckeys/capture-module-both",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-module-both\",\r\n  \"Type\" : \"Simple\",\r\n  \"Created\" : \"2026-12-11T13:06:09\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 275\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "sign with that key alone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the DS records, which are of that key and not of the ones that are gone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-dnssec.test/dnssecds"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"KeyTag\" : 275,\r\n    \"Algorithm\" : \"RSA/SHA-256\",\r\n    \"AlgorithmNumeric\" : 8,\r\n    \"DigestType\" : \"SHA-256\",\r\n    \"DigestTypeNumeric\" : 2,\r\n    \"Digest\" : \"BB1045092AE0ABE9A654355908C9E7B5113ACC11B0565793AC086BBC857E8EEE\",\r\n    \"MasterFileData\" : \"275 8 2 BB1045092AE0ABE9A654355908C9E7B5113ACC11B0565793AC086BBC857E8EEE\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the keys of a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-nodnssec.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a key for a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-nodnssec.test/dnsseckeys/capture-module-ksk"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a key for a zone that is not there",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-nodnssec.test/dnsseckeys/capture-module-ksk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "sign a zone that is not there",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-module-nodnssec.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "the DS records of a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-nodnssec.test/dnssecds"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "delete the zone",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-dnssec.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "module-dnssec-v2",
+   "server" : "8.0"
+}

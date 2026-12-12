@@ -1,0 +1,4 @@
+// Terminal values with C++ trigraphs, such as PHP's "??=", print as written
+%token ASSIGN QUESTION BAR
+%%
+s : ASSIGN QUESTION BAR ;

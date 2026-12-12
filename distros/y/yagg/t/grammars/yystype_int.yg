@@ -1,0 +1,11 @@
+%{
+/* No %union and no YYSTYPE: as in yacc, every value is an int */
+%}
+
+%%
+
+s : n { if ($1 != 2) yyerror("not two"); } ;
+
+n : 'a' { $$ = 1; }
+  | n 'a' { $$ = $1 + 1; }
+  ;

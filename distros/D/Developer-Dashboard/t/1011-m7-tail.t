@@ -76,6 +76,9 @@ use FindBin qw($Bin);
 # runs, so the test process died with exit 255 after test 171.
 use IO::Select ();
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, '..', 'lib' );

@@ -11,7 +11,21 @@ use SelectPdf::DemoExceptions;
 use constant MULTIPART_FORM_DATA_BOUNDARY => "------------SelectPdf_Api_Boundry_\$";
 use constant NEW_LINE => "\r\n";
 
-our $VERSION = '1.6.0';
+# Default base URL of the SelectPdf API. Every API endpoint is built from the base URL.
+use constant DEFAULT_API_BASE_URL => "https://selectpdf.com";
+
+# Environment variable that sets the base URL of the SelectPdf API when no base URL is set in code.
+use constant API_BASE_URL_ENVIRONMENT_VARIABLE => "SELECTPDF_API_BASE_URL";
+
+# API endpoint paths, relative to the base URL.
+use constant CONVERT_ENDPOINT_PATH => "/api2/convert/";
+use constant ASYNC_ENDPOINT_PATH => "/api2/asyncjob/";
+use constant WEB_ELEMENTS_ENDPOINT_PATH => "/api2/webelements/";
+
+# Base URL set with setGlobalApiBaseUrl. Undef if not set.
+my $globalApiBaseUrl = undef;
+
+our $VERSION = '1.7.0';
 
 =head1 NAME
 
@@ -27,14 +41,20 @@ sub new {
     my $type = shift;
     my $self = {};
 
+    # API base URL. Every endpoint is built from it.
+    $self->{apiBaseUrl} = _resolveApiBaseUrl(undef);
+
+    # Path of the main API endpoint, relative to the base URL.
+    $self->{apiEndpointPath} = CONVERT_ENDPOINT_PATH;
+
     # API endpoint
-    $self->{apiEndpoint} = "https://selectpdf.com/api2/convert/";
+    $self->{apiEndpoint} = $self->{apiBaseUrl} . $self->{apiEndpointPath};
 
     # API async jobs endpoint
-    $self->{apiAsyncEndpoint} = "https://selectpdf.com/api2/asyncjob/";
+    $self->{apiAsyncEndpoint} = $self->{apiBaseUrl} . ASYNC_ENDPOINT_PATH;
 
     # API web elements endpoint
-    $self->{apiWebElementsEndpoint} = "https://selectpdf.com/api2/webelements/";
+    $self->{apiWebElementsEndpoint} = $self->{apiBaseUrl} . WEB_ELEMENTS_ENDPOINT_PATH;
 
     # Parameters that will be sent to the API.
     $self->{parameters} = {};
@@ -127,6 +147,110 @@ sub setApiWebElementsEndpoint {
     my($self, $apiWebElementsEndpoint) = @_;
     $self->{apiWebElementsEndpoint} = $apiWebElementsEndpoint if defined($apiWebElementsEndpoint);
     return $self->{apiWebElementsEndpoint};
+}
+
+=head2 setApiBaseUrl( $baseUrl )
+
+Set the base URL of the SelectPdf API for this client (for example https://api.example.com).
+Every endpoint of the client is built from it, except the endpoints changed with setApiEndpoint, setApiAsyncEndpoint or setApiWebElementsEndpoint.
+Undef or empty goes back to the global base URL (setGlobalApiBaseUrl), then to the SELECTPDF_API_BASE_URL environment variable,
+then to the default (https://selectpdf.com).
+
+    $client->setApiBaseUrl("https://api.example.com");
+
+Parameters:
+
+- $baseUrl API base URL.
+=cut
+sub setApiBaseUrl {
+    my($self, $baseUrl) = @_;
+    my $oldBaseUrl = $self->{apiBaseUrl};
+    $self->{apiBaseUrl} = _resolveApiBaseUrl($baseUrl);
+
+    # endpoints that were changed explicitly are kept
+    $self->{apiEndpoint} = $self->{apiBaseUrl} . $self->{apiEndpointPath}
+        if $self->{apiEndpoint} eq $oldBaseUrl . $self->{apiEndpointPath};
+    $self->{apiAsyncEndpoint} = $self->{apiBaseUrl} . ASYNC_ENDPOINT_PATH
+        if $self->{apiAsyncEndpoint} eq $oldBaseUrl . ASYNC_ENDPOINT_PATH;
+    $self->{apiWebElementsEndpoint} = $self->{apiBaseUrl} . WEB_ELEMENTS_ENDPOINT_PATH
+        if $self->{apiWebElementsEndpoint} eq $oldBaseUrl . WEB_ELEMENTS_ENDPOINT_PATH;
+
+    return $self->{apiBaseUrl};
+}
+
+=head2 getApiBaseUrl
+
+Get the base URL of the SelectPdf API used by this client.
+
+    my $baseUrl = $client->getApiBaseUrl();
+
+Returns:
+
+- API base URL.
+=cut
+sub getApiBaseUrl {
+    my($self) = @_;
+    return $self->{apiBaseUrl};
+}
+
+=head2 setGlobalApiBaseUrl( $baseUrl )
+
+Set the base URL of the SelectPdf API for all the clients created afterwards (for example https://api.example.com).
+A base URL set on a client (constructor or setApiBaseUrl) takes precedence. Undef or empty removes the global setting.
+
+    SelectPdf::ApiClient->setGlobalApiBaseUrl("https://api.example.com");
+
+Parameters:
+
+- $baseUrl API base URL.
+=cut
+sub setGlobalApiBaseUrl {
+    shift if @_ && UNIVERSAL::isa($_[0], __PACKAGE__);
+    my($baseUrl) = @_;
+    $globalApiBaseUrl = _normalizeApiBaseUrl($baseUrl);
+    return $globalApiBaseUrl;
+}
+
+=head2 getGlobalApiBaseUrl
+
+Get the global base URL of the SelectPdf API set with setGlobalApiBaseUrl. Undef if not set.
+
+    my $baseUrl = SelectPdf::ApiClient->getGlobalApiBaseUrl();
+
+Returns:
+
+- Global API base URL.
+=cut
+sub getGlobalApiBaseUrl {
+    return $globalApiBaseUrl;
+}
+
+# Set the path of the main API endpoint, relative to the base URL.
+sub _setApiEndpointPath {
+    my($self, $endpointPath) = @_;
+    $self->{apiEndpoint} = $self->{apiBaseUrl} . $endpointPath
+        if $self->{apiEndpoint} eq $self->{apiBaseUrl} . $self->{apiEndpointPath};
+    $self->{apiEndpointPath} = $endpointPath;
+}
+
+# Normalize a base URL: trim it and remove the trailing slashes. Undef if empty.
+sub _normalizeApiBaseUrl {
+    my($baseUrl) = @_;
+    return undef if not defined($baseUrl);
+    my $url = $baseUrl;
+    $url =~ s/^\s+|\s+$//g;
+    $url =~ s/\/+$//;
+    return $url eq "" ? undef : $url;
+}
+
+# Resolve the base URL. Precedence: set in code (client, then global) > environment variable > default.
+sub _resolveApiBaseUrl {
+    my($baseUrl) = @_;
+    my $url = _normalizeApiBaseUrl($baseUrl);
+    $url = $globalApiBaseUrl if not defined($url);
+    $url = _normalizeApiBaseUrl($ENV{API_BASE_URL_ENVIRONMENT_VARIABLE()}) if not defined($url);
+    $url = DEFAULT_API_BASE_URL if not defined($url);
+    return $url;
 }
 
 # Reset the results of the previous call.

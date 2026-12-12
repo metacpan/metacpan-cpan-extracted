@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipes &mdash; Database::BI</title>
+<meta name="description" content="Database::BI recipes: a short text that says which data to read and which canvases, fields and files to make from it, run from the browser or from cron.">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="recipes.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Database::BI">
+<meta property="og:title" content="Recipes &mdash; Database::BI">
+<meta property="og:description" content="Database::BI recipes: a short text that says which data to read and which canvases, fields and files to make from it, run from the browser or from cron.">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+	<div class="wrap header-inner">
+		<a class="brand" href="index.html">
+			<span class="brand-name">Database::BI</span>
+			<span class="brand-tag">business intelligence for data files</span>
+		</a>
+		<nav class="site-nav" aria-label="Main">
+			<a href="index.html">Overview</a>
+			<a href="charts.html">Charts</a>
+			<a href="canvas.html">Canvases</a>
+			<a href="data.html">Data</a>
+			<a href="api.html">API</a>
+			<a href="recipes.html" aria-current="page">Recipes</a>
+			<a href="cookbook.html">Cookbook</a>
+			<a href="install.html">Install</a>
+		</nav>
+	</div>
+</header>
+
+<main id="main" class="wrap">
+
+<div class="hero">
+	<p class="eyebrow">Canvases and reports from a text file</p>
+	<h1>Recipes</h1>
+	<p class="lead">
+		A recipe is a short text that says which data to read and what to make
+		from it: calculated fields, lookups, canvases of charts and files.
+		Running it again brings everything up to date, in place.
+	</p>
+</div>
+
+<nav class="toc" aria-label="On this page">
+	<p>On this page</p>
+	<ul>
+		<li><a href="#example">An example</a></li>
+		<li><a href="#run">Running a recipe</a></li>
+		<li><a href="#writing">How a recipe is written</a></li>
+		<li><a href="#statements">Statements</a></li>
+		<li><a href="#cards">Cards</a></li>
+		<li><a href="#where">Where</a></li>
+	</ul>
+</nav>
+
+<h2 id="example">An example</h2>
+<p>
+	This reads the <code>sales</code> table, saves a calculated field with it,
+	and makes a canvas of three cards. The
+	<a href="cookbook.html#dmarc-recipe">DMARC example</a> in the cookbook is a
+	larger one, over a folder of reports.
+</p>
+<pre><code>recipe &quot;Sales&quot;
+
+data table sales
+field margin = amount - cost
+
+canvas &quot;Sales at a glance&quot;
+    text &quot;Sales at a glance&quot;
+        size 20
+        bold
+    bar &quot;Margin by region&quot;
+        category region
+        value sum of margin
+        width half
+    table &quot;The bigger sales&quot;
+        columns sale_date, region, amount
+        where amount &gt; 1000</code></pre>
+
+<h2 id="run">Running a recipe</h2>
+<dl class="spec">
+	<dt>The Recipes page</dt>
+	<dd><code>/recipes</code>, the Recipes link at the top of every page. Type the
+	recipe, paste it or load a file. <strong>Check</strong> reads it, finds its
+	files and checks its formulas, and lists what <strong>Run</strong> would do,
+	changing nothing. <strong>Run</strong> carries it out and links to each
+	canvas. A mistake is listed with its line number; click the number to
+	select the line.</dd>
+	<dt>Run recipe again</dt>
+	<dd>A canvas made by a recipe keeps it, and has a <strong>Run recipe
+	again</strong> button: the same steps, with the data read afresh. The
+	Recipes page lists the recipes behind your canvases, to edit or run again;
+	<strong>Cancel</strong> stops editing and puts back what the box held.</dd>
+	<dt><code>bi-recipe</code></dt>
+	<dd>The same from the command line, or from cron:
+	<code>bi-recipe [--dry-run] [--set NAME=VALUE] RECIPE-FILE</code>. See
+	<a href="install.html#bi-recipe">Install</a>.</dd>
+	<dt><code>POST /api/recipes/run</code></dt>
+	<dd>See the <a href="api.html#recipes">API</a>.</dd>
+</dl>
+<p>
+	Every step goes through the route the browser uses, in the server&rsquo;s own
+	process, so a recipe can do nothing a reader could not do in the browser:
+	the folders the server may use, the folders exports may be saved in, the
+	password and every check on a field, lookup or canvas apply to it. A recipe
+	cannot run a program.
+</p>
+<p>
+	A recipe changes only the canvases it made, found by the recipe&rsquo;s name
+	and the canvas&rsquo;s. A step the server refuses stops the recipe there; the
+	steps before it stay done. A card that cannot be drawn, such as one naming
+	a misspelt column, does not stop it: it is listed with its line.
+</p>
+
+<h2 id="writing">How a recipe is written</h2>
+<ul>
+	<li>One statement a line. Words are separated by spaces; a value holding
+	spaces goes in quotes: <code>&quot;double&quot;</code> (which read
+	<code>\&quot;</code>, <code>\\</code>, <code>\n</code> and <code>\t</code>,
+	and keep any other backslash) or <code>&#x27;single&#x27;</code> (read as
+	written). A Windows path is safest in single quotes: in double quotes
+	<code>C:\temp</code> holds a tab. Commas separate the items of a list.</li>
+	<li>A line indented under another belongs to it: cards under their canvas,
+	settings under their card.</li>
+	<li>A line that starts with <code>#</code> is a note. A <code>#</code>
+	anywhere else is text, as in the colour <code>#aa0000</code>.</li>
+	<li><code>set folder &quot;~/reports&quot;</code> names a value, which
+	<code>$folder</code> or <code>${folder}</code> then stands for anywhere later,
+	inside quotes too; <code>$$</code> is a dollar sign. A value given to the run
+	(<code>bi-recipe --set folder=/srv/x</code>) wins over the recipe&rsquo;s own.
+	<code>$TMPDIR</code> is set already: the system&rsquo;s temporary folder.</li>
+	<li>A path that starts with <code>~</code> is in your home folder; one that is
+	not absolute is in the data folder.</li>
+</ul>
+
+<h2 id="statements">Statements</h2>
+<div class="table-wrap">
+<table>
+	<thead><tr><th>Line</th><th>What it does</th></tr></thead>
+	<tbody>
+		<tr><td><code>recipe &quot;NAME&quot;</code></td><td>The first line. The name finds the canvases this recipe made before.</td></tr>
+		<tr><td><code>data SOURCE</code></td><td>The data the lines after it use: <code>table NAME</code>, <code>file &quot;PATH&quot;</code> (<code>file &quot;PATH&quot; table NAME</code> for a SQLite table), <code>files &quot;PATTERN&quot;</code> (every data file it matches, stacked in name order), <code>url &quot;ADDRESS&quot;</code>, <code>mariadb SERVER/TABLE</code> or <code>spec &quot;SPEC&quot;</code>.</td></tr>
+		<tr><td><code>join SOURCE on A = B</code></td><td>Merges another source in, matching column A of the data with its column B (<code>on A</code> when both are called A).</td></tr>
+		<tr><td><code>stack SOURCE</code></td><td>Adds the rows of another source below.</td></tr>
+		<tr><td><code>field NAME = FORMULA</code></td><td>Saves a <a href="data.html">calculated field</a>. A long formula may go on over indented lines.</td></tr>
+		<tr><td><code>addresses &quot;lookups/FILE.csv&quot; from C</code><br>(or <code>&quot;$TMPDIR/FILE.csv&quot;</code>)</td><td>Writes a lookup file with a row for each IP address in column C, saying what the <code>ranges &quot;FILE&quot;</code> lines under it say: where it is, which network owns it. DB-IP&rsquo;s free <a href="https://db-ip.com/db/lite.php">IP to City Lite and IP to ASN Lite</a> files are of this kind (credit DB-IP). A file may be a pattern; the last match by name is read. <code>columns A, -, B</code> names the columns after the first and last address (<code>-</code> leaves one out); <code>key NAME</code> names the address column (default <code>ip</code>). It writes only in the data folder&rsquo;s <code>lookups</code> folder or directly in the temporary folder (<code>$TMPDIR</code>, which keeps it out of the data but may be cleared at a restart: run the recipe again), never over a file it did not make, and remembers its answers, so a second run is quick.</td></tr>
+		<tr><td><code>lookup NAME file &quot;PATH&quot; key K column C</code></td><td>Saves a <a href="data.html#lookups">stored lookup</a>; optional <code>fields A, B</code> and <code>default &quot;V&quot;</code>.</td></tr>
+		<tr><td><code>extract NAME column C pattern &quot;RE&quot;</code></td><td>Saves a stored extraction; optional <code>fields A, B</code>.</td></tr>
+		<tr><td><code>group &quot;NAME&quot; of C = &quot;a&quot;, &quot;b&quot;</code></td><td>Saves a named group of a column&rsquo;s values.</td></tr>
+		<tr><td><code>canvas &quot;NAME&quot;</code></td><td>Makes a <a href="canvas.html">canvas</a> of the cards indented under it, placed left to right in the order written.</td></tr>
+		<tr><td><code>export &quot;FILE&quot; to &quot;FOLDER&quot;</code></td><td>Writes the data to a <code>.csv</code>, <code>.json</code> or <code>.sql</code> file. Indented under it: <code>where</code> lines and <code>columns A, B</code>.</td></tr>
+	</tbody>
+</table>
+</div>
+
+<h2 id="cards">Cards</h2>
+<p>
+	A card is a line naming its kind and, in quotes, its title (for a text
+	card, its text): <code>bar &quot;Sales by region&quot;</code>. Its settings
+	are on the lines indented under it.
+</p>
+<div class="table-wrap">
+<table>
+	<thead><tr><th>Kind</th><th>Needs</th><th>Also takes</th></tr></thead>
+	<tbody>
+		<tr><td><code>text</code></td><td>its text</td><td>size (8&ndash;96 points), font, colour, background, align, bold, italic, framed</td></tr>
+		<tr><td><code>bar</code></td><td>category</td><td>value, measure, top, horizontal</td></tr>
+		<tr><td><code>pie</code></td><td>category</td><td>value (rows when not given), measure</td></tr>
+		<tr><td><code>line</code></td><td>x, y</td><td>series, measure</td></tr>
+		<tr><td><code>scatter</code></td><td>x, y</td><td>series, size</td></tr>
+		<tr><td><code>heatmap</code></td><td>x, y</td><td>value, measure, show values</td></tr>
+		<tr><td><code>stacked</code></td><td>category, series</td><td>value, measure</td></tr>
+		<tr><td><code>treemap</code></td><td>group</td><td>category, value, colour, measure</td></tr>
+		<tr><td><code>histogram</code></td><td>column</td><td>bins</td></tr>
+		<tr><td><code>map</code></td><td>place, or latitude and longitude</td><td>size, add to each place, bounds, heat, weight, shade, shade colour, popup, zoom</td></tr>
+		<tr><td><code>wordcloud</code></td><td>column</td><td>top</td></tr>
+		<tr><td><code>table</code></td><td>nothing</td><td>columns, rows</td></tr>
+	</tbody>
+</table>
+</div>
+<dl class="spec">
+	<dt>width, height</dt>
+	<dd>Every card: a number of columns from 1 to 12, or <code>full</code>,
+	<code>half</code>, <code>third</code>, <code>quarter</code>,
+	<code>two-thirds</code> or <code>three-quarters</code>; and rows from 1 to 6.
+	A text card is a full-width row unless told otherwise, a map or table full
+	width and 3 rows, any other card half width and 3 rows.</dd>
+	<dt>value</dt>
+	<dd>A column, <code>rows</code> to count rows, or
+	<code>FUNCTION of COLUMN</code>: <code>value sum of amount</code>. A line or
+	heatmap&rsquo;s <code>y</code> reads the same way. The functions are
+	<code>sum avg min max count count_distinct median stdev first last range</code>
+	and <code>p1</code> to <code>p100</code>.</dd>
+	<dt>Text cards</dt>
+	<dd><code>font</code> is <code>arial</code>, <code>georgia</code>,
+	<code>times</code>, <code>verdana</code>, <code>trebuchet</code> or
+	<code>courier</code>; <code>colour</code> and <code>background</code> are
+	<code>#rrggbb</code>; <code>align</code> is <code>left</code>,
+	<code>centre</code> or <code>right</code>. A text card hides its frame until
+	pointed at unless it says <code>framed</code>, and a web address in it is a
+	link.</dd>
+	<dt>Anything else</dt>
+	<dd><code>encode KEY VALUE</code> and <code>option KEY VALUE</code> set any
+	part of a stored card by its stored name.</dd>
+</dl>
+
+<h2 id="where">Where</h2>
+<p>
+	<code>where COLUMN COMPARISON VALUE</code> keeps the rows that match. A card
+	or an export may have several; a row must match them all. Text comparisons
+	ignore case, and dates compare as dates. Separate the words with spaces:
+	<code>amount &gt; 100</code>, not <code>amount&gt;100</code>.
+</p>
+<pre><code>where region is North            where amount &gt; 100
+where region is not North        where amount between 10 and 20
+where name contains &quot;smith&quot;      where region in North, &quot;South East&quot;
+where code starts with GB        where note is empty
+where shipped differs from ordered    where note is not empty</code></pre>
+
+</main>
+
+<footer class="site-footer">
+	<div class="wrap">
+		<p>Database::BI by Nigel Horne. Released under the GPL2.</p>
+		<p>
+			<a href="https://metacpan.org/dist/Database-BI">MetaCPAN</a> &middot;
+			<a href="https://github.com/nigelhorne/Database-BI">GitHub</a>
+		</p>
+	</div>
+</footer>
+
+</body>
+</html>

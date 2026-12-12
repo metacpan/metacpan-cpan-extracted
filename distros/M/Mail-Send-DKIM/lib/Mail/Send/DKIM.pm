@@ -30,7 +30,7 @@ use Sub::Private { 'mode' => 'enforce' };
 use Sub::Protected;
 use Sys::Syslog ();
 
-use version; our $VERSION = version->declare('0.005.0');
+use version; our $VERSION = version->declare('0.005.1');
 
 # What the signature is made with: the shape receiving sites expect.
 Readonly my $ALGORITHM => 'rsa-sha256';
@@ -111,7 +111,7 @@ Mail::Send::DKIM - sign a message with DKIM and hand it to sendmail
 
 =head1 VERSION
 
-0.005.0
+0.005.1
 
 =head1 SYNOPSIS
 

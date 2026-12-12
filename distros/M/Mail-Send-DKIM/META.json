@@ -97,7 +97,7 @@
    "provides" : {
       "Mail::Send::DKIM" : {
          "file" : "lib/Mail/Send/DKIM.pm",
-         "version" : "0.005.0"
+         "version" : "0.005.1"
       }
    },
    "release_status" : "stable",
@@ -114,6 +114,6 @@
          "web" : "https://github.com/nigelhorne/Mail-Send-DKIM"
       }
    },
-   "version" : "0.005.0",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.005.1",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

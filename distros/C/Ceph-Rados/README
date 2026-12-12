@@ -1,4 +1,4 @@
-Ceph-Rados version 0.18
+Ceph-Rados version 0.24
 =======================
 
 This module provides a very limited subset of the librados API,

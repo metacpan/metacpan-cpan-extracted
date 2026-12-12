@@ -1,0 +1,4 @@
+%%
+"PLUS" return PLUS;
+"UMINUS" return UMINUS;
+"NUM" return NUM;

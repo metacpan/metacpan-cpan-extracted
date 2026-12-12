@@ -27,13 +27,15 @@ node_list :
       yyerror("\"a\" can't follow \"b\"!");
     else
       $$.push_back($2);
-  } %pure |
+    YAGG_PURE;
+  } |
   node
   {
     $$.clear();
     $$.push_back($1);
-  } %pure ;
+    YAGG_PURE;
+  } ;
 
 node :
-  "a" { $$ = $1; } %pure |
-  "b" { $$ = $1; } %pure ;
+  "a" { $$ = $1; YAGG_PURE; } |
+  "b" { $$ = $1; YAGG_PURE; } ;

@@ -9,5 +9,8 @@ t/000_smoke.t
 fallback/const-c.inc
 fallback/const-xs.inc
 lib/Ceph/Rados/Striper.pm
+t/140_ranged_read_handle_perl.t
+t/150_edge_cases.t
+t/160_threads.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

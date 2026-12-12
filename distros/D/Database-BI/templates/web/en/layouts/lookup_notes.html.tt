@@ -1,0 +1,7 @@
+[%- # A stored lookup whose file is missing leaves its columns empty
+    # (Dashboard::_missing_lookup_entry); this says so, and why.  The table page
+    # passes lookup_button to add a button that opens its Lookups panel.
+-%]
+[%- FOREACH note IN lookup_notes -%]
+<p class="lookup-missing-note" role="alert">&#9888; [% note | html %][% IF lookup_button %] <button type="button" class="link-btn" data-open="btn-lookups">Lookups</button>[% END %]</p>
+[%- END -%]

@@ -1,0 +1,216 @@
+{
+   "exchanges" : [
+      {
+         "label" : "GET /",
+         "request" : {
+            "method" : "GET",
+            "target" : "/"
+         },
+         "response" : {
+            "body_omitted" : 0,
+            "headers" : {
+               "Location" : "http://192.0.2.36:8053/index.html",
+               "Server" : "Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 301
+         }
+      },
+      {
+         "label" : "GET /index.html",
+         "request" : {
+            "method" : "GET",
+            "target" : "/index.html"
+         },
+         "response" : {
+            "body_omitted" : 1530,
+            "headers" : {
+               "Content-Type" : "text/html; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "GET /v2/",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/"
+         },
+         "response" : {
+            "body_omitted" : 23,
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "GET /v2/index.html",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/index.html"
+         },
+         "response" : {
+            "body_omitted" : 23,
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "GET /zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zones"
+         },
+         "response" : {
+            "body_omitted" : 2,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "GET /v2/zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones"
+         },
+         "response" : {
+            "body_omitted" : 2,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "GET /zonelist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist"
+         },
+         "response" : {
+            "body_omitted" : 23,
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "GET /v2/zonelist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonelist"
+         },
+         "response" : {
+            "body_omitted" : 23,
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "GET /status",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body_omitted" : 23,
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "GET /getconfig",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getconfig"
+         },
+         "response" : {
+            "body_omitted" : 23,
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "GET /swagger.json",
+         "request" : {
+            "method" : "GET",
+            "target" : "/swagger.json"
+         },
+         "response" : {
+            "body_omitted" : 31323,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "/swagger.json is 'Simple DNS Plus HTTP API v. 2.1', basePath /",
+         "request" : {
+            "method" : "GET",
+            "target" : "/swagger.json"
+         },
+         "response" : {
+            "body_omitted" : 31323,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "GET /v2/swagger.json",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/swagger.json"
+         },
+         "response" : {
+            "body_omitted" : 31323,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "/v2/swagger.json is 'Simple DNS Plus HTTP API v. 2.1', basePath /",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/swagger.json"
+         },
+         "response" : {
+            "body_omitted" : 31323,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "layout-restored",
+   "server" : "9.1-v1-on"
+}

@@ -16,7 +16,7 @@ To install this module type the following:
 
 DEPENDENCIES
 
-Data::Tools::Process requires Data::Tools, Net::Tools and Exception::Sink.
+Data::Tools::Process requires Data::Tools and Net::Tools.
 
 COPYRIGHT AND LICENCE
 

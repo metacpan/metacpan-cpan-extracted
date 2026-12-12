@@ -1,5 +1,41 @@
 Revision history for Perl module Module::Generic
 
+v1.8.2 2026-11-11T00:30:51+0900
+    [Enhancements]
+    - Added devnull() to Module::Generic::File.
+    - Added support for the 'mode' option in Module::Generic::File::tmpdir(), with the
+      existing 'perms' option taking precedence when both are provided.
+
+    [Bug fixes]
+    - Minor corrections to new_tempdir() and new_tempfile() in Module::Generic.
+    - Corrected error() in Module::Generic to prevent an instance from inheriting an error
+      recorded by another instance.
+    - Corrected the invocation of Encode::FB_CROAK() in error() when Encode is loaded
+      dynamically, preventing a numeric conversion warning.
+    - Corrected tmpdir() in Module::Generic::File to prevent directory creation options
+      from being passed to the object constructor, which could cause methods to be invoked
+      prematurely during object initialisation.
+    - Corrected tmpdir() to preserve the original options hash reference provided by the
+      caller without modifying its contents.
+    - Corrected finfo() in Module::Generic::File to validate the file path before attempting
+      to use it in a debugging message, preventing uninitialised value warnings.
+
+    [Security]
+    - Hardened temporary directory creation in Module::Generic::File::tmpdir() by applying
+      the requested permissions directly at creation time, preventing a window during which
+      the directory could be accessible with more permissive access rights than requested.
+    - Explicitly requested permissions are now enforced independently of the process umask,
+      whilst preserving the default behaviour when no permissions are specified.
+    - Added proper error handling for chmod() failures, including an attempt to remove the
+      newly created directory and reporting any subsequent cleanup failure.
+
+    [Tests]
+    - Added regression tests for temporary directory permissions under different umask
+      values, including precedence of the 'perms' option over 'mode' and preservation of
+      the default behaviour.
+    - Added regression tests to ensure that directory creation options are not passed to
+      the object constructor and that the caller's options remain unchanged.
+
 v1.8.1 2026-09-25T12:22:28+0900
     [Bug fixes]
     - Fixed Module::Generic::SharedMem and Module::Generic::SharedMemXS handling of

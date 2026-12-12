@@ -1,5 +1,5 @@
 package MCP::Server::KnowledgeStore::ResourceTemplates;
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 use v5.38;
 use Mojo::Base 'MCP::Server', -signatures;
 
@@ -274,7 +274,7 @@ MCP::Server::KnowledgeStore::ResourceTemplates - MCP server support for resource
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

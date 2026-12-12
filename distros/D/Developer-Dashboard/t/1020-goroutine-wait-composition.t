@@ -5,6 +5,9 @@ use FindBin;
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 
 # The wait-composition pins. Ruled a defect (Ryan, on the R646
 # finding): a main-thread blocking wait must service the services

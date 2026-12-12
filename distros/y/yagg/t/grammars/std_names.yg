@@ -1,0 +1,22 @@
+%{
+#include <string>
+using namespace std;
+
+// Nonterminals named like standard library names. initializer_list clashes
+// with std::initializer_list through "using namespace std", and pointer and
+// reference with the typedefs that rule lists inherit from std::list.
+%}
+
+%union {
+  string* text;
+}
+
+%type <text> reference
+
+%%
+initializer_list :
+    pointer reference { if ($2 == NULL) yyerror("no value"); YAGG_PURE; }
+  | pointer
+  ;
+pointer : 'a' | 'b' pointer ;
+reference : 'c' | 'd' ;

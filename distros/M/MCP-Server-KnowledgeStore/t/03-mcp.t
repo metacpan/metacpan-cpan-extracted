@@ -69,4 +69,16 @@ subtest 'list_projects aggregates across whatever plugins tagged' => sub {
     [], 'nothing tagged anything yet';
 };
 
+subtest 'rename_project is available as a core MCP tool' => sub {
+  $store->create_project('old-project', description => 'Preserved');
+  my $result = $mcp->call_tool(rename_project => {
+    name => 'old-project', new_name => 'new-project',
+  });
+  eq_or_diff $result->{structuredContent}, {name => 'new-project'},
+    'rename returned the new name';
+  is $store->get_project('new-project')->{description}, 'Preserved',
+    'description survived';
+  ok !$store->get_project('old-project'), 'old project name is gone';
+};
+
 done_testing;

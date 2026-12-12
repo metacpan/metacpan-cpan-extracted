@@ -25,7 +25,9 @@ my $mcp = MCP::Client->new(ua => $t->ua, url => $t->ua->server->url->path('/mcp'
 subtest 'this plugin registers exactly its own tools' => sub {
   my @names = sort map { $_->{name} } @{ $mcp->list_tools->{tools} };
   eq_or_diff \@names, [sort qw(
-    list_specs get_spec save_spec list_spec_revisions mark_spec_useful
+    list_specs search_specs get_spec save_spec rename_spec
+    list_spec_revisions mark_spec_useful archive_spec restore_spec
+    purge_spec list_archived_specs
   )], 'nothing borrowed from another plugin, and no tag/untag';
 };
 
@@ -87,6 +89,18 @@ subtest 'missing entries are tool errors, not crashes' => sub {
   my $result = $mcp->call_tool(get_spec => {name => 'absent'});
   ok $result->{isError}, 'flagged as an error';
   like $result->{content}[0]{text}, qr/No spec named 'absent'/, 'says which';
+};
+
+subtest 'rename preserves spec history' => sub {
+  my $result = $mcp->call_tool(rename_spec => {
+    name => 'mcp-ks-spec', new_name => 'knowledge-store-spec',
+  });
+  eq_or_diff $result->{structuredContent}, {name => 'knowledge-store-spec'},
+    'rename returned the new name';
+  ok $mcp->call_tool(get_spec => {name => 'mcp-ks-spec'})->{isError},
+    'old name is gone';
+  ok @{ $store->history('spec', 'knowledge-store-spec') },
+    'history follows the new name';
 };
 
 done_testing;

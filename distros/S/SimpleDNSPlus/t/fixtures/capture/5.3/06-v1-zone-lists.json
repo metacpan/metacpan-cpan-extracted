@@ -1,0 +1,321 @@
+{
+   "exchanges" : [
+      {
+         "label" : "zone list, default format",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-grp.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, format=text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=text"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-grp.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, format=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-grp.test\" type=\"primary\" group=\"4\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"0\" /><zone name=\"capture-types.test\" type=\"primary\" group=\"0\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, listtype=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-grp.test\" type=\"primary\" group=\"4\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"0\" /><zone name=\"capture-types.test\" type=\"primary\" group=\"0\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, listtype=simple",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=simple"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-grp.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, listtype=primary",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=primary"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-grp.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, listtype=secondary",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=secondary"
+         },
+         "response" : {
+            "body" : "capture-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, listtype=extended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=extended"
+         },
+         "response" : {
+            "body" : "P capture.test - 0\r\nP capture-grp.test - 4\r\nS capture-sec.test 192.0.2.200 0\r\nP capture-types.test - 0\r\nP xn--caf-dma.test - 0\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, both format=xml and listtype=simple",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml&listtype=simple"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-grp.test\" type=\"primary\" group=\"4\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"0\" /><zone name=\"capture-types.test\" type=\"primary\" group=\"0\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 4, format=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml&zonegroup=4"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-grp.test\" type=\"primary\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 4, listtype=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml&zonegroup=4"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-grp.test\" type=\"primary\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 4, as text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?zonegroup=4"
+         },
+         "response" : {
+            "body" : "capture-grp.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 0, format=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml&zonegroup=0"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" /><zone name=\"capture-types.test\" type=\"primary\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 0, listtype=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml&zonegroup=0"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" /><zone name=\"capture-types.test\" type=\"primary\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 0, as text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?zonegroup=0"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 99999, format=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml&zonegroup=99999"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 99999, listtype=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml&zonegroup=99999"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list of group 99999, as text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?zonegroup=99999"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list, default format",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist"
+         },
+         "response" : {
+            "body" : "4 capture group\r\n5 capture renamed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list, format=text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=text"
+         },
+         "response" : {
+            "body" : "4 capture group\r\n5 capture renamed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list, format=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"4\" name=\"capture group\" /><zonegroup id=\"5\" name=\"capture renamed\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-zone-lists",
+   "server" : "5.3"
+}

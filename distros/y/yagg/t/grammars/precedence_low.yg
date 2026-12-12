@@ -1,0 +1,16 @@
+%{
+// A prefix operator that binds more loosely than infix ones, a postfix
+// operator and a ternary. Bison accepts 1 + ! 1, reading it as 1 + (!1), and
+// 1 + ! 1 + 1 as 1 + !(1 + 1), so yagg must generate those too.
+// t/precedence.t compares the counts with bison's.
+%}
+
+%token NUM ( 1 )
+
+%right '?' ':'
+%right '!'
+%left '+'
+%left '@'
+
+%%
+e : e '?' e ':' e | '!' e | e '+' e | e '@' | '(' e ')' | NUM ;

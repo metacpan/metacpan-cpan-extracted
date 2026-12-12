@@ -1,0 +1,378 @@
+[%- WRAPPER 'web/en/layouts/default.html.tt'
+    page_title = title
+-%]
+[%- # GET /recipes: write, load, check and run a recipe, and run again the
+    # recipes behind the saved canvases.  The language is in the POD under
+    # RECIPES and in the tutorial chapter "recipes".  Every message from the
+    # server is shown with textContent, never as markup.
+-%]
+<nav class="back-link" aria-label="Breadcrumb">[% PROCESS "web/en/layouts/breadcrumb.html.tt" %]</nav>
+<style>
+.rc-intro { max-width: 52rem; margin: 0.5rem 0 1rem; }
+.rc-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: 1.5rem; align-items: start; }
+@media (max-width: 60rem) { .rc-layout { grid-template-columns: 1fr; } }
+.rc-editor label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+#recipe-text {
+	width: 100%;
+	box-sizing: border-box;
+	min-height: 28rem;
+	font-family: "Courier New", Courier, monospace;
+	font-size: 0.9rem;
+	line-height: 1.35;
+	tab-size: 4;
+	padding: 0.5rem 0.6rem;
+	resize: vertical;
+}
+.rc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
+.rc-actions .rc-run { font-weight: 600; }
+/* Which stored recipe the box holds, while it is being edited. */
+#recipe-cancel[hidden], .rc-editing[hidden] { display: none; }
+.rc-editing {
+	margin: 0 0 0.4rem;
+	padding: 0.35rem 0.7rem;
+	font-size: 0.85rem;
+	background: var(--info-bg, #eaf4fb);
+	border-left: 3px solid var(--info-border, #2980b9);
+	border-radius: 4px;
+	color: var(--info-fg, #1a5276);
+}
+.rc-file { font-size: 0.85rem; }
+.rc-hint { font-size: 0.82rem; color: var(--muted, #666); margin: 0.4rem 0 0; }
+.rc-panel h2 { font-size: 1.05rem; margin: 0 0 0.5rem; color: var(--accent-text, #2c3e7a); }
+.rc-panel + .rc-panel { margin-top: 1.5rem; }
+#recipe-result:empty { display: none; }
+.rc-summary { font-weight: 600; margin: 0 0 0.5rem; }
+.rc-list { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+.rc-list li { padding: 0.3rem 0.5rem; border-left: 3px solid var(--border, #dee2e6); margin-bottom: 0.25rem; }
+.rc-list li.rc-done { border-left-color: var(--success-border, #b0c8a0); }
+.rc-list li.rc-failed { border-left-color: var(--danger-border, #c0392b); background: var(--danger-bg, #fdecea); }
+.rc-list li.rc-warning { border-left-color: var(--warning-border, #c9a227); background: var(--warning-bg, #fdf8e6); color: var(--warning-fg, #5c4a11); }
+.rc-errors li { color: var(--danger-fg, #c0392b); }
+.rc-line { font-family: "Courier New", Courier, monospace; font-size: 0.8rem; color: var(--muted, #666); margin-right: 0.35rem; }
+.rc-stored { list-style: none; padding: 0; margin: 0; }
+.rc-stored > li { border: 1px solid var(--border, #dee2e6); border-radius: 6px; padding: 0.5rem 0.65rem; margin-bottom: 0.5rem; background: var(--card-bg, #fff); }
+.rc-stored-title { font-weight: 600; }
+.rc-stored-canvases { font-size: 0.85rem; margin: 0.25rem 0 0.4rem; }
+.rc-stored-actions { display: flex; gap: 0.4rem; }
+.rc-example pre { font-size: 0.8rem; overflow-x: auto; background: var(--row-alt, #f8f9fa); padding: 0.5rem; border-radius: 4px; }
+</style>
+
+<p class="rc-intro">A recipe is a short text that says which data to read and what to make from it:
+calculated fields, lookups, canvases of charts, and files.  Running it again brings everything up to date,
+so a recipe that reads a folder of reports picks up the new ones.  The
+<a href="/tutorial#recipes" target="_blank" rel="noopener">tutorial</a> explains the language step by step.</p>
+
+<div class="rc-layout">
+	<form class="rc-editor" id="recipe-form" novalidate>
+		<label for="recipe-text">Recipe</label>
+		<p class="rc-editing" id="recipe-editing" role="status" hidden>Editing the recipe
+			<strong id="recipe-editing-name"></strong><span id="recipe-editing-set"></span>.
+			Run saves your changes to its canvases; Cancel puts back what the box held before.</p>
+		<textarea id="recipe-text" name="recipe" spellcheck="false" autocomplete="off"
+		          aria-describedby="recipe-hint" maxlength="[% recipe_max_bytes %]"></textarea>
+		<p class="rc-hint" id="recipe-hint">Settings of a card are indented under it, and cards under their canvas.
+			A line starting with # is a note.  Check reads the recipe and finds its files without changing anything;
+			Run carries it out.</p>
+		<div class="rc-actions">
+			<button type="button" class="btn-tool btn-recipe-check" id="recipe-check"
+			        title="Read the recipe and find its files, without changing anything">Check</button>
+			<button type="button" class="btn-tool btn-recipe-run rc-run" id="recipe-run"
+			        title="Save the fields and lookups, make the canvases and write the files">Run</button>
+			<button type="button" class="btn-tool btn-recipe-cancel" id="recipe-cancel" hidden
+			        title="Stop editing, and put back what the box held before">Cancel</button>
+			<label class="rc-file">Load a file:
+				<input type="file" id="recipe-file" accept=".recipe,.txt,text/plain">
+			</label>
+		</div>
+	</form>
+
+	<div>
+		<section class="rc-panel" aria-labelledby="recipe-result-heading">
+			<h2 id="recipe-result-heading">Result</h2>
+			<div id="recipe-result" role="status" aria-live="polite"></div>
+			<p class="rc-hint" id="recipe-result-none">Check or run a recipe to see what it does.</p>
+		</section>
+
+		<section class="rc-panel" aria-labelledby="recipe-stored-heading">
+			<h2 id="recipe-stored-heading">Recipes behind your canvases</h2>
+			[% IF recipes.size %]
+			<ul class="rc-stored">
+			[% FOREACH r IN recipes %]
+				<li class="rc-stored-item">
+					<span class="rc-stored-title">[% r.title | html %]</span>
+					<div class="rc-stored-canvases">Made:
+					[% FOREACH cv IN r.canvases %]<a href="/a/[% cv.id | uri %]?back=/recipes">[% cv.name | html %]</a>[% UNLESS loop.last %], [% END %][% END %]
+					</div>
+					<textarea class="rc-stored-text" hidden aria-hidden="true">[% r.text | html %]</textarea>
+					<div class="rc-stored-actions" data-set="[% r.set_json | html %]">
+						<button type="button" class="btn-tool btn-recipe-edit" data-action="edit"
+						        title="Put this recipe in the box to change it">Edit</button>
+						<button type="button" class="btn-tool btn-recipe-again" data-action="again"
+						        title="Run this recipe again, to bring its canvases up to date">Run again</button>
+					</div>
+				</li>
+			[% END %]
+			</ul>
+			[% ELSE %]
+			<p class="rc-hint" id="recipe-stored-none">A canvas made by a recipe keeps it, and is listed here to run again.</p>
+			[% END %]
+		</section>
+
+		<section class="rc-panel rc-example" aria-labelledby="recipe-example-heading">
+			<h2 id="recipe-example-heading">An example</h2>
+<pre id="recipe-example">recipe "Sales"
+
+data table sales
+field month = span(sale_date, '1mon')
+
+canvas "Sales at a glance"
+    text "Sales at a glance"
+        size 20
+        bold
+    bar "Sales by region"
+        category region
+        value sum of amount
+    line "Sales a month"
+        x month
+        y sum of amount
+    table "The bigger sales"
+        columns sale_date, product, region, amount
+        where amount &gt; 1000</pre>
+			<button type="button" class="btn-tool btn-recipe-example" id="recipe-use-example"
+			        title="Put this example in the box">Use this example</button>
+		</section>
+	</div>
+</div>
+
+<script nonce="[% csp_nonce | html %]">
+(function () {
+	'use strict';
+	var text   = document.getElementById('recipe-text');
+	var result = document.getElementById('recipe-result');
+	var none   = document.getElementById('recipe-result-none');
+	var check  = document.getElementById('recipe-check');
+	var run    = document.getElementById('recipe-run');
+	var file   = document.getElementById('recipe-file');
+	var DRAFT  = 'bi-recipe:draft';
+	var EDITING = 'bi-recipe:editing';	// { title, set, before } while a stored recipe is edited
+	var cancel  = document.getElementById('recipe-cancel');
+	var editing = null;
+	try { editing = JSON.parse(localStorage.getItem(EDITING) || 'null'); } catch (e) { editing = null; }
+	if (!editing || typeof editing.title !== 'string') editing = null;
+
+	// While a stored recipe is in the box, the note says which, Cancel is
+	// shown, and Check and Run use the values it was run with (bi-recipe's
+	// --set), so editing it does not lose them.
+	function showEditing() {
+		var note = document.getElementById('recipe-editing');
+		note.hidden = !editing;
+		cancel.hidden = !editing;
+		if (!editing) return;
+		document.getElementById('recipe-editing-name').textContent = editing.title;
+		var names = Object.keys(editing.set || {});
+		document.getElementById('recipe-editing-set').textContent = names.length
+			? ', run with ' + names.map(function (n) { return n + ' = ' + editing.set[n]; }).join(', ')
+			: '';
+	}
+	function keepEditing() {
+		try {
+			if (editing) localStorage.setItem(EDITING, JSON.stringify(editing));
+			else localStorage.removeItem(EDITING);
+		} catch (e) {}
+	}
+
+	// The box keeps what was typed across a reload, as the Calc panel does not:
+	// a recipe is longer and worth keeping.
+	try { var kept = localStorage.getItem(DRAFT); if (kept && !text.value) text.value = kept; } catch (e) {}
+	text.addEventListener('input', function () {
+		try { localStorage.setItem(DRAFT, text.value); } catch (e) {}
+	});
+
+	// A tab in the box indents, as an editor does; Escape then Tab leaves it.
+	var escaped = false;
+	text.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape') { escaped = true; return; }
+		if (e.key === 'Tab' && !e.shiftKey && !escaped) {
+			e.preventDefault();
+			var s = text.selectionStart;
+			text.setRangeText('    ', s, text.selectionEnd, 'end');
+			text.dispatchEvent(new Event('input'));
+		}
+		escaped = false;
+	});
+
+	function el(tag, cls, words) {
+		var n = document.createElement(tag);
+		if (cls) n.className = cls;
+		if (words !== undefined) n.textContent = words;
+		return n;
+	}
+
+	function lineOf(message) {
+		var m = /^line (\d+): /.exec(message);
+		return m ? Number(m[1]) : 0;
+	}
+
+	// Puts the caret on a line of the box, so a mistake can be found.
+	function goToLine(n) {
+		var lines = text.value.split('\n');
+		var at = 0;
+		for (var i = 0; i < n - 1 && i < lines.length; i++) at += lines[i].length + 1;
+		text.focus();
+		text.setSelectionRange(at, at + (lines[n - 1] || '').length);
+	}
+
+	function messageItem(message, cls) {
+		var li = el('li', cls);
+		var n = lineOf(message);
+		if (n) {
+			var a = el('a', 'rc-line', 'line ' + n);
+			a.href = '#recipe-text';
+			a.addEventListener('click', function (e) { e.preventDefault(); goToLine(n); });
+			li.appendChild(a);
+			li.appendChild(document.createTextNode(message.replace(/^line \d+: /, '')));
+		} else {
+			li.textContent = message;
+		}
+		return li;
+	}
+
+	function show(r) {
+		result.textContent = '';
+		none.hidden = true;
+		var errors = r.errors || [], warnings = r.warnings || [];
+		var summary = r.dry
+			? (errors.length ? 'The recipe has mistakes; nothing was changed.' : 'The recipe reads well. Run would:')
+			: (errors.length ? 'The recipe stopped.' : 'Done.');
+		result.appendChild(el('p', 'rc-summary', summary));
+
+		if (errors.length) {
+			var ul = el('ul', 'rc-list rc-errors');
+			errors.forEach(function (m) { ul.appendChild(messageItem(m, 'rc-failed')); });
+			result.appendChild(ul);
+		}
+		if ((r.steps || []).length) {
+			var steps = el('ul', 'rc-list');
+			r.steps.forEach(function (s) {
+				var li = el('li', s.error ? 'rc-failed' : (s.done ? 'rc-done' : ''));
+				var a = el('a', 'rc-line', 'line ' + s.line);
+				a.href = '#recipe-text';
+				a.addEventListener('click', function (e) { e.preventDefault(); goToLine(s.line); });
+				li.appendChild(a);
+				li.appendChild(document.createTextNode(s.what + (s.error ? ': ' + s.error : '')));
+				steps.appendChild(li);
+			});
+			result.appendChild(steps);
+		}
+		(r.canvases || []).forEach(function (c) {
+			var p = el('p');
+			p.appendChild(document.createTextNode(c.created ? 'Made the canvas ' : 'Updated the canvas '));
+			var a = el('a', '', c.name);
+			a.href = c.url + (c.url.indexOf("?") < 0 ? "?" : "&") + "back=/recipes";
+			p.appendChild(a);
+			result.appendChild(p);
+		});
+		(r.exports || []).forEach(function (x) { result.appendChild(el('p', '', 'Wrote ' + x.saved)); });
+		if (warnings.length) {
+			result.appendChild(el('p', 'rc-summary', 'Cards that could not be drawn:'));
+			var w = el('ul', 'rc-list');
+			warnings.forEach(function (m) { w.appendChild(messageItem(m, 'rc-warning')); });
+			result.appendChild(w);
+		}
+	}
+
+	function send(recipe, set, dry, button) {
+		var buttons = [check, run];
+		buttons.forEach(function (b) { b.disabled = true; });
+		var was = button.textContent;
+		button.textContent = dry ? 'Checking\u2026' : 'Running\u2026';
+		return fetch('/api/recipes/run', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+			body: JSON.stringify({ recipe: recipe, set: set || {}, dry: !!dry })
+		}).then(function (res) {
+			return res.json().catch(function () { return { errors: ['The server answered ' + res.status + '.'] }; });
+		}).then(function (r) {
+			if (r && r.error) r = { errors: [r.error] };
+			show(r || {});
+			return r;
+		}).catch(function () {
+			show({ errors: ['The server could not be reached.'] });
+		}).then(function (r) {
+			buttons.forEach(function (b) { b.disabled = false; });
+			button.textContent = was;
+			return r;
+		});
+	}
+
+	// Another recipe put in the box ends the editing, keeping the new text.
+	function stopEditing() {
+		editing = null;
+		keepEditing();
+		showEditing();
+	}
+	function setOfBox() { return editing ? (editing.set || {}) : {}; }
+	check.addEventListener('click', function () { send(text.value, setOfBox(), true, check); });
+	run.addEventListener('click', function () { send(text.value, setOfBox(), false, run); });
+	cancel.addEventListener('click', function () {
+		if (!editing) return;
+		text.value = editing.before || '';
+		editing = null;
+		keepEditing();
+		showEditing();
+		text.dispatchEvent(new Event('input'));
+		text.focus();
+	});
+	showEditing();
+
+	file.addEventListener('change', function () {
+		var f = file.files && file.files[0];
+		if (!f) return;
+		var reader = new FileReader();
+		reader.addEventListener('load', function () {
+			stopEditing();
+			text.value = String(reader.result || '');
+			text.dispatchEvent(new Event('input'));
+			file.value = '';
+		});
+		reader.readAsText(f);
+	});
+
+	document.getElementById('recipe-use-example').addEventListener('click', function () {
+		stopEditing();
+		text.value = document.getElementById('recipe-example').textContent;
+		text.dispatchEvent(new Event('input'));
+		text.focus();
+	});
+
+	Array.prototype.forEach.call(document.querySelectorAll('.rc-stored-item'), function (item) {
+		var stored = item.querySelector('.rc-stored-text').value;
+		var actions = item.querySelector('.rc-stored-actions');
+		var set = {};
+		try { set = JSON.parse(actions.getAttribute('data-set') || '{}'); } catch (e) {}
+		actions.addEventListener('click', function (e) {
+			var b = e.target.closest('button');
+			if (!b) return;
+			if (b.getAttribute('data-action') === 'edit') {
+				// What the box held before, for Cancel: kept from the first Edit
+				// when one recipe's Edit follows another's.
+				editing = {
+					title: item.querySelector('.rc-stored-title').textContent,
+					set: set,
+					before: editing ? editing.before : text.value
+				};
+				keepEditing();
+				showEditing();
+				text.value = stored;
+				text.dispatchEvent(new Event('input'));
+				text.focus();
+				text.setSelectionRange(0, 0);
+				text.scrollTop = 0;
+			} else {
+				send(stored, set, false, b);
+			}
+		});
+	});
+})();
+</script>
+[%- END -%]

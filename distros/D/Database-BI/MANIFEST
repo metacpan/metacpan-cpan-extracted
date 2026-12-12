@@ -12,6 +12,7 @@ data/states.csv
 data/store.db
 data/virginia_counties.csv
 lib/Database/BI.pm
+lib/Database/BI/Addresses.pm
 lib/Database/BI/Ask.pm
 lib/Database/BI/CacheDir.pm
 lib/Database/BI/Alert.pm
@@ -27,6 +28,7 @@ lib/Database/BI/Model/DataSource.pm
 lib/Database/BI/Model/Geocode.pm
 lib/Database/BI/Password.pm
 lib/Database/BI/Pdf.pm
+lib/Database/BI/Recipe.pm
 lib/Database/BI/SafeUA.pm
 lib/Database/BI/Sessions.pm
 lib/Database/BI/Summary.pm
@@ -40,7 +42,10 @@ README.md
 script/bi-alert
 script/bi-extract
 script/bi-geocode
+script/bi-recipe
 script/database-bi
+t/addresses.t
+t/alert-unit.t
 t/alert.t
 t/alerts-panel.t
 t/all-fuzz.t
@@ -54,6 +59,7 @@ t/breadcrumb.t
 t/browse-combine.t
 t/cache-dir.t
 t/calc.t
+t/canvas-combine.t
 t/canvas-cross-row.t
 t/canvas-text.t
 t/catalog.t
@@ -165,6 +171,7 @@ templates/web/en-us/layouts/breadcrumb.html.tt
 templates/web/en-us/layouts/canvas_list.html.tt
 templates/web/en-us/layouts/chart_export.html.tt
 templates/web/en-us/layouts/default.html.tt
+templates/web/en-us/layouts/lookup_notes.html.tt
 templates/web/en-us/layouts/page_size.html.tt
 templates/web/en-us/layouts/parse_accounting.html.tt
 templates/web/en-us/layouts/theme.html.tt
@@ -175,6 +182,7 @@ templates/web/en-us/not_found.html.tt
 templates/web/en-us/pie.html.tt
 templates/web/en-us/pivot.html.tt
 templates/web/en-us/preferences.html.tt
+templates/web/en-us/recipes.html.tt
 templates/web/en-us/scatter.html.tt
 templates/web/en-us/stacked.html.tt
 templates/web/en-us/stats.html.tt
@@ -201,6 +209,7 @@ templates/web/en/layouts/breadcrumb.html.tt
 templates/web/en/layouts/canvas_list.html.tt
 templates/web/en/layouts/chart_export.html.tt
 templates/web/en/layouts/default.html.tt
+templates/web/en/layouts/lookup_notes.html.tt
 templates/web/en/layouts/page_size.html.tt
 templates/web/en/layouts/parse_accounting.html.tt
 templates/web/en/layouts/theme.html.tt
@@ -211,6 +220,7 @@ templates/web/en/not_found.html.tt
 templates/web/en/pie.html.tt
 templates/web/en/pivot.html.tt
 templates/web/en/preferences.html.tt
+templates/web/en/recipes.html.tt
 templates/web/en/scatter.html.tt
 templates/web/en/stacked.html.tt
 templates/web/en/stats.html.tt
@@ -222,11 +232,14 @@ website/css/site.css
 website/html/api.html
 website/html/canvas.html
 website/html/charts.html
+website/html/cookbook.html
 website/html/data.html
 website/html/index.html
 website/html/install.html
+website/html/recipes.html
 website/index.html
 website/README.md
 t/old-dates.t
+t/recipe.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

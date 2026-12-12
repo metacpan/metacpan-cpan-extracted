@@ -4,7 +4,7 @@
 %}
 
 %%
-exprs : expr { ; } %pure | exprs ',' expr { ; } %pure ;
+exprs : expr { ; YAGG_PURE; } | exprs ',' expr { ; YAGG_PURE; } ;
 expr : term | expr '+' term ;
 term : factor | term '*' factor ;
 factor : 'x' | 'y' | '(' expr ')' ;

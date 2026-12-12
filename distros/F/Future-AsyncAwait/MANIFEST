@@ -44,11 +44,11 @@ t/18my-async-sub.t
 t/20context-block.t
 t/21context-while.t
 t/22context-foreach.t
-t/23context-map.t
 t/24context-foreach-list.t
 t/30stringeval.t
 t/31destroy.t
 t/32compile-errors.t
+t/33await-forbidden.t
 t/40croak.t
 t/41end.t
 t/42unresolved.t
@@ -73,4 +73,5 @@ t/82devel-mat-dumper-helper.t
 t/90rt128176.t
 t/90rt129836.t
 t/90rt142468.t
+t/90rt181086.t
 t/99pod.t

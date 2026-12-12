@@ -62,6 +62,6 @@
    },
    "release_status" : "stable",
    "resources" : {},
-   "version" : "0.33",
+   "version" : "0.34",
    "x_serialization_backend" : "JSON::PP version 4.19"
 }

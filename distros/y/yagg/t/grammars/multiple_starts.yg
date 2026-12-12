@@ -1,0 +1,9 @@
+// Several start symbols: generate prints the strings of each in turn. At
+// length 3, b has no strings and c's shortest is longer, so both get a
+// warning. b can't be reached from a, and must still be generated.
+%start a b
+%start c
+%%
+a : 'x' a | 'x' ;
+b : 'y' 'y' ;
+c : 'z' 'z' 'z' 'z' ;

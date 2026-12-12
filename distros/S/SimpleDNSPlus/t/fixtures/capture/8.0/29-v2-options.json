@@ -1,0 +1,176 @@
+{
+   "exchanges" : [
+      {
+         "label" : "options",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/options"
+         },
+         "response" : {
+            "body_omitted" : 3893,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change one option",
+         "request" : {
+            "body" : "{\"Log_ActiveLog_Lines\":101}",
+            "method" : "PATCH",
+            "target" : "/v2/options",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "after changing one option: the value is 101",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/options"
+         },
+         "response" : {
+            "body_omitted" : 3893,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change it back",
+         "request" : {
+            "body" : "{\"Log_ActiveLog_Lines\":100}",
+            "method" : "PATCH",
+            "target" : "/v2/options",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "after changing it back: the value is 100",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/options"
+         },
+         "response" : {
+            "body_omitted" : 3893,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "an unknown option",
+         "request" : {
+            "body" : "{\"No_Such_Option\":1}",
+            "method" : "PATCH",
+            "target" : "/v2/options",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "after the refused changes: the value is 100",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/options"
+         },
+         "response" : {
+            "body_omitted" : 3893,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "IP blocking",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/ipblock"
+         },
+         "response" : {
+            "body" : "{\r\n  \"AutoBlock\" : {\r\n    \"Enabled\" : false,\r\n    \"MaxReqs\" : 250,\r\n    \"WithinSecs\" : 5,\r\n    \"Mode\" : \"RateLimit\",\r\n    \"FixedTime\" : 86400\r\n  },\r\n  \"Blocked\" : [],\r\n  \"Trusted\" : []\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "send the IP blocking settings back",
+         "request" : {
+            "body" : "{\r\n  \"AutoBlock\" : {\r\n    \"Enabled\" : false,\r\n    \"MaxReqs\" : 250,\r\n    \"WithinSecs\" : 5,\r\n    \"Mode\" : \"RateLimit\",\r\n    \"FixedTime\" : 86400\r\n  },\r\n  \"Blocked\" : [],\r\n  \"Trusted\" : []\r\n}",
+            "method" : "PUT",
+            "target" : "/v2/ipblock",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "plug-ins",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/plugins"
+         },
+         "response" : {
+            "body" : "{\r\n  \"First\" : true,\r\n  \"Instances\" : []\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "send the plug-in settings back",
+         "request" : {
+            "body" : "{\r\n  \"First\" : true,\r\n  \"Instances\" : []\r\n}",
+            "method" : "PUT",
+            "target" : "/v2/plugins",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "v2-options",
+   "server" : "8.0"
+}

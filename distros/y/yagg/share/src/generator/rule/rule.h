@@ -9,6 +9,8 @@
 
 using namespace std;
 
+struct Sample_Node;
+
 class Rule
 {
   friend class Rule_List;
@@ -64,6 +66,10 @@ public:
   // Undo the actions in effect in this rule's current string, latest first
   virtual void Undo_Live_Actions();
 
+  // Give up the equivalence terminal values held in this rule's current
+  // string, for a rule that will be reset before it is used again
+  virtual void Release_Claims();
+
   // Note that this rule's text may change, so that the next Render doesn't
   // reuse it from the previous output
   void Mark_Changed() const
@@ -83,6 +89,15 @@ public:
   virtual const bool Get_Accessed() const;
   virtual void Set_Accessed(const bool accessed);
 
+  // Force the rule to one derivation when sampling (generate -n): its next
+  // Initialize and Reset_String offer only that one. NULL when not sampling.
+  void Set_Sample(const Sample_Node *in_sample) { m_sample = in_sample; }
+  const Sample_Node* Get_Sample() const { return m_sample; }
+
+  // While sampling, ask a terminal for the string the sample chose: the
+  // first call steps it to that string, and later ones find no more
+  const bool Check_For_Sampled_Terminal_String();
+
 protected:
   Rule();
 
@@ -98,6 +113,11 @@ protected:
   // Set by Terminal_Rule, so that Rule_List can mark a terminal changed
   // before asking it for its next string, whatever class implements it
   bool m_is_terminal;
+
+  // The derivation chosen when sampling, or NULL. See Set_Sample.
+  const Sample_Node *m_sample;
+  // Whether a sampled terminal has given its string since its reset
+  bool m_sample_given;
 
   // Where this rule's tokens were in the output when last rendered
   mutable string::size_type m_output_start;

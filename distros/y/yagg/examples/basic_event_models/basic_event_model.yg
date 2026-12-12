@@ -52,7 +52,8 @@ basic_event_model_file :
   basic_event_model_mapping_list eof
   {
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 basic_event_model_mapping_list :
   basic_event_model_mapping
@@ -60,7 +61,8 @@ basic_event_model_mapping_list :
     $$ = new set<string>();
     $$->insert(*$1);
     delete $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   basic_event_model_mapping basic_event_model_mapping_list
   {
     $$ = $2;
@@ -71,7 +73,8 @@ basic_event_model_mapping_list :
       $$->insert(*$1);
 
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 eof:
   END_OF_FILE ;
@@ -81,13 +84,15 @@ basic_event_model_mapping:
   basic_event_identifier basic_event_model SEMICOLON
   {
     $$ = $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 basic_event_identifier:
   IDENTIFIER
   {
     $$ = $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 basic_event_model:
   distribution_specifier coverage_model_specifier dormancy_specifier ;
@@ -104,24 +109,28 @@ constant_distribution_specifier:
       basic_event_model_textual_parser_error("");
 
     delete $3;
-  } %pure;
+    YAGG_PURE;
+  };
 
 exponential_distribution_specifier:
   RATE EQUALS positive_real_nonterminal {
     delete $3;
-  } %pure;
+    YAGG_PURE;
+  };
 
 weibull_distribution_specifier:
   RATE EQUALS positive_real_nonterminal SHAPE EQUALS positive_real_nonterminal {
     delete $3;
     delete $6;
-  } %pure;
+    YAGG_PURE;
+  };
 
 lognormal_distribution_specifier:
   MEAN EQUALS positive_real_nonterminal STANDARD_DEVIATION EQUALS positive_real_nonterminal {
     delete $3;
     delete $6;
-  } %pure;
+    YAGG_PURE;
+  };
 
 coverage_model_specifier:
   COVERAGE EQUALS positive_real_nonterminal RESTORATION EQUALS positive_real_nonterminal SINGLE_POINT_FAILURE EQUALS positive_real_nonterminal {
@@ -137,7 +146,8 @@ coverage_model_specifier:
     delete $3;
     delete $6;
     delete $9;
-  } %pure;
+    YAGG_PURE;
+  };
 
 dormancy_specifier:
   DORMANCY EQUALS positive_real_nonterminal {
@@ -145,19 +155,23 @@ dormancy_specifier:
       basic_event_model_textual_parser_error("");
 
     delete $3;
-  } %pure;
+    YAGG_PURE;
+  };
 
 positive_real_nonterminal:
   REAL {
     $$ = $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   positive_integer_nonterminal {
     $$ = new Real(*$1);
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 positive_integer_nonterminal:
   NATURAL {
     $$ = new Natural(*$1);
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };

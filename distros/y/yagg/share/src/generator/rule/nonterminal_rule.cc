@@ -1,4 +1,5 @@
 #include "generator/rule/nonterminal_rule.h"
+#include "generator/sampler/sampler.h"
 #include <cxxabi.h>
 #include <algorithm>
 #include <cassert>
@@ -83,6 +84,18 @@ void Nonterminal_Rule::Reset_String()
 
   while(m_current_rule_list != m_rule_lists.end())
   {
+    // When sampling, only the chosen production is tried
+    if (m_sample != NULL)
+    {
+      if ((*m_current_rule_list)->Production_Number() != m_sample->production)
+      {
+        m_current_rule_list++;
+        continue;
+      }
+
+      (*m_current_rule_list)->Set_Sample(m_sample);
+    }
+
 #ifdef SHORT_RULE_TRACE
     cerr << "RESET: " << Utility::indent << "Rule list " <<
       (vector<Rule*>)(**m_current_rule_list) << "(" << m_allowed_length <<
@@ -189,6 +202,10 @@ const bool Nonterminal_Rule::Check_For_String()
     m_current_rule_list++;
     Mark_Changed();
 
+    // When sampling, the chosen production was the only one
+    if (m_sample != NULL)
+      m_current_rule_list = m_rule_lists.end();
+
     if(m_current_rule_list == m_rule_lists.end())
       break;
 
@@ -258,4 +275,14 @@ void Nonterminal_Rule::Undo_Live_Actions()
   for (a_rule_list = m_rule_lists.begin(); a_rule_list != m_rule_lists.end();
        a_rule_list++)
     (*a_rule_list)->Undo_Live_Actions();
+}
+
+// ---------------------------------------------------------------------------
+
+void Nonterminal_Rule::Release_Claims()
+{
+  list<Rule_List*>::iterator a_rule_list;
+  for (a_rule_list = m_rule_lists.begin(); a_rule_list != m_rule_lists.end();
+       a_rule_list++)
+    (*a_rule_list)->Release_Claims();
 }

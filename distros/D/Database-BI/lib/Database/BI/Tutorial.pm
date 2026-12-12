@@ -3,7 +3,7 @@ package Database::BI::Tutorial;
 use strict;
 use warnings;
 
-our $VERSION = '0.025.1';
+our $VERSION = '0.026.0';
 
 # ---------------------------------------------------------------------------
 # The tutorial that the application shows at GET /tutorial.
@@ -378,7 +378,7 @@ my @CHAPTERS = (
 			'Pick the Columns to add, or pick none to add them all. Type a Default for values the file does not have.',
 			'Click Save & apply.',
 		],
-		tip   => 'Click Skip in this view to see one view without a lookup. It stays saved for the others.',
+		tip   => 'Click Skip in this view to see one view without a lookup. It stays saved for the others. If its file is removed, its columns are empty and the page says why.',
 		routes => [],
 	},
 	{
@@ -914,6 +914,7 @@ my @CHAPTERS = (
 				{ do => 'Click Edit cross-row in a card header and click one of its columns.', see => 'The chip puts its column, function and name back in the fields, ready to change.' },
 				{ do => 'Click Bookmarks, type a name and click Save.', see => 'A link to this exact view appears under the button.' },
 				{ do => 'Click Print.', see => 'The browser print window opens with the canvas ready for paper or PDF.' },
+				{ do => 'Click Save image, choose a size and click Save image in the panel.', see => 'The whole canvas is saved as one PNG picture, ready to post.' },
 				{ do => 'To save just one chart, use the SVG, PNG or PDF button in its card header.', see => 'Chrome and Edge ask where to save it, with a file name based on the card. Other browsers save it in the downloads folder.' },
 			],
 			result => 'You filtered and arranged one dashboard, and saved a named view without changing any data file.',
@@ -937,7 +938,7 @@ my @CHAPTERS = (
 			'Change what you want and click Save text. The card shows each change as you make it, and Cancel puts it back.',
 			'To remove the card, double-click the text, click Remove card and confirm.',
 		],
-		tip   => 'Text is shown exactly as you type it, so HTML tags and Markdown appear as ordinary characters. A filter never changes a text card, because a text card reads no data.',
+		tip   => 'Text is shown exactly as you type it, so HTML tags and Markdown appear as ordinary characters. A web address that starts with http:// or https:// becomes a link, which opens in a new tab. A filter never changes a text card, because a text card reads no data.',
 		table => {
 			caption => 'What you can choose for a text card',
 			head    => [ 'Setting', 'What it does' ],
@@ -1054,8 +1055,107 @@ my @CHAPTERS = (
 	},
 
 	# ---------------------------------------------------------------
+	# Cookbook: one real job each, from the files to a canvas.  The
+	# full recipe, with the lookup script, is the POD's COOKBOOK.
+	# ---------------------------------------------------------------
+	{
+		id    => 'dmarc',
+		part  => 'Cookbook',
+		title => 'See who is sending mail as your domain',
+		lead  => 'DMARC reports say who sent mail that claimed to be from your domain. One canvas shows who, where and when.',
+		steps => [
+			'Mail services such as Gmail send a domain\'s owner a daily DMARC report, an XML file. Keep them in one folder.',
+			'The Mail::Send::DKIM programs do this for you. They move each report into the dmarc-archive folder in your home folder.',
+			'Ask whoever runs the program to set time_zone to UTC. Reports cover whole days in UTC, so each one then lands on its own day.',
+			'On the home page, click Browse your files. Open the dmarc-archive folder.',
+			'Click Select all, then Combine selected. Every report is now one table, one row for each sending address.',
+			'Click Calc fields... and save a column named dmarc. The formula is in the box below.',
+			'Save a second column named day, with the formula span(report_metadata_date_range_begin, \'1d\'). It turns the report\'s time into a date.',
+			'The program cannot tell where an address is by itself. A lookup file says, made from DB-IP\'s free address files.',
+			'The Cookbook\'s recipe makes that file with its addresses line. Ask whoever runs the program to put the DB-IP files in place.',
+			'Click Lookups... and save a lookup named places. Use file lookups/ip-places.csv, key ip and column row_source_ip.',
+			'Each row now has a country, a city, a latitude, a longitude and the owner of the network.',
+			'Click New canvas..., type a name such as DMARC, and click Save. Open the canvas.',
+			'Add a bar chart of row_count by identifiers_header_from, with the filter dmarc equals fail. It shows which domains are forged.',
+			'Add a heatmap with identifiers_header_from across and owner down, summing row_count. It shows who forges which domain.',
+			'Add a map with latitude, longitude and size row_count, and country boundaries. It shows where the forged mail comes from.',
+			'Add a stacked bar chart: category day, series dmarc, value row_count. It shows good and forged mail each day.',
+			'Add a line chart of row_count by day, one line for each report_metadata_org_name. It shows the trend, and a reporter that goes quiet.',
+			'Add a table of the rows where dmarc equals pass. It should list only your own mail servers.',
+			'The places come from DB-IP, whose free licence asks you to credit them with a link. Click Add text in the canvas toolbar.',
+			'Type IP Geolocation by DB-IP: https://db-ip.com (CC BY 4.0). A web address in a text card becomes a link.',
+			'Choose size 9, Right and Italic, and keep Hide the frame until pointed at. Click Add to canvas.',
+			'Drag the credit under the map. Shared and embedded copies of the canvas show it too.',
+			'The manual\'s Cookbook has this whole canvas as a recipe. Paste it on the Recipes page and click Run.',
+			'Click Run recipe again on the canvas to add new reports. A recipe reads every file in the folder each time.',
+		],
+		tip   => 'The dmarc formula: if(row_policy_evaluated_dkim = \'pass\', \'pass\', if(row_policy_evaluated_spf = \'pass\', \'pass\', \'fail\')). A canvas saved by hand keeps the files it was saved with. One made by a recipe reads the folder again each time it runs.',
+		walkthrough => {
+			title => 'Walk through: follow one sender',
+			intro => 'This example starts on the DMARC canvas. Add a treemap of row_count by owner first.',
+			steps => [
+				{ do => 'Click the biggest tile in the treemap.', see => 'Every other card shows only that network: its domains, its days and its places on the map.' },
+				{ do => 'Look at the heatmap of days.', see => 'A run of days is a campaign. One cell alone is a one-off.' },
+				{ do => 'Look at the pie of row_policy_evaluated_disposition.', see => 'It shows how much forged mail was put in spam or refused, and how much was delivered.' },
+				{ do => 'Click Clear on the filter chip.', see => 'Every card shows all the senders again.' },
+			],
+			result => 'You found who forged your domain, from where and on which days, without changing a report.',
+		},
+		routes => [],
+	},
+
+	# ---------------------------------------------------------------
 	# For maintainers
 	# ---------------------------------------------------------------
+	{
+		id    => 'recipes',
+		part  => 'Save and share',
+		title => 'Build canvases from a recipe',
+		lead  => 'A recipe is a short text that says which data to read and what to make from it. Run it again to bring everything up to date.',
+		steps => [
+			'Click Recipes at the top of any page.',
+			'Click Use this example under An example. The recipe appears in the box.',
+			'The first line names the recipe. The data line says which table to read.',
+			'A field line saves a calculated field, as the Calc fields panel does.',
+			'The canvas line starts a canvas. Each card is indented under it, and its settings are indented under the card.',
+			'Click Check. The Result lists what Run would do, and changes nothing.',
+			'Click Run. The Result links to the new canvas.',
+			'Change the recipe and click Run again. The same canvas is brought up to date, so its address stays the same.',
+			'A canvas made by a recipe has a Run recipe again button. It reads the data afresh, so new files in a folder are included.',
+			'Write a recipe in any text editor, then click Load a file to bring it in. Files often end in .recipe.',
+			'To change a recipe behind a canvas, click its Edit. Click Run to save the change, or Cancel to put back what the box held.',
+			'Whoever runs the program can also run a recipe with bi-recipe, for example every night from cron.',
+		],
+		tip   => 'A mistake is listed with its line number. Click the line number to jump to it. A line that starts with # is a note for people, and is not read.',
+		table => {
+			caption => 'What a recipe can say',
+			head    => [ 'Line', 'What it does' ],
+			rows    => [
+				[ 'recipe "Name"', 'Names the recipe. It is always the first line.' ],
+				[ 'set folder "~/reports"', 'Gives a name to a value. Write $folder anywhere to use it. $TMPDIR is set already, to the temporary folder.' ],
+				[ 'data table sales', 'Reads a table. Also file "PATH", files "PATTERN", url "ADDRESS" or mariadb SERVER/TABLE.' ],
+				[ 'join table regions on region', 'Merges another table in, matching the region columns.' ],
+				[ 'stack file "PATH"', 'Adds the rows of another file below.' ],
+				[ 'field margin = price - cost', 'Saves a calculated field.' ],
+				[ 'addresses "$TMPDIR/ip.csv" from address', 'Writes a lookup file saying where each IP address is, in lookups/ or $TMPDIR. Indent ranges "FILE" lines under it.' ],
+				[ 'lookup places file "$TMPDIR/ip.csv" key ip column address', 'Saves a lookup, as the Lookups panel does.' ],
+				[ 'canvas "Name"', 'Makes a canvas. Indent its cards under it.' ],
+				[ 'export "out.csv" to "~/reports"', 'Writes the rows to a file. Indent where and columns lines under it.' ],
+			],
+		},
+		walkthrough => {
+			title => 'Walk through: a card from a recipe',
+			intro => 'This example starts on the Recipes page with the example in the box.',
+			steps => [
+				{ do => 'Change value sum of amount to value avg of amount, then click Run.', see => 'The Result says the canvas was updated.' },
+				{ do => 'Click the canvas name in the Result.', see => 'The bar chart now shows the average sale for each region.' },
+				{ do => 'Go back, add the line where region is North under the bar card, and click Check.', see => 'The Result says the recipe reads well.' },
+				{ do => 'Change region to regoin in that line and click Run.', see => 'Cards that could not be drawn names the bar card and its line.' },
+			],
+			result => 'You changed a canvas by changing its recipe, and found a mistake by its line number.',
+		},
+		routes => [ '/recipes' ],
+	},
 	{
 		id    => 'alerts-panel',
 		part  => 'Save and share',
@@ -1241,6 +1341,10 @@ my @FAQ = (
 		answer   => 'Only on the sites that whoever runs the program has listed. The Share panel names them. On any other site the canvas is refused, so send the share link instead.',
 	},
 	{
+		question => 'How do I post a canvas on social media?',
+		answer   => 'Click Save image and choose 1200 x 630 or the square size. The PNG holds every card as the canvas shows it. Attach it to your post.',
+	},
+	{
 		question => 'Can someone on another computer open it?',
 		answer   => 'Only with a password. At first the program answers only the computer it runs on. Whoever runs it can set a password, then open it to others.',
 	},
@@ -1301,6 +1405,14 @@ my @FAQ = (
 		answer   => 'A colour that you pick stays the same in both themes. Tick Follow the theme, or give the card a background colour too.',
 	},
 	{
+		question => 'Why are a lookup\'s columns empty, with a note above the table?',
+		answer   => 'The lookup\'s file is no longer in the data folder. The note names the lookup and the file. Put the file back, or change or delete the lookup with Lookups.',
+	},
+	{
+		question => 'My canvas does not show the new files in the folder.',
+		answer   => 'A canvas keeps the files it was saved with. Make it from a recipe with data files instead, and click Run recipe again to read the folder afresh. The chapter Build canvases from a recipe shows how.',
+	},
+	{
 		question => 'I cannot find the controls on my text card.',
 		answer   => 'The card hides its frame and header until you point at it. Point at the text, or double-click it to open its settings.',
 	},
@@ -1349,6 +1461,14 @@ my @FAQ = (
 		question => 'Some words are not spelled the way I expected.',
 		answer   => 'The pages follow the language your browser asks for. English (United States) gets American spelling, such as color. Any other English gets British spelling, such as colour.',
 	},
+	{
+		question => 'My recipe made a second canvas instead of changing the first.',
+		answer   => 'A recipe changes only the canvases it made, found by the recipe name and the canvas name. Rename either one, and it makes a new canvas.',
+	},
+	{
+		question => 'My recipe cannot find a file.',
+		answer   => 'A path that does not start with / or ~ is read from the data folder. Write the whole path, or start it with ~/ for your home folder.',
+	},
 );
 
 my @GLOSSARY = (
@@ -1369,6 +1489,8 @@ my @GLOSSARY = (
 	{ term => 'CSV',         meaning => 'A text file with values separated by commas.' },
 	{ term => 'Data file',   meaning => 'A file with rows and columns that the program can read.' },
 	{ term => 'Delta',       meaning => 'Keep only the rows where two columns hold different values.' },
+	{ term => 'Recipe',      meaning => 'A short text that says which data to read and what canvases and files to make from it.' },
+	{ term => 'DMARC',       meaning => 'A rule a domain publishes so that mail services can spot mail that pretends to be from it. They send the owner reports.' },
 	{ term => 'Cross-filter', meaning => 'Click a bar or slice on a canvas, and the other cards show only the matching rows.' },
 	{ term => 'Duplicate',   meaning => 'A row that is exactly the same as another row.' },
 	{ term => 'Export',      meaning => 'Write the rows that you see to a new file.' },
@@ -1437,6 +1559,7 @@ my %ACTION_CHAPTERS = (
 	canvas_render  => 'canvas',
 	catalog_view   => 'catalog',
 	canvases_view  => 'canvas',
+	recipes_view   => 'recipes',
 	preferences    => 'preferences',
 	login_form     => 'log-in',
 );
@@ -1444,6 +1567,7 @@ my %ACTION_CHAPTERS = (
 my %EXEMPT_ROUTES = (
 	'/a/:id/visual/:n/:fmt'    => 'per-visual CSV/PNG download; not a navigable page',
 	'/api/analyses'            => 'JSON for the saved-canvas list',
+	'/api/recipes'             => 'JSON for the recipes behind the saved canvases, for scripts',
 	'/api/analyses/:id'        => 'JSON for one saved canvas',
 	'/api/analyses/:id/export' => 'JSON export of one saved canvas',
 	'/api/analyses/:id/alerts' => 'JSON for the limits and recent alerts in a canvas\'s Alerts panel',

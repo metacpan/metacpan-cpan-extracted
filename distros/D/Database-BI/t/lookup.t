@@ -27,6 +27,15 @@ my $data_dir  = Mojo::File->new(File::Temp::tempdir(CLEANUP => 1));
 my $model_dir = Mojo::File->new(File::Temp::tempdir(CLEANUP => 1))->to_string;
 my $outside   = Mojo::File->new(File::Temp::tempdir(CLEANUP => 1));
 
+# Every tempdir is in the system's temporary folder, where a lookup may also
+# be (Dashboard::_temp_folder).  These are tests of the data_dir rule, so the
+# app has no temporary folder; t/addresses.t tests the one it has.
+{
+	require Database::BI::Controller::Dashboard;
+	no warnings qw(redefine once);
+	*Database::BI::Controller::Dashboard::_temp_folder = sub { undef };
+}
+
 # orders: who bought what, by a shop code.  ZZ is in no lookup row, and " NY "
 # carries spaces that the lookup must trim.
 $data_dir->child('orders.csv')->spew(join("\n",
@@ -294,6 +303,45 @@ subtest 'a looked-up group on a SQLite source folds in Perl' => sub {
 
 	$t->get_ok('/view/ledger')->status_is(200)->content_like(qr{<td[^>]*>New York</td>},
 		'the locked rows of a SQL source take the column');
+};
+
+subtest 'a lookup whose file has gone leaves its columns empty, and says why' => sub {
+	$data_dir->child('lookups', 'towns.csv')->spew("code,town,county\nLDN,London,Greater London\n");
+	_save(name => 'towns', file => 'lookups/towns.csv', key => 'code', col => 'shop');
+	$t->status_is(200);
+	$t->get_ok("/lookups/list?$ORDERS")->json_is('/lookups/towns/seen_fields', [qw(town county)],
+		'the columns it adds are kept when it is saved');
+	is +(_export())[0]{town}, 'London', 'while the file is there, the column is filled';
+
+	$data_dir->child('lookups', 'towns.csv')->remove;
+	my @rows;
+	my @warned = _logged(sub { @rows = _export() });
+	is scalar(@rows), 4, 'the export still works';
+	ok exists $rows[0]{town} && exists $rows[0]{county}, 'with the columns';
+	ok !(grep { length($_->{town} // '') || length($_->{county} // '') } @rows), 'all of them empty';
+	is scalar(grep { /towns.*lookups\/towns\.csv.*not in the data folder/ } @warned), 1, 'and the log says why, once';
+
+	$t->get_ok("/view/orders")->status_is(200)
+		->text_like('.lookup-missing-note', qr/The lookup "towns" reads "lookups\/towns\.csv", which is not in the data folder, so its columns \(town, county\) are empty/,
+			'the table says why the columns are empty')
+		->element_exists('.lookup-missing-note button[data-open="btn-lookups"]', 'with a button to mend it')
+		->element_exists_not('#stored-error-note', 'and draws the rest of what is saved');
+	$t->get_ok("/bar?$ORDERS&cat=shop&val=amount")->status_is(200)
+		->element_exists('.lookup-missing-note', 'a chart says so too');
+
+	my $id = $t->post_ok('/api/analyses' => json => {
+		name     => 'Missing lookup',
+		datasets => [ { spec => $L } ],
+		visuals  => [ { kind => 'table', encode => { columns => [qw(id town)] } } ],
+	})->status_is(201)->tx->res->json->{id};
+	$t->get_ok("/a/$id")->status_is(200)
+		->element_exists('.lookup-missing-note', 'a canvas says so')
+		->element_exists_not('.visual-error', 'and its card naming the column still draws');
+
+	$t->post_ok('/lookups/save' => form => { l => $L, name => 'towns', file => 'lookups/towns.csv', key => 'code' })
+		->status_is(400)->json_like('/error', qr/not found/, 'saving a lookup still needs its file');
+	$t->post_ok('/lookups/delete' => form => { l => $L, name => 'towns' })->status_is(200);
+	$t->get_ok("/view/orders")->element_exists_not('.lookup-missing-note', 'deleting it ends the note');
 };
 
 subtest 'delete without name= clears the dataset' => sub {

@@ -1,15 +1,14 @@
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic/File.pm
-## Version v0.17.0
+## Version v0.18.0
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/05/20
-## Modified 2026/07/14
+## Modified 2026/12/11
 ## All rights reserved
-## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
-## under the same terms as Perl itself.##
-##----------------------------------------------------------------------------##
+## under the same terms as Perl itself.
+##----------------------------------------------------------------------------
 package Module::Generic::File;
 BEGIN
 {
@@ -41,7 +40,7 @@ BEGIN
     # Use the same export mechanism as Fcntl
     our @EXPORT_OK = 
     (
-        qw( cwd file rmtree rootdir stdin stderr stdout sys_tmpdir tempfile tempdir ),
+        qw( cwd devnull file rmtree rootdir stdin stderr stdout sys_tmpdir tempfile tempdir ),
         @Fcntl::EXPORT_OK
     );
     # Fcntl import tags are: 'flock', 'Fcompat', 'seek', 'mode'
@@ -54,7 +53,7 @@ BEGIN
     our @EXPORT = grep( /^O_/, @Fcntl::EXPORT );
 
     # Allow users to import your own tags
-    $EXPORT_TAGS{file} = [ qw( cwd file rmtree rootdir stdin stderr stdout sys_tmpdir tempfile tempdir ) ];
+    $EXPORT_TAGS{file} = [ qw( cwd devnull file rmtree rootdir stdin stderr stdout sys_tmpdir tempfile tempdir ) ];
 
     use overload (
         q{""}    => sub{ $_[0]->filename },
@@ -143,7 +142,7 @@ BEGIN
     # Catching non-ascii characters: [^\x00-\x7F]
     # Credits to: File::Util
     $ILLEGAL_CHARACTERS = qr/[\x5C\/\|\015\012\t\013\*\"\?\<\:\>]/;
-    our $VERSION = 'v0.17.0';
+    our $VERSION = 'v0.18.0';
 };
 
 use strict;
@@ -911,6 +910,8 @@ sub code
     }
 }
 
+sub collapse { return( shift->_set_get_boolean( 'collapse', @_ ) ); }
+
 # RFC 3986 section 5.2.4
 # This is aimed for web URI initially, but is also used for filesystems in a simple way
 sub collapse_dots
@@ -1171,6 +1172,10 @@ sub delete
     $self->finfo->reset;
     return( $self );
 }
+
+sub dev_null { return( ref( $_[0] ) ? $_[0]->_spec_devnull( { os => $_[0]->{os} } ) : shift->_spec_devnull ); }
+
+sub devnull { return( shift->dev_null ); }
 
 sub device { return( shift->finfo->reset->device ); }
 
@@ -1449,7 +1454,7 @@ sub filename
             # $newfile = URI::file->new( $newfile )->abs( URI::file->new( $base_dir ) )->file( $^O );
             $newfile = $self->_uri_file_abs( $newfile, $base_dir );
         }
-        if( $self->collapse )
+        if( $self->{collapse} )
         {
             $self->{filename} = $self->collapse_dots( $newfile, { separator => $dir_sep })->file( $self->_uri_file_os_map( $self->{os} ) || $^O );
         }
@@ -1578,7 +1583,7 @@ sub finfo
     elsif( !$self->{finfo} )
     {
         $newfile = $self->filename;
-        return( $self->error( "No file path set. This should not happen." ) ) if( !$newfile );
+        return( $self->error( "No file path set. This should not happen." ) ) if( !defined( $newfile ) || !CORE::length( $newfile ) );
     }
 
     if( defined( $newfile ) )
@@ -2695,7 +2700,7 @@ sub lock
                 $opts->{exclusive}
             ) ||
             (
-                CORE::exists( $opts->{mode} ) &
+                CORE::exists( $opts->{mode} ) &&
                 CORE::defined( $opts->{mode} ) &&
                 $opts->{mode} eq 'exclusive'
             ) )
@@ -4267,6 +4272,7 @@ sub tempfile
         $opts->{mode} //= '+>';
         my $mode = CORE::delete( $opts->{mode} );
         $new->open( $mode, $opts ) || return( $self->pass_error );
+        $new->chmod( $opts->{perms} ) if( CORE::exists( $opts->{perms} ) );
     }
     return( $new );
 }
@@ -4275,10 +4281,13 @@ sub tmpdir
 {
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
+    $opts    = {%$opts};
+    no warnings 'once';
+    local $Module::Generic::File::DEBUG = $opts->{debug} if( CORE::exists( $opts->{debug} ) );
     my $uuid = Data::UUID->new;
     my $parent;
     my $sys_tmpdir = $self->_spec_tmpdir;
-    if( defined( $opts->{dir} ) && CORE::length( $opts->{dir} ) )
+    if( CORE::exists( $opts->{dir} ) && defined( $opts->{dir} ) && CORE::length( $opts->{dir} ) )
     {
         if( !-e( $opts->{dir} ) )
         {
@@ -4300,6 +4309,7 @@ sub tmpdir
         $parent = $sys_tmpdir;
     }
 
+    # We need to fallback to the system-wide temporary directory, or else with 'cd', we would risk creating a temporary directory inside another temporary directory.
     unless( defined( $parent ) )
     {
         $parent = $sys_tmpdir;
@@ -4307,9 +4317,28 @@ sub tmpdir
 
     # Necessary contortion to accomodate systems like Windows that use 'volume'
     my( $vol, $basedir, $fname ) = $self->_spec_splitpath( $parent );
-    my $dir  = $self->_spec_catpath( $vol, $self->_spec_catdir( [ $basedir, $fname ] ), $uuid->create_str );
+    my $dir = $self->_spec_catpath( $vol, $self->_spec_catdir( [ $basedir, $fname ] ), $uuid->create_str );
     return( $self->error( "Found an existing directory with the name just generated: \"${dir}\". This should never happen." ) ) if( -e( $dir ) );
-    CORE::mkdir( $dir ) || return( $self->error( "Unable to create temporary directory \"$dir\": $!" ) );
+    my $perms = CORE::exists( $opts->{perms} )
+        ? $opts->{perms}
+        : CORE::exists( $opts->{mode} )
+            ? $opts->{mode}
+            : undef;
+    # Apply the requested permissions at creation time. Without an explicit mode,
+    # retain the normal mkdir behaviour, which honours the process umask.
+    CORE::mkdir( $dir, ( $perms // 0777 ) ) || return( $self->error( "Unable to create temporary directory \"$dir\": $!" ) );
+    if( defined( $perms ) )
+    {
+        # Restore any requested permission bits removed by the umask.
+        if( !CORE::chmod( $perms, $dir ) )
+        {
+            my $error = "Unable to set permissions on temporary directory \"$dir\": $!";
+            $error .= "; unable to remove directory: $!" if( !CORE::rmdir( $dir ) );
+            return( $self->error( $error ) );
+        }
+    }
+    # These options have already been consumed and must not be passed to init().
+    CORE::delete( @$opts{ qw( dir tmpdir mode perms ) } );
     $opts->{resolved} = 1;
     if( CORE::exists( $opts->{unlink} ) )
     {
@@ -5301,21 +5330,21 @@ sub _spec_class
     $os = $^O if( !defined( $os ) );
     my $os_map = 
     {
-    amiga   => 'AmigaOS',
-    amigaos => 'AmigaOS',
-    cygwin  => 'Cygwin',
-    dos     => 'OS2',
-    freebsd => 'Unix',
-    linux   => 'Unix',
-    mac     => 'Mac',
-    macos   => 'Mac',
-    msdos   => 'OS2',
-    mswin32 => 'Win32',
-    netware => 'Win32',
-    os2     => 'OS2',
-    symbian => 'Win32',
-    vms     => 'VMS',
-    win32   => 'Win32',
+        amiga   => 'AmigaOS',
+        amigaos => 'AmigaOS',
+        cygwin  => 'Cygwin',
+        dos     => 'OS2',
+        freebsd => 'Unix',
+        linux   => 'Unix',
+        mac     => 'Mac',
+        macos   => 'Mac',
+        msdos   => 'OS2',
+        mswin32 => 'Win32',
+        netware => 'Win32',
+        os2     => 'OS2',
+        symbian => 'Win32',
+        vms     => 'VMS',
+        win32   => 'Win32',
     };
     # Slightly different than what File::Spec does, because the os provided is provided
     # potentially by a user
@@ -5331,6 +5360,14 @@ sub _spec_curdir
     my $os = shift( @_ );
     my $class = $self->_spec_class( $os );
     return( $class->curdir );
+}
+
+sub _spec_devnull
+{
+    my $self = shift( @_ );
+    my $os = shift( @_ );
+    my $class = $self->_spec_class( $os );
+    return( $class->devnull );
 }
 
 sub _spec_file_name_is_absolute
@@ -5906,7 +5943,7 @@ Module::Generic::File - File Object Abstraction Class
 
 =head1 VERSION
 
-    v0.17.0
+    v0.18.0
 
 =head1 DESCRIPTION
 
@@ -6282,6 +6319,19 @@ This will attempt to remove the underlying directory or file and returns the cur
 This is a shortcut to L<Module::Generic::Finfo/device>
 
 It ensures the information returned is always fresh by calling L<Module::Generic::Finfo/reset>
+
+=head2 devnull
+
+Returns a raw string representation of the null device.
+
+    my $devnull = Module::Generic::File->devnull();
+
+or
+
+    use Module::Generic::File qw( devnull );
+    my $devnull = devnull();
+
+So, typically, for Unix-like system, this would return C</dev/null>, for Windows32 C<nul>, for OS2 C</dev/nul>, old Mac OS C<Dev:Null>
 
 =head2 digest
 
@@ -7224,7 +7274,12 @@ Returns C<undef> with an L<error|Module::Generic/error> if the lock check fails.
 
 =head2 mkdir
 
+    $file->mkdir || die( $file->error );
+    $file->mkdir(0700) || die( $file->error );
+
 Creates the directory represented by the file object. This will fail if the parent directory does not exist, so this does not create a path. For that check L</makepath>
+
+It takes an optional octal value as the directory permissions.
 
 It returns true upon success and C<undef> upon failure. The error, if any, can be retrieved with L<error|Module::Generic/error>
 
@@ -7882,6 +7937,78 @@ This is a thin wrapper around L<IO::Handle> method of the same name.
 
 Calls L<perlfunc/tell> on the current element file handle, passing it whatever information was provided.
 
+=head2 tempdir
+
+Alias for L</tmpdir>
+
+=head2 tempfile
+
+Returns a new L<Module::Generic::File> object representing a unique temporary file.
+
+It takes the following optional parameters:
+
+=over 4
+
+=item * C<cleanup>
+
+If true, this will enable the auto-remove option of the object. See L</auto_remove>
+
+See also C<unlink> which is an alias.
+
+=item * C<dir>
+
+A directory path to be used to create the temporary file within.
+
+This parameter takes precedence over C<tmpdir>
+
+=item * C<mode>
+
+This is the mode used to open this temporary file. It is used as arguement to L</open>
+
+By default, the mode used is C<< +> >>
+
+=item * C<open>
+
+If true, the temporary file will be opened. It defaults to false.
+
+Any additional options will be passed directly to L</open>
+
+For example:
+
+    my $f = $self->new_tempfile(
+        autoflush => 1,       # passed directly to 'open'
+        cleanup   => 1,
+        binmode   => 'utf8',  # passed directly to 'open'
+        dir       => $Config->{var_dir},
+        open      => 1,
+        suffix    => '.zip', # or extension => 'zip',
+    ) || return( $self->pass_error );
+    my $fh = $f->handle;
+
+=item * C<perms>
+
+    my $tempfile = tempfile( perms => 0600 );
+
+Takes an octal value like C<0600> and instructs this function to set the permissions on the file accordingly.
+
+=item * C<suffix> or C<extension>
+
+A suffix to add to the temporary file including leading dot, such as C<.txt>. You can also specify the extension without any leading dot, such as C<txt>
+
+=item * C<tmpdir>
+
+The path or object of a directory within which to create the temporary file.
+
+See also C<dir>
+
+=item * C<unlink>
+
+If true, this will enable the auto-remove option of the object. See L</auto_remove>
+
+See also C<cleanup> which is an alias.
+
+=back
+
 =head2 tmpdir
 
 This method returns a temporary directory object.
@@ -7903,6 +8030,12 @@ See also C<unlink>
 Takes a string representing an existing directory.
 
 If provided, this will instruct this method to create the temporary directory below this directory.
+
+=item * C<perms> or C<mode>
+
+    my $tempdir = tmpdir( perms => 0700 );
+
+Takes an octal value like C<0700> and instructs this function to set the permissions on the directory accordingly.
 
 =item * C<tmpdir>
 
@@ -8248,6 +8381,12 @@ In multi-threaded environments, use L</lock> to prevent data corruption when mul
 
 Returns the current working directory by calling L<URI::file/cwd>
 
+=head2 devnull
+
+This may also be called as C<dev_null>
+
+Returns the system's null device file path.
+
 =head2 file
 
 Takes a string, an optional hash reference of parameters and returns an L<Module::Generic::File> object.
@@ -8325,6 +8464,49 @@ Returns a new L<Module::Generic::File> object representing the path to the syste
 =head2 tempdir
 
 Returns a new L<Module::Generic::File> object representing a unique temporary directory.
+This method returns a temporary directory object.
+
+It takes an optional list or hash reference of parameters:
+
+=over 4
+
+=item * C<cleanup>
+
+Takes a boolean value.
+
+If true, this will enable the auto-remove feature of the directory object. See L</auto_remove>
+
+See also C<unlink>
+
+=item * C<dir>
+
+Takes a string representing an existing directory.
+
+If provided, this will instruct this method to create the temporary directory below this directory.
+
+=item * C<perms> or C<mode>
+
+    my $tempdir = tmpdir( perms => 0700 );
+
+Takes an octal value like C<0700> and instructs this function to set the permissions on the directory accordingly.
+
+=item * C<tmpdir>
+
+Takes a boolean value.
+
+If true, the temporary directory will be created below the system wide temporary directory. This system temporary directory is taken from L<File::Spec/tmpdir>
+
+=item * C<unlink>
+
+Takes a boolean value.
+
+If true, this will enable the auto-remove feature of the directory object. See L</auto_remove>
+
+See also C<cleanup>
+
+=back
+
+Upon success, this returns a new L<Module::Generic::File> object representing the new temporary directory, or if an error occurred, it returns undedf and sets an exception object.
 
 =head2 tempfile
 
@@ -8370,6 +8552,12 @@ For example:
     ) || return( $self->pass_error );
     my $fh = $f->handle;
 
+=item * C<perms>
+
+    my $tempfile = tempfile( perms => 0600 );
+
+Takes an octal value like C<0600> and instructs this function to set the permissions on the file accordingly.
+
 =item * C<suffix> or C<extension>
 
 A suffix to add to the temporary file including leading dot, such as C<.txt>. You can also specify the extension without any leading dot, such as C<txt>
@@ -8387,6 +8575,8 @@ If true, this will enable the auto-remove option of the object. See L</auto_remo
 See also C<cleanup> which is an alias.
 
 =back
+
+Upon success, this returns a new L<Module::Generic::File> object representing the new temporary file, or if an error occurred, it returns undedf and sets an exception object.
 
 =head1 EXCEPTION
 

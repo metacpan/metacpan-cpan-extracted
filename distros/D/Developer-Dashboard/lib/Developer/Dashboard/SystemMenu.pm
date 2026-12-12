@@ -3,10 +3,14 @@ package Developer::Dashboard::SystemMenu;
 use strict;
 use warnings;
 use JSON::XS ();
-use Developer::Dashboard::CronSchedule   ();
-use Developer::Dashboard::IndicatorStore ();
+use Developer::Dashboard::Collector       ();
+use Developer::Dashboard::CollectorRunner ();
+use Developer::Dashboard::CronSchedule    ();
+use Developer::Dashboard::FileRegistry    ();
+use Developer::Dashboard::IndicatorStore  ();
+use Developer::Dashboard::PathRegistry    ();
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 my %BUCKET_FOR_STATUS = (
     ok      => 'good',
@@ -98,48 +102,182 @@ sub _wire_entry_text {
       $entry->{icon}, $label;
 }
 
+# _capture_collector()
+# Builds the collector store the wire payloads and click handlers
+# read through, over the ambient dashboard home (the menu worker
+# runs inside the dashboard's own home, so the registry resolves
+# the same roots the service writes to).
+# Input: none.
+# Output: a Developer::Dashboard::Collector object.
+sub _capture_collector {
+    my $paths = Developer::Dashboard::PathRegistry->new;
+    my $files = Developer::Dashboard::FileRegistry->new( paths => $paths );
+    return Developer::Dashboard::Collector->new(
+        files => $files,
+        paths => $paths,
+    );
+}
+
+# _entry_payloads($entry, $collector)
+# Builds one macOS entry's hover hint and detail payloads from the
+# collector's last captured state only - building them never runs
+# anything. The detail is the full captured output (stdout with
+# stderr appended, the collector store's own combined shape); the
+# hint is a summary naming the entry's status and capture time
+# with the first captured line. A collector with no capture yet
+# gets one plain statement for both payloads.
+# Input: one summary menu entry and the collector store.
+# Output: (hint, detail) strings.
+sub _entry_payloads {
+    my ( $entry, $collector ) = @_;
+    my $output = eval { $collector->read_output( $entry->{name} ) } // {};
+    my $last_run = $output->{last_run};
+    if ( !defined $last_run || $last_run eq '' ) {
+        my $statement = 'No captured result yet.';
+        return ( $statement, $statement );
+    }
+    my $stdout = defined $output->{stdout} ? $output->{stdout} : '';
+    my $stderr = defined $output->{stderr} ? $output->{stderr} : '';
+    my $detail = $stdout . $stderr;
+    my $first = '';
+    for my $line ( split /\n/, $stdout ne '' ? $stdout : $stderr ) {
+        next if $line !~ /\S/;
+        $first = $line;
+        $first =~ s/\A\s+//;
+        $first =~ s/\s+\z//;
+        last;
+    }
+    my $status = defined $entry->{status} && !ref( $entry->{status} ) && $entry->{status} ne ''
+      ? $entry->{status}
+      : 'missing';
+    my $hint = "$status - captured $last_run";
+    $hint .= ": $first" if $first ne '';
+    return ( $hint, $detail );
+}
+
+# _entry_click($name)
+# Builds one macOS entry's click handler: a click runs that
+# entry's collector once, on demand, through the real runner -
+# the persisted job is re-read and run exactly as a scheduled run
+# runs it, so the run lands in the same capture and indicator
+# records every surface reads. After the run, success or failure
+# alike, the handler sets the live item's icon to the entry's
+# wire text recomposed from the fresh capture: the entry is
+# built from the collector's indicator record - the fields the
+# summary build itself prefers for a run collector - and passed
+# through the wire build's own text composition, so the entry
+# the user is looking at presents exactly what a wire rebuild
+# presents, at once - the same in-place update System::Menu
+# applies to a scalar click and the menu worker's poll applies
+# when a rebuilt icon differs. The entry's hint and detail
+# payloads are set through the item's payloads setter in the
+# same pass, recomposed from the fresh capture by the same
+# _entry_payloads the wire build uses, so the live entry's
+# hover and detail are as fresh as its text.
+# The run changes nothing about the collector's schedule or
+# configuration, and a collector with no persisted job has
+# nothing to run. System::Menu's dispatch already guards the
+# loop against a dying click, and a failed run records its own
+# error state, so a click can never take the menu down.
+# Input: collector record name.
+# Output: click code reference.
+sub _entry_click {
+    my ($name) = @_;
+    return sub {
+        my ($item) = @_;
+        my $paths = Developer::Dashboard::PathRegistry->new;
+        my $files = Developer::Dashboard::FileRegistry->new( paths => $paths );
+        my $collectors = Developer::Dashboard::Collector->new(
+            files => $files,
+            paths => $paths,
+        );
+        my $job = $collectors->read_job($name);
+        return if !$job;
+        my $indicators = Developer::Dashboard::IndicatorStore->new(
+            files => $files,
+            paths => $paths,
+        );
+        my $runner = Developer::Dashboard::CollectorRunner->new(
+            collectors => $collectors,
+            files      => $files,
+            indicators => $indicators,
+            paths      => $paths,
+        );
+        $runner->run_once($job);
+        return if !$item;
+        my ($state) = grep {
+            ref($_) eq 'HASH' && defined $_->{name} && $_->{name} eq $name
+        } $indicators->list_indicators;
+        return if !$state;
+        my $entry = {
+            name => $name,
+            icon => defined $state->{icon} && !ref( $state->{icon} )
+              ? $state->{icon}
+              : '',
+            label => defined $state->{label} && !ref( $state->{label} )
+              ? $state->{label}
+              : '',
+            status => defined $state->{status} && !ref( $state->{status} )
+              && $state->{status} ne '' ? $state->{status} : 'missing',
+        };
+        $item->icon( _wire_entry_text($entry) );
+        my ( $hint, $detail ) = _entry_payloads( $entry, $collectors );
+        $item->payloads( $hint, $detail );
+        return;
+    };
+}
+
 # wire_items($items)
 # Translates projected items into the helper's wire form. A macOS
 # summary item becomes the root D2 item carrying the symbol title
 # and one live entry per listed collector - each entry's icon is
 # its ps1-shaped text and each carries a click, so the helper
 # renders it as a live menu item rather than greyed text. The
-# click is one shared no-op code reference: System::Menu's event
-# loop calls a code click with the item and writes nothing itself,
-# so a click never replaces the entry's text - the text stands at
-# whatever the last icon update set, and no stored click value
-# exists to freeze at build time and go stale behind a later
-# correction. (A scalar click value would be written back as the
-# item's replacement icon under Menu's documented contract, which
-# stays untouched for its other callers.) The helper takes the
-# click event's target from the name field and enables the item
-# on the callback marker the code click produces, exactly as it
-# did on the text marker. Any other item passes through
-# unchanged, so the one translation serves every platform's
-# payload.
+# summary item exists only for collectors that opted in through
+# the macmenu gate, so the interactive behaviour is selected here,
+# at wire time, from that same gate: each entry's click runs its
+# own collector once (see _entry_click), and each entry carries
+# the hint and detail payloads built from its collector's last
+# captured state (see _entry_payloads) for the helper's hover
+# hint and detail window. The click stays a code reference:
+# System::Menu's event loop calls a code click with the item and
+# writes nothing itself, so a click never replaces the entry's
+# text - the text stands at whatever the last icon update set,
+# and no stored click value exists to freeze at build time and
+# go stale behind a later correction. (A scalar click value
+# would be written back as the item's replacement icon under
+# Menu's documented contract, which stays untouched for its
+# other callers.) The helper takes the click event's target
+# from the name field and enables the item on the callback
+# marker the code click produces, exactly as it did on the
+# text marker. Any other item passes through unchanged, so the
+# one translation serves every platform's payload.
 # Input: array reference of projected items.
 # Output: array reference of wire items.
-my $ENTRY_CLICK = sub { return };
-
 sub wire_items {
     my ( $class, $items ) = @_;
     die "items must be an array reference\n" if ref($items) ne 'ARRAY';
     my @wire;
+    my $collector;
     for my $item ( @{$items} ) {
         if ( ref($item) eq 'HASH'
             && ref( $item->{counts} ) eq 'HASH'
             && ref( $item->{menu} ) eq 'ARRAY' )
         {
+            $collector ||= _capture_collector();
             push @wire,
               {
                 name => $item->{name},
                 icon => $item->{title},
                 menu => [
                     map {
+                        my ( $hint, $detail ) = _entry_payloads( $_, $collector );
                         +{
-                            name  => $_->{name},
-                            icon  => _wire_entry_text($_),
-                            click => $ENTRY_CLICK,
+                            name   => $_->{name},
+                            icon   => _wire_entry_text($_),
+                            click  => _entry_click( $_->{name} ),
+                            hint   => $hint,
+                            detail => $detail,
                         }
                     } @{ $item->{menu} }
                 ],
@@ -454,11 +592,13 @@ sub refresh_summary {
 # _source_is_stopped($source)
 # Reports whether a collector stands user-stopped on its status
 # record: stopped_at is written by exactly one writer (the stop
-# path's mark_stopped) and is never cleared, so the stop stands while
-# it is later than every start and completion the record also
-# carries; a start or a completed run after it supersedes it, which
-# is how a restarted collector is a member again. The timestamps are
-# one writer's ISO strings, so they compare as text.
+# path's mark_stopped) and is never cleared, and the stop stands
+# under the settled tie rule (issue 294, one rule on every surface):
+# a stop stands unless a start or completion is stamped strictly
+# later than it - which is how a restarted collector is a member
+# again - and a stop stamped in the same second as the last
+# completion stands, because the stop is the later write. The
+# timestamps are one writer's ISO strings, so they compare as text.
 # Input: source record hash reference, or undef when none exists.
 # Output: 1 when the collector stands stopped, otherwise 0.
 sub _source_is_stopped {
@@ -468,7 +608,7 @@ sub _source_is_stopped {
     return 0 if !defined $stopped || ref($stopped) || $stopped eq '';
     for my $field (qw(last_started_at last_completed_at)) {
         my $later = $source->{$field};
-        return 0 if defined $later && !ref($later) && $later ge $stopped;
+        return 0 if defined $later && !ref($later) && $later gt $stopped;
     }
     return 1;
 }

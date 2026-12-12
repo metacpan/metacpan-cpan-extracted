@@ -1,5 +1,25 @@
 Revision history for Test-CodeAudit
 
+0.040  2026-12-11
+    [Changed]
+      - Give the POD's sentence on unreadable files its own paragraph (#168)
+
+0.039  2026-12-11
+    [Changed]
+      - Trim the POD: say find_root finds the repository's root, else the
+        distribution's, and drop details of how exclude_paths and skip_named
+        match (#166)
+
+0.038  2026-12-11
+    [Fixed]
+      - Skip the Unicode normalization test where a file can't be named in NFD,
+        as on some Windows code pages (#164)
+
+0.037  2026-12-11
+    [Internal]
+      - Pin the B::Keywords and PPI that Perl::Critic uses in the lint job, and
+        warn when the local ones differ (#162)
+
 0.036  2026-12-09
     [Changed]
       - Move the DEFAULTS section of the POD after RELATIVE PATHS (#160)

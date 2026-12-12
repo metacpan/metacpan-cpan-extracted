@@ -1553,9 +1553,19 @@ elsif ( $cmd eq 'system-menu-foreground' ) {
             for my $index ( 0 .. $#{ $next_wire->{menu} } ) {
                 my $before = $current_wire->{menu}[$index]{icon};
                 my $after  = $next_wire->{menu}[$index]{icon};
-                next if $after eq $before;
-                if ( my $child = $menu->item( $next_wire->{menu}[$index]{name} ) ) {
-                    $child->icon($after);
+                if ( $after ne $before ) {
+                    if ( my $child = $menu->item( $next_wire->{menu}[$index]{name} ) ) {
+                        $child->icon($after);
+                    }
+                }
+                my $before_hint   = $current_wire->{menu}[$index]{hint}   // '';
+                my $after_hint    = $next_wire->{menu}[$index]{hint}      // '';
+                my $before_detail = $current_wire->{menu}[$index]{detail} // '';
+                my $after_detail  = $next_wire->{menu}[$index]{detail}    // '';
+                if ( $after_hint ne $before_hint || $after_detail ne $before_detail ) {
+                    if ( my $child = $menu->item( $next_wire->{menu}[$index]{name} ) ) {
+                        $child->payloads( $after_hint, $after_detail );
+                    }
                 }
             }
             $current      = $next;

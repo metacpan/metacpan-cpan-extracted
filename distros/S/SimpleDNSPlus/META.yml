@@ -1,0 +1,52 @@
+---
+abstract: Client for the HTTP API of the Simple DNS Plus server
+author:
+- Francisco Zarabozo <zarabozo@cpan.org>
+build_requires:
+  Carp: '0'
+  Digest::MD5: '0'
+  Encode: '0'
+  ExtUtils::MakeMaker: '0'
+  File::Basename: '0'
+  File::Find: '0'
+  HTTP::Response: '6'
+  HTTP::Status: '6'
+  JSON::PP: '2'
+  MIME::Base64: '0'
+  POSIX: '0'
+  Scalar::Util: '0'
+  Test::More: '0.98'
+  URI: '1.10'
+  URI::Escape: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 0
+generated_by: ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: 1.4
+name: SimpleDNSPlus
+no_index:
+  directory:
+  - t
+  - inc
+requires:
+  Carp: '0'
+  Encode: '0'
+  HTTP::Request: '6'
+  HTTP::Status: '6'
+  JSON::PP: '2'
+  LWP::UserAgent: '6'
+  POSIX: '0'
+  Scalar::Util: '0'
+  URI: '1.10'
+  parent: '0'
+  perl: '5.014'
+resources:
+  bugtracker: https://github.com/Zarabozo/SimpleDNSPlus/issues
+  homepage: https://github.com/Zarabozo/SimpleDNSPlus
+  license: https://dev.perl.org/licenses/
+  repository: https://github.com/Zarabozo/SimpleDNSPlus.git
+version: '4.00'
+x_serialization_backend: YAML::XS version v0.902.0

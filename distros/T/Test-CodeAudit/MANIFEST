@@ -15,6 +15,7 @@ t/32-vcs-dirs.t
 t/33-calling-file.t
 t/34-binary-files.t
 t/35-file-encodings.t
+t/36-file-systems.t
 t/40-matching.t
 t/50-tap-output.t
 t/fixtures/repo/bin/README

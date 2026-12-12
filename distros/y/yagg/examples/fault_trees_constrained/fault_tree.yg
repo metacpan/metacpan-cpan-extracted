@@ -58,14 +58,14 @@ set<string> declarations;
 }
 
 %type  <text>        system_event
-%type  <text>        node_list
+%type  <text>        top_node
 
 %type  <text_list>   ands_list_opt
 %type  <text_list>   ors_list_opt
 %type  <text_list>   pands_list_opt
 %type  <text_list>   thresholds_list_opt
 %type  <text_list>   spares_list_opt
-%type  <text_list>   basic_events_list
+%type  <text_list>   basic_events_list_opt
 %type  <text_list>   fdeps_list_opt
 %type  <text_list>   seqs_list_opt
 
@@ -102,14 +102,19 @@ set<string> declarations;
 
 %% 
 
+// The system event's definition comes first, and the other definitions
+// follow in type order. Requiring the type order for every definition would
+// reject every tree whose system event is not of the first type used, such as
+// an OR gate over an AND gate.
 fault_tree:
-  system_event node_list eof {
+  system_event top_node node_list eof {
     if (*$1 != *$2)
       fault_tree_textual_parser_error("The first defined event " + *$2 + " is not the system event " + *$1);
 
     delete $1;
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 // ---------------------------------------------------------------------------
 
@@ -122,14 +127,15 @@ system_event:
     $$ = new string(*$3);
 
     delete $3;
-  }
-  {
-    Event system_event = Event_By_Identifier(*$3);
-    if (parsed_fault_tree.Event_Not_Referenced(system_event))
-      parsed_fault_tree.Remove_Event_Description(system_event);
-    parsed_fault_tree.Unset_System_Event();
 
-    delete $3;
+    YAGG_UNDO {
+      Event system_event = Event_By_Identifier(*$3);
+      if (parsed_fault_tree.Event_Not_Referenced(system_event))
+        parsed_fault_tree.Remove_Event_Description(system_event);
+      parsed_fault_tree.Unset_System_Event();
+
+      delete $3;
+    }
   };
 
 // ---------------------------------------------------------------------------
@@ -166,28 +172,25 @@ eof:
 
     if (!Ensure_FDEP_Trigger_Is_Not_Replicated())
       return;
-  } %pure;
+    YAGG_PURE;
+  };
+
+// ---------------------------------------------------------------------------
+
+top_node:
+  and_gate { $$ = $1; YAGG_PURE; } |
+  or_gate { $$ = $1; YAGG_PURE; } |
+  pand_gate { $$ = $1; YAGG_PURE; } |
+  threshold_gate { $$ = $1; YAGG_PURE; } |
+  spare_gate { $$ = $1; YAGG_PURE; } |
+  basic_event { $$ = $1; YAGG_PURE; };
 
 // ---------------------------------------------------------------------------
 
 node_list:
   ands_list_opt ors_list_opt pands_list_opt thresholds_list_opt
-  spares_list_opt basic_events_list fdeps_list_opt seqs_list_opt
+  spares_list_opt basic_events_list_opt fdeps_list_opt seqs_list_opt
   {
-    list<string> merged_list;
-    merged_list.insert(merged_list.end(),$1->begin(),$1->end());
-    merged_list.insert(merged_list.end(),$2->begin(),$2->end());
-    merged_list.insert(merged_list.end(),$3->begin(),$3->end());
-    merged_list.insert(merged_list.end(),$4->begin(),$4->end());
-    merged_list.insert(merged_list.end(),$5->begin(),$5->end());
-    merged_list.insert(merged_list.end(),$6->begin(),$6->end());
-
-    if (merged_list.size() > 0)
-      *$$ = merged_list.front();
-    else
-      fault_tree_textual_parser_error(
-        "You must be at least one gate or basic event in the fault tree\n");
-
     delete $1;
     delete $2;
     delete $3;
@@ -196,14 +199,16 @@ node_list:
     delete $6;
     delete $7;
     delete $8;
-  } %pure;
+    YAGG_PURE;
+  };
 
 // ---------------------------------------------------------------------------
 
 ands_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } %pure |
+    YAGG_PURE;
+  } |
   ands_list_opt and_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -218,7 +223,8 @@ ands_list_opt :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 and_gate :
   IDENTIFIER AND identifier_list SEMICOLON {
@@ -257,32 +263,33 @@ and_gate :
     $$ = $1;
 
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event gate = Event_By_Identifier(*$1);
-
-      Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
-
-      parsed_fault_tree.Remove_Gate_Inputs(gate);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        declarations.erase(*$1);
+
+        Event gate = Event_By_Identifier(*$1);
+
+        Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
+
+        parsed_fault_tree.Remove_Gate_Inputs(gate);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
+
+        parsed_fault_tree.Remove_And_Gate(gate);
+
+        if (parsed_fault_tree.Event_Not_Referenced(gate))
+          parsed_fault_tree.Remove_Event_Description(gate);
       }
 
-      parsed_fault_tree.Remove_And_Gate(gate);
-
-      if (parsed_fault_tree.Event_Not_Referenced(gate))
-        parsed_fault_tree.Remove_Event_Description(gate);
+      delete $1;
     }
-
-    delete $1;
   };
 
 // ---------------------------------------------------------------------------
@@ -290,7 +297,8 @@ and_gate :
 ors_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } %pure |
+    YAGG_PURE;
+  } |
   ors_list_opt or_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -305,7 +313,8 @@ ors_list_opt :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 or_gate :
   IDENTIFIER OR identifier_list SEMICOLON {
@@ -344,32 +353,33 @@ or_gate :
     $$ = $1;
 
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event gate = Event_By_Identifier(*$1);
-
-      Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
-
-      parsed_fault_tree.Remove_Gate_Inputs(gate);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        declarations.erase(*$1);
+
+        Event gate = Event_By_Identifier(*$1);
+
+        Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
+
+        parsed_fault_tree.Remove_Gate_Inputs(gate);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
+
+        parsed_fault_tree.Remove_Or_Gate(gate);
+
+        if (parsed_fault_tree.Event_Not_Referenced(gate))
+          parsed_fault_tree.Remove_Event_Description(gate);
       }
 
-      parsed_fault_tree.Remove_Or_Gate(gate);
-
-      if (parsed_fault_tree.Event_Not_Referenced(gate))
-        parsed_fault_tree.Remove_Event_Description(gate);
+      delete $1;
     }
-
-    delete $1;
   };
 
 // ---------------------------------------------------------------------------
@@ -377,7 +387,8 @@ or_gate :
 pands_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } %pure |
+    YAGG_PURE;
+  } |
   pands_list_opt pand_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -392,7 +403,8 @@ pands_list_opt :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 pand_gate :
   IDENTIFIER PAND identifier_list SEMICOLON {
@@ -429,32 +441,33 @@ pand_gate :
     $$ = $1;
 
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event gate = Event_By_Identifier(*$1);
-
-      Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
-
-      parsed_fault_tree.Remove_Gate_Inputs(gate);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        declarations.erase(*$1);
+
+        Event gate = Event_By_Identifier(*$1);
+
+        Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
+
+        parsed_fault_tree.Remove_Gate_Inputs(gate);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
+
+        parsed_fault_tree.Remove_Pand_Gate(gate);
+
+        if (parsed_fault_tree.Event_Not_Referenced(gate))
+          parsed_fault_tree.Remove_Event_Description(gate);
       }
 
-      parsed_fault_tree.Remove_Pand_Gate(gate);
-
-      if (parsed_fault_tree.Event_Not_Referenced(gate))
-        parsed_fault_tree.Remove_Event_Description(gate);
+      delete $1;
     }
-
-    delete $1;
   };
 
 // ---------------------------------------------------------------------------
@@ -462,7 +475,8 @@ pand_gate :
 thresholds_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } %pure |
+    YAGG_PURE;
+  } |
   thresholds_list_opt threshold_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -477,7 +491,8 @@ thresholds_list_opt :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 threshold_gate :
   IDENTIFIER THRESHOLD MAXIMUM EQUALS natural_nonterminal identifier_list SEMICOLON {
@@ -517,32 +532,33 @@ threshold_gate :
 
     delete $5;
     delete $6;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event gate = Event_By_Identifier(*$1);
-
-      Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
-
-      parsed_fault_tree.Remove_Gate_Inputs(gate);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        declarations.erase(*$1);
+
+        Event gate = Event_By_Identifier(*$1);
+
+        Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
+
+        parsed_fault_tree.Remove_Gate_Inputs(gate);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
+
+        parsed_fault_tree.Remove_Threshold_Gate(gate);
+
+        if (parsed_fault_tree.Event_Not_Referenced(gate))
+          parsed_fault_tree.Remove_Event_Description(gate);
       }
 
-      parsed_fault_tree.Remove_Threshold_Gate(gate);
-
-      if (parsed_fault_tree.Event_Not_Referenced(gate))
-        parsed_fault_tree.Remove_Event_Description(gate);
+      delete $1;
     }
-
-    delete $1;
   };
 
 natural_nonterminal:
@@ -550,19 +566,22 @@ natural_nonterminal:
     $$ = new Natural(*$1);
 
     delete $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   NATURAL {
     $$ = new Natural(*$1);
 
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 // ---------------------------------------------------------------------------
 
 spares_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } %pure |
+    YAGG_PURE;
+  } |
   spares_list_opt spare_gate {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -577,7 +596,8 @@ spares_list_opt :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 spare_gate :
   IDENTIFIER SPARE identifier_list SEMICOLON {
@@ -614,32 +634,33 @@ spare_gate :
     $$ = $1;
 
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event gate = Event_By_Identifier(*$1);
-
-      Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
-
-      parsed_fault_tree.Remove_Gate_Inputs(gate);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        declarations.erase(*$1);
+
+        Event gate = Event_By_Identifier(*$1);
+
+        Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
+
+        parsed_fault_tree.Remove_Gate_Inputs(gate);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
+
+        parsed_fault_tree.Remove_Spare_Gate(gate);
+
+        if (parsed_fault_tree.Event_Not_Referenced(gate))
+          parsed_fault_tree.Remove_Event_Description(gate);
       }
 
-      parsed_fault_tree.Remove_Spare_Gate(gate);
-
-      if (parsed_fault_tree.Event_Not_Referenced(gate))
-        parsed_fault_tree.Remove_Event_Description(gate);
+      delete $1;
     }
-
-    delete $1;
   };
 
 // ---------------------------------------------------------------------------
@@ -647,7 +668,8 @@ spare_gate :
 fdeps_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } %pure |
+    YAGG_PURE;
+  } |
   fdeps_list_opt fdep_constraint {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -662,7 +684,8 @@ fdeps_list_opt :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 fdep_constraint :
   IDENTIFIER FDEP TRIGGER EQUALS IDENTIFIER identifier_list SEMICOLON {
@@ -717,35 +740,36 @@ fdep_constraint :
     delete $1;
     delete $5;
     delete $6;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Input_Sequence dependents = Identifier_List_To_Input_Sequence(*$6);
-
-      Functional_Dependency an_fdep;
-      an_fdep.Set_Trigger(Event_By_Identifier(*$5));
-      an_fdep.Set_Dependents(dependents);
-
-      parsed_fault_tree.Remove_FDEP_Constraint(an_fdep);
-      parsed_fault_tree.Remove_FDEP_Description(an_fdep);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = dependents.begin(); an_input_event != dependents.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        declarations.erase(*$1);
+
+        Input_Sequence dependents = Identifier_List_To_Input_Sequence(*$6);
+
+        Functional_Dependency an_fdep;
+        an_fdep.Set_Trigger(Event_By_Identifier(*$5));
+        an_fdep.Set_Dependents(dependents);
+
+        parsed_fault_tree.Remove_FDEP_Constraint(an_fdep);
+        parsed_fault_tree.Remove_FDEP_Description(an_fdep);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = dependents.begin(); an_input_event != dependents.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
       }
+
+      if (parsed_fault_tree.Event_Not_Referenced(Event_By_Identifier(*$5)))
+        parsed_fault_tree.Remove_Event_Description(Event_By_Identifier(*$5));
+
+      delete $1;
+      delete $5;
+      delete $6;
     }
-
-    if (parsed_fault_tree.Event_Not_Referenced(Event_By_Identifier(*$5)))
-      parsed_fault_tree.Remove_Event_Description(Event_By_Identifier(*$5));
-
-    delete $1;
-    delete $5;
-    delete $6;
   };
 
 // ---------------------------------------------------------------------------
@@ -753,7 +777,8 @@ fdep_constraint :
 seqs_list_opt :
   /* NOTHING */ {
     $$ = new list<string>;
-  } %pure |
+    YAGG_PURE;
+  } |
   seqs_list_opt seq_constraint {
     if ($1->size() > 0 && $1->back() > *$2)
     {
@@ -768,7 +793,8 @@ seqs_list_opt :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 seq_constraint :
   IDENTIFIER SEQ identifier_list SEMICOLON {
@@ -811,38 +837,37 @@ seq_constraint :
 
     delete $1;
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Input_Sequence seq = Identifier_List_To_Input_Sequence(*$3);
-      parsed_fault_tree.Remove_SEQ_Constraint(seq);
-      parsed_fault_tree.Remove_SEQ_Description(seq);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = seq.begin(); an_input_event != seq.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
-      }
-    }
+        declarations.erase(*$1);
 
-    delete $1;
-    delete $3;
+        Input_Sequence seq = Identifier_List_To_Input_Sequence(*$3);
+        parsed_fault_tree.Remove_SEQ_Constraint(seq);
+        parsed_fault_tree.Remove_SEQ_Description(seq);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = seq.begin(); an_input_event != seq.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
+      }
+
+      delete $1;
+      delete $3;
+    }
   };
 
 // ---------------------------------------------------------------------------
 
-basic_events_list :
-  basic_event {
+basic_events_list_opt :
+  /* NOTHING */ {
     $$ = new list<string>;
-    $$->push_back(*$1);
-
-    delete $1;
-  } %pure |
-  basic_events_list basic_event {
+    YAGG_PURE;
+  } |
+  basic_events_list_opt basic_event {
     $$ = $1;
 
     // Check for out-of-order definition.
@@ -858,7 +883,8 @@ basic_events_list :
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 basic_event:
   IDENTIFIER BE SEMICOLON {
@@ -879,19 +905,20 @@ basic_event:
     }
 
     $$ = $1;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event basic_event = Event_By_Identifier(*$1);
-      parsed_fault_tree.Remove_Basic_Event(basic_event);
-      if (parsed_fault_tree.Event_Not_Referenced(basic_event))
-        parsed_fault_tree.Remove_Event_Description(basic_event);
+    YAGG_UNDO {
+      if (!m_error_occurred)
+      {
+        declarations.erase(*$1);
+
+        Event basic_event = Event_By_Identifier(*$1);
+        parsed_fault_tree.Remove_Basic_Event(basic_event);
+        if (parsed_fault_tree.Event_Not_Referenced(basic_event))
+          parsed_fault_tree.Remove_Event_Description(basic_event);
+      }
+
+      delete $1;
     }
-
-    delete $1;
   } |
   IDENTIFIER BE REPLICATION EQUALS NATURAL SEMICOLON {
     // Check for duplicate definition
@@ -913,19 +940,20 @@ basic_event:
     $$ = $1;
 
     delete $5;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event basic_event = Event_By_Identifier(*$1);
-      parsed_fault_tree.Remove_Basic_Event(basic_event);
-      if (parsed_fault_tree.Event_Not_Referenced(basic_event))
-        parsed_fault_tree.Remove_Event_Description(basic_event);
+    YAGG_UNDO {
+      if (!m_error_occurred)
+      {
+        declarations.erase(*$1);
+
+        Event basic_event = Event_By_Identifier(*$1);
+        parsed_fault_tree.Remove_Basic_Event(basic_event);
+        if (parsed_fault_tree.Event_Not_Referenced(basic_event))
+          parsed_fault_tree.Remove_Event_Description(basic_event);
+      }
+
+      delete $1;
     }
-
-    delete $1;
   };
 
 // ---------------------------------------------------------------------------
@@ -936,7 +964,8 @@ identifier_list:
     $$->push_back(*$1);
 
     delete $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   identifier_list IDENTIFIER {
     if ( find($1->begin(),$1->end(),*$2) != $1->end() )
     {
@@ -954,7 +983,8 @@ identifier_list:
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 // ---------------------------------------------------------------------------
 

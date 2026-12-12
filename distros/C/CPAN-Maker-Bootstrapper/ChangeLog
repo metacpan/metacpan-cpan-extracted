@@ -1,3 +1,47 @@
+Wed Dec  2 05:52:04 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.4]:
+	* VERSION: bump
+	* cmb_md5sums.txt: generated
+	* .gitignore: bin/cmb-migration
+	* bin/cmb-migration.in: new
+	* release-notes.md: updated
+	* release-notes/release-notes-2.6.2.md: new
+	* release-notes/release-notes-2.6.3.md: new
+	* release-notes/release-notes-2.6.4.md: new
+	* Makefile
+	- refactor README.md generation using new markdown-render
+	* .includes/test.mk
+	(test)
+	- don't use environment variable to run additional tests
+	(test-all): removed
+	(test-release): just an extension point now
+	(test-smoke)
+	- no longer runs tests in xt/smoke, use for ad-hoc testing
+	(AUTHOR_TESTS)
+	- don't override
+	- don't recurse
+	(test-author)
+	- create an empty recipe if no tests
+	- no dependencies
+	(author-local): update help
+	* .includes/builder.mk
+	- remove local/ directory
+	* .includes/perl.mk
+	(TIDY_LIST): new
+	(tidy)
+	- use the TIDY_LIST to allow for selective tidying
+	- don't unnecessarily tidy
+	(author-test-requires): new
+	(author-test-requires.cpanfile): new
+	(author-local): new
+	(test-author)
+	- refactored to depend on author-local
+	* lib/CPAN/Maker/Bootstrapper.pm.in
+	- POD updates
+	* lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm.in
+	(_build_config): remove pod2markdown discovery
+
 Mon Nov 30 08:19:14 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[2.6.3]:

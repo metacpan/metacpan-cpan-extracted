@@ -75,4 +75,11 @@ static char *PL_savetype_name[] PERL_UNUSED_DECL = {
   [SAVEt_STRLEN_SMALL]        = "STRLEN_SMALL",
   [SAVEt_HINTS_HH]            = "HINTS_HH",
 #endif
+#if HAVE_PERL_VERSION(5,42,0)
+  [SAVEt_FREE_REXC_STATE]     = "FREE_REXC_STATE",
+#endif
+#if HAVE_PERL_VERSION(5,44,0)
+  [SAVEt_PADSV]               = "PADSV",
+  [SAVEt_PADSV_NULL]          = "PADSV_NULL",
+#endif
 };

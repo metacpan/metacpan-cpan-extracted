@@ -265,6 +265,31 @@ subtest 'shared and embedded' => sub {
 	ok !$dom->at('.text-card .visual-card-title'), 'and without its name above it';
 };
 
+subtest 'a web address is a link' => sub {
+	my $id = new_canvas();
+	add_text($id, text => "IP Geolocation by DB-IP (https://db-ip.com), CC BY 4.0.\nSee https://a.example/x?p=1&q=2.",
+		colour => '#123456')->status_is(201);
+	my $dom = Mojo::DOM->new($t->tx->res->json->{html});
+	my @links = $dom->find('.text-card-text a')->each;
+	is scalar(@links), 2, 'each address is a link';
+	is $links[0]->attr('href'), 'https://db-ip.com', 'the closing bracket and comma stay outside';
+	is $links[0]->text, 'https://db-ip.com', 'and it reads as the address';
+	is $links[1]->attr('href'), 'https://a.example/x?p=1&q=2', 'a query string is kept whole, without the full stop';
+	is $links[0]->attr('rel'), 'noopener', 'it opens apart from the canvas';
+	is $links[0]->attr('target'), '_blank', 'in a tab of its own';
+	like $dom->at('.text-card-text')->all_text, qr/\(https:\/\/db-ip\.com\), CC BY 4\.0\./, 'the words around it are unchanged';
+
+	add_text($id, text => 'javascript:alert(1) ftp://x.example data:text/html,x <a href="https://e.example">e</a>')->status_is(201);
+	$dom = Mojo::DOM->new($t->tx->res->json->{html});
+	my @made = $dom->find('a')->map(attr => 'href')->each;
+	is_deeply \@made, ['https://e.example'], 'only http and https become links, and typed markup stays text';
+	unlike $t->tx->res->json->{html}, qr/href="https:\/\/e\.example">e<\/a>/, 'the typed anchor is not one';
+
+	$t->get_ok("/a/$id")->status_is(200);
+	ok $t->tx->res->dom->at('.text-card-text a[href="https://db-ip.com"]'), 'the canvas page shows the link';
+	like $t->tx->res->body, qr/\.text-card-text a \{ color: inherit;/, 'in the colour the card chose';
+};
+
 subtest 'the page keeps a row of text short' => sub {
 	my $tt = Mojo::File->new('templates/web/en/canvas.html.tt')->slurp;
 	like $tt, qr/grid-auto-rows: minmax\(15rem, auto\)/, 'rows are still 15rem by default';

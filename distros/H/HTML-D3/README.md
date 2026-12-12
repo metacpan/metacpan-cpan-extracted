@@ -4,7 +4,7 @@ HTML::D3 - A simple Perl module for generating charts using D3.js.
 
 ## Version
 
-Version 0.33
+Version 0.34
 
 ## Synopsis
 
@@ -492,6 +492,11 @@ Each cell sits at the intersection of an X-axis label and a Y-axis label;
 its colour encodes the cell's numeric value using a sequential D3 colour
 scale.  Returns `{ svg_id => 'heatmap', html => Str }`.  The
 caller is responsible for loading D3 v7 before embedding the fragment.
+
+The column names run along the top.  When one is wider than its column
+they are drawn at 45 degrees, rising to the right, and the plot gives up
+as much room above and to the right as they need (it keeps at least 40% of
+its height and width).
 
 #### Data Format
 

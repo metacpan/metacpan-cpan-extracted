@@ -18,7 +18,7 @@ WriteMakefile(
 	AUTHOR		=> 'Nigel Horne <njh@nigelhorne.com>',
 	LICENSE		  => 'gpl_2',
 	MIN_PERL_VERSION => '5.028000',	# sub NAME :Attr ($sig) -- attributes before the signature -- needs 5.28
-	EXE_FILES	=> [qw(script/database-bi script/bi-extract script/bi-geocode script/bi-alert)],	# each has POD, so each gets a man page
+	EXE_FILES	=> [qw(script/database-bi script/bi-extract script/bi-geocode script/bi-alert script/bi-recipe)],	# each has POD, so each gets a man page
 	PREREQ_PM => {
 		'Carp'		=> 0,
 		'Exporter'	=> 0,		# Core
@@ -43,7 +43,7 @@ WriteMakefile(
 		'Statistics::LineFit'	=> '0.06',	# the line graph's trend line
 		'Statistics::Lite'	=> '3.62',	# the line graph's min, max and mean when not pushed to SQL
 		'IPC::System::Simple' => 0,	# For autodie (:all) in DataSource.pm at runtime
-		'HTML::D3' => '0.30',	# 0.30 puts a Content-Security-Policy nonce on its scripts; 0.29 colours treemap tiles by a measure, takes a combo scheme and escapes tooltip text; 0.27 stops a label ending the script it is written into; 0.20 added radius_range support for render_scatter_chart_snippet; 0.19 added scatter/stacked/combo/treemap/histogram snippets
+		'HTML::D3' => '0.34',	# 0.34 turns a heatmap's column names that do not fit; 0.33 turns stacked and combo x axis names that do not fit and keeps a stacked chart's colours steady; 0.32 keeps a heatmap's long row names and the y axis title clear of each other; 0.31 writes the ellipsis on a shortened name as an escape (it was doubly encoded); 0.30 puts a Content-Security-Policy nonce on its scripts; 0.29 colours treemap tiles by a measure, takes a combo scheme and escapes tooltip text; 0.27 stops a label ending the script it is written into; 0.20 added radius_range support for render_scatter_chart_snippet; 0.19 added scatter/stacked/combo/treemap/histogram snippets
 		'HTML::TagCloud' => '0.38',	# word cloud page (/wordcloud)
 		'HTML::TableExtract'	=> 0,
 		'HTTP::Request'			=> 0,		# Used by Ask.pm and Summary.pm for LLM API calls (ships with libwww-perl but not core)
@@ -132,13 +132,13 @@ WriteMakefile(
 					'DBD::MariaDB' => 0,
 					# Rendering the map itself (Phase 6.1).  Also runtime-required: the
 					# rest of the application installs, starts and tests without it.
-					# 0.14 is the oldest that draws a map.  County outlines use more as
-					# it is there, and do without otherwise: the checkbox that hides
-					# them (0.15), the key to their colours (0.16), lines side by side
-					# (0.17), a key of boxes for Colour shade (0.18), and the marker key
-					# coming back while they are hidden (0.19).  The floor stays 0.14:
+					# 0.20 shows the world once, filling the map, rather than side by
+					# side, and has every county-outline feature: the checkbox that
+					# hides them (0.15), the key to their colours (0.16), lines side by
+					# side (0.17), a key of boxes for Colour shade (0.18), and the marker
+					# key coming back while they are hidden (0.19).
 					# t/recommended-versions.t holds every test and message to this entry.
-					'HTML::OSM' => '0.14',
+					'HTML::OSM' => '0.20',
 					# script/bi-alert reads CSV faster with it, and falls back to Text::CSV.
 					'Text::CSV_XS' => 0
 				}

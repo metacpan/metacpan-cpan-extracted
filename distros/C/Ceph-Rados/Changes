@@ -1,5 +1,26 @@
 Revision history for Perl extension Ceph::Rados.
 
+0.24  Fri 11 Dec 2026 09:43:19 CET
+    - write() replaces existing object content; shorter data left the old tail in place
+    - scalars up to 90MiB are written in one atomic operation
+    - read_handle_perl() read 0 bytes at a non-zero offset, fixed
+    - XS filehandle reads and writes honour short reads and writes and free their buffers
+    - source handles are read to end of file, and read errors croak
+    - scalars are written as bytes; wide characters and plain references are rejected
+    - empty data or filehandle should create empty object
+    - append() splits data above the OSD write limit
+    - chunked writes and appends follow the pool's required alignment
+    - zero-length reads return an empty string
+    - object names containing NUL bytes are rejected
+    - io contexts and cluster handles were only released at global destruction, fixed
+    - destroy(), close() and shutdown() may be called explicitly without a later double free
+    - released handles croak on use; forks, threads and copies no longer release the original's handles
+    - constants generated at build time are installed and exported
+    - unknown methods are no longer reported as invalid macros
+    - tied handles work as write sources and read targets
+
+0.23  Fri 24 Apr 2026 13:15:47 EEST
+    - missing const-xs.inc, breaking build on Apple Silicon
 
 0.22  Fri  4 Aug 11:55:27 BST 2023
     - fixes install under Linux, broken by previous version

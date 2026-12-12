@@ -6,6 +6,7 @@ use FindBin qw($Bin);
 use IO::Socket::INET;
 use JSON::PP ();
 use Test::More;
+use Config ();
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );
@@ -115,7 +116,11 @@ my $COOKIE;
 
 my $server = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths, idle_seconds => 2 ) : undef;
 my $started = $server && eval { $server->start; 1 };
-ok( $started, 'the WebSocket server starts with a 2 second idle window' );
+SKIP: {
+    skip 'this perl is built without interpreter threads', 1
+      if !$Config::Config{useithreads};
+    ok( $started, 'the WebSocket server starts with a 2 second idle window' );
+}
 
 my $JSON = JSON::PP->new->allow_nonref;
 my $STATUS_ID = 'ws:cmd@d2.ws.status';
@@ -439,7 +444,11 @@ $server->stop if $server && $started;
       ? Developer::Dashboard::WebSocket->new( paths => $paths, idle_seconds => 2 )
       : undef;
     my $wide_started = $wide && eval { $wide->start; 1 };
-    ok( $wide_started, 'S1: the wide-bind server starts for the non-loopback presentation' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $wide_started, 'S1: the wide-bind server starts for the non-loopback presentation' );
+    }
 
     SKIP: {
         skip 'wide server did not start', 1 if !$wide_started;

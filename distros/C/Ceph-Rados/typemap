@@ -1,6 +1,7 @@
 TYPEMAP
 uint32_t            T_UV
 uint64_t            T_UV
+const char *        T_PV_NO_NUL
 const char **       T_PV
 rados_t *           T_RADOS
 rados_t             T_RADOS
@@ -10,6 +11,9 @@ rados_list_ctx_t *  T_RADOS_LIST
 rados_list_ctx_t    T_RADOS_LIST
 
 INPUT
+T_PV_NO_NUL
+    $var = pv_no_nul(aTHX_ $arg, \"$var\");
+
 T_RADOS
     if( sv_isobject($arg) && (SvTYPE(SvRV($arg)) == SVt_PVMG)
         && sv_derived_from($arg, \"Ceph::Rados\") )
@@ -18,15 +22,21 @@ T_RADOS
         warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados\\\" object\" );
         XSRETURN_UNDEF;
     }
+    if ($var == NULL)
+        croak( \"${Package}::$func_name() -- cluster handle already shut down\" );
 
 T_RADOS_IO
     if( sv_isobject($arg) && (SvTYPE(SvRV($arg)) == SVt_PVMG)
         && sv_derived_from($arg, \"Ceph::Rados::IO\") )
         $var = ($type)SvIV((SV*)SvRV( $arg ));
     else{
-        warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados:IO\\\" object\" );
+        warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados::IO\\\" object\" );
         XSRETURN_UNDEF;
     }
+    if ($var == NULL)
+        croak( \"${Package}::$func_name() -- io context already destroyed\" );
+    if (cluster_gone(aTHX_ $arg))
+        croak( \"${Package}::$func_name() -- cluster handle already shut down\" );
 
 T_RADOS_LIST
     if( sv_isobject($arg) && (SvTYPE(SvRV($arg)) == SVt_PVMG)
@@ -36,6 +46,10 @@ T_RADOS_LIST
         warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados::List\\\" object\" );
         XSRETURN_UNDEF;
     }
+    if ($var == NULL)
+        croak( \"${Package}::$func_name() -- list already closed\" );
+    if (cluster_gone(aTHX_ $arg))
+        croak( \"${Package}::$func_name() -- cluster handle already shut down\" );
 
 OUTPUT
 T_RADOS

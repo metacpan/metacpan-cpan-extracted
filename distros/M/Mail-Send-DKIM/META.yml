@@ -36,7 +36,7 @@ no_index:
 provides:
   Mail::Send::DKIM:
     file: lib/Mail/Send/DKIM.pm
-    version: 0.005.0
+    version: 0.005.1
 requires:
   Carp: '0'
   Errno: '0'
@@ -72,5 +72,5 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Mail-Send-DKIM
   homepage: https://metacpan.org/pod/Mail::Send::DKIM
   repository: https://github.com/nigelhorne/Mail-Send-DKIM.git
-version: 0.005.0
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: 0.005.1
+x_serialization_backend: 'CPAN::Meta::YAML version 0.021'

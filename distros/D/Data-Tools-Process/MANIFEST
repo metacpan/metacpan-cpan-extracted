@@ -3,6 +3,7 @@ COPYING
 Changes
 README
 README.md
+docs/benchmarks.txt
 Makefile.PL
 lib/Data/Tools/Process.pm
 lib/Data/Tools/Process/Forks.pm
@@ -12,6 +13,7 @@ t/t2-data-tools-process-load.pl
 tt/t1-data-tools-process-fork.pl
 tt/t6-data-tools-process-forks.pl
 tt/t10-data-tools-process-forkpool.pl
+tt/t11-data-tools-process-forkpool-perf.pl
 xt/t9-lock.pl
 xt/t10-test-fork-pool.pl
 xt/t14-forks.pl

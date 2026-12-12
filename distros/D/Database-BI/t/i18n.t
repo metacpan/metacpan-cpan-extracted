@@ -95,6 +95,8 @@ my %SOURCES = (
 	'Database::BI::Calc'                  => 'lib/Database/BI/Calc.pm',
 	'Database::BI::Password'              => 'lib/Database/BI/Password.pm',
 	'Database::BI::Command::password'     => 'lib/Database/BI/Command/password.pm',
+	'Database::BI::Recipe'                => 'lib/Database/BI/Recipe.pm',
+	'Database::BI::Addresses'             => 'lib/Database/BI/Addresses.pm',
 );
 
 sub british_messages {

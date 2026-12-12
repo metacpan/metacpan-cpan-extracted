@@ -1,0 +1,156 @@
+{
+   "exchanges" : [
+      {
+         "label" : "add zone group 'Capture group'",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addzonegroup?name=Capture+group"
+         },
+         "response" : {
+            "body" : "5",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add zone group 'Capture second'",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addzonegroup?name=Capture+second"
+         },
+         "response" : {
+            "body" : "6",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a zone group whose name exists",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addzonegroup?name=Capture+group"
+         },
+         "response" : {
+            "body" : "*Error: group name already exists*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a zone group without a name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addzonegroup"
+         },
+         "response" : {
+            "body" : "*Error: 'name' parameter is required*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "rename the second zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/renamezonegroup?id=6&name=Capture+renamed"
+         },
+         "response" : {
+            "body" : "OK - zone group renamed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename an unknown zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/renamezonegroup?id=99999&name=Capture+nothing"
+         },
+         "response" : {
+            "body" : "*Error: zone group 99999 not found*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "rename without a name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/renamezonegroup?id=6"
+         },
+         "response" : {
+            "body" : "*Error: 'name' parameter is required*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "zone group list as text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=text"
+         },
+         "response" : {
+            "body" : "5 Capture group\r\n6 Capture renamed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list as XML",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"5\" name=\"Capture group\" /><zonegroup id=\"6\" name=\"Capture renamed\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list as XML, for cleaning up",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"5\" name=\"Capture group\" /><zonegroup id=\"6\" name=\"Capture renamed\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-zonegroups",
+   "server" : "6.0"
+}

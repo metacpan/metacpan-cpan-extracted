@@ -7,6 +7,9 @@ README
 t/FilePathTest.pm
 t/Path-Class.t
 t/Path.t
+t/Path_chmod_swap.t
+t/Path_deep.t
+t/Path_long.t
 t/Path_root.t
 t/Path_win32.t
 t/taint.t

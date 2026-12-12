@@ -8,7 +8,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 2;
+use Test::More tests => 11;
 BEGIN { use_ok('Ceph::Rados') };
 
 
@@ -27,6 +27,40 @@ foreach my $constname (qw(
 }
 
 ok( $fail == 0 , 'Constants' );
+
+is( $Ceph::Rados::IO::VERSION, $Ceph::Rados::VERSION, 'IO version matches' );
+is( $Ceph::Rados::List::VERSION, $Ceph::Rados::VERSION, 'List version matches' );
+
+my $warning = '';
+{
+    local $SIG{__WARN__} = sub { $warning .= shift };
+    Ceph::Rados::IO::remove('not an object', 'oid');
+}
+like( $warning, qr/not a "Ceph::Rados::IO" object/, 'Type warning names the class' );
+
+SKIP: {
+    skip 'Constants not generated', 1
+        unless -e 'lib/Ceph/Rados/Constants/C/Symbols.pm';
+    ok( scalar @Ceph::Rados::EXPORT, 'Generated constants installed' );
+}
+is_deeply( [ grep { !main->can($_) } @Ceph::Rados::EXPORT ], [],
+    'Declared constants exported' );
+eval { Ceph::Rados->import('no_such_symbol') };
+like( $@, qr/"no_such_symbol" is not exported/, 'Unknown import refused' );
+
+eval { Ceph::Rados->conect };
+like( $@, qr/^Can't locate object method "conect" via package "Ceph::Rados"/,
+    'Unknown method reported as such' );
+eval { Ceph::Rados::NO_SUCH_CONSTANT() };
+like( $@, qr/^NO_SUCH_CONSTANT is not a valid Ceph::Rados macro/,
+    'Unknown constant reported as such' );
+
+SKIP: {
+    my ($name) = @Ceph::Rados::EXPORT
+        or skip 'No constants generated', 1;
+    Ceph::Rados->can($name)->();
+    is( prototype "Ceph::Rados::$name", '', 'Loaded constant keeps its prototype' );
+}
 #########################
 
 # Insert your test code below, the Test::More module is use()ed here so read

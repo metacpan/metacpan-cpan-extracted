@@ -1,0 +1,14 @@
+%{
+// When "id_1 id_1 id_2 id_1" fails, the generator skips back to the second
+// ID without asking the last two for another string. They must give up the
+// identifiers they hold right away: otherwise the first ID could move on to
+// id_2 while the last two still hold id_1 and id_2, and print strings like
+// "id_2 id_2 id_1 id_1".
+#include <string>
+using namespace std;
+%}
+%union { string text; }
+%token <text> ID
+%%
+s : ID ID ID ID { if ($1 != $2) yyerror("first two differ"); } ;
+%%

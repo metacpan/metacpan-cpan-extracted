@@ -6,5 +6,5 @@
 
 %%
 top : items ;
-items : item { ; } %pure | item items { ; } %pure ;
+items : item { ; YAGG_PURE; } | item items { ; YAGG_PURE; } ;
 item : '1' | '2' ;

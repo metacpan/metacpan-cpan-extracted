@@ -321,7 +321,7 @@ subtest 'an outline kept at a coarser detail is asked again' => sub {
 {
 	package Fake::OSM;
 	our @geojson;
-	our $version = '0.15';    # the HTML::OSM the application is told it has
+	our $version = '0.20';    # the HTML::OSM the application is told it has
 	sub new               { return bless {}, shift }
 	sub add_marker        { return 1 }
 	sub add_circle_marker { return 1 }
@@ -719,18 +719,15 @@ subtest 'colour shade fills each outline, darker for more' => sub {
 	], 'under a "below 50" rule the county furthest below is the greenest');
 
 	# The shade key lists green and blue with their totals, so the markers'
-	# own key of the same colours is left out.
-	ok(!$Fake::OSM::made{legend}, 'no marker key beside a shade key of the same column and colours');
+	# own key of the same colours waits: it shows only while the outlines
+	# are hidden, each colour waiting on the outlines' layer.
 	{
-		# HTML::OSM 0.19 can bring the marker key back while the outlines are
-		# hidden, so it is given, each colour to wait on the outlines' layer.
-		local $Fake::OSM::version = '0.19';
 		with_fakes($ua, sub {
 			$t->get_ok("$shaded&shade=pop&color=pop&color_rule=lt:50:green&color_default=blue&size=pop")->status_is(200);
 		});
 		my @legend = @{ $Fake::OSM::made{legend} // [] };
 		is_deeply([ map { $_->{unless_layer} } grep { defined $_->{group} } @legend ],
-			[ 'County boundaries', 'County boundaries' ], 'with 0.19 the colours are listed while the outlines are hidden');
+			[ 'County boundaries', 'County boundaries' ], 'the colours are listed while the outlines are hidden');
 		ok(scalar(grep { !defined $_->{group} } @legend), 'and there are sizes in the key too');
 		ok(!(grep { !defined($_->{group}) && exists $_->{unless_layer} } @legend), 'which never wait');
 		with_fakes($ua, sub {
@@ -954,8 +951,8 @@ subtest 'the map card keeps bounds' => sub {
 # ===========================================================================
 
 SKIP: {
-	skip 'HTML::OSM 0.14 or later is needed to draw a map', 1
-		unless eval { require HTML::OSM; HTML::OSM->VERSION(0.14); 1 };
+	skip 'HTML::OSM 0.20 or later is needed to draw a map', 1
+		unless eval { require HTML::OSM; HTML::OSM->VERSION(0.20); 1 };
 
 	subtest 'HTML::OSM draws them' => sub {
 		my $t = fresh_app();
@@ -965,19 +962,11 @@ SKIP: {
 		my $body = $t->tx->res->body;
 		like($body, qr/L\.geoJSON\(\{[^\n]*"West County"/, 'the outlines are in the page');
 		unlike($body, qr/<b>County/, 'no markup from a name');
-		if (eval { HTML::OSM->VERSION(0.15); 1 }) {
-			like($body, qr/L\.control\.layers\(null, overlays/, 'with the checkbox on the map');
-			like($body, qr/overlays\['County boundaries'\]/, 'labelled');
-		} else {
-			unlike($body, qr/L\.control\.layers/, 'HTML::OSM before 0.15 draws them with no checkbox');
-		}
+		like($body, qr/L\.control\.layers\(null, overlays/, 'with the checkbox on the map');
+		like($body, qr/overlays\['County boundaries'\]/, 'labelled');
 	};
 
-	# The key is HTML::OSM 0.16's; an older copy takes the option and draws
-	# nothing, so only a copy that new can show the key reaches the page.
 	subtest 'HTML::OSM draws the key to the colours' => sub {
-		plan skip_all => 'HTML::OSM 0.16 or later is needed to draw a key to the outlines'
-			unless eval { HTML::OSM->VERSION(0.16); 1 };
 		my $csv = File::Spec->catfile($data, 'keyed.csv');
 		open my $fh, '>', $csv or die $!;
 		print {$fh} "name,lat,lon,pop\nA,10.1,20.1,30\nD,10.1,21.1,1000\n";
@@ -994,10 +983,7 @@ SKIP: {
 		is(scalar(() = $body =~ /layerKey\(group,/g), 1, 'one key for the two colours');
 	};
 
-	# Side-by-side colours are HTML::OSM 0.17's; an older copy draws the first.
 	subtest 'HTML::OSM draws an outline in each of its markers\' colours' => sub {
-		plan skip_all => 'HTML::OSM 0.17 or later is needed to draw an outline in two colours'
-			unless eval { HTML::OSM->VERSION(0.17); 1 };
 		my $csv = File::Spec->catfile($data, 'banded.csv');
 		open my $fh, '>', $csv or die $!;
 		print {$fh} "name,lat,lon,pop\nA,10.1,20.1,10\nC,10.5,20.5,700\n";

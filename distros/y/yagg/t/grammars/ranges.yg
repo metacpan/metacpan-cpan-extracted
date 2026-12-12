@@ -1,0 +1,19 @@
+%{
+// The values of these terminals are numeric ranges in the .lg file. DOWN's
+// values are ints and TENTHS' are doubles, so the actions can test them:
+// 0.3 is exact, and 0 is left out.
+%}
+
+%union {
+  int number;
+  double real;
+}
+
+%token SMALL STEPPED QUARTERS HUNDRED
+%token <number> DOWN
+%token <real> TENTHS
+
+%%
+value : SMALL | STEPPED | QUARTERS | HUNDRED
+      | DOWN { if ($1 == 0) yyerror("zero"); YAGG_PURE; }
+      | TENTHS { if ($1 == 0.3) yyerror("0.3"); YAGG_PURE; } ;

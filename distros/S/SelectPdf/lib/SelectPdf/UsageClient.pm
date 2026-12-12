@@ -5,7 +5,7 @@ use SelectPdf::ApiClient;
 use strict;
 our @ISA = qw(SelectPdf::ApiClient);
 
-our $VERSION = '1.6.0';
+our $VERSION = '1.7.0';
 
 =head1 NAME
 
@@ -13,7 +13,7 @@ SelectPdf::UsageClient - Get usage details for SelectPdf Online API.
 
 =head1 METHODS
 
-=head2 new( $apiKey )
+=head2 new( $apiKey, $baseUrl )
 
 Construct the Usage client.
 
@@ -22,15 +22,20 @@ Construct the Usage client.
 Parameters:
 
 - $apiKey API Key.
+
+- $baseUrl Optional API base URL (for example https://api.example.com). Undef uses the global base URL, the SELECTPDF_API_BASE_URL environment variable or the default (https://selectpdf.com).
 =cut
 sub new {
     my $type = shift;
     my $self = $type->SUPER::new;
 
     # API endpoint
-    $self->{apiEndpoint} = "https://selectpdf.com/api2/usage/";
+    $self->_setApiEndpointPath("/api2/usage/");
 
     $self->{parameters}{"key"} = shift;
+
+    my $baseUrl = shift;
+    $self->setApiBaseUrl($baseUrl) if defined($baseUrl);
 
     bless $self, $type;
     return $self;

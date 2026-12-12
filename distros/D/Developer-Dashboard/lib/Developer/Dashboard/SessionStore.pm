@@ -3,7 +3,7 @@ package Developer::Dashboard::SessionStore;
 use strict;
 use warnings;
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 use Crypt::URandom qw(urandom);
 use File::Spec;

@@ -104,7 +104,7 @@ static CV *MY_cv_copy_flags(pTHX_ CV *orig, U32 flags)
 
     for(padix = 1; padix <= fpad; padix++) {
       PADNAME *pname = (padix <= fnames) ? pnames[padix] : NULL;
-      SV *newval = NULL;
+      SV *origval = origpad[padix], *newval = NULL;
 
       if(padname_is_normal_lexical(pname)) {
         if(flags & CV_COPY_NULL_LEXICALS)
@@ -120,15 +120,20 @@ static CV *MY_cv_copy_flags(pTHX_ CV *orig, U32 flags)
             break;
         }
       }
-      else if(!origpad[padix])
+      else if(!origval)
         newval = NULL;
-      else if(SvPADTMP(origpad[padix])) {
+      else if(SvPADTMP(origval)) {
         /* We still have to copy the value, in case it is live. Also core perl
         * is known to set SvPADTMP on non-temporaries, like folded constants
         *   https://rt.cpan.org/Ticket/Display.html?id=142468
         */
-        newval = newSVsv(origpad[padix]);
+        newval = newSVsv(origval);
         SvPADTMP_on(newval);
+        SvFLAGS(newval) |= (SvFLAGS(origval) & (SVf_READONLY
+#if HAVE_PERL_VERSION(5, 22, 0)
+            |SVf_PROTECT
+#endif
+            ));
       }
       else {
 #if !HAVE_PERL_VERSION(5, 18, 0)
@@ -137,7 +142,7 @@ static CV *MY_cv_copy_flags(pTHX_ CV *orig, U32 flags)
          */
         CV *origproto;
         if(pname && PadnamePV(pname)[0] == '&' && 
-           CvOUTSIDE(origproto = MUTABLE_CV(origpad[padix])) == orig) {
+           CvOUTSIDE(origproto = MUTABLE_CV(origval)) == orig) {
           /* quiet any "Variable $FOO is not available" warnings about lexicals
            * yet to be introduced
            */
@@ -158,8 +163,8 @@ static CV *MY_cv_copy_flags(pTHX_ CV *orig, U32 flags)
         }
         else
 #endif
-        if(origpad[padix])
-          newval = SvREFCNT_inc_NN(origpad[padix]);
+        if(origval)
+          newval = SvREFCNT_inc_NN(origval);
       }
 
       PL_curpad[padix] = newval;

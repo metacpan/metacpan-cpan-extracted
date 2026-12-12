@@ -4,7 +4,7 @@
       "Miller Hall"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -64,6 +64,6 @@
          "url" : "https://github.com/tmhall/perl-Test-CodeAudit.git"
       }
    },
-   "version" : "0.036",
-   "x_serialization_backend" : "JSON::PP version 4.16"
+   "version" : "0.040",
+   "x_serialization_backend" : "JSON::PP version 4.06"
 }

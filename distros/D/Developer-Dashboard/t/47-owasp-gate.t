@@ -117,7 +117,6 @@ my $source_code = _code_only_repo_sources();
 for my $forbidden (
     qr/\bLWP::Simple\b/,
     qr/\bHTTP::Tiny\b/,
-    qr/\bJSON::PP\b/,
     qr/\bcapture_merged\b/,
     qr/\bDBI->connect\b/,
     qr/\$dbh->prepare\(\$sql\)/,
@@ -127,6 +126,38 @@ for my $forbidden (
 {
     unlike( $source_code, $forbidden, "repo code body avoids forbidden security pattern: $forbidden" );
 }
+
+# JSON::PP carries one scoped exception (ticket 275). The house JSON
+# module's salvage fallback is accepted design: when the XS encoder
+# refuses a value in a process the GoRoutine engine has flipped, the
+# encode retries once through the pure-Perl backend under identical
+# settings. That fallback lives in lib/Developer/Dashboard/JSON.pm and
+# nowhere else, so the pattern is checked over the code body with
+# that one file excluded - for this pattern only; every other
+# forbidden pattern above still applies to JSON.pm in full. The pins
+# below keep the exception from widening: JSON.pm's occurrences must
+# stay exactly the known fallback shape, and every occurrence in the
+# whole body must be JSON.pm's, so a hit in any other file still
+# fails this gate.
+my $json_pm_path = File::Spec->catfile( $ROOT, 'lib', 'Developer', 'Dashboard', 'JSON.pm' );
+my $json_pm_text = _slurp_absolute($json_pm_path);
+$json_pm_text =~ s/\n__END__\n.*\z//s;
+my @json_pp_lines = grep { /\bJSON::PP\b/ } split /\n/, $json_pm_text;
+is( scalar @json_pp_lines, 4,
+    'JSON.pm carries exactly the four known JSON::PP occurrences' );
+is( scalar( grep { $_ eq 'use JSON::PP ();' } @json_pp_lines ), 1,
+    'one of them is the module load' );
+is( scalar( grep { /JSON::PP->new->utf8->canonical->pretty->encode/ } @json_pp_lines ), 1,
+    'one of them is the json_encode salvage call site' );
+is( scalar( grep { /JSON::PP->new->canonical\(1\)/ } @json_pp_lines ), 1,
+    'one of them is the json_encode_with_options salvage call site' );
+is( scalar( grep { /^\s*#/ && /JSON::PP::Boolean/ } @json_pp_lines ), 1,
+    'one of them is the comment mention of the boolean class' );
+my $body_json_pp_count = () = $source_code =~ /\bJSON::PP\b/g;
+is( $body_json_pp_count, 4,
+    'every JSON::PP occurrence in the repo code body is inside JSON.pm' );
+unlike( _code_only_repo_sources($json_pm_path), qr/\bJSON::PP\b/,
+    'repo code body outside JSON.pm avoids forbidden security pattern: JSON::PP' );
 
 done_testing();
 
@@ -141,6 +172,7 @@ sub _slurp_repo {
 }
 
 sub _code_only_repo_sources {
+    my ($exclude_path) = @_;
     my @paths;
 
     find(
@@ -160,6 +192,7 @@ sub _code_only_repo_sources {
     my @chunks;
     for my $path (@paths) {
         next if _same_path( $path, File::Spec->catfile( $ROOT, 'lib', 'Developer', 'Dashboard.pm' ) );
+        next if $exclude_path && _same_path( $path, $exclude_path );
         my $text = _slurp_absolute($path);
         $text =~ s/\n__END__\n.*\z//s;
         push @chunks, $text;

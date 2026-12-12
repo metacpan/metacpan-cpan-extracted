@@ -1,0 +1,5 @@
+%{
+// The terminal file gives values as plain words, without quotes
+%}
+%%
+s : COLOR VAR VAR ;

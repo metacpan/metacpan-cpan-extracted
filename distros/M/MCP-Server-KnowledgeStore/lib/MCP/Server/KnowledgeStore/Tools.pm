@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Tools;
 use v5.38;
 use Mojo::Base -strict, -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: Discovers and assembles the installed MCP::Server::KnowledgeStore::Tools::* plugins
 
@@ -43,6 +43,27 @@ sub build ($class, $store, %opts) {
     },
   );
 
+  $server->tool(
+    name        => 'rename_project',
+    description => 'Rename a project while preserving its specs and tags',
+    input_schema => {
+      type       => 'object',
+      properties => {
+        name     => { type => 'string' },
+        new_name => { type => 'string' },
+      },
+      required             => [qw(name new_name)],
+      additionalProperties => false,
+    },
+    code => sub ($tool, $args) {
+      my $result = eval {
+        $store->rename_project($args->{name}, $args->{new_name});
+      };
+      return $tool->text_result($@, 1) if $@;
+      return $tool->structured_result($result);
+    },
+  );
+
   for my $plugin ($class->plugins) {
     $plugin->register($server, $store, allow_purge => $allow_purge);
   }
@@ -77,7 +98,7 @@ MCP::Server::KnowledgeStore::Tools - Discovers and assembles the installed MCP::
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

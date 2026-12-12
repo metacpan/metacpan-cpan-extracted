@@ -30,10 +30,16 @@ use JSON::XS                              ();
 # with the name; setting the click to the entry's text instead
 # still left a stored value frozen at build time, so after the
 # poll corrected an entry's icon a click wrote the older text
-# back, where it stuck. The ruled shape leaves nothing to write
-# back: each entry's click is a shared no-op code reference, the
-# built item carries it as a callback, and a click changes no
-# presented text at all. And the presented text itself carries
+# back, where it stuck. Item 95's ruled shape left nothing to
+# write back: each entry's click was a code reference carrying
+# no stored text, the built item carries it as a callback, and
+# no click could write a stale text back. Issue 287 then
+# superseded the click half of that rule for macmenu entries:
+# a click on an entry whose collector has a persisted job runs
+# the collector and the live item takes the fresh capture's
+# composition (see the dispatch section below); where no run
+# happens, the item 95 shape stands and a click changes no
+# presented text. And the presented text itself carries
 # no name in any slot: where a record has no label, nothing
 # follows the rendered icon - the name never fills the label
 # slot.
@@ -162,20 +168,30 @@ is( ref( $moved->{click} ), 'CODE',
     'successive: the click is still a code reference after the change - no stored text exists to go stale' );
 
 # The dispatch itself, driven in-process through System::Menu's
-# own run and event handling, with the native side stubbed at the
-# XS subs: the menu is built from the wire form, the poll's
-# correction lands on the built entry (its icon moves to the
-# corrected text after build), one click event for that entry is
-# fed through the dispatch, and the corrected text must survive -
-# with no icon op carrying the stale build-time text ever sent.
+# own run and event handling, with the native side stubbed at
+# the XS subs: the menu is built from the wire form, the poll's
+# correction lands on the built entries (their icons move to the
+# corrected texts after build), and one click event per entry is
+# fed through the dispatch. Issue 287 supersedes item 95's click
+# rule for a macmenu entry whose collector has a persisted job:
+# the click runs the collector and the live item takes the fresh
+# capture's composition, so the correction is displaced by the
+# run. Where no run happens - an entry whose collector has no
+# persisted job, so the click handler returns at the job read -
+# nothing recomposes the item and the corrected text survives.
 my ( undef, $wire_now, $wire_entry_now, undef ) = _wire();
 my $build_text = $wire_entry_now->{'cpu.status'}{icon};
 ( my $corrected_text = $build_text ) =~ s/42/43/;
+( my $fresh_text = $build_text ) =~ s/42/44/;
+my $plain_build_text = $wire_entry_now->{'plain.status'}{icon};
+( my $plain_corrected_text = $plain_build_text ) =~ s/Plain/Plain corrected/;
 my $menu = Developer::Dashboard::System::Menu->menu();
 my @ops;
 my $built_item;
+my $built_plain;
 my $reads  = 0;
 my $checks = 0;
+my $ops_at_first_click = 0;
 {
     no warnings 'redefine';
     local *Developer::Dashboard::System::Menu::_start = sub { 1 };
@@ -188,13 +204,21 @@ my $checks = 0;
         if ( $reads == 1 ) {
             $built_item = $menu->item('cpu.status');
             $built_item->icon($corrected_text) if $built_item;
+            $built_plain = $menu->item('plain.status');
+            $built_plain->icon($plain_corrected_text) if $built_plain;
+            _write_file( $value_file, '{"cpu":{"load":44}}' );
             return q{};
         }
+        if ( $reads == 2 ) {
+            $ops_at_first_click = scalar @ops;
+            return JSON::XS->new->utf8->encode(
+                { event => 'click', name => 'cpu.status' } ) . "\n";
+        }
         return JSON::XS->new->utf8->encode(
-            { event => 'click', name => 'cpu.status' } ) . "\n";
+            { event => 'click', name => 'plain.status' } ) . "\n";
     };
     local *Developer::Dashboard::System::Menu::_running = sub {
-        return ++$checks <= 2 ? 1 : 0;
+        return ++$checks <= 3 ? 1 : 0;
     };
     $menu->run($wire_now);
 }
@@ -206,15 +230,31 @@ my ($native_cpu) = grep { ( $_->{name} // '' ) eq 'cpu.status' }
   @{ $run_op->{items}[0]{menu} // [] };
 is( $native_cpu->{click} // '', 'callback',
     'dispatch: the wire marker the helper enables the item on is the callback string' );
-is( $built_item->icon, $corrected_text,
-    'dispatch: after a click, the entry still presents the corrected text' );
-my @stale_ops = grep {
+is( $built_item->icon, $fresh_text,
+    'dispatch: after a click, the entry presents the fresh capture composition' );
+my @fresh_ops = grep {
          ( $_->{op}   // '' ) eq 'icon'
       && ( $_->{name} // '' ) eq 'cpu.status'
-      && ( $_->{icon} // '' ) eq $build_text
-} @ops;
-is( scalar @stale_ops, 0,
-    'dispatch: no icon op carrying the stale build-time text was sent' );
+      && ( $_->{icon} // '' ) eq $fresh_text
+} @ops[ $ops_at_first_click .. $#ops ];
+is( scalar @fresh_ops, 1,
+    'dispatch: one icon op carrying the fresh capture text was sent' );
+my @corrected_ops = grep {
+         ( $_->{op}   // '' ) eq 'icon'
+      && ( $_->{name} // '' ) eq 'cpu.status'
+      && ( $_->{icon} // '' ) eq $corrected_text
+} @ops[ $ops_at_first_click .. $#ops ];
+is( scalar @corrected_ops, 0,
+    'dispatch: no icon op carrying the corrected text was sent - the run displaced it' );
+ok( $built_plain, 'dispatch: the built plain.status item was reached (premise)' );
+is( $built_plain->icon, $plain_corrected_text,
+    'dispatch: where no run happens, the entry still presents the corrected text' );
+my @plain_ops = grep {
+         ( $_->{op}   // '' ) eq 'icon'
+      && ( $_->{name} // '' ) eq 'plain.status'
+} @ops[ $ops_at_first_click .. $#ops ];
+is( scalar @plain_ops, 0,
+    'dispatch: no icon op for the unrun entry was sent' );
 
 done_testing();
 
@@ -241,8 +281,13 @@ value as the item's replacement icon: the wire form first set each
 entry's click to its bare name, so one click replaced the entry's
 ps1 text with the name, and setting the click to the entry text
 still froze that text at build time, so a click after a correction
-wrote the older text back. The click is now a code reference that
-writes nothing, so no click can change the presented text.
+wrote the older text back. The click is a code reference that
+carries no stored text, so no click can write a stale text
+back. Issue 287 superseded the click half of the rule for
+macmenu entries: a click on an entry whose collector has a
+persisted job runs the collector and the live item takes the
+fresh capture's composition, while an entry with no run
+keeps the corrected text a poll left on it.
 
 =head1 WHEN TO USE
 

@@ -42,6 +42,9 @@ use warnings;
 use FindBin qw($Bin);
 use File::Spec;
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 
 use lib File::Spec->catdir( $Bin, 'lib' );
 

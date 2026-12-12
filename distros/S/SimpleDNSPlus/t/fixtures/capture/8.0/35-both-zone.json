@@ -1,0 +1,188 @@
+{
+   "exchanges" : [
+      {
+         "label" : "v1: create a primary zone",
+         "request" : {
+            "body" : "zone=capture-cross.test&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture-cross.test.+hostmaster.capture-cross.test.+(%0D%0A%09%092026010101+%3B+serial%0D%0A%09%097200+++++++%3B+refresh%0D%0A%09%09900++++++++%3B+retry%0D%0A%09%091209600++++%3B+expire%0D%0A%09%093600+)+++++%3B+minimum%0D%0A%40%09IN%09NS%09ns1.capture-cross.test.%0D%0A%40%09IN%09NS%09ns2.capture-cross.test.%0D%0A%40%09IN%09A%09192.0.2.10%0D%0A%40%09IN%09AAAA%092001%3Adb8%3A%3A10%0D%0A%40%09IN%09MX%0910+mail.capture-cross.test.%0D%0A%40%09IN%09TXT%09%22v%3Dspf1+mx+-all%22%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0Ans2%09IN%09A%09192.0.2.2%0D%0Amail%09IN%09A%09192.0.2.25+%3B+mail+server%0D%0Awww%09300%09IN%09CNAME%09capture-cross.test.%0D%0A*.wild%09IN%09A%09192.0.2.99%0D%0A_sip._tcp%09IN%09SRV%0910+60+5060+sip.capture-cross.test.%0D%0Asip%09IN%09A%09192.0.2.60%0D%0Aquoted%09IN%09TXT%09%22text+with+%3B+semicolon%22+%22and+%5C%22escaped%5C%22+quotes%22%0D%0Asub%09IN%09NS%09ns.sub.capture-cross.test.%0D%0Ans.sub%09IN%09A%09192.0.2.53%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-cross.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v1: zone file",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-cross.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-cross.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-cross.test. ; Responsible person\r\n\t\t\t  2026010101   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture-cross.test.\r\n\t\tNS\tns1.capture-cross.test.\r\n\t\tMX\t10 mail.capture-cross.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture-cross.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture-cross.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: zone file",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-cross.test/masterfile"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-cross.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-cross.test. ; Responsible person\r\n\t\t\t  2026010101   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture-cross.test.\r\n\t\tNS\tns1.capture-cross.test.\r\n\t\tMX\t10 mail.capture-cross.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture-cross.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture-cross.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-cross.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-cross.test. hostmaster.capture-cross.test. 2026010101 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.10\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns2.capture-cross.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-cross.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"MX\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"10 mail.capture-cross.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"v=spf1 mx -all\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"2001:db8::10\"\r\n  },\r\n  {\r\n    \"Name\" : \"mail.capture-cross.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.25\",\r\n    \"Comment\" : \"mail server\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-cross.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns2.capture-cross.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.2\"\r\n  },\r\n  {\r\n    \"Name\" : \"quoted.capture-cross.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"text with ; semicolon\\\" \\\"and \\\\\\\"escaped\\\\\\\" quotes\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"sip.capture-cross.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.60\"\r\n  },\r\n  {\r\n    \"Name\" : \"sub.capture-cross.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns.sub.capture-cross.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"www.capture-cross.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 300,\r\n    \"Data\" : \"capture-cross.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"*.wild.capture-cross.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.99\"\r\n  },\r\n  {\r\n    \"Name\" : \"_sip._tcp.capture-cross.test\",\r\n    \"Type\" : \"SRV\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"10 60 5060 sip.capture-cross.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns.sub.capture-cross.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.53\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: settings",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-cross.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v1: zone status",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-cross.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-cross.test\" file=\"-\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: state",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-cross.test/state"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Serial\" : 2026010101\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v1: versions",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zoneversions?zone=capture-cross.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zoneversions zone=\"capture-cross.test\"><version serial=\"2026010101\" timeutc=\"2026-12-10T03:33:23\" current=\"true\" description=\"Zone added through HTTP API (v. 1)\" /></zoneversions>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: versions",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-cross.test/versions"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Serial\" : 2026010101,\r\n    \"TimeUTC\" : \"2026-12-10T03:33:23\",\r\n    \"Current\" : true,\r\n    \"Description\" : \"Zone added through HTTP API (v. 1)\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v1: zone list as XML",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-cross.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v1: zone list as text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=text"
+         },
+         "response" : {
+            "body" : "capture-cross.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "v2: zone list",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-cross.test\",\r\n    \"Type\" : \"primary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "both-zone",
+   "server" : "8.0"
+}

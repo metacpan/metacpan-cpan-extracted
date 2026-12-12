@@ -1,0 +1,596 @@
+{
+   "exchanges" : [
+      {
+         "label" : "the zone groups before",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Sections\" : [\r\n    {\r\n      \"ID\" : \"general\",\r\n      \"Text\" : \"General Status\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"state\",\r\n          \"Text\" : \"Current state\",\r\n          \"Value\" : 1,\r\n          \"ValueText\" : \"Running\"\r\n        },\r\n        {\r\n          \"ID\" : \"uptime\",\r\n          \"Text\" : \"Server uptime\",\r\n          \"Value\" : 497,\r\n          \"ValueText\" : \"8 minutes, 17 seconds\"\r\n        },\r\n        {\r\n          \"ID\" : \"zones\",\r\n          \"Text\" : \"DNS zones\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"cached\",\r\n          \"Text\" : \"DNS records cached\",\r\n          \"Value\" : 6\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InReq\",\r\n      \"Text\" : \"DNS Requests Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"udp\",\r\n          \"Text\" : \"UDP\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"tcp\",\r\n          \"Text\" : \"TCP\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"rd\",\r\n          \"Text\" : \"Recursive (RD)\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"DropReq\",\r\n      \"Text\" : \"Dropped/Ignored DNS Requests\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"repeat\",\r\n          \"Text\" : \"Repeat requests\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ipblock\",\r\n          \"Text\" : \"IP Blocking\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"stealth\",\r\n          \"Text\" : \"Lame request Stealth option\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify request not matched\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"maxrecur\",\r\n          \"Text\" : \"Exceeded max. parallel recursive\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreroot\",\r\n          \"Text\" : \"Ignored UDP request for <root>\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreudpany\",\r\n          \"Text\" : \"Ignored UDP 'ANY' request\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreplugin\",\r\n          \"Text\" : \"Ignore DNS request plug-in\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutResp\",\r\n      \"Text\" : \"DNS Responses Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"aa\",\r\n          \"Text\" : \"Authoritative (AA)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"tc\",\r\n          \"Text\" : \"Truncated (TC)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ra\",\r\n          \"Text\" : \"Recursion Available (RA)\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutReq\",\r\n      \"Text\" : \"DNS Requests Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 22\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"zt\",\r\n          \"Text\" : \"Zone transfer\",\r\n          \"Value\" : 6\r\n        },\r\n        {\r\n          \"ID\" : \"ixfr\",\r\n          \"Text\" : \"Incremental zone transfer (IXFR)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"soarefresh\",\r\n          \"Text\" : \"Zone SOA refresh\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InResp\",\r\n      \"Text\" : \"DNS Responses Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 16\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"ReqPerSec\" : [\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0\r\n  ]\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone groups before",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a zone group",
+         "request" : {
+            "body" : "name=Capture%20module%20first",
+            "method" : "POST",
+            "target" : "/addzonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "1",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add another",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add another",
+         "request" : {
+            "body" : "name=Capture%20module%20second",
+            "method" : "POST",
+            "target" : "/addzonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "2",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone groups with both",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"Capture module second\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add one whose name is taken",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"Capture module second\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename a zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"Capture module second\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename a zone group",
+         "request" : {
+            "body" : "id=2&name=Capture%20module%20renamed",
+            "method" : "POST",
+            "target" : "/renamezonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - zone group renamed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename it to a name that is taken",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"Capture module renamed\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename it to the name it has",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"Capture module renamed\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename it to its name in other letters",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"Capture module renamed\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename it to its name in other letters",
+         "request" : {
+            "body" : "id=2&name=CAPTURE%20MODULE%20RENAMED",
+            "method" : "POST",
+            "target" : "/renamezonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - zone group renamed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename one that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone groups after renaming",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add one with a name outside ASCII",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add one with a name outside ASCII",
+         "request" : {
+            "body" : "name=Grupo%20de%20se%C3%B1ales",
+            "method" : "POST",
+            "target" : "/addzonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "3",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone groups with it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /><zonegroup id=\"3\" name=\"Grupo de se\u00f1ales\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /><zonegroup id=\"3\" name=\"Grupo de se\u00f1ales\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove it",
+         "request" : {
+            "body" : "id=3",
+            "method" : "POST",
+            "target" : "/removezonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - zone group removed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone in the first group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-ingroup.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone in the first group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone in the first group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp5) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     8 minutes, 17 seconds\r\nDNS zones:                         0\r\nDNS records cached:                6\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             0\r\nUDP:                               0\r\nTCP:                               0\r\nRecursive (RD):                    0\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\nIgnored UDP request for <root>:    0\r\nIgnored UDP 'ANY' request:         0\r\nIgnore DNS request plug-in:        0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             0\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          0\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             22\r\nNotify:                            0\r\nZone transfer:                     6\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             16\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone in the first group",
+         "request" : {
+            "body" : "zone=capture-module-ingroup.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp5.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp5.%0D%0A&zonegroup=1",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-ingroup.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a group that has a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a group that has a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module-ingroup.test\" type=\"primary\" group=\"1\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone that was in it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-ingroup.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-ingroup.test\" file=\"-\" serial=\"2026010101\" group=\"1\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the zone",
+         "request" : {
+            "body" : "zone=capture-module-ingroup.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module-ingroup.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"1\" name=\"Capture module first\" /><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the group",
+         "request" : {
+            "body" : "id=1",
+            "method" : "POST",
+            "target" : "/removezonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - zone group removed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove it again",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the other",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"2\" name=\"CAPTURE MODULE RENAMED\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the other",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the other",
+         "request" : {
+            "body" : "id=2",
+            "method" : "POST",
+            "target" : "/removezonegroup",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - zone group removed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone groups at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "module-zone-groups-v1",
+   "server" : "8.0"
+}

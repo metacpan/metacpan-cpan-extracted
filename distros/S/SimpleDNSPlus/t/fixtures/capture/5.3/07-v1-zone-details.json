@@ -1,0 +1,156 @@
+{
+   "exchanges" : [
+      {
+         "label" : "status of capture.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture.test\" file=\"capture.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of capture.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture.test. hostmaster.capture.test. (\r\n\t\t2026010101 ; serial\r\n\t\t7200       ; refresh\r\n\t\t900        ; retry\r\n\t\t1209600    ; expire\r\n\t\t3600 )     ; minimum\r\n@\tIN\tNS\tns1.capture.test.\r\n@\tIN\tNS\tns2.capture.test.\r\n@\tIN\tA\t192.0.2.10\r\n@\tIN\tAAAA\t2001:db8::10\r\n@\tIN\tMX\t10 mail.capture.test.\r\n@\tIN\tTXT\t\"v=spf1 mx -all\"\r\nns1\tIN\tA\t192.0.2.1\r\nns2\tIN\tA\t192.0.2.2\r\nmail\tIN\tA\t192.0.2.25 ; mail server\r\nwww\t300\tIN\tCNAME\tcapture.test.\r\n*.wild\tIN\tA\t192.0.2.99\r\n_sip._tcp\tIN\tSRV\t10 60 5060 sip.capture.test.\r\nsip\tIN\tA\t192.0.2.60\r\nquoted\tIN\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsub\tIN\tNS\tns.sub.capture.test.\r\nns.sub\tIN\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status of capture-grp.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-grp.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-grp.test\" file=\"capture-grp.test.dns\" serial=\"2026010101\" group=\"4\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of capture-grp.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-grp.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-grp.test. hostmaster.capture-grp.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-grp.test.\r\nns1\tIN\tA\t192.0.2.1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status of capture-sec.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-sec.test\" file=\"capture-sec.test.dns\" serial=\"0\" group=\"0\" suspended=\"false\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.200\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of capture-sec.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-sec.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status of xn--caf-dma.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=xn--caf-dma.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"xn--caf-dma.test\" file=\"xn--caf-dma.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of xn--caf-dma.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=xn--caf-dma.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.xn--caf-dma.test. hostmaster.xn--caf-dma.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.xn--caf-dma.test.\r\nns1\tIN\tA\t192.0.2.1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file, name in upper case",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=CAPTURE.TEST"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture.test. hostmaster.capture.test. (\r\n\t\t2026010101 ; serial\r\n\t\t7200       ; refresh\r\n\t\t900        ; retry\r\n\t\t1209600    ; expire\r\n\t\t3600 )     ; minimum\r\n@\tIN\tNS\tns1.capture.test.\r\n@\tIN\tNS\tns2.capture.test.\r\n@\tIN\tA\t192.0.2.10\r\n@\tIN\tAAAA\t2001:db8::10\r\n@\tIN\tMX\t10 mail.capture.test.\r\n@\tIN\tTXT\t\"v=spf1 mx -all\"\r\nns1\tIN\tA\t192.0.2.1\r\nns2\tIN\tA\t192.0.2.2\r\nmail\tIN\tA\t192.0.2.25 ; mail server\r\nwww\t300\tIN\tCNAME\tcapture.test.\r\n*.wild\tIN\tA\t192.0.2.99\r\n_sip._tcp\tIN\tSRV\t10 60 5060 sip.capture.test.\r\nsip\tIN\tA\t192.0.2.60\r\nquoted\tIN\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsub\tIN\tNS\tns.sub.capture.test.\r\nns.sub\tIN\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file, name with a trailing dot",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test."
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture.test. hostmaster.capture.test. (\r\n\t\t2026010101 ; serial\r\n\t\t7200       ; refresh\r\n\t\t900        ; retry\r\n\t\t1209600    ; expire\r\n\t\t3600 )     ; minimum\r\n@\tIN\tNS\tns1.capture.test.\r\n@\tIN\tNS\tns2.capture.test.\r\n@\tIN\tA\t192.0.2.10\r\n@\tIN\tAAAA\t2001:db8::10\r\n@\tIN\tMX\t10 mail.capture.test.\r\n@\tIN\tTXT\t\"v=spf1 mx -all\"\r\nns1\tIN\tA\t192.0.2.1\r\nns2\tIN\tA\t192.0.2.2\r\nmail\tIN\tA\t192.0.2.25 ; mail server\r\nwww\t300\tIN\tCNAME\tcapture.test.\r\n*.wild\tIN\tA\t192.0.2.99\r\n_sip._tcp\tIN\tSRV\t10 60 5060 sip.capture.test.\r\nsip\tIN\tA\t192.0.2.60\r\nquoted\tIN\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsub\tIN\tNS\tns.sub.capture.test.\r\nns.sub\tIN\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-zone-details",
+   "server" : "5.3"
+}

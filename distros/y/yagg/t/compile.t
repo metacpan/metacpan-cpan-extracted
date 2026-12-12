@@ -78,7 +78,8 @@ SKIP:
 {
   skip("Make failed earlier",1) if $?;
 
-  system "$yagg::Config{'programs'}{'make'} 1>$test_stdout 2>$test_stderr";
+  system "$yagg::Config{'programs'}{'make'} -j" . Make_Jobs() .
+    " 1>$test_stdout 2>$test_stderr";
 
   if ($?)
   {

@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::Server::Daemon;
 use strict;
 use warnings;
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 # new(%args)
 # Constructs the lightweight daemon descriptor used by RuntimeManager.

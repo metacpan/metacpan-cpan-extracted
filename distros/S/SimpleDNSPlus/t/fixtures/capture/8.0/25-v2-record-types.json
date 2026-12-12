@@ -1,0 +1,444 @@
+{
+   "exchanges" : [
+      {
+         "label" : "add a A record",
+         "request" : {
+            "body" : "[{\"Data\":\"192.0.2.70\",\"Name\":\"probe-a.capture-types.test\",\"Type\":\"A\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120901",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a AAAA record",
+         "request" : {
+            "body" : "[{\"Data\":\"2001:db8::70\",\"Name\":\"probe-aaaa.capture-types.test\",\"Type\":\"AAAA\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120902",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a AFSDB record",
+         "request" : {
+            "body" : "[{\"Data\":\"1 afs.example.net.\",\"Name\":\"probe-afsdb.capture-types.test\",\"Type\":\"AFSDB\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120903",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a ALIAS record",
+         "request" : {
+            "body" : "[{\"Data\":\"target.example.net.\",\"Name\":\"probe-alias.capture-types.test\",\"Type\":\"ALIAS\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse patch item 1: Failed to parse record data",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "add a CAA record",
+         "request" : {
+            "body" : "[{\"Data\":\"0 issue \\\"ca.example.net\\\"\",\"Name\":\"probe-caa.capture-types.test\",\"Type\":\"CAA\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120904",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a CNAME record",
+         "request" : {
+            "body" : "[{\"Data\":\"target.example.net.\",\"Name\":\"probe-cname.capture-types.test\",\"Type\":\"CNAME\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120905",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a DNAME record",
+         "request" : {
+            "body" : "[{\"Data\":\"target.example.net.\",\"Name\":\"probe-dname.capture-types.test\",\"Type\":\"DNAME\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120906",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a DS record",
+         "request" : {
+            "body" : "[{\"Data\":\"12345 8 2 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"Name\":\"probe-ds.capture-types.test\",\"Type\":\"DS\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120907",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a HINFO record",
+         "request" : {
+            "body" : "[{\"Data\":\"\\\"PC\\\" \\\"Windows\\\"\",\"Name\":\"probe-hinfo.capture-types.test\",\"Type\":\"HINFO\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120908",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a HTTPS record",
+         "request" : {
+            "body" : "[{\"Data\":\"1 . alpn=\\\"h2\\\"\",\"Name\":\"probe-https.capture-types.test\",\"Type\":\"HTTPS\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse patch item 1: Failed to parse record type",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "add a LOC record",
+         "request" : {
+            "body" : "[{\"Data\":\"51 30 12.748 N 0 7 39.611 W 0.00m 1m 10000m 10m\",\"Name\":\"probe-loc.capture-types.test\",\"Type\":\"LOC\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120909",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a MX record",
+         "request" : {
+            "body" : "[{\"Data\":\"20 mx.example.net.\",\"Name\":\"probe-mx.capture-types.test\",\"Type\":\"MX\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120910",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a NAPTR record",
+         "request" : {
+            "body" : "[{\"Data\":\"100 10 \\\"u\\\" \\\"E2U+sip\\\" \\\"!^.*$!sip:info@example.net!\\\" .\",\"Name\":\"probe-naptr.capture-types.test\",\"Type\":\"NAPTR\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120911",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a NS record",
+         "request" : {
+            "body" : "[{\"Data\":\"ns.example.net.\",\"Name\":\"probe-ns.capture-types.test\",\"Type\":\"NS\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120912",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a PTR record",
+         "request" : {
+            "body" : "[{\"Data\":\"host.example.net.\",\"Name\":\"probe-ptr.capture-types.test\",\"Type\":\"PTR\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120913",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a RP record",
+         "request" : {
+            "body" : "[{\"Data\":\"admin.example.net. info.example.net.\",\"Name\":\"probe-rp.capture-types.test\",\"Type\":\"RP\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120914",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a SPF record",
+         "request" : {
+            "body" : "[{\"Data\":\"\\\"v=spf1 -all\\\"\",\"Name\":\"probe-spf.capture-types.test\",\"Type\":\"SPF\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120915",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a SRV record",
+         "request" : {
+            "body" : "[{\"Data\":\"0 5 443 server.example.net.\",\"Name\":\"probe-srv.capture-types.test\",\"Type\":\"SRV\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120916",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a SSHFP record",
+         "request" : {
+            "body" : "[{\"Data\":\"1 1 123456789abcdef67890123456789abcdef67890\",\"Name\":\"probe-sshfp.capture-types.test\",\"Type\":\"SSHFP\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse patch item 1: Failed to parse record data",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "add a SVCB record",
+         "request" : {
+            "body" : "[{\"Data\":\"1 svc.example.net.\",\"Name\":\"probe-svcb.capture-types.test\",\"Type\":\"SVCB\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse patch item 1: Failed to parse record type",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "add a TLSA record",
+         "request" : {
+            "body" : "[{\"Data\":\"3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"Name\":\"probe-tlsa.capture-types.test\",\"Type\":\"TLSA\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120917",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a TXT record",
+         "request" : {
+            "body" : "[{\"Data\":\"\\\"plain text\\\"\",\"Name\":\"probe-txt.capture-types.test\",\"Type\":\"TXT\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026120918",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a URI record",
+         "request" : {
+            "body" : "[{\"Data\":\"10 1 \\\"https://example.net/\\\"\",\"Name\":\"probe-uri.capture-types.test\",\"Type\":\"URI\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse patch item 1: Failed to parse record type",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "add a BOGUS record",
+         "request" : {
+            "body" : "[{\"Data\":\"data\",\"Name\":\"probe-bogus.capture-types.test\",\"Type\":\"BOGUS\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-types.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse patch item 1: Failed to parse record type",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "records with every accepted type",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-types.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-types.test. hostmaster.capture-types.test. 2026120918 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-types.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-types.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-a.capture-types.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.70\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-aaaa.capture-types.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"2001:db8::70\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-afsdb.capture-types.test\",\r\n    \"Type\" : \"AFSDB\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"1 afs.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-caa.capture-types.test\",\r\n    \"Type\" : \"CAA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"0 issue \\\"ca.example.net\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-cname.capture-types.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"target.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-dname.capture-types.test\",\r\n    \"Type\" : \"DNAME\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"target.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-ds.capture-types.test\",\r\n    \"Type\" : \"DS\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"12345 8 2 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-hinfo.capture-types.test\",\r\n    \"Type\" : \"HINFO\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"\\\"PC\\\" \\\"Windows\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-loc.capture-types.test\",\r\n    \"Type\" : \"LOC\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"51 30 12.748 N 0 07 39.611 W 0.00m\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-mx.capture-types.test\",\r\n    \"Type\" : \"MX\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"20 mx.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-naptr.capture-types.test\",\r\n    \"Type\" : \"NAPTR\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"100 10 \\\"u\\\" \\\"E2U+sip\\\" \\\"!^.*$!sip:info@example.net!\\\" .\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-ns.capture-types.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"ns.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-ptr.capture-types.test\",\r\n    \"Type\" : \"PTR\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"host.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-rp.capture-types.test\",\r\n    \"Type\" : \"RP\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"admin.example.net. info.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-spf.capture-types.test\",\r\n    \"Type\" : \"SPF\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"\\\"v=spf1 -all\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-srv.capture-types.test\",\r\n    \"Type\" : \"SRV\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"0 5 443 server.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-tlsa.capture-types.test\",\r\n    \"Type\" : \"TLSA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-txt.capture-types.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"\\\"plain text\\\"\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file with every accepted type",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-types.test/masterfile"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@\t3600\tIN SOA\t( ns1.capture-types.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-types.test. ; Responsible person\r\n\t\t\t  2026120918   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t3600\tNS\tns1.capture-types.test.\r\nns1\t3600\tA\t192.0.2.1\r\nprobe-a\t\tA\t192.0.2.70\r\nprobe-aaaa\t\tAAAA\t2001:db8::70\r\nprobe-afsdb\t\tAFSDB\t1 afs.example.net.\r\nprobe-caa\t\tCAA\t0 issue \"ca.example.net\"\r\nprobe-cname\t\tCNAME\ttarget.example.net.\r\nprobe-dname\t\tDNAME\ttarget.example.net.\r\nprobe-ds\t\tDS\t12345 8 2 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\r\nprobe-hinfo\t\tHINFO\t\"PC\" \"Windows\"\r\nprobe-loc\t\tLOC\t51 30 12.748 N 0 07 39.611 W 0.00m\r\nprobe-mx\t\tMX\t20 mx.example.net.\r\nprobe-naptr\t\tNAPTR\t100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:info@example.net!\" .\r\nprobe-ns\t\tNS\tns.example.net.\r\nprobe-ptr\t\tPTR\thost.example.net.\r\nprobe-rp\t\tRP\tadmin.example.net. info.example.net.\r\nprobe-spf\t\tSPF\t\"v=spf1 -all\"\r\nprobe-srv\t\tSRV\t0 5 443 server.example.net.\r\nprobe-tlsa\t\tTLSA\t3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\nprobe-txt\t\tTXT\t\"plain text\"\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v2-record-types",
+   "server" : "8.0"
+}

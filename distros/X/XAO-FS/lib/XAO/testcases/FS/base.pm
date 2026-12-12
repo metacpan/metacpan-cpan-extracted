@@ -138,6 +138,32 @@ sub get_odb {
     $odb;
 }
 
+# Returns indexes that physically exist on the given table as a hash
+# keyed by index name, values are { columns => 'a_,b_', unique => 0|1 }.
+#
+sub get_table_indexes ($$) {
+    my ($self,$table)=@_;
+
+    my $cn=$self->get_odb->_driver->connector;
+
+    my $qr=$cn->sql_execute(
+        "SELECT INDEX_NAME,COLUMN_NAME,NON_UNIQUE" .
+        " FROM information_schema.STATISTICS" .
+        " WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?" .
+        " ORDER BY INDEX_NAME,SEQ_IN_INDEX",
+        $table);
+
+    my %indexes;
+    while(my $row=$cn->sql_fetch_row($qr)) {
+        my ($iname,$column,$non_unique)=@$row;
+        my $idata=($indexes{$iname}||={ unique => $non_unique ? 0 : 1 });
+        $idata->{'columns'}=defined $idata->{'columns'} ? "$idata->{'columns'},$column" : $column;
+    }
+    $cn->sql_finish($qr);
+
+    return \%indexes;
+}
+
 use vars qw(*SE);
 sub stderr_stop {
     open(SE,">&STDERR");

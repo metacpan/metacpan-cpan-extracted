@@ -6,12 +6,13 @@ use warnings;
 use Carp;
 use Data::Dumper;
 use English qw(-no_match_vars);
+use HTML::Entities::Lite qw(decode_entities);
 use HTTP::Tiny;
 use IO::Scalar;
 use JSON;
 use List::Util qw(none);
 
-our $VERSION = '2.0.4';
+our $VERSION = '2.1.2';
 
 use parent qw(Class::Accessor::Fast);
 
@@ -77,14 +78,53 @@ sub new {
 }
 
 ########################################################################
+sub normalize_anchor {
+########################################################################
+  my ( $class, $heading ) = @_;
+
+  my $anchor = lc decode_entities($heading);
+
+  $anchor =~ s/\A\s+|\s+\z//gxsm;
+  $anchor =~ s/[^\w\s-]//gxsm;
+  $anchor =~ s/\s/-/gxsm;
+
+  return $anchor;
+}
+
+########################################################################
+sub pod_to_markdown {
+########################################################################
+  my ( $class, $source ) = @_;
+
+  if ( !eval { require Pod::Markdown; 1 } ) {
+    croak "POD conversion requires Pod::Markdown: $EVAL_ERROR";
+  }
+
+  my $markdown = $EMPTY;
+  my $fh       = IO::Scalar->new( \$markdown );
+
+  my $parser = Pod::Markdown->new(
+    markdown_fragment_format => sub {
+      my ( $parser, $fragment ) = @_;
+
+      return $class->normalize_anchor($fragment);
+    },
+  );
+
+  $parser->output_fh($fh);
+  $parser->parse_file($source);
+
+  close $fh;
+
+  return $markdown;
+}
+
+########################################################################
 sub toc_back {
 ########################################################################
   my ($self) = @_;
 
-  my $back_link = lc $self->get_title;
-  $back_link =~ s/\s/-/gxsm;
-
-  return $back_link;
+  return $self->normalize_anchor( $self->get_title );
 }
 
 ########################################################################
@@ -100,6 +140,33 @@ sub back_to_toc {
 }
 
 ########################################################################
+sub _code_fence {
+########################################################################
+  my ( $line, $fence ) = @_;
+
+  if ( defined $fence ) {
+    my $delimiter = substr $fence, 0, 1;
+    my $length    = length $fence;
+
+    return
+      if $line =~ /\A[ ]{0,3}\Q$delimiter\E{$length,}[ \t]*\r?\n?\z/xsm;
+
+    return $fence;
+  }
+
+  if ( $line =~ /\A[ ]{0,3}(`{3,}|~{3,})([^\r\n]*)/xsm ) {
+    my ( $opening, $info ) = ( $1, $2 );
+
+    return
+      if substr( $opening, 0, 1 ) eq q{`} && $info =~ /`/xsm;
+
+    return $opening;
+  }
+
+  return;
+}
+
+########################################################################
 sub finalize_markdown {
 ########################################################################
   my ($self) = @_;
@@ -112,15 +179,14 @@ sub finalize_markdown {
   my $fh = IO::Scalar->new( \$markdown );
 
   my $final_markdown;
-  my $in_code_block;
+  my $fence;
 
   while ( my $line = <$fh> ) {
 
-    if ( $line =~ /\A\s*[`]{3}\s*\z/xsm ) {
-      $in_code_block ^= 1;
-    }
+    my $previous_fence = $fence;
+    $fence = _code_fence( $line, $fence );
 
-    if ($in_code_block) {
+    if ( defined $previous_fence || defined $fence ) {
       $final_markdown .= $line;
       next;
     }
@@ -196,7 +262,7 @@ sub _render_with_text_markdown {
     $self->set_html($html);
   }
   else {
-    $self->fix_anchors( Text::Markdown::Discount::markdown($markdown) );
+    $self->fix_anchors($html);
   }
 
   return $self;
@@ -211,15 +277,13 @@ sub fix_anchors {
 
   my $html;
 
-  # sample:
-  # <div class="markdown-heading"><h1 class="heading-element">Table of Contents</h1><a id="table-of-contents" class="anchor" aria-label="Permalink: Table of Contents" href="#table-of-contents"><span aria-hidden="true" class="octicon octicon-link"></span></a></div>
-
   while ( my $line = <$fh> ) {
-    # remove garbage if there...
-
-    if ( $line =~ m{<h(\d+)([^>]*?)>([^<]+?)</h\d+><a(.*?)/a>(.*?)}xsm ) {
-      $line = "<a$4$5/a><h$1$2>$3</h$1>\n";
-    }
+    # Unwrap the GitHub permalink markup before generating our anchor.
+    $line =~ s{
+      \A([ \t]*)<div[ ]class="markdown-heading">[ \t]*
+      (<h[1-6]\b[^>]*>.*?</h[1-6]>)[ \t]*
+      <a\b[^>]*>.*?</a>[ \t]*</div>([ \t]*\r?\n?)\z
+    }{$1$2$3}xsm;
 
     $html .= _fix_header($line);
   }
@@ -236,18 +300,22 @@ sub _fix_header {
 ########################################################################
   my ($line) = @_;
 
-  return $line if $line !~ /^\s*<h(\d+)>(.*?)<\/h\d>$/xsm;
+  if ( $line =~ m{\A([ \t]*)<h([1-6])((?:[ \t][^>]*)?)>(.*?)</h\2>([ \t]*\r?\n?)\z}xsm ) {
+    my ( $indent, $hn, $attributes, $header, $ending ) = ( $1, $2, $3, $4, $5 );
 
-  my ( $hn, $anchor, $header ) = ( $1, $2, $2 ); ## no critic (ProhibitCaptureWithoutTest)
+    # Explicit heading IDs belong to the author or rendering engine.
+    return $line if $attributes =~ /\s id \s* =/xsm;
 
-  $anchor = lc $anchor;
-  $anchor =~ s/\s+/-/gxsm;  # spaces become '-'
-  $anchor =~ s/[.:\?_.\@'(),\`\*]//xsmg;  # known weird characters, but expect more
-  $anchor =~ s/\///xsmg;
+    my $text = $header;
+    $text =~ s/<[^>]*>//gxsm;
 
-  $line
-    = sprintf qq{<a id="%s" class="anchor" href="#%s"></a><h%s>%s</h%d>\n},
-    $anchor, $anchor, $hn, $header, $hn;
+    my $anchor = __PACKAGE__->normalize_anchor($text);
+
+    return $line if !length $anchor;
+
+    $line = sprintf qq{%s<a id="%s" class="anchor" href="#%s"></a><h%s%s>%s</h%s>%s},
+      $indent, $anchor, $anchor, $hn, $attributes, $header, $hn, $ending;
+  }
 
   return $line;
 }
@@ -298,13 +366,9 @@ sub _render_with_github {
     return $self;
   }
 
-  if ( $self->get_mode eq 'gfm' ) {
-    return $self->fix_anchors( $rsp->{content} );
-  }
-  else {
-    $self->fix_anchors( $rsp->{content} );
-    return $self->fix_github_html( $self->get_html );
-  }
+  $self->fix_github_html( $rsp->{content} );
+
+  return $self->fix_anchors( $self->get_html );
 }
 
 ########################################################################
@@ -312,24 +376,37 @@ sub fix_github_html {
 ########################################################################
   my ( $self, $html_raw ) = @_;
 
-  my $fh = IO::Scalar->new( \$html_raw );
+  # Only rewrite local fragment links and IDs, not external URLs.
+  $html_raw =~ s{(<[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>)}{_fix_github_tag($1)}gxsme;
 
-  my $html = $EMPTY;
-
-  while ( my $line = <$fh> ) {
-    chomp $line;
-
-    $line =~ s/(href|id)=\"\#?user-content-/$1=\"/xsm;
-    $line =~ s/(href|id)=\"\#?\%60.*\%60/$1=\"#$2/xsm;
-
-    $html .= "$line\n";
-  }
-
-  close $fh;
-
-  $self->set_html($html);
+  $self->set_html($html_raw);
 
   return $self;
+}
+
+########################################################################
+sub _fix_github_tag {
+########################################################################
+  my ($tag) = @_;
+
+  $tag =~ s{(\s+(?:id|href)\s*=\s*)(["'])(.*?)\2|("[^"]*"|'[^']*')}{
+    if ( defined $4 ) {
+      $4;
+    }
+    else {
+      my ( $attribute, $quote, $value ) = ( $1, $2, $3 );
+      if ( $attribute =~ /\A\s+id/xsm ) {
+        $value =~ s/\Auser-content-//xsm;
+      }
+      elsif ( $value =~ /\A\#/xsm ) {
+        $value =~ s/\A\#user-content-/\#/xsm;
+        $value =~ s/%60//gxsm;
+      }
+      sprintf '%s%s%s%s', $attribute, $quote, $value, $quote;
+    }
+  }gxsme;
+
+  return $tag;
 }
 
 ########################################################################
@@ -357,42 +434,24 @@ sub create_toc {
 
   my $toc = $self->get_no_title ? $EMPTY : "# \@TOC_TITLE\@\n\n";
 
-  my $in_code_block = $FALSE;
+  my $fence;
 
-  while (<$fh>) {
-    chomp;
+  while ( my $line = <$fh> ) {
+    my $previous_fence = $fence;
+    $fence = _code_fence( $line, $fence );
 
-    if (/^\s*```/xsm) {
-      $in_code_block = $in_code_block ? $FALSE : $TRUE;
-      next;
-    }
+    next if defined $previous_fence || defined $fence;
 
-    next if $in_code_block;
+    chomp $line;
 
-    /^(\#+)\s+(.*?)$/xsm && do {
+    $line =~ /^(\#+)\s+(.*?)$/xsm && do {
       my $level = $1;
 
       my $indent = $SPACE x ( 2 * ( length($level) - 1 ) );
 
       my $topic = $2;
 
-      my $link = $topic;
-
-      $link =~ s/^\s*(.*)\s*$/$1/xsm;
-
-      $link =~ s/\s+/-/gxsm;  # spaces become '-'
-
-      $link =~ s/[\?\_:.\@'(),\`\*]//xsmg;  # known weird characters, but expect more
-
-      $link =~ s/\///xsmg;
-
-      $link = lc $link;
-
-      # remove HTML entities
-      $link =~ s/&\#\d+;//xsmg;
-
-      # remove escaped entities and remaining noisy characters
-      $link =~ s/[{}&]//xsmg;
+      my $link = $self->normalize_anchor($topic);
 
       $toc .= sprintf "%s* [%s](#%s)\n", $indent, $topic, $link;
     };
@@ -477,45 +536,101 @@ __END__
 
 =head1 NAME
 
-Markdown::Render - Render markdown as HTML
+Markdown::Render - Process Markdown, convert POD, and render HTML
 
 =head1 SYNOPSIS
 
  use Markdown::Render;
 
- my $md = Markdown::Render->new( infile => 'README.md');
+ my $md = Markdown::Render->new( infile => 'README.md.in' );
 
- $md->render_markdown->print_html;
+ $md->finalize_markdown;
+ print $md->get_markdown;
 
-...or from the command line to create HTML
+ # Render the processed Markdown as a complete HTML document.
+ $md->render_markdown->print_html( body => 1 );
 
- md-utils.pl -r README.md > README.html
+ # Convert POD to Markdown.
+ my $markdown = Markdown::Render->pod_to_markdown('module.pod');
 
-...or from the command line to replace render custom tags
+From the command line:
 
- md-utils.pl README.md.in > README.md
+ markdown-render README.md.in > README.md
+ markdown-render --render README.md > README.html
+ markdown-render --both README.md.in > README.html
+ markdown-render --pod lib/My/Module.pm > README.md
 
 =head1 DESCRIPTION
 
-Renders markdown as HTML using either GitHub's API or
-L<Text::Markdown::Discount>. Optionally adds additional metadata to markdown
-document using custom tags.
+Markdown::Render is a documentation processing utility. It provides
+three independent operations:
 
-See
-L<README.md|https://github.com/rlauer6/markdown-utils/blob/master/README.md>
-for more details.
+=over 4
 
-I<Note: This module originally used L<Text::Markdown> as an
-alternative to using the GitHub API however, there are too many bugs
-and idiosyncracies in that module. This module will now use
-L<Text::Markdown::Discount> which is not only faster, but seems to be
-more compliant with GFM.>
+=item * Process Markdown directives to generate a table of contents,
+back links, dates and Git author metadata.
 
-I<Note: Text::Markdown::Discount relies on the text-markdown library
-which did not actually support all of the markdown features (including
-code fencing).  You can find an updated version of
-L<Text::Markdown::Discount> here:
-L<https://github.com/rlauer6/text-markdown-discount>>
+=item * Convert POD to Markdown with internal link fragments compatible
+with the heading normalization used by this module.
+
+=item * Render Markdown as HTML using GitHub's Markdown API or
+L<Text::Markdown::Discount>.
+
+=back
+
+These operations can be combined or used independently. Processing
+Markdown directives does not require access to GitHub or an HTML
+rendering engine.
+
+POD conversion requires the optional L<Pod::Markdown> module.
+Local HTML rendering requires the optional L<Text::Markdown::Discount>
+module. If the latter cannot be loaded, rendering falls back to the
+GitHub API. GitHub rendering sends the Markdown to an external service.
+
+For a version of Text::Markdown::Discount with code fence support, see
+L<https://github.com/rlauer6/text-markdown-discount>.
+
+=head1 MARKDOWN DIRECTIVES
+
+Directives are expanded by C<finalize_markdown>. The original
+Markdown is replaced by the processed Markdown.
+
+=over 4
+
+=item * C<@TOC@>
+
+Insert a table of contents generated from hash-prefixed headings.
+Place this directive at the beginning of its own line. Prefix a
+heading with C<!#> instead of C<#> to omit it from the table of contents.
+The exclamation mark is removed during processing.
+
+=item * C<@TOC_TITLE@>
+
+Insert the configured table of contents title.
+
+=item * C<@TOC_BACK@>
+
+Insert a link back to the table of contents. Supply custom link text
+with C<@TOC_BACK(Back to Index)@>. If the TOC title is suppressed,
+provide a corresponding heading yourself if you need back links.
+
+=item * C<@DATE@>, C<@DATE(format)@>
+
+Insert the current date using L<Date::Format> format strings.
+The default format is C<%Y-%m-%d>.
+
+=item * C<rlauer6>, C<rclauer@gmail.com>
+
+Insert the configured Git username and email address. The command-line
+utility reads these values from repository-local and global Git
+configuration files. Programmatic callers may supply them directly.
+
+=back
+
+Directives and headings inside recognized backtick- or tilde-fenced
+code blocks are left untouched. The processor is not a complete
+Markdown parser; indented code blocks and fences nested within lists
+or block quotes are not separately recognized.
 
 =head1 METHODS AND SUBROUTINES
 
@@ -523,8 +638,8 @@ L<https://github.com/rlauer6/text-markdown-discount>>
 
  new( options )
 
-Any of the options passed to the C<new> method can also be set or
-retrieved use the C<set_NAME> or C<get_NAME> methods.
+Accepts a hash or hash reference of options. Accessor-backed options
+can also be set or retrieved using C<set_NAME> and C<get_NAME> methods.
 
 =over 5
 
@@ -548,7 +663,8 @@ Email address of the git user that is used in the C<GIT_EMAIL> tag.
 
 =item infile
 
-Path to a file in markdow format.
+Path to a Markdown file. When supplied, the constructor reads the file
+into the Markdown attribute.
 
 =item markdown
 
@@ -569,9 +685,63 @@ default: false
 
 =item title
 
-Title to be used for the table of contents.
+Title to be used for the table of contents. The default is
+C<Table of Contents>.
+
+=item raw
+
+Return the HTML engine output without anchor postprocessing.
+
+=item nocss
+
+Suppress the default CSS URL when no explicit CSS value is supplied.
+This is a constructor option, not an accessor.
 
 =back
+
+=head2 normalize_anchor
+
+  my $anchor = Markdown::Render->normalize_anchor('What Belongs in project.mk');
+
+Returns a lowercase fragment identifier without the leading hash.
+HTML entities are decoded, punctuation other than underscores and
+hyphens is removed, and whitespace is converted to hyphens.
+The method accepts heading text, not arbitrary HTML or Markdown markup.
+It does not disambiguate duplicate headings.
+
+=head2 pod_to_markdown
+
+  my $markdown = Markdown::Render->pod_to_markdown('module.pod');
+
+Converts POD from a filename or an open filehandle to Markdown and
+returns the resulting text. Internal link fragments use the same
+normalization as C<create_toc> and the generated HTML anchors.
+
+L<Pod::Markdown> is an optional dependency and is loaded only when
+this method is invoked. An exception is thrown if it is unavailable.
+The method does not interpolate Markdown::Render directives or render
+HTML; use C<finalize_markdown> and C<render_markdown> as appropriate.
+
+As with Markdown headings, duplicate heading names are not
+independently disambiguated by this method. Links to POD list items
+may not have corresponding anchors in Markdown.
+
+=head2 create_toc
+
+Returns the generated table of contents as Markdown without changing
+the stored Markdown. The title, when enabled, is represented by the
+C<@TOC_TITLE@> directive until interpolation.
+
+=head2 back_to_toc
+
+ my $link = $md->back_to_toc('Back to Index');
+
+Returns a Markdown link to the normalized table of contents title.
+The default link text is C<Back to Table of Contents>.
+
+=head2 toc_back
+
+Returns the normalized table of contents title without a leading hash.
 
 =head2 finalize_markdown
 
@@ -579,40 +749,48 @@ Updates the markdown by interpolating the custom keywords. Invoking this
 method will create a table of contents and replace keywords with their
 values.
 
-Invoke this method prior to invoking C<render_markdown>.
+Invoke this method before C<render_markdown> when directive expansion
+is desired. Rendering alone does not expand directives.
 
 Returns the L<Markdown::Render> object.
 
 =head2 render_markdown
 
-Passes the markdown to GitHub's markdown rendering engine. After
-invoking this method you can retrieve the processed html by invoking
-C<get_html> or create a fully rendered HTML page using the C<print_html>
-method.
+Renders the current Markdown using the configured engine. Retrieve the
+result using C<get_html>, or output it using C<print_html>. Unless raw
+mode is enabled, the HTML is postprocessed to provide heading anchors
+and, for GitHub, adjust local fragment references.
 
 Returns the L<Markdown::Render> object.
 
 =head2 print_html
 
- print_html(options)
+ print_html( body => 1, fh => $fh )
 
-Outputs the fully rendered HTML page.
+Writes the rendered HTML to the supplied filehandle, or STDOUT.
+Without a true C<body> option, only the HTML fragment is printed.
 
 =over 5
 
 =item css
 
-URL of a CSS style sheet to include in the head section. If no CSS
-file option is passed a default CSS file will b used. If a CSS element
-is passed but it is undefined or empty, then no CSS will be specified
-in the final document.
+URL of a CSS style sheet to include in the head section. If omitted,
+uses the renderer CSS attribute. An explicit undefined or empty value
+suppresses the stylesheet link.
 
 =item title
 
-Title to be added in the head section of the document. If no title
-option is passed the name of the file will be use as the title. If an
-title option is passed but is undefined or empty, no title element
-will be added to the document.
+Title to be added in the head section of the document. If omitted,
+uses the renderer input filename. An explicit undefined or empty value
+suppresses the title element.
+
+=item body
+
+If true, wrap the rendered fragment in an HTML document.
+
+=item fh
+
+Output filehandle. Defaults to STDOUT.
 
 =back
 
@@ -624,7 +802,7 @@ Rob Lauer - rlauer6@comcast.net
 
 This software is licensed under the same terms as Perl.
 
-=head1 SEE OTHER
+=head1 SEE ALSO
 
 L<GitHub Markdown API|https://docs.github.com/en/rest/markdown>
 L<Text::Markdown::Discount>

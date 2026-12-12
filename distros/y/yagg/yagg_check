@@ -1,0 +1,389 @@
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+
+use Getopt::Std;
+use File::Basename ();
+use File::Spec;
+use Digest::MD5;
+use Time::HiRes ();
+use POSIX ();
+use yagg::Config ();
+
+use vars qw( $VERSION );
+
+$VERSION = '2.0000';
+
+sub usage
+{
+  print STDERR <<"EOF";
+usage: yagg_check [-n count] [-t seconds] [-o directory] [-j jobs]
+         grammar.yg [terminals.lg] max_length
+
+Builds a generator for the grammar with yagg, and a parser for it with bison,
+then generates the strings of each length from 1 to max_length and checks
+that bison's parser accepts every one, and that none is printed twice.
+
+-n Check this many random strings of each length
+-t Stop after this many seconds in all
+-o The directory for the generator and parser. The default is the grammar's
+   name with "_check" added, in the current directory. A later run with the
+   same files skips building.
+-j Run this many build jobs at once (passed to yagg)
+EOF
+
+  exit 2;
+}
+
+my %opts;
+getopts('n:t:o:j:', \%opts) or usage();
+usage() unless @ARGV == 2 || @ARGV == 3;
+
+my $max_length = pop @ARGV;
+my ($grammar, $terminals) = @ARGV;
+
+usage() unless $max_length =~ /^\d+$/ && $max_length >= 1;
+usage() if defined $opts{'n'} && $opts{'n'} !~ /^[1-9]\d*$/;
+usage() if defined $opts{'t'} && $opts{'t'} !~ /^\d+(\.\d+)?$/;
+usage() if defined $opts{'j'} && $opts{'j'} !~ /^[1-9]\d*$/;
+
+foreach my $file (grep { defined } $grammar, $terminals)
+{
+  die "yagg_check: $file doesn't exist\n" unless -f $file;
+}
+
+my $directory = defined $opts{'o'} ? $opts{'o'} :
+  File::Basename::basename($grammar, '.yg') . '_check';
+$directory = File::Spec->rel2abs($directory);
+
+Build($directory, $grammar, $terminals, $opts{'j'});
+exit Check_Lengths($directory, $max_length, $opts{'n'}, $opts{'t'});
+
+# --------------------------------------------------------------------------
+
+# yagg as a command: the one next to this script, or the one in the PATH
+sub Yagg_Command
+{
+  my $here = File::Basename::dirname(File::Spec->rel2abs($0));
+  my $yagg = File::Spec->catfile($here, 'yagg');
+  return ($^X, $yagg) if -f $yagg;
+  return ('yagg');
+}
+
+# --------------------------------------------------------------------------
+
+# A digest of everything that the generator and the parser are built from:
+# the input files, yagg itself and the files it copies into its output
+sub Build_Digest
+{
+  my ($files, @yagg) = @_;
+
+  my $md5 = Digest::MD5->new;
+  $md5->add(join "\0", @yagg);
+
+  my @queue = (@$files, $yagg[-1], $yagg::Config{'template_path'});
+  while (@queue)
+  {
+    my $file = shift @queue;
+    if (-d $file)
+    {
+      opendir my $dh, $file or die "yagg_check: Can't read $file: $!\n";
+      unshift @queue, map { "$file/$_" } sort grep { !/^\.\.?$/ } readdir $dh;
+      closedir $dh;
+    }
+    elsif (-f $file)
+    {
+      open my $fh, '<', $file or die "yagg_check: Can't read $file: $!\n";
+      binmode $fh;
+      $md5->add("\0$file\0");
+      $md5->addfile($fh);
+      close $fh;
+    }
+  }
+
+  return $md5->hexdigest;
+}
+
+# --------------------------------------------------------------------------
+
+sub Build
+{
+  my ($directory, $grammar, $terminals, $jobs) = @_;
+
+  my @yagg = Yagg_Command();
+  my @inputs = grep { defined } $grammar, $terminals;
+  my $digest = Build_Digest([ map { File::Spec->rel2abs($_) } @inputs ], @yagg);
+
+  # yagg finds its modules where this script found them
+  local $ENV{'PERL5LIB'} = join(':', grep { !ref } @INC);
+
+  my $stamp = "$directory/.yagg_check";
+  if (-x "$directory/progs/generate" && -x "$directory/progs/check" &&
+      -f $stamp)
+  {
+    open my $fh, '<', $stamp or die "yagg_check: Can't read $stamp: $!\n";
+    my $old = <$fh>;
+    close $fh;
+    if (defined $old && $old eq "$digest\n")
+    {
+      print "Generator and parser are up to date in $directory\n";
+      return;
+    }
+  }
+
+  unlink $stamp;
+
+  my @command = (@yagg, '-b', '-m', '-o', $directory,
+    (defined $jobs ? ('-M', "-j$jobs") : ()), @inputs);
+  print "Building: @command\n";
+  system(@command) == 0 or die "yagg_check: yagg failed\n";
+
+  open my $fh, '>', $stamp or die "yagg_check: Can't write $stamp: $!\n";
+  print $fh "$digest\n";
+  close $fh;
+}
+
+# --------------------------------------------------------------------------
+
+# Generates the strings of each length and checks them. Returns the exit
+# status: 0 if all is well, 1 if a string was rejected or duplicated, or the
+# generator failed.
+sub Check_Lengths
+{
+  my ($directory, $max_length, $count, $seconds) = @_;
+
+  my $deadline = defined $seconds ? Time::HiRes::time() + $seconds : undef;
+  my ($total, $total_rejected, $total_duplicates) = (0, 0, 0);
+  my $failed = 0;
+
+  foreach my $length (1 .. $max_length)
+  {
+    my $left = defined $deadline ? $deadline - Time::HiRes::time() : undef;
+    if (defined $left && $left <= 0)
+    {
+      print "Time is up before length $length\n";
+      last;
+    }
+
+    my $start = Time::HiRes::time();
+    my $result = Check_Length($directory, $length, $count, $left);
+    my $elapsed = sprintf('%.1f', Time::HiRes::time() - $start);
+
+    if ($result->{'timed out'})
+    {
+      print "Length $length: stopped after ${elapsed} s, out of time\n";
+      last;
+    }
+
+    if ($result->{'error'})
+    {
+      print "Length $length: $result->{'error'} (${elapsed} s)\n";
+      $failed = 1;
+      last;
+    }
+
+    $total += $result->{'checked'};
+    $total_rejected += $result->{'rejected'};
+    $total_duplicates += $result->{'duplicates'};
+
+    print "Length $length: $result->{'checked'} strings, " .
+      "$result->{'rejected'} rejected, $result->{'duplicates'} duplicates" .
+      " (${elapsed} s)\n";
+    print "  $_\n" foreach @{ $result->{'problems'} };
+    print "  ... and more\n" if $result->{'more problems'};
+  }
+
+  print "In all: $total strings, $total_rejected rejected, " .
+    "$total_duplicates duplicates\n";
+
+  return $failed || $total_rejected || $total_duplicates ? 1 : 0;
+}
+
+# --------------------------------------------------------------------------
+
+sub Check_Length
+{
+  my ($directory, $length, $count, $seconds) = @_;
+
+  my $generate_status = "$directory/generate.status";
+  my $generate_errors = "$directory/generate.errors";
+  unlink $generate_status, $generate_errors;
+
+  # The checker parses the strings of the first start symbol
+  my $start = `'$directory/progs/check' -s`;
+  chomp $start;
+  return { 'error' => "the parser didn't name its start symbol" }
+    if $? || $start !~ /^[\w.]+$/;
+
+  my $command = "{ '$directory/progs/generate' " .
+    (defined $count ? "-n $count " : '') . "$start " .
+    "$length 2> '$generate_errors'; echo \$? > '$generate_status'; } | " .
+    "'$directory/progs/check' -d";
+
+  # The generator and checker run in a process group of their own, so that
+  # they can be stopped together when time is up
+  pipe(my $reader, my $writer) or die "yagg_check: Can't make a pipe: $!\n";
+  my $pid = fork;
+  die "yagg_check: Can't fork: $!\n" unless defined $pid;
+
+  if ($pid == 0)
+  {
+    close $reader;
+    POSIX::setpgid(0, 0);
+    open STDOUT, '>&', $writer or die "yagg_check: Can't redirect: $!\n";
+    exec '/bin/sh', '-c', $command;
+    die "yagg_check: Can't run the generator: $!\n";
+  }
+
+  close $writer;
+
+  my %result = ('checked' => 0, 'rejected' => 0, 'duplicates' => 0,
+    'problems' => []);
+  my $summary;
+
+  my $timed_out = 0;
+  eval
+  {
+    local $SIG{'ALRM'} = sub { die "timeout\n" };
+    Time::HiRes::alarm($seconds) if defined $seconds;
+
+    while (my $line = <$reader>)
+    {
+      chomp $line;
+      if ($line =~ /^Checked (\d+) strings, (\d+) rejected(?:, (\d+) duplicates)?$/)
+      {
+        $summary = [ $1, $2, $3 || 0 ];
+      }
+      elsif ($line =~ /^(REJECTED|DUPLICATE)/)
+      {
+        if (@{ $result{'problems'} } < 10)
+        {
+          push @{ $result{'problems'} }, $line;
+        }
+        else
+        {
+          $result{'more problems'} = 1;
+        }
+      }
+      elsif (@{ $result{'problems'} } && !$result{'more problems'} &&
+             $result{'problems'}[-1] !~ /^Checked/)
+      {
+        # A string with newlines goes on
+        $result{'problems'}[-1] .= "\n  $line";
+      }
+    }
+
+    Time::HiRes::alarm(0) if defined $seconds;
+  };
+
+  if ($@)
+  {
+    die $@ unless $@ eq "timeout\n";
+    kill 'TERM', -$pid;
+    $timed_out = 1;
+  }
+
+  close $reader;
+  waitpid $pid, 0;
+
+  return { 'timed out' => 1 } if $timed_out;
+
+  my $status = '';
+  if (open my $fh, '<', $generate_status)
+  {
+    $status = <$fh>;
+    close $fh;
+    chomp $status if defined $status;
+  }
+
+  my $errors = '';
+  if (open my $fh, '<', $generate_errors)
+  {
+    local $/;
+    $errors = <$fh>;
+    close $fh;
+  }
+  unlink $generate_status, $generate_errors;
+
+  # A length with no strings
+  if ($status ne '0' &&
+      $errors =~ /No strings of length|greater than or equal|must provide a number/)
+  {
+    return { %result, 'checked' => 0 };
+  }
+
+  if ($status ne '0')
+  {
+    $errors =~ s/\s+$//;
+    $errors = (split /\n/, $errors)[-1] || '' ;
+    return { 'error' => "the generator failed (exit status $status): $errors" };
+  }
+
+  return { 'error' => "the parser printed no summary" } unless $summary;
+
+  @result{'checked', 'rejected', 'duplicates'} = @$summary;
+  return \%result;
+}
+
+# --------------------------------------------------------------------------
+
+=head1 NAME
+
+yagg_check - check the strings that yagg generates with bison
+
+=head1 SYNOPSIS
+
+  yagg_check grammar.yg 5
+  yagg_check grammar.yg terminals.lg 5
+  yagg_check -n 1 -t 1800 grammar.yg 1000
+
+=head1 DESCRIPTION
+
+B<yagg_check> builds a generator for the grammar with C<yagg -b>, which also
+builds F<progs/check>, a bison parser for the same grammar. It then generates
+the strings of each length from 1 to the maximum length, and checks that the
+parser accepts every one of them, and that no string is printed twice. It
+prints a line for each length, and the first strings of that length that
+failed, and exits with status 1 if any string failed or the generator did.
+
+The generator and the parser are kept in the output directory. A later run
+whose grammar, terminal file and yagg are unchanged skips building them.
+
+=head1 OPTIONS
+
+=over
+
+=item B<-n> count
+
+Check this many random strings of each length (see B<-n> in L<yagg>),
+instead of all of them.
+
+=item B<-t> seconds
+
+Stop when this much time has passed in all, even during a length.
+
+=item B<-o> directory
+
+Where to build the generator and parser. The default is the grammar's name
+with C<_check> added, in the current directory.
+
+=item B<-j> jobs
+
+Run this many build jobs at once.
+
+=back
+
+=head1 BISON
+
+The parser needs bison, which yagg finds in the PATH, or in YAGG_BISON. Its
+lexer knows each terminal by the values that yagg generates for it, so two
+terminals with a value in common can't be told apart. It reads the values of
+a terminal from the user's class by calling the class, up to 100,000 of
+them. A grammar with several start symbols is checked only for the first.
+
+=head1 AUTHOR
+
+David Coppit E<lt>david@coppit.orgE<gt>
+
+=cut

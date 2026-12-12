@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Command::rebuild_vectors;
 use v5.38;
 use Mojo::Base 'Mojolicious::Command', -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 use MCP::Server::KnowledgeStore::TermWeight;
 
@@ -132,7 +132,7 @@ MCP::Server::KnowledgeStore::Command::rebuild_vectors - Rebuild the TF-IDF vecto
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

@@ -1,0 +1,62 @@
+---
+abstract: 'an opinionated formatter for Perl, in the spirit of Prettier'
+author:
+  - 'Philipp Busse <pmb@heise.de>'
+build_requires:
+  Test2::V0: '0'
+configure_requires:
+  Module::Build: '0.4005'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Perlier
+no_index:
+  directory:
+    - t
+    - xt
+    - builder
+    - vendor
+    - csrc
+    - author
+    - corpus
+    - examples
+    - logo
+provides:
+  Perlier:
+    file: lib/Perlier.pm
+    version: v1.1.0
+  Perlier::Config:
+    file: lib/Perlier/Config.pm
+  Perlier::Doc:
+    file: lib/Perlier/Doc.pm
+  Perlier::Formatter:
+    file: lib/Perlier/Formatter.pm
+  Perlier::Glob:
+    file: lib/Perlier/Glob.pm
+  Perlier::Ignore:
+    file: lib/Perlier/Ignore.pm
+  Perlier::Printer:
+    file: lib/Perlier/Printer.pm
+  Perlier::Result:
+    file: lib/Perlier.pm
+  Perlier::Tree:
+    file: lib/Perlier/Tree.pm
+    version: v1.1.0
+  Perlier::Verify:
+    file: lib/Perlier/Verify.pm
+requires:
+  IPC::Run3: '0'
+  JSON::PP: '0'
+  YAML::PP: '0.039'
+  perl: v5.26.0
+  version: '0.9909'
+resources:
+  bugtracker: https://github.com/pmb0/perlier/issues
+  homepage: https://github.com/pmb0/perlier
+  repository: https://github.com/pmb0/perlier.git
+version: 1.1.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 0

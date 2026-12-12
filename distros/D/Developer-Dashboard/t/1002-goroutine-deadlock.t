@@ -2,6 +2,7 @@ use strict;
 use warnings FATAL => 'all';
 
 use Capture::Tiny qw(capture);
+use Config ();
 use Cwd qw(abs_path);
 use File::Spec;
 use File::Temp qw(tempdir);
@@ -35,6 +36,9 @@ use Test::More;
 my $repo_root = abs_path('.');
 my $blib_lib  = File::Spec->catdir( $repo_root, 'blib', 'lib' );
 my $blib_arch = File::Spec->catdir( $repo_root, 'blib', 'arch' );
+
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 
 my $timeout_bin = _find_command( qw(timeout gtimeout) );
 plan skip_all => 'GoRoutine deadlock test requires a timeout binary (timeout or gtimeout) on PATH'

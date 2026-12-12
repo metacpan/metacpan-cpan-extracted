@@ -8,7 +8,7 @@ use Encode ();
 use JSON::XS ();
 use Developer::Dashboard::Version ();
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 our @EXPORT  = qw(menu);
 
 require Developer::Dashboard::HtmlEscape;
@@ -152,7 +152,7 @@ sub _build_item {
 
     die "each menu setting must be a hashref\n" unless ref($spec) eq 'HASH';
 
-    my %allowed = map { $_ => 1 } qw(name icon click menu click_stay);
+    my %allowed = map { $_ => 1 } qw(name icon click menu click_stay hint detail);
     for my $key (keys %$spec) {
         die "unknown menu setting '$key'\n" unless $allowed{$key};
     }
@@ -162,6 +162,12 @@ sub _build_item {
 
     my $name = _text($spec->{name}, 'name');
     my $icon = _text($spec->{icon}, "menu setting '$name' icon");
+    my $hint = exists $spec->{hint}
+        ? _text($spec->{hint}, "menu setting '$name' hint")
+        : undef;
+    my $detail = exists $spec->{detail}
+        ? _text($spec->{detail}, "menu setting '$name' detail")
+        : undef;
     die "menu setting requires non-empty name\n" unless length $name;
     die "duplicate menu name '$name'\n" if $seen->{$name}++;
 
@@ -194,6 +200,8 @@ sub _build_item {
         parent     => $parent,
         name       => $name,
         icon       => $icon,
+        hint       => $hint,
+        detail     => $detail,
         click      => $click,
         click_stay => $click_stay,
         children   => [],
@@ -207,6 +215,8 @@ sub _build_item {
         icon       => $icon,
         click_stay => $click_stay ? JSON::XS::true : JSON::XS::false,
     );
+    $native{hint}   = $hint   if defined $hint;
+    $native{detail} = $detail if defined $detail;
 
     if (exists $spec->{click}) {
         $native{click} = ref($spec->{click}) eq 'CODE'
@@ -315,6 +325,29 @@ sub _set_icon {
     return $item;
 }
 
+sub _set_payloads {
+    my ($self, $item, $hint, $detail) = @_;
+
+    # No removed-item refusal, unlike _set_icon: the payloads
+    # pair is the item's stored data as well as its native face -
+    # the poll and the click path set it on live items, and the
+    # pair stays settable and readable for the item's whole
+    # recorded life, as the payloads getter always answers.
+    $hint   = _text($hint, 'hint');
+    $detail = _text($detail, 'detail');
+    $item->{hint}   = $hint;
+    $item->{detail} = $detail;
+
+    _json_command({
+        op     => 'payloads',
+        name   => $item->{name},
+        hint   => $hint,
+        detail => $detail,
+    });
+
+    return $item;
+}
+
 sub _dispatch_events {
     my ($self, $rt) = @_;
     return unless $rt && $rt->{active};
@@ -393,6 +426,13 @@ sub icon {
     return $self->{icon} unless @args;
     die "icon() takes exactly one value\n" unless @args == 1;
     return $self->{root}->_set_icon($self, $args[0]);
+}
+
+sub payloads {
+    my ($self, @args) = @_;
+    return ($self->{hint}, $self->{detail}) unless @args;
+    die "payloads() takes exactly two values\n" unless @args == 2;
+    return $self->{root}->_set_payloads($self, @args);
 }
 
 sub menu { return $_[0]{root} }

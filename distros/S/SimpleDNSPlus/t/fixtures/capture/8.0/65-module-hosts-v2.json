@@ -1,0 +1,479 @@
+{
+   "exchanges" : [
+      {
+         "label" : "a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Sections\" : [\r\n    {\r\n      \"ID\" : \"general\",\r\n      \"Text\" : \"General Status\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"state\",\r\n          \"Text\" : \"Current state\",\r\n          \"Value\" : 1,\r\n          \"ValueText\" : \"Running\"\r\n        },\r\n        {\r\n          \"ID\" : \"uptime\",\r\n          \"Text\" : \"Server uptime\",\r\n          \"Value\" : 1679,\r\n          \"ValueText\" : \"27 minutes, 59 seconds\"\r\n        },\r\n        {\r\n          \"ID\" : \"zones\",\r\n          \"Text\" : \"DNS zones\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"cached\",\r\n          \"Text\" : \"DNS records cached\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InReq\",\r\n      \"Text\" : \"DNS Requests Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"udp\",\r\n          \"Text\" : \"UDP\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"tcp\",\r\n          \"Text\" : \"TCP\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"rd\",\r\n          \"Text\" : \"Recursive (RD)\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"OpCode0\",\r\n          \"Text\" : \"OpCode 0 - Request\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"QType1\",\r\n          \"Text\" : \"Query record type A\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"classIN\",\r\n          \"Text\" : \"Query class IN\",\r\n          \"Value\" : 13\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"DropReq\",\r\n      \"Text\" : \"Dropped/Ignored DNS Requests\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"repeat\",\r\n          \"Text\" : \"Repeat requests\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ipblock\",\r\n          \"Text\" : \"IP Blocking\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"stealth\",\r\n          \"Text\" : \"Lame request Stealth option\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify request not matched\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"maxrecur\",\r\n          \"Text\" : \"Exceeded max. parallel recursive\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreroot\",\r\n          \"Text\" : \"Ignored UDP request for <root>\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreudpany\",\r\n          \"Text\" : \"Ignored UDP 'ANY' request\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreplugin\",\r\n          \"Text\" : \"Ignore DNS request plug-in\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutResp\",\r\n      \"Text\" : \"DNS Responses Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"aa\",\r\n          \"Text\" : \"Authoritative (AA)\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"tc\",\r\n          \"Text\" : \"Truncated (TC)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ra\",\r\n          \"Text\" : \"Recursion Available (RA)\",\r\n          \"Value\" : 13\r\n        },\r\n        {\r\n          \"ID\" : \"rcode0\",\r\n          \"Text\" : \"RCODE 0 - No Error\",\r\n          \"Value\" : 13\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutReq\",\r\n      \"Text\" : \"DNS Requests Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 46\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"zt\",\r\n          \"Text\" : \"Zone transfer\",\r\n          \"Value\" : 14\r\n        },\r\n        {\r\n          \"ID\" : \"ixfr\",\r\n          \"Text\" : \"Incremental zone transfer (IXFR)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"soarefresh\",\r\n          \"Text\" : \"Zone SOA refresh\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InResp\",\r\n      \"Text\" : \"DNS Responses Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 32\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"ReqPerSec\" : [\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0\r\n  ]\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-module-host.test. hostmaster.capture-module-host.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-module-host.test.\r\nns1\tIN\tA\t192.0.2.1\r\nhome\tIN\tAAAA\t2001:db8::1\r\nhome\tIN\tTXT\t\"stays\"\r\nalias\tIN\tCNAME\thome.capture-module-host.test.\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-host.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "2026010101",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone inside it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/inner.capture-module-host.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone inside it",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.inner.capture-module-host.test. hostmaster.inner.capture-module-host.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.inner.capture-module-host.test.\r\nns1\tIN\tA\t192.0.2.1\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/inner.capture-module-host.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "2026010101",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "one address for a host",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-host.test&ip=192.0.2.10"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the records after that",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test. hostmaster.capture-module-host.test. 2026121101 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"alias.capture-module-host.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"home.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.10\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"stays\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "several addresses, with a TTL",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-host.test&ip=192.0.2.11%2C2001%3Adb8%3A%3A11%2C192.0.2.12&ttl=120&comment=set%20by%20a%20test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the records with them",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test. hostmaster.capture-module-host.test. 2026121102 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"alias.capture-module-host.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"home.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 120,\r\n    \"Data\" : \"192.0.2.12\",\r\n    \"Comment\" : \"set by a test\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 120,\r\n    \"Data\" : \"192.0.2.11\",\r\n    \"Comment\" : \"set by a test\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"stays\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 120,\r\n    \"Data\" : \"2001:db8::11\",\r\n    \"Comment\" : \"set by a test\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "IPv6 addresses alone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-host.test&ip=2001%3Adb8%3A%3A12%2C2001%3Adb8%3A%3A13"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the records with those",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test. hostmaster.capture-module-host.test. 2026121103 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"alias.capture-module-host.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"home.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"stays\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"2001:db8::13\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"2001:db8::12\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "one address again, with a TTL",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-host.test&ip=192.0.2.13&ttl=300"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the records at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test. hostmaster.capture-module-host.test. 2026121104 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"alias.capture-module-host.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"home.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 300,\r\n    \"Data\" : \"192.0.2.13\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"stays\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "an address for the zone itself",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=capture-module-host.test&ip=192.0.2.20"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "a host of the zone inside",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=www.inner.capture-module-host.test&ip=192.0.2.30"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the records of the zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test. hostmaster.capture-module-host.test. 2026121105 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.20\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"alias.capture-module-host.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"home.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 300,\r\n    \"Data\" : \"192.0.2.13\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"stays\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records of the zone inside",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/inner.capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"inner.capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.inner.capture-module-host.test. hostmaster.inner.capture-module-host.test. 2026121101 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"inner.capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.inner.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.inner.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"www.inner.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.30\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a host that is a CNAME",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=alias.capture-module-host.test&ip=192.0.2.40"
+         },
+         "response" : {
+            "body" : "IP 192.0.2.40 in conflict",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "a host of no zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-nohost.test&ip=192.0.2.50"
+         },
+         "response" : {
+            "body" : "Host name not in any primary zone",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "remove the addresses of a host",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-host.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the records without them",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test. hostmaster.capture-module-host.test. 2026121106 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.20\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"alias.capture-module-host.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"home.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"stays\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove them again",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-host.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "remove those of a host of no zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-nohost.test"
+         },
+         "response" : {
+            "body" : "Host name not in any primary zone",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "a secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-hostsec.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a secondary zone",
+         "request" : {
+            "body" : "{\"PrimaryIP\":\"192.0.2.200\",\"Type\":\"Secondary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-hostsec.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "a host of a secondary zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-hostsec.test&ip=192.0.2.60"
+         },
+         "response" : {
+            "body" : "Host name not in any primary zone",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "suspend the zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-module-host.test/suspend"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "a host of a suspended zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/updatehost?name=home.capture-module-host.test&ip=192.0.2.70"
+         },
+         "response" : {
+            "body" : "Host name not in any primary zone",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "the records of the suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-host.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test. hostmaster.capture-module-host.test. 2026121107 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.20\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-host.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"alias.capture-module-host.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"home.capture-module-host.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"home.capture-module-host.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"stays\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-host.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the zones",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/inner.capture-module-host.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete the zones",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-host.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete the zones",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-hostsec.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "module-hosts-v2",
+   "server" : "8.0"
+}

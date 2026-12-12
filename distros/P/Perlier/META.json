@@ -1,0 +1,112 @@
+{
+   "abstract" : "an opinionated formatter for Perl, in the spirit of Prettier",
+   "author" : [
+      "Philipp Busse <pmb@heise.de>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Minilla/v3.3.2",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : "2"
+   },
+   "name" : "Perlier",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "xt",
+         "builder",
+         "vendor",
+         "csrc",
+         "author",
+         "corpus",
+         "examples",
+         "logo"
+      ]
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "Module::Build" : "0.4005"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "CPAN::Uploader" : "0",
+            "Minilla" : "v3.1.0",
+            "Perl::Tidy" : "== 20260826",
+            "Test::CPAN::Meta" : "0",
+            "Test::MinimumVersion::Fast" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
+            "Test::Pod" : "1.41",
+            "Test::Spellunker" : "v0.2.7",
+            "Version::Next" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "IPC::Run3" : "0",
+            "JSON::PP" : "0",
+            "YAML::PP" : "0.039",
+            "perl" : "v5.26.0",
+            "version" : "0.9909"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test2::V0" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "Perlier" : {
+         "file" : "lib/Perlier.pm",
+         "version" : "v1.1.0"
+      },
+      "Perlier::Config" : {
+         "file" : "lib/Perlier/Config.pm"
+      },
+      "Perlier::Doc" : {
+         "file" : "lib/Perlier/Doc.pm"
+      },
+      "Perlier::Formatter" : {
+         "file" : "lib/Perlier/Formatter.pm"
+      },
+      "Perlier::Glob" : {
+         "file" : "lib/Perlier/Glob.pm"
+      },
+      "Perlier::Ignore" : {
+         "file" : "lib/Perlier/Ignore.pm"
+      },
+      "Perlier::Printer" : {
+         "file" : "lib/Perlier/Printer.pm"
+      },
+      "Perlier::Result" : {
+         "file" : "lib/Perlier.pm"
+      },
+      "Perlier::Tree" : {
+         "file" : "lib/Perlier/Tree.pm",
+         "version" : "v1.1.0"
+      },
+      "Perlier::Verify" : {
+         "file" : "lib/Perlier/Verify.pm"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/pmb0/perlier/issues"
+      },
+      "homepage" : "https://github.com/pmb0/perlier",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/pmb0/perlier.git",
+         "web" : "https://github.com/pmb0/perlier"
+      }
+   },
+   "version" : "1.1.0",
+   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_static_install" : 0
+}

@@ -10,7 +10,7 @@ use File::Basename ();
 use Cwd ();
 use File::ShareDir ();
 
-our $VERSION = '0.0102';
+our $VERSION = '0.0103';
 
 our %Config;
 
@@ -47,6 +47,7 @@ my @find = $^O =~ /bsd$/ ? qw(gfind find) : qw(find);
 %yagg::Config = (
   'programs' => {
     'ar' => _find_program('YAGG_AR', 'ar'),
+    'bison' => _find_program('YAGG_BISON', 'bison'),
     'c++' => _find_program('YAGG_CXX', 'c++', 'g++', 'clang++'),
     'chmod' => _find_program('YAGG_CHMOD', 'chmod'),
     'cp' => _find_program('YAGG_CP', 'cp'),
@@ -113,8 +114,8 @@ yagg::Config - An internal configuration class
 =head1 DESCRIPTION
 
 yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
-some standard Unix tools, and rsync for a remote output directory) in the
-PATH when it is loaded. To use a particular program, set YAGG_<NAME> to its
+some standard Unix tools, rsync for a remote output directory, and bison to
+check grammars for ambiguity) in the PATH when it is loaded. To use a particular program, set YAGG_<NAME> to its
 path, for example YAGG_MAKE, YAGG_CXX, YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An
 empty value marks the program as unavailable.
 

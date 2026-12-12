@@ -98,6 +98,7 @@ sub slice {
 sub splice_lines {
     my ($s, $start, $length, @ids) = @_;
     die "Invalid splice\n" if $start < 0 || $length < 0 || $start + $length > $s->{count};
+    PVim::Syntax::invalidate($s,$start);
     my @new = ($s->slice(0, $start), (map { [$_, 1] } @ids), $s->slice($start + $length, $s->{count} - $start - $length));
     $s->{pieces} = \@new;
     $s->reindex;
@@ -108,7 +109,7 @@ sub set_line {
     $s->splice_lines($n, 1, $s->append($text, $s->term($n)));
 }
 sub snapshot { my ($s) = @_; return { pieces => [map { [@$_] } @{$s->{pieces}}], state => $s->{state}, final => $s->{final}, cursor => [@{$s->{cursor} || [0,0]}] } }
-sub restore { my ($s, $v) = @_; $s->{pieces} = [map { [@$_] } @{$v->{pieces}}]; $s->{state} = $v->{state}; $s->{final} = $v->{final}; $s->{cursor} = [@{$v->{cursor}}]; $s->reindex }
+sub restore { my ($s, $v) = @_; delete $s->{syntax_cache}; $s->{pieces} = [map { [@$_] } @{$v->{pieces}}]; $s->{state} = $v->{state}; $s->{final} = $v->{final}; $s->{cursor} = [@{$v->{cursor}}]; $s->reindex }
 sub begin { my ($s) = @_; $s->{before} = $s->snapshot unless $s->{before} }
 sub commit {
     my ($s) = @_;
@@ -224,6 +225,81 @@ sub save {
     return $path;
 }
 
+package PVim::Config;
+
+sub apply_setting {
+    my ($editor, $option) = @_;
+    if ($option =~ /\A(?:no)?(?:number|nu)\z/) {
+        $editor->{number} = $option !~ /\Ano/;
+    } elsif ($option =~ /\A(?:background|bg)=(dark|light)\z/) {
+        $editor->{background} = $1;
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+sub read_file {
+    my ($editor, $path) = @_;
+    open my $file, '<:raw', $path or die "Cannot read configuration $path: $!\n";
+    my @end;
+    my %open = (if => qr/endi(?:f)?/, for => qr/endfo(?:r)?/,
+        while => qr/endw(?:h(?:i(?:l(?:e)?)?)?)?/, try => qr/endt(?:r(?:y)?)?/,
+        def => qr/enddef/);
+    $open{substr('function', 0, $_)} = qr/endf(?:u(?:n(?:c(?:t(?:i(?:o(?:n)?)?)?)?)?)?)?/
+        for 2..length('function');
+    $open{wh} = $open{whi} = $open{whil} = $open{while};
+    my $line = <$file>;
+    $line =~ s/\A\xEF\xBB\xBF// if defined $line;
+    while (defined $line) {
+        my $next = <$file>;
+        my $continued = 0;
+        while (defined $next && $next =~ /\A[ \t]*\\/) {
+            $continued = 1;
+            $next = <$file>;
+        }
+        $line =~ s/\r?\n\z//;
+        $line =~ s/\A[ \t]*:?[ \t]*//;
+        my $command = $line;
+        $line = $next;
+        my ($name) = $command =~ /\A([a-z]+)/;
+        if (defined $name && exists $open{$name}) {
+            push @end, $open{$name};
+            next;
+        }
+        if (@end) {
+            my $ending = $end[-1];
+            pop @end if $command =~ /\A(?:$ending)[ \t]*(?:"[^|]*)?\z/;
+            next;
+        }
+        next if $continued || $command =~ /\|/;
+        if ($command =~ /\A(?:set|se)[ \t]+(.*)\z/) {
+            my $options = $1;
+            for my $option ($options =~ /(?:\\.|[^ \t])+/g) {
+                last if $option =~ /\A"/;
+                apply_setting($editor, $option);
+            }
+        } elsif ($command =~ /\A(?:syntax|syn)[ \t]+(on|off)[ \t]*(?:".*)?\z/) {
+            $editor->{syntax_on} = $1 eq 'on';
+        }
+    }
+    close $file or die "Cannot close configuration $path: $!\n";
+}
+
+sub load {
+    my ($editor, $config) = @_;
+    return if defined($config) && $config eq 'NONE';
+    return read_file($editor, $config) if defined $config;
+    my $windows = $^O eq 'MSWin32';
+    my $home = $windows ? ($ENV{USERPROFILE} || $ENV{HOME}) : $ENV{HOME};
+    $home ||= (getpwuid($<))[7] unless $windows;
+    return unless defined($home) && length($home);
+    my $vimrc = File::Spec->catfile($home, '.vimrc');
+    $vimrc = File::Spec->catfile($home, '_vimrc') if $windows && !-e $vimrc;
+    my $pvimrc = File::Spec->catfile($home, '.pvimrc');
+    read_file($editor, $_) for grep { -f $_ } ($vimrc, $pvimrc);
+}
+
 package PVim::Editor;
 use Cwd qw(abs_path);
 use File::Basename qw(dirname basename);
@@ -233,7 +309,7 @@ my @view_fields = qw(b row col view number tabstop register regtext regline);
 sub new {
     my ($class, $store) = @_;
     return bless { b => $store, row => 0, col => 0, mode => 'normal', number => 0,
-        tabstop => 8, message => '', pending => '', count => '', register => [], page => 20 }, $class;
+        tabstop => 8, background => 'dark', message => '', pending => '', count => '', register => [], page => 20 }, $class;
 }
 sub remember_tab {
     my ($e) = @_;
@@ -590,6 +666,13 @@ sub ex {
     if ($command =~ s/^s(?=[^a-zA-Z])//) { $e->substitute($lo,$hi,$command); return }
     if ($command =~ s/^!\s*//) { $ranged ? $e->filter($lo,$hi,$command) : $e->shell($command); return }
     die "Range only supported for substitutions, filters and line jumps\n" if $ranged;
+    if ($command =~ /^syn(?:tax)? (on|off)$/) {
+        $e->{syntax_on} = $1 eq 'on'; return;
+    }
+    if ($command =~ /^set(?:local)? syntax=(perl|json|html|css|javascript|yaml|sh|bash|dosbatch|ps1)$/) {
+        $e->{b}{syntax_type}=$1; delete $e->{b}{syntax_cache};
+        $e->{syntax_on}=1; return;
+    }
     if ($command =~ /^(?:q|quit|tabc(?:lose)?)(!)?$/) {
         $e->close_tab($1, $command =~ /^tab/);
     }
@@ -620,9 +703,7 @@ sub ex {
     elsif ($command =~ /^enew(!)?$/) {
         $e->edit_file(undef,$1,'enew');
     }
-    elsif ($command =~ /^set\s+(nu|number|nonu|nonumber)$/) {
-        my $opt = $1; $e->{number} = $opt =~ /^no/ ? 0 : 1;
-    }
+    elsif ($command =~ /^set\s+(\S+)$/ && PVim::Config::apply_setting($e, $1)) {}
     elsif ($command eq 'pt' || $command eq 'perltidy') { $e->tidy }
     elsif ($command eq 'u' || $command eq 'undo') { $e->undo(0) }
     elsif ($command eq 'redo') { $e->undo(1) }
@@ -820,7 +901,7 @@ sub new {
         GetConsoleMode => 'NP', SetConsoleMode => 'NI',
         GetConsoleScreenBufferInfo => 'NP',
         GetConsoleCursorInfo => 'NP', SetConsoleCursorInfo => 'NP',
-        ReadConsoleInputW => 'NPIP',
+        ReadConsoleInputW => 'NPIP', WaitForSingleObject => 'NI',
     );
     for my $name (keys %signature) {
         $w->{$name} = Win32::API->new('kernel32', $name, $signature{$name}, 'I')
@@ -898,6 +979,226 @@ sub read_key {
     }
 }
 
+
+package PVim::Syntax;
+use strict;
+use warnings;
+
+my %extension = (pl=>'perl', pm=>'perl', html=>'html', htm=>'html', js=>'javascript',
+    css=>'css', json=>'json', sh=>'sh', bash=>'bash', yaml=>'yaml', yml=>'yaml',
+    bat=>'dosbatch', cmd=>'dosbatch', ps1=>'ps1', psm1=>'ps1', psd1=>'ps1');
+my %color = (keyword=>35, name=>36, string=>32, number=>33, comment=>94, tag=>36, key=>36);
+my %light_color = (keyword=>35, name=>34, string=>32, number=>31, comment=>34, tag=>34, key=>34);
+sub detect {
+    my ($b) = @_;
+    my ($ext) = lc($b->{path} || '') =~ /\.([^.\/\\]+)$/;
+    my $lang = $extension{$ext || ''} || '';
+    return $lang if $lang && $lang ne 'sh';
+    my (undef,$len) = $b->record($b->id(0));
+    if ($len < 4096 && $b->line(0) =~ /^\#!\s*(?:\S*\/)?(?:env\s+(?:-S\s+)?)?(perl|bash|sh)\b/) { return $1 }
+    return $lang;
+}
+
+sub scan {
+    my ($lang,$line,$state) = @_;
+    my @spans;
+    my $mark = sub { push @spans, [@_] if $_[1] > $_[0] };
+    if (exists $state->{literal}) {
+        if ($lang eq 'yaml' && $line =~ /^( *)(\S)/ && length($1) <= $state->{indent}) {
+            delete $state->{literal};
+        } else {
+            $mark->(0,length($line),'string');
+            my $end = $line; $end =~ s/^\t+// if $state->{strip_tabs};
+            delete $state->{literal} if $lang ne 'yaml' && $end eq $state->{literal};
+            return \@spans;
+        }
+    }
+    if ($lang eq 'perl' && ($state->{pod} || $state->{data} || $line =~ /^(?:=[A-Za-z]|__(?:END|DATA)__\b)/)) {
+        $state->{data}=1 if $line =~ /^__(?:END|DATA)__\b/ && !$state->{pod};
+        $state->{pod}= $line !~ /^=cut\b/;
+        $mark->(0,length($line),'comment'); return \@spans;
+    }
+    pos($line)=0;
+    while (pos($line)<length($line)) {
+        my $p=pos($line);
+        my $mode=$state->{embed} || $lang;
+        if ($state->{embed} && $line =~ /\G<\/\s*(script|style)(?=[\s\/>])/igc && lc($1) eq $state->{element}) {
+            delete @{$state}{qw(embed element quote block)}; pos($line)=$p; $mode=$lang;
+        } else { pos($line)=$p }
+        if ($mode eq 'html' && !$state->{block} && !$state->{tag} && $line =~ /\G<!--/gc) {
+            $state->{block}='-->'; $mark->($p,pos($line),'comment'); next;
+        }
+        if ($state->{block}) {
+            my $end=$state->{block};
+            if ($line =~ /\G\Q$end\E/gc) {delete $state->{block}}
+            else { $line =~ /\G[^*<#\-]+/gc or pos($line)=$p+1 }
+            $mark->($p,pos($line),'comment'); next;
+        }
+        if (my $q=$state->{quote}) {
+            if ($line =~ /\G\\./gc) {}
+            elsif ($line =~ /\G\Q$q\E/gc) {
+                delete $state->{quote};
+                if ($mode eq 'json' && substr($line,pos($line)) =~ /^\s*:/ && @spans) {
+                    for (my $i=$#spans;$i>=0 && $spans[$i][0] >= ($state->{quote_start}//$p);$i--) {$spans[$i][2]='key'}
+                    $mark->($p,pos($line),'key'); next;
+                }
+            } else { $line =~ /\G[^\\"'`<]+/gc or pos($line)=$p+1 }
+            $mark->($p,pos($line),'string'); next;
+        }
+        my $style;
+        if ($mode eq 'html') {
+            if (!$state->{tag} && $line =~ /\G<(\/?)([\w:-]+)/gc) {
+                $state->{tag}=lc("$1$2"); $state->{attrs}=''; $style='tag';
+            } elsif ($state->{tag} && $line =~ /\G>/gc) {
+                my $tag=delete $state->{tag}; my $attrs=delete $state->{attrs};
+                if ($tag eq 'style' || $tag eq 'script') {
+                    my ($type)=$attrs =~ /(?:^|\s)type\s*=\s*(?:"([^"]*)")/i;
+                    my $embed=$tag eq 'style' ? 'css' : !defined($type) || $type =~ /^(?:|module|(?:text|application)\/(?:java|ecma)script)$/i ? 'javascript' : $type =~ /^application\/(?:ld\+)?json$/i ? 'json' : 'plain';
+                    @{$state}{qw(embed element)}=($embed,$tag);
+                }
+                $style='tag';
+            } elsif ($state->{tag} && $line =~ /\G([\w:-]+)(\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gc) {
+                my ($key,$eq,$value)=($1,$2,$3//$4//$5);
+                $state->{attrs}=' type="'.$value.'"' if lc($key) eq 'type' && length($value)<128;
+                $mark->($p,$p+length($key),'name');
+                $mark->($p+length($key.$eq),pos($line),'string'); next;
+            } else { $line =~ /\G[^<>\s]+/gc unless $state->{tag}; pos($line)=$p+1 if pos($line)==$p; next }
+        } elsif ($mode eq 'plain') { $line =~ /\G[^<]+/gc or pos($line)=$p+1; next }
+        elsif ($line =~ /\G\s+/gc) { next }
+        elsif ($mode eq 'dosbatch' && substr($line,0,$p) =~ /(?:\A|[&|])[ \t]*\@?\z/
+                && $line =~ /\G(?:rem(?=[\s.]|$)|::).*/igc) { $style='comment' }
+        elsif ($mode eq 'dosbatch' && $line =~ /\G(?:%[^%\s]+%|![^!\s]+!|%%[a-z]|%(?:~[a-z]+)?[0-9*])/igc) { $style='name' }
+        elsif ($mode eq 'dosbatch' && $line =~ /\G(?:\^.|"[^"]*(?:"|$))/gc) { $style='string' }
+        elsif ($mode eq 'ps1' && $line =~ /\G<#/gc) { $state->{block}='#>'; $style='comment' }
+        elsif ($mode eq 'ps1' && $line =~ /\G\#.*/gc) { $style='comment' }
+        elsif ($mode eq 'ps1' && $line =~ /\G\@(['"])[ \t]*\z/gc) {
+            $state->{literal}=$1.'@'; $style='string';
+        }
+        elsif ($mode eq 'ps1' && $line =~ /\G(?:"(?:`.|""|[^"`])*(?:"|\z)|'(?:''|[^'])*(?:'|\z)|`.)/gc) { $style='string' }
+        elsif ($mode eq 'ps1' && $line =~ /\G\$(?:\{[^}]+\}|\w+(?::[\w-]+)?|[?^\$])/gc) { $style='name' }
+        elsif (($mode eq 'javascript' || $mode eq 'css') && $line =~ /\G\/\*/gc) { $state->{block}='*/'; $style='comment' }
+        elsif ($mode eq 'javascript' && $line =~ /\G\/\//gc) {
+            my $end=$state->{embed} && substr($line,$p) =~ m{</script\b}i ? $p+$-[0] : length($line);
+            pos($line)=$end; $style='comment';
+        }
+        elsif (($mode eq 'perl' || (($mode eq 'yaml' || $mode eq 'sh' || $mode eq 'bash') && (!$p || substr($line,$p-1,1) =~ /\s/))) && $line =~ /\G\#.*/gc) { $style='comment' }
+        elsif ($mode =~ /^(?:perl|sh|bash)$/ && $line =~ /\G<<(-?)[ \t]*(['"]?)([A-Za-z_]\w*)\2/gc) {
+            @{$state}{qw(literal strip_tabs)}=($3,$1 eq '-'); $style='string';
+        }
+        elsif ($mode eq 'yaml' && $line =~ /\G[|>][+-]?\s*(?=#|$)/gc) {
+            my ($indent)=$line =~ /^( *)/; @{$state}{qw(literal indent)}=('',length($indent)); $style='string';
+        }
+        elsif ($mode eq 'perl' && $line =~ /\G(?:q[qwxr]?|m|s)\s*(?=[{(\[<\/!|])/gc) {
+            my $op=substr($line,$p,pos($line)-$p); $op =~ s/\s+$//;
+            my $open=substr($line,pos($line),1);
+            my %pair=('('=>')','['=>']','{'=>'}','<'=>'>'); my $close=$pair{$open} || $open;
+            my $end=pos($line)+1;
+            for my $part (1..($op eq 's'?2:1)) {
+                if ($part==2 && $open ne $close) {last unless substr($line,$end,1) eq $open; ++$end}
+                my $depth=1;
+                while ($end<length($line) && $depth) {
+                    my $c=substr($line,$end++,1);
+                    if ($c eq '\\') {++$end if $end<length($line)}
+                    elsif ($c eq $close) {--$depth}
+                    elsif ($c eq $open) {++$depth}
+                }
+            }
+            pos($line)=$end; $style='string';
+        }
+        elsif ($mode ne 'dosbatch' && ($line =~ /\G(")/gc || ($mode ne 'json' && $line =~ /\G(')/gc) || ($mode eq 'javascript' && $line =~ /\G(`)/gc))) {
+            @{$state}{qw(quote quote_start)}=($1,$p); $style='string';
+        }
+        elsif ($mode eq 'perl' && substr($line,$p,1) eq '/' && substr($line,0,$p) =~ /[=!]~\s*$/ && $line =~ m{\G/(?:\\.|[^/\\])*/[a-z]*}gc) { $style='string' }
+        elsif ($mode eq 'css' && $line =~ /\G[.#][\w-]+/gc) { $style='name' }
+        elsif ($mode eq 'yaml' && $line =~ /\G[&*][\w-]+/gc) { $style='name' }
+        elsif ($mode eq 'bash' && $line =~ /\G(?:\[\[|\]\])/gc) { $style='keyword' }
+        elsif ($mode =~ /^(?:perl|sh|bash)$/ && $line =~ /\G[\$\@%](?:\#?\w+(?:::\w+)*|\{\w+\}|[?!@])/gc) { $style='name' }
+        elsif ($line =~ /\G-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/gc) { $style='number' }
+        elsif ($line =~ /\G([\w-]+)/gc) {
+            my $word=$1;
+            if ($mode =~ /^(?:yaml|css)$/ && $line =~ /\G(?=\s*:)/gc) { $style='key' }
+            elsif ($mode eq 'dosbatch' && $word =~ /\A(?:echo|set|setlocal|endlocal|if|else|for|in|do|goto|call|exit|shift|pushd|popd|start)\z/i) { $style='keyword' }
+            elsif ($mode eq 'ps1' && $word =~ /\A(?:[a-z]+-[a-z][\w-]*|function|param|if|elseif|else|foreach|for|while|do|switch|try|catch|finally|return|throw|exit)\z/i) { $style='keyword' }
+            elsif ($word =~ /^(?:true|false|null)$/ || ($mode ne 'json' && $word =~ /^(?:package|sub|my|our|state|use|require|return|if|else|elsif|then|fi|case|esac|for|foreach|while|until|do|done|print|say|map|grep|local|in|function|const|let|var|class|new|export|import|await|async)$/)) { $style='keyword' }
+        } else { pos($line)=$p+1 }
+        $mark->($p,pos($line),$style) if $style;
+    }
+    delete $state->{quote} if $lang eq 'json';
+    return \@spans;
+}
+
+# Checkpoints describe the state before a row. Edits discard only affected
+# checkpoints. A forward cursor lets cold jumps make progress between keypresses.
+sub invalidate {
+    my ($b,$row)=@_;
+    my $c=$b->{syntax_cache} or return;
+    delete $c->{points}{$_} for grep { $_ > $row } keys %{$c->{points}};
+    delete $c->{cursor} if $c->{cursor} && $c->{cursor}[0]>$row;
+}
+sub viewport {
+    my ($b,$lang,$top,$height)=@_;
+    my $cache=$b->{syntax_cache} ||= { points=>{}, stride=>64 };
+    my $points=$cache->{points};
+    my $start=0; my $state={};
+    for my $n (keys %$points) {
+        if ($n <= $top && $n >= $start) { ($start,$state)=($n,$points->{$n}) }
+    }
+    my $cursor=$cache->{cursor};
+    ($start,$state)=@$cursor if $cursor && $cursor->[0] >= $start && $cursor->[0] <= $top;
+    $state={%$state};
+    my ($bytes,%rows)=(0);
+    my $end=$top+$height; $end=$b->{count} if $end>$b->{count};
+    for (my $n=$start;$n<$end;$n++) {
+        if ($n<$top && ($n-$start>=128 || $bytes>=8192)) {
+            $cache->{cursor}=[$n,{%$state}]; return (\%rows,1);
+        }
+        if ($n % $cache->{stride}==0 || $n==$top) {
+            $points->{$n}={%$state};
+            if (keys(%$points)>256) {
+                $cache->{stride}*=2 if $cache->{stride}<65536;
+                delete $points->{$_} for grep { $_ % $cache->{stride} } keys %$points;
+                delete $points->{(keys %$points)[0]} if keys(%$points)>256;
+            }
+        }
+        my (undef,$size)=$b->record($b->id($n));
+        # Restart lexical context after a pathologically long source line.
+        if ($size>8192) { $state={}; next }
+        $bytes+=$size;
+        my $id=$b->id($n);
+        my $key=join '',map { length($_).':'.$_ } $id,map { ($_,$state->{$_}) } sort keys %$state;
+        my $entry=$cache->{lines}{$key};
+        my $spans;
+        if ($entry) { $spans=$entry->[0]; $state={%{$entry->[1]}} }
+        else {
+            $spans=scan($lang,$b->line($n),$state);
+            if (@$spans<=256) {
+                my $fifo=$cache->{fifo} ||= [];
+                delete $cache->{lines}{shift @$fifo} if @$fifo>=96;
+                push @$fifo,$key; $cache->{lines}{$key}=[$spans,{%$state}];
+            }
+        }
+        $rows{$n}=$spans if $n >= $top;
+    }
+    return (\%rows,0);
+}
+sub paint {
+    my ($line,$spans,$tabs,$left,$width,$background)=@_;
+    my $palette = ($background || 'dark') eq 'light' ? \%light_color : \%color;
+    my ($plain,$pos)=PVim::Terminal::cells(substr($line,0,$left+$width),$tabs);
+    my ($out,$last)=('', $left);
+    for my $span (@$spans) {
+        my ($from,$to,$style)=@$span;
+        last if $from >= $#$pos;
+        my $a=$pos->[$from]; my $z=$pos->[$to] // length($plain);
+        next if $z <= $left; last if $a >= $left+$width;
+        $a=$left if $a<$left; $z=$left+$width if $z>$left+$width;
+        $out.=substr($plain,$last,$a-$last) if $a>$last;
+        $out.="\e[".$palette->{$style}.'m'.substr($plain,$a,$z-$a)."\e[0m";
+        $last=$z;
+    }
+    $out.=substr($plain,$last,$left+$width-$last) if $last<length($plain);
+    return $out;
+}
 
 package PVim::Terminal;
 use POSIX ();
@@ -1013,6 +1314,10 @@ sub display {
     }
     return defined($limit) ? substr($out,0,$limit) : $out;
 }
+sub normal_colors {
+    return $_[0] eq 'light' ? "\e[0;30;107m" : "\e[0;97;40m";
+}
+
 sub draw {
     my ($t,$e) = @_;
     $t->size; my ($rows,$cols) = @{$t}{qw(rows cols)}; return if $rows < 4 || $cols < 12;
@@ -1050,21 +1355,39 @@ sub draw {
         }
         push @screen, $line;
     }
+    my ($styles,$pending);
+    if ($e->{syntax_on}) {
+        my $lang=$b->{syntax_type} || PVim::Syntax::detect($b);
+        if (($b->{syntax_language} || '') ne $lang) {
+            delete $b->{syntax_cache}; $b->{syntax_language}=$lang;
+        }
+        ($styles,$pending)=PVim::Syntax::viewport($b,$lang,$view->{top},$height) if $lang;
+    }
+    $t->{syntax_pending}=$pending;
     for my $screen_row (0..$height-1) {
         my $r = $view->{top}+$screen_row;
         if ($r >= $b->{count}) { push @screen,'~'; next }
-        my $text = display($b->line($r),$e->{tabstop},$view->{left}+$width); $text = substr($text,$view->{left},$width);
-        my $prefix = $gutter ? sprintf("\e[33m%*d\e[0m ", $gutter-1,$r+1) : '';
+        my $line=$b->line($r);
+        my $text=$styles && $styles->{$r} && @{$styles->{$r}}
+            ? PVim::Syntax::paint($line,$styles->{$r},$e->{tabstop},$view->{left},$width,$e->{background})
+            : substr(display($line,$e->{tabstop},$view->{left}+$width),$view->{left},$width);
+        my $gutter_color = $e->{background} eq 'light' ? 34 : 33;
+        my $prefix = $gutter ? sprintf("\e[%dm%*d\e[0m ", $gutter_color,$gutter-1,$r+1) : '';
         push @screen, $prefix.$text;
     }
     my $status = sprintf(' %s%s | %s | %d,%d | %d lines',safe($b->{path} || '[No Name]'),$b->dirty ? ' [+]' : '',uc($e->{mode}),$e->{row}+1,$e->{col}+1,$b->{count});
     push @screen,"\e[7m".substr($status,0,$cols-1)."\e[0m";
     push @screen, substr(safe($e->{mode} eq 'prompt' ? $e->{prompt} : $e->{message}),0,$cols-1);
+    my $normal = normal_colors($e->{background});
+    for my $line (@screen) {
+        $line =~ s/\e\[0m/$normal/g;
+        $line = $normal.$line;
+    }
     $t->{previous} = [] if delete $e->{redraw};
     my $output = "\e[?25l";
     for my $i (0..$#screen) {
         next if defined($t->{previous}[$i]) && $t->{previous}[$i] eq $screen[$i];
-        $output .= sprintf("\e[%d;1H\e[0m%s\e[K",$i+1,$screen[$i]);
+        $output .= sprintf("\e[%d;1H%s\e[K",$i+1,$screen[$i]);
     }
     $t->{previous} = \@screen;
     my ($cy,$x) = $e->{mode} eq 'prompt' ? ($rows,length(safe($e->{prompt}))+1) : ($e->{row}-$view->{top}+1+$tab_row,$gutter+$cx-$view->{left}+1);
@@ -1087,7 +1410,7 @@ sub splash_frame {
     }
     @text = (@text[0..$height-2],$text[-1]) if @text > $height;
     my $top = int(($t->{rows}-@text)/2)+1;
-    print "\e[2J\e[H";
+    print normal_colors($t->{startup_background} || 'dark'), "\e[2J\e[H";
     for my $i (0..$#text) {
         my $line = substr(safe($text[$i]),0,$t->{cols}-2);
         my $left = int(($t->{cols}-length($line))/2)+1;
@@ -1110,13 +1433,13 @@ sub splash {
 package main;
 use Getopt::Long qw(GetOptionsFromArray);
 use Pod::Usage;
-our $VERSION = '0.1.16';
+our $VERSION = '0.1.18';
 sub run {
     my (@args) = @_;
-    my ($help,$manual,$version,$batch,$no_splash,$tabs); my @commands;
+    my ($help,$manual,$version,$batch,$no_splash,$tabs,$config); my @commands;
     Getopt::Long::Configure('no_auto_abbrev','no_ignore_case');
     GetOptionsFromArray(\@args,'help|h'=>\$help,'manual'=>\$manual,'version|v'=>\$version,'batch'=>\$batch,
-        'no-splash'=>\$no_splash,'p'=>\$tabs,'command|c=s@'=>\@commands) or return 2;
+        'no-splash'=>\$no_splash,'p'=>\$tabs,'u=s'=>\$config,'command|c=s@'=>\@commands) or return 2;
     if ($help) { Pod::Usage::pod2usage(-exitval=>'NOEXIT',-verbose=>0); return 0 }
     if ($manual) { Pod::Usage::pod2usage(-exitval=>'NOEXIT',-verbose=>2,-noperldoc=>1); return 0 }
     if ($version) { print "pvim $VERSION (Perl $])\n"; return 0 }
@@ -1137,6 +1460,7 @@ sub run {
     }
     my $e = PVim::Editor->new($from_stdin
         ? PVim::Store->load(undef, \*STDIN) : PVim::Store->load($args[0]));
+    PVim::Config::load($e, $config);
     if (@args > 1) {
         $e->new_tab($_) for @args[1..$#args];
         $e->move_tab(0,1);
@@ -1147,6 +1471,7 @@ sub run {
     for my $cmd (@commands) { $e->ex($cmd); last if $e->{quit} }
     return 0 if $batch || $e->{quit};
     $t ||= PVim::Terminal->new;
+    $t->{startup_background} = $e->{background};
     local $SIG{TERM} = sub { die "Terminated; unsaved changes were not written\n" };
     local $SIG{HUP} = sub { die "Terminal disconnected; unsaved changes were not written\n" };
     local $SIG{INT} = sub { die "Interrupted; unsaved changes were not written\n" };
@@ -1168,6 +1493,11 @@ sub run {
         my $pasting = 0;
         while (!$e->{quit}) {
             $t->draw($e) unless $pasting;
+            if ($t->{syntax_pending} && !$pasting && !@{$t->{queued} || []}) {
+                my $w=$t->{windows};
+                next if $w ? (!$w->{repeats} && $w->{WaitForSingleObject}->Call($w->{saved}[0],1)==258)
+                           : !IO::Select->new(\*STDIN)->can_read(0.001);
+            }
             my $k = $t->{queued} && @{$t->{queued}} ? shift @{$t->{queued}} : $t->read_key;
             last unless defined $k;
             next if $k eq 'RESIZE';
@@ -1200,7 +1530,7 @@ pvim - Vim-style editing for restricted environments
 
 =head1 SYNOPSIS
 
-  pvim [--no-splash] [file]
+  pvim [-u file|NONE] [--no-splash] [file]
   printf 'hi\n' | pvim
   printf 'hi\n' | pvim -
   pvim --help
@@ -1283,7 +1613,28 @@ or command execution is performed. Use C<--> before filenames beginning with C<-
 Suppress the initial unnamed-buffer splash. Opening splash text is centered
 horizontally and vertically, and recenters when the terminal is resized.
 
+=item B<-u> I<file|NONE>
+
+Read preferences from one named file. Use C<-u NONE> to start with built-in
+defaults. Command-line C<-c> commands still apply afterward.
+
 =back
+
+=head1 STARTUP CONFIGURATION
+
+pvim reads C<~/.vimrc> and then C<~/.pvimrc>. Later settings win. On Windows
+it uses the user profile directory and falls back to C<_vimrc> when C<.vimrc>
+is absent. Put your pvim overrides in C<.pvimrc>.
+
+  set number
+  syntax on
+  set background=dark
+
+The background starts dark. Use C<set background=light> for light or use C<bg>
+as shorthand. Line numbers and syntax highlighting start off. C<set nonumber>
+and C<syntax off> turn them off again. Each file is read as a list of supported
+preferences. pvim skips Vimscript, including conditionals, functions, mappings,
+plugins, shell commands and command chains.
 
 =head1 STANDARD INPUT
 
@@ -1353,7 +1704,8 @@ leaves trailing whitespace, as in Vim. Registers clear when opening a new buffer
   :q / :q!             quit with unsaved guard / discard changes
   :e [file]            open or reload; :e! discards unsaved changes
   :enew / :enew!       new unnamed buffer, with unsaved guard / discard
-  :set number          show yellow line numbers; :set nonumber hides (default)
+  :set number          show line numbers; :set nonumber hides (default)
+  :set background=dark use dark (default) or light editor colors
   :undo / :redo        undo / redo
   :123                 go to line 123; :$ goes to last line
   :s/foo/bar/          replace first occurrence on current line
@@ -1404,8 +1756,15 @@ Perl is the focus, but you can edit other text too. Search and substitution use
 Perl regexes, and C<\t>, C<:pt> and C<:perltidy> can format code if Perl::Tidy is
 installed for the Perl running pvim. The formatter is optional.
 
-Syntax highlighting can wait; file text is plain for now. Yellow line numbers
-and status colors are available. There is no completion, language server,
+Use C<:syntax on> for optional lexical highlighting, or C<:syntax off> for plain
+text (the default). File extensions and Perl or shell shebangs select a language.
+C<:setlocal syntax=html> selects it explicitly for the current buffer. Available
+languages are perl, sh, bash, html, javascript, css, json, yaml, dosbatch and ps1.
+Batch files use dosbatch for C<.bat> and C<.cmd>. PowerShell files use ps1 for
+C<.ps1>, C<.psm1> and C<.psd1>. HTML switches
+to CSS inside style elements and JavaScript or JSON inside typed script elements.
+A distant jump may display plain text while the editor discovers multiline state.
+Lines over 8192 bytes display plainly and restart lexical context on the next line. There is no completion, language server,
 buffer-aware C<perl -c>, debugger or integrated test runner yet.
 
 Batch commands use the same editing engine, so you can use it in scripts too.
@@ -1499,9 +1858,8 @@ the editing screen and mode, retaining unsaved changes. External SIGTSTP follows
 the same path. Bracketed-paste control bytes do not trigger suspension.
 
 Line numbers are off by default. C<:set number> uses a right-aligned three-column
-number field in ANSI yellow, followed by one separating space. The field widens
-for four or more digits without truncating numbers. The number color is terminal
-UI styling, independent of the deferred syntax-highlighting feature.
+number field followed by one separating space. The field widens for four or more
+digits without truncating numbers. Its color follows the editor background.
 
 Ctrl-C is a normal input byte in raw mode; use Escape then C<:q> to quit. Terminal
 resize is handled through events on Windows. In Windows Command Prompt, switch

@@ -1,5 +1,16 @@
 Revision history for Perl extension File::Path.
 
+2.21 Fri Dec 11 07:05:37 AM EST 2026
+    - Addressed 4 security/platform vulnerabilities reported by CPAN security
+      team.
+
+      CVE-2026-139841: make_path applies chmod/owner by name after mkdir
+      CVE-2026-139842: make_path recurses once per missing component
+      CVE-2026-139843: remove_tree holds the whole path at every level
+      CVE-2026-139845: remove_tree's fallback open blocks on a FIFO
+
+      Includes code "Co-Authored-By: Claude Opus 5.5"
+
 2.20 Wed Dec  2 07:32:56 AM EST 2026
     - Update bug tracker info only per communication from Timothy Legge;
       no change in functionality.

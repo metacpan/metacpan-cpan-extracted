@@ -297,6 +297,8 @@ Readonly my %MESSAGE_FILES => (
 	Geocode    => 'lib/Database/BI/Model/Geocode.pm',
 	Password   => 'lib/Database/BI/Password.pm',
 	PasswordCommand => 'lib/Database/BI/Command/password.pm',
+	Recipe     => 'lib/Database/BI/Recipe.pm',
+	Addresses  => 'lib/Database/BI/Addresses.pm',
 );
 my %DICTIONARY;
 for my $module (sort keys %MESSAGE_FILES) {
@@ -332,6 +334,7 @@ $ledger{"api.$_"} = "documented behaviour: $_" for qw(
 # The public functions of the smaller modules, each tested from its POD alone.
 $ledger{"api.$_"} = "documented behaviour: $_" for qw(
 	Password.is_password_hash
+	Addresses.is_address Addresses.match
 	Boundary.check_ranks Boundary.rank_for Boundary.name_for Boundary.level_name Boundary.levels Boundary.point_key
 	SafeUA.new SafeUA.send_request SafeUA.private_host_allowed SafeUA.blocked_address SafeUA.numeric_host
 	I18N.languages I18N.choose I18N.lingua_choice I18N.language I18N.from_locale
@@ -1615,11 +1618,11 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		            ->status_is(200, '200 for valid loc= geocode')
 		            ->content_type_like(qr{text/html}, 'response is HTML');
 		# Place names appear only inside map_body (Leaflet popup HTML), which
-		# needs HTML::OSM 0.14 or later: below that floor the page reports the
+		# needs HTML::OSM 0.20 or later: below that floor the page reports the
 		# renderer and draws nothing.  Skip this single assertion then.
 		SKIP: {
-			eval { require HTML::OSM; HTML::OSM->VERSION(0.14); 1 }
-				or skip 'HTML::OSM 0.14 or later is needed for marker HTML', 1;
+			eval { require HTML::OSM; HTML::OSM->VERSION(0.20); 1 }
+				or skip 'HTML::OSM 0.20 or later is needed for marker HTML', 1;
 			$res->content_like(qr/$MAP_PLACE/i, 'place name appears in response');
 		}
 		delete $ledger{'GET./map.200.loc'};
@@ -2368,6 +2371,186 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		$t->get_ok('/view/sales?' . $f->('region:eq:North'))->status_is(200, 'a filter on a column there still works');
 		$t->get_ok('/view/sales?c=' . url_escape('twice:amount*2') . '&' . $f->('twice:gt:0'))
 			->status_is(200, 'and on a calculated field of the request');
+	};
+
+	subtest 'Address lookups say what is wrong' => sub {
+		require Database::BI::Addresses;
+		my $A    = 'Database::BI::Addresses';
+		my $dir  = tempdir(CLEANUP => 1);
+		my $put  = sub { my $p = File::Spec->catfile($dir, $_[0]); Mojo::File->new($p)->spew($_[1]); $p };
+		my $head = $put->('owners.csv', "first,last,owner\n192.0.2.0,192.0.2.255,Example\n");
+		my $bare = $put->('bare.csv', "192.0.2.0,192.0.2.255,GB\n");
+		my $none = $put->('none.csv', "a,b\n");
+
+		ok $A->is_address('2001:db8::1') && !$A->is_address('10.0.0.01'), 'is_address';
+		delete $ledger{'api.Addresses.is_address'};
+		is_deeply $A->match(addresses => ['192.0.2.7'], file => $head)->{found}, { '192.0.2.7' => ['Example'] }, 'match';
+		delete $ledger{'api.Addresses.match'};
+
+		my $err = sub { my %a = @_; eval { $A->match(addresses => ['192.0.2.7'], %a) }; without_location($@ // '') };
+		message_ok(Addresses => 'error_ranges_open', $err->(file => "$dir/gone.csv"), ["$dir/gone.csv", undef]);
+		message_ok(Addresses => 'error_ranges_columns', $err->(file => $bare), [$bare]);
+		message_ok(Addresses => 'error_ranges_empty', $err->(file => $none), [$none]);
+		message_ok(Addresses => 'error_ranges_names', $err->(file => $bare, columns => ['a b']), [$bare, 'a b']);
+		my $many = eval { $A->match(addresses => [ map { join '.', 10, $_ >> 16, ($_ >> 8) & 255, $_ & 255 } 0 .. 100_000 ],
+			file => $bare, columns => ['c']) } ? '' : without_location($@);
+		message_ok(Addresses => 'error_too_many', $many, [100_000, 100_001]);
+
+		# The route.
+		my $tm   = unit_app();
+		my $data = tempdir(CLEANUP => 1);
+		$tm->app->config->{data_dir} = $data;
+		Mojo::File->new($data, 'hits.csv')->spew("id,ip,n\n1,192.0.2.7,1\n");
+		Mojo::File->new($data, 'lookups')->make_path;
+		Mojo::File->new($data, 'lookups', 'mine.csv')->spew("ip,x\n");
+		my $post = sub {
+			$tm->post_ok('/lookups/addresses' => form => {
+				l => 'table:hits', col => 'ip', file => 'lookups/p.csv', ranges => $head, @_ });
+			return $tm->tx->res->json->{error};
+		};
+		message_ok(Dashboard => 'error_addresses_col', $post->(col => ''));
+		message_ok(Dashboard => 'error_addresses_ranges', $post->(ranges => []));
+		message_ok(Dashboard => 'error_addresses_file', $post->(file => 'p.csv'), ['p.csv']);
+		message_ok(Dashboard => 'error_addresses_not_ours', $post->(file => 'lookups/mine.csv'), ['lookups/mine.csv']);
+		message_ok(Dashboard => 'error_addresses_no_ranges', $post->(ranges => "$dir/nothing*.csv"), ["$dir/nothing*.csv"]);
+		message_ok(Dashboard => 'error_addresses_column', $post->(col => 'nosuch'), ['nosuch']);
+		message_ok(Dashboard => 'error_addresses_none', $post->(col => 'n'), ['n']);
+		message_ok(Dashboard => 'error_addresses_twice', $post->(ranges => [ $head, $head ]), ['owner']);
+
+		# The recipe.
+		require Database::BI::Recipe;
+		my $first = sub { my ($e) = Database::BI::Recipe->parse(text => $_[0])->errors; ($e // '') =~ s/\Aline [0-9]+: //r };
+		my $P = qq{recipe "R"\ndata table hits\n};
+		message_ok(Recipe => 'error_addresses', $first->(qq{${P}addresses "lookups/p.csv" ip}));
+		message_ok(Recipe => 'error_addresses_line', $first->(qq{${P}addresses "lookups/p.csv" from ip\n  cheese}));
+		Mojo::File->new($data, 'hits.csv')->spew("id,ip,n\n1,192.0.2.7,1\n2,198.51.100.1,1\n");
+		utime time + 5, time + 5, File::Spec->catfile($data, 'hits.csv');	# tables are cached by mtime
+		$tm->post_ok('/api/recipes/run' => json => { recipe => qq{${P}addresses "lookups/p.csv" from ip\n  ranges '$head'\n} });
+		my $r = $tm->tx->res->json;
+		message_ok(Recipe => 'step_addresses', $r->{steps}[0]{what}, ['lookups/p.csv', 'ip']);
+		message_ok(Recipe => 'warn_addresses_unplaced', ($r->{warnings}[0] // '') =~ s/\Aline [0-9]+: //r, [1, 2, 'ip']);
+	};
+
+	subtest 'Recipes say what is wrong, and on which line' => sub {
+		require Database::BI::Recipe;
+		my $R = 'Database::BI::Recipe';
+		my $P = qq{recipe "R"\ndata table sales\n};
+		# The first mistake in a recipe, without its "line N: ".
+		my $first = sub {
+			my ($text) = @_;
+			my ($e) = $R->parse(text => $text)->errors;
+			$e //= '';
+			$e =~ s/\Aline [0-9]+: //;
+			return $e;
+		};
+		my ($whole) = $R->parse(text => "${P}field 1a = 2")->errors;
+		message_ok(Recipe => 'line', $whole, [3, undef]);
+
+		my ($long) = $R->parse(text => 'x' x 262_145)->errors;
+		message_ok(Recipe => 'error_too_long', $long, [262_144]);
+		my ($lines) = $R->parse(text => "\n" x 5_001)->errors;
+		message_ok(Recipe => 'error_too_many_lines', $lines, [5_000]);
+		message_ok(Recipe => 'error_quote', $first->('recipe "R'));
+		message_ok(Recipe => 'error_variable', $first->('recipe "$x"'), ['x', 'x']);
+		message_ok(Recipe => 'error_first', $first->('data table sales'));
+		message_ok(Recipe => 'error_title_twice', $first->(qq{recipe "R"\nrecipe "S"}));
+		message_ok(Recipe => 'error_statement', $first->(qq{recipe "R"\nfrobnicate}), ['frobnicate', undef]);
+		message_ok(Recipe => 'error_children', $first->(qq{recipe "R"\n    indented}));
+		message_ok(Recipe => 'error_set', $first->(qq{recipe "R"\nset 1x "v"}));
+		message_ok(Recipe => 'error_no_data', $first->(qq{recipe "R"\nfield a = 1}));
+		message_ok(Recipe => 'error_source', $first->(qq{recipe "R"\ndata cheese x}));
+		message_ok(Recipe => 'error_extra', $first->("${P}data table sales extra"), ['extra']);
+		message_ok(Recipe => 'error_join', $first->("${P}join table sales"));
+		message_ok(Recipe => 'error_field', $first->("${P}field a 1"));
+		message_ok(Recipe => 'error_name', $first->("${P}field 1a = 2"), ['1a']);
+		message_ok(Recipe => 'error_needs', $first->(qq{${P}lookup p file "x.csv"}), ['lookup p', 'key']);
+		message_ok(Recipe => 'error_one_value', $first->("${P}lookup p file"), ['file']);
+		message_ok(Recipe => 'error_list', $first->(qq{${P}lookup p file "x" key k fields}), ['fields']);
+		message_ok(Recipe => 'error_setting', $first->("${P}lookup p cheese 1"), ['cheese', undef]);
+		message_ok(Recipe => 'error_group', $first->(qq{${P}group "N" region = "a"}));
+		message_ok(Recipe => 'error_canvas_name', $first->("${P}canvas"));
+		message_ok(Recipe => 'error_canvas_empty', $first->(qq{${P}canvas "C"}));
+		message_ok(Recipe => 'error_canvas_twice', $first->(qq{${P}canvas "C"\n  table\ncanvas "C"\n  table}), ['C']);
+		my $C = qq{${P}canvas "C"\n  };
+		message_ok(Recipe => 'error_card_kind', $first->("${C}pizza"), ['pizza', undef]);
+		message_ok(Recipe => 'error_card_setting', $first->("${C}bar\n    category region\n    cheese"), ['cheese', 'bar', undef]);
+		message_ok(Recipe => 'error_card_text', $first->("${C}text"));
+		message_ok(Recipe => 'error_card_needs', $first->("${C}bar"), ['bar', 'a category']);
+		message_ok(Recipe => 'error_width', $first->("${C}table\n    width 13"));
+		message_ok(Recipe => 'error_number', $first->("${C}table\n    height 9"), ['height', 1, 6]);
+		message_ok(Recipe => 'error_colour', $first->(qq{${C}text "T"\n    colour red}), ['colour']);
+		message_ok(Recipe => 'error_font', $first->(qq{${C}text "T"\n    font comic}), [undef]);
+		message_ok(Recipe => 'error_align', $first->(qq{${C}text "T"\n    align middle}));
+		message_ok(Recipe => 'error_bounds', $first->("${C}map\n    place region\n    bounds planet"), [undef]);
+		message_ok(Recipe => 'error_where', $first->("${C}table\n    where amount ~ 3"), [undef]);
+		message_ok(Recipe => 'error_where_colon', $first->(qq{${C}table\n    where "a:b" is 1}));
+		message_ok(Recipe => 'error_measure', $first->("${C}bar\n    category region\n    value mean of amount"), ['mean', undef]);
+		message_ok(Recipe => 'error_export', $first->(qq{${P}export "x.txt" to "/tmp"}));
+		message_ok(Recipe => 'error_too_many_cards', $first->($C . join("\n  ", ('table') x 101)), [100]);
+		message_ok(Recipe => 'error_too_many_canvases',
+			$first->($P . join('', map { qq{canvas "C$_"\n  table\n} } 1 .. 21)), [20]);
+		message_ok(Recipe => 'error_nothing', $first->(qq{recipe "R"\ndata table sales}));
+
+		# What the server says, through POST /api/recipes/run.
+		my $run = sub {
+			my ($text, %opt) = @_;
+			$t->post_ok('/api/recipes/run' => json => { recipe => $text, %opt });
+			return $t->tx->res->json;
+		};
+		my $strip = sub { my $e = shift // ''; $e =~ s/\Aline [0-9]+: //; $e };
+
+		my $r = $run->("${P}field a = (1", dry => 1);
+		message_ok(Recipe => 'error_formula', $strip->($r->{errors}[0]), ['a', undef]);
+
+		my $out = tempdir(CLEANUP => 1);
+		$r = $run->($P . qq{field doubled = amount * 2\nextract word column region pattern "(?<first>\\\\w)"\n}
+			. qq{group "Up" of region = "North"\nexport "out.csv" to '$out'\n}, dry => 1);
+		is_deeply $r->{errors}, [], 'a dry run of every kind of step reads well';
+		message_ok(Recipe => 'step_field', $r->{steps}[0]{what}, ['doubled']);
+		message_ok(Recipe => 'step_extract', $r->{steps}[1]{what}, ['word']);
+		message_ok(Recipe => 'step_group', $r->{steps}[2]{what}, ['Up', 'region']);
+		message_ok(Recipe => 'step_export', $r->{steps}[3]{what}, ['out.csv', $out]);
+
+		$r = $run->(qq{${P}lookup p file "lookups/none.csv" key k});
+		message_ok(Recipe => 'step_lookup', $r->{steps}[0]{what}, ['p']);
+		message_ok(Recipe => 'error_refused', $strip->($r->{errors}[0]), ['Save the lookup p', undef]);
+
+		my $canvas = qq{recipe "Unit recipe"\ndata table sales\ncanvas "Unit canvas"\n  bar\n    category regoin\n};
+		$r = $run->($canvas);
+		message_ok(Recipe => 'step_canvas_new', $r->{steps}[0]{what}, ['Unit canvas']);
+		message_ok(Recipe => 'error_card', $strip->($r->{warnings}[0]), ['bar', 'Column not found: regoin']);
+		$r = $run->($canvas);
+		message_ok(Recipe => 'step_canvas_update', $r->{steps}[0]{what}, ['Unit canvas']);
+
+		# A canvas saved but not shown: its lookup reads a column the data lacks.
+		$r = $run->(qq{${P}lookup bad file "cities.csv" key entry column nosuch\ncanvas "Unshown"\n  table\n});
+		my ($unshown) = grep { /Unshown/ } @{ $r->{warnings} };
+		message_ok(Recipe => 'error_canvas_page', $strip->($unshown), ['Unshown', undef]);
+		$t->post_ok('/lookups/delete' => form => { l => 'table:sales', name => 'bad' })->status_is(200);
+
+		my $broken = $R->parse(text => "${P}field a = 1")->run(
+			send => sub { return (500, undef, '') }, resolve => sub { return (['table:sales']) });
+		my ($why) = $broken->{errors}[0] =~ /: ([^:]+)\z/;
+		message_ok(Recipe => 'error_server', $why, [500]);
+
+		# The server's own words, about the data a recipe names.
+		$t->post_ok('/api/recipes/run' => json => {})->status_is(400);
+		message_ok(Dashboard => 'error_recipe_body', $t->tx->res->json->{error});
+		my $source = sub { $strip->($run->(qq{recipe "R"\n$_[0]\nfield a = 1}, dry => 1)->{errors}[0]) };
+		message_ok(Dashboard => 'error_recipe_table', $source->('data table nosuch'), ['nosuch']);
+		message_ok(Dashboard => 'error_recipe_file', $source->('data file "/no/such/file.csv"'), ['/no/such/file.csv']);
+		message_ok(Dashboard => 'error_recipe_files_none', $source->('data files "/no/such/*.csv"'), ['/no/such/*.csv']);
+		message_ok(Dashboard => 'error_recipe_url', $source->('data url "ftp://example.com/x.csv"'));
+		message_ok(Dashboard => 'error_recipe_mariadb', $source->('data mariadb bad-name/x'), ['bad-name/x']);
+		message_ok(Dashboard => 'error_recipe_spec', $source->('data spec "cheese:x"'), ['cheese:x']);
+		my $many = tempdir(CLEANUP => 1);
+		Mojo::File->new($many)->child("f$_.csv")->spew("a\n1\n") for 1 .. 1_001;
+		message_ok(Dashboard => 'error_recipe_files_many', $source->(qq{data files '$many/*.csv'}), ["$many/*.csv", 1_000]);
+
+		$t->post_ok('/api/analyses' => json => { name => 'X', datasets => [ { spec => 'table:sales' } ], recipe => 'text' })
+			->status_is(400);
+		my ($stored) = ($t->tx->res->json->{error} // '') =~ /(recipe must .*)\z/;
+		message_ok(Dashboard => 'error_recipe_stored', $stored);
 	};
 
 	subtest 'Password and the password command raise their own messages' => sub {
@@ -3389,6 +3572,10 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 	};
 
 	subtest 'the lookup store and its messages' => sub {
+		# Every tempdir is in the temporary folder, where a lookup may now be;
+		# these are tests of the data_dir rule, so the app has none.
+		no warnings qw(redefine once);
+		local *Database::BI::Controller::Dashboard::_temp_folder = sub { undef };
 		my $tm   = unit_app();
 		my $data = tempdir(CLEANUP => 1);
 		$tm->app->config->{data_dir} = $data;
@@ -3452,6 +3639,21 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		$tm->app->log->level('fatal');
 		my ($dup) = grep { /duplicate key/ } @logged;
 		message_ok(Dashboard => 'warn_lookup_duplicate_key', $dup, ['shops', 1, 'shops.csv']);
+
+		# The file goes: the columns stay, empty, and the page says why.
+		$put->('gone.csv', "code,town\nA,Here\n");
+		is $save->(name => 'gone', file => 'gone.csv', key => 'code', col => 'shop'), undef, 'a lookup on gone.csv saves';
+		unlink "$data/gone.csv";
+		$tm->get_ok("/bar?$l&cat=shop&val=id")->status_is(200);
+		message_ok(Dashboard => 'warn_lookup_missing', $tm->tx->res->dom->at('.lookup-missing-note')->all_text =~ s{\A\S+ }{}r,
+			['gone', 'gone.csv', 'town']);
+		my $models = Mojo::JSON::decode_json(Mojo::File->new($tm->app->config->{model_dir}, 'models.json')->slurp);
+		delete $_->{gone}{seen_fields} for grep { ref $_->{gone} eq 'HASH' } values %{ $models->{lookups} };
+		Mojo::File->new($tm->app->config->{model_dir}, 'models.json')->spew(Mojo::JSON::encode_json($models));
+		utime time + 5, time + 5, Mojo::File->new($tm->app->config->{model_dir}, 'models.json')->to_string;	# stores are read by mtime
+		$tm->get_ok("/bar?$l&cat=shop&val=id")->status_is(200);
+		message_ok(Dashboard => 'warn_lookup_missing_unnamed', $tm->tx->res->dom->at('.lookup-missing-note')->all_text =~ s{\A\S+ }{}r,
+			['gone', 'gone.csv']);
 
 		$tm->post_ok("/lookups/delete?$l")->status_is(200)->json_is('/ok', 1);
 		$tm->get_ok("/lookups/list?$l")->json_is('/lookups', {});
@@ -3626,9 +3828,9 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		SKIP: {
 			# The key on the map, and what it says when nothing in it is in
 			# view, need an HTML::OSM that draws one
-			unless (eval { require HTML::OSM; HTML::OSM->VERSION(0.14); 1 }) {
+			unless (eval { require HTML::OSM; HTML::OSM->VERSION(0.20); 1 }) {
 				delete $ledger{'msg.Dashboard.map_legend_empty'};
-				skip 'the key on a map needs HTML::OSM 0.14', 1;
+				skip 'the key on a map needs HTML::OSM 0.20', 1;
 			}
 			$tm->get_ok("/map?$l&lat=lat&lon=lon&series=place")->status_is(200);
 			my ($empty) = $tm->tx->res->body =~ /var legendEmpty = '([^']*)'/;

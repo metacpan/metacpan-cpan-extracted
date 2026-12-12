@@ -1,5 +1,6 @@
 bin/bootstrapper
 bin/cmb
+bin/cmb-migration
 bin/cpan-maker-bootstrapper
 ChangeLog
 lib/CPAN/Maker/Bootstrapper.pm

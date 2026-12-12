@@ -33,5 +33,5 @@ resources:
   bugtracker: https://github.com/jkeenan/File-Path/issues
   homepage: http://thenceforward.net/perl/modules/File-Path/
   repository: https://github.com/jkeenan/File-Path.git
-version: '2.20'
+version: '2.21'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

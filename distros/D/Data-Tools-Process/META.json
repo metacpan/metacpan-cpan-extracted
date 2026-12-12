@@ -33,7 +33,6 @@
       "runtime" : {
          "requires" : {
             "Data::Tools" : "1.60",
-            "Exception::Sink" : "0",
             "Net::Tools" : "1.60",
             "perl" : "5.010"
          }
@@ -53,6 +52,6 @@
          "web" : "https://github.com/cade-vs/perl-data-tools-process"
       }
    },
-   "version" : "1.63",
+   "version" : "1.64",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

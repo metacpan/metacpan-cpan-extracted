@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 use Developer::Dashboard::PathIdentity qw(current_working_directory);
 use Fcntl qw(:flock);
@@ -922,16 +922,83 @@ sub _set_indicator_if_changed {
     return $self->set_indicator( $name, %data );
 }
 
-# page_header_items($indicators)
+# _collector_store()
+# The collector status store over this store's own paths, built on
+# first use. The lifecycle feed: stop state lives on the collector
+# records, not the indicator records this store otherwise reads.
+# Input: none.
+# Output: a Developer::Dashboard::Collector instance.
+sub _collector_store {
+    my ($self) = @_;
+    return $self->{_collector_store} ||= do {
+        require Developer::Dashboard::Collector;
+        Developer::Dashboard::Collector->new( paths => $self->{paths} );
+    };
+}
+
+# _indicator_is_stopped($indicator)
+# Reports whether an indicator's collector stands user-stopped: its
+# status record carries a stopped_at - written by exactly one
+# writer, the stop path, and never cleared - and the stop stands
+# under the settled tie rule (issue 294, one rule on every surface):
+# a stop stands unless a start or completion is stamped strictly
+# later than it, and a stop stamped in the same second as the last
+# completion stands, because the stop is the later write. An
+# unreadable or absent record is not a stop, and the check never
+# dies.
+# Input: indicator record hash reference.
+# Output: 1 when the collector stands stopped, otherwise 0.
+sub _indicator_is_stopped {
+    my ( $self, $indicator ) = @_;
+    my $name = $indicator->{name};
+    return 0 if !defined $name || $name eq '';
+    my $record = eval { $self->_collector_store->read_status($name) };
+    return 0 if ref($record) ne 'HASH';
+    my $stopped = $record->{stopped_at};
+    return 0 if !defined $stopped || ref($stopped) || $stopped eq '';
+    for my $field (qw(last_started_at last_completed_at)) {
+        my $later = $record->{$field};
+        return 0 if defined $later && !ref($later) && $later gt $stopped;
+    }
+    return 1;
+}
+
+# page_header_items($indicators) or page_header_items(%args)
 # Builds the older top-of-page status payload from stored indicators.
-# Input: optional array reference of already-loaded indicator records.
+# Input: optional array reference of already-loaded indicator records,
+#        or named arguments - indicators (the same array reference)
+#        and platform, a named platform value in the prompt's
+#        vocabulary ('macos', 'ubuntu', 'linux', 'windows', or none).
 # Output: list of hashes with prog, alias, and status fields.
 sub page_header_items {
-    my ( $self, $indicators ) = @_;
+    my ( $self, @rest ) = @_;
+    my ( $indicators, $platform );
+    if ( @rest == 1 ) {
+        $indicators = $rest[0];
+    }
+    else {
+        my %args = @rest;
+        $indicators = $args{indicators};
+        $platform   = $args{platform};
+    }
     my @items;
     my @indicators = ref($indicators) eq 'ARRAY' ? @{$indicators} : $self->list_indicators;
     for my $indicator (@indicators) {
         next if exists $indicator->{prompt_visible} && !$indicator->{prompt_visible};
+        # Issue 294: the top bar follows the prompt rule settled by
+        # issue 293 - under 'macos' a macmenu-true collector has moved
+        # to the system menu and leaves the bar, exactly as it leaves
+        # the prompt; under every other platform supply, and none, it
+        # renders as today. A user-stopped collector stands as it does
+        # today on this surface, so the move never takes it: the stop
+        # lives on the collector's own status record, read as the
+        # second feed, as the prompt reads it. The record's own
+        # macmenu key is read tolerantly - a payload build never dies
+        # on it.
+        next
+          if defined $platform && $platform eq 'macos'
+          && defined $indicator->{macmenu} && $indicator->{macmenu}
+          && !$self->_indicator_is_stopped($indicator);
         # Item 99: the name is never displayed - the alias falls back
         # alias, then icon, then a real label (a label equal to the
         # name counts as no label), and to nothing after that.
@@ -955,11 +1022,16 @@ sub page_header_items {
 
 # page_header_payload(%args)
 # Builds the older `/system/status` response payload shape.
-# Input: optional indicators array reference returned by sync_collectors.
+# Input: optional indicators array reference returned by sync_collectors,
+#        and an optional platform value, passed through to
+#        page_header_items for the issue 294 rule.
 # Output: hash reference with array, hash, and status maps.
 sub page_header_payload {
     my ( $self, %args ) = @_;
-    my @array = $self->page_header_items( $args{indicators} );
+    my @array = $self->page_header_items(
+        indicators => $args{indicators},
+        platform   => $args{platform},
+    );
     my %hash  = map { $_->{prog} => { %$_ } } @array;
     return {
         array  => \@array,

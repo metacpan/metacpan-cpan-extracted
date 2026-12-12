@@ -1,0 +1,429 @@
+{
+   "exchanges" : [
+      {
+         "label" : "add a A record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-a&type=A&data=192.0.2.70",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for probe-a.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a AAAA record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-aaaa&type=AAAA&data=2001%3Adb8%3A%3A70",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added AAAA-record for probe-aaaa.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a AFSDB record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-afsdb&type=AFSDB&data=1+afs.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added AFSDB-record for probe-afsdb.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a ALIAS record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-alias&type=ALIAS&data=target.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record data*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a CAA record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-caa&type=CAA&data=0+issue+%22ca.example.net%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added CAA-record for probe-caa.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a CNAME record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-cname&type=CNAME&data=target.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added CNAME-record for probe-cname.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a DNAME record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-dname&type=DNAME&data=target.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added DNAME-record for probe-dname.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a DS record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-ds&type=DS&data=12345+8+2+0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added DS-record for probe-ds.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a HINFO record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-hinfo&type=HINFO&data=%22PC%22+%22Windows%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added HINFO-record for probe-hinfo.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a HTTPS record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-https&type=HTTPS&data=1+.+alpn%3D%22h2%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record type*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a LOC record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-loc&type=LOC&data=51+30+12.748+N+0+7+39.611+W+0.00m+1m+10000m+10m",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added LOC-record for probe-loc.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a MX record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-mx&type=MX&data=20+mx.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added MX-record for probe-mx.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a NAPTR record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-naptr&type=NAPTR&data=100+10+%22u%22+%22E2U%2Bsip%22+%22!%5E.*%24!sip%3Ainfo%40example.net!%22+.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added NAPTR-record for probe-naptr.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a NS record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-ns&type=NS&data=ns.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added NS-record for probe-ns.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a PTR record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-ptr&type=PTR&data=host.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added PTR-record for probe-ptr.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a RP record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-rp&type=RP&data=admin.example.net.+info.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added RP-record for probe-rp.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a SPF record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-spf&type=SPF&data=%22v%3Dspf1+-all%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added SPF-record for probe-spf.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a SRV record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-srv&type=SRV&data=0+5+443+server.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added SRV-record for probe-srv.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a SSHFP record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-sshfp&type=SSHFP&data=1+1+123456789abcdef67890123456789abcdef67890",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record data*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a SVCB record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-svcb&type=SVCB&data=1+svc.example.net.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record type*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a TLSA record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-tlsa&type=TLSA&data=3+1+1+0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added TLSA-record for probe-tlsa.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a TXT record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-txt&type=TXT&data=%22plain+text%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added TXT-record for probe-txt.capture-types.test to zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a URI record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-uri&type=URI&data=10+1+%22https%3A%2F%2Fexample.net%2F%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record type*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a BOGUS record",
+         "request" : {
+            "body" : "zone=capture-types.test&name=probe-bogus&type=BOGUS&data=data",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record type*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "zone file with every accepted type",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-types.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-types.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-types.test. ; Responsible person\r\n\t\t\t  2026120918   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-types.test.\r\nns1\t\tA\t192.0.2.1\r\nprobe-a\t\tA\t192.0.2.70\r\nprobe-aaaa\t\tAAAA\t2001:db8::70\r\nprobe-afsdb\t\tAFSDB\t1 afs.example.net.\r\nprobe-caa\t\tCAA\t0 issue \"ca.example.net\"\r\nprobe-cname\t\tCNAME\ttarget.example.net.\r\nprobe-dname\t\tDNAME\ttarget.example.net.\r\nprobe-ds\t\tDS\t12345 8 2 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\r\nprobe-hinfo\t\tHINFO\t\"PC\" \"Windows\"\r\nprobe-loc\t\tLOC\t51 30 12.748 N 0 07 39.611 W 0.00m\r\nprobe-mx\t\tMX\t20 mx.example.net.\r\nprobe-naptr\t\tNAPTR\t100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:info@example.net!\" .\r\nprobe-ns\t\tNS\tns.example.net.\r\nprobe-ptr\t\tPTR\thost.example.net.\r\nprobe-rp\t\tRP\tadmin.example.net. info.example.net.\r\nprobe-spf\t\tSPF\t\"v=spf1 -all\"\r\nprobe-srv\t\tSRV\t0 5 443 server.example.net.\r\nprobe-tlsa\t\tTLSA\t3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\nprobe-txt\t\tTXT\t\"plain text\"\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-record-types",
+   "server" : "8.0"
+}

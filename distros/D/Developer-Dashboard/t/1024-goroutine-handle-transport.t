@@ -17,6 +17,9 @@ use warnings;
 # shared leg can mask this fault again.
 
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use File::Spec;
 use File::Temp ();
 use Capture::Tiny qw(capture);

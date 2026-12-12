@@ -4,6 +4,7 @@ use warnings;
 use File::Spec;
 use FindBin qw($Bin);
 use Test::More;
+use Config ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );
 use Local::WebSocketProbe;
@@ -26,7 +27,11 @@ my $port = Local::WebSocketProbe::free_port();
 Local::WebSocketProbe::set_web_config( $config, { websocket_port => $port } );
 my $server  = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
 my $started = $server && eval { $server->start; 1 };
-ok( $started, 'the server starts for the handshake trust checks' );
+SKIP: {
+    skip 'this perl is built without interpreter threads', 1
+      if !$Config::Config{useithreads};
+    ok( $started, 'the server starts for the handshake trust checks' );
+}
 
 SKIP: {
     skip 'server did not start', 10 if !$started;

@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic/File/IO.pm
-## Version v0.2.1
-## Copyright(c) 2025 DEGUEST Pte. Ltd.
+## Version v0.2.2
+## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2022/04/26
-## Modified 2026/03/14
+## Modified 2026/12/01
 ## All rights reserved
-## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -19,6 +18,7 @@ BEGIN
     use Config;
     use Fcntl qw( :DEFAULT :flock :seek ); 
     use IO::File ();
+    use IO::Handle ();
     use parent qw( Module::Generic IO::File );
     use vars qw( $VERSION @EXPORT $THAW_REOPENS_FILE );
     use Module::Generic::Global ':const';
@@ -28,7 +28,7 @@ BEGIN
     push( @EXPORT, @{$Fcntl::EXPORT_TAGS{flock}}, @{$Fcntl::EXPORT_TAGS{seek}} );
     our @EXPORT_OK = qw( wraphandle );
     our $THAW_REOPENS_FILE = 1;
-    our $VERSION = 'v0.2.1';
+    our $VERSION = 'v0.2.2';
 };
 
 use strict;
@@ -148,9 +148,11 @@ sub can_write
 sub close
 {
     my $self = shift( @_ );
+    # A cleanup callback or another owner may already have closed this handle.
+    return(1) if( !IO::Handle::opened( $self ) );
     my $fd = $self->fileno;
     my $rv = $self->_filehandle_method( 'close', @_ );
-    if( $rv && $fd )
+    if( $rv && defined( $fd ) && $fd >= 0 )
     {
         my $repo_key = $fd;
         my $repo = Module::Generic::Global->new( 'fd_locks' => CORE::ref( $self ), key => $repo_key ) ||
@@ -522,8 +524,9 @@ sub DESTROY
 
     if( ( Scalar::Util::reftype( $self ) // '' ) eq 'GLOB' )
     {
+        CORE::return if( !IO::Handle::opened( $self ) );
         my $fd = $self->fileno;
-        if( $fd )
+        if( CORE::defined( $fd ) && $fd >= 0 )
         {
             my $repo_key = $fd;
             my $repo = Module::Generic::Global->new( 'fd_locks' => CORE::ref( $self ), key => $repo_key );
@@ -631,7 +634,7 @@ Module::Generic::File::IO - File IO Object Wrapper
 
 =head1 VERSION
 
-    v0.2.1
+    v0.2.2
 
 =head1 DESCRIPTION
 

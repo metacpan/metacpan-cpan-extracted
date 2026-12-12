@@ -1,0 +1,36 @@
+{
+   "exchanges" : [
+      {
+         "label" : "zone list at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v2-cleanup-end",
+   "server" : "8.0"
+}

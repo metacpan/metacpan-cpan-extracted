@@ -35,8 +35,18 @@ sub make_home {
     my $root      = repo_root();
     my $dashboard = File::Spec->catfile( $root, 'bin', 'd2' );
     my $lib       = File::Spec->catdir( $root, 'lib' );
+    # Every element of the init command is single-quoted with
+    # embedded single quotes escaped by the standard sequence, the
+    # t/1100 shape, so a quote inside any path cannot corrupt the
+    # command.
+    my $shell_quote = sub {
+        my ($value) = @_;
+        $value =~ s/'/'\\''/g;
+        return "'$value'";
+    };
+    my $command = join( ' ', map { $shell_quote->($_) } ( $^X, "-I$lib", $dashboard, 'init' ) );
     my ( $out, $err, $exit ) = run_shell_command(
-        "\"$^X\" -I'$lib' '$dashboard' init",
+        $command,
         { timeout => 150 },
     );
     die "fixture home init failed (exit $exit): $err\n" if $exit != 0;

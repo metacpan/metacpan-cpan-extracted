@@ -12,11 +12,12 @@ package Data::Tools::Process::Forks;
 use strict;
 use Exporter;
 use POSIX qw( WNOHANG );
-our $VERSION = '1.63';
+our $VERSION = '1.64';
 
 our @ISA    = qw( Exporter );
 our @EXPORT = qw(
 
+                forks_set_max
                 forks_set_start_wait_to
 
                 forks_reset_state
@@ -43,6 +44,7 @@ my %__FORKS         = ();    # maps pid to name (name is '*' for unnamed ones)
 my $__SIG_WAIT_TO   =  5;    # seconds the signal handler waits for children after TERM, then KILL
 my @__EXITS         = ();    # exited children, oldest first: [ pid, exit code, signal, name ]
 my $__START_WAIT_TO =  0;    # forks_start_one() slot wait timeout, 0 is blocking (default)
+my $__MAX_FORKS     =  8;    # forks_start_one() max when its $max is undef, see forks_set_max()
 my $__EXITS_MAX     = undef; # keep only last N entries in @__EXITS, 0 disables recording, undef unlimited
 
 ### FORKS MANAGEMENT #########################################################
@@ -143,7 +145,7 @@ sub forks_wait_count
 sub forks_start_one
 {
   my $name = shift || '*';
-  my $max  = shift // 8;
+  my $max  = shift // $__MAX_FORKS; # default from forks_set_max(), 8 initially
   my $sub  = shift;
 
   $max = __get_max_machine_core_count() if $max == -1;
@@ -256,6 +258,15 @@ sub forks_set_start_wait_to
   my $to = shift;
   $to = 0 if $to < 0;
   $__START_WAIT_TO = $to;
+}
+
+# default max for forks_start_one() when its $max is undef, same values as $max:
+# -1 is the core count, below 1 does not fork. no argument or undef is -1
+sub forks_set_max
+{
+  my $max = shift // -1;
+  $__MAX_FORKS = $max;
+  return $__MAX_FORKS;
 }
 
 sub forks_reset_state
@@ -455,7 +466,7 @@ Maximum count of running forks (slots). If the count of active forks equals
 or exceeds it, the function waits for a child to exit before forking, up to
 the timeout set by forks_set_start_wait_to(). Special values:
 
-  undef  -- default, 8
+  undef  -- the default set by forks_set_max(), 8 initially
   -1     -- machine core count
   < 1    -- (any other value below 1) do not fork, return '0E0' at once
 
@@ -689,6 +700,26 @@ when children do not respond to C<TERM>.
 
 =head2 Configuration
 
+=head3 forks_set_max( $max )
+
+Sets the default maximum count of running forks, used by forks_start_one()
+when its $max is undef. The initial default is 8. Returns the new default.
+
+  forks_set_max( 16 ); # forks_start_one( $name, undef, ... ) runs up to 16
+  forks_set_max();     # machine core count
+
+B<Parameters:>
+
+=over 4
+
+=item C<$max>
+
+Same values as $max of forks_start_one(): -1 means the machine core count,
+values below 1 mean forks_start_one() does not fork and returns C<'0E0'>.
+No argument or undef is the same as -1 (machine core count).
+
+=back
+
 =head3 forks_set_start_wait_to( $timeout )
 
 Sets the timeout (seconds) for waiting for a free slot when starting a new
@@ -732,8 +763,8 @@ negative means unlimited (the default). Fractions are truncated.
 =head3 forks_reset_state()
 
 Resets the module state: forgets all tracked forks (does not signal or wait
-for them) and clears the list of exits. The settings (start wait timeout,
-exits limit, signal handler timeout) are kept. forks_start_one() calls it
+for them) and clears the list of exits. The settings (default maximum,
+start wait timeout, exits limit, signal handler timeout) are kept. forks_start_one() calls it
 in each forked child, so the child starts with no forks of its own and can
 use this module for its own children, with the settings of its parent.
 

@@ -1,0 +1,156 @@
+{
+   "exchanges" : [
+      {
+         "label" : "remove capture.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove capture-sec.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=capture-sec.test"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove xn--caf-dma.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=xn--caf-dma.test"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone xn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove capture-types.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=capture-types.test"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a zone group that still has a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezonegroup?id=5"
+         },
+         "response" : {
+            "body" : "OK - zone group removed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list after removing a group with a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove capture-grp.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=capture-grp.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "remove zone group 6",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezonegroup?id=6"
+         },
+         "response" : {
+            "body" : "OK - zone group removed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-cleanup",
+   "server" : "5.2"
+}

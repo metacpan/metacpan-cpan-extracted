@@ -1,5 +1,15 @@
 Revision history for Future-AsyncAwait
 
+0.72    2026-12-11
+        [BUGFIXES]
+         * Handle the new `SAVEt_PADSV` and `SAVEt_PADSV_NULL` savestack types
+           of perl 5.44 (RT183938)
+         * Preserve the `SVf_READONLY` and `SVf_PROTECT` flags when copy
+           SvPADTMP values (RT181086)
+         * Ensure that signature op hoisting still happens even with an empty
+           sub body (RT183852)
+         * Remember to forbid `await` inside `sort { ... }` blocks (RT183853)
+
 0.71    2025-09-16
         [BUGFIXES]
          * Handle the new `OP_MULTIPARAM` ops of perl 5.43.3

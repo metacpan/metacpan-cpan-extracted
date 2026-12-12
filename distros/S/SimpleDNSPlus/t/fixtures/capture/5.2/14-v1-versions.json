@@ -1,0 +1,81 @@
+{
+   "exchanges" : [
+      {
+         "label" : "stored versions of a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zoneversions?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "an earlier version of a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test&serial=2026010101"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a version that does not exist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test&serial=1"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a version without a serial",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "stored versions of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zoneversions?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-versions",
+   "server" : "5.2"
+}

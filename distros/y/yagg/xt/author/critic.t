@@ -15,6 +15,6 @@ Test::Perl::Critic->import(-r $rc_file ? (-profile => $rc_file) : ());
 # modules and script are checked. (The code in share/ is a template that yagg
 # copies into its output.)
 Test::Perl::Critic::all_critic_ok(
-  'yagg',
+  'yagg', 'yagg_check',
   map { File::Spec->catfile('lib', 'yagg', $_) } qw( Config.pm Grammar.pm ),
 );

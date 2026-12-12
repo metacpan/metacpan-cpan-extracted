@@ -1,0 +1,105 @@
+%{
+/* Written for yagg on 12 December 2026 from cpp5.l, James A. Roskind's C++
+   lexer, which his C grammar c5.y uses, as found in
+   https://github.com/ULL-ESIT-PL-1718/roskind-C-plusplus-grammar: each token
+   gets one spelling, or a few, in place of the lexer's patterns. As in that
+   lexer, identifiers that start with a capital letter are typedef names.
+   Portions Copyright (c) 1989, 1990 James A. Roskind. The notice below is
+   from cpp5.l.
+
+   Copyright (C) 1989-1991 James A. Roskind, All rights reserved.
+   This lexer description was written by James A.  Roskind.  Copying
+   of  this  file, as a whole, is permitted providing this notice is
+   intact  and  applicable   in   all   complete   copies.    Direct
+   translations  as a whole to other lexer generator input languages
+   (or lexical description languages)  is  permitted  provided  that
+   this  notice  is  intact and applicable in all such copies, along
+   with a disclaimer that  the  contents  are  a  translation.   The
+   reproduction  of derived files or text, such as modified versions
+   of this file, or the output of scanner generators, is  permitted,
+   provided   the  resulting  work  includes  the  copyright  notice
+   "Portions Copyright (c) 1989, 1990 James  A.   Roskind".  Derived
+   products  must  also  provide  the notice "Portions Copyright (c)
+   1989, 1990 James A.  Roskind" in  a  manner  appropriate  to  the
+   utility,   and  in  keeping  with  copyright  law  (e.g.:  EITHER
+   displayed when first invoked/executed; OR displayed  continuously
+   on  display terminal; OR via placement in the object code in form
+   readable in a printout, with or near the title of the work, or at
+   the end of the file).  No royalties, licenses or  commissions  of
+   any  kind  are  required  to copy this file, its translations, or
+   derivative products, when the copies are made in compliance  with
+   this  notice.  Persons  or  corporations  that  do make copies in
+   compliance  with  this  notice  may  charge  whatever  price   is
+   agreeable  to  a buyer, for such copies or derivative works. THIS
+   FILE IS PROVIDED ``AS IS'' AND WITHOUT  ANY  EXPRESS  OR  IMPLIED
+   WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES
+   OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+
+   James A. Roskind
+*/
+%}
+%%
+"auto" return AUTO;
+"break" return BREAK;
+"case" return CASE;
+"char" return CHAR;
+"const" return CONST;
+"continue" return CONTINUE;
+"default" return DEFAULT;
+"do" return DO;
+"double" return DOUBLE;
+"else" return ELSE;
+"enum" return ENUM;
+"extern" return EXTERN;
+"float" return FLOAT;
+"for" return FOR;
+"goto" return GOTO;
+"if" return IF;
+"int" return INT;
+"long" return LONG;
+"register" return REGISTER;
+"return" return RETURN;
+"short" return SHORT;
+"signed" return SIGNED;
+"sizeof" return SIZEOF;
+"static" return STATIC;
+"struct" return STRUCT;
+"switch" return SWITCH;
+"typedef" return TYPEDEF;
+"union" return UNION;
+"unsigned" return UNSIGNED;
+"void" return VOID;
+"volatile" return VOLATILE;
+"while" return WHILE;
+
+["id_#"] return IDENTIFIER;
+["Type_#"] return TYPEDEFname;
+"\"hello, world\\n\"" return STRINGliteral;
+"1" return INTEGERconstant;
+"1.5" return FLOATINGconstant;
+"'a'" return CHARACTERconstant;
+"017" return OCTALconstant;
+"0x1F" return HEXconstant;
+
+"->" return ARROW;
+"++" return ICR;
+"--" return DECR;
+"<<" return LS;
+">>" return RS;
+"<=" return LE;
+">=" return GE;
+"==" return EQ;
+"!=" return NE;
+"&&" return ANDAND;
+"||" return OROR;
+"*=" return MULTassign;
+"/=" return DIVassign;
+"%=" return MODassign;
+"+=" return PLUSassign;
+"-=" return MINUSassign;
+"<<=" return LSassign;
+">>=" return RSassign;
+"&=" return ANDassign;
+"^=" return ERassign;
+"|=" return ORassign;
+"..." return ELLIPSIS;

@@ -1,0 +1,463 @@
+{
+   "exchanges" : [
+      {
+         "label" : "create a primary zone with defaults",
+         "request" : {
+            "body" : "{}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings of the new zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "records of the new zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"sdnsp5. nobody.invalid. 2026120901 10800 3600 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"sdnsp5.\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of the new zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/masterfile"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@\t\tIN SOA\t( sdnsp5. ; Primary DNS server\r\n\t\t\t  nobody.invalid. ; Responsible person\r\n\t\t\t  2026120901   ; Serial number\r\n\t\t\t  10800        ; Refresh\r\n\t\t\t  3600         ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tsdnsp5.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "replace the zone with a zone file",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture.test. hostmaster.capture.test. (\r\n\t\t2026010101 ; serial\r\n\t\t7200       ; refresh\r\n\t\t900        ; retry\r\n\t\t1209600    ; expire\r\n\t\t3600 )     ; minimum\r\n@\tIN\tNS\tns1.capture.test.\r\n@\tIN\tNS\tns2.capture.test.\r\n@\tIN\tA\t192.0.2.10\r\n@\tIN\tAAAA\t2001:db8::10\r\n@\tIN\tMX\t10 mail.capture.test.\r\n@\tIN\tTXT\t\"v=spf1 mx -all\"\r\nns1\tIN\tA\t192.0.2.1\r\nns2\tIN\tA\t192.0.2.2\r\nmail\tIN\tA\t192.0.2.25 ; mail server\r\nwww\t300\tIN\tCNAME\tcapture.test.\r\n*.wild\tIN\tA\t192.0.2.99\r\n_sip._tcp\tIN\tSRV\t10 60 5060 sip.capture.test.\r\nsip\tIN\tA\t192.0.2.60\r\nquoted\tIN\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsub\tIN\tNS\tns.sub.capture.test.\r\nns.sub\tIN\tA\t192.0.2.53\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "2026120902",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file as stored",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/masterfile"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120902   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the same zone as records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture.test. hostmaster.capture.test. 2026120902 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.10\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns2.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"MX\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"10 mail.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"v=spf1 mx -all\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"2001:db8::10\"\r\n  },\r\n  {\r\n    \"Name\" : \"mail.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.25\",\r\n    \"Comment\" : \"mail server\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns2.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.2\"\r\n  },\r\n  {\r\n    \"Name\" : \"quoted.capture.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"text with ; semicolon\\\" \\\"and \\\\\\\"escaped\\\\\\\" quotes\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"sip.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.60\"\r\n  },\r\n  {\r\n    \"Name\" : \"sub.capture.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns.sub.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"www.capture.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 300,\r\n    \"Data\" : \"capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"*.wild.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.99\"\r\n  },\r\n  {\r\n    \"Name\" : \"_sip._tcp.capture.test\",\r\n    \"Type\" : \"SRV\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"10 60 5060 sip.capture.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns.sub.capture.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.53\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "send the same zone file again",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture.test. hostmaster.capture.test. (\r\n\t\t2026010101 ; serial\r\n\t\t7200       ; refresh\r\n\t\t900        ; retry\r\n\t\t1209600    ; expire\r\n\t\t3600 )     ; minimum\r\n@\tIN\tNS\tns1.capture.test.\r\n@\tIN\tNS\tns2.capture.test.\r\n@\tIN\tA\t192.0.2.10\r\n@\tIN\tAAAA\t2001:db8::10\r\n@\tIN\tMX\t10 mail.capture.test.\r\n@\tIN\tTXT\t\"v=spf1 mx -all\"\r\nns1\tIN\tA\t192.0.2.1\r\nns2\tIN\tA\t192.0.2.2\r\nmail\tIN\tA\t192.0.2.25 ; mail server\r\nwww\t300\tIN\tCNAME\tcapture.test.\r\n*.wild\tIN\tA\t192.0.2.99\r\n_sip._tcp\tIN\tSRV\t10 60 5060 sip.capture.test.\r\nsip\tIN\tA\t192.0.2.60\r\nquoted\tIN\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsub\tIN\tNS\tns.sub.capture.test.\r\nns.sub\tIN\tA\t192.0.2.53\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "2026120903",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "state after the same data",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/state"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Serial\" : 2026120903\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a primary zone in a group",
+         "request" : {
+            "body" : "{\"Group\":1001,\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-grp.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings of the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-grp.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\",\r\n  \"Group\" : 1001\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a secondary zone without a primary address",
+         "request" : {
+            "body" : "{\"Type\":\"Secondary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-sec.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Error parsing JSON or data",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create a secondary zone",
+         "request" : {
+            "body" : "{\"PrimaryIP\":\"192.0.2.200\",\"Type\":\"Secondary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-sec.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings of the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-sec.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Secondary\",\r\n  \"PrimaryIP\" : \"192.0.2.200\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "records of the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-sec.test/records"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-sec.test/masterfile"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone with an internationalized name",
+         "request" : {
+            "body" : "{}",
+            "method" : "PUT",
+            "target" : "/v2/zones/xn--caf-dma.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "create a zone from a zone file",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-types.test. hostmaster.capture-types.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-types.test.\r\nns1\tIN\tA\t192.0.2.1\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-types.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "2026010101",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone from records",
+         "request" : {
+            "body" : "[{\"Data\":\"ns1.capture-json.test. hostmaster.capture-json.test. 2026010101 7200 900 1209600 3600\",\"Name\":\"capture-json.test\",\"TTL\":3600,\"Type\":\"SOA\"},{\"Data\":\"ns1.capture-json.test.\",\"Name\":\"capture-json.test\",\"TTL\":3600,\"Type\":\"NS\"},{\"Comment\":\"name server\",\"Data\":\"192.0.2.1\",\"Name\":\"ns1.capture-json.test\",\"TTL\":3600,\"Type\":\"A\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026010101",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of the zone made from records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/masterfile"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-json.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-json.test. ; Responsible person\r\n\t\t\t  2026010101   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-json.test.\r\nns1\t\tA\t192.0.2.1 ;name server\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone from text that is not a zone file",
+         "request" : {
+            "body" : "this is not a zone file\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-bad.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "No DNS records found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create a zone of an unknown type",
+         "request" : {
+            "body" : "{\"Type\":\"Tertiary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-bad.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Error parsing JSON or data",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create a zone with an unknown setting",
+         "request" : {
+            "body" : "{\"NoSuchSetting\":1,\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-bad.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "create a zone in an unknown group",
+         "request" : {
+            "body" : "{\"Group\":99999,\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-nodata.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Unknown zone group ID",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create a zone with a bad name",
+         "request" : {
+            "body" : "{}",
+            "method" : "PUT",
+            "target" : "/v2/zones/not%20a%20zone%20name!",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings of the zone the bad name made",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/notazonename!"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the zone the bad name made",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/notazonename!"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "change a primary zone into a secondary",
+         "request" : {
+            "body" : "{\"PrimaryIP\":\"192.0.2.200\",\"Type\":\"Secondary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/xn--caf-dma.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings after changing the type",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/xn--caf-dma.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Secondary\",\r\n  \"PrimaryIP\" : \"192.0.2.200\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v2-zones-create",
+   "server" : "8.0"
+}

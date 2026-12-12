@@ -8,7 +8,7 @@ use SelectPdf::HtmlToPdfClient;
 use strict;
 our @ISA = qw(SelectPdf::HtmlToPdfClient);
 
-our $VERSION = '1.6.0';
+our $VERSION = '1.7.0';
 
 =head1 NAME
 
@@ -66,7 +66,7 @@ For more details and full list of parameters see L<Html To Pdf API Parameters|ht
 
 =head1 METHODS
 
-=head2 new( $apiKey )
+=head2 new( $apiKey, $baseUrl )
 
 Construct the Invoice Client.
 
@@ -78,19 +78,22 @@ electronic invoices - so an API key is required. The constructor dies when no AP
 Parameters:
 
 - $apiKey API Key.
+
+- $baseUrl Optional API base URL (for example https://api.example.com). Undef uses the global base URL, the SELECTPDF_API_BASE_URL environment variable or the default (https://selectpdf.com).
 =cut
 sub new {
     my $type = shift;
     my $apiKey = shift;
+    my $baseUrl = shift;
 
     if (not defined($apiKey) or $apiKey eq "" or lc(_trim($apiKey)) eq "demo") {
         die "An API key is required to create electronic invoices. The keyless demo endpoint does not support them.";
     }
 
-    my $self = $type->SUPER::new($apiKey);
+    my $self = $type->SUPER::new($apiKey, $baseUrl);
 
     # API endpoint
-    $self->{apiEndpoint} = "https://selectpdf.com/api2/invoice/";
+    $self->_setApiEndpointPath("/api2/invoice/");
 
     # The carrier has to be PDF/A-3; default to the accessible level, which
     # the standards recommend. Overridable with setPdfStandard.

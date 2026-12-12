@@ -1,0 +1,649 @@
+{
+   "exchanges" : [
+      {
+         "label" : "keys of a zone without keys",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "sign a zone without keys",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-json.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "Zone has no on-line DNSSEC keys",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "DS records of a zone without keys",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnssecds"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create key capture-ksk",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"Notes\":\"capture\",\"Type\":\"KSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-ksk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-ksk\",\r\n  \"Type\" : \"KSK\",\r\n  \"Created\" : \"2026-12-10T03:33:21\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 49976,\r\n  \"Notes\" : \"capture\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create key capture-zsk",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":1024,\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-zsk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-10T03:33:21\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 1024,\r\n  \"KeyTag\" : 8683\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create key capture-ecdsa",
+         "request" : {
+            "body" : "{\"Algorithm\":\"ECDSAP256SHA256\",\"KeySize\":256,\"Type\":\"KSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-ecdsa",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Could not create/update key with specified parameters",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create key capture-ecdsa-nosize",
+         "request" : {
+            "body" : "{\"Algorithm\":\"ECDSAP256SHA256\",\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-ecdsa-nosize",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Could not create/update key with specified parameters",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create key capture-ed25519",
+         "request" : {
+            "body" : "{\"Algorithm\":\"ED25519\",\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-ed25519",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Could not create/update key with specified parameters",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create key capture-sha1",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA1\",\"KeySize\":1024,\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-sha1",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-sha1\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-10T03:33:21\",\r\n  \"Algorithm\" : \"RSASHA1\",\r\n  \"KeySize\" : 1024,\r\n  \"KeyTag\" : 40866\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create key capture-number",
+         "request" : {
+            "body" : "{\"Algorithm\":8,\"KeySize\":2048,\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-number",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Could not create/update key with specified parameters",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "create key capture-notype",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-notype",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-notype\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-10T03:33:22\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 56424\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create key capture-nosize",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"Type\":\"ZSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-nosize",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-nosize\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-10T03:33:22\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 512,\r\n  \"KeyTag\" : 53971\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create key capture-empty",
+         "request" : {
+            "body" : "{}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-empty",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-empty\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-10T03:33:22\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 512,\r\n  \"KeyTag\" : 49143\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a key whose ID exists, with other settings",
+         "request" : {
+            "body" : "{\"Algorithm\":\"RSASHA256\",\"KeySize\":2048,\"NoSign\":true,\"Notes\":\"changed\",\"Type\":\"KSK\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-zsk",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-zsk\",\r\n  \"Type\" : \"ZSK\",\r\n  \"Created\" : \"2026-12-10T03:33:21\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 1024,\r\n  \"KeyTag\" : 8683,\r\n  \"NoSign\" : true,\r\n  \"Notes\" : \"changed\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "keys",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : \"capture-ksk\",\r\n    \"Type\" : \"KSK\",\r\n    \"Created\" : \"2026-12-10T03:33:21\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 49976,\r\n    \"Notes\" : \"capture\"\r\n  },\r\n  {\r\n    \"ID\" : \"capture-zsk\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:21\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 1024,\r\n    \"KeyTag\" : 8683,\r\n    \"NoSign\" : true,\r\n    \"Notes\" : \"changed\"\r\n  },\r\n  {\r\n    \"ID\" : \"capture-sha1\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:21\",\r\n    \"Algorithm\" : \"RSASHA1\",\r\n    \"KeySize\" : 1024,\r\n    \"KeyTag\" : 40866\r\n  },\r\n  {\r\n    \"ID\" : \"capture-notype\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 56424\r\n  },\r\n  {\r\n    \"ID\" : \"capture-nosize\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 512,\r\n    \"KeyTag\" : 53971\r\n  },\r\n  {\r\n    \"ID\" : \"capture-empty\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 512,\r\n    \"KeyTag\" : 49143\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "one key",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-ksk"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-ksk\",\r\n  \"Type\" : \"KSK\",\r\n  \"Created\" : \"2026-12-10T03:33:21\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 49976,\r\n  \"Notes\" : \"capture\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "one key, ID in upper case",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/CAPTURE-KSK"
+         },
+         "response" : {
+            "body" : "{\r\n  \"ID\" : \"capture-ksk\",\r\n  \"Type\" : \"KSK\",\r\n  \"Created\" : \"2026-12-10T03:33:21\",\r\n  \"Algorithm\" : \"RSASHA256\",\r\n  \"KeySize\" : 2048,\r\n  \"KeyTag\" : 49976,\r\n  \"Notes\" : \"capture\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "an unknown key",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-nothing"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "settings of a zone with keys",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\",\r\n  \"DefaultTTL\" : 10800\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "sign the zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-json.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "sign without an expiry",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-json.test/dnssecsign"
+         },
+         "response" : {
+            "body" : "Invalid 'expire' value",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "records of a signed zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-json.test. hostmaster.capture-json.test. 2026120901 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-json.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"SOA 8 2 3600 20270109033322 20261210023322 53971 capture-json.test. Pg02YLRuRQNSlHQJSVSF3d8DPW29rJRSDjXOUVGpTPlG2zf6DbQMma6MxB3EjHh1ZRo5RzMFN5B60qRaXRACDg==\",\r\n    \"Comment\" : \"Key: capture-nosize\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"SOA 8 2 3600 20270109033322 20261210023322 49143 capture-json.test. cDlS/1PPpE5XVsFbSFbQALigmW2mObZpJfXe54Gh89raVGHZabZk1G9YFpBM75rUGR+tN9cOKtO5jPH+GupnoA==\",\r\n    \"Comment\" : \"Key: capture-empty\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"SOA 5 2 3600 20270109033322 20261210023322 40866 capture-json.test. FbKsHIoRwocAS5o3Aw/kH4s5kfoyPRux1J7Da00HDn+9E78by8sbkU+6mKOLubO1fzJlmQm+KDxY8iLl8o4BmwboT+FwL34yKuVF6oSgTrNqAG0ehCUQ4I6yA83xMX05k63Yy8/DzQuKmFRWValvb/cpz3Mb86z9TNjWJo6KcFc=\",\r\n    \"Comment\" : \"Key: capture-sha1\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"SOA 8 2 3600 20270109033322 20261210023322 56424 capture-json.test. oNfqgVXLJDGsUT4VxVKQX7Eqi7hpsdN1KNgwlZcoBLCw+s7BDTdmhowatWOxAxEB3LTgs8uJnkb/CucbD8pd+cKuVqAle8Mg2HwjqxyRNw79uB1EMG0lDDQWDfIGyycDnvBrCOi4OqgGCkGIiEAxamGcgaw0nmmrFJ9LoKo6ROx+TJgrmhYPCLDPhj/xrgl0BX7a3ZS1wGpM7Rhep+pCLffRKFDp5/KXw2L7AV0dq/fTcwT2MZTGyTR7+ApVMugP3FFWwFNhf5zMk7NShC2NQYqESJHXvD0kvJs11R4PG0GIUwnk8NX/PTU06ZhtSsPEPygaRFB6fR7ltDsYy9hiaA==\",\r\n    \"Comment\" : \"Key: capture-notype\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 5 2 3600 20270109033322 20261210023322 40866 capture-json.test. W9Ne1mv5HXB6UXNXklQSaZwstOaNwouNuOzxcHOm8q0vT1NS+zAnNF/E8zWTqciWvIt/Ef/M90afyJV1CAnkHPrECJmFc7do3yNc9IuyvoTSy1uy6MpUvyqjnErdhV9BbR7B97tC/9tWrLGxOeDX6gidUE4xjl1rbBA3swHj3tE=\",\r\n    \"Comment\" : \"Key: capture-sha1\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 8 2 3600 20270109033322 20261210023322 49143 capture-json.test. SlgJZMMkgPhd4IbkIEZ83MvogXK6Q0X1enmaVoTUq+unfmdU+WP8Dl4wC8COu8tLtDE1CSd6Oo/A7FqcPxiwEg==\",\r\n    \"Comment\" : \"Key: capture-empty\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"DNSKEY 8 2 3600 20270109033322 20261210023322 49976 capture-json.test. LCJHkNCEIHOIb3qiuct3rYPTHtsiz7cyDrdwrdXqVHnAhrqEtndsMxLLbAyEkZXqGnqhuw661PuVBgKlJdS/ZAaW29LnaRg51uFY8QHRxjvta9DDl/56WZ65ZWi1XOghGrInN+ObevgMUbredXN+nz/3xAIcD5R+usM7JlAjuswyvi2HfJFTgGXV0eDZfMbkWZM578iSSrB/nZpny6eDlFq/eu7MiB/pJDhO0Ch40c5UJuIjIxRAMULxjYUFX+uUqfssiUP0qdZ4IhLJiz8v0fbbBOD+H5qGAVGs1x3TTGhKZyqbC6q9ctqEcZN8MrB9hpL5iE6FXscIt1lTHReXcw==\",\r\n    \"Comment\" : \"Key: capture-ksk\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 8 2 3600 20270109033322 20261210023322 56424 capture-json.test. pdQ42QoOq32EDh/47SuWldd6SCGkLbZFbFd+hQhBEcWzjHZbRHwl2iiUG7kTIl1DJo40IVMTAOvspjMX5GrSErEzQyQimWyJnbOeJDBNVkjWEGB6mmF1N803FvEWgLM1xmdi63Hlu0zkbiw2yuADmp7ZRds0xkPR778ZhE0o7yblymFxWx/+h5KLwCkAliIZEgHENRthxzmO5kmUsXpnU9i78MnI5F5E6gEnL+ZmebsJsaOlvKVObHy9T2CQXYTBbEbaGLwyOei06efhDqFwScWq2UVrjY6g5pN+fATgxFsIINTuXt/SNFMbRJIc8VQ74EiR33M0bNGXs+KNqixgPQ==\",\r\n    \"Comment\" : \"Key: capture-notype\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 8 2 3600 20270109033322 20261210023322 53971 capture-json.test. akgHs1U7un1Wm4zOx5jO7gSYJ1Euu9XSKGfIuDwytfn7JyB/o2Q7cAmwrs4e+89E5mstiVxQrZafB27l7dAwjw==\",\r\n    \"Comment\" : \"Key: capture-nosize\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NS 8 2 3600 20270109033322 20261210023322 49143 capture-json.test. F0meAvi0C03qVnqTI/AaPIpCllr9Kr7MjAmzS+IWUiX0vH0z3YwYLPzqcUStLragq7qP4cluRW6sFlLMFtF5eQ==\",\r\n    \"Comment\" : \"Key: capture-empty\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NS 5 2 3600 20270109033322 20261210023322 40866 capture-json.test. El8pvcIvPxPfm6/f+AmJ7+FW/NKAGsHoOYFEy7JN7/glDCMvqpZQx88KW6H39L2iMjax+zXFbJD6TBIxZwcEYnegMUsnlE7rYVByHsA2ZQyijXqwcNFkdqlm+PnfPk6pGkPRxUFmPw8AEosZynj522ot6h6erUPqxZxPSHv9TlM=\",\r\n    \"Comment\" : \"Key: capture-sha1\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NS 8 2 3600 20270109033322 20261210023322 56424 capture-json.test. nPWAxKMwnkPrdCW4PwhD3j5M3UW/f+cGB5hNffjEHfis4bteXMWfAvb+qPgU8tET2yuz8W9Jbmkx5DiALibd3G9fADAcs3jExYjmpsqt2NPv8Sus+LFf+i5Ucab2nsWGOFOqO6GYc4QufH6z11633roi5zrE5AaLPH152DvRqKLZbe1QIR6exVSphyR2/+cQU5j4ercvLARz2Nm1/YLcybQ549JiTjQ5QUujmjwcNvbDRUowB7s4/4lMBc2cULUeCRsSrh22gs1H6HRlYUbfjCQktL0MKkoLZEmV3EbKrb/dmr/jzU92XU3+6JX4rtr1Heigr8XyYSwbaVbpGcNbgw==\",\r\n    \"Comment\" : \"Key: capture-notype\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NS 8 2 3600 20270109033322 20261210023322 53971 capture-json.test. rObBT50itS3FG3QyYdpU0gA6o+8GNiWtXqF3d66+IUw0tCbcSJv/UpBBRLs/4fQsZp1c7AoxOe6rEyYxHdmhyQ==\",\r\n    \"Comment\" : \"Key: capture-nosize\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"NSEC\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-json.test. NS SOA RRSIG NSEC DNSKEY\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"DNSKEY\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"256 3 5 AwEAAbk5DCEmExn6scR1AQ7KhYsHHa5ryVAmoBh/TSq7uXX4XxcxvuiMhWhbqrsjyKXn1dyu3OYOVKmC1kb1IIRjMHOE0NC69g7/DfM1M854qMGmTiNnpUWbNFXTenAgQLj0p9+JVWQiNJ/QZma9PdAhbtNLowyK3Fh1iOF2YnMZhC3J\",\r\n    \"Comment\" : \"Key: capture-sha1 / Tag: 40866\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"DNSKEY\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"256 3 8 AwEAAcoBvVTZLfNAh7QKEYUxF3QA1mavBbQzfZ39dXAnrBpqHNXa86j7ExSFiymrSDntsfDzRNqTqsCuq2mR16ddOT7MCqbuyku+L4IEpu9lcqYZP43Fvn3pirnCYaqbEno+dV9THaO2805bVJomFfMBEBvG1eQJSpLUnCt30hg0b2mF\",\r\n    \"Comment\" : \"Key: capture-zsk / Tag: 8683\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"DNSKEY\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"257 3 8 AwEAAZ9ZbZTpliDBthiPQsMJgW/8j6GMs9WqINNzcR4WEIcbMdARkgMLnJZr/QbtiXeZnCadyYgZhtHcPuMfB3wedDc22uOVjTgigUwFFbJBMovnrAJE/bli6TTuyjQqt2DcR8aguljoB8RKS7j7L1J5d9NdP+YRhf/B7XU46+EByc7OuixcvTE2ISqftccfXu1/G749kOndw8kN0th2Yk02mpKSKcYOfnECrOYFHrojN/M2XV8DRlArIZUxTDXrSHSkHwa/N0aHHAbfh0OGiv2zmHNNBKAz/tBk6MbgyzF9QmUduoQh4lrYX1bkWfiN2OnBadYKX12qJR89d8VBOG1cA6k=\",\r\n    \"Comment\" : \"Key: capture-ksk / Tag: 49976\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"DNSKEY\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"256 3 8 AwEAAbSe6uNPx4LPwtWSz1L2BP+qdkSs0KXLs6lJZE+FlhjqfAokwmzbgUM7cmMqjuWkfocfl876eoNrzJH4MGrKNFU=\",\r\n    \"Comment\" : \"Key: capture-empty / Tag: 49143\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"DNSKEY\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"256 3 8 AwEAAcTMuqEtpS0Suku93E4sAduNmq8eXHXO3AYXRMTFiIJyTs+xWWBfUP/l8Q36rI9M6X2YnZMXoE0UR+/Vj4IUcDE=\",\r\n    \"Comment\" : \"Key: capture-nosize / Tag: 53971\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"DNSKEY\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"256 3 8 AwEAAc74MOmDfh7bc5PP0QFDV105TmtLoZSufF7w2i+nijZ693/cRSLYfbHshZAaFwz2F5NI1zcaOuJHud62w8ozYr+2LbxzBpvFk/jondR2hj0DGn4ssMxMtcsKsr4xpUYSAEJlxnEF8oj0uwUmsvaYxna1rF6jVGQS7FfrN8l7i9Phgya3qO71g1TUOHBWGADyv7gVCEOxg6HlqjvwhGZySECyU+BpT9YL31s1ITbgkrwMwvgqsAQs84WdeVwbdmKA9ryStO9KaQrhamIKc28EvrkJMK0W0p0owV2GpdyTYMHygIZC/3lhosJfQKBnvvVxeYX8+JgkHjNSbo1OHmQzcwk=\",\r\n    \"Comment\" : \"Key: capture-notype / Tag: 56424\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\",\r\n    \"Comment\" : \"name server\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 8 3 3600 20270109033322 20261210023322 56424 capture-json.test. GEFFNr3XcMUpL8OKUbj8yY40pZMrVqhdB/GjPMRBtQsLgb5PNrClt4SFlksfUWiHCzl+fiu26Z39Ve2SI/nVJs4f3PBrRRRxCht08K2a78sVynER06gBOaTiUUJrxsFHPRT4qaalLm1EObQIx7ueKWIgHbKuJX5nlr1C0AsxFXDgQVR7VyTkhkOzxzLfDF+nYO8GpVZl6FmwwWVzBmopyhk8Si3yuQr4WTfcxV1vMpBLtV5C6RkxU6Vm93+bd4QUqcR0jAQmuyA6L7Qg7A0VphvqNmAe7IThFc+h3RMLhb+dpUWcE5iFrxRaPbFLHFx48CGef6a6kiw5bHXYP2LdHQ==\",\r\n    \"Comment\" : \"Key: capture-notype\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 5 3 3600 20270109033322 20261210023322 40866 capture-json.test. SS61YHjE8x2oR838SuLfI2MwxFJFCfMP2QJsEesWqDT18CwQBxoSC9bnMahzNYG/Ly+9Emc3NQNCvwecI5W+8R5MtmTfSpxGs/xMPLQ3pAbon8mM8A2hm4h8SRdravq6OIjkltNGdRyQvoePCApbKfsM3gKKJqATUCTFMWxYZGI=\",\r\n    \"Comment\" : \"Key: capture-sha1\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 8 3 3600 20270109033322 20261210023322 49143 capture-json.test. WQ4M5ubzaWOlFiD4IBWAhQJXoezgnwX+GVAJKihRWdo/e6ySATxQnfp6rSpbO3f5HfoumfrfCmd1ihv3zB84mw==\",\r\n    \"Comment\" : \"Key: capture-empty\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"NSEC 8 3 3600 20270109033322 20261210023322 53971 capture-json.test. YptW9hDQHefhiSLD/fUYUl//M3scI+9893I6gw+EM/gTjtvh6P7R4S+8/bd1Ag80PtP3hdWcrthBPQD2pilvpw==\",\r\n    \"Comment\" : \"Key: capture-nosize\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"A 8 3 3600 20270109033322 20261210023322 49143 capture-json.test. rPogk8gPw3SVLSvFRn0edTNmsQSPMkR/+8t7oohQ+o8fp/Rv4ZCDXKGt//VHL14Stuja+Uj1eG41CGL6kEmDXw==\",\r\n    \"Comment\" : \"Key: capture-empty\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"A 5 3 3600 20270109033322 20261210023322 40866 capture-json.test. jidRco2DrDg1zbSgPHk2IW6GT+BLVjuxMZKTvcBEKK8i1mELnF0R9WVdk5FLd+aRUvKiiEH+yoNmOUanrMdDjYnd4pZQ+WV6FswelUTzJAG3D79Iv6AXEeifs1j61ZDQFzOFGvC3461nt2UBRcJYYb1PVz73kt0qnzfnPStHNyU=\",\r\n    \"Comment\" : \"Key: capture-sha1\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"A 8 3 3600 20270109033322 20261210023322 56424 capture-json.test. jaxeA4OTWg/2Nib4BzwKR60u/uePz65sOLvVhLGZePJgekjbKuiQyohIoHpkJdAT1D03DJajg/d4uQbkqpDJJzTBtP9xdJrSNSfvTblAd9p5dwkhcy+urUPTGz4+Km7TP495PApg7Jz9ygGj6zLrsvw8kONgT9xYEPGSBdBd/x+AlDK8/Nb4mPtQ1ch9F139N1ASUwpMGcHDm0BKENoh4l8Il8VGPJLTyWAHlqLXpjTdEH+JLmjoLfFYe4zV87vDqQAnPEuryU0Hw6YxCnSWiKw5MMSOj6M15aCfq7aoM35zY6hFq13oCsdNarqL6kV7cjqQHSv3A+/6ctLSTBEKEw==\",\r\n    \"Comment\" : \"Key: capture-notype\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"RRSIG\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"A 8 3 3600 20270109033322 20261210023322 53971 capture-json.test. YksyuPGUJ0wAvUqGyaGoql3DgQK3N0US62d0Kj0ZYj65EVUgES2VXThYCI/uu2DO1r/9OyTUzSSQh1yArBAeMQ==\",\r\n    \"Comment\" : \"Key: capture-nosize\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-json.test\",\r\n    \"Type\" : \"NSEC\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"capture-json.test. A RRSIG NSEC\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of a signed zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/masterfile"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-json.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-json.test. ; Responsible person\r\n\t\t\t  2026120901   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-json.test.\r\n\t\tRRSIG\tSOA 8 2 3600 20270109033322 20261210023322 53971 capture-json.test. Pg02YLRuRQNSlHQJSVSF3d8DPW29rJRSDjXOUVGpTPlG2zf6DbQMma6MxB3EjHh1ZRo5RzMFN5B60qRaXRACDg== ;Key: capture-nosize\r\n\t\tRRSIG\tSOA 8 2 3600 20270109033322 20261210023322 49143 capture-json.test. cDlS/1PPpE5XVsFbSFbQALigmW2mObZpJfXe54Gh89raVGHZabZk1G9YFpBM75rUGR+tN9cOKtO5jPH+GupnoA== ;Key: capture-empty\r\n\t\tRRSIG\tSOA 5 2 3600 20270109033322 20261210023322 40866 capture-json.test. FbKsHIoRwocAS5o3Aw/kH4s5kfoyPRux1J7Da00HDn+9E78by8sbkU+6mKOLubO1fzJlmQm+KDxY8iLl8o4BmwboT+FwL34yKuVF6oSgTrNqAG0ehCUQ4I6yA83xMX05k63Yy8/DzQuKmFRWValvb/cpz3Mb86z9TNjWJo6KcFc= ;Key: capture-sha1\r\n\t\tRRSIG\tSOA 8 2 3600 20270109033322 20261210023322 56424 capture-json.test. oNfqgVXLJDGsUT4VxVKQX7Eqi7hpsdN1KNgwlZcoBLCw+s7BDTdmhowatWOxAxEB3LTgs8uJnkb/CucbD8pd+cKuVqAle8Mg2HwjqxyRNw79uB1EMG0lDDQWDfIGyycDnvBrCOi4OqgGCkGIiEAxamGcgaw0nmmrFJ9LoKo6ROx+TJgrmhYPCLDPhj/xrgl0BX7a3ZS1wGpM7Rhep+pCLffRKFDp5/KXw2L7AV0dq/fTcwT2MZTGyTR7+ApVMugP3FFWwFNhf5zMk7NShC2NQYqESJHXvD0kvJs11R4PG0GIUwnk8NX/PTU06ZhtSsPEPygaRFB6fR7ltDsYy9hiaA== ;Key: capture-notype\r\n\t\tRRSIG\tNSEC 5 2 3600 20270109033322 20261210023322 40866 capture-json.test. W9Ne1mv5HXB6UXNXklQSaZwstOaNwouNuOzxcHOm8q0vT1NS+zAnNF/E8zWTqciWvIt/Ef/M90afyJV1CAnkHPrECJmFc7do3yNc9IuyvoTSy1uy6MpUvyqjnErdhV9BbR7B97tC/9tWrLGxOeDX6gidUE4xjl1rbBA3swHj3tE= ;Key: capture-sha1\r\n\t\tRRSIG\tNSEC 8 2 3600 20270109033322 20261210023322 49143 capture-json.test. SlgJZMMkgPhd4IbkIEZ83MvogXK6Q0X1enmaVoTUq+unfmdU+WP8Dl4wC8COu8tLtDE1CSd6Oo/A7FqcPxiwEg== ;Key: capture-empty\r\n\t\tRRSIG\tDNSKEY 8 2 3600 20270109033322 20261210023322 49976 capture-json.test. LCJHkNCEIHOIb3qiuct3rYPTHtsiz7cyDrdwrdXqVHnAhrqEtndsMxLLbAyEkZXqGnqhuw661PuVBgKlJdS/ZAaW29LnaRg51uFY8QHRxjvta9DDl/56WZ65ZWi1XOghGrInN+ObevgMUbredXN+nz/3xAIcD5R+usM7JlAjuswyvi2HfJFTgGXV0eDZfMbkWZM578iSSrB/nZpny6eDlFq/eu7MiB/pJDhO0Ch40c5UJuIjIxRAMULxjYUFX+uUqfssiUP0qdZ4IhLJiz8v0fbbBOD+H5qGAVGs1x3TTGhKZyqbC6q9ctqEcZN8MrB9hpL5iE6FXscIt1lTHReXcw== ;Key: capture-ksk\r\n\t\tRRSIG\tNSEC 8 2 3600 20270109033322 20261210023322 56424 capture-json.test. pdQ42QoOq32EDh/47SuWldd6SCGkLbZFbFd+hQhBEcWzjHZbRHwl2iiUG7kTIl1DJo40IVMTAOvspjMX5GrSErEzQyQimWyJnbOeJDBNVkjWEGB6mmF1N803FvEWgLM1xmdi63Hlu0zkbiw2yuADmp7ZRds0xkPR778ZhE0o7yblymFxWx/+h5KLwCkAliIZEgHENRthxzmO5kmUsXpnU9i78MnI5F5E6gEnL+ZmebsJsaOlvKVObHy9T2CQXYTBbEbaGLwyOei06efhDqFwScWq2UVrjY6g5pN+fATgxFsIINTuXt/SNFMbRJIc8VQ74EiR33M0bNGXs+KNqixgPQ== ;Key: capture-notype\r\n\t\tRRSIG\tNSEC 8 2 3600 20270109033322 20261210023322 53971 capture-json.test. akgHs1U7un1Wm4zOx5jO7gSYJ1Euu9XSKGfIuDwytfn7JyB/o2Q7cAmwrs4e+89E5mstiVxQrZafB27l7dAwjw== ;Key: capture-nosize\r\n\t\tRRSIG\tNS 8 2 3600 20270109033322 20261210023322 49143 capture-json.test. F0meAvi0C03qVnqTI/AaPIpCllr9Kr7MjAmzS+IWUiX0vH0z3YwYLPzqcUStLragq7qP4cluRW6sFlLMFtF5eQ== ;Key: capture-empty\r\n\t\tRRSIG\tNS 5 2 3600 20270109033322 20261210023322 40866 capture-json.test. El8pvcIvPxPfm6/f+AmJ7+FW/NKAGsHoOYFEy7JN7/glDCMvqpZQx88KW6H39L2iMjax+zXFbJD6TBIxZwcEYnegMUsnlE7rYVByHsA2ZQyijXqwcNFkdqlm+PnfPk6pGkPRxUFmPw8AEosZynj522ot6h6erUPqxZxPSHv9TlM= ;Key: capture-sha1\r\n\t\tRRSIG\tNS 8 2 3600 20270109033322 20261210023322 56424 capture-json.test. nPWAxKMwnkPrdCW4PwhD3j5M3UW/f+cGB5hNffjEHfis4bteXMWfAvb+qPgU8tET2yuz8W9Jbmkx5DiALibd3G9fADAcs3jExYjmpsqt2NPv8Sus+LFf+i5Ucab2nsWGOFOqO6GYc4QufH6z11633roi5zrE5AaLPH152DvRqKLZbe1QIR6exVSphyR2/+cQU5j4ercvLARz2Nm1/YLcybQ549JiTjQ5QUujmjwcNvbDRUowB7s4/4lMBc2cULUeCRsSrh22gs1H6HRlYUbfjCQktL0MKkoLZEmV3EbKrb/dmr/jzU92XU3+6JX4rtr1Heigr8XyYSwbaVbpGcNbgw== ;Key: capture-notype\r\n\t\tRRSIG\tNS 8 2 3600 20270109033322 20261210023322 53971 capture-json.test. rObBT50itS3FG3QyYdpU0gA6o+8GNiWtXqF3d66+IUw0tCbcSJv/UpBBRLs/4fQsZp1c7AoxOe6rEyYxHdmhyQ== ;Key: capture-nosize\r\n\t\tNSEC\tns1.capture-json.test. NS SOA RRSIG NSEC DNSKEY\r\n\t\tDNSKEY\t256 3 5 AwEAAbk5DCEmExn6scR1AQ7KhYsHHa5ryVAmoBh/TSq7uXX4XxcxvuiMhWhbqrsjyKXn1dyu3OYOVKmC1kb1IIRjMHOE0NC69g7/DfM1M854qMGmTiNnpUWbNFXTenAgQLj0p9+JVWQiNJ/QZma9PdAhbtNLowyK3Fh1iOF2YnMZhC3J ;Key: capture-sha1 / Tag: 40866\r\n\t\tDNSKEY\t256 3 8 AwEAAcoBvVTZLfNAh7QKEYUxF3QA1mavBbQzfZ39dXAnrBpqHNXa86j7ExSFiymrSDntsfDzRNqTqsCuq2mR16ddOT7MCqbuyku+L4IEpu9lcqYZP43Fvn3pirnCYaqbEno+dV9THaO2805bVJomFfMBEBvG1eQJSpLUnCt30hg0b2mF ;Key: capture-zsk / Tag: 8683\r\n\t\tDNSKEY\t257 3 8 AwEAAZ9ZbZTpliDBthiPQsMJgW/8j6GMs9WqINNzcR4WEIcbMdARkgMLnJZr/QbtiXeZnCadyYgZhtHcPuMfB3wedDc22uOVjTgigUwFFbJBMovnrAJE/bli6TTuyjQqt2DcR8aguljoB8RKS7j7L1J5d9NdP+YRhf/B7XU46+EByc7OuixcvTE2ISqftccfXu1/G749kOndw8kN0th2Yk02mpKSKcYOfnECrOYFHrojN/M2XV8DRlArIZUxTDXrSHSkHwa/N0aHHAbfh0OGiv2zmHNNBKAz/tBk6MbgyzF9QmUduoQh4lrYX1bkWfiN2OnBadYKX12qJR89d8VBOG1cA6k= ;Key: capture-ksk / Tag: 49976\r\n\t\tDNSKEY\t256 3 8 AwEAAbSe6uNPx4LPwtWSz1L2BP+qdkSs0KXLs6lJZE+FlhjqfAokwmzbgUM7cmMqjuWkfocfl876eoNrzJH4MGrKNFU= ;Key: capture-empty / Tag: 49143\r\n\t\tDNSKEY\t256 3 8 AwEAAcTMuqEtpS0Suku93E4sAduNmq8eXHXO3AYXRMTFiIJyTs+xWWBfUP/l8Q36rI9M6X2YnZMXoE0UR+/Vj4IUcDE= ;Key: capture-nosize / Tag: 53971\r\n\t\tDNSKEY\t256 3 8 AwEAAc74MOmDfh7bc5PP0QFDV105TmtLoZSufF7w2i+nijZ693/cRSLYfbHshZAaFwz2F5NI1zcaOuJHud62w8ozYr+2LbxzBpvFk/jondR2hj0DGn4ssMxMtcsKsr4xpUYSAEJlxnEF8oj0uwUmsvaYxna1rF6jVGQS7FfrN8l7i9Phgya3qO71g1TUOHBWGADyv7gVCEOxg6HlqjvwhGZySECyU+BpT9YL31s1ITbgkrwMwvgqsAQs84WdeVwbdmKA9ryStO9KaQrhamIKc28EvrkJMK0W0p0owV2GpdyTYMHygIZC/3lhosJfQKBnvvVxeYX8+JgkHjNSbo1OHmQzcwk= ;Key: capture-notype / Tag: 56424\r\nns1\t\tA\t192.0.2.1 ;name server\r\n\t\tRRSIG\tNSEC 8 3 3600 20270109033322 20261210023322 56424 capture-json.test. GEFFNr3XcMUpL8OKUbj8yY40pZMrVqhdB/GjPMRBtQsLgb5PNrClt4SFlksfUWiHCzl+fiu26Z39Ve2SI/nVJs4f3PBrRRRxCht08K2a78sVynER06gBOaTiUUJrxsFHPRT4qaalLm1EObQIx7ueKWIgHbKuJX5nlr1C0AsxFXDgQVR7VyTkhkOzxzLfDF+nYO8GpVZl6FmwwWVzBmopyhk8Si3yuQr4WTfcxV1vMpBLtV5C6RkxU6Vm93+bd4QUqcR0jAQmuyA6L7Qg7A0VphvqNmAe7IThFc+h3RMLhb+dpUWcE5iFrxRaPbFLHFx48CGef6a6kiw5bHXYP2LdHQ== ;Key: capture-notype\r\n\t\tRRSIG\tNSEC 5 3 3600 20270109033322 20261210023322 40866 capture-json.test. SS61YHjE8x2oR838SuLfI2MwxFJFCfMP2QJsEesWqDT18CwQBxoSC9bnMahzNYG/Ly+9Emc3NQNCvwecI5W+8R5MtmTfSpxGs/xMPLQ3pAbon8mM8A2hm4h8SRdravq6OIjkltNGdRyQvoePCApbKfsM3gKKJqATUCTFMWxYZGI= ;Key: capture-sha1\r\n\t\tRRSIG\tNSEC 8 3 3600 20270109033322 20261210023322 49143 capture-json.test. WQ4M5ubzaWOlFiD4IBWAhQJXoezgnwX+GVAJKihRWdo/e6ySATxQnfp6rSpbO3f5HfoumfrfCmd1ihv3zB84mw== ;Key: capture-empty\r\n\t\tRRSIG\tNSEC 8 3 3600 20270109033322 20261210023322 53971 capture-json.test. YptW9hDQHefhiSLD/fUYUl//M3scI+9893I6gw+EM/gTjtvh6P7R4S+8/bd1Ag80PtP3hdWcrthBPQD2pilvpw== ;Key: capture-nosize\r\n\t\tRRSIG\tA 8 3 3600 20270109033322 20261210023322 49143 capture-json.test. rPogk8gPw3SVLSvFRn0edTNmsQSPMkR/+8t7oohQ+o8fp/Rv4ZCDXKGt//VHL14Stuja+Uj1eG41CGL6kEmDXw== ;Key: capture-empty\r\n\t\tRRSIG\tA 5 3 3600 20270109033322 20261210023322 40866 capture-json.test. jidRco2DrDg1zbSgPHk2IW6GT+BLVjuxMZKTvcBEKK8i1mELnF0R9WVdk5FLd+aRUvKiiEH+yoNmOUanrMdDjYnd4pZQ+WV6FswelUTzJAG3D79Iv6AXEeifs1j61ZDQFzOFGvC3461nt2UBRcJYYb1PVz73kt0qnzfnPStHNyU= ;Key: capture-sha1\r\n\t\tRRSIG\tA 8 3 3600 20270109033322 20261210023322 56424 capture-json.test. jaxeA4OTWg/2Nib4BzwKR60u/uePz65sOLvVhLGZePJgekjbKuiQyohIoHpkJdAT1D03DJajg/d4uQbkqpDJJzTBtP9xdJrSNSfvTblAd9p5dwkhcy+urUPTGz4+Km7TP495PApg7Jz9ygGj6zLrsvw8kONgT9xYEPGSBdBd/x+AlDK8/Nb4mPtQ1ch9F139N1ASUwpMGcHDm0BKENoh4l8Il8VGPJLTyWAHlqLXpjTdEH+JLmjoLfFYe4zV87vDqQAnPEuryU0Hw6YxCnSWiKw5MMSOj6M15aCfq7aoM35zY6hFq13oCsdNarqL6kV7cjqQHSv3A+/6ctLSTBEKEw== ;Key: capture-notype\r\n\t\tRRSIG\tA 8 3 3600 20270109033322 20261210023322 53971 capture-json.test. YksyuPGUJ0wAvUqGyaGoql3DgQK3N0US62d0Kj0ZYj65EVUgES2VXThYCI/uu2DO1r/9OyTUzSSQh1yArBAeMQ== ;Key: capture-nosize\r\n\t\tNSEC\tcapture-json.test. A RRSIG NSEC\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "DS records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnssecds"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"KeyTag\" : 49976,\r\n    \"Algorithm\" : \"RSA/SHA-256\",\r\n    \"AlgorithmNumeric\" : 8,\r\n    \"DigestType\" : \"SHA-256\",\r\n    \"DigestTypeNumeric\" : 2,\r\n    \"Digest\" : \"99B738CBBFEEAA7AC5FF02D47A578C43A7A20AD14EA7249EEA53B5A05D889D58\",\r\n    \"MasterFileData\" : \"49976 8 2 99B738CBBFEEAA7AC5FF02D47A578C43A7A20AD14EA7249EEA53B5A05D889D58\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "DS records, digest 1",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnssecds?digest=1"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"KeyTag\" : 49976,\r\n    \"Algorithm\" : \"RSA/SHA-256\",\r\n    \"AlgorithmNumeric\" : 8,\r\n    \"DigestType\" : \"SHA-1\",\r\n    \"DigestTypeNumeric\" : 1,\r\n    \"Digest\" : \"383E7A4ADF0152FB241D6802E26A372E00470A49\",\r\n    \"MasterFileData\" : \"49976 8 1 383E7A4ADF0152FB241D6802E26A372E00470A49\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "DS records, digest 2",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnssecds?digest=2"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"KeyTag\" : 49976,\r\n    \"Algorithm\" : \"RSA/SHA-256\",\r\n    \"AlgorithmNumeric\" : 8,\r\n    \"DigestType\" : \"SHA-256\",\r\n    \"DigestTypeNumeric\" : 2,\r\n    \"Digest\" : \"99B738CBBFEEAA7AC5FF02D47A578C43A7A20AD14EA7249EEA53B5A05D889D58\",\r\n    \"MasterFileData\" : \"49976 8 2 99B738CBBFEEAA7AC5FF02D47A578C43A7A20AD14EA7249EEA53B5A05D889D58\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "DS records, digest 4",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnssecds?digest=4"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"KeyTag\" : 49976,\r\n    \"Algorithm\" : \"RSA/SHA-256\",\r\n    \"AlgorithmNumeric\" : 8,\r\n    \"DigestType\" : \"SHA-384\",\r\n    \"DigestTypeNumeric\" : 4,\r\n    \"Digest\" : \"7491179AA75A9CBAB437E16B9FC2FBED9662B129A98037857CF04C8D09ED4B57843B61A972F37AC5BB521142EA2C6CEA\",\r\n    \"MasterFileData\" : \"49976 8 4 7491179AA75A9CBAB437E16B9FC2FBED9662B129A98037857CF04C8D09ED4B57843B61A972F37AC5BB521142EA2C6CEA\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "DS records, digest 3",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnssecds?digest=3"
+         },
+         "response" : {
+            "body" : "Invalid digest value",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "state of a signed zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/state"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Serial\" : 2026120901\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "keys of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/nonexistent.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "sign an unknown zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/nonexistent.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "sign a secondary zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-sec.test/dnssecsign?expire=30"
+         },
+         "response" : {
+            "body" : "Zone is secondary",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "delete a key",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-zsk"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete an unknown key",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-nothing"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "keys after deleting one",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : \"capture-ksk\",\r\n    \"Type\" : \"KSK\",\r\n    \"Created\" : \"2026-12-10T03:33:21\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 49976,\r\n    \"Notes\" : \"capture\"\r\n  },\r\n  {\r\n    \"ID\" : \"capture-sha1\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:21\",\r\n    \"Algorithm\" : \"RSASHA1\",\r\n    \"KeySize\" : 1024,\r\n    \"KeyTag\" : 40866\r\n  },\r\n  {\r\n    \"ID\" : \"capture-notype\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 56424\r\n  },\r\n  {\r\n    \"ID\" : \"capture-nosize\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 512,\r\n    \"KeyTag\" : 53971\r\n  },\r\n  {\r\n    \"ID\" : \"capture-empty\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 512,\r\n    \"KeyTag\" : 49143\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "keys, to delete the rest",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : \"capture-ksk\",\r\n    \"Type\" : \"KSK\",\r\n    \"Created\" : \"2026-12-10T03:33:21\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 49976,\r\n    \"Notes\" : \"capture\"\r\n  },\r\n  {\r\n    \"ID\" : \"capture-sha1\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:21\",\r\n    \"Algorithm\" : \"RSASHA1\",\r\n    \"KeySize\" : 1024,\r\n    \"KeyTag\" : 40866\r\n  },\r\n  {\r\n    \"ID\" : \"capture-notype\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 2048,\r\n    \"KeyTag\" : 56424\r\n  },\r\n  {\r\n    \"ID\" : \"capture-nosize\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 512,\r\n    \"KeyTag\" : 53971\r\n  },\r\n  {\r\n    \"ID\" : \"capture-empty\",\r\n    \"Type\" : \"ZSK\",\r\n    \"Created\" : \"2026-12-10T03:33:22\",\r\n    \"Algorithm\" : \"RSASHA256\",\r\n    \"KeySize\" : 512,\r\n    \"KeyTag\" : 49143\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete key capture-ksk",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-ksk"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete key capture-sha1",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-sha1"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete key capture-notype",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-notype"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete key capture-nosize",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-nosize"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete key capture-empty",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test/dnsseckeys/capture-empty"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "records after deleting every key",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-json.test/records"
+         },
+         "response" : {
+            "body_omitted" : 11265,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v2-dnssec",
+   "server" : "8.0"
+}

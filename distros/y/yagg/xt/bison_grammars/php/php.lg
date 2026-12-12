@@ -1,0 +1,6 @@
+%%
+"PREC_ARROW_FUNCTION" return PREC_ARROW_FUNCTION;
+"'%='" return T_MOD_EQUAL;
+"T_NOELSE" return T_NOELSE;
+"T_INLINE_HTML" return T_INLINE_HTML;
+"T_ERROR" return T_ERROR;

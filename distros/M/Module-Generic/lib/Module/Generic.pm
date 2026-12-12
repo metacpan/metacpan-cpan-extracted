@@ -1,11 +1,11 @@
 ## -*- perl -*-
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic.pm
-## Version v1.8.1
+## Version v1.8.2
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/08/24
-## Modified 2026/09/25
+## Modified 2026/11/11
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -117,7 +117,7 @@ BEGIN
     # shared state on the way out.
     *_in_end_phase = sub{ ${^GLOBAL_PHASE} eq 'END' };
 
-    our $VERSION   = 'v1.8.1';
+    our $VERSION   = 'v1.8.2';
 };
 
 # Load the XS shared library (Generic.so) which provides faster implementations of
@@ -1406,7 +1406,7 @@ sub error
         elsif( $this->{fatal} || $args->{fatal} || ( defined( ${"${class}\::FATAL_ERROR"} ) && ${"${class}\::FATAL_ERROR"} ) )
         {
             $self->__message( 105, "We are instructed to die with the newly created exception object ", $self->_str_val( $o // 'undef' ) );
-            # my $enc_str = eval{ Encode::encode( 'UTF-8', "$o", Encode::FB_CROAK ) };
+            # my $enc_str = eval{ Encode::encode( 'UTF-8', "$o", Encode::FB_CROAK() ) };
             # die( $@ ? $o : $enc_str );
             die( $o );
         }
@@ -1421,7 +1421,7 @@ sub error
                 local $@;
                 $self->__message( 106, "Encoding error string '$o' (", $o->message, ")" );
                 require Encode;
-                my $enc_str = eval{ Encode::encode( 'UTF-8', "$o", Encode::FB_CROAK ) };
+                my $enc_str = eval{ Encode::encode( 'UTF-8', "$o", Encode::FB_CROAK() ) };
                 # Display warnings if warnings for this class is registered and enabled or if not registered
                 $self->__message( 106, "Encoded error string is '$enc_str'" );
                 warn( $@ ? $o : $enc_str );
@@ -1505,6 +1505,8 @@ sub error
             {
                 rreturn( $want_return->{ $want_what }->() );
             }
+            # An instance must not inherit an error recorded by another instance.
+            return;
         }
         else
         {
@@ -1561,7 +1563,8 @@ sub init
     no strict 'refs';
     $this->{verbose}          = defined( ${ $pkg . '::VERBOSE' } ) ? ${ $pkg . '::VERBOSE' } : 0 if( !length( $this->{verbose} ) );
     $this->{debug}            = defined( ${ $pkg . '::DEBUG' } ) ? ${ $pkg . '::DEBUG' } : 0 if( !length( $this->{debug} ) );
-    $this->{version}          = ${ $pkg . '::VERSION' } if( !defined( $this->{version} ) && defined( ${ $pkg . '::VERSION' } ) );
+    # NOTE: Retiring this confusing trick. Together with AUTOLOAD, it makes any case variation of version() return the module version.
+    # $this->{version}          = ${ $pkg . '::VERSION' } if( !defined( $this->{version} ) && defined( ${ $pkg . '::VERSION' } ) );
     # $this->{level}   = 0;
     $this->{_colour_open}     = undef unless( CORE::exists( $this->{_colour_open} ) );
     $this->{_colour_close}    = undef unless( CORE::exists( $this->{_colour_close} ) );
@@ -1994,14 +1997,18 @@ sub new_tempdir
 {
     my $self = shift( @_ );
     $self->_load_class( 'Module::Generic::File' ) || return( $self->pass_error );
-    return( Module::Generic::File::tempdir( @_ ) );
+    my $d = Module::Generic::File::tempdir( @_ ) ||
+        return( $self->pass_error( Module::Generic::File->error ) );
+    return( $d );
 }
 
 sub new_tempfile
 {
     my $self = shift( @_ );
     $self->_load_class( 'Module::Generic::File' ) || return( $self->pass_error );
-    return( Module::Generic::File::tempfile( @_ ) );
+    my $f = Module::Generic::File::tempfile( @_ ) ||
+        return( $self->pass_error( Module::Generic::File->error ) );
+    return( $f );
 }
 
 sub new_version
@@ -8302,13 +8309,14 @@ sub _can_overload
     {
         foreach my $op ( @{$_[1]} )
         {
+            $op = '""' if( defined( $op ) && $op eq "''" );
             return(0) unless( overload::Method( $_[0] => $op ) );
         }
         return(1);
     }
     else
     {
-        return( overload::Method( $_[0] => $_[1] ) );
+        return( overload::Method( $_[0] => ( ( defined( $_[1] ) && $_[1] eq "''" ) ? '""' : $_[1] ) ) );
     }
 }
 PERL
@@ -8331,11 +8339,11 @@ PERL
 # To get a specific callback by name:
 # my $code = $self->_error_callbacks( $some_name );
 # To register a bunch of error callbacks, using an hash reference:
-# $self->_error_callbacks({ $some_name => sub{ $some_callback });
+# $self->_error_callbacks({ $some_name => sub{ $some_callback } });
 # Or, using an array of callbacks
-# $self->_error_callbacks( $some_name => sub{ $some_callback );
+# $self->_error_callbacks( $some_name => sub{ $some_callback } );
 # To retrieve all registered error callbacks:
-# my $array_ref = $self-_error_callbacks;
+# my $array_ref = $self->_error_callbacks;
 sub _error_callbacks
 {
     my $self = shift( @_ );
@@ -8347,9 +8355,16 @@ sub _error_callbacks
             ref( $_[0] ) eq 'HASH' )
         {
             my $def = shift( @_ );
-            foreach my $k ( keys( %$def ) )
+            foreach my $k ( sort( keys( %$def ) ) )
             {
-                $self->_register_error_callback( $k => $def->{ $k } );
+                if( !defined( $def->{ $k } ) )
+                {
+                    $self->_remove_error_callback( $k );
+                }
+                else
+                {
+                    $self->_register_error_callback( $k => $def->{ $k } );
+                }
             }
         }
         elsif( scalar( @_ ) == 1 )
@@ -8376,7 +8391,14 @@ sub _error_callbacks
             {
                 my $name = $_[$i];
                 my $code = $_[$i + 1];
-                $self->_register_error_callback( $name => $code );
+                if( !defined( $code ) )
+                {
+                    $self->_remove_error_callback( $name );
+                }
+                else
+                {
+                    $self->_register_error_callback( $name => $code );
+                }
             }
         }
     }
@@ -10259,7 +10281,7 @@ sub _register_error_callback
     {
         next unless( ref( $ref ) eq 'HASH' );
         next unless( $ref->{name} && $ref->{cb} );
-        if( $ref->{namae} eq $name )
+        if( $ref->{name} eq $name )
         {
             $ref->{cb} = $cb;
             return( $self );
@@ -10297,7 +10319,7 @@ sub _remove_error_callback
         next unless( defined( $ref ) );
         next unless( ref( $ref ) eq 'HASH' );
         next unless( $ref->{name} );
-        if( $ref->{namae} eq $name )
+        if( $ref->{name} eq $name )
         {
             my $cb = $ref->{cb};
             # Remove our entry
@@ -13165,7 +13187,9 @@ sub AUTOLOAD : lvalue
         }
     }
 
+    my $orig_meth = $meth;
     $meth = lc( $meth );
+    print( STDERR ref( $self ), "::AUTOLOAD: Got here for method '$orig_meth' -> '$meth' with stack trace: ", $class->_get_stack_trace->as_string, "\n" );
     my $this;
     $this = $self->_obj2h if( defined( $self ) );
     my $data;
@@ -13711,7 +13735,7 @@ Quick way to create a class with feature-rich methods
 
 =head1 VERSION
 
-    v1.8.1
+    v1.8.2
 
 =head1 DESCRIPTION
 

@@ -13,5 +13,5 @@ using namespace std;
 %type <text> item
 
 %%
-top : item item { if ($1 == NULL || $2 == NULL) yyerror("no value"); } %pure ;
+top : item item { if ($1 == NULL || $2 == NULL) yyerror("no value"); YAGG_PURE; } ;
 item : 'a' | 'b' ;

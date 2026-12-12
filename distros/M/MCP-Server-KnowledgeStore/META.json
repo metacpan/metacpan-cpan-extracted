@@ -4,7 +4,7 @@
       "Wesley Schwengle <waterkip@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "bsd"
    ],
@@ -96,43 +96,43 @@
    "provides" : {
       "MCP::Server::KnowledgeStore" : {
          "file" : "lib/MCP/Server/KnowledgeStore.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::Command::agent" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Command/agent.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::Command::rebuild_vectors" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Command/rebuild_vectors.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::Command::token" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Command/token.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::ResourceTemplates" : {
          "file" : "lib/MCP/Server/KnowledgeStore/ResourceTemplates.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::Store" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Store.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::TermWeight" : {
          "file" : "lib/MCP/Server/KnowledgeStore/TermWeight.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::Tools" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Tools.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::Tools::Revisioned" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Tools/Revisioned.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       },
       "MCP::Server::KnowledgeStore::Tools::Support" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Tools/Support.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       }
    },
    "release_status" : "stable",
@@ -143,12 +143,12 @@
          "web" : "https://gitlab.com/opndev/projects/mcp/server"
       }
    },
-   "version" : "0.001",
+   "version" : "0.002",
    "x_contributors" : [
       "Wesley Schwengle <wesleys@opperschaap.net>"
    ],
-   "x_generated_by_perl" : "v5.42.3",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.42",
+   "x_generated_by_perl" : "v5.44.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
    "x_spdx_expression" : "BSD-3-Clause"
 }
 

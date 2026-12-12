@@ -24,7 +24,6 @@ WriteMakefile(
 
     # Data::Tools::Process::ForkPool
     'Net::Tools'                       => '1.60',
-    'Exception::Sink'                  => 0,
 
     },
 

@@ -4,7 +4,7 @@ use 5.008001;
 use strict;
 use warnings;
 
-our $VERSION = '0.036';
+our $VERSION = '0.040';
 
 BEGIN {
     ## no critic (Modules::ProhibitAutomaticExportation ClassHierarchies::ProhibitExplicitISA Variables::RequireLocalizedPunctuationVars)
@@ -839,10 +839,8 @@ or a wrapper's caller if the wrapper raises C<$Test::Builder::Level>.
 =head3 exclude_paths
 
 An array reference of files or directories to skip, even if named in
-C<paths>. Each must exist; for build output, use L</skip_named>.
-
-An entry matches the file it reaches, not its spelling: a case-insensitive
-spelling on macOS, a symbolic link to it, or a hard link of it.
+C<paths>, however they are spelled or linked. For build output, use
+L</skip_named>.
 
 =head3 skip_named
 
@@ -854,7 +852,7 @@ C<paths>, such as build output:
 Whole names, compared exactly: no paths, wildcards or C<qr//>. A name need
 not exist.
 
-F<.git>, F<.hg>, F<.bzr>, F<.svn> and F<CVS> are skipped the same way
+Version-control directories, such as F<.git>, are skipped the same way
 without being listed.
 
 =head3 include_exts
@@ -937,13 +935,10 @@ Two arguments resolve them elsewhere:
 
 =item find_root
 
-True to resolve against the repository's root, so a test runs from any
-directory, such as from inside F<xt/>. The root is the nearest directory at
-or above the calling file with F<.git> or another version-control directory.
-Without one, it is the distribution, the nearest with a file such as
-F<Makefile.PL> or F<dist.ini>, and failing that, the parent of the F<t> or
-F<xt> directory the test is in. When the root it finds isn't the current
-working directory, the first assertion notes it:
+True to resolve against the repository's root, else the distribution's,
+found above the calling file, so a test runs from any directory, such as from
+inside F<xt/>. When the root it finds isn't the current working directory,
+the first assertion notes it:
 
     # code_audit_ok: relative paths resolve against /home/me/My-Dist, the root found from .git
 
@@ -992,8 +987,9 @@ calls it.
 Files are decoded before matching: by their byte-order mark (UTF-8, UTF-16 or
 UTF-32), else as UTF-8 if valid, else as Latin-1. A BOM stays as
 C<\x{FEFF}>, and CRLF line endings stay, so C<$> doesn't match before
-C<\r>. UTF-16 or UTF-32 without a BOM isn't recognized. A file that can't be
-read makes the assertion die.
+C<\r>. UTF-16 or UTF-32 without a BOM isn't recognized.
+
+A file that can't be read makes the assertion die.
 
 =head1 SEE ALSO
 

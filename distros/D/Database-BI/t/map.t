@@ -185,8 +185,8 @@ $t->app->config->{geocoder} = $stub;
 # the renderer in the page and draws nothing, so every assertion here about
 # markers, popups and Leaflet assets would fail for a reason the file cannot
 # test.  The degraded page is covered by the in-process stand-in instead.
-my $have_map_renderer = eval { require HTML::OSM; HTML::OSM->VERSION(0.14); 1 };
-plan skip_all => 'HTML::OSM 0.14 or later is needed to draw a map'
+my $have_map_renderer = eval { require HTML::OSM; HTML::OSM->VERSION(0.20); 1 };
+plan skip_all => 'HTML::OSM 0.20 or later is needed to draw a map'
 	unless $have_map_renderer;
 
 # ===========================================================================
@@ -416,6 +416,12 @@ subtest 'A saved map visual renders on a canvas with unique Leaflet ids' => sub 
 		'which is the outermost thing it does');
 	like($body, qr/class="canvas-map"/, 'the map element carries the card class');
 	unlike($body, qr/L\.map\('map'\)/, 'the shared HTML::OSM id is not left behind');
+	# The map fills its card rather than sitting 320px high in it: the body is
+	# a column and the map takes the height the rest leaves.
+	like($body, qr/\.visual-card-body:has\(> \.canvas-map-wrap\) \{ display: flex; flex-direction: column; \}/,
+		'a map card\'s body is a column');
+	like($body, qr/\.visual-card-body > \.canvas-map-wrap > \.canvas-map \{ flex: 1 1 auto; height: auto; \}/,
+		'and its map grows to fill it');
 	like($body, qr/Plotting 2 markers for 3 of 5 rows/, 'the card reports its plotted rows');
 };
 
@@ -847,7 +853,7 @@ sub _fake_renderer {
 subtest 'a missing HTML::OSM degrades instead of returning 500' => sub {
 	_fake_renderer(0, undef)
 		->status_is(200, 'the map page still renders')
-		->content_like(qr/HTML::OSM 0\.14 or later/,
+		->content_like(qr/HTML::OSM 0\.20 or later/,
 			'the warning names the version that is required')
 		->content_like(qr/and it is not installed/,
 			'the warning says the module is not installed')
@@ -859,10 +865,10 @@ subtest 'a missing HTML::OSM degrades instead of returning 500' => sub {
 			'and the rows without a coordinate are still counted');
 };
 
-subtest 'an HTML::OSM older than 0.14 degrades instead of returning 500' => sub {
+subtest 'an HTML::OSM older than 0.20 degrades instead of returning 500' => sub {
 	_fake_renderer(0, '0.11')
 		->status_is(200, 'the map page still renders')
-		->content_like(qr/HTML::OSM 0\.14 or later/,
+		->content_like(qr/HTML::OSM 0\.20 or later/,
 			'the warning names the version that is required')
 		->content_like(qr/installed HTML::OSM is 0\.11/,
 			'the warning names the version that is installed')

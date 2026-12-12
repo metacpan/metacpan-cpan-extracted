@@ -1,0 +1,7 @@
+%%
+
+// Plain words, mixed with a quoted value
+( red | green | "light blue" ) return COLOR;
+
+// An equivalence class of plain words, with dots and underscores
+[ x.1 | y_2 ] return VAR;

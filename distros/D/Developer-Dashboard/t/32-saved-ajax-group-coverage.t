@@ -131,9 +131,16 @@ sub _exec_failure_in_child {
     eval { Developer::Dashboard::PageRuntime->_exec_saved_ajax_command(); 1 };
     like( $@, qr/Missing saved ajax command/, '_exec_saved_ajax_command dies without a command' );
 
-    {
+  SKIP: {
+        # The true binary is resolved rather than assumed, the
+        # t/1100 shape: POSIX guarantees a true utility, not its
+        # path, so where neither path holds one this case skips
+        # rather than fails for a reason outside the pin.
+        my $have_true = ( grep { -x $_ } qw(/bin/true /usr/bin/true) )[0];
+        skip 'no system true binary at /bin/true or /usr/bin/true', 1 if !defined $have_true;
+
         local $Developer::Dashboard::PageRuntime::SETPGID = sub { return };
-        eval { Developer::Dashboard::PageRuntime->_exec_saved_ajax_command('/bin/true'); 1 };
+        eval { Developer::Dashboard::PageRuntime->_exec_saved_ajax_command($have_true); 1 };
         like( $@, qr/Unable to isolate saved ajax process/, '_exec_saved_ajax_command dies when process-group isolation fails' );
     }
 

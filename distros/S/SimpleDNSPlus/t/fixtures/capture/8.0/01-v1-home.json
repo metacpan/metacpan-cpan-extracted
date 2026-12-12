@@ -1,0 +1,99 @@
+{
+   "exchanges" : [
+      {
+         "label" : "home page",
+         "request" : {
+            "method" : "GET",
+            "target" : "/"
+         },
+         "response" : {
+            "body_file" : "v1-home.html",
+            "headers" : {
+               "Location" : "http://192.0.2.35:8053/index.html",
+               "Server" : "Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 301
+         }
+      },
+      {
+         "label" : "home page as index.html",
+         "request" : {
+            "method" : "GET",
+            "target" : "/index.html"
+         },
+         "response" : {
+            "body_file" : "v1-index.html",
+            "headers" : {
+               "Content-Type" : "text/html; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "API definition",
+         "request" : {
+            "method" : "GET",
+            "target" : "/swagger.json"
+         },
+         "response" : {
+            "body_file" : "v1-swagger.json",
+            "headers" : {
+               "Content-Type" : "text/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "no credentials",
+         "request" : {
+            "auth" : "none",
+            "method" : "GET",
+            "target" : "/zonelist"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Microsoft-HTTPAPI/2.0",
+               "WWW-Authenticate" : "Basic realm=\"Simple DNS Plus\""
+            },
+            "status" : 401
+         }
+      },
+      {
+         "label" : "wrong password",
+         "request" : {
+            "auth" : "bad",
+            "method" : "GET",
+            "target" : "/zonelist"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Microsoft-HTTPAPI/2.0",
+               "WWW-Authenticate" : "Basic realm=\"Simple DNS Plus\""
+            },
+            "status" : 401
+         }
+      },
+      {
+         "label" : "home page, no credentials",
+         "request" : {
+            "auth" : "none",
+            "method" : "GET",
+            "target" : "/"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Microsoft-HTTPAPI/2.0",
+               "WWW-Authenticate" : "Basic realm=\"Simple DNS Plus\""
+            },
+            "status" : 401
+         }
+      }
+   ],
+   "group" : "v1-home",
+   "server" : "8.0"
+}

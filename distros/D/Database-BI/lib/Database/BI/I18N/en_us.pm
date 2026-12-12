@@ -3,7 +3,7 @@ package Database::BI::I18N::en_us;
 use strict;
 use warnings;
 
-our $VERSION = '0.025.1';
+our $VERSION = '0.026.0';
 
 use Readonly;
 
@@ -23,6 +23,10 @@ Readonly our %MESSAGES => (
 	'Database::BI::Model::DataSource' => {
 		error_backend_init => 'DataSource: failed to initialize database backend for table "%s": %s',
 	},
+	'Database::BI::Recipe' => {
+		error_align  => 'align is left, center or right',
+		error_colour => '%s needs a color such as #aa0000',
+	},
 );
 
 1;
@@ -35,7 +39,7 @@ Database::BI::I18N::en_us - The application's messages in American English
 
 =head1 VERSION
 
-0.025.1
+0.026.0
 
 =head1 DESCRIPTION
 

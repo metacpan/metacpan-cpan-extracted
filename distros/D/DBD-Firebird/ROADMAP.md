@@ -74,8 +74,10 @@ DSN parameters or `connect` attributes passed on in the DPB, 1.49:
 - [x] Streaming BLOB read/write (chunked, without holding the whole BLOB in
       memory): `fb_blob_stream` fetches `DBD::Firebird::Blob` readers,
       `$dbh->func('fb_blob_create')` makes writers bound as parameters, 1.55
-- [ ] Multi-row `RETURNING` from `INSERT/UPDATE/DELETE/MERGE` *(FB5)*:
-      verify and add tests
+- [x] Multi-row `RETURNING` from `INSERT/UPDATE/DELETE/MERGE` *(FB5)*:
+      fetched through a cursor, `execute`/`do` return the rows changed,
+      `last_insert_id` from the last row; a one-row `RETURNING` that changed
+      nothing returns no row (not one of NULLs), 1.56
 
 ## 5. Firebird 6
 
@@ -83,10 +85,13 @@ DSN parameters or `connect` attributes passed on in the DPB, 1.49:
 - [x] Binding a date / time zone value as text no longer marks the parameter
       with character set 119, which FB6 rejects
       ("Implementation of text subtype 119 not located"), 1.42
-- [ ] **SQL schemas**: `table_info`, `tables`, `primary_key_info` and the
-      new catalog methods must report `TABLE_SCHEM` (`RDB$SCHEMA_NAME`) and
-      quote schema-qualified names; statement metadata via
-      `isc_info_sql_relation_schema`
+- [x] **SQL schemas** in the catalog methods: `table_info`, `tables`,
+      `primary_key_info`, `column_info`, `foreign_key_info` and
+      `statistics_info` report `TABLE_SCHEM` (`RDB$SCHEMA_NAME`) and take
+      a schema; `tables` returns schema-qualified, quoted names, 1.57
+- [ ] SQL schemas in statement metadata: the schema of each result column
+      via `isc_info_sql_relation_schema`, used by `last_insert_id` and the
+      declared-precision lookup when a table name exists in several schemas
 - [x] Search path connection option (section 3), 1.49
 
 ## 6. Services API (backup, restore, users, statistics)
@@ -127,7 +132,25 @@ headers. A pure-Perl backend would let it install anywhere Perl runs:
       install only the pure-Perl backend instead of failing
 - [ ] Run the existing test suite against both backends in CI
 
-## 9. Project and documentation
+## 9. FFI backend (optional)
+
+A middle way between the XS driver and a pure-Perl one: call the Firebird
+client library (`libfbclient` / `fbclient.dll`) at run time through
+[FFI::Platypus](https://metacpan.org/pod/FFI::Platypus), so installing needs
+the client library but no C compiler and no Firebird headers:
+
+- [ ] Prototype the core calls (attach, transactions, `isc_dsql_*`, BLOBs)
+      with FFI::Platypus and measure the overhead against XS
+- [ ] Ship it as an optional backend, e.g. `DBD::FirebirdFFI` /
+      `dbi:FirebirdFFI:`, sharing the Perl side (attributes, catalog
+      methods, `fb_*` methods) with the XS driver
+- [ ] Reach the OO API (section 7) through its C interface (`IMaster`
+      and friends as function tables), which FFI can call without C++
+- [ ] `Makefile.PL`: when no compiler is found but the client library is,
+      offer the FFI backend
+- [ ] Run the existing test suite against the FFI backend in CI
+
+## 10. Project and documentation
 
 - [x] GitHub Actions CI: Firebird 3, 4, 5, 6 × several Perl versions, 1.40
 - [x] Releases to CPAN from version tags, 1.40

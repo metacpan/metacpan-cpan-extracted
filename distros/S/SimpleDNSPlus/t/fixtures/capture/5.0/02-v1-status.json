@@ -1,0 +1,81 @@
+{
+   "exchanges" : [
+      {
+         "label" : "status, default format",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp1) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     2 hours, 23 minutes, 32 seconds\r\nDNS zones:                         0\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             2\r\nUDP:                               2\r\nTCP:                               0\r\nRecursive (RD):                    2\r\nOpCode 0 - Request:                2\r\nQuery record type SOA:             1\r\nQuery record type PTR:             1\r\nQuery class IN:                    2\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             2\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          2\r\nRCODE 0 - No Error:                1\r\nRCODE 3 - Non-Existent Domain:     1\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             81\r\nNotify:                            77\r\nZone transfer:                     3\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status as text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status?format=text"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp1) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     2 hours, 23 minutes, 32 seconds\r\nDNS zones:                         0\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             2\r\nUDP:                               2\r\nTCP:                               0\r\nRecursive (RD):                    2\r\nOpCode 0 - Request:                2\r\nQuery record type SOA:             1\r\nQuery record type PTR:             1\r\nQuery class IN:                    2\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             2\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          2\r\nRCODE 0 - No Error:                1\r\nRCODE 3 - Non-Existent Domain:     1\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             81\r\nNotify:                            77\r\nZone transfer:                     3\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status as XML",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><status><section id=\"general\" text=\"General Status\"><item id=\"state\" text=\"Current state\" value=\"1\" valueText=\"Running\" /><item id=\"uptime\" text=\"Server uptime\" value=\"8612\" valueText=\"2 hours, 23 minutes, 32 seconds\" /><item id=\"zones\" text=\"DNS zones\" value=\"0\" /><item id=\"cached\" text=\"DNS records cached\" value=\"0\" /></section><section id=\"InReq\" text=\"DNS Requests Received\"><item id=\"total\" text=\"Total\" value=\"2\" /><item id=\"udp\" text=\"UDP\" value=\"2\" /><item id=\"tcp\" text=\"TCP\" value=\"0\" /><item id=\"rd\" text=\"Recursive (RD)\" value=\"2\" /><item id=\"OpCode0\" text=\"OpCode 0 - Request\" value=\"2\" /><item id=\"QType6\" text=\"Query record type SOA\" value=\"1\" /><item id=\"QType12\" text=\"Query record type PTR\" value=\"1\" /><item id=\"classIN\" text=\"Query class IN\" value=\"2\" /></section><section id=\"DropReq\" text=\"Dropped/Ignored DNS Requests\"><item id=\"total\" text=\"Total\" value=\"0\" /><item id=\"repeat\" text=\"Repeat requests\" value=\"0\" /><item id=\"ipblock\" text=\"IP Blocking\" value=\"0\" /><item id=\"stealth\" text=\"Lame request Stealth option\" value=\"0\" /><item id=\"notify\" text=\"Notify request not matched\" value=\"0\" /><item id=\"maxrecur\" text=\"Exceeded max. parallel recursive\" value=\"0\" /></section><section id=\"OutResp\" text=\"DNS Responses Sent\"><item id=\"total\" text=\"Total\" value=\"2\" /><item id=\"aa\" text=\"Authoritative (AA)\" value=\"0\" /><item id=\"tc\" text=\"Truncated (TC)\" value=\"0\" /><item id=\"ra\" text=\"Recursion Available (RA)\" value=\"2\" /><item id=\"rcode0\" text=\"RCODE 0 - No Error\" value=\"1\" /><item id=\"rcode3\" text=\"RCODE 3 - Non-Existent Domain\" value=\"1\" /></section><section id=\"OutReq\" text=\"DNS Requests Sent\"><item id=\"total\" text=\"Total\" value=\"81\" /><item id=\"notify\" text=\"Notify\" value=\"77\" /><item id=\"zt\" text=\"Zone transfer\" value=\"3\" /><item id=\"ixfr\" text=\"Incremental zone transfer (IXFR)\" value=\"0\" /><item id=\"soarefresh\" text=\"Zone SOA refresh\" value=\"0\" /></section><section id=\"InResp\" text=\"DNS Responses Received\"><item id=\"total\" text=\"Total\" value=\"1\" /></section><ReqPerSec>0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0</ReqPerSec></status>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status as HTML",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status?format=html"
+         },
+         "response" : {
+            "body_file" : "v1-status.html",
+            "headers" : {
+               "Content-Type" : "text/html; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status as JSON, which v1 does not have",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status?format=json"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp1) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     2 hours, 23 minutes, 32 seconds\r\nDNS zones:                         0\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             2\r\nUDP:                               2\r\nTCP:                               0\r\nRecursive (RD):                    2\r\nOpCode 0 - Request:                2\r\nQuery record type SOA:             1\r\nQuery record type PTR:             1\r\nQuery class IN:                    2\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             2\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          2\r\nRCODE 0 - No Error:                1\r\nRCODE 3 - Non-Existent Domain:     1\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             81\r\nNotify:                            77\r\nZone transfer:                     3\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-status",
+   "server" : "5.0"
+}

@@ -164,6 +164,19 @@ cmp_ok( forks_start_one( 'second', 1, sub { 0 } ), '>', 0, 'forks_set_start_wait
 forks_wait_all();
 
 ##############################################################################
+# forks_set_max(): default max for undef $max
+##############################################################################
+
+clean();
+forks_set_max( 1 );
+forks_set_start_wait_to( 1 );
+forks_start_one( 'one', undef, sub { sleep 5; 0 } );
+is( forks_start_one( 'two', undef, sub { 0 } ), '0E0', 'forks_start_one() with undef $max uses the forks_set_max() default' );
+is( forks_count(), 1, 'forks_set_max( 1 ) default allows one fork' );
+forks_set_max( 8 );
+clean();
+
+##############################################################################
 # slot wait timeout: returns 0E0, job not started
 ##############################################################################
 

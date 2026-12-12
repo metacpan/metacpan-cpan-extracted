@@ -11,19 +11,17 @@
 
 MODULE = Ceph::Rados    	PACKAGE = Ceph::Rados::List
 
-rados_list_ctx_t
+SV *
 open_ctx(io)
     rados_ioctx_t    io
   PREINIT:
     rados_list_ctx_t ctx;
     int              err;
-  INIT:
-    New( 0, ctx, 1, rados_list_ctx_t );
   CODE:
     err = rados_nobjects_list_open(io, &ctx);
     if (err < 0)
         croak("cannot open object list: %s", strerror(-err));
-    RETVAL = ctx;
+    RETVAL = child_handle(aTHX_ "Ceph::Rados::List", ctx, ST(0));
   OUTPUT:
     RETVAL
 
@@ -57,7 +55,7 @@ next(ctx)
     if (err == -ENOENT) {
         RETVAL = &PL_sv_undef;
     } else if (err < 0) {
-        croak("cannot open object list: %s", strerror(-err));
+        croak("cannot read object list: %s", strerror(-err));
     } else {
         RETVAL = newSVpv(entry, 0);
     }
@@ -65,7 +63,11 @@ next(ctx)
     RETVAL
 
 void
-close(ctx)
-    rados_list_ctx_t ctx
+close(self)
+    SV *             self
+  PREINIT:
+    rados_list_ctx_t ctx;
   CODE:
-    rados_nobjects_list_close(ctx);
+    ctx = take_handle(aTHX_ self, "Ceph::Rados::List", "close");
+    if (ctx)
+        rados_nobjects_list_close(ctx);

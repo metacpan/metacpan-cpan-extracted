@@ -1,0 +1,7 @@
+%%
+"n" return N;
+"if" return IF;
+"else" return ELSE;
+"yield" return YIELD;
+"try" return TRY;
+"field" return FIELD;

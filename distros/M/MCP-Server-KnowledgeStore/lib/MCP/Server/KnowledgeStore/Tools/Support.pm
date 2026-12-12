@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Tools::Support;
 use v5.38;
 use Mojo::Base -strict, -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: Shared helpers every MCP::Server::KnowledgeStore::Tools::* plugin uses
 
@@ -90,7 +90,7 @@ MCP::Server::KnowledgeStore::Tools::Support - Shared helpers every MCP::Server::
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 DESCRIPTION
 

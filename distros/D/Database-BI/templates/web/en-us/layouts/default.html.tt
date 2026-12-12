@@ -1133,6 +1133,17 @@
       font-family: monospace;
     }
 
+    /* A stored lookup whose file is missing (layouts/lookup_notes.html.tt). */
+    .lookup-missing-note {
+      margin: 0.4rem 0 0.8rem;
+      padding: 0.4rem 0.8rem;
+      background: var(--warning-bg, #fffbe6);
+      border-left: 3px solid var(--warning-border, #f0a000);
+      border-radius: 4px;
+      font-size: 0.85rem;
+      color: var(--body-color, #5a4000);
+    }
+
     /* "Drawn from:" strip under a chart page's breadcrumb
        (layouts/view_context.html.tt). */
     .view-context {
@@ -1458,6 +1469,7 @@
     <nav class="site-nav" aria-label="Main">
       <a href="/">Home</a>
       <a id="site-nav-canvases" href="/canvases" title="Your saved canvases">Canvases</a>
+      <a id="site-nav-recipes" href="/recipes" title="Build canvases and files from a recipe">Recipes</a>
       <a id="site-nav-catalog" href="/catalog" title="Every data file, and the canvases that use it">Catalog</a>
       <a id="site-nav-open" href="/browse" title="Open a data file from anywhere on the server">Open file&hellip;</a>
       <a id="site-nav-preferences" href="[% (preferences_url.length ? preferences_url : '/preferences') | html %]" title="Choose light or dark, and other settings">Preferences</a>
@@ -1842,8 +1854,8 @@
     return vis;
   }
 
-  /* A new canvas starts with this chart and the same datasets and joins as the
-     page it was made from. */
+  /* A new canvas starts with this chart and the same datasets, joins and
+     stacked files as the page it was made from. */
   function buildNewAnalysis(name) {
     var p = new URLSearchParams(window.location.search);
     var l = p.get('l') || '';
@@ -1862,7 +1874,11 @@
       }
     });
 
-    return { name: name, datasets: datasets, joins: joins, visuals: [buildVisualSpec()] };
+    var combines = p.getAll('c').filter(function (c) {
+      return /^(?:path|table|url|redis|mariadb):/i.test(c);
+    });
+
+    return { name: name, datasets: datasets, joins: joins, combines: combines, visuals: [buildVisualSpec()] };
   }
 
   function loadAnalyses() {

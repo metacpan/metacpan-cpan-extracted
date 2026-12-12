@@ -10245,6 +10245,10 @@ sub croak_rethrow {
 	# Purpose: a lookup reads a file the reader names in a stored model; it must
 	# never read outside data_dir, a remote source, or something too big.
 	subtest 'Dashboard::_lookup_file -- only files under data_dir' => sub {
+		# Every tempdir is in the temporary folder, where a lookup may now be;
+		# these are tests of the data_dir rule, so the app has none.
+		no warnings qw(redefine once);
+		local *Database::BI::Controller::Dashboard::_temp_folder = sub { undef };
 		my ($tm, $dir) = $fixture_app->();
 		my $c = dash_controller($tm->app, '/');
 		# The guard's own form: canonpath, so backslashes on Windows.

@@ -6,6 +6,7 @@ use File::Spec;
 use FindBin qw($Bin);
 use IO::Socket::INET ();
 use Test::More;
+use Config ();
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );
@@ -154,7 +155,11 @@ sub _subscribe_on {
 {
     my $server  = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
     my $started = $server && eval { $server->start; 1 };
-    ok( $started, 'the loopback server starts for the part B gate checks' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $started, 'the loopback server starts for the part B gate checks' );
+    }
 
     SKIP: {
         skip 'loopback server did not start', 2 if !$started;
@@ -184,7 +189,11 @@ sub _subscribe_on {
         { host => '0.0.0.0', websocket_port => $wide_port } );
     my $server  = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
     my $started = $server && eval { $server->start; 1 };
-    ok( $started, 'the wide-bind server starts for the part B gate checks' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $started, 'the wide-bind server starts for the part B gate checks' );
+    }
 
     SKIP: {
         skip 'wide server did not start', 1 if !$started;

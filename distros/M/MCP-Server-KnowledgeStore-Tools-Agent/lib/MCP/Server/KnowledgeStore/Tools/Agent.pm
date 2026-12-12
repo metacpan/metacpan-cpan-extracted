@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Tools::Agent;
 use v5.38;
 use Mojo::Base -strict, -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: The agent MCP tools, as an MCP::Server::KnowledgeStore::Tools plugin
 
@@ -83,6 +83,27 @@ sub register ($class, $server, $store, %opts) {
   );
 
   $server->tool(
+    name        => 'rename_agent',
+    description => 'Rename an agent while preserving its project tags',
+    input_schema => {
+      type       => 'object',
+      properties => {
+        name     => { type => 'string', pattern => $NAME_PATTERN },
+        new_name => { type => 'string', pattern => $NAME_PATTERN },
+      },
+      required             => [qw(name new_name)],
+      additionalProperties => false,
+    },
+    code => sub ($tool, $args) {
+      my $result = eval {
+        $store->rename_agent($args->{name}, $args->{new_name});
+      };
+      return $tool->text_result($@, 1) if $@;
+      return $tool->structured_result($result);
+    },
+  );
+
+  $server->tool(
     name        => 'tag_agent',
     description =>
       'Tag an agent as tailored for a project (additive - does not remove '
@@ -140,7 +161,7 @@ MCP::Server::KnowledgeStore::Tools::Agent - The agent MCP tools, as an MCP::Serv
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

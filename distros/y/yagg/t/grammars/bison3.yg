@@ -1,0 +1,30 @@
+// Bison 3 syntax: %code, %define api.value.type, %nterm, %precedence, names
+// with dots, named references, %empty and a semantic predicate
+%code requires {
+#include <string>
+}
+
+%code {
+int sums = 0;
+}
+
+%define api.value.type variant
+%define parse.error verbose
+
+%token num.lit
+%nterm <int> exp term.opt
+%precedence '+'
+%start exp
+
+%%
+
+exp[result] :
+    term.opt[t] { $result = $t; YAGG_PURE; }
+  | exp[left] '+' term.opt[right] %?{ sums >= 0 }
+      { $$ = $left + $right; if ($$ > 2) yyerror("too big"); YAGG_PURE; }
+  ;
+
+term.opt :
+    %empty { $$ = 0; YAGG_PURE; }
+  | num.lit { $$ = 1; YAGG_PURE; }
+  ;

@@ -1,0 +1,81 @@
+{
+   "exchanges" : [
+      {
+         "label" : "stored versions of a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zoneversions?zone=capture.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "an earlier version of a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test&serial=2026010101"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a version that does not exist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test&serial=1"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a version without a serial",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "stored versions of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zoneversions?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-versions",
+   "server" : "5.3"
+}

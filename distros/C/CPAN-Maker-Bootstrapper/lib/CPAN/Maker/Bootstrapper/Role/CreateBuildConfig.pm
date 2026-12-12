@@ -77,7 +77,6 @@ sub _build_config {
     GIT            => [ git             => 'git' ],
     CPAN_MAKER     => [ cpan_maker      => 'cpan-maker' ],
     MD_UTILS       => [ markdown_render => 'markdown-render' ],
-    POD2MARKDOWN   => [ pod2markdown    => 'pod2markdown' ],
     PODEXTRACT     => [ podextract      => 'podextract' ],
     SCANDEPS       => [ scandeps_static => 'scandeps-static' ],
     GITHUB_ACTIONS => [ gha_aws         => 'gha-aws' ],

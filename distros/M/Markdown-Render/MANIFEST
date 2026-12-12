@@ -1,11 +1,21 @@
-00-markdown.t
+bin/markdown-render
 bin/md-utils.pl
 ChangeLog
+lib/HTML/Entities/Lite.pm
 lib/Markdown/Render.pm
+lib/Markdown/Render/CLI.pm
 Makefile.PL
 MANIFEST			This list of files
 MANIFEST.SKIP
 README.md
-README.md.in
+share/README.md
+t/00-markdown-render-cli.t
+t/00-markdown-render.t
+t/00-markdown.t
+t/01-code-fences.t
+t/02-anchors.t
+t/03-entities-lite.t
+t/06-html-anchors.t
+t/07-cli-config.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

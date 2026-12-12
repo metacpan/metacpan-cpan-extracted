@@ -1,0 +1,1179 @@
+{
+   "exchanges" : [
+      {
+         "label" : "a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "change a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "delete a zone that is not there",
+         "request" : {
+            "body" : "zone=capture-module-none.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "the state of a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "suspend a zone that is not there",
+         "request" : {
+            "body" : "zone=capture-module-none.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "resume a zone that is not there",
+         "request" : {
+            "body" : "zone=capture-module-none.test",
+            "method" : "POST",
+            "target" : "/resumezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a primary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a primary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp3) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     19 hours, 50 minutes, 27 seconds\r\nDNS zones:                         0\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             0\r\nUDP:                               0\r\nTCP:                               0\r\nRecursive (RD):                    0\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\nIgnored UDP request for <root>:    0\r\nIgnored UDP 'ANY' request:         0\r\nIgnore DNS request plug-in:        0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             0\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          0\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             63\r\nNotify:                            59\r\nZone transfer:                     3\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a primary zone",
+         "request" : {
+            "body" : "zone=capture-module.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp3.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp3.%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the new zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its state",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp3. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp3.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create it again",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone after that",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone groups",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"7\" name=\"capture module\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-grp.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"7\" name=\"capture module\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp3) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     19 hours, 50 minutes, 27 seconds\r\nDNS zones:                         1\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             0\r\nUDP:                               0\r\nTCP:                               0\r\nRecursive (RD):                    0\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\nIgnored UDP request for <root>:    0\r\nIgnored UDP 'ANY' request:         0\r\nIgnore DNS request plug-in:        0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             0\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          0\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             63\r\nNotify:                            59\r\nZone transfer:                     3\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "body" : "zone=capture-module-grp.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp3.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp3.%0D%0A&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-grp.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "body" : "zone=capture-module-grp.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture-module-grp.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-grp.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-grp.test\" file=\"capture-module-grp.test.dns\" serial=\"2026010101\" group=\"7\" suspended=\"true\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"7\" name=\"capture module\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a secondary zone",
+         "request" : {
+            "body" : "zone=capture-module-sec.test&masterip=192.0.2.200&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"7\" suspended=\"false\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.200\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the state of the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"7\" suspended=\"false\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.200\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "put the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "put the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"7\" name=\"capture module\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "put the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp3. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp3.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "put the zone in a group",
+         "request" : {
+            "body" : "zone=capture-module.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp3.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp3.%0D%0A&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone in its group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"7\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its records in the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp3. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp3.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its state in the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"7\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend it by its settings",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"7\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend it by its settings",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone, suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"7\" suspended=\"true\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "take the zone out of the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"7\" suspended=\"true\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "take the zone out of the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp3. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp3.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "take the zone out of the group",
+         "request" : {
+            "body" : "zone=capture-module.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp3.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp3.%0D%0A&zonegroup=0",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "take the zone out of the group",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone out of the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"true\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "resume it by its settings",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"true\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "resume it by its settings",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/resumezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Resumed zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone, resumed",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a change that changes nothing",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "an address for a primary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "another address for the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"7\" suspended=\"false\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.200\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "another address for the secondary zone",
+         "request" : {
+            "body" : "zone=capture-module-sec.test&masterip=192.0.2.201&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone with it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"7\" suspended=\"false\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.201\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone out of the group, suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"7\" suspended=\"false\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.201\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone out of the group, suspended",
+         "request" : {
+            "body" : "zone=capture-module-sec.test&masterip=192.0.2.201&zonegroup=0",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone out of the group, suspended",
+         "request" : {
+            "body" : "zone=capture-module-sec.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone, suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"0\" suspended=\"true\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.201\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the suspended secondary zone back in the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"0\" suspended=\"true\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.201\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the suspended secondary zone back in the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"7\" name=\"capture module\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the suspended secondary zone back in the group",
+         "request" : {
+            "body" : "zone=capture-module-sec.test&masterip=192.0.2.201&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the suspended secondary zone back in the group",
+         "request" : {
+            "body" : "zone=capture-module-sec.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone, still suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module-sec.test\" file=\"capture-module-sec.test.dns\" serial=\"0\" group=\"7\" suspended=\"true\" loaded=\"false\" type=\"secondary\" primaryIP=\"192.0.2.201\" expired=\"true\" lastRefresh=\"1970-01-01T00:00:00\" nextRefresh=\"0001-01-01T00:00:00\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend a zone",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the suspended zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" suspended=\"true\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" suspended=\"true\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" suspended=\"true\" type=\"secondary\" primaryIP=\"192.0.2.201\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend it again",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/suspendzone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone, suspended twice",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"true\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "resume the zone",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/resumezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Resumed zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "resume it again",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/resumezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Resumed zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone, resumed twice",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-module.test\" file=\"capture-module.test.dns\" serial=\"2026010101\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone in a group that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone in a group that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonegrouplist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonegroups><zonegroup id=\"7\" name=\"capture module\" /></zonegroups>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "what that made",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "delete a zone",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the deleted zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "delete the others",
+         "request" : {
+            "body" : "zone=capture-module-grp.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module-grp.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the others",
+         "request" : {
+            "body" : "zone=capture-module-sec.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zones at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "module-zones-v1",
+   "server" : "5.3"
+}

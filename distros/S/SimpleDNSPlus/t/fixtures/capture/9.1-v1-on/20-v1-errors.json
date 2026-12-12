@@ -1,0 +1,141 @@
+{
+   "exchanges" : [
+      {
+         "label" : "zone file without a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "zone file of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "zone file of a bad zone name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=not+a+zone+name!"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "status of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "remove an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "remove without a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "remove an unknown zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezonegroup?id=99999"
+         },
+         "response" : {
+            "body" : "*Error: zone group 99999 not found*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "remove a zone group with a bad id",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezonegroup?id=first"
+         },
+         "response" : {
+            "body" : "*Error: Invalid 'id' parameter*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "a command that does not exist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/nosuchcommand"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-errors",
+   "server" : "9.1-v1-on"
+}

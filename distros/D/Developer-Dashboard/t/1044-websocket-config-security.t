@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 
+use Config ();
 use File::Spec;
 use FindBin qw($Bin);
 use Test::More;
@@ -54,10 +55,15 @@ my $CHOSEN_PORT;
     my $chosen = $CHOSEN_PORT;
     my $server = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
     my $started = $server && eval { $server->start; 1 };
-    ok( $started, 'the server starts with a configured port' );
-    is( $server ? $server->port : undef, $chosen, 'the server reports the configured port' );
-    my ( $sock, $status ) = Local::WebSocketProbe::ws_handshake($chosen);
-    ok( $sock && $status && $status =~ /101/, 'the listener answers on the configured port' );
+    my ( $sock, $status );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 3
+          if !$Config::Config{useithreads};
+        ok( $started, 'the server starts with a configured port' );
+        is( $server ? $server->port : undef, $chosen, 'the server reports the configured port' );
+        ( $sock, $status ) = Local::WebSocketProbe::ws_handshake($chosen);
+        ok( $sock && $status && $status =~ /101/, 'the listener answers on the configured port' );
+    }
     close $sock if $sock;
     eval { $server->stop } if $server;
 }
@@ -94,7 +100,11 @@ my $CHOSEN_PORT;
         { host => '0.0.0.0', websocket_port => $wide_port } );
     my $server = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
     my $started = $server && eval { $server->start; 1 };
-    ok( $started, 'the server starts under a 0.0.0.0 bind' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $started, 'the server starts under a 0.0.0.0 bind' );
+    }
 
     SKIP: {
         skip 'server did not start for the security checks', 5 if !$started;

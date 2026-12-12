@@ -1,0 +1,216 @@
+{
+   "exchanges" : [
+      {
+         "label" : "create a host",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.capture.test&data=192.0.2.77"
+         },
+         "response" : {
+            "body" : "OK - Updated A-record dyn.capture.test=192.0.2.77 (zone=capture.test)\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: create",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120912   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"added at apex\"\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\ndyn\t\tA\t192.0.2.77\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change a host to an IPv6 address",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.capture.test&data=2001%3Adb8%3A%3A77"
+         },
+         "response" : {
+            "body" : "OK - Updated AAAA-record dyn.capture.test=2001:db8::77 (zone=capture.test)\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: IPv6",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120913   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"added at apex\"\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\ndyn\t\tA\t192.0.2.77\r\n\t\tAAAA\t2001:db8::77\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change a host, with a comment",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.capture.test&data=192.0.2.78&comment=dynamic"
+         },
+         "response" : {
+            "body" : "OK - Updated A-record dyn.capture.test=192.0.2.78 (zone=capture.test)\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: comment",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120914   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"added at apex\"\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\ndyn\t\tA\t192.0.2.78 ;dynamic\r\n\t\tAAAA\t2001:db8::77\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete a host with empty data",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.capture.test&data="
+         },
+         "response" : {
+            "body" : "OK - Removed host records for dyn.capture.test (zone=capture.test)\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: empty data",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120916   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns1.capture.test.\r\n\t\tNS\tns2.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a host again",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.capture.test&data=192.0.2.79"
+         },
+         "response" : {
+            "body" : "OK - Updated A-record dyn.capture.test=192.0.2.79 (zone=capture.test)\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete a host without data",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.capture.test"
+         },
+         "response" : {
+            "body" : "OK - Removed host records for dyn.capture.test (zone=capture.test)\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: no data",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120918   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns1.capture.test.\r\n\t\tNS\tns2.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "host in an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.nonexistent.test&data=192.0.2.77"
+         },
+         "response" : {
+            "body" : "*Error: hostname not in any primary zone here*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "host with a bad address",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?host=dyn.capture.test&data=not-an-address"
+         },
+         "response" : {
+            "body" : "OK - Removed host records for dyn.capture.test (zone=capture.test)\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "no host",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatehost?data=192.0.2.77"
+         },
+         "response" : {
+            "body" : "*Error: 'host' parameter is required*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      }
+   ],
+   "group" : "v1-updatehost",
+   "server" : "6.0"
+}

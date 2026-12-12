@@ -5,6 +5,7 @@
     # PROCESSes this names the same things the table view shows as chips.
     # Nothing is printed for an unfiltered view.
 -%]
+[% PROCESS "web/en/layouts/lookup_notes.html.tt" %]
 [%- IF time_range || view_filters.size || cross_row_specs.size || view_combines.size || view_dedup -%]
 <p class="view-context" id="view-context">
   <span class="view-context-label">Drawn from:</span>

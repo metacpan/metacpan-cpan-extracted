@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 use Cwd qw(abs_path);
 use File::Basename qw(basename);
@@ -128,10 +128,12 @@ sub _collector_store {
 # _indicator_is_stopped($indicator)
 # Reports whether an indicator's collector stands user-stopped: its
 # status record's stopped_at - written by exactly one writer, the
-# stop path, and never cleared - is later than every start and
-# completion the record also carries; a later start supersedes it.
-# An unreadable or absent record is not a stop, and a prompt render
-# never dies on the check.
+# stop path, and never cleared - stands under the settled tie rule
+# (issue 294, one rule on every surface): a stop stands unless a
+# start or completion is stamped strictly later than it, and a stop
+# stamped in the same second as the last completion stands, because
+# the stop is the later write. An unreadable or absent record is not
+# a stop, and a prompt render never dies on the check.
 # Input: indicator record hash reference.
 # Output: 1 when the collector stands stopped, otherwise 0.
 sub _indicator_is_stopped {
@@ -144,7 +146,7 @@ sub _indicator_is_stopped {
     return 0 if !defined $stopped || ref($stopped) || $stopped eq '';
     for my $field (qw(last_started_at last_completed_at)) {
         my $later = $record->{$field};
-        return 0 if defined $later && !ref($later) && $later ge $stopped;
+        return 0 if defined $later && !ref($later) && $later gt $stopped;
     }
     return 1;
 }

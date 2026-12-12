@@ -13,7 +13,7 @@ use File::Spec;
 use File::Temp;
 use Role::Tiny;
 
-our $VERSION = '2.6.3';
+our $VERSION = '2.6.4';
 
 ########################################################################
 sub cmd_import_dist {

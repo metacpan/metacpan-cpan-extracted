@@ -1,0 +1,14 @@
+%{
+// The terminal file gives values without quotes, other than letters and
+// digits, as whole patterns, and as a generator. NUM's values are ints.
+%}
+
+%union {
+  int number;
+}
+
+%token OP WORD ARROW VAR
+%token <number> NUM
+
+%%
+s : OP WORD ARROW VAR VAR NUM ;

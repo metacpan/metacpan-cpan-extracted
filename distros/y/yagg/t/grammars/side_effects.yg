@@ -2,9 +2,8 @@
 #include <set>
 
 // Changed by the actions, which have no unaction blocks. The generator forks
-// before each action, so every string starts with an empty set. (The head
-// is copied into every generated file, so this has to be static.)
-static std::set<char> used;
+// before each action, so every string starts with an empty set.
+std::set<char> used;
 %}
 
 %%

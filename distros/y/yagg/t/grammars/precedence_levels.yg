@@ -1,0 +1,36 @@
+%{
+// precedence.yg with its precedence levels written out by hand
+%}
+
+%union { int number; }
+
+%token <number> NUM
+%type <number> s e term power compare unary primary
+
+%%
+s : e { if ($1 < 0) yyerror("negative"); $$ = $1; YAGG_PURE; } ;
+
+e : e '+' <number>{ $$ = $1; YAGG_PURE; } term { $$ = $3 + $4; YAGG_PURE; }
+  | e '-' term { $$ = $1 - $3; YAGG_PURE; }
+  | term
+  ;
+
+term : term '*' power { $$ = $1 * $3; YAGG_PURE; }
+     | power
+     ;
+
+power : compare '^' power { $$ = $1 - 2 * $3; YAGG_PURE; }
+      | compare
+      ;
+
+compare : unary '<' unary { $$ = $1 < $3; YAGG_PURE; }
+        | unary
+        ;
+
+unary : '-' unary { $$ = -$2; YAGG_PURE; }
+      | primary
+      ;
+
+primary : '(' e ')' { $$ = $2; YAGG_PURE; }
+        | NUM
+        ;

@@ -1,0 +1,334 @@
+/* Modified for yagg on 11 December 2026 from src/parser.y in https://github.com/jqlang/jq:
+   its actions, value types, code and code-only declarations were removed. */
+/* jq is copyright (C) 2012 Stephen Dolan. MIT license: see COPYING. */
+
+
+%token INVALID_CHARACTER
+%token  IDENT
+%token  FIELD
+%token  BINDING
+%token  LITERAL
+%token  FORMAT
+%token REC ".."
+%token SETMOD "%="
+%token EQ "=="
+%token NEQ "!="
+%token DEFINEDOR "//"
+%token AS "as"
+%token DEF "def"
+%token MODULE "module"
+%token IMPORT "import"
+%token INCLUDE "include"
+%token IF "if"
+%token THEN "then"
+%token ELSE "else"
+%token ELSE_IF "elif"
+%token REDUCE "reduce"
+%token FOREACH "foreach"
+%token END "end"
+%token AND "and"
+%token OR "or"
+%token TRY "try"
+%token CATCH "catch"
+%token LABEL "label"
+%token BREAK "break"
+%token LOC "$__loc__"
+%token SETPIPE "|="
+%token SETPLUS "+="
+%token SETMINUS "-="
+%token SETMULT "*="
+%token SETDIV "/="
+%token SETDEFINEDOR "//="
+%token LESSEQ "<="
+%token GREATEREQ ">="
+
+%token QQSTRING_START
+%token  QQSTRING_TEXT
+%token QQSTRING_INTERP_START
+%token QQSTRING_INTERP_END
+%token QQSTRING_END
+
+/* Instead of raising this, find a way to use precedence to resolve
+ * shift-reduce conflicts. */
+%expect 0
+
+%precedence FUNCDEF
+%right '|'
+%left ','
+%right "//"
+%nonassoc '=' SETPIPE SETPLUS SETMINUS SETMULT SETDIV SETMOD SETDEFINEDOR
+%left OR
+%left AND
+%nonassoc NEQ EQ '<' '>' LESSEQ GREATEREQ
+%left '+' '-'
+%left '*' '/' '%'
+%precedence NONOPT /* non-optional; rules for which a specialized
+                      '?' rule should be preferred over Expr '?' */
+%precedence '?' '.' '[' FIELD
+%precedence "try"
+%precedence "catch"
+
+
+%type  Query Expr Term
+%type  DictPairs DictPair DictExpr
+%type  ElseBody
+%type  String QQString
+%type  FuncDef FuncDefs
+%type  Module Import Imports ImportWhat ImportFrom
+%type  Param Params Arg Args
+%type  Patterns RepPatterns Pattern ArrayPats ObjPats ObjPat
+%type  Keyword
+%type  StringStart
+
+
+%%
+TopLevel:
+Module Imports Query  |
+Module Imports FuncDefs 
+
+Module:
+%empty  |
+"module" Query ';' 
+
+Imports:
+%empty  |
+Import Imports 
+
+FuncDefs:
+%empty  |
+FuncDef FuncDefs 
+
+
+Query:
+FuncDef Query %prec FUNCDEF  |
+Expr "as" Patterns '|' Query  |
+"label" BINDING '|' Query  |
+Query '|' Query  |
+Query ',' Query  |
+Expr 
+
+
+Expr:
+Expr "//" Expr  |
+Expr '=' Expr  |
+Expr "or" Expr  |
+Expr "and" Expr  |
+Expr "//=" Expr  |
+Expr "|=" Expr  |
+Expr '+' Expr  |
+Expr "+=" Expr  |
+Expr '-' Expr  |
+Expr "-=" Expr  |
+Expr '*' Expr  |
+Expr "*=" Expr  |
+Expr '/' Expr  |
+Expr '%' Expr  |
+Expr "/=" Expr  |
+Expr SETMOD Expr  |
+Expr "==" Expr  |
+Expr "!=" Expr  |
+Expr '<' Expr  |
+Expr '>' Expr  |
+Expr "<=" Expr  |
+Expr ">=" Expr  |
+Term %prec NONOPT 
+
+
+Import:
+ImportWhat ';'  |
+ImportWhat Query ';' 
+
+ImportWhat:
+"import" ImportFrom "as" BINDING  |
+"import" ImportFrom "as" IDENT  |
+"include" ImportFrom 
+
+ImportFrom:
+String 
+
+FuncDef:
+"def" IDENT ':' Query ';'  |
+
+"def" IDENT '(' Params ')' ':' Query ';' 
+
+Params:
+Param  |
+Params ';' Param 
+
+Param:
+BINDING  |
+IDENT 
+
+
+StringStart:
+FORMAT QQSTRING_START  |
+QQSTRING_START 
+
+
+String:
+StringStart QQString QQSTRING_END ;
+
+
+QQString:
+%empty  |
+QQString QQSTRING_TEXT  |
+QQString QQSTRING_INTERP_START Query QQSTRING_INTERP_END 
+
+
+ElseBody:
+"elif" Query "then" Query ElseBody  |
+"else" Query "end"  |
+"end" 
+
+
+Term:
+'.'  |
+REC  |
+BREAK BINDING  |
+BREAK error  |
+Term FIELD '?'  |
+FIELD '?'  |
+Term '.' String '?'  |
+'.' String '?'  |
+Term FIELD %prec NONOPT  |
+FIELD %prec NONOPT  |
+Term '.' String %prec NONOPT  |
+'.' String %prec NONOPT  |
+'.' error  |
+'.' IDENT error  |
+/* FIXME: string literals */
+Term '[' Query ']' '?'  |
+Term '[' Query ']' %prec NONOPT  |
+Term '.' '[' Query ']' '?'  |
+Term '.' '[' Query ']' %prec NONOPT  |
+Term '[' ']' '?'  |
+Term '[' ']' %prec NONOPT  |
+Term '.' '[' ']' '?'  |
+Term '.' '[' ']' %prec NONOPT  |
+Term '[' Query ':' Query ']' '?'  |
+Term '[' Query ':' ']' '?'  |
+Term '[' ':' Query ']' '?'  |
+Term '[' Query ':' Query ']' %prec NONOPT  |
+Term '[' Query ':' ']' %prec NONOPT  |
+Term '[' ':' Query ']' %prec NONOPT  |
+Term '?'  |
+LITERAL  |
+String  |
+FORMAT  |
+'-' Term  |
+'(' Query ')'  |
+'[' Query ']'  |
+'[' ']'  |
+'{' DictPairs '}'  |
+"reduce" Expr "as" Patterns '(' Query ';' Query ')'  |
+"foreach" Expr "as" Patterns '(' Query ';' Query ';' Query ')'  |
+"foreach" Expr "as" Patterns '(' Query ';' Query ')'  |
+"if" Query "then" Query ElseBody  |
+"if" Query "then" error  |
+"try" Expr "catch" Expr  |
+"try" Expr "catch" error  |
+"try" Expr  |
+/*
+ * This `$$$$varname` hack is strictly private to jq builtins.  DO NOT USE!!
+ *
+ * This is used in `_modify`, in src/builtin.jq, to avoid holding on to a
+ * reference to `.`.
+ *
+ * We could just have the compiler emit bytecode for `_modify` so it can use
+ * LOADVN w/o needing jq syntax for LOADVN.
+ *
+ * This syntax, `$$$$varname`, violates referential transparency: it has
+ * side-effects that are surprising.
+ *
+ * DO NOT USE!!  I will break your jq code if you do use this outside
+ * src/builtin.jq.
+ */
+'$' '$' '$' BINDING  |
+BINDING  |
+"$__loc__"  |
+IDENT  |
+IDENT '(' Args ')'  |
+'(' error ')'  |
+'[' error ']'  |
+Term '[' error ']'  |
+'{' error '}' 
+
+Args:
+Arg  |
+Args ';' Arg 
+
+Arg:
+Query 
+
+RepPatterns:
+RepPatterns '?' "//" Pattern  |
+Pattern 
+
+Patterns:
+RepPatterns '?' "//" Pattern  |
+Pattern 
+
+Pattern:
+BINDING  |
+'[' ArrayPats ']'  |
+'{' ObjPats '}' 
+
+ArrayPats:
+Pattern  |
+ArrayPats ',' Pattern 
+
+ObjPats:
+ObjPat  |
+ObjPats ',' ObjPat 
+
+ObjPat:
+BINDING  |
+BINDING ':' Pattern  |
+IDENT ':' Pattern  |
+Keyword ':' Pattern  |
+String ':' Pattern  |
+'(' Query ')' ':' Pattern  |
+error ':' Pattern 
+
+Keyword:
+"as"  |
+"def"  |
+"module"  |
+"import"  |
+"include"  |
+"if"  |
+"then"  |
+"else"  |
+"elif"  |
+"reduce"  |
+"foreach"  |
+"end"  |
+"and"  |
+"or"  |
+"try"  |
+"catch"  |
+"label"  |
+"break" 
+
+
+DictPairs:
+%empty  |
+DictPair  |
+DictPair ',' DictPairs 
+
+DictPair:
+IDENT ':' DictExpr  |
+Keyword ':' DictExpr  |
+String ':' DictExpr  |
+String  |
+BINDING ':' DictExpr  |
+BINDING  |
+IDENT  |
+"$__loc__"  |
+Keyword  |
+'(' Query ')' ':' DictExpr  |
+error ':' DictExpr 
+
+DictExpr:
+DictExpr '|' DictExpr  |
+Expr 

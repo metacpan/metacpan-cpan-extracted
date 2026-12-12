@@ -1,0 +1,25 @@
+%%
+"DT_V1" return DT_V1;
+"DT_PLUGIN" return DT_PLUGIN;
+"DT_MEMRESERVE" return DT_MEMRESERVE;
+"DT_LSHIFT" return DT_LSHIFT;
+"DT_RSHIFT" return DT_RSHIFT;
+"DT_LE" return DT_LE;
+"DT_GE" return DT_GE;
+"DT_EQ" return DT_EQ;
+"DT_NE" return DT_NE;
+"DT_AND" return DT_AND;
+"DT_OR" return DT_OR;
+"DT_BITS" return DT_BITS;
+"DT_DEL_PROP" return DT_DEL_PROP;
+"DT_DEL_NODE" return DT_DEL_NODE;
+"DT_OMIT_NO_REF" return DT_OMIT_NO_REF;
+"DT_PROPNODENAME" return DT_PROPNODENAME;
+"DT_LITERAL" return DT_LITERAL;
+"DT_CHAR_LITERAL" return DT_CHAR_LITERAL;
+"DT_BYTE" return DT_BYTE;
+"DT_STRING" return DT_STRING;
+"DT_LABEL" return DT_LABEL;
+"DT_LABEL_REF" return DT_LABEL_REF;
+"DT_PATH_REF" return DT_PATH_REF;
+"DT_INCBIN" return DT_INCBIN;

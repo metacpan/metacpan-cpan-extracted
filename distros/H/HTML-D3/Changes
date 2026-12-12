@@ -1,5 +1,12 @@
 Revision history for HTML-D3 - Visualise various charts using D3
 
+0.34	Fri Dec 11 08:01:12 AM EST 2026
+	[ Bug Fixes ]
+	- A heatmap's column names along the top were always level, so dates
+	  and other long names ran into each other.  When they do not fit they
+	  are now drawn at 45 degrees, with room made for them above the plot.
+	  t/x-labels.t
+
 0.33	Thu Dec 10 09:27:32 PM EST 2026
 	[ Bug Fixes ]
 	- The category names along the x axis of a stacked bar or combo chart

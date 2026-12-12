@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use Test::More;
+use Config ();
 use File::Path qw(make_path);
 use File::Spec;
 use FindBin qw($Bin);
@@ -149,6 +150,8 @@ sub _alive { my ($pid) = @_; return ( $pid && kill( 0, $pid ) ) ? 1 : 0 }
 
 sub _start_server {
     my ($idle) = @_;
+    plan skip_all => 'this perl is built without interpreter threads'
+      if !$Config::Config{useithreads};
     my $port = Local::WebSocketProbe::free_port();
     Local::WebSocketProbe::set_web_config( $config, { websocket_port => $port } );
     my $server = Developer::Dashboard::WebSocket->new(
@@ -322,9 +325,10 @@ sub _run_unit_scenario {
 }
 
 # In the parent, one scenario per child process: the child is
-# a plain fork/exec of this file with the scenario named in the
-# environment, its TAP captured to a file, with a deadline on
-# the child. The parent judges the child by its TAP, not its
+# this file again, spawned through the product's own
+# GoRoutine::spawn with the scenario named in the environment
+# and its TAP captured to a file, with a deadline on the
+# child. The parent judges the child by its TAP, not its
 # exit status: a process that has driven the GoRoutine engine
 # hard can die during interpreter teardown after its work is
 # done, so the TAP (the plan line and every assertion present,
@@ -334,24 +338,23 @@ sub _run_unit_child {
     my $out    = File::Spec->catfile( $home, "unit-$mode.tap" );
     my $errf   = $out . '.err';
     my $script = File::Spec->catfile( $Bin, '1096-websocket-producer-termination.t' );
-    my $pid    = fork();
-    die "cannot fork the unit child" if !defined $pid;
-    if ( $pid == 0 ) {
-        open STDOUT, '>', $out  or exit 127;
-        open STDERR, '>', $errf or exit 127;
-        $ENV{D2_1096_UNIT} = $mode;
-        exec { $^X } $^X, '-Ilib', '-Iblib/lib', '-Iblib/arch', $script;
-        exit 127;
-    }
+    require Developer::Dashboard::GoRoutine;
+    my $pid = Developer::Dashboard::GoRoutine::spawn(
+        [ $^X, '-Ilib', '-Iblib/lib', '-Iblib/arch', $script ],
+        { env => { D2_1096_UNIT => $mode }, stdout => $out, stderr => $errf } );
+    die "cannot spawn the unit child" if !$pid;
     my $deadline = Time::HiRes::time() + 30;
     my $status;
     while (1) {
-        my $r = waitpid( $pid, 1 );    # WNOHANG
-        if ( $r == $pid ) { $status = $?; last; }
+        if ( Developer::Dashboard::GoRoutine::process_exited($pid) ) {
+            $status = eval { Developer::Dashboard::GoRoutine::wait_process($pid) };
+            $status = -1 if !defined $status;
+            last;
+        }
         if ( Time::HiRes::time() > $deadline ) {
             kill 'KILL', $pid;
-            waitpid( $pid, 0 );
-            $status = $?;
+            $status = eval { Developer::Dashboard::GoRoutine::wait_process($pid) };
+            $status = -1 if !defined $status;
             last;
         }
         Time::HiRes::sleep(0.05);

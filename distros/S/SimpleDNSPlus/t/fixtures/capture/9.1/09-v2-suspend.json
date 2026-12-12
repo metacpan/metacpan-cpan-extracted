@@ -1,0 +1,272 @@
+{
+   "exchanges" : [
+      {
+         "label" : "suspend a zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture.test/suspend"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "zone list, one zone suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\",\r\n    \"Suspended\" : true\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspended zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones?suspended=true"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\",\r\n    \"Suspended\" : true\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "settings of a suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\",\r\n  \"Suspended\" : true\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "state of a suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/state"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Serial\" : 2030010109\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "records of a suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/records"
+         },
+         "response" : {
+            "body_omitted" : 2311,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend a suspended zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture.test/suspend"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "resume a zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture.test/resume"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "resume a zone that is not suspended",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture.test/resume"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings of a resumed zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend through the settings",
+         "request" : {
+            "body" : "{\"Suspended\":true,\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings after suspending through them",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\",\r\n  \"Suspended\" : true\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "settings without Suspended",
+         "request" : {
+            "body" : "{\"Type\":\"Primary\"}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "settings after leaving Suspended out",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Type\" : \"Primary\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend an unknown zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/nonexistent.test/suspend"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "resume an unknown zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/nonexistent.test/resume"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "suspend a secondary zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-sec.test/suspend"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "resume a secondary zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-sec.test/resume"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "v2-suspend",
+   "server" : "9.1"
+}

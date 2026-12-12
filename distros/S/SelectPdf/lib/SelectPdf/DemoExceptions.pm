@@ -6,7 +6,7 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '1.6.0';
+our $VERSION = '1.7.0';
 
 # Default upgrade URL displayed in demo-mode error messages.
 use constant UPGRADE_URL => "https://selectpdf.com/pricing/";

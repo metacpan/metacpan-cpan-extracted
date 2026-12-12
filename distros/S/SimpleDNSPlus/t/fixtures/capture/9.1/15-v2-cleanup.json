@@ -1,0 +1,137 @@
+{
+   "exchanges" : [
+      {
+         "label" : "empty the zone groups while one has a zone",
+         "request" : {
+            "body" : "[]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Cannot delete zone group 1001 because it contains one or more zones",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "zone groups after the refused change",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1001,\r\n    \"Name\" : \"Capture group\"\r\n  },\r\n  {\r\n    \"ID\" : 1002,\r\n    \"Name\" : \"Capture renamed\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete capture.test",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete capture-grp.test",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-grp.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete capture-sec.test",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-sec.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete xn--caf-dma.test",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/xn--caf-dma.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete capture-types.test",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-types.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete capture-json.test",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-json.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "delete a zone that was just deleted",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v2-cleanup",
+   "server" : "9.1"
+}

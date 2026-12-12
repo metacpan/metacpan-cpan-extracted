@@ -1,0 +1,52 @@
+%{
+#include <string>
+#include <sstream>
+
+// Terminals whose values come from the user's own classes
+class Letters : public Terminal_Values<std::string>
+{
+public:
+  bool Value(const unsigned int in_index, std::string &out_value)
+  {
+    if (in_index >= 2)
+      return false;
+
+    out_value = std::string(1, 'a' + in_index);
+    return true;
+  }
+};
+
+// Unbounded, which is fine for an equivalence class
+class Names : public Terminal_Values<std::string>
+{
+public:
+  bool Value(const unsigned int in_index, std::string &out_value)
+  {
+    std::ostringstream name;
+    name << "v" << in_index + 1;
+    out_value = name.str();
+    return true;
+  }
+};
+
+class Tens : public Terminal_Values<int>
+{
+public:
+  bool Value(const unsigned int in_index, int &out_value)
+  {
+    if (in_index >= 2)
+      return false;
+
+    out_value = 10 * (in_index + 1);
+    return true;
+  }
+};
+%}
+
+%%
+
+class Letters return LETTER;
+[ class Names ] return NAME;
+class Tens return TEN;
+"=" return EQUALS;
+"+" return PLUS;

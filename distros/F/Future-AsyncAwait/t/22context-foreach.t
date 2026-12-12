@@ -194,22 +194,4 @@ SKIP: {
    );
 }
 
-{
-   our $VAR;
-   my $f1;
-
-   my $ok = !eval q{
-      async sub foreach_pkgvar
-      {
-         foreach $VAR ( 1 .. 3 ) {
-            await $f1;
-         }
-      }
-   };
-   my $e = $@;
-
-   ok( $ok, 'await in non-lexical foreach loop fails to compile' );
-   $ok and like( $e, qr/^await is not allowed inside foreach on non-lexical iterator variable /, '' );
-}
-
 done_testing;

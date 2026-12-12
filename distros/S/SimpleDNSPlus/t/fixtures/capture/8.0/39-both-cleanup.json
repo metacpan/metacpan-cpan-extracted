@@ -1,0 +1,35 @@
+{
+   "exchanges" : [
+      {
+         "label" : "v2: delete the zone",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-cross.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "v1: remove the zone group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezonegroup?id=1"
+         },
+         "response" : {
+            "body" : "OK - zone group removed\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "both-cleanup",
+   "server" : "8.0"
+}

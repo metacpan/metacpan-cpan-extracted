@@ -9,7 +9,7 @@ use Exporter 'import';
 use File::Temp ();
 use Test::More;
 
-our @EXPORT = qw( Do_Diff read_text Yagg_Command $TEMPDIR );
+our @EXPORT = qw( Do_Diff read_text Yagg_Command Make_Jobs $TEMPDIR );
 
 our $TEMPDIR = File::Temp::tempdir(CLEANUP => 1);
 
@@ -66,6 +66,24 @@ sub Yagg_Command
   }
 
   return join ' ', $^X, @extra_inc, 'blib/script/yagg';
+}
+
+# ---------------------------------------------------------------------------
+
+# How many jobs to give make: the number of CPUs, as getconf reports it on
+# Linux and macOS, or 1 if it can't tell. Compiling the generated C++ code
+# takes most of the time the tests run, and make compiles one file at a time
+# unless it is given -j.
+my $make_jobs;
+
+sub Make_Jobs
+{
+  return $make_jobs if defined $make_jobs;
+
+  my $cpus = `getconf _NPROCESSORS_ONLN 2>/dev/null`;
+  $make_jobs = defined $cpus && $cpus =~ /^\s*([1-9]\d*)\s*$/ ? $1 : 1;
+
+  return $make_jobs;
 }
 
 # ---------------------------------------------------------------------------

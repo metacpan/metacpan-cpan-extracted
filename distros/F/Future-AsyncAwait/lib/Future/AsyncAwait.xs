@@ -44,6 +44,20 @@
 #  define HAVE_OP_MULTIPARAM
 #endif
 
+#if defined(HAVE_OP_ARGCHECK) || defined(HAVE_OP_MULTIPARAM)
+#  define HAVE_SIGNATURE_OPS
+#  if defined(HAVE_OP_ARGCHECK) && defined(HAVE_OP_MULTIPARAM)
+     /* perl 5.43.x currently defines both */
+#    define IS_SIGNATURE_OP(o)  ((o)->op_type == OP_ARGCHECK || (o)->op_type == OP_MULTIPARAM)
+#  elif defined(HAVE_OP_MULTIPARAM)
+     /* a future version of perl might drop OP_ARGCHECK entirely */
+#    define IS_SIGNATURE_OP(o)  ((o)->op_type == OP_MULTIPARAM)
+#  elif defined(HAVE_OP_ARGCHECK)
+     /* perl 5.26 to 5.42 only had this */
+#    define IS_SIGNATURE_OP(o)  ((o)->op_type == OP_ARGCHECK)
+#  endif
+#endif
+
 #if HAVE_PERL_VERSION(5, 33, 7)
 /* perl 5.33.7 added CXp_TRY and the CxTRY macro for true try/catch semantics */
 #  define HAVE_CX_TRY
@@ -372,6 +386,14 @@ static int dumpmagic_suspendedstate(pTHX_ DMDContext *ctx, const SV *sv, MAGIC *
           ret += DMD_ANNOTATE_SV(sv, saved->cur.sv,   "a suspended SAVEt_PADSV_AND_MORTALIZE current value");
           ret += DMD_ANNOTATE_SV(sv, saved->saved.sv, "a suspended SAVEt_PADSV_AND_MORTALIZE saved value");
           break;
+
+#ifdef SAVEt_PADSV
+        case SAVEt_PADSV:
+        case SAVEt_PADSV_NULL:
+          ret += DMD_ANNOTATE_SV(sv, saved->cur.sv,   "a suspended SAVEt_PADSV(_NULL?) current value");
+          ret += DMD_ANNOTATE_SV(sv, saved->saved.sv, "a suspended SAVEt_PADSV(_NULL?) saved value");
+          break;
+#endif
       }
     }
   }
@@ -485,6 +507,10 @@ static int suspendedstate_free(pTHX_ SV *sv, MAGIC *mg)
               break;
 
             case SAVEt_PADSV_AND_MORTALIZE:
+#ifdef SAVEt_PADSV
+            case SAVEt_PADSV:
+            case SAVEt_PADSV_NULL:
+#endif
               SvREFCNT_dec(saved->saved.sv);
               SvREFCNT_dec(saved->cur.sv);
               break;
@@ -872,6 +898,24 @@ static void MY_suspend_frame(pTHX_ SuspendedFrame *frame, PERL_CONTEXT *cx)
 
         break;
       }
+
+#ifdef SAVEt_PADSV
+      case SAVEt_PADSV:
+      case SAVEt_PADSV_NULL: {
+        PL_savestack_ix -= 1 + (type == SAVEt_PADSV ? 1 : 0);
+        UV padix = (uv >> SAVE_TIGHT_SHIFT);
+        SV *val  = (type == SAVEt_PADSV ? PL_savestack[PL_savestack_ix].any_sv : NULL);
+
+        saved->type     = type;
+        saved->u.padix  = padix;
+        saved->cur.sv   = PL_curpad[padix]; /* steal ownership */
+        saved->saved.sv = val;              /* steal ownership */
+
+        PL_curpad[padix] = SvREFCNT_inc(val);
+
+        break;
+      }
+#endif
 
       case SAVEt_SET_SVFLAGS: {
         PL_savestack_ix -= 4;
@@ -1381,6 +1425,17 @@ static void MY_resume_frame(pTHX_ SuspendedFrame *frame)
         SvREFCNT_dec(PL_curpad[saved->u.padix]);
         PL_curpad[saved->u.padix] = saved->cur.sv;
         break;
+
+#ifdef SAVEt_PADSV
+      case SAVEt_PADSV:
+      case SAVEt_PADSV_NULL:
+        PL_curpad[saved->u.padix] = saved->saved.sv;
+        save_padsv(saved->u.padix);
+
+        SvREFCNT_dec(PL_curpad[saved->u.padix]);
+        PL_curpad[saved->u.padix] = saved->cur.sv;
+        break;
+#endif
 
       case SAVEt_SET_SVFLAGS:
         /*
@@ -2185,6 +2240,7 @@ enum {
   FORBID_FOREACH_NONLEXICAL,
   FORBID_MAP,
   FORBID_GREP,
+  FORBID_SORT,
 };
 
 static void check_optree(pTHX_ OP *op, int forbid, COP **last_cop);
@@ -2225,6 +2281,18 @@ static void check_optree(pTHX_ OP *op, int forbid, COP **last_cop)
       kid = OpSIBLING(kid);
       break;
 
+    case OP_SORT:
+      /* children are: PUSHMARK, NULL[BODY], ITEMS... */
+      if((op_first = cUNOPx(op)->op_first)->op_type != OP_PUSHMARK)
+        break;
+
+      kid = OpSIBLING(op_first);
+      if(kid && kid->op_type == OP_NULL && (op_first = cUNOPx(kid)->op_first))
+        check_optree(aTHX_ op_first, FORBID_SORT, last_cop);
+
+      kid = OpSIBLING(kid);
+      break;
+
     case OP_CUSTOM:
       if(op->op_ppaddr != &pp_await)
         break;
@@ -2242,6 +2310,9 @@ static void check_optree(pTHX_ OP *op, int forbid, COP **last_cop)
           break;
         case FORBID_GREP:
           reason = "grep";
+          break;
+        case FORBID_SORT:
+          reason = "sort";
           break;
       }
 
@@ -2283,37 +2354,39 @@ static void parse_pre_blockend(pTHX_ struct XSParseSublikeContext *ctx, void *ho
   COP *last_cop = PL_curcop;
   check_optree(aTHX_ ctx->body, NO_FORBID, &last_cop);
 
-#ifdef HAVE_OP_ARGCHECK   // or HAVE_OP_MULTIPARAM
-  /* If the sub body is using signatures, we want to pull the OP_ARGCHECK
-   * outside the try block. This has two advantages:
+#ifdef HAVE_SIGNATURE_OPS
+  /* If the sub body is using signatures, we want to pull the OP_ARGCHECK or
+   * OP_MULTIPARAM outside the try block. This has two advantages:
    *   1. arity checks appear synchronous from the perspective of the caller;
    *      immediate exceptions rather than failed Futures
    *   2. it makes Syntax::Keyword::MultiSub able to handle `async multi sub`
    */
-  OP *argcheckop = NULL;
-  if(ctx->body->op_type == OP_LINESEQ) {
-    OP *lineseq = ctx->body;
-    OP *o = cLISTOPx(lineseq)->op_first;
-    /* OP_ARGCHECK is often found inside a second inner nested OP_LINESEQ that
-     * was op_null'ed out
+  OP *signatureop = NULL;
+  {
+    OP *o = ctx->body, *lineseq = NULL;
+    if(o->op_type == OP_LINESEQ) {
+      lineseq = o;
+      o = cLISTOPx(lineseq)->op_first;
+    }
+    /* Signature op is often found inside a second inner nested OP_LINESEQ
+     * that was op_null'ed out
      */
     if(o->op_type == OP_NULL && o->op_flags & OPf_KIDS &&
         cUNOPo->op_first->op_type == OP_LINESEQ) {
       lineseq = cUNOPo->op_first;
       o = cLISTOPx(lineseq)->op_first;
     }
-    if(o->op_type == OP_NEXTSTATE &&
-        (OpSIBLING(o)->op_type == OP_ARGCHECK
-#  ifdef HAVE_OP_MULTIPARAM
-          || OpSIBLING(o)->op_type == OP_MULTIPARAM
-#  endif
-        )) {
-      /* Splice out the NEXTSTATE+ARGCHECK ops */
-      argcheckop = o; /* technically actually the NEXTSTATE before it */
 
-      o = OpSIBLING(OpSIBLING(o));
-      OpMORESIB_set(OpSIBLING(argcheckop), NULL);
+    OP *osibling;
+    if(o->op_type == OP_NEXTSTATE && (osibling = OpSIBLING(o)) &&
+        IS_SIGNATURE_OP(osibling)) {
+      /* Splice out the NEXTSTATE+signature ops */
+      signatureop = o; /* technically actually the NEXTSTATE before it */
 
+      o = OpSIBLING(osibling);
+      OpMORESIB_set(OpSIBLING(signatureop), NULL);
+
+      assert(lineseq);
       cLISTOPx(lineseq)->op_first = o;
     }
   }
@@ -2342,16 +2415,16 @@ static void parse_pre_blockend(pTHX_ struct XSParseSublikeContext *ctx, void *ho
 
   body = op_append_elem(OP_LINESEQ, body, newOP_CUSTOM(&pp_leaveasync, OPf_WANT_SCALAR));
 
-#ifdef HAVE_OP_ARGCHECK
-  if(argcheckop) {
+#ifdef HAVE_SIGNATURE_OPS
+  if(signatureop) {
     assert(body->op_type == OP_LINESEQ);
-    /* Splice the argcheckop back into the start of the lineseq */
-    OP *o = argcheckop;
+    /* Splice the signature op back into the start of the lineseq */
+    OP *o = signatureop;
     while(OpSIBLING(o))
       o = OpSIBLING(o);
 
     OpMORESIB_set(o, cLISTOPx(body)->op_first);
-    cLISTOPx(body)->op_first = argcheckop;
+    cLISTOPx(body)->op_first = signatureop;
   }
 #endif
 

@@ -1,0 +1,250 @@
+{
+   "exchanges" : [
+      {
+         "label" : "a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Sections\" : [\r\n    {\r\n      \"ID\" : \"general\",\r\n      \"Text\" : \"General Status\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"state\",\r\n          \"Text\" : \"Current state\",\r\n          \"Value\" : 1,\r\n          \"ValueText\" : \"Running\"\r\n        },\r\n        {\r\n          \"ID\" : \"uptime\",\r\n          \"Text\" : \"Server uptime\",\r\n          \"Value\" : 94069,\r\n          \"ValueText\" : \"1 day, 2 hours, 7 minutes, 49 seconds\"\r\n        },\r\n        {\r\n          \"ID\" : \"zones\",\r\n          \"Text\" : \"DNS zones\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"cached\",\r\n          \"Text\" : \"DNS records cached\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InReq\",\r\n      \"Text\" : \"DNS Requests Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"udp\",\r\n          \"Text\" : \"UDP\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"tcp\",\r\n          \"Text\" : \"TCP\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"dot\",\r\n          \"Text\" : \"DoT\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"doh\",\r\n          \"Text\" : \"DoH\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"rd\",\r\n          \"Text\" : \"Recursive (RD)\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"OpCode0\",\r\n          \"Text\" : \"OpCode 0 - Request\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"QType1\",\r\n          \"Text\" : \"Query record type A\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"classIN\",\r\n          \"Text\" : \"Query class IN\",\r\n          \"Value\" : 8\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"DropReq\",\r\n      \"Text\" : \"Dropped/Ignored DNS Requests\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"repeat\",\r\n          \"Text\" : \"Repeat requests\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ipblock\",\r\n          \"Text\" : \"IP Blocking\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"stealth\",\r\n          \"Text\" : \"Lame request Stealth option\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify request not matched\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"maxrecur\",\r\n          \"Text\" : \"Exceeded max. parallel recursive\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreroot\",\r\n          \"Text\" : \"Ignored UDP request for <root>\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreudpany\",\r\n          \"Text\" : \"Ignored UDP 'ANY' request\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreplugin\",\r\n          \"Text\" : \"Ignore DNS request plug-in\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutResp\",\r\n      \"Text\" : \"DNS Responses Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"aa\",\r\n          \"Text\" : \"Authoritative (AA)\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"tc\",\r\n          \"Text\" : \"Truncated (TC)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ra\",\r\n          \"Text\" : \"Recursion Available (RA)\",\r\n          \"Value\" : 8\r\n        },\r\n        {\r\n          \"ID\" : \"rcode0\",\r\n          \"Text\" : \"RCODE 0 - No Error\",\r\n          \"Value\" : 8\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutReq\",\r\n      \"Text\" : \"DNS Requests Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 199\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify\",\r\n          \"Value\" : 114\r\n        },\r\n        {\r\n          \"ID\" : \"zt\",\r\n          \"Text\" : \"Zone transfer\",\r\n          \"Value\" : 38\r\n        },\r\n        {\r\n          \"ID\" : \"ixfr\",\r\n          \"Text\" : \"Incremental zone transfer (IXFR)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"soarefresh\",\r\n          \"Text\" : \"Zone SOA refresh\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InResp\",\r\n      \"Text\" : \"DNS Responses Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 43\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"ReqPerSec\" : [\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0\r\n  ]\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-module-versions.test. hostmaster.capture-module-versions.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-module-versions.test.\r\nns1\tIN\tA\t192.0.2.1\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-module-versions.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "2026010101",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the versions of a zone just made",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test/versions"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Serial\" : 2026010101,\r\n    \"TimeUTC\" : \"2026-12-11T05:25:33\",\r\n    \"Current\" : true,\r\n    \"Description\" : \"Zone added through HTTP API (v. 2)\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record",
+         "request" : {
+            "body" : "[{\"Data\":\"192.0.2.10\",\"Name\":\"www.capture-module-versions.test\",\"Type\":\"A\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-module-versions.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2026121001",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "give the zone a serial number",
+         "request" : {
+            "body" : "[{\"Name\":\"capture-module-versions.test\",\"Remove\":true,\"Type\":\"SOA\"},{\"Data\":\"ns1.capture-module-versions.test. hostmaster.capture-module-versions.test. 2030010101 7200 900 1209600 3600\",\"Name\":\"capture-module-versions.test\",\"Type\":\"SOA\"}]",
+            "method" : "PATCH",
+            "target" : "/v2/zones/capture-module-versions.test/records",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "2030010101",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its versions",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test/versions"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Serial\" : 2026010101,\r\n    \"TimeUTC\" : \"2026-12-11T05:25:33\",\r\n    \"Current\" : false,\r\n    \"Description\" : \"Zone added through HTTP API (v. 2)\"\r\n  },\r\n  {\r\n    \"Serial\" : 2026121001,\r\n    \"TimeUTC\" : \"2026-12-11T05:25:34\",\r\n    \"Current\" : false,\r\n    \"Description\" : \"Zone updated through HTTP API (v. 2)\"\r\n  },\r\n  {\r\n    \"Serial\" : 2030010101,\r\n    \"TimeUTC\" : \"2026-12-11T05:25:34\",\r\n    \"Current\" : true,\r\n    \"Description\" : \"Zone updated through HTTP API (v. 2)\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records of its first version",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test/records?version=2026010101"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-versions.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-versions.test. hostmaster.capture-module-versions.test. 2026010101 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-versions.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-versions.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-versions.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records of its last version",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test/records?version=2030010101"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-versions.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"ns1.capture-module-versions.test. hostmaster.capture-module-versions.test. 2030010101 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-versions.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-versions.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-versions.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"www.capture-module-versions.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.10\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records it has",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-module-versions.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"ns1.capture-module-versions.test. hostmaster.capture-module-versions.test. 2030010101 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-module-versions.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-module-versions.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-module-versions.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"www.capture-module-versions.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 10800,\r\n    \"Data\" : \"192.0.2.10\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records of a version that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test/records?version=1"
+         },
+         "response" : {
+            "body" : "Zone version not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "the versions of a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-noversions.test/versions"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "the records of a version of a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-noversions.test/records?version=2026010101"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "suspend the zone",
+         "request" : {
+            "method" : "POST",
+            "target" : "/v2/zones/capture-module-versions.test/suspend"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "the versions of a suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-module-versions.test/versions"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Serial\" : 2026010101,\r\n    \"TimeUTC\" : \"2026-12-11T05:25:33\",\r\n    \"Current\" : false,\r\n    \"Description\" : \"Zone added through HTTP API (v. 2)\"\r\n  },\r\n  {\r\n    \"Serial\" : 2026121001,\r\n    \"TimeUTC\" : \"2026-12-11T05:25:34\",\r\n    \"Current\" : false,\r\n    \"Description\" : \"Zone updated through HTTP API (v. 2)\"\r\n  },\r\n  {\r\n    \"Serial\" : 2030010101,\r\n    \"TimeUTC\" : \"2026-12-11T05:25:34\",\r\n    \"Current\" : true,\r\n    \"Description\" : \"Zone updated through HTTP API (v. 2)\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the zone",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-module-versions.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "module-zone-versions-v2",
+   "server" : "9.1"
+}

@@ -4,7 +4,7 @@
       "Wesley Schwengle <waterkip@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "bsd"
    ],
@@ -79,7 +79,7 @@
    "provides" : {
       "MCP::Server::KnowledgeStore::Tools::Skill" : {
          "file" : "lib/MCP/Server/KnowledgeStore/Tools/Skill.pm",
-         "version" : "0.001"
+         "version" : "0.002"
       }
    },
    "release_status" : "stable",
@@ -90,12 +90,12 @@
          "web" : "https://gitlab.com/opndev/projects/mcp/tools-skill"
       }
    },
-   "version" : "0.001",
+   "version" : "0.002",
    "x_contributors" : [
       "Wesley Schwengle <wesleys@opperschaap.net>"
    ],
-   "x_generated_by_perl" : "v5.42.3",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.42",
+   "x_generated_by_perl" : "v5.44.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
    "x_spdx_expression" : "BSD-3-Clause"
 }
 

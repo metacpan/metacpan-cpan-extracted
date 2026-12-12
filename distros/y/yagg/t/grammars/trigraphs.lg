@@ -1,0 +1,4 @@
+%%
+"??=" return ASSIGN;
+"???-" return QUESTION;
+( "a??!" | "??/" ) return BAR;

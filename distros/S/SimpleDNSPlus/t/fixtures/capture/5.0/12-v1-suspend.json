@@ -1,0 +1,216 @@
+{
+   "exchanges" : [
+      {
+         "label" : "suspend a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/suspendzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "zone list as XML, one zone suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-bad.test\r\ncapture-grp.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list as text, one zone suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=text"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-bad.test\r\ncapture-grp.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, listtype=xml, one zone suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-bad.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-grp.test\" type=\"primary\" group=\"1\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"0\" /><zone name=\"capture-types.test\" type=\"primary\" group=\"0\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list, listtype=extended, one zone suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=extended"
+         },
+         "response" : {
+            "body" : "P capture.test - 0\r\nP capture-bad.test - 0\r\nP capture-grp.test - 1\r\nS capture-sec.test 192.0.2.200 0\r\nP capture-types.test - 0\r\nP xn--caf-dma.test - 0\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status of a suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "zone file of a suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120918   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\" ;Added via HTTP API at 12/9/2026 9:11:33 PM\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14 ;Added via HTTP API at 12/9/2026 9:11:33 PM\r\nlower\t\tA\t192.0.2.16 ;Added via HTTP API at 12/9/2026 9:11:33 PM\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21 ;Added via HTTP API at 12/9/2026 9:11:33 PM\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15 ;Added via HTTP API at 12/9/2026 9:11:33 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend a suspended zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/suspendzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "resume a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/resumezone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "resume a zone that is not suspended",
+         "request" : {
+            "method" : "GET",
+            "target" : "/resumezone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "status of a resumed zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "suspend an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/suspendzone?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "resume an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/resumezone?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "suspend without a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/suspendzone"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-suspend",
+   "server" : "5.0"
+}

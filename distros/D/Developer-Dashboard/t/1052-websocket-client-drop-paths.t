@@ -5,6 +5,7 @@ use File::Spec;
 use FindBin qw($Bin);
 use IO::Socket::INET;
 use Test::More;
+use Config ();
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );
@@ -183,7 +184,11 @@ my $server = $LOADED
   ? Developer::Dashboard::WebSocket->new( paths => $paths, idle_seconds => 2 )
   : undef;
 my $started = $server && eval { $server->start; 1 };
-ok( $started, 'finding 1: the WebSocket server starts' );
+SKIP: {
+    skip 'this perl is built without interpreter threads', 1
+      if !$Config::Config{useithreads};
+    ok( $started, 'finding 1: the WebSocket server starts' );
+}
 
 SKIP: {
     skip 'server did not start', 4 if !$started;

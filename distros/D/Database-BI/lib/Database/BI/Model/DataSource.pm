@@ -13,7 +13,7 @@ use Sub::Protected;
 use Params::Validate::Strict qw(validate_strict);
 use Params::Get		();
 
-our $VERSION = '0.025.1';
+our $VERSION = '0.026.0';
 
 =head1 NAME
 
@@ -21,7 +21,7 @@ Database::BI::Model::DataSource - Table-agnostic adapter around Database::Abstra
 
 =head1 VERSION
 
-0.025.1
+0.026.0
 
 =head1 SYNOPSIS
 

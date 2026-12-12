@@ -271,6 +271,11 @@ PUBLIC METHODS
     _default_change (%)
         Changes default values for fields.
 
+    _index_change (%)
+        Adds, drops or changes indexes on the given fields both in memory
+        structures AND in the database tables. Values are hash references
+        with the new 'index' and 'unique' flags.
+
     _class_description ()
         Returns hash reference describing fields of the class name given.
 

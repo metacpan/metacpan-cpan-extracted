@@ -6,9 +6,11 @@ use warnings;
 
 use AutoLoader;
 use Carp;
+use Exporter 'import';
+use Scalar::Util qw/refaddr/;
 use Ceph::Rados::IO;
 
-our $VERSION = '0.22';
+our $VERSION = '0.24';
 
 # Do we have C symbols in a Ceph::Rados::Constants::C::Symbols module?
 my $_symbols_present;
@@ -27,10 +29,14 @@ sub AUTOLOAD {
     ($constname = $AUTOLOAD) =~ s/.*:://;
     croak "&Ceph::Rados::constant not defined" if $constname eq 'constant';
     my ($error, $val) = constant($constname);
-    if ($error) { croak $error; }
+    if ($error) {
+        croak $error unless @_ and eval { $_[0]->isa(__PACKAGE__) };
+        croak sprintf q{Can't locate object method "%s" via package "%s"},
+            $constname, ref $_[0] || $_[0];
+    }
     {
         no strict 'refs';
-	    *$AUTOLOAD = sub { $val };
+	    *$AUTOLOAD = defined prototype $AUTOLOAD ? sub () { $val } : sub { $val };
     }
     goto &$AUTOLOAD;
 }
@@ -48,10 +54,13 @@ our @EXPORT = (
 
 # Preloaded methods go here.
 
+my %PID_OF;
+
 sub new {
     my ($class, $id, %args) = @_;
     my $obj = create($id);
     bless $obj, $class;
+    $PID_OF{refaddr $obj} = $$;
 
     while( my ($key, $value) = each %args ) {
         my $method = "set_${key}";
@@ -70,9 +79,14 @@ sub io {
     Ceph::Rados::IO->new($self, $pool_name);
 }
 
+sub CLONE_SKIP { 1 }
+
 sub DESTROY {
     my $self = shift;
-    $self->shutdown if ${^GLOBAL_PHASE} eq 'DESTRUCT';
+    local ($., $@, $!, $^E, $?);
+    my $pid = delete $PID_OF{refaddr $self} // return;
+    # librados handles are unusable in forked children
+    $self->shutdown if $pid == $$;
 }
 
 # Autoload methods go after =cut, and are processed by the autosplit program.
@@ -98,10 +112,10 @@ Ceph::Rados - Perl wrapper to librados.
   $io->write('greeting', 'hello');
   my $stored_data = $io->read('greeting',10);
   my ($len, $mtime) = $io->stat('greeting');
-  $io->delete('greeting');
+  $io->remove('greeting');
 
   my $list = $io->list;
-  while (my $entry = $list->next) {
+  while (defined(my $entry = $list->next)) {
       print "Found $entry\n";
   }
 
@@ -113,7 +127,15 @@ currently just read/write/stat and lists.
 If no length is passed to the read() call, the object is first stat'd
 to determine the correct read length.
 
+=head1 EXPORT
+
+The librados constants found by L<C::Scan::Constants> at build time, if it was installed.
+
 =head1 METHODS
+
+=head2 new(id)
+
+Wraps C<rados_create()>.  Returns a cluster handle for the client with the supplied ID.  Without an ID, the librados default is used.
 
 =head2 set_config_file()
 
@@ -143,6 +165,14 @@ Wraps C<rados_connect()>.  Connects to the rados cluster, using the config provi
 
 Wraps C<rados_ioctx_create()>.  Opens an IO context to the specified pool.
 Returns a L<Ceph::Rados::IO> object.
+
+=head2 shutdown()
+
+Wraps C<rados_shutdown()>.  Disconnects from the cluster.  Called automatically when the object goes out of scope.  IO contexts and lists opened from the cluster croak if used afterwards.
+
+=head1 THREADS AND FORKS
+
+Objects created by this module are not cloned into new threads, and forked children do not release them on exit.  Each thread or child process should create its own.
 
 =head1 SEE ALSO
 

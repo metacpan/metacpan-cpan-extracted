@@ -1,0 +1,40 @@
+Revision history for Perlier
+
+1.1.0 2026-12-12T09:46:02Z
+
+    - A comment after { stays on that line, so `## no critic` keeps
+      applying to it.
+    - A bare block with comments inside is laid out like any block; it
+      collapsed onto few lines before.
+    - map { { ... } }: no semicolon goes into what perl may read as a hash.
+    - A method chain whose calls take only simple arguments stays on one
+      line when it fits, as in Prettier.
+    - The last item is not hugged when the one before it is of the same
+      kind: ([1, 2], [3, 4]) breaks into one item per line.
+    - map {...} LIST: when the block breaks, the list after it no longer
+      stays on one line past the width.
+    - In a list without parentheses, a first item that would break goes
+      below the head with the others, instead of leaving them hanging.
+    - A refusal for a missing module no longer lists every directory of
+      @INC.
+    - Deep documents no longer print "Deep recursion" warnings.
+    - use re 'debug' no longer gets a file refused.
+    - A file B::Deparse cannot read is refused with that reason, not as
+      code that does not compile.
+
+    - Files listed in .perlierignore or .gitignore are skipped, as Prettier
+      does with .prettierignore; --ignore-path names other files.
+
+1.0.2 2026-12-12T08:23:53Z
+
+    - A file is refused when formatting would move a __LINE__: B::Deparse
+      showed the new value as __LINE__ too, so the change went unnoticed.
+
+1.0.1 2026-12-12T01:53:08Z
+
+    - --check and --write report like Prettier: a warning for each
+      unformatted file and a summary, the files written.
+
+1.0.0 2026-12-12T01:24:25Z
+
+    - First release.

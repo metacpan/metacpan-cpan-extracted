@@ -1,0 +1,4 @@
+%%
+
+"w" return WORD;
+"n" return NAME;

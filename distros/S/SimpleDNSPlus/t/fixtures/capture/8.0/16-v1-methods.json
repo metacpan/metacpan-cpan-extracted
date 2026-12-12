@@ -1,0 +1,226 @@
+{
+   "exchanges" : [
+      {
+         "label" : "POST without a body",
+         "request" : {
+            "method" : "POST",
+            "target" : "/clearcache"
+         },
+         "response" : {
+            "body" : "OK - Cache cleared\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "POST with a form, for a list",
+         "request" : {
+            "body" : "format=xml",
+            "method" : "POST",
+            "target" : "/zonelist",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-grp.test\" type=\"primary\" group=\"2\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"0\" /><zone name=\"capture-types.test\" type=\"primary\" group=\"0\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "GET for a command with data",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addrecord?zone=capture.test&name=viaget&type=A&data=192.0.2.40"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for viaget.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "POST with the parameters in the URL",
+         "request" : {
+            "method" : "POST",
+            "target" : "/addrecord?zone=capture.test&name=viaquery&type=A&data=192.0.2.41"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for viaquery.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "POST with parameters split between URL and form",
+         "request" : {
+            "body" : "type=A&data=192.0.2.42",
+            "method" : "POST",
+            "target" : "/addrecord?zone=capture.test&name=viaboth",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for viaboth.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone data as a text body",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-body.test. hostmaster.capture-body.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-body.test.\r\nns1\tIN\tA\t192.0.2.1\r\n",
+            "method" : "POST",
+            "target" : "/updatezone?zone=capture-body.test",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-body.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file sent as a text body",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-body.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-body.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-body.test. ; Responsible person\r\n\t\t\t  2026010101   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-body.test.\r\nns1\t\tA\t192.0.2.1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone data in the URL",
+         "request" : {
+            "method" : "GET",
+            "target" : "/updatezone?zone=capture-body.test&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture-body.test.+hostmaster.capture-body.test.+(+2026010101+7200+900+1209600+3600+)%0D%0A%40%09IN%09NS%09ns1.capture-body.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0A"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-body.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a zone with a form POST",
+         "request" : {
+            "body" : "zone=capture-body.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-body.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "suspend with POST and URL parameters",
+         "request" : {
+            "method" : "POST",
+            "target" : "/suspendzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "OK - Suspended zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "resume with a form POST",
+         "request" : {
+            "body" : "zone=capture.test",
+            "method" : "POST",
+            "target" : "/resumezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Resumed zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "command in upper case",
+         "request" : {
+            "method" : "GET",
+            "target" : "/ZONELIST"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-grp.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "command with a trailing slash",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist/"
+         },
+         "response" : {
+            "body" : "capture.test\r\ncapture-grp.test\r\ncapture-sec.test\r\ncapture-types.test\r\nxn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after the method checks",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120921   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nviaboth\t\tA\t192.0.2.42\r\nviaget\t\tA\t192.0.2.40\r\nviaquery\t\tA\t192.0.2.41\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-methods",
+   "server" : "8.0"
+}

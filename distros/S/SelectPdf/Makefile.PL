@@ -16,15 +16,15 @@ WriteMakefile(
         provides => {
             'SelectPdf' => {
                 file => 'lib/SelectPdf.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::ApiClient' => {
                 file => 'lib/SelectPdf/ApiClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::ApiEnums' => {
                 file => 'lib/SelectPdf/ApiEnums.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::PageSize' => {
                 file => 'lib/SelectPdf/ApiEnums.pm',
@@ -70,11 +70,11 @@ WriteMakefile(
             },
             'SelectPdf::AsyncJobClient' => {
                 file => 'lib/SelectPdf/AsyncJobClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::DemoException' => {
                 file => 'lib/SelectPdf/DemoExceptions.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::DemoRateLimitException' => {
                 file => 'lib/SelectPdf/DemoExceptions.pm',
@@ -87,27 +87,27 @@ WriteMakefile(
             },
             'SelectPdf::HtmlToPdfClient' => {
                 file => 'lib/SelectPdf/HtmlToPdfClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::InvoiceClient' => {
                 file => 'lib/SelectPdf/InvoiceClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::UsageClient' => {
                 file => 'lib/SelectPdf/UsageClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::WebElementsClient' => {
                 file => 'lib/SelectPdf/WebElementsClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::PdfMergeClient' => {
                 file => 'lib/SelectPdf/PdfMergeClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
             'SelectPdf::PdfToTextClient' => {
                 file => 'lib/SelectPdf/PdfToTextClient.pm',
-                version => '1.6.0',
+                version => '1.7.0',
             },
         },
     }

@@ -17,6 +17,7 @@ using namespace std;
 #include "generator/utility/utility.h"
 
 class Rule;
+struct Sample_Node;
 
 class Rule_List : public vector<Rule*>
 {
@@ -51,8 +52,19 @@ public:
 
   virtual void Set_Allocations(const vector< unsigned int > &in_allocations);
 
+  // Force the rule list to the derivation chosen when sampling: its
+  // production must be this rule list's, and its rules get its lengths and
+  // their own derivations. NULL when not sampling.
+  void Set_Sample(const Sample_Node *in_sample) { m_sample = in_sample; }
+  // Which production of its nonterminal it is, counting from 0, as in the
+  // nonterminal's Forest_Symbol
+  const unsigned int Production_Number() const { return m_production_number; }
+
   // Undo this rule list's action and those of its rules, latest first
   virtual void Undo_Live_Actions();
+
+  // Give up the equivalence terminal values held by this rule list's rules
+  virtual void Release_Claims();
 
   friend ostream& operator<< (ostream& in_ostream, const Rule_List& in_rule_list);
   friend void Utility::yyerror();
@@ -102,10 +114,26 @@ protected:
 
   list<const Rule*> m_terminals;
 
+  const Sample_Node *m_sample;
+  unsigned int m_production_number;
+
+  // Ask a rule for its next string, or for its sampled one
+  static const bool Check_Rule(Rule *in_rule);
+
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   // This rule list's cache entry, for its type and current length
   Allocations_Cache::Entry *m_cache_entry;
   list< vector< unsigned int > >::const_iterator m_current_allocations;
+  // Whether the cache entry held every valid allocation at the last reset,
+  // so that the next ones are read from it instead of searched for
+  bool m_replaying_allocations;
+
+  void Move_To_Allocation(const vector< unsigned int > &in_allocations);
+
+  // False if the grammar has a nonterminal that can derive itself at the
+  // same length, so that which allocations are valid depends on where the
+  // rule list is. Written by yagg in model/utility/grammar_properties.cc.
+  static const bool m_replay_allocations;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
   static Rule_List* CURRENTLY_ACTIVE_RULE_LIST;

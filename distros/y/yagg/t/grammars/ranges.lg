@@ -1,0 +1,19 @@
+%%
+
+// Every whole number from 1 to 3
+int[1..3] return SMALL;
+
+// By a step, ending exactly on the end
+int[0 .. 100 by 25] return STEPPED;
+
+// Decimals as written, with no rounding error: 0.3, not 0.30000000000000004
+float[0.0 .. 1.0 by 0.1] return TENTHS;
+
+// The end is left out when the steps don't land on it
+float[0.25 .. 1.0 by 0.5] return QUARTERS;
+
+// Counting down, and typed
+int[2 .. -2 by -1] return DOWN;
+
+// With no step, 101 values 100 equal steps apart: -1.00, -0.98, ... 1.00
+float[-1 .. 1] return HUNDRED;

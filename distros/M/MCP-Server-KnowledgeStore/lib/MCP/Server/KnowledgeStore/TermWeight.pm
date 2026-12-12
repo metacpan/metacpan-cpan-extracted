@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::TermWeight;
 use v5.38;
 use Mojo::Base -base;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: TermWeight vector operations using Lingua::TermWeight
 
@@ -119,7 +119,7 @@ MCP::Server::KnowledgeStore::TermWeight - TermWeight vector operations using Lin
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

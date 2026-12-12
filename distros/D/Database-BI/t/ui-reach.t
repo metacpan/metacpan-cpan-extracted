@@ -60,7 +60,8 @@ subtest 'every route is named by a page' => sub {
 		glob('templates/web/en/*.html.tt templates/web/en/layouts/*.html.tt');
 	# Reached on purpose without a page of their own: GET / is the home page
 	# itself, and /line is another name for /graph, which the pages use.
-	my %by_design = map { $_ => 1 } ('/', '/line');
+	# /lookups/addresses is a recipe's addresses statement: no page sends it.
+	my %by_design = map { $_ => 1 } ('/', '/line', '/lookups/addresses');
 	for my $route (grep { !$by_design{$_} } @routes) {
 		(my $stem = $route) =~ s{/:\w+.*\z}{/};
 		ok(index($pages, "'$stem") >= 0 || index($pages, "\"$stem") >= 0,

@@ -1,0 +1,217 @@
+#!/usr/bin/env perl
+use v5.26;
+use warnings;
+use feature qw(signatures);
+no warnings qw(experimental::signatures);
+
+use File::Find ();
+use Getopt::Long qw(:config bundling no_ignore_case);
+use Perlier;
+use Perlier::Ignore;
+
+my (%opt, %format);
+my @inc;
+GetOptions(
+  'check' => \$opt{check},
+  'write|w' => \$opt{write},
+  'config!' => \($opt{config} = 1),
+  'ignore-path=s' => \my @ignore_paths,
+  'I=s' => \@inc,
+  'help|h' => \$opt{help},
+  'version|v' => \$opt{version},
+  'print-width=i' => \$format{print_width},
+  'tab-width=i' => \$format{tab_width},
+  'use-tabs!' => \$format{use_tabs},
+  'trailing-comma=s' => \$format{trailing_comma},
+  'bracket-spacing!' => \$format{bracket_spacing},
+  'end-of-line=s' => \$format{end_of_line},
+) or
+  usage(2);
+usage(0) if $opt{help};
+if ($opt{version}) {
+  say $Perlier::VERSION;
+  exit 0;
+}
+usage(2) if !@ARGV || ($opt{check} && $opt{write});
+delete @format{grep { !defined $format{$_} } keys %format};
+
+sub usage ($code) {
+  print {$code ? *STDERR : *STDOUT} <<~'USAGE';
+    usage: perlier [--check | --write] [options] FILE|DIR...
+      (default)            print the formatted file to stdout
+      --check              report files that are not formatted; exit 1 if any
+      --write              rewrite files in place
+      -I dir               library path for compiling the code to verify it
+                           (lib and t/lib are always searched)
+      --no-config          ignore .prettierrc and .perlierrc
+      --ignore-path FILE   files to skip, in .gitignore's syntax; repeatable
+                           (.gitignore and .perlierignore)
+      --version            print perlier's version
+    Prettier's options, which win over the configuration files:
+      --print-width N      line width (80)
+      --tab-width N        spaces per indentation level (2)
+      --use-tabs           indent with tabs
+      --trailing-comma X   all, es5 (= all) or none (all)
+      --no-bracket-spacing {a => 1} instead of { a => 1 }
+      --end-of-line X      lf, crlf or auto (lf)
+    A directory stands for its .pm, .pl, .t and .psgi files.
+    A change perlier cannot prove equivalent is refused (exit 2).
+    USAGE
+  exit $code;
+}
+
+# Like prove -l: the project's own modules
+push @inc, grep { -d } 'lib', 't/lib';
+my %perlier; # per configuration, not per file
+sub perlier_for ($file) {
+  my $config = $opt{config} ? Perlier::Config::for_file($file) : {};
+  my %o = (%$config, %format);
+  my $key = join "\0", map { "$_=$o{$_}" } sort keys %o;
+  return $perlier{$key} //= Perlier->new(%o, inc => \@inc);
+}
+
+# As Prettier: .gitignore and .perlierignore of the working directory,
+# for files named on the command line too
+my $ignore = Perlier::Ignore->new(
+  @ignore_paths
+    ? (required => \@ignore_paths)
+    : (optional => ['.gitignore', '.perlierignore']),
+);
+
+# Every file's configuration first: a broken one stops before any write
+my @jobs = map {
+  my $file = $_;
+  [$file, eval { perlier_for($file) } || die "$file: $@"];
+}
+  grep { !$ignore->ignores($_) }
+  map { -d $_ ? perl_files($_) : $_ }
+  @ARGV;
+
+# Reports as Prettier's: progress on stdout, problems on stderr
+$| = 1;
+say 'Checking formatting...' if $opt{check};
+my $exit = 0;
+my $unformatted = 0;
+for my $job (@jobs) {
+  my ($file, $perlier) = @$job;
+  my $bytes = do {
+    open my $fh, '<:raw', $file or die "$file: $!\n";
+    local $/;
+    <$fh>;
+  };
+  my $res = $perlier->format_source($bytes, $file);
+  if ($res->is_refused) {
+    warn "[error] $file: refused: " . $res->reason . "\n";
+    $exit = 2;
+    print $bytes if !$opt{check} && !$opt{write};
+    next;
+  }
+  if ($opt{check}) {
+    if ($res->changed) {
+      warn "[warn] $file\n";
+      $unformatted++;
+      $exit ||= 1;
+    }
+  } elsif ($opt{write}) {
+    if (!$res->changed) {
+      say "$file (unchanged)";
+      next;
+    }
+    say $file;
+    open my $fh, '>:raw', "$file.perlier-tmp" or die "$file: $!\n";
+    print {$fh} $res->output;
+    close $fh or die "$file: $!\n";
+    rename "$file.perlier-tmp", $file or die "$file: $!\n";
+  } else {
+    binmode STDOUT, ':raw';
+    print $res->output;
+  }
+}
+if ($opt{check}) {
+  if ($unformatted) {
+    my $files = $unformatted == 1 ? 'the above file' : "$unformatted files";
+    warn "[warn] Code style issues found in $files. Run perlier --write to fix.\n";
+  } elsif (!$exit) {
+    say 'All matched files use perlier code style!';
+  }
+}
+exit $exit;
+
+# Like Prettier: hidden directories and build output are not the project's
+# code
+sub perl_files ($dir) {
+  my @files;
+  File::Find::find(
+    {
+      no_chdir => 1,
+      preprocess => sub {
+        sort grep { !/^\./ && !/^(?:blib|local|_build|node_modules)\z/ } @_;
+      },
+      wanted => sub { push @files, $_ if -f && /\.(?:pm|pl|t|psgi)\z/ },
+    },
+    $dir,
+  );
+  return @files;
+}
+
+__END__
+
+=head1 NAME
+
+perlier - format Perl code the one way
+
+=head1 SYNOPSIS
+
+  perlier [--check | --write] [options] FILE|DIR...
+
+=head1 OPTIONS
+
+=over
+
+=item (none)
+
+Print the formatted file to stdout.
+
+=item --check
+
+Report the files that are not formatted; exit 1 if there are any.
+
+=item --write, -w
+
+Rewrite the files in place, and list them.
+
+=item -I dir
+
+Library path for compiling the code to verify it. F<lib> and F<t/lib> of
+the current directory are always searched.
+
+=item --no-config
+
+Ignore F<.prettierrc> and F<.perlierrc>.
+
+=item --print-width N, --tab-width N, --use-tabs, --trailing-comma X, --no-bracket-spacing, --end-of-line X
+
+Prettier's options (see L<Perlier/OPTIONS>), winning over the
+configuration files.
+
+=item --ignore-path FILE
+
+Skip the files that FILE lists, in F<.gitignore>'s syntax; may be given
+more than once. Without it, F<.gitignore> and F<.perlierignore> in the
+working directory are read, as Prettier reads F<.gitignore> and
+F<.prettierignore>. Files named on the command line are skipped too.
+
+=item --version, -v
+
+Print perlier's version.
+
+=back
+
+A directory stands for the F<.pm>, F<.pl>, F<.t> and F<.psgi> files in it,
+except in hidden directories and in F<blib>, F<local>, F<_build> and
+F<node_modules>.
+
+A file whose result perlier cannot prove equivalent is left alone, and
+perlier exits 2.
+
+=cut

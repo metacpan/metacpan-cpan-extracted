@@ -1,0 +1,13 @@
+// Mid-rule actions that read the symbols before them and set their own
+// values (GitHub #42): <i>{ }, $<i>$, $<i>n, an earlier mid-rule action's
+// value, and a recursive symbol before the action. Only strings whose values
+// add up are kept.
+%union { int i; }
+%type <i> e n
+%%
+e : n <i>{ $$ = $1 * 10; } '+' { $<i>$ = $2 + 100; } n
+      { if ($2 + $4 + $5 != 122) yyerror("wrong values"); $$ = $5; }
+  | e '*' { $<i>$ = $1; } n
+      { if ($3 != 2) yyerror("wrong value"); $$ = $3 * $4; }
+  ;
+n : 'a' { $$ = 1; } | 'b' { $$ = 2; } ;

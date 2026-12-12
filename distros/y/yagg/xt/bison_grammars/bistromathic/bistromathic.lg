@@ -1,0 +1,5 @@
+%%
+"number" return NUM;
+"function" return FUN;
+"variable" return VAR;
+"NEG" return NEG;

@@ -30,6 +30,8 @@
 			<a href="canvas.html" aria-current="page">Canvases</a>
 			<a href="data.html">Data</a>
 			<a href="api.html">API</a>
+			<a href="recipes.html">Recipes</a>
+			<a href="cookbook.html">Cookbook</a>
 			<a href="install.html">Install</a>
 		</nav>
 	</div>
@@ -112,7 +114,9 @@
 <p class="section-intro">
 	<strong>Add text</strong> in the toolbar puts a card of plain text on the
 	canvas. It reads no data, so a filter or a time range leaves its words alone,
-	and it moves and resizes like any other card.
+	and it moves and resizes like any other card. A web address in it (starting
+	<code>http://</code> or <code>https://</code>) becomes a link, which is how
+	the <a href="cookbook.html#dmarc-credit">DMARC example</a> credits its map data.
 </p>
 
 <div class="grid">
@@ -257,7 +261,12 @@
 	HTML legend is drawn into the saved copy, and a map or table card keeps the
 	image buttons hidden because there is no chart to save. A card's data can
 	also be downloaded as CSV, from the canvas's own rows rather than from any
-	other source. The whole canvas prints to paper or PDF. Saved cards and printed
+	other source. The whole canvas prints to paper or PDF, and <strong>Save image</strong>
+	saves it as one PNG picture, for a post or a slide: as on screen (twice as sharp), or
+	fitted whole into 1200 &times; 630 (link previews and most posts) or 1080 &times; 1080.
+	Charts, tables, text and maps are drawn as the canvas shows them, and empty space
+	under a table or text card at the foot of the canvas is left out; a map's tiles are
+	included when the tile server allows it, and any it refuses are left grey. Saved cards and printed
 	canvases use the light colours, whichever <a href="index.html#preferences">theme</a>
 	the reader has chosen.
 </p>
@@ -299,6 +308,24 @@
 	over a file that changed overnight shows this morning's figures, and why the
 	same canvas can be narrowed by a range without storing the dates it resolved
 	to.
+</p>
+<p>
+	A canvas saved from a view that stacks several files (Combine data, or
+	Combine selected in the file browser) keeps every one of them in
+	<code>combines</code>, and each card reads them all. It keeps the files it
+	was saved with: a report added to the folder later is not on it until the
+	list is updated, as the <a href="cookbook.html#dmarc-refresh">DMARC example</a>
+	shows.
+</p>
+
+<h2 id="recipes">Canvases from a recipe</h2>
+<p>
+	A <a href="recipes.html">recipe</a> is a text file that names the data and
+	lists the cards, so a canvas can be made, and made again, without placing
+	each card by hand. A canvas made by a recipe keeps it and has a
+	<strong>Run recipe again</strong> button, which reads the data afresh: a
+	recipe over a folder of reports takes in the reports added since. The canvas
+	is replaced in place, so its address and share links stay the same.
 </p>
 
 </main>

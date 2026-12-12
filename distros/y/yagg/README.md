@@ -12,9 +12,12 @@ to limit the generated strings. The LEX-like terminal generator file provides
 specifications that instruct the program how to generate strings for terminals
 in the grammar.
 
-If you already have a YACC or Bison parser file, you only need to add
-"unaction" blocks to allow the recursive generator to undo the side effects of
-the action blocks. If you already have a LEX or FLEX lexer input file, you only
+If you already have a YACC or Bison parser file, yagg can use it as is: it
+undoes the side effects of action blocks by running them in forked processes.
+To make the generator faster, mark actions that only set `$$` with `YAGG_PURE`,
+and give the others `YAGG_UNDO { ... }` blocks that undo their side effects.
+Bison still accepts the file, with `#define YAGG_UNDO if (0)` and
+`#define YAGG_PURE` in its prologue. If you already have a LEX or FLEX lexer input file, you only
 need to remove extraneous code and replace any regular expressions with one of
 the terminal generator specifications.
 
@@ -44,6 +47,10 @@ the generated code, GNU make, a C++ compiler and standard Unix tools such as
 ar and find. rsync is needed only to write the generated code to a remote
 machine. Set YAGG_MAKE, YAGG_CXX and so on to use other programs;
 see the ENVIRONMENT section of `perldoc yagg`. On Windows, use WSL.
+
+Optionally, the generated code uses GMP, if it's installed (libgmp-dev,
+gmp-devel or Homebrew's gmp), so that `generate -n` can choose strings at
+random at lengths with more than 2^128 derivations.
 
 ## Installation
 
@@ -88,7 +95,8 @@ along with any output files that the failing test names.
 ## Copyright
 
 Copyright (c) 2004-2026 David Coppit. All rights reserved, save those granted
-by the license. See the file LICENSE for licensing terms.
+by the license. yagg is distributed under the GNU General Public License,
+version 3. See the file LICENSE for its terms.
 
 ## Author
 

@@ -1,3 +1,11 @@
+0.1.18  2026-12-11
+     - read supported settings from .vimrc and .pvimrc, with -u file or -u NONE
+     - default to a dark background with an optional light background
+     - highlight Windows batch and PowerShell files
+
+0.1.17  2026-12-11
+     - added optional lexical highlighting, including embedded CSS, JavaScript and JSON in HTML
+
 0.1.16  2026-12-11
      - added document tabs with Vim-style startup and navigation
      - preserved per-tab cursor and scroll with shared undo for the same file

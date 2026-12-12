@@ -4,6 +4,7 @@ use warnings;
 use File::Spec;
 use FindBin qw($Bin);
 use Test::More;
+use Config ();
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );
@@ -98,7 +99,11 @@ Time::HiRes::sleep(2.4);
 
 my $server = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
 my $started = $server && eval { $server->start; 1 };
-ok( $started, 'the WebSocket server starts' );
+SKIP: {
+    skip 'this perl is built without interpreter threads', 1
+      if !$Config::Config{useithreads};
+    ok( $started, 'the WebSocket server starts' );
+}
 
 SKIP: {
     skip 'server did not start', 10 if !$started;
@@ -154,7 +159,11 @@ SKIP: {
       ? Developer::Dashboard::WebSocket->new( paths => $paths, idle_seconds => 2 )
       : undef;
     my $started2 = $server2 && eval { $server2->start; 1 };
-    ok( $started2, 'the short-idle server starts for the collector idle case' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $started2, 'the short-idle server starts for the collector idle case' );
+    }
 
     SKIP: {
         skip 'short-idle server did not start', 4 if !$started2;

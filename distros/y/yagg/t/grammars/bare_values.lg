@@ -1,0 +1,16 @@
+%%
+
+// Bare values with characters other than letters, digits, _ and .
+( foo-bar | += | 3d ) return OP;
+
+// The words class and return, and a "#" that is just a "#"
+( class | return | a#b ) return WORD;
+
+// A bare value on its own
+-> return ARROW;
+
+// A bare equivalence generator
+[ v_# ] return VAR;
+
+// Bare numbers stay numbers
+( 0x1F | -2 ) return NUM;

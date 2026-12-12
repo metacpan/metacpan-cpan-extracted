@@ -23,6 +23,8 @@ my @tests = (
   [ 't/grammars/caching.yg', 7 ],
   [ 't/grammars/cached_reset.yg', 4 ],
   [ 't/grammars/left_recursion.yg', 4 ],
+  # Values from a user's class in a cached nonterminal
+  [ 't/grammars/class_terminal.yg t/grammars/class_terminal.lg', 8, 48 ],
   [ 'examples/hexadecimal/hexadecimal.yg ' .
     'examples/hexadecimal/hexadecimal.lg', 4, 16**4 ],
 );
@@ -74,7 +76,8 @@ sub Generate
   # built for the other run
   rmtree($output_dir);
 
-  my $command = Yagg_Command() . " $flags -r $length -o $output_dir $grammar";
+  my $command = Yagg_Command() . ' -M -j' . Make_Jobs() .
+    " $flags -r $length -o $output_dir $grammar";
 
   print "Running test:\n  $command\n";
 

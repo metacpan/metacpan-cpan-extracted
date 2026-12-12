@@ -1,0 +1,28 @@
+%{
+/* YYERROR drops the string, as yyerror() does, and skips the rest of the
+   action */
+%}
+
+%union {
+  int number;
+}
+
+%type <number> n
+
+%%
+
+s : n
+    {
+      if ($1 > 2)
+        YYERROR;
+      if ($1 != 2)
+        YYERROR;
+      else if ($1 != 2)
+        yyerror("unreachable");
+    }
+  | n ';' { if ($1 != 1) YYERROR; }
+  ;
+
+n : 'a' { $$ = 1; }
+  | n 'a' { $$ = $1 + 1; }
+  ;

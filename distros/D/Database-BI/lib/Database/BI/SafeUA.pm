@@ -3,7 +3,7 @@ package Database::BI::SafeUA;
 use strict;
 use warnings;
 
-our $VERSION = '0.025.1';
+our $VERSION = '0.026.0';
 
 use parent 'LWP::UserAgent';
 
@@ -246,7 +246,7 @@ Database::BI::SafeUA - Fetch a URL only if it leads to the public internet
 
 =head1 VERSION
 
-0.025.1
+0.026.0
 
 =head1 SYNOPSIS
 

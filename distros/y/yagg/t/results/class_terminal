@@ -1,0 +1,108 @@
+Parsing grammars...
+Copying generator files...
+Updating generator makefile...
+Generating code for terminals...
+Generating code for nonterminals...
+Generating global utility code...
+Generating main program...
+Copying modified or new files to /output...
+Running "make 1>make.stdout" in /output...
+Running "/output/progs/generate 8"...
+Initializing grammar...
+Generating strings...
+--
+v1 = a + a v1 = a
+--
+v1 = a + a v1 = b
+--
+v1 = a + a v2 = a
+--
+v1 = a + a v2 = b
+--
+v1 = a + b v1 = a
+--
+v1 = a + b v1 = b
+--
+v1 = a + b v2 = a
+--
+v1 = a + b v2 = b
+--
+v1 = b + a v1 = a
+--
+v1 = b + a v1 = b
+--
+v1 = b + a v2 = a
+--
+v1 = b + a v2 = b
+--
+v1 = b + b v1 = a
+--
+v1 = b + b v1 = b
+--
+v1 = b + b v2 = a
+--
+v1 = b + b v2 = b
+--
+v1 = 10 + 20 v1 = a
+--
+v1 = 10 + 20 v1 = b
+--
+v1 = 10 + 20 v2 = a
+--
+v1 = 10 + 20 v2 = b
+--
+v1 = 20 + 10 v1 = a
+--
+v1 = 20 + 10 v1 = b
+--
+v1 = 20 + 10 v2 = a
+--
+v1 = 20 + 10 v2 = b
+--
+v1 = a v1 = a + a
+--
+v1 = a v1 = a + b
+--
+v1 = a v1 = b + a
+--
+v1 = a v1 = b + b
+--
+v1 = a v2 = a + a
+--
+v1 = a v2 = a + b
+--
+v1 = a v2 = b + a
+--
+v1 = a v2 = b + b
+--
+v1 = a v1 = 10 + 20
+--
+v1 = a v1 = 20 + 10
+--
+v1 = a v2 = 10 + 20
+--
+v1 = a v2 = 20 + 10
+--
+v1 = b v1 = a + a
+--
+v1 = b v1 = a + b
+--
+v1 = b v1 = b + a
+--
+v1 = b v1 = b + b
+--
+v1 = b v2 = a + a
+--
+v1 = b v2 = a + b
+--
+v1 = b v2 = b + a
+--
+v1 = b v2 = b + b
+--
+v1 = b v1 = 10 + 20
+--
+v1 = b v1 = 20 + 10
+--
+v1 = b v2 = 10 + 20
+--
+v1 = b v2 = 20 + 10

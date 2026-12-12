@@ -1,0 +1,132 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" >
+<head><title>Simple DNS Plus HTTP API functions</title>
+<style type="text/css">
+body { font-family: sans-serif; background-color: #00659C; color: white }
+hr { border: dashed 1px white; height:1px }
+a { color: Yellow }
+</style>
+</head>
+
+<body>
+
+<h3><u>Simple DNS Plus HTTP API functions</u></h3>
+
+<p>The following HTTP functions can be executed using an Internet browser, but they are primarily intended
+as a programming interface for use with web-scripting or similar.</p>
+
+<hr/>
+
+<form method="get" action="/status">
+<b>status</b> - Returns server status information<br/>
+Format: <select name="format">
+<option>html</option>
+<option>xml</option>
+<option>text</option>
+</select><br/>
+<input type="submit" value="status"/>
+</form>
+
+<hr/>
+<form method="get" action="/clearcache">
+<b>clearcache</b> - Clears the DNS cache<br/>
+<input type="submit" value="clearcache"/>
+</form>
+
+<hr/>
+<form method="get" action="/reloadall">
+<b>reloadall</b> - Reloads all zone data from disk<br/>
+<input type="submit" value="reloadall"/>
+</form>
+
+<hr/>
+<form method="get" action="/zonelist">
+<b>zonelist</b> - Returns a list of DNS zones on the server.<br/> 
+List type: <select name="listtype">
+<option>xml</option>
+<option>simple</option>
+<option>primary</option>
+<option>secondary</option>
+<option>extended</option>
+</select><br/>
+Zone group ID: <input type="text" name="zonegroup" style="width:75px" /> (leave blank for all)<br/>
+<input type="submit" value="zonelist"/>
+</form>
+
+<hr/>
+<form method="get" action="/getzone">
+<b>getzone</b> - Returns the text of a zone file<br/>
+Zone name: <input type="text" name="zone" style="width:300px" /><br/>
+<input type="submit" value="getzone"/>
+</form>
+
+<hr/>
+<form method="get" action="/loadzone">
+<b>loadzone</b> - Reloads an existing zone from disk<br/>
+Zone name: <input type="text" name="zone" style="width:300px" /><br/>
+<input type="submit" value="loadzone"/>
+</form>
+
+<hr/>
+<form method="get" action="/removezone">
+<b>removezone</b> - Removes an existing zone from the server<br/>
+Zone name: <input type="text" name="zone" style="width:300px" /><br/>
+<input type="submit" value="removezone"/>
+</form>
+
+<hr/>
+<form method="post" action="/updatezone">
+<b>updatezone</b> - Updates or creates a new zone on the server<br/>
+Zone name: <input type="text" name="zone" style="width:300px" /><br/>
+Primary DNS server IP: <input type="text" name="masterip"  style="width:200px" /> (secondary zones only)<br/>
+Zone group ID: <input type="text" name="zonegroup" style="width:75px" /> (optional)<br/>
+Zone data:<br/>
+<textarea rows="10" name="data" cols="40" style="width:600px"></textarea><br/>
+<input type="submit" value="updatezone"/>
+</form>
+
+<hr/>
+<form method="get" action="/updatehost">
+<b>updatehost</b> - Updates, creates, or deletes a host record (A- or AAAA-record)<br/>
+Host name: <input type="text" name="host"  style="width:300px" /><br/>
+IP address: <input type="text" name="data"  style="width:300px" /><br/>
+<input type="submit" value="updatehost"/>
+</form>
+
+<hr/>
+<form method="post" action="/addrecord">
+<b>addrecord</b> - Adds a new DNS record to a DNS zone on the server<br/>
+Zone name: <input type="text" name="zone" style="width:300px" /><br/>
+Record name: <input type="text" name="name"  style="width:300px" value="@" /> (zone file format - @=zonename)<br/>
+Record type: <input type="text" name="type" style="width:75px" /> (for example 'A')<br/>
+Record data: <input type="text" name="data" style="width:300px" /> (zone file format)<br/>
+Record TTL: <input type="text" name="ttl" style="width:75px" /> (in seconds - optional)<br/>
+<input type="submit" value="addrecord"/>
+</form>
+
+<hr/>
+<form method="post" action="/updaterecord">
+<b>updaterecord</b> - Removes any existing records for the record name and type 
+- then adds a new DNS record<br/>
+Zone name: <input type="text" name="zone" style="width:300px" /><br/>
+Record name: <input type="text" name="name"  style="width:300px" value="@" /> (zone file format - @=zonename)<br/>
+Record type: <input type="text" name="type" style="width:75px" /> (for example 'A')<br/>
+Record data: <input type="text" name="data" style="width:300px" /> (zone file format)<br/>
+Record TTL: <input type="text" name="ttl" style="width:75px" /> (in seconds - optional)<br/>
+<input type="submit" value="updaterecord"/>
+</form>
+
+<hr/>
+<form method="post" action="/removerecord">
+<b>removerecord</b> - Removes one or more DNS records from a DNS zone on the server<br/>
+Zone name: <input type="text" name="zone" style="width:300px" /><br/>
+Record name: <input type="text" name="name"  style="width:300px" value="@" /> (zone file format - @=zonename)<br/>
+Record type: <input type="text" name="type" style="width:75px" /> (for example 'A')<br/>
+Record data: <input type="text" name="data" style="width:300px" /> (zone file format - optional)<br/>
+<input type="submit" value="removerecord"/>
+</form>
+
+
+<hr/>
+<div style="text-align:center"><a href="http://www.simpledns.com" target="_blank">Simple DNS Plus</a> - Copyright &copy; 1999-2008 JH Software ApS</div>
+</body></html>

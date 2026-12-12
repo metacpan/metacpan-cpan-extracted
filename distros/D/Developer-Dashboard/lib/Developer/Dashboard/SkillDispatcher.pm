@@ -3,7 +3,7 @@ package Developer::Dashboard::SkillDispatcher;
 use strict;
 use warnings;
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 use Config ();
 use Developer::Dashboard::DirEntries qw(sorted_dir_entries);
@@ -1590,6 +1590,18 @@ sub _looks_like_skill_page_instruction {
     my $first_content = $text;
     $first_content =~ s/\A[\r\n\s]+//;
     return $first_content =~ /\A(?:TITLE|ICON|BOOKMARK|STASH|NOTE|HEAD|HTML|CODE\d+)\s*:/i ? 1 : 0;
+}
+
+# skill_env(%args)
+# Public delegation to _skill_env for callers outside the
+# dispatcher (the WebSocket command producer builds the same base
+# environment for a subscribed command): the isolated environment
+# passed to skill hooks and commands.
+# Input: skill name, skill path, skill layers, and command name.
+# Output: hash of environment variables.
+sub skill_env {
+    my ( $self, %args ) = @_;
+    return $self->_skill_env(%args);
 }
 
 # _skill_env(%args)

@@ -1,0 +1,575 @@
+{
+   "exchanges" : [
+      {
+         "label" : "add a record",
+         "request" : {
+            "body" : "zone=capture.test&name=www2&type=A&data=192.0.2.11",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for www2.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: add a record",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120901   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.11\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record with a TTL and a comment",
+         "request" : {
+            "body" : "zone=capture.test&name=www3&type=A&data=192.0.2.13&ttl=120&comment=a+comment",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for www3.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: add a record with a TTL and a comment",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120902   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tAAAA\t2001:db8::10\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record at the zone name",
+         "request" : {
+            "body" : "zone=capture.test&name=%40&type=TXT&data=%22added+at+apex%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added TXT-record for capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: add a record at the zone name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120903   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record with an absolute name",
+         "request" : {
+            "body" : "zone=capture.test&name=abs.capture.test.&type=A&data=192.0.2.14",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for abs.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: add a record with an absolute name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120904   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record with a full name and no dot",
+         "request" : {
+            "body" : "zone=capture.test&name=nodot.capture.test&type=A&data=192.0.2.15",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for nodot.capture.test.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: add a record with a full name and no dot",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120905   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a second address for a name",
+         "request" : {
+            "body" : "zone=capture.test&name=www2&type=A&data=192.0.2.12",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for www2.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: add a second address for a name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120906   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.12\r\n\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record that exists",
+         "request" : {
+            "body" : "zone=capture.test&name=www2&type=A&data=192.0.2.12",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: Record already exists*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "zone file after: add a record that exists",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120906   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.12\r\n\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a CNAME where an address exists",
+         "request" : {
+            "body" : "zone=capture.test&name=www2&type=CNAME&data=capture.test.",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: New record conflicts with existing records with same name*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "zone file after: add a CNAME where an address exists",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120906   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.12\r\n\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record with a lower-case type",
+         "request" : {
+            "body" : "zone=capture.test&name=lower&type=a&data=192.0.2.16",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for lower.capture.test to zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: add a record with a lower-case type",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120907   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t\tA\t192.0.2.12\r\n\t\tA\t192.0.2.11\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "replace the records of a name and type",
+         "request" : {
+            "body" : "zone=capture.test&name=www2&type=A&data=192.0.2.20&ttl=600&comment=replaced",
+            "method" : "POST",
+            "target" : "/updaterecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated A-record for www2.capture.test in zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: replace",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120908   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t600\tA\t192.0.2.20 ;replaced\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "replace records that do not exist",
+         "request" : {
+            "body" : "zone=capture.test&name=new&type=A&data=192.0.2.21",
+            "method" : "POST",
+            "target" : "/updaterecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated A-record for new.capture.test in zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after: replace nothing",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120909   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\nwww2\t600\tA\t192.0.2.20 ;replaced\r\nwww3\t120\tA\t192.0.2.13 ;a comment\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove one record by its data",
+         "request" : {
+            "body" : "zone=capture.test&name=www3&type=A&data=192.0.2.13",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed A-record(s) for www3.capture.test from zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove every record of a name and type",
+         "request" : {
+            "body" : "zone=capture.test&name=www2&type=A",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed A-record(s) for www2.capture.test from zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a record that does not exist",
+         "request" : {
+            "body" : "zone=capture.test&name=nothing&type=A&data=192.0.2.250",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed A-record(s) for nothing.capture.test from zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove without a type",
+         "request" : {
+            "body" : "zone=capture.test&name=new",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: 'type' parameter is required*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "zone file after: removals",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120911   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record with bad data",
+         "request" : {
+            "body" : "zone=capture.test&name=bad&type=A&data=not-an-address",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record data*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a record without data",
+         "request" : {
+            "body" : "zone=capture.test&name=bad&type=A",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: 'data' parameter is required*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a record without a type",
+         "request" : {
+            "body" : "zone=capture.test&name=bad&data=192.0.2.30",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: 'type' parameter is required*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a record with a bad TTL",
+         "request" : {
+            "body" : "zone=capture.test&name=bad&type=A&data=192.0.2.30&ttl=soon",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid TTL value*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a record outside the zone",
+         "request" : {
+            "body" : "zone=capture.test&name=host.example.net.&type=A&data=192.0.2.30",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: record name does not end with zone name*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a record to an unknown zone",
+         "request" : {
+            "body" : "zone=nonexistent.test&name=www&type=A&data=192.0.2.30",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: zone does not exist*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a record to a secondary zone",
+         "request" : {
+            "body" : "zone=capture-sec.test&name=www&type=A&data=192.0.2.30",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: zone is not primary*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "zone file after: refused additions",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120911   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-records",
+   "server" : "8.0"
+}

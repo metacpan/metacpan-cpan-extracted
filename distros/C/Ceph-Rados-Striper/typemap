@@ -1,17 +1,26 @@
 TYPEMAP
 uint64_t            T_UV
+const char *        T_PV_NO_NUL
 rados_striper_t *   T_RADOS_STRIPER
 rados_striper_t     T_RADOS_STRIPER
 rados_ioctx_t *     T_RADOS_IO
 rados_ioctx_t       T_RADOS_IO
 
 INPUT
+T_PV_NO_NUL
+    $var = pv_no_nul(aTHX_ $arg, \"$var\");
+
 T_RADOS_STRIPER
     if( sv_isobject($arg) && (SvTYPE(SvRV($arg)) == SVt_PVMG)
-        && sv_derived_from($arg, \"Ceph::Rados::Striper\") )
+        && sv_derived_from($arg, \"Ceph::Rados::Striper\") ) {
         $var = ($type)SvIV((SV*)SvRV( $arg ));
+        if ($var == NULL)
+            croak( \"${Package}::$func_name() -- striper already destroyed\" );
+        if (cluster_gone(aTHX_ $arg))
+            croak( \"${Package}::$func_name() -- cluster handle already shut down\" );
+    }
     else{
-        warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados:Striper\\\" object\" );
+        warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados::Striper\\\" object\" );
         XSRETURN_UNDEF;
     }
 
@@ -20,9 +29,13 @@ T_RADOS_IO
         && sv_derived_from($arg, \"Ceph::Rados::IO\") )
         $var = ($type)SvIV((SV*)SvRV( $arg ));
     else{
-        warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados:IO\\\" object\" );
+        warn( \"${Package}::$func_name() -- $var is not a \\\"Ceph::Rados::IO\\\" object\" );
         XSRETURN_UNDEF;
     }
+    if ($var == NULL)
+        croak( \"${Package}::$func_name() -- io context already destroyed\" );
+    if (cluster_gone(aTHX_ $arg))
+        croak( \"${Package}::$func_name() -- cluster handle already shut down\" );
 
 OUTPUT
 T_RADOS_STRIPER

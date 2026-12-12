@@ -1,0 +1,246 @@
+=encoding UTF-8
+
+=head1 NAME
+
+SimpleDNSPlus::Compatibility - What works on which version of Simple DNS Plus
+
+=head1 DESCRIPTION
+
+L<SimpleDNSPlus> gives one interface over every version of Simple DNS Plus from 5.0 to
+9.1. This page says, version by version, what that interface can do, what the module does
+itself where a server cannot, and what stays different between versions whatever the
+module does.
+
+It was written from what one installation of each of these versions answered:
+
+  5.0.125   5.2.129   5.3.104   6.0.120   8.0.110   9.1.117
+
+Versions between them, 5.1 for one, were not tried. The module goes by the number of the
+version, so it treats a 5.1 as it treats a 5.0 and a 7.0 as a 6.0.
+
+=head1 THE TWO APIS
+
+Simple DNS Plus has had two HTTP APIs. Versions 5.0 to 6.0 have the first, which is made of
+commands that answer in plain text and XML. Version 9.1 has the second, which is made of
+resources that answer in JSON, and can be told to offer the first as well. Version 8.0 has
+both.
+
+The module uses the second on every server that has it, and the first on the others. It
+finds out which with one request, the first time something is asked of the server. A
+client can be told to use the first where a server has both:
+
+  my $dns = SimpleDNSPlus->new(url => $url, api => 'v1');
+
+What such a client can do on an 8.0 is what the column of 6.0 says below.
+
+=head1 OPERATIONS BY VERSION
+
+C<yes> is an operation that the version has. C<-> is one that it has not: the method dies
+with a L<SimpleDNSPlus::Error::Unsupported> before anything is sent, and
+L<SimpleDNSPlus/supports> says so beforehand.
+
+  Operation            5.0  5.2  5.3  6.0  8.0  9.1
+
+  zones                yes  yes  yes  yes  yes  yes
+  zone                 yes  yes  yes  yes  yes  yes
+  zone_state            -   yes  yes  yes  yes  yes
+  create_zone          yes  yes  yes  yes  yes  yes
+  update_zone          yes  yes  yes  yes  yes  yes
+  delete_zone          yes  yes  yes  yes  yes  yes
+  suspend_zone          -   yes  yes  yes  yes  yes
+  resume_zone           -   yes  yes  yes  yes  yes
+
+  zone_groups           -   yes  yes  yes  yes  yes
+  add_zone_group        -   yes  yes  yes  yes  yes
+  rename_zone_group     -   yes  yes  yes  yes  yes
+  remove_zone_group     -   yes  yes  yes  yes  yes
+
+  zone_file            yes  yes  yes  yes  yes  yes
+  set_zone_file        yes  yes  yes  yes  yes  yes
+
+  records              yes  yes  yes  yes  yes  yes
+  add_record           yes  yes  yes  yes  yes  yes
+  replace_records      yes  yes  yes  yes  yes  yes
+  remove_records       yes  yes  yes  yes  yes  yes
+  change_records       yes  yes  yes  yes  yes  yes
+  set_records          yes  yes  yes  yes  yes  yes
+
+  update_host          yes  yes  yes  yes  yes  yes
+  remove_host          yes  yes  yes  yes  yes  yes
+
+  zone_versions         -    -    -   yes  yes  yes
+
+  statistics           yes  yes  yes  yes  yes  yes
+  clear_cache          yes  yes  yes  yes  yes  yes
+  options               -    -    -    -   yes  yes
+  set_options           -    -    -    -   yes  yes
+  ip_block              -    -    -    -   yes  yes
+  set_ip_block          -    -    -    -   yes  yes
+  plugins               -    -    -    -   yes  yes
+  set_plugins           -    -    -    -   yes  yes
+  plugin_state          -    -    -    -   yes  yes
+
+  dnssec_keys           -    -    -    -   yes  yes
+  dnssec_key            -    -    -    -   yes  yes
+  create_dnssec_key     -    -    -    -   yes  yes
+  update_dnssec_key     -    -    -    -   yes  yes
+  delete_dnssec_key     -    -    -    -   yes  yes
+  sign_zone             -    -    -    -   yes  yes
+  dnssec_ds             -    -    -    -   yes  yes
+
+L<SimpleDNSPlus/request> sends any request the module has no method for, on every version.
+
+=head1 ARGUMENTS BY VERSION
+
+Some operations are there on every version and take more on the later ones. What a version
+cannot do is refused with a L<SimpleDNSPlus::Error::Unsupported>, before anything is sent,
+since the servers themselves answer that all went well and do not do it.
+
+  What is asked                                        5.0  5.2  5.3  6.0  8.0  9.1
+
+  A zone that is suspended (create_zone, update_zone)   -   yes  yes  yes  yes  yes
+  The default TTL of a zone (create_zone, update_zone)  -    -    -    -   yes  yes
+  The zones of an account (zones)                       -    -    -    -   yes  yes
+  A stored version of a zone (records, zone_file)       -    -    -   yes  yes  yes
+  A comment on one record (add_record and the like)     -   yes  yes  yes  yes  yes
+  A comment on the addresses of a host (update_host)    -   yes  yes  yes  yes  yes
+  A comment with characters outside ASCII               -    -    -   yes  yes  yes
+
+A 5.0 keeps the comments of a zone file that is sent whole, with
+L<set_zone_file|SimpleDNSPlus::Operations::ZoneFiles/set_zone_file> and
+L<set_records|SimpleDNSPlus::Operations::Records/set_records>.
+
+The types of record are another such table, which L<SimpleDNSPlus::RecordTypes> has: most
+are kept by every version, DS, DLV, DHCID and the NSEC types from 5.2 on, TLSA from 5.3, CAA
+from 6.0, and HTTPS, SVCB, CERT, DNSKEY and RRSIG by 9.1 alone.
+
+=head1 WHAT THE MODULE DOES FOR THE SERVER
+
+Where a version has no request for something that another version does in one, the module
+does it with the requests the version has. The result is the same; the number of requests
+is not, and several requests are not done as a whole: when one fails, what the ones before
+it did stays done. Each operation says so where it applies.
+
+=over
+
+=item *
+
+L<zone|SimpleDNSPlus::Operations::Zones/zone> on a 5.0, which has no request about one
+zone: the list of zones is read.
+
+=item *
+
+L<create_zone|SimpleDNSPlus::Operations::Zones/create_zone> through the first API, which
+cannot make an empty zone: the module sends the two records that the second API would have
+made.
+
+=item *
+
+L<update_zone|SimpleDNSPlus::Operations::Zones/update_zone> through the first API, which
+sets the group of a zone only when the zone is made: the zone is sent again with the
+records it has.
+
+=item *
+
+L<records|SimpleDNSPlus::Operations::Records/records> through the first API, which has no
+list of records: the zone file is read and taken apart.
+
+=item *
+
+L<change_records|SimpleDNSPlus::Operations::Records/change_records> through the first API,
+which has a command for each change: they are sent one after the other.
+
+=item *
+
+L<update_host|SimpleDNSPlus::Operations::Hosts/update_host> through the first API, whose
+command takes one address, replaces the records of that type alone and takes no TTL: the
+module adds the commands that make the addresses of the host exactly the ones given.
+
+=item *
+
+L<rename_zone_group|SimpleDNSPlus::Operations::ZoneGroups/rename_zone_group> and the other
+changes to zone groups through the second API, which has one request that replaces all the
+groups: the module reads them, changes the one and sends them all back.
+
+=back
+
+=head1 WHAT STAYS DIFFERENT
+
+The module does not hide these, because it cannot:
+
+=over
+
+=item *
+
+B<The layout of a zone file.> 5.0 to 5.3 give back the zone file they were sent, comments
+and all. 6.0 and later write every zone in a layout of their own. The records are the same.
+
+=item *
+
+B<The TTL of records with the same name and type.> A DNS server answers with one TTL for
+all of them: 5.0 to 8.0 answer with the lowest, 9.1 with the one of the first record. See
+L<SimpleDNSPlus::Operations::Records/THE TTL OF A RECORD>.
+
+=item *
+
+B<The TTL of a record that is given none.> Through the first API it is the C<$TTL> that the
+zone file begins with, and through the second the default TTL of the zone.
+
+=item *
+
+B<A host in a suspended zone.> L<update_host|SimpleDNSPlus::Operations::Hosts/update_host>
+changes it through the first API and is refused by the server through the second.
+
+=item *
+
+B<The order of a list.> Zones, records and groups come in the order of the server, which
+is not the same on every version.
+
+=item *
+
+B<The status of an error of the server.> The first API answers 406 where the second answers
+400, and in some cases 404. Each operation lists what it was seen to answer.
+
+=item *
+
+B<The number of a new zone group.> The first API chooses it; through the second, the module
+does.
+
+=back
+
+=head1 HOW THE SERVER IS REACHED
+
+  What                                  5.0  5.2  5.3  6.0  8.0  9.1
+
+  Basic authentication                  yes  yes  yes  yes  yes  yes
+  Digest authentication                  -    -   yes  yes  yes  yes
+  No authentication                      -    -   yes  yes  yes  yes
+  HTTPS                                  -    -   yes  yes  yes  yes
+  A path after the host in the address   -    -   yes  yes  yes  yes
+
+The module does not do Integrated Windows authentication, which 5.3 and later can be set
+to. See L<SimpleDNSPlus/AUTHENTICATION AND HTTPS>.
+
+B<5.0 and 5.2 authenticate a connection and not each request.> Behind a reverse proxy that
+shares its connections between clients, that lets in whoever comes next: see
+L<SimpleDNSPlus/BEHIND A REVERSE PROXY>.
+
+=head1 REQUESTS THE MODULE NEVER SENDS
+
+Some requests were seen to stop the whole service of a server, DNS included, or to delete
+zones that were not named. No method of this module sends them, and the arguments that
+would lead to them are refused: an empty zone file, another type for a zone that exists, a
+host address that is not an address, zone group number 0, and a zone group that has zones
+when it is removed. L<SimpleDNSPlus/request> sends whatever it is given, so the list is
+worth reading before it is used for something new: it is in F<docs/api-by-version.md> in
+the repository, with everything else that each version was seen to do.
+
+=head1 SEE ALSO
+
+L<SimpleDNSPlus>, where the author, copyright and license of this distribution are stated.
+
+L<SimpleDNSPlus::Operations>, the table behind L<SimpleDNSPlus/supports>.
+
+L<SimpleDNSPlus::RecordTypes>, the types of record by version.
+
+=cut

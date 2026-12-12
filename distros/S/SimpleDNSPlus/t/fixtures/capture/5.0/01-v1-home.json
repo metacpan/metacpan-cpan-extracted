@@ -1,0 +1,102 @@
+{
+   "exchanges" : [
+      {
+         "label" : "home page",
+         "request" : {
+            "method" : "GET",
+            "target" : "/"
+         },
+         "response" : {
+            "body_file" : "v1-home.html",
+            "headers" : {
+               "Content-Type" : "text/html; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "home page as index.html",
+         "request" : {
+            "method" : "GET",
+            "target" : "/index.html"
+         },
+         "response" : {
+            "body_file" : "v1-index.html",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "API definition",
+         "request" : {
+            "method" : "GET",
+            "target" : "/swagger.json"
+         },
+         "response" : {
+            "body_file" : "v1-swagger.json",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "no credentials",
+         "request" : {
+            "auth" : "none",
+            "method" : "GET",
+            "target" : "/zonelist"
+         },
+         "response" : {
+            "body" : "*Error 401 Authorization Required*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0",
+               "WWW-Authenticate" : "Basic realm=\"Simple DNS Plus\""
+            },
+            "status" : 401
+         }
+      },
+      {
+         "label" : "wrong password",
+         "request" : {
+            "auth" : "bad",
+            "method" : "GET",
+            "target" : "/zonelist"
+         },
+         "response" : {
+            "body" : "*Error 401 Authorization Required*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0",
+               "WWW-Authenticate" : "Basic realm=\"Simple DNS Plus\""
+            },
+            "status" : 401
+         }
+      },
+      {
+         "label" : "home page, no credentials",
+         "request" : {
+            "auth" : "none",
+            "method" : "GET",
+            "target" : "/"
+         },
+         "response" : {
+            "body" : "*Error 401 Authorization Required*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0",
+               "WWW-Authenticate" : "Basic realm=\"Simple DNS Plus\""
+            },
+            "status" : 401
+         }
+      }
+   ],
+   "group" : "v1-home",
+   "server" : "5.0"
+}

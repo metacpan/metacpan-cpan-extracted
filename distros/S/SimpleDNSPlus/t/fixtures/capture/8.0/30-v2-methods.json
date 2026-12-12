@@ -1,0 +1,54 @@
+{
+   "exchanges" : [
+      {
+         "label" : "path in upper case",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/ZONES"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "path with a trailing slash",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-bad.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-grp.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-json.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-sec.test\",\r\n    \"Type\" : \"secondary\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-types.test\",\r\n    \"Type\" : \"primary\"\r\n  },\r\n  {\r\n    \"Name\" : \"xn--caf-dma.test\",\r\n    \"IDN\" : \"caf\u00e9.test\",\r\n    \"Type\" : \"secondary\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "compressed answer",
+         "request" : {
+            "headers" : {
+               "Accept-Encoding" : "gzip"
+            },
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body_omitted" : 4310,
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v2-methods",
+   "server" : "8.0"
+}

@@ -1,0 +1,11 @@
+%{
+// Operators written as strings that no %token declares. Parse::Yapp has no
+// string literals, so yagg names them for it. Each string comes out once,
+// as bison's parser reads it.
+%}
+
+%left "+"
+%left "*"
+
+%%
+e : e "+" e | e "*" e | "x" ;

@@ -1,0 +1,81 @@
+{
+   "exchanges" : [
+      {
+         "label" : "stored versions of a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zoneversions?zone=capture.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zoneversions zone=\"capture.test\"><version serial=\"2026010101\" timeutc=\"2026-12-10T03:37:30\" current=\"false\" description=\"Zone added through HTTP API (v. 1)\" /><version serial=\"2026120901\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'addrecord' command\" /><version serial=\"2026120902\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'addrecord' command\" /><version serial=\"2026120903\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'addrecord' command\" /><version serial=\"2026120904\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'addrecord' command\" /><version serial=\"2026120905\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'addrecord' command\" /><version serial=\"2026120906\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'addrecord' command\" /><version serial=\"2026120907\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'addrecord' command\" /><version serial=\"2026120908\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'updaterecord' command\" /><version serial=\"2026120909\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'updaterecord' command\" /><version serial=\"2026120910\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'removerecord' command\" /><version serial=\"2026120911\" timeutc=\"2026-12-10T03:37:31\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'removerecord' command\" /><version serial=\"2026120912\" timeutc=\"2026-12-10T03:37:32\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'updatehost' command\" /><version serial=\"2026120913\" timeutc=\"2026-12-10T03:37:32\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'updatehost' command\" /><version serial=\"2026120914\" timeutc=\"2026-12-10T03:37:32\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'updatehost' command\" /><version serial=\"2026120915\" timeutc=\"2026-12-10T03:37:32\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'updatehost' command\" /><version serial=\"2026120916\" timeutc=\"2026-12-10T03:37:32\" current=\"false\" description=\"Zone updated by HTTP API v. 1 'updatehost' command\" /><version serial=\"2026120917\" timeutc=\"2026-12-10T03:37:32\" current=\"true\" description=\"Zone updated by HTTP API v. 1 'updatehost' command\" /></zoneversions>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "an earlier version of a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test&serial=2026120917"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120917   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns1.capture.test.\r\n\t\tNS\tns2.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a version that does not exist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test&serial=1"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a version without a serial",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzoneversion?zone=capture.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "stored versions of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zoneversions?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-versions",
+   "server" : "9.1-v1-on"
+}

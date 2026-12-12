@@ -53,6 +53,27 @@ unless(@expected) {
 }
 my %expected = map { $_ => 1 } @expected;
 
+# --file-list is written, never read, so opening it destroys what is there.  A
+# mistyped path once named a report and the run emptied it, which loses the one
+# thing this programme exists to read.  The name is enough to refuse a report,
+# since an empty file is a report fetched but not yet written to, and anything
+# else already in the file was not put there by this run.
+if(defined($file_list)) {
+	my $refusal;
+	if($file_list =~ /\.(?:xml(?:\.gz)?|zip)\z/i) {
+		$refusal = 'that is the name of a report, not a list';
+	} elsif(-d $file_list) {
+		$refusal = 'it is a directory, not a file';
+	} else {
+		my $size = -s $file_list;
+		$refusal = "it already holds $size byte(s) that this run did not write" if(defined($size) && $size > 0);
+	}
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "Cannot write the file list to $file_list: $refusal.  Use an empty file, or a name that does not exist yet.\n",
+	) if(defined($refusal));
+}
+
 my @files;
 foreach my $dir (@dirs) {
 	die "Not a directory: $dir\n" unless(-d $dir);
@@ -615,6 +636,12 @@ Write to FILE the path of every report that was read, one per line.  Only
 files that were actually summarised are listed: the installers, archives and
 data sets that share the directory are not, so a caller can safely move what
 is named there out of the way and have the next run report only what is new.
+
+FILE is written and never read, so nothing already in it is kept.  A name that
+already holds something is therefore refused with a usage error, and so is a
+name ending in C<.xml>, C<.xml.gz> or C<.zip>: a report named here by mistake
+would be emptied, which loses the report.  Give an empty file, or a name that
+does not exist yet, as C<mktemp> does.
 
 =item B<--help>, B<-h>
 

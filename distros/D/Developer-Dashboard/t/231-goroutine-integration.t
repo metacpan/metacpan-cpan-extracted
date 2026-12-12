@@ -2,6 +2,9 @@ use strict;
 use warnings;
 
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 
 use Developer::Dashboard::HtmlEscape ();
 use Developer::Dashboard::GoRoutine;

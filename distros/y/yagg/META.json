@@ -6,7 +6,7 @@
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
-      "gpl_2"
+      "gpl_3"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -54,6 +54,7 @@
             "IPC::Cmd" : "0",
             "IPC::Open3" : "0",
             "Parse::Yapp::Driver" : "1.05",
+            "Parse::Yapp::Lalr" : "0",
             "Text::Template" : "0",
             "URI" : "0",
             "perl" : "5.008001"
@@ -72,7 +73,7 @@
    "provides" : {
       "yagg" : {
          "file" : "yagg",
-         "version" : "1.4300"
+         "version" : "2.0000"
       }
    },
    "release_status" : "stable",
@@ -86,6 +87,6 @@
          "web" : "https://github.com/coppit/yagg"
       }
    },
-   "version" : "1.4300",
+   "version" : "2.0000",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

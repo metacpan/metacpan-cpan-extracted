@@ -1,5 +1,9 @@
 Revision history for MCP-Server-KnowledgeStore
 
+0.002     2026-12-12 01:43:24Z
+
+    * Add rename command support
+
 0.001     2026-08-28 16:05:45Z
 
     * Initial release

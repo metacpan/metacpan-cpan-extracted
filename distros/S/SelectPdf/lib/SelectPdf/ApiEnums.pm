@@ -2,7 +2,7 @@ package SelectPdf::ApiEnums;
 
 use strict;
 
-our $VERSION = '1.6.0';
+our $VERSION = '1.7.0';
 
 =head1 NAME
 

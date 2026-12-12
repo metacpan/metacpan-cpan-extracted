@@ -1,0 +1,394 @@
+/* Modified for yagg on 11 December 2026 from awkgram.y in https://github.com/onetrue-awk/awk:
+   its actions, value types, code and code-only declarations were removed. */
+/****************************************************************
+Copyright (C) Lucent Technologies 1997
+All Rights Reserved
+
+Permission to use, copy, modify, and distribute this software and
+its documentation for any purpose and without fee is hereby
+granted, provided that the above copyright notice appear in all
+copies and that both that the copyright notice and this
+permission notice and warranty disclaimer appear in supporting
+documentation, and that the name Lucent Technologies or any of
+its entities not be used in advertising or publicity pertaining
+to distribution of the software without specific, written prior
+permission.
+
+LUCENT DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
+IN NO EVENT SHALL LUCENT OR ANY OF ITS ENTITIES BE LIABLE FOR ANY
+SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER
+IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+****************************************************************/
+
+%token		FIRSTTOKEN	/* must be first */
+%token		PROGRAM PASTAT PASTAT2 XBEGIN XEND
+%token		NL ',' '{' '(' '|' ';' '/' ')' '}' '[' ']'
+%token		ARRAY
+%token		MATCH NOTMATCH MATCHOP
+%token		FINAL DOT ALL CCL NCCL CHAR OR STAR QUEST PLUS EMPTYRE ZERO
+%token		AND BOR APPEND EQ GE GT LE LT NE IN
+%token		ARG BLTIN BREAK CLOSE CONTINUE DELETE DO EXIT FOR FUNC
+%token		SUB GSUB IF INDEX LSUBSTR MATCHFCN NEXT NEXTFILE
+%token		ADD MINUS MULT DIVIDE MOD
+%token		ASSIGN ASGNOP ADDEQ SUBEQ MULTEQ DIVEQ MODEQ POWEQ
+%token		PRINT PRINTF SPRINTF
+%token		ELSE INTEST CONDEXPR
+%token		POSTINCR PREINCR POSTDECR PREDECR
+%token		VAR IVAR VARNF CALL NUMBER STRING
+%token		REGEXPR
+
+%type		pas pattern ppattern plist pplist patlist prarg term re
+%type		pa_pat pa_stat pa_stats
+%type		reg_expr
+%type		simple_stmt opt_simple_stmt stmt stmtlist
+%type		var varname funcname varlist
+%type		for if else while
+%type		do st
+%type		pst opt_pst lbrace rbrace rparen comma nl opt_nl and bor
+%type		subop print
+%type		string
+
+%right	ASGNOP
+%right	'?'
+%right	':'
+%left	BOR
+%left	AND
+%left	GETLINE
+%nonassoc APPEND EQ GE GT LE LT NE MATCHOP IN '|'
+%left	ARG BLTIN BREAK CALL CLOSE CONTINUE DELETE DO EXIT FOR FUNC
+%left	GSUB IF INDEX LSUBSTR MATCHFCN NEXT NUMBER
+%left	PRINT PRINTF RETURN SPLIT SPRINTF STRING SUB SUBSTR
+%left	REGEXPR VAR VARNF IVAR WHILE '('
+%left	CAT
+%left	'+' '-'
+%left	'*' '/' '%'
+%left	NOT UMINUS UPLUS
+%right	POWER
+%right	DECR INCR
+%left	INDIRECT
+%token	LASTTOKEN	/* must be last */
+
+%%
+
+program:
+	  pas	
+	| error	
+	;
+
+and:
+	  AND | and NL
+	;
+
+bor:
+	  BOR | bor NL
+	;
+
+comma:
+	  ',' | comma NL
+	;
+
+do:
+	  DO | do NL
+	;
+
+else:
+	  ELSE | else NL
+	;
+
+for:
+	  FOR '(' opt_simple_stmt ';' opt_nl pattern ';' opt_nl opt_simple_stmt rparen  stmt
+		
+	| FOR '(' opt_simple_stmt ';'  ';' opt_nl opt_simple_stmt rparen  stmt
+		
+	| FOR '(' varname IN varname rparen  stmt
+		
+	;
+
+funcname:
+	  VAR	
+	| CALL	
+	;
+
+if:
+	  IF '(' pattern rparen		
+	;
+
+lbrace:
+	  '{' | lbrace NL
+	;
+
+nl:
+	  NL | nl NL
+	;
+
+opt_nl:
+	  /* empty */	
+	| nl
+	;
+
+opt_pst:
+	  /* empty */	
+	| pst
+	;
+
+
+opt_simple_stmt:
+	  /* empty */			
+	| simple_stmt
+	;
+
+pas:
+	  opt_pst			
+	| opt_pst pa_stats opt_pst	
+	;
+
+pa_pat:
+	  pattern	
+	;
+
+pa_stat:
+	  pa_pat			
+	| pa_pat lbrace stmtlist '}'	
+	| pa_pat ',' opt_nl pa_pat		
+	| pa_pat ',' opt_nl pa_pat lbrace stmtlist '}'	
+	| lbrace stmtlist '}'		
+	| XBEGIN lbrace stmtlist '}'
+		
+	| XEND lbrace stmtlist '}'
+		
+	| FUNC funcname '(' varlist rparen  lbrace stmtlist '}'
+		
+	;
+
+pa_stats:
+	  pa_stat
+	| pa_stats opt_pst pa_stat	
+	;
+
+patlist:
+	  pattern
+	| patlist comma pattern		
+	;
+
+ppattern:
+	  var ASGNOP ppattern		
+	| ppattern '?' ppattern ':' ppattern %prec '?'
+	 	
+	| ppattern bor ppattern %prec BOR
+		
+	| ppattern and ppattern %prec AND
+		
+	| ppattern MATCHOP reg_expr	
+	| ppattern MATCHOP ppattern
+		
+	| ppattern IN varname		
+	| '(' plist ')' IN varname	
+	| ppattern term %prec CAT	
+	| re
+	| term
+	;
+
+pattern:
+	  var ASGNOP pattern		
+	| pattern '?' pattern ':' pattern %prec '?'
+	 	
+	| pattern bor pattern %prec BOR
+		
+	| pattern and pattern %prec AND
+		
+	| pattern EQ pattern		
+	| pattern GE pattern		
+	| pattern GT pattern		
+	| pattern LE pattern		
+	| pattern LT pattern		
+	| pattern NE pattern		
+	| pattern MATCHOP reg_expr	
+	| pattern MATCHOP pattern
+		
+	| pattern IN varname		
+	| '(' plist ')' IN varname	
+	| pattern '|' GETLINE var	
+	| pattern '|' GETLINE		
+	| pattern term %prec CAT	
+	| re
+	| term
+	;
+
+plist:
+	  pattern comma pattern		
+	| plist comma pattern		
+	;
+
+pplist:
+	  ppattern
+	| pplist comma ppattern		
+	;
+
+prarg:
+	  /* empty */			
+	| pplist
+	| '(' plist ')'			
+	;
+
+print:
+	  PRINT | PRINTF
+	;
+
+pst:
+	  NL | ';' | pst NL | pst ';'
+	;
+
+rbrace:
+	  '}' | rbrace NL
+	;
+
+re:
+	   reg_expr
+		
+	| NOT re	
+	;
+
+reg_expr:
+	  '/'  REGEXPR '/'		
+	;
+
+rparen:
+	  ')' | rparen NL
+	;
+
+simple_stmt:
+	  print prarg '|' term		
+	| print prarg APPEND term	
+	| print prarg GT term		
+	| print prarg			
+	| DELETE varname '[' patlist ']' 
+	| DELETE varname		 
+	| pattern			
+	| error				
+	;
+
+st:
+	  nl
+	| ';' opt_nl
+	;
+
+stmt:
+	  BREAK st		
+	| CONTINUE st		
+	| do  stmt  WHILE '(' pattern ')' st
+		
+	| EXIT pattern st	
+	| EXIT st		
+	| for
+	| if stmt else stmt	
+	| if stmt		
+	| lbrace stmtlist rbrace 
+	| NEXT st	
+	| NEXTFILE st	
+	| RETURN pattern st	
+	| RETURN st		
+	| simple_stmt st
+	| while  stmt	
+	| ';' opt_nl		
+	;
+
+stmtlist:
+	  stmt
+	| stmtlist stmt		
+	;
+
+subop:
+	  SUB | GSUB
+	;
+
+string:
+	  STRING
+	| string STRING		
+	;
+
+term:
+ 	  term '/' ASGNOP term		
+ 	| term '+' term			
+	| term '-' term			
+	| term '*' term			
+	| term '/' term			
+	| term '%' term			
+	| term POWER term		
+	| '-' term %prec UMINUS		
+	| '+' term %prec UMINUS		
+	| NOT term %prec UMINUS		
+	| BLTIN '(' ')'			
+	| BLTIN '(' patlist ')'		
+	| BLTIN				
+	| CALL '(' ')'			
+	| CALL '(' patlist ')'		
+	| CLOSE term			
+	| DECR var			
+	| INCR var			
+	| var DECR			
+	| var INCR			
+	| GETLINE var LT term		
+	| GETLINE LT term		
+	| GETLINE var			
+	| GETLINE			
+	| INDEX '(' pattern comma pattern ')'
+		
+	| INDEX '(' pattern comma reg_expr ')'
+		
+	| '(' pattern ')'		
+	| MATCHFCN '(' pattern comma reg_expr ')'
+		
+	| MATCHFCN '(' pattern comma pattern ')'
+		
+	| NUMBER			
+	| SPLIT '(' pattern comma varname comma pattern ')'     /* string */
+		
+	| SPLIT '(' pattern comma varname comma reg_expr ')'    /* const /regexp/ */
+		
+	| SPLIT '(' pattern comma varname ')'
+		  /* default */
+	| SPRINTF '(' patlist ')'	
+	| string	 		
+	| subop '(' reg_expr comma pattern ')'
+		
+	| subop '(' pattern comma pattern ')'
+		
+	| subop '(' reg_expr comma pattern comma var ')'
+		
+	| subop '(' pattern comma pattern comma var ')'
+		
+	| SUBSTR '(' pattern comma pattern comma pattern ')'
+		
+	| SUBSTR '(' pattern comma pattern ')'
+		
+	| var
+	;
+
+var:
+	  varname
+	| varname '[' patlist ']'	
+	| IVAR				
+	| INDIRECT term	 		
+	;
+
+varlist:
+	  /* nothing */		
+	| VAR			
+	| varlist comma VAR	
+	;
+
+varname:
+	  VAR			
+	| ARG 			
+	| VARNF			
+	;
+
+
+while:
+	  WHILE '(' pattern rparen	
+	;
+

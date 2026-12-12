@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Command::agent;
 use v5.38;
 use Mojo::Base 'Mojolicious::Command', -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: Sync agent definitions between the store and .claude/agents
 
@@ -126,7 +126,7 @@ MCP::Server::KnowledgeStore::Command::agent - Sync agent definitions between the
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

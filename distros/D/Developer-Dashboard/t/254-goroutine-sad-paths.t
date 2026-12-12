@@ -3,6 +3,9 @@
 use strict;
 use warnings;
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 
 use Cwd qw(abs_path);
 use File::Temp qw(tempfile);

@@ -43,6 +43,17 @@ use Future::AsyncAwait;
    like( dies { my $f = one_arg( 1, 2 ) },
       qr/^Too many arguments for subroutine 'main::one_arg'/,
       'argcheck failure happens synchronously' );
+
+   # RT183852
+   async sub one_arg_no_body ( $x ) {}
+
+   like( dies { my $f = one_arg_no_body() },
+      qr/^Too few arguments for subroutine 'main::one_arg_no_body'/,
+      'argcheck failure happens synchronously for no sub body' );
+
+   like( dies { my $f = one_arg_no_body( 1, 2 ) },
+      qr/^Too many arguments for subroutine 'main::one_arg_no_body'/,
+      'argcheck failure happens synchronously for no sub body' );
 }
 
 # The following are additional tests that our pre-5.31.3 backported

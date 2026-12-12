@@ -1365,6 +1365,16 @@ subtest 'GET /view/sales dashboard JS defines __biDropCallback and __biDropLabel
 		ok defined $num->('1.7976931348623157e308'), 'the largest double, spelt out';
 		is $num->('1.7976931348623159e308'), undef, 'one step past it';
 		is $num->('1e309'), undef, '1e309';
+		SKIP: {
+			skip 'this perl reads the largest doubles itself only from 5.29.2', 2 if $] < 5.029002;
+			# POSIX::strtod panics on a threaded Windows perl 5.38, so a perl that
+			# needs no help must not call it.
+			no warnings qw(redefine once);
+			local *POSIX::strtod = sub { die "POSIX::strtod called\n" };
+			my $r = eval { $num->('1e999') };
+			is $@, '', 'a perl that reads the largest double right never asks strtod, even past the range';
+			is $r, undef, '... and a number past the range is still no number';
+		}
 		is $num->('0'), 0, 'zero';
 		is $num->('-0.0'), 0, 'minus zero';
 		is $num->('1e-400'), 0, 'underflow is zero, not an error';

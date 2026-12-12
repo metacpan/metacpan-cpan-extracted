@@ -301,6 +301,44 @@ subtest 'the reports it read can be listed for archiving' => sub {
 	like($listed[0], qr{\A/}, 'paths are absolute, so the caller can move them from anywhere');
 };
 
+subtest 'the file list is never written over something else' => sub {
+	my $dir = File::Spec->catdir($main::TMP, 'list-guard');
+	mkdir($dir) or die "Cannot mkdir $dir: $!";
+
+	my $xml = report_xml(name => 'guard.xml', domain => 'example.org', count => 3);
+	my $report = File::Spec->catfile($dir, 'guard.xml');
+	write_file($report, $xml);
+
+	# The accident this guards against: --file-list naming a report, which
+	# opened it for writing and left the report empty.
+	my ($status, $out, $err) = run_script('-d', $dir, '--file-list', $report);
+	is($status, 2, 'a report named as the list: a usage error');
+	like($err, qr/name of a report/, 'and it says why');
+	is($out, '', 'nothing was summarised before the refusal');
+	is(slurp($report), $xml, 'the report still holds every byte it had');
+
+	# Anything else already in the file is not ours to throw away either.
+	my $notes = File::Spec->catfile($main::TMP, 'notes.txt');
+	write_file($notes, "shopping\n");
+	($status, $out, $err) = run_script('-d', $dir, '--file-list', $notes);
+	is($status, 2, 'a file that already holds something: a usage error');
+	like($err, qr/did not write/, 'and it says so');
+	is(slurp($notes), "shopping\n", 'what was in it is left alone');
+
+	# A directory is not a list.
+	($status, $out, $err) = run_script('-d', $dir, '--file-list', $dir);
+	is($status, 2, 'a directory: a usage error');
+	like($err, qr/directory/, 'and it says so');
+
+	# What the weekly wrapper does: mktemp makes an empty file, and that is
+	# still filled in, so the refusal cannot stop the check from archiving.
+	my $empty = File::Spec->catfile($main::TMP, 'empty-list.txt');
+	write_file($empty, '');
+	($status, $out, $err) = run_script('-d', $dir, '--file-list', $empty);
+	is($status, 0, 'an empty file is still usable as the list');
+	like(slurp($empty), qr/guard\.xml/, 'and the report is written into it');
+};
+
 subtest 'a message quarantined or rejected that should not have been is flagged' => sub {
 	# Our own host, quarantined: the case that has to be fixed before any move
 	# to p=reject, and the one that is easy to miss in the per-address totals.

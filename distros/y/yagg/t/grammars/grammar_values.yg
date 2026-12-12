@@ -1,0 +1,28 @@
+%{
+// Terminal values given with %token, so the grammar needs no .lg file
+#include <string>
+
+class Letters : public Terminal_Values<std::string>
+{
+public:
+  bool Value(const unsigned int in_index, std::string &out_value)
+  {
+    if (in_index >= 2)
+      return false;
+
+    out_value = std::string(1, 'a' + in_index);
+    return true;
+  }
+};
+%}
+
+%token OP ( "+" | minus )
+%token VAR [ x | "y" ]
+%token ID [ "id_#" ]
+%token LETTER ( class Letters )
+%token NAME [ class Letters ]
+%token ONE [one]
+%token TWO ( two )
+
+%%
+s : VAR OP VAR | ID ID ONE | LETTER NAME NAME | TWO ;

@@ -38,6 +38,7 @@
 * [OPTIONS](#options)
 * [EXTENSIONS](#extensions)
   * [Installing an Extension](#installing-an-extension)
+  * [Publishing to CPAN](#publishing-to-cpan)
   * [Extension Components](#extension-components)
     * [`role.yml`](#roleyml)
     * [Perl Roles](#perl-roles)
@@ -73,6 +74,8 @@
 * [FAQ](#faq)
   * [My build is failing with a module not found error during syntax](#my-build-is-failing-with-a-module-not-found-error-during-syntax)
   * [How do I do a fast build during development?](#how-do-i-do-a-fast-build-during-development)
+  * [How do I run a single test without rebuilding the distribution?](#how-do-i-run-a-single-test-without-rebuilding-the-distribution)
+  * [How do I install dependencies for author tests?](#how-do-i-install-dependencies-for-author-tests)
   * [Why should I commit config.mk to my project?](#why-should-i-commit-configmk-to-my-project)
   * [How do I add a new module or script to the project?](#how-do-i-add-a-new-module-or-script-to-the-project)
   * [How do I include additional files in the distribution?](#how-do-i-include-additional-files-in-the-distribution)
@@ -140,17 +143,20 @@ testing, dependency management, distribution, and release.
 
 Core features include:
 
-- Continuous dependency discovery and maintenance for runtime,
-test, recommended, and suggested dependencies
+- Automatic discovery, classification, and maintenance of
+distribution dependencies, with independent dependency management for
+author tests
+- Conventional testing targets for distribution, author, and
+smoke tests, with extensible project-specific testing and release
+qualification workflows
 - Syntax checking, perltidy, perlcritic, POD checking, and other
 build-time quality gates
-- Hermetic project-local dependency installation coupled with
-syntax checking of modules and scripts to expose undeclared
-dependencies
+- Project-local dependency installation coupled with syntax
+checking of modules and scripts to help expose undeclared dependencies
 - Extensible project-specific build logic through `project.mk`
 without modifying managed build files
-- Semantic versioning, release-note generation, CPAN publishing,
-and CI workflow support
+- Semantic versioning, release-note generation, CI workflow
+support, and optional CPAN publishing through the PAUSE plugin
 - DarkPAN dependency manifests for distributions that depend on
 modules published outside CPAN
 - Build-system update checks and managed-file drift detection,
@@ -269,7 +275,7 @@ imports.
     If you imported the primary module rather than generating it from a
     stub, make sure its version declaration uses the project version token:
 
-        our $VERSION = C<E<64>PACKAGE_VERSIONE<64>>;
+    `our $VERSION = @PACKAGE_VERSION@;`
 
     When `make` generates the `.pm` file from its `.pm.in` source,
     `@PACKAGE_VERSION@` is replaced with the value from
@@ -281,18 +287,25 @@ imports.
     files and scripts beneath `bin/` as `.pl.in` files. The build system
     discovers them automatically - no Makefile changes are required.
 
-    Distribution tests belong beneath `t/`.
+    Distribution tests belong beneath `t/` and are executed during
+    normal distribution construction. To execute them directly from the
+    development tree, use:
 
-    Additional test suites may use the conventional extended-test
-    directories:
+        make test
 
-        xt/author/
-        xt/release/
-        xt/smoke/
+    Author tests conventionally reside beneath `xt/author/`. To install
+    the dependencies required by the selected author tests and then
+    execute those tests, use:
 
-    These suites can be run explicitly with `make test-author`,
-    `make test-release`, and `make test-smoke`, or together with
-    `make test-all`.
+        make author-local
+        make test-author
+
+    By default, only test files directly beneath `xt/author/` are
+    selected. Author testing is independent of the build process.
+
+    `make test-smoke` executes an explicitly selected collection of tests,
+    while `make test-release` provides an extension point for
+    project-specific release qualification.
 
 - Add additional files to the distribution
 
@@ -381,6 +394,9 @@ imports.
 
     See ["Dependencies Management"](#dependencies-management) for details on dependency discovery,
     classification, filtering, and generated dependency artifacts.
+
+    See [README-TESTING.md](https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md)
+    for a comprehensive guide to testing with the framework.
 
     See ["FAQ"](#faq) for common questions and practical recipes.
 
@@ -778,6 +794,11 @@ The following files are recognized:
         xt/release/
         xt/smoke/
 
+    The importer preserves these directory conventions independently of
+    the testing targets. Imported release and smoke tests are not
+    automatically selected for execution; the project defines its release
+    qualification procedure and smoke test selection in `project.mk`.
+
     Within those directories, files with the following extensions are
     treated as test material:
 
@@ -1080,7 +1101,8 @@ modules that depend on them.
           lib/My/Script/Role/Frobnicate.pm \
           lib/My/Script/Role/List.pm
 
-    See ["Inter-module dependencies"](#inter-module-dependencies) for details.
+    See the inter-module dependencies entry under ["CUSTOM BUILD TARGETS"](#custom-build-targets)
+    for details.
 
 ## Importing a CLI::Simple Scaffold Tarball
 
@@ -1192,7 +1214,7 @@ either `class-module.pm.tmpl` or `cli-module.pm.tmpl` when
     from them by the Makefile and will be overwritten by subsequent
     builds._
 
-- `t/00-<project-name>.t` - minimal smoke test that calls
+- `t/00-<project-name>.t` - generated bootstrap test that calls
 `use_ok` on your module.
 - `.includes/` - the managed build system directory. Contains
 all `.mk` files installed and maintained by the bootstrapper. These
@@ -1207,7 +1229,7 @@ with `make update`.
         .includes/help.mk            - make help target
         .includes/local.mk           - vendors dependencies for syntax checking
         .includes/perl.mk            - pattern rules, syntax checking, tidy, critic
-        .includes/test.mk            - recipes for the test targets; test, test-all, etc
+        .includes/test.mk            - recipes for distribution, author, and smoke testing
         .includes/update.mk          - make update target
         .includes/upgrade.mk         - make upgrade/check-upgrade targets
         .includes/version.mk         - make release/minor/major targets
@@ -1428,87 +1450,55 @@ regenerated so the build incorporates the updated settings.
 
 - `make test`
 
-    Runs the project's distribution unit tests under `t/`:
+    Builds the source files as necessary, installs required distribution
+    dependencies, and executes the distribution tests beneath `t/` in
+    the development tree. The target also invokes `test-local`.
 
-        prove -I lib -I local/lib/perl5 -v t/
+- `make test-local`
 
-    `make test` also runs any project-specific `test-local::` recipes
-    defined in `project.mk`.
+    An extension point for project-specific development testing activities.
+    Projects may extend this target using a double-colon rule in
+    `project.mk`. Distribution tests should not depend on preparation
+    performed by this target.
 
-    Projects may have tests that exercise development infrastructure,
-    external services, generated artifacts, or other behavior that should
-    not be included in the CPAN distribution. These can be added through
-    the `test-local::` extension point:
+- `make author-local`
 
-        test-local::
-            ./bin/test-integration
-
-    The double-colon form allows `project.mk` to extend the managed
-    `test-local` target without replacing it.
-
-    `make test` also recognizes the conventional extended-test
-    directories `xt/author/`, `xt/release/`, and `xt/smoke/`. These
-    test suites are not run by default, but may be enabled through the
-    corresponding environment or make variables:
-
-        AUTHOR_TESTING=1 make test
-        RELEASE_TESTING=1 make test
-        AUTOMATED_TESTING=1 make test
-
-    When enabled, `make test` invokes the corresponding test target after
-    the normal `t/` test suite and `test-local::` recipes have completed.
+    Discovers and installs Perl module dependencies required by the
+    selected author tests into `local/`. These dependencies are managed
+    independently of the distribution dependencies.
 
 - `make test-author`
 
-    Runs tests under `xt/author/`:
+    Executes the tests selected by `AUTHOR_TESTS`, which defaults to the
+    `.t` files directly beneath `xt/author/`. Subdirectories are not
+    searched by default. The same variable controls dependency discovery
+    by `make author-local`.
 
-        prove -I lib -I local/lib/perl5 -r xt/author
+        make author-local
+        make test-author
 
-    The `xt/author/` directory is created automatically if it does not
-    already exist.
-
-    This target uses a double-colon rule and may therefore be extended in
-    `project.mk` without replacing the managed target:
-
-        test-author::
-            ./bin/check-generated-docs
+    Both targets perform no default operation when `AUTHOR_TESTS` is empty.
+    `make test-author` does not build source files or install dependencies.
 
 - `make test-release`
 
-    Runs tests under `xt/release/`:
-
-        prove -I lib -I local/lib/perl5 -r xt/release
-
-    The `xt/release/` directory is created automatically if it does not
-    already exist.
-
-    The target may be extended in `project.mk` using `test-release::`.
+    An extension point for project-specific release qualification. Define
+    the desired procedure using `test-release::` in `project.mk`. CMB does
+    not provide a default release testing procedure.
 
 - `make test-smoke`
 
-    Runs tests under `xt/smoke/`:
+    Executes the tests explicitly selected by `SMOKE_TESTS` without
+    building source files or installing dependencies. For example:
 
-        prove -I lib -I local/lib/perl5 -r xt/smoke
+        make test-smoke SMOKE_TESTS=t/01-basic.t
 
-    The `xt/smoke/` directory is created automatically if it does not
-    already exist.
+    If `SMOKE_TESTS` is empty, no tests are executed by the default recipe.
+    The target may be extended using `test-smoke::` in `project.mk`.
 
-    The target may be extended in `project.mk` using `test-smoke::`.
-
-- `make test-all`
-
-    Runs the complete test suite: distribution tests under `t/`, any
-    project-specific `test-local::` recipes, and the author, release, and
-    smoke test suites.
-
-    It is equivalent to running:
-
-        make test AUTHOR_TESTING=1 RELEASE_TESTING=1 AUTOMATED_TESTING=1
-
-    The extended test directories follow established Perl distribution
-    conventions. `CPAN::Maker::Bootstrapper` preserves those conventions
-    rather than requiring imported or existing projects to reorganize
-    their tests.
+    See [README-TESTING.md](https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md)
+    for details on test selection, dependency management, and specialized
+    testing workflows.
 
 - `make tidy`
 
@@ -1816,16 +1806,14 @@ If you want to generate `README.md` from a custom source, create a
     See ["IMPORTING FILES"](#importing-files) for the manifest format and available
     file-selection options.
 
-- publish-to-cpan
+- add-plugin
 
-        cmb publish-to-cpan distribution.tar.gz [username [password]]
+    Registers an installed extension in the current project.
 
-    Uploads a distribution tarball to PAUSE.
+        cmb add-plugin Example
 
-    The username and password may be supplied as arguments or through
-    `PAUSE_USER` and `PAUSE_PASSWORD`. Normally this command is invoked
-    by `make publish`, which rebuilds and tests the distribution before
-    uploading it.
+    Normally this command is invoked through `make add-plugin` so that
+    the managed build framework is also refreshed. See ["EXTENSIONS"](#extensions).
 
 - resolve-vars
 
@@ -1835,7 +1823,7 @@ If you want to generate `README.md` from a custom source, create a
     with values drawn from the environment (or from a `--vars-file`). This
     is the mechanism the generated `Makefile` uses to turn `.pm.in` and
     `.pl.in` sources into their built `.pm`/`.pl` counterparts -- for
-    example filling `2.6.3` from the `VERSION` file or
+    example filling `2.6.4` from the `VERSION` file or
     `@BUILD_DATE@` at build time.
 
     A placeholder is required to have a value only when it appears in live
@@ -1854,7 +1842,7 @@ If you want to generate `README.md` from a custom source, create a
     warning and is left in place literally (as `@TOKEN@`) rather than being
     substituted to an empty string.
 
-    See ["`--vars-file`"](#vars-file) and ["`--strict, --no-strict`"](#strict-no-strict).
+    See `--vars-file` and `--strict, --no-strict` under ["OPTIONS"](#options).
 
 # OPTIONS
 
@@ -2026,7 +2014,7 @@ Two extensions illustrate this approach:
     Integrates large language models into development workflows, providing
     commands for tasks such as source code review and documentation analysis.
 
-- `CPAN::Maker::Bootstrapper::Role::PAUSEUpload`
+- `CPAN::Maker::Bootstrapper::Role::PAUSE`
 
     Integrates distribution uploads to PAUSE (the Perl Authors Upload Server)
     into the project's release workflow.
@@ -2072,6 +2060,22 @@ registration when checking out the project.
 
 Those developers must also install the corresponding Perl extension
 distribution.
+
+## Publishing to CPAN
+
+CPAN publishing is an optional extension rather than a requirement of
+the Bootstrapper build framework.
+
+Install and register the PAUSE plugin in your project:
+
+    cpanm CPAN::Maker::Bootstrapper::Role::PAUSE
+    make add-plugin PLUGIN=PAUSE
+
+The plugin provides the `make publish` target, which incorporates
+distribution validation into the publishing process.
+
+Refer to the PAUSE plugin documentation for its commands, credential
+configuration, and publishing procedures.
 
 ## Extension Components
 
@@ -2322,8 +2326,8 @@ change. Every legitimate customization has a sanctioned hook that survives
     - **Extend cleanup** -- a `clean-local::` double-colon rule to remove
     your own generated files, and `CLEANFILES +=` for anything else.
 
-    See ["What Belongs in `project.mk`"](#what-belongs-in-project-mk) for worked examples of each, and
-    ["What Does NOT Belong in `project.mk`"](#what-does-not-belong-in-project-mk) for the line between your extensions
+    See ["What Belongs in `project.mk`"](#what-belongs-in-projectmk) for worked examples of each, and
+    ["What Does NOT Belong in `project.mk`"](#what-does-not-belong-in-projectmk) for the line between your extensions
     and the managed core.
 
 - **Build-behavior toggles** (dependency scanning, linting, syntax
@@ -2392,9 +2396,9 @@ to exclude from syntax and POD checks
 or strip it entirely from the built `.pm`
 - `PERLINCLUDE="-I path"` - additional include paths used during
 the `perl -wc` syntax check. Defaults to `-I lib -I local/lib/perl5`
-for hermetic checking; see ["The local dependency library"](#the-local-dependency-library).
+for project-local checking; see ["The local dependency library"](#the-local-dependency-library).
 - `CPAN_INSTALLER=cpm|carton` - selects the installer used to
-populate `local/` for hermetic syntax checking. Auto-detected (`cpm`
+populate `local/` for syntax checking and testing. Auto-detected (`cpm`
 preferred) if unset.
 
 Two further toggles, `CMB_UPDATE_CHECK` and `CMB_VERSION_DRIFT`, are set
@@ -2457,12 +2461,24 @@ the right place for durable, machine- or project-wide build settings such as
 
 - Extending the test recipe
 
-    Projects may have development or integration tests that should not be
-    included in the CPAN distribution. Add them to `make test` by
-    extending `test-local` with a double-colon rule:
+    Use `test-local` to incorporate additional development testing
+    activities into `make test`, such as tests that use an alternative
+    test harness. Distribution tests should not depend on preparation
+    performed by this extension point.
 
-        test-local::
-            prove -I lib -v xt/
+    For independently executable collections of author tests, delegate to
+    `test-author` rather than duplicating the test harness invocation:
+
+        .PHONY: test-integration
+        test-integration: ## run integration tests
+            $(NO_ECHO)$(MAKE) test-author AUTHOR_TESTS="$(INTEGRATION_TESTS)"
+
+    Define `INTEGRATION_TESTS` in `project.mk` to identify the desired
+    collection. Prepare its Perl module dependencies separately using
+    `author-local` with the same test selection.
+
+    See [README-TESTING.md](https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md)
+    for examples of project-specific testing targets.
 
 ## What Does NOT Belong in `project.mk`
 
@@ -2517,16 +2533,6 @@ The following targets manage the lifecycle of the build system itself:
     Checks MetaCPAN to see if a newer version of
     `CPAN::Maker::Bootstrapper` is available.
 
-- `make publish`
-
-    Builds the distribution tarball, unpacks it into a temporary directory,
-    runs its normal `Makefile.PL`, build, and test sequence, and uploads
-    the tarball to PAUSE if all checks succeed.
-
-    Set the PAUSE credentials with:
-
-        make publish PAUSE_USER=username PAUSE_PASSWORD=password
-
 - `make upgrade`
 
     Checks MetaCPAN, installs the latest version via `cpanm`, then
@@ -2552,7 +2558,6 @@ The following targets manage the lifecycle of the build system itself:
         .includes/version.mk
         .includes/bash-completion.mk
         .includes/modulino.mk
-        .includes/publish.mk
 
     Your `project.mk`, `buildspec.yml`, `requires`, `VERSION`, source
     files and tests are **never** touched by `make update`.
@@ -2627,11 +2632,17 @@ distribution metadata:
     F<recommends>
     F<suggests>
 
+Dependencies required exclusively by author tests are discovered and
+installed separately using `make author-local`. They are installed
+into the same `local/` library but are not incorporated into the
+distribution dependency metadata by this operation.
+
 Distribution dependency scanning is controlled by `SCAN`. Set
 `SCAN=OFF` to skip updates to `requires`, `test-requires`,
 `recommends`, and `suggests` for a build; the default is `ON`.
 
-To prevent an entry from being removed by a rescan, prefix the module
+To prevent an entry in a distribution dependency file from being
+removed by a rescan, prefix the module
 name with `+`. These entries are sticky and survive all subsequent
 scans even if the scanner no longer detects them.  To pin a specific
 version, simply edit the version number in the `requires` file. If
@@ -2651,20 +2662,25 @@ required._
 
 ### The local dependency library
 
-Syntax checking is performed in a _hermetic_ environment: each
+Syntax checking is performed in a project-local environment: each
 generated `.pm` is compiled with `perl -wc` against `lib` and a
-project-local library at `local/lib/perl5` only, with `PERL5LIB`
-explicitly cleared for the check. This ensures a module's dependencies
-are actually declared and installed, rather than being satisfied by
-chance from whatever happens to be in your `PERL5LIB` or system
-`@INC`. A dependency that compiles on your machine but is missing
-from the declared dependency set will fail the build here instead of
-surprising you on a clean install or CI box.
+project-local library at `local/lib/perl5`, with `PERL5LIB`
+explicitly cleared for the check. This reduces reliance on modules
+installed outside the project and helps expose undeclared dependencies.
+The local library may accumulate modules installed for author tests
+or earlier versions of the software. An independently prepared build
+environment provides additional assurance that the distribution's
+dependency declarations are complete.
 
-To populate that library, the build installs your declared dependencies into
-`local/` using `cpm` (preferred) or `carton`:
+To populate that library, the build installs required runtime and
+distribution test dependencies into `local/` using `cpm` (preferred)
+or `carton`:
 
-    make local # installs requires/recommends/suggests/test-requires into local/lib/perl5
+    make local
+
+Dependencies classified as `recommends` or `suggests` are not
+automatically installed. Author test dependencies can be installed
+explicitly using `make author-local`.
 
 This runs automatically as a prerequisite of the module build, so a
 normal `make` installs dependencies first, then syntax-checks against
@@ -2683,13 +2699,11 @@ affecting how anything else resolves -- annotate that module's entry
 in `requires` with `mirror=`, `url=`, or `dist=` (see
 ["build-mirrors"](#build-mirrors)).
 
-The `+` prefix has a second use beyond protecting mirror annotations.
-Because the check is hermetic, **a module reached only at runtime will not
-be found unless it is declared**. Static scanning (`scandeps-static.pl`)
-cannot see a dependency loaded dynamically -- for example a module pulled
-in through a method call rather than a `use` statement -- so it will never
-add it to `requires`. Declare such modules explicitly with `+`, which
-makes the entry sticky and survives every rescan:
+The `+` prefix also allows authors to declare required dependencies
+that static scanning (`scandeps-static.pl`) cannot discover, such as a
+module loaded dynamically through a method call rather than a `use`
+statement. Declare such modules explicitly in `requires` with `+`,
+which makes the entry sticky and preserves it across rescans:
 
     +Log::Log4perl    # loaded at runtime via a framework call; scanner can't see it
 
@@ -2787,7 +2801,8 @@ project build.
 
 `make build-ci` provides the corresponding local clean-room build. It
 uses the current working tree as its source, copies that tree into a
-disposable container build directory, and invokes `builder` there.
+disposable container build directory, removes the copied `local/`
+directory, and invokes `builder` there.
 
 This separation keeps `builder` independent of repository hosting,
 branch selection, and source-control workflow while allowing the same
@@ -3004,12 +3019,15 @@ build environment.
 
 Unlike a CI workflow that clones the repository, `build-ci` uses the
 current working tree as its source. The project is mounted read-only,
-copied into the container build area, and then passed to `builder`.
+copied into the container build area, and then passed to `builder`
+after the copied `local/` directory has been removed.
 
 This means the build reflects the files currently present on disk,
 including uncommitted changes and untracked files.
 
-The source tree itself is not modified by the container build.
+The local Perl module installation is therefore reconstructed independently
+of the author's existing `local/` directory. The source tree itself
+is not modified by the container build.
 
 `make build-ci` accepts the following variables:
 
@@ -3034,6 +3052,11 @@ the output is also written to `BUILD_LOG`.
 
 `builder` recognizes project files that supply additional build
 requirements without modifying `builder` itself.
+
+- `build-requires`
+
+    Additional Perl modules required to build the project. `builder`
+    installs these dependencies before invoking the project build.
 
 - `build-apt-deps`
 
@@ -3068,9 +3091,9 @@ These files describe build inputs. For environment variables use
 
 ### `perlcritic` and `perltidy` Gates
 
-During a CI build, the build script enables `PERLTIDY` and
-`PERLCRITIC` when it can find the corresponding configuration files
-in the project.
+Linting is disabled by default in the builder. To enable it, set
+`LINT=on` in `builder.env` and provide the appropriate lint profiles
+as described under ["Environment variables"](#environment-variables).
 
 For reproducible CI builds, keep the project's `perltidyrc` and
 `perlcriticrc` aligned with the configuration used in your development
@@ -3079,17 +3102,12 @@ environment.
 Many editors and IDEs run Perltidy or Perl::Critic automatically while
 you work. If those tools use a personal configuration that differs from
 the project's checked-in configuration, code that appears clean locally
-may fail during `build-ci`.
-
-When a project-local `perltidyrc` or `perlcriticrc` is present,
-`build-ci` uses it to enforce the project's formatting and critic
-policies in the clean build environment. If no project-local
-configuration can be discovered, the corresponding check is disabled
-rather than falling back to the tool's default configuration.
+may fail when linting is enabled during `build-ci`.
 
 ### See Also
 
-["make workflow"](#make-workflow), ["make build-ci"](#make-build-ci)
+See the `make workflow` entry under ["Makefile Targets"](#makefile-targets) and
+["make build-ci"](#make-build-ci).
 
 # PREREQUISITES
 
@@ -3099,16 +3117,17 @@ The following tool(s) must be on your `PATH`:
 - `make` - GNU make is required to build the project
 - `curl` - used by `make upgrade` to query MetaCPAN
 - `cpm` or `carton` - installs declared dependencies into a
-project-local library (`local/lib/perl5`) for hermetic syntax checking
+project-local library (`local/lib/perl5`) for syntax checking and testing
 
 You can set make variables like `SYNTAX_CHECKING` in `config.mk`, which
 is included on every invocation of `make`, to alter build behavior -- for
 example `SYNTAX_CHECKING=OFF` to skip the check when neither installer is
-present (undeclared dependencies then go undetected).
+present (this also disables a check that can expose undeclared
+dependencies).
 
 _Note: neither `cpm` nor `carton` is a hard prerequisite of
 `CPAN::Maker::Bootstrapper` itself; they are needed only to populate the
-local library for hermetic checking. `cpm` is preferred for its
+local library for development and testing. `cpm` is preferred for its
 multi-mirror support (see ["build-mirrors"](#build-mirrors))._
 
 # CAVEATS
@@ -3151,17 +3170,19 @@ in `project.mk`:
 
     lib/Foo/Bar.pm: lib/Foo.pm
 
-See ["Inter-module dependencies"](#inter-module-dependencies) for details.
+See the inter-module dependencies entry under ["CUSTOM BUILD TARGETS"](#custom-build-targets)
+for details.
 
-Another cause is a real dependency that is not installed in
-`local/`. Because syntax checking runs against `local/lib/perl5`
-with `PERL5LIB` cleared, a dependency that is present elsewhere on
-your system but not declared will fail here. 
+Another cause is a required dependency that is not available to the
+Perl interpreter. Syntax checking clears `PERL5LIB` and includes
+`lib/` and `local/lib/perl5` by default. This helps expose undeclared
+dependencies, although modules available through Perl's standard
+include paths may still be found.
 
 Confirm it is in `requires` (add it with a sticky `+` if the scanner
 can't see it -- see ["Dependencies Management"](#dependencies-management)), then `make local`
-to install it. This is the check working as intended: it catches a
-missing declaration on your machine instead of on someone else's.
+to install it. This can expose a missing declaration on your machine
+instead of on someone else's.
 
 If the module genuinely cannot be loaded outside its runtime
 environment (an Apache handler, a mod\_perl module, etc.), add it to
@@ -3190,6 +3211,29 @@ You can also disable individual features:
     make SCAN=OFF             # skip distribution dependency scanning only
     make LINT=OFF             # skip all linting only
     make SYNTAX_CHECKING=OFF  # skip syntax checking only
+
+## How do I run a single test without rebuilding the distribution?
+
+    make test-smoke SMOKE_TESTS=t/01-basic.t
+
+This executes the selected test against the existing development
+sources and local Perl installation without rebuilding the software
+or installing dependencies. If you have changed a source template,
+regenerate the corresponding source file first, for example with
+`make check`.
+
+## How do I install dependencies for author tests?
+
+    make author-local
+    make test-author
+
+Both targets use `AUTHOR_TESTS` to select tests. By default, they
+operate on test files directly beneath `xt/author/`. Dependencies
+needed exclusively by author tests are not added to the distribution's
+dependency declarations by `author-local`.
+
+See [README-TESTING.md](https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md)
+for examples of selecting tests and organizing specialized test suites.
 
 ## Why should I commit config.mk to my project?
 
@@ -3270,7 +3314,8 @@ When `DARKPAN_REQUIRES` is enabled, `cpanfile.darkpan` and
 files. They are therefore subject to the normal git tracking check. If
 the developer wants to include these generated manifests in the
 distribution without tracking them in the repository, they may be
-added explicitly to `extra-files.skip`. See ["DARKPAN\_REQUIRES"](#darkpan_requires).
+added explicitly to `extra-files.skip`. See the `DARKPAN_REQUIRES`
+entry under ["Makefile Targets"](#makefile-targets).
 
 ## I want to pin a version or add a module the scanner missed
 
@@ -3444,8 +3489,8 @@ This requires `Log::Log4perl` to be installed at runtime.
 
 `CPAN::Maker::Bootstrapper` scans your project to discover
 dependencies and installs them into an isolated build environment for
-syntax checking. This prevents modules installed in the developer's
-local environment from masking undeclared dependencies.
+syntax checking. This reduces the possibility that modules installed
+outside the project mask undeclared dependencies.
 
 Because your code does not directly load `Log::Log4perl`, the
 dependency scanner may not discover it. Furthermore, `CLI::Simple`
@@ -3522,11 +3567,12 @@ See `Makefile.PL`, `META.json`, or `META.yml` in the distribution
 for the authoritative dependency set.
 
 Some optional features require additional dependencies only when those
-features are used.
+features are used. Dependencies needed exclusively for author tests
+are managed separately and are not part of the distribution metadata.
 
 # VERSION
 
-This documentation refers to version 2.6.3
+This documentation refers to version 2.6.4
 
 # AUTHOR
 

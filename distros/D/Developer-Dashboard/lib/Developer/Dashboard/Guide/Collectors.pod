@@ -342,8 +342,45 @@ where the configured icon is a template, never the template
 itself - then the label. On macOS the opt-in is a move, not
 a copy: a collector with C<macmenu> true leaves the
 C<d2 ps1> line, to save terminal space, while the menu
-carries it. The dashboard is unchanged by the move - the
-collector still shows in the page's status strip.
+carries it. On any other platform, where no system menu
+renders the collector, the opt-in changes nothing: the
+collector stays on the C<d2 ps1> line exactly as if it
+had not opted in. The page's status strip follows the prompt:
+where a system menu renders the collector, it leaves the
+strip as it leaves the prompt, and on any other platform
+it shows in the strip exactly as it shows on the prompt.
+
+The entries are interactive. Clicking an entry runs that
+entry's collector once, on demand: the run is the collector's
+own command or code, and it changes neither the collector's
+schedule nor its configuration. When the run completes, the
+entry updates at once, in place, presenting the fresh
+result exactly as a rebuilt menu would present it: the
+entry's text recomposed from the new capture, with the
+fresh status. Moving the pointer over
+an entry opens the entry's submenu, whose one item shows
+the hint: a summary of the last captured result for that
+collector. Moving the pointer away closes the submenu.
+Clicking the hint item opens a window with the full last
+captured detail, in a scrollable view, with a close button
+that dismisses it. The window is modal: choosing the hint
+item closes the menu, as choosing any menu item does,
+while the window stands, and opening it disturbs no
+running collector. Hovering and opening the detail window never run
+anything themselves: both show the last captured result,
+exactly as it stands. The hint and the detail keep pace
+with the entry: after a click-run they take the fresh
+capture at once, as the entry does, and whenever a newer
+result is captured while the menu stands they refresh to
+it - a hint already on screen updates its text where it
+stands.
+
+A click-run that fails shows the failure on the entry in the
+same way a scheduled failure is shown, and the hint and the
+detail window carry the error summary; a failed run never
+takes the menu down. A collector with no captured result yet
+says so in plain words, in the hint and in the detail window
+alike.
 
 A collector with an indicator but no C<macmenu> is invisible
 to the menu and unchanged everywhere else: it still shows on

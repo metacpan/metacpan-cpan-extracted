@@ -14,8 +14,8 @@ distributions, so that the overall probability of failure could be computed.
 This example demonstrates:
 
 - An input .yg that is exactly the same as the Bison input file, except for
-  the addition of unaction blocks.
-- Sophisticated unaction blocks that remove elements from the global data
+  the addition of YAGG_UNDO blocks.
+- Sophisticated YAGG_UNDO blocks that remove elements from the global data
   structure.
 - The use of sophisticated constraint checks during generation, such as
   disallowing fault trees containing cycles.

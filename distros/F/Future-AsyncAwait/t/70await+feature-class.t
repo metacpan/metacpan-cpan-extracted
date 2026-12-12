@@ -42,8 +42,9 @@ no warnings 'experimental::class';
 
       method count { $_times_thunked }
 
-      async method thunk {
-         my ( $f ) = @_;
+      # use a signature so we test RT183938
+      async method thunk ( $f )
+      {
          await $f;
          $_times_thunked++;
          return "result";

@@ -10,6 +10,9 @@ use lib File::Spec->catdir( $FindBin::Bin, '..', 'lib' );
 
 use File::Temp qw(tempdir);
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use Time::HiRes qw(time sleep);
 
 use Developer::Dashboard;

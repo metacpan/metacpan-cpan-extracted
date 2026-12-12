@@ -1,0 +1,85 @@
+{
+   "exchanges" : [
+      {
+         "label" : "send a zone file with every type",
+         "request" : {
+            "body" : "zone=capture-file.test&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture-file.test.+hostmaster.capture-file.test.+(+2026010101+7200+900+1209600+3600+)%0D%0A%40%09IN%09NS%09ns1.capture-file.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0Aprobe-a%09IN%09A%09192.0.2.70%0D%0Aprobe-aaaa%09IN%09AAAA%092001%3Adb8%3A%3A70%0D%0Aprobe-afsdb%09IN%09AFSDB%091+afs.example.net.%0D%0Aprobe-alias%09IN%09ALIAS%09target.example.net.%0D%0Aprobe-caa%09IN%09CAA%090+issue+%22ca.example.net%22%0D%0Aprobe-cname%09IN%09CNAME%09target.example.net.%0D%0Aprobe-dname%09IN%09DNAME%09target.example.net.%0D%0Aprobe-ds%09IN%09DS%0912345+8+2+0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef%0D%0Aprobe-hinfo%09IN%09HINFO%09%22PC%22+%22Windows%22%0D%0Aprobe-https%09IN%09HTTPS%091+.+alpn%3D%22h2%22%0D%0Aprobe-loc%09IN%09LOC%0951+30+12.748+N+0+7+39.611+W+0.00m+1m+10000m+10m%0D%0Aprobe-mx%09IN%09MX%0920+mx.example.net.%0D%0Aprobe-naptr%09IN%09NAPTR%09100+10+%22u%22+%22E2U%2Bsip%22+%22!%5E.*%24!sip%3Ainfo%40example.net!%22+.%0D%0Aprobe-ns%09IN%09NS%09ns.example.net.%0D%0Aprobe-ptr%09IN%09PTR%09host.example.net.%0D%0Aprobe-rp%09IN%09RP%09admin.example.net.+info.example.net.%0D%0Aprobe-spf%09IN%09SPF%09%22v%3Dspf1+-all%22%0D%0Aprobe-srv%09IN%09SRV%090+5+443+server.example.net.%0D%0Aprobe-sshfp%09IN%09SSHFP%091+1+123456789abcdef67890123456789abcdef67890%0D%0Aprobe-svcb%09IN%09SVCB%091+svc.example.net.%0D%0Aprobe-tlsa%09IN%09TLSA%093+1+1+0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef%0D%0Aprobe-txt%09IN%09TXT%09%22plain+text%22%0D%0Aprobe-uri%09IN%09URI%0910+1+%22https%3A%2F%2Fexample.net%2F%22%0D%0Aprobe-bogus%09IN%09BOGUS%09data%0D%0Aprobe-generic%09IN%09TYPE65534%09%5C%23+4+0A000001%0D%0Aprobe-last%09IN%09A%09192.0.2.71%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-file.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file with every type, as stored",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-file.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-file.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-file.test. ; Responsible person\r\n\t\t\t  2026010101   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-file.test.\r\nns1\t\tA\t192.0.2.1\r\nprobe-a\t\tA\t192.0.2.70\r\nprobe-aaaa\t\tAAAA\t2001:db8::70\r\nprobe-afsdb\t\tAFSDB\t1 afs.example.net.\r\nprobe-caa\t\tCAA\t0 issue \"ca.example.net\"\r\nprobe-cname\t\tCNAME\ttarget.example.net.\r\nprobe-dname\t\tDNAME\ttarget.example.net.\r\nprobe-ds\t\tDS\t12345 8 2 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\r\nprobe-generic\t\tTYPE65534\t\\# 4 0A000001\r\nprobe-hinfo\t\tHINFO\t\"PC\" \"Windows\"\r\nprobe-last\t\tA\t192.0.2.71\r\nprobe-loc\t\tLOC\t51 30 12.748 N 0 07 39.611 W 0.00m\r\nprobe-mx\t\tMX\t20 mx.example.net.\r\nprobe-naptr\t\tNAPTR\t100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:info@example.net!\" .\r\nprobe-ns\t\tNS\tns.example.net.\r\nprobe-ptr\t\tPTR\thost.example.net.\r\nprobe-rp\t\tRP\tadmin.example.net. info.example.net.\r\nprobe-spf\t\tSPF\t\"v=spf1 -all\"\r\nprobe-srv\t\tSRV\t0 5 443 server.example.net.\r\nprobe-tlsa\t\tTLSA\t3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\nprobe-txt\t\tTXT\t\"plain text\"\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record to that zone",
+         "request" : {
+            "body" : "zone=capture-file.test&name=touch&type=A&data=192.0.2.72",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for touch.capture-file.test to zone capture-file.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file with every type, after a record command",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-file.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-file.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-file.test. ; Responsible person\r\n\t\t\t  2026120901   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-file.test.\r\nns1\t\tA\t192.0.2.1\r\nprobe-a\t\tA\t192.0.2.70\r\nprobe-aaaa\t\tAAAA\t2001:db8::70\r\nprobe-afsdb\t\tAFSDB\t1 afs.example.net.\r\nprobe-caa\t\tCAA\t0 issue \"ca.example.net\"\r\nprobe-cname\t\tCNAME\ttarget.example.net.\r\nprobe-dname\t\tDNAME\ttarget.example.net.\r\nprobe-ds\t\tDS\t12345 8 2 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\r\nprobe-generic\t\tTYPE65534\t\\# 4 0A000001\r\nprobe-hinfo\t\tHINFO\t\"PC\" \"Windows\"\r\nprobe-last\t\tA\t192.0.2.71\r\nprobe-loc\t\tLOC\t51 30 12.748 N 0 07 39.611 W 0.00m\r\nprobe-mx\t\tMX\t20 mx.example.net.\r\nprobe-naptr\t\tNAPTR\t100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:info@example.net!\" .\r\nprobe-ns\t\tNS\tns.example.net.\r\nprobe-ptr\t\tPTR\thost.example.net.\r\nprobe-rp\t\tRP\tadmin.example.net. info.example.net.\r\nprobe-spf\t\tSPF\t\"v=spf1 -all\"\r\nprobe-srv\t\tSRV\t0 5 443 server.example.net.\r\nprobe-tlsa\t\tTLSA\t3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\nprobe-txt\t\tTXT\t\"plain text\"\r\ntouch\t\tA\t192.0.2.72\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove capture-file.test",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=capture-file.test"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-file.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/6.0.120.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-zone-file-types",
+   "server" : "6.0"
+}

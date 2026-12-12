@@ -9,7 +9,7 @@ use SelectPdf::WebElementsClient;
 use strict;
 our @ISA = qw(SelectPdf::ApiClient);
 
-our $VERSION = '1.6.0';
+our $VERSION = '1.7.0';
 
 =head1 NAME
 
@@ -95,7 +95,7 @@ For more details and full list of parameters see L<Html To Pdf API|https://selec
 
 =head1 METHODS
 
-=head2 new( $apiKey )
+=head2 new( $apiKey, $baseUrl )
 
 Construct the Html To Pdf Client.
 
@@ -109,10 +109,13 @@ keyless demo endpoint - output is watermarked and capped at 5 pages, but no sign
 Parameters:
 
 - $apiKey API Key. Undef, empty or "demo" selects the keyless demo endpoint.
+
+- $baseUrl Optional API base URL (for example https://api.example.com). Undef uses the global base URL, the SELECTPDF_API_BASE_URL environment variable or the default (https://selectpdf.com).
 =cut
 sub new {
     my $type = shift;
     my $apiKey = shift;
+    my $baseUrl = shift;
     my $self = $type->SUPER::new;
 
     # Names of the parameters the demo endpoint clamped / dropped on the most recent conversion.
@@ -123,16 +126,18 @@ sub new {
 
     if ($demo) {
         # API endpoint (keyless demo)
-        $self->{apiEndpoint} = "https://selectpdf.com/api2/convert/demo/";
+        $self->_setApiEndpointPath("/api2/convert/demo/");
         $self->{isDemoMode} = 1;
         # Demo is keyless. The "key" parameter is not sent.
     }
     else {
         # API endpoint
-        $self->{apiEndpoint} = "https://selectpdf.com/api2/convert/";
+        $self->_setApiEndpointPath("/api2/convert/");
         $self->{isDemoMode} = 0;
         $self->{parameters}{"key"} = $apiKey;
     }
+
+    $self->setApiBaseUrl($baseUrl) if defined($baseUrl);
 
     bless $self, $type;
     return $self;

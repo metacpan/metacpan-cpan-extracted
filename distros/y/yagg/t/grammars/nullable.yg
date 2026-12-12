@@ -1,0 +1,6 @@
+// A nullable nonterminal. The generator once reused the output of t when it
+// had rendered no tokens, after t had changed to NUM, so tokens went missing:
+// "+ + + 1" twice at length 5 instead of "+ + + + 1" and "1 + + + 1".
+%%
+exp : t | exp PLUS t ;
+t : | NUM ;

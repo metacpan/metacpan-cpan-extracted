@@ -3,7 +3,7 @@ package Developer::Dashboard::Web::App;
 use strict;
 use warnings;
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 use Capture::Tiny qw(capture);
 use Digest::SHA qw(sha256_hex);
@@ -4391,9 +4391,19 @@ sub _page_status_payload {
           && ref($unchanged_ref) eq 'SCALAR'
           && $$unchanged_ref;
     }
+    # Issue 294: the payload builder applies the prompt rule for
+    # macmenu-moved indicators, so every path that draws on this
+    # payload - the server render, the live repaint's snapshot and
+    # single rows, and the /system/status route - needs the platform
+    # supplied the way the product derives it elsewhere: the mapping
+    # the menu worker uses, from the interpreter's own platform name.
+    my $platform = $^O eq 'darwin' ? 'macos'
+      : $^O eq 'MSWin32' ? 'windows'
+      : $^O eq 'linux'   ? 'ubuntu'
+      : 'unsupported';
     return defined $inventory
-      ? $indicators->page_header_payload( indicators => $inventory )
-      : $indicators->page_header_payload;
+      ? $indicators->page_header_payload( indicators => $inventory, platform => $platform )
+      : $indicators->page_header_payload( platform => $platform );
 }
 
 # _session_cookie($session_id, $secure)

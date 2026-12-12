@@ -1,0 +1,141 @@
+{
+   "exchanges" : [
+      {
+         "label" : "clear the cache",
+         "request" : {
+            "method" : "GET",
+            "target" : "/clearcache"
+         },
+         "response" : {
+            "body" : "OK - Cache cleared\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "reload every zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/reloadall"
+         },
+         "response" : {
+            "body" : "OK - Reloading all zones\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "reload one zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/loadzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "OK - Reloaded zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "reload an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/loadzone?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "configuration",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getconfig"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "plug-in state without a plug-in",
+         "request" : {
+            "method" : "GET",
+            "target" : "/pluginstate"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "state of an unknown plug-in",
+         "request" : {
+            "method" : "GET",
+            "target" : "/pluginstate?name=No+such+plug-in"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "configuration of an unknown plug-in",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getpluginconfig?name=No+such+plug-in"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "configuration of an unknown plug-in id",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getpluginconfig?id=00000000-0000-0000-0000-000000000000"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-misc",
+   "server" : "5.0"
+}

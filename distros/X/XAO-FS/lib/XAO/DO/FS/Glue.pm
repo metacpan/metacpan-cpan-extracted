@@ -997,6 +997,86 @@ sub _default_change ($%) {
 
 ###############################################################################
 
+=item _index_change (%)
+
+Adds, drops or changes indexes on the given fields both in memory
+structures AND in the database tables. Values are hash references with
+the new 'index' and 'unique' flags.
+
+=cut
+
+sub _index_change ($%) {
+    my $self=shift;
+    my $flist=get_args(\@_);
+
+    my $desc=$self->_class_description;
+    my $table=$desc->{'table'};
+
+    my $connector_field=$self->_connector_field;
+
+    my $driver=$self->_driver;
+
+    # Checking for duplicates before altering anything, MySQL would
+    # otherwise fail on the whole ALTER TABLE with a less clear message.
+    #
+    foreach my $name (sort keys %$flist) {
+        my $fdesc=$desc->{'fields'}->{$name} || throw $self "- something went wrong";
+
+        next unless $flist->{$name}->{'unique'};
+        next if $fdesc->{'unique'};
+
+        my $dups=$driver->index_duplicates($table,$name,$connector_field);
+
+        !@$dups ||
+            throw $self "- can't make '$name' unique, there are duplicate values".
+                        ($connector_field ? " within the same container" : "").
+                        " ('".join("', '",@$dups)."')";
+    }
+
+    my $csh=$driver->index_change_prepare($table,$connector_field);
+
+    my $kind=sub { $_[0]->{'unique'} ? 'unique' : ($_[0]->{'index'} ? 'index' : 'none') };
+
+    foreach my $name (sort keys %$flist) {
+        my $fdesc=$desc->{'fields'}->{$name};
+
+        my $old={
+            index   => ($fdesc->{'index'} || $fdesc->{'unique'}) ? 1 : 0,
+            unique  => $fdesc->{'unique'} ? 1 : 0,
+        };
+
+        my $new=$flist->{$name};
+
+        dprint "...field '$name', changing index from '",$kind->($old),"' to '",$kind->($new),"'";
+
+        $driver->index_change_field($csh,$name,$old,$new);
+    }
+
+    dprint "....preparing to execute, LAST CHANCE TO ABORT";
+    sleep 3;
+    dprint ".....executing";
+
+    my $sql=$driver->index_change_execute($csh);
+
+    dprint "....SQL: ",($sql // 'nothing to change in the table');
+
+    foreach my $name (keys %$flist) {
+        my $fdesc=$desc->{'fields'}->{$name};
+
+        $fdesc->{'index'}=$flist->{$name}->{'index'} ? 1 : 0;
+        $fdesc->{'unique'}=$flist->{$name}->{'unique'} ? 1 : 0;
+
+        my $uid=$driver->unique_id('Global_Fields','field_name',$name,'table_name',$table);
+        $driver->update_fields('Global_Fields',$uid,{
+            index => $fdesc->{'unique'} ? 2 : ($fdesc->{'index'} ? 1 : 0),
+        });
+    }
+
+    dprint "...done";
+}
+
+###############################################################################
+
 =item _class_description ()
 
 Returns hash reference describing fields of the class name given.
@@ -2378,6 +2458,22 @@ sub _consistency_checked($) {
     return $self->_driver->consistency_checked;
 }
 
+# Returns the name of the field connecting objects of the current class
+# to their containers, or undef for classes stored directly in lists on
+# FS::Global (these have no connector field).
+#
+sub _connector_field ($) {
+    my $self=shift;
+
+    my $fields=$self->_class_description->{'fields'};
+
+    foreach my $name (keys %$fields) {
+        return $name if $fields->{$name}->{'type'} eq 'connector';
+    }
+
+    return undef;
+}
+
 # Adds new data field to the hash object.
 #
 sub _add_data_placeholder ($%) {
@@ -2398,10 +2494,15 @@ sub _add_data_placeholder ($%) {
     undef $args;
 
     # Checking if this is a hash in a list stored in some other hash
-    # other then Global.
+    # other then Global -- such tables have a connector field.
     #
-    my $upper_class=$self->upper_class;
-    my $connected=(!$upper_class || $upper_class eq 'FS::Global') ? 0 : 1;
+    my $connector_field=$self->_connector_field;
+
+    # Index flags in the same form load_structure() gives them, unique
+    # implies index.
+    #
+    $fdesc{'unique'}=$fdesc{'unique'} ? 1 : 0;
+    $fdesc{'index'}=($fdesc{'index'} || $fdesc{'unique'}) ? 1 : 0;
 
     # Checking or setting the default value.
     #
@@ -2427,7 +2528,7 @@ sub _add_data_placeholder ($%) {
             throw $self "- default text for '$name' is longer than maxlength ($fdesc{'maxlength'})";
 
         $driver->add_field_text($table,$name,$fdesc{'index'},$fdesc{'unique'},
-                                $fdesc{'maxlength'},$fdesc{'default'},$fdesc{'charset'},$connected);
+                                $fdesc{'maxlength'},$fdesc{'default'},$fdesc{'charset'},$connector_field);
     }
     elsif ($type eq 'blob') {
         my $maxlength=$fdesc{'maxlength'} ||
@@ -2440,7 +2541,7 @@ sub _add_data_placeholder ($%) {
             throw $self "- default blob for '$name' is longer than maxlength ($maxlength)";
 
         $driver->add_field_text($table,$name,$fdesc{'index'},$fdesc{'unique'},
-                                $maxlength,$fdesc{'default'},'binary',$connected);
+                                $maxlength,$fdesc{'default'},'binary',$connector_field);
     }
     elsif ($type eq 'integer') {
         $fdesc{'minvalue'}//=-0x80000000;
@@ -2451,7 +2552,7 @@ sub _add_data_placeholder ($%) {
             throw $self "- minvalue $fdesc{'minvalue'} is above maxvalue $fdesc{'maxvalue'} for '$name'";
 
         $driver->add_field_integer($table, $name, $fdesc{'index'}, $fdesc{'unique'},
-                                   $fdesc{'minvalue'}, $fdesc{'maxvalue'}, $fdesc{'default'}, $connected, \%fdesc);
+                                   $fdesc{'minvalue'}, $fdesc{'maxvalue'}, $fdesc{'default'}, $connector_field, \%fdesc);
     }
     elsif ($type eq 'real') {
         $fdesc{'minvalue'}+=0 if defined($fdesc{'minvalue'});
@@ -2461,7 +2562,7 @@ sub _add_data_placeholder ($%) {
             throw $self "- minvalue $fdesc{'minvalue'} is above maxvalue $fdesc{'maxvalue'} for $name";
 
         $driver->add_field_real($table,$name,$fdesc{'index'},$fdesc{'unique'},
-                                $fdesc{'minvalue'},$fdesc{'maxvalue'},$fdesc{'scale'},$fdesc{'default'},$connected);
+                                $fdesc{'minvalue'},$fdesc{'maxvalue'},$fdesc{'scale'},$fdesc{'default'},$connector_field);
     }
     else {
         $self->throw("- unknown type '$type'");
@@ -2625,12 +2726,11 @@ sub _drop_data_placeholder ($$) {
     # If that field was marked as 'unique' or 'index' then we need to
     # drop index as well.
     #
-    my $upper_class=$self->upper_class;
-    my $connected=(!$upper_class || $upper_class eq 'FS::Global') ? 0 : 1;
+    my $connector_field=$self->_connector_field;
     my $index=$desc->{'fields'}->{$name}->{'index'};
     my $unique=$desc->{'fields'}->{$name}->{'unique'};
 
-    $driver->drop_field($table,$name,$index,$unique,$connected);
+    $driver->drop_field($table,$name,$index,$unique,$connector_field);
 
     delete $desc->{'fields'}->{$name};
 }

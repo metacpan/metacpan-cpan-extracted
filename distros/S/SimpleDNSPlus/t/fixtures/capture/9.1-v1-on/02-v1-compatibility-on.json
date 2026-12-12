@@ -1,0 +1,22 @@
+{
+   "exchanges" : [
+      {
+         "label" : "switch the v. 1 compatibility option",
+         "request" : {
+            "body" : "{\"HTTPAPI_EnableV1\":true}",
+            "method" : "PATCH",
+            "target" : "/v2/options",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "v1-compatibility-on",
+   "server" : "9.1-v1-on"
+}

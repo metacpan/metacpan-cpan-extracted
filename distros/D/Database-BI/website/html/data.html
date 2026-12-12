@@ -30,6 +30,8 @@
 			<a href="canvas.html">Canvases</a>
 			<a href="data.html" aria-current="page">Data</a>
 			<a href="api.html">API</a>
+			<a href="recipes.html">Recipes</a>
+			<a href="cookbook.html">Cookbook</a>
 			<a href="install.html">Install</a>
 		</nav>
 	</div>
@@ -328,7 +330,7 @@ this_year, last_year</code></pre>
 <pre><code>POST /lookups/save  l=table:orders&amp;name=shops&amp;file=lookups/shops.csv
                     &amp;key=code&amp;col=shop&amp;fields=city,region&amp;default=unknown</code></pre>
 <p>
-	The file must be a data file under <code>data_dir</code>, of at most 8&nbsp;MiB;
+	The file must be a data file under <code>data_dir</code> or in the system&rsquo;s temporary folder, of at most 8&nbsp;MiB;
 	a URL, a remote path and a symlink leading outside are refused.
 	<code>key</code> is the lookup file's column and <code>col</code> the
 	dataset's (the same name when left out). Keys are compared as text after
@@ -337,6 +339,16 @@ this_year, last_year</code></pre>
 	<code>default</code>, or nothing. A field whose name the dataset already has
 	is added as <code>&lt;name&gt;_&lt;field&gt;</code>, so a source column is
 	never overwritten.
+</p>
+<p>
+	If a lookup&rsquo;s file is removed, its columns stay but are empty, and the
+	table, charts and canvases over the data say which lookup and which file
+	above what they draw. Put the file back, or change or delete the lookup.
+</p>
+<p>
+	A lookup of where IP addresses are can be written for you, from free files
+	of address ranges such as DB-IP&rsquo;s, by a recipe&rsquo;s
+	<a href="recipes.html#statements"><code>addresses</code></a> statement.
 </p>
 <p>
 	<code>nolk=&lt;name&gt;</code> skips a stored lookup for one request, and

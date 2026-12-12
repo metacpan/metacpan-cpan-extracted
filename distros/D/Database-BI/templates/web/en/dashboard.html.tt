@@ -201,6 +201,7 @@
 [%- IF stored_error.length -%]
 <p class="accel-note accel-stale" id="stored-error-note" role="alert">&#9888; The columns saved for this data could not be added: [% stored_error.replace('\.\s*$', '') | html %].  The table is shown without its saved calculated fields, lookups and extractions, and its charts and exports will refuse until this is mended.  Correct or delete the one at fault with <button type="button" class="link-btn" data-open="btn-calc">Calc fields</button>, <button type="button" class="link-btn" data-open="btn-lookups">Lookups</button> or <button type="button" class="link-btn" data-open="btn-extract">Extract fields</button>.</p>
 [%- END -%]
+[% PROCESS "web/en/layouts/lookup_notes.html.tt" lookup_button = 1 %]
 [%- IF schema_warnings.size -%]
 <ul class="schema-warnings" role="alert">
   [%- FOREACH w IN schema_warnings -%]
@@ -6307,7 +6308,13 @@ function biModelPost(url, body, errEl, done) {
     var encode = table.columns.length ? { columns: table.columns } : {};
     var visuals = [{ kind: 'table', encode: encode, title: table.title }];
 
-    return { name: name, datasets: datasets, joins: joins, visuals: visuals };
+    // Files stacked under this one (Combine data, or Browse's Combine
+    // selected) go with it; a c= that is not a source is a calculated field.
+    var combines = params.getAll('c').filter(function (c) {
+      return /^(?:path|table|url|redis|mariadb):/i.test(c);
+    });
+
+    return { name: name, datasets: datasets, joins: joins, combines: combines, visuals: visuals };
   }
 
   nameInp.addEventListener('input', function() {

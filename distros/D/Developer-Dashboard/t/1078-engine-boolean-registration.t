@@ -37,6 +37,9 @@ use warnings;
 # ground.
 
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use Time::HiRes ();
 
 use Developer::Dashboard::JSON qw(json_decode);

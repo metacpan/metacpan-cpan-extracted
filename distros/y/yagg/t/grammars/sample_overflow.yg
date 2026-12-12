@@ -1,0 +1,10 @@
+%{
+// At length 128, s has 2^127 derivations, which fit in a 128-bit count,
+// but b alone has 2^128 there, which doesn't. Sampling must not count b at
+// that length, as no derivation of s has a of length 0.
+%}
+%%
+s : a b ;
+a : 'x' ;
+b : c b | c ;
+c : 'y' | 'z' ;

@@ -1,0 +1,103 @@
+/* Modified for yagg on 11 December 2026 from examples/c/bistromathic/parse.y in https://github.com/akimd/bison:
+   its actions, value types, code and code-only declarations were removed. */
+/* Parser and scanner for bistromathic.   -*- C -*-
+
+   Copyright (C) 2019-2022 Free Software Foundation, Inc.
+
+   This file is part of Bison, the GNU Compiler Compiler.
+
+   This program is free software: you can redistribute it and/or modify
+   it under the terms of the GNU General Public License as published by
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
+
+   This program is distributed in the hope that it will be useful,
+   but WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+   GNU General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.  */
+
+// Emitted on top of the implementation file.
+
+// Emitted in the header file, before the definition of YYSTYPE.
+
+// Emitted in the header file, after the definition of YYSTYPE.
+
+// Emitted in the implementation file.
+
+// Include the header in the implementation rather than duplicating it.
+
+// Don't share global variables between the scanner and the parser.
+
+// Generate a push parser.
+
+// To avoid name clashes (e.g., with C's EOF) prefix token definitions
+// with TOK_ (e.g., TOK_EOF).
+
+// Customized syntax error messages (see yyreport_syntax_error)...
+
+// ... with locations...
+
+// ... and accurate list of expected tokens.
+
+// Generate the parser description file (calc.output).
+
+// User information exchanged with the parser and scanner.
+
+// Generate YYSTYPE from the types assigned to symbols.
+%token
+    PLUS   "+"
+    MINUS  "-"
+    STAR   "*"
+    SLASH  "/"
+    CARET  "^"
+    LPAREN "("
+    RPAREN ")"
+    EQUAL  "="
+    EXIT   "exit"
+  
+    NUM _("number")
+  
+    FUN _("function")
+    VAR _("variable")
+
+%nterm   exp
+
+// Enable run-time traces (yydebug).
+
+// Formatting semantic values in debug traces.
+
+
+// Precedence (from lowest to highest) and associativity.
+%precedence "="
+%left "+" "-"
+%left "*" "/"
+%precedence NEG // negation--unary minus
+%right "^"      // exponentiation
+
+%%
+input:
+  %empty
+| exp     
+| "exit"  
+;
+
+exp:
+  NUM
+| VAR               
+| VAR "=" exp       
+| FUN "(" exp ")"   
+| exp[l] "+" exp[r] 
+| exp[l] "-" exp[r] 
+| exp[l] "*" exp[r] 
+| exp[l] "/" exp[r]
+  
+| "-" exp  %prec NEG 
+| exp[l] "^" exp[r]  
+| "(" exp ")"        
+| "(" error ")"      
+;
+
+// End of grammar.

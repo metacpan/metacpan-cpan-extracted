@@ -1,0 +1,182 @@
+{
+   "exchanges" : [
+      {
+         "label" : "zone groups before",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "set the zone groups",
+         "request" : {
+            "body" : "[{\"ID\":1001,\"Name\":\"Capture group\"},{\"ID\":1002,\"Name\":\"Capture second\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "zone groups",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1001,\r\n    \"Name\" : \"Capture group\"\r\n  },\r\n  {\r\n    \"ID\" : 1002,\r\n    \"Name\" : \"Capture second\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "rename a zone group",
+         "request" : {
+            "body" : "[{\"ID\":1001,\"Name\":\"Capture group\"},{\"ID\":1002,\"Name\":\"Capture renamed\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "zone groups after renaming",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1001,\r\n    \"Name\" : \"Capture group\"\r\n  },\r\n  {\r\n    \"ID\" : 1002,\r\n    \"Name\" : \"Capture renamed\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone group without an ID",
+         "request" : {
+            "body" : "[{\"ID\":1001,\"Name\":\"Capture group\"},{\"ID\":1002,\"Name\":\"Capture renamed\"},{\"Name\":\"Capture no id\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse zone groups: The given key was not present in the dictionary.",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "a zone group without a name",
+         "request" : {
+            "body" : "[{\"ID\":1001,\"Name\":\"Capture group\"},{\"ID\":1002,\"Name\":\"Capture renamed\"},{\"ID\":1003}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse zone groups: The given key was not present in the dictionary.",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "two zone groups with one ID",
+         "request" : {
+            "body" : "[{\"ID\":1001,\"Name\":\"Capture group\"},{\"ID\":1002,\"Name\":\"Capture renamed\"},{\"ID\":1001,\"Name\":\"Capture twin\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse zone groups: An item with the same key has already been added.",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "two zone groups with one name",
+         "request" : {
+            "body" : "[{\"ID\":1001,\"Name\":\"Capture group\"},{\"ID\":1002,\"Name\":\"Capture renamed\"},{\"ID\":1004,\"Name\":\"Capture group\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "Failed to parse zone groups: An item with the same key has already been added.",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 400
+         }
+      },
+      {
+         "label" : "zone groups after the refused changes",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"ID\" : 1001,\r\n    \"Name\" : \"Capture group\"\r\n  },\r\n  {\r\n    \"ID\" : 1002,\r\n    \"Name\" : \"Capture renamed\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "set the zone groups again",
+         "request" : {
+            "body" : "[{\"ID\":1001,\"Name\":\"Capture group\"},{\"ID\":1002,\"Name\":\"Capture renamed\"}]",
+            "method" : "PUT",
+            "target" : "/v2/zonegroups",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "v2-zonegroups",
+   "server" : "8.0"
+}

@@ -4,15 +4,16 @@ use 5.026001;
 use strict;
 use warnings;
 use Carp;
-use Ceph::Rados;
-use Scalar::Util qw/blessed openhandle/;
+use Ceph::Rados 0.24 ();
+use overload ();
+use Scalar::Util qw/blessed openhandle refaddr reftype/;
 
 require Exporter;
 use AutoLoader;
 
 our @ISA = qw(Exporter);
 
-our $VERSION = '0.11';
+our $VERSION = '0.13';
 
 # Preloaded methods go here.
 
@@ -21,10 +22,18 @@ my $STRIPE_COUNT = 5;
 my $OBJECT_SIZE  = 120 * 1024 * 1024;
 my $CHUNK_SIZE   = 1024 * 1024;
 
+# each object's part of a call is sent as one OSD write
+my $DEFAULT_OSD_MAX_WRITE = 90 * 1024 * 1024;
+
+# per-striper state, keyed by refaddr
+my (%LAYOUT_SET, %PID_OF, %ALIGN_OF);
+
 sub new {
     my ($class, $io_context) = @_;
     my $obj = create($io_context);
     bless $obj, $class;
+    $PID_OF{refaddr $obj} = $$;
+    $ALIGN_OF{refaddr $obj} = $io_context->pool_required_alignment;
     return $obj;
 }
 
@@ -33,39 +42,93 @@ sub object_layout {
     $stripe_unit  //= $STRIPE_UNIT;
     $stripe_count //= $STRIPE_COUNT;
     $object_size  //= $OBJECT_SIZE;
+    $LAYOUT_SET{refaddr $self} = 1;
     $self->_object_layout($stripe_unit, $stripe_count, $object_size);
 }
 
+sub _default_layout {
+    my ($self) = @_;
+    $self->object_layout unless $LAYOUT_SET{refaddr $self};
+}
+
+sub CLONE_SKIP { 1 }
+
 sub DESTROY {
     my $self = shift;
-    $self->destroy if ${^GLOBAL_PHASE} eq 'DESTRUCT';
+    local ($., $@, $!, $^E, $?);
+    delete $LAYOUT_SET{refaddr $self};
+    delete $ALIGN_OF{refaddr $self};
+    my $pid = delete $PID_OF{refaddr $self} // return;
+    $self->destroy if $pid == $$;
 }
 
 sub write {
     my ($self, $soid, $source) = @_;
     if (openhandle($source)) {
         &write_handle;
+    } elsif (ref \$source eq 'GLOB' or ref $source and !overload::Method($source, '""')) {
+        Carp::confess "Called with neither data nor an open handle";
     } else {
         &write_data;
     }
+}
+
+# first chunk truncates existing object
+sub _write_chunk {
+    my ($self, $soid, $data, $length, $offset) = @_;
+    return $offset ? $self->_write($soid, $data, $length, $offset)
+                   : $self->_write_full($soid, $data, $length);
+}
+
+# some pools only accept aligned appends
+# https://docs.ceph.com/en/latest/rados/api/librados/#c.rados_ioctx_pool_required_alignment2
+sub _aligned {
+    my ($self, $size) = @_;
+    my $align = $ALIGN_OF{refaddr $self} or return $size;
+    return $align > $size ? $align : $size - $size % $align;
+}
+
+# converts $_[0] in place
+sub _to_bytes {
+    Carp::confess "Called with a reference as data"
+        if ref \$_[0] eq 'GLOB' or ref $_[0] and !overload::Method($_[0], '""');
+    $_[0] = "$_[0]" if ref $_[0];
+    utf8::downgrade($_[0], 1)
+        or Carp::confess "Wide character in data";
 }
 
 sub write_handle_perl {
     my ($self, $soid, $handle) = @_;
     Carp::confess "Called with not an open handle"
         unless openhandle $handle;
-    my $length = -s $handle;
-    defined $length
-        or Carp::confess "Could not get size for filehandle $handle";
-    $self->object_layout();
-    my ($retval, $data);
+    $self->_default_layout;
+    my ($retval, $data, $more, $eof);
     my $offset = 0;
-    while (my $chunk_length = sysread($handle, $data, $CHUNK_SIZE)) {
-        #printf "Writing bytes %i to %i\n", $offset, $offset+$length;
-        $retval = $self->_write($soid, $data, $chunk_length, $offset)
+    my $size = $self->_aligned($CHUNK_SIZE);
+    until ($eof) {
+        my $length = 0;
+        # short reads misalign later chunks
+        while ($length < $size) {
+            # no OFFSET, some tied handles refuse it
+            my $got = $length ? sysread($handle, $more, $size - $length)
+                              : sysread($handle, $data, $size);
+            unless (defined $got) {
+                next if $!{EINTR};
+                Carp::confess "Could not read from filehandle: $!";
+            }
+            unless ($got) {
+                $eof = 1;
+                last;
+            }
+            $data .= $more if $length;
+            $length += $got;
+        }
+        last unless $length;
+        $retval = $self->_write_chunk($soid, $data, $length, $offset)
             or last;
-        $offset += $chunk_length;
+        $offset += $length;
     }
+    $retval = $self->_write_chunk($soid, '', 0, 0) unless $offset;
     return $retval;
 }
 
@@ -73,34 +136,27 @@ sub write_handle {
     my ($self, $soid, $handle, $debug) = @_;
     Carp::confess "Called with not an open handle"
         unless openhandle $handle;
-    my $length = -s $handle
-        or Carp::confess "Could not get size for filehandle $handle";
-    $self->object_layout();
-    my $wrotelen = $self->_write_from_fh($soid, $handle, $length, $debug);
-    if ($length != $wrotelen) {
-        Carp::cluck "Expected to write $length bytes from handle, actually wrote $wrotelen bytes";
-    }
-    my $storedlen = $self->size($soid);
-    if ($length != $storedlen) {
-        Carp::cluck "Expected to write $length bytes from handle, stored object contains $storedlen bytes";
-    }
-    return $wrotelen;
+    return &write_handle_perl if tied *$handle;
+    $self->_default_layout;
+    my $wrotelen = $self->_write_from_fh($soid, $handle, ~0, $debug, $self->_aligned($CHUNK_SIZE));
+    return $wrotelen if $wrotelen;
+    $self->_write_chunk($soid, '', 0, 0);
+    return "0E0";
 }
 
 sub write_data {
     my ($self, $soid, $data) = @_;
+    _to_bytes($data);
     my $length = length($data);
-    $self->object_layout();
+    $self->_default_layout;
+    # zero-length write still creates object
+    return $self->_write_chunk($soid, $data, 0, 0) unless $length;
     my $retval;
-    for (my $offset = 0; $offset <= $length; $offset += $CHUNK_SIZE) {
-        my $chunk;
-        if ($offset + $CHUNK_SIZE > $length) {
-            $chunk = $length % $CHUNK_SIZE;
-        } else {
-            $chunk = $CHUNK_SIZE;
-        }
-        #printf "Writing bytes %i to %i\n", $offset, $offset+$chunk;
-        $retval = $self->_write($soid, substr($data, $offset, $chunk), $chunk, $offset)
+    my $size = $self->_aligned($CHUNK_SIZE);
+    for (my $offset = 0; $offset < $length; $offset += $size) {
+        my $chunk = $length - $offset;
+        $chunk = $size if $chunk > $size;
+        $retval = $self->_write_chunk($soid, substr($data, $offset, $chunk), $chunk, $offset)
             or last;
     }
     return $retval;
@@ -108,18 +164,34 @@ sub write_data {
 
 sub append {
     my ($self, $soid, $data) = @_;
-    $self->_append($soid, $data, length($data));
+    _to_bytes($data);
+    my $length = length($data);
+    return $self->_append($soid, $data, $length)
+        if $length <= $DEFAULT_OSD_MAX_WRITE;
+    my $retval;
+    my $size = $self->_aligned($DEFAULT_OSD_MAX_WRITE);
+    for (my $offset = 0; $offset < $length; $offset += $size) {
+        my $chunk = $length - $offset;
+        $chunk = $size if $chunk > $size;
+        $retval = $self->_append($soid, substr($data, $offset, $chunk), $chunk)
+            or last;
+    }
+    return $retval;
 }
 
 sub read_handle_perl {
     my ($self, $soid, $handle, $len, $off) = @_;
     my $is_filehandle = openhandle($handle);
-    my $is_writable_object = blessed($handle) and $handle->can('write');
+    my $is_tied = $is_filehandle && tied *$handle;
+    my $is_writable_object = (blessed($handle) && $handle->can('write'));
     Carp::confess "Called with neither an open filehandle equivalent nor an object with a \`write\` method"
         unless $is_filehandle or $is_writable_object;
+    Carp::confess "Called with a closed handle"
+        if !$is_filehandle and reftype($handle) =~ /^(?:GLOB|IO)\z/;
     $off //= 0;
     if (!$len) {
-        ($len, undef) = $self->_stat($soid);
+        my ($size) = $self->_stat($soid);
+        $len = $size > $off ? $size - $off : 0;
     }
     my $count = 0;
     my $end = $len + $off;
@@ -127,8 +199,15 @@ sub read_handle_perl {
         my $chunk = $end - $pos;
         $chunk = $CHUNK_SIZE if $chunk > $CHUNK_SIZE;
         my $data = $self->_read($soid, $chunk, $pos);
-        if ($is_filehandle) {
-            syswrite $handle, $data;
+        last unless length $data;
+        if ($is_tied) {
+            local ($\, $,);
+            print {$handle} $data
+                or Carp::confess "Could not write to filehandle: $!";
+        } elsif ($is_filehandle) {
+            my $wrote = syswrite $handle, $data;
+            Carp::confess "Could not write to filehandle: $!"
+                unless defined $wrote and $wrote == length $data;
         } else {
             $handle->write($data)
         }
@@ -142,7 +221,8 @@ sub read_handle {
     if (blessed($handle) and $handle->can('write')) {
         &read_handle_perl;
     } elsif (openhandle $handle) {
-        $self->_read_to_fh($soid, $handle, $len||0, $off||0);
+        return &read_handle_perl if tied *$handle;
+        $self->_read_to_fh($soid, $handle, $len||0, $off||0, $debug||0);
     } else {
         Carp::confess "Called with neither an open filehandle equivalent nor an object with a \`write\` method";
     }
@@ -177,7 +257,7 @@ sub size {
 
 sub remove  {
     my ($self, $soid) = @_;
-    $self->object_layout();
+    $self->_default_layout;
     $self->_remove($soid);
 }
 
@@ -213,7 +293,11 @@ sub AUTOLOAD {
     ($constname = $AUTOLOAD) =~ s/.*:://;
     croak "&Ceph::Rados::Striper::constant not defined" if $constname eq 'constant';
     my ($error, $val) = constant($constname);
-    if ($error) { croak $error; }
+    if ($error) {
+        croak $error unless @_ and eval { $_[0]->isa(__PACKAGE__) };
+        croak sprintf q{Can't locate object method "%s" via package "%s"},
+            $constname, ref $_[0] || $_[0];
+    }
     {
 	no strict 'refs';
 	# Fixed between 5.005_53 and 5.005_61
@@ -251,11 +335,11 @@ Ceph::Rados::Striper - Perl extension to wrap libradosstriper-dev and provide st
 
 =head1 DESCRIPTION
 
-A mostly drop-in replacement for L<Ceph::Radio::IO> objects, which provides read/write/delete/stat methods
+A mostly drop-in replacement for L<Ceph::Rados::IO> objects, which provides read/write/delete/stat methods
 
 =head2 EXPORT
 
-None by default.
+The constants below.
 
 =head2 Exportable constants
 
@@ -266,7 +350,7 @@ None by default.
 
 =head1 METHODS
 
-=head2 object(stripe_unit, stripe_count, object_size)
+=head2 object_layout(stripe_unit, stripe_count, object_size)
 
 Sets the object layout.  Defaults are 64k, 5, and 120Mb.
 
@@ -278,7 +362,9 @@ Object size is the threshold at which an extra set of stripes will be created.  
 
 =head2 write(soid, source)
 
-Wraps C<rados_write()>.  Write data from the source, to a ceph object with the supplied ID.  Source can either be a perl scalar, or a handle to read data from.  Returns 1 on success.  Croaks on failure.
+Wraps C<rados_striper_write_full()> and C<rados_striper_write()>.  Write data from the source, to a ceph object with the supplied ID, replacing any existing content.  Source can either be a perl scalar, or a handle to read data from.  Returns a true value on success (for a handle that is not tied, the number of bytes written).  Croaks on failure.
+
+Data is written in chunks, so a failed write leaves the object incomplete.
 
 =head2 write_data(soid, data)
 
@@ -298,14 +384,23 @@ Wraps C<rados_striper_stat()>.  Returns a 2-element list of (filesize, mtime) fo
 
 Wraps C<rados_striper_read()>.  Read data from the ceph object with the supplied ID, and return the data read.  Croaks on failure.
 
-=head2 read_handle(soid, handle)
+=head2 read_handle(soid, handle, len=remaining, offset=0)
 
-As C<read()>, but writes the data directly to the supplied handle instead of returning it.
+As C<read()>, but writes the data directly to the supplied handle instead of returning it.  If len == 0, read from offset to end.  Returns the number of bytes read.
+
+The handle can also be an object with a C<write> method, which is called with each chunk and must die on failure; its return value is ignored.
+
+=head2 destroy()
+
+Wraps C<rados_striper_destroy()>.  Releases the underlying striper early.  Called automatically when the object goes out of scope.  Stripers croak if used after their cluster handle is shut down; release them first.
 
 =head2 remove(soid)
 
 Wraps C<rados_striper_remove()>.  Deletes the ceph object with the supplied ID.  Returns 1 on success.  Croaks on failure.
 
+=head1 THREADS AND FORKS
+
+Stripers are not cloned into new threads, and forked children do not release them on exit.  Each thread or child process should create its own.
 
 =head1 SEE ALSO
 

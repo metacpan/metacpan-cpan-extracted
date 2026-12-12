@@ -1,0 +1,58 @@
+%{
+/* A calculator written for yacc rather than for yagg, in the style of the
+   old pltplp.net lex and yacc tutorial: no %union (every value is a
+   YYSTYPE, here a double), a token declared only for %prec, default
+   actions, and a main() that calls yyparse(). */
+#define YYSTYPE double
+#include <stdio.h>
+%}
+
+%token NUMBER
+%token PLUS MINUS TIMES DIVIDE
+%token LEFT_PARENTHESIS RIGHT_PARENTHESIS
+%token END
+
+%left PLUS MINUS
+%left TIMES DIVIDE
+%left NEG
+
+%start Input
+%%
+
+Input:
+   /* Empty */
+ | Input Line
+ ;
+
+Line:
+   Expression END { if ($1 == (int)$1) yyerror("whole number"); }
+ ;
+
+Expression:
+   Expression PLUS Term { $$=$1+$3; }
+ | Expression MINUS Term { $$=$1-$3; }
+ | Term
+ ;
+
+Term:
+   Term TIMES Factor { $$=$1*$3; }
+ | Term DIVIDE Factor { $$=$1/$3; }
+ | Factor
+ ;
+
+Factor:
+   NUMBER { $$=$1; }
+ | MINUS Factor %prec NEG { $$=-$2; }
+ | LEFT_PARENTHESIS Expression RIGHT_PARENTHESIS { $$=$2; }
+ ;
+
+%%
+
+int yyerror(const char *s) {
+  printf("%s\n",s);
+  return 0;
+}
+
+int main(void) {
+  return yyparse();
+}

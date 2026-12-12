@@ -37,7 +37,7 @@ my %WriteMakefileArgs = (
     "FindBin" => 0,
     "Test::More" => "0.88"
   },
-  "VERSION" => "0.1.16",
+  "VERSION" => "0.1.18",
   "test" => {
     "TESTS" => "t/*.t"
   }

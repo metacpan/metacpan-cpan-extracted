@@ -1,0 +1,592 @@
+{
+   "exchanges" : [
+      {
+         "label" : "a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=secondary"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone",
+         "request" : {
+            "body" : "zone=capture-module-records.test&data=%24TTL%203600%0D%0A%40%09IN%09SOA%09ns1.capture-module-records.test.%20hostmaster.capture-module-records.test.%20%28%202026010101%207200%20900%201209600%203600%20%29%0D%0A%40%09IN%09NS%09ns1.capture-module-records.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-module-records.test. hostmaster.capture-module-records.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-module-records.test.\r\nns1\tIN\tA\t192.0.2.1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=www.capture-module-records.test.&type=A&data=192.0.2.10",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for www.capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record with a TTL",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=ttl.capture-module-records.test.&type=A&data=192.0.2.12&ttl=120",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for ttl.capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record at the name of the zone",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=capture-module-records.test.&type=TXT&data=%22at%20the%20top%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added TXT-record for capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add a record that is there",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=www.capture-module-records.test.&type=A&data=192.0.2.10",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: Record already exists*OK - Added A-record for www.capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add a record with data that cannot be",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=bad.capture-module-records.test.&type=A&data=nothing",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record data*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "the records after adding",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-module-records.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-module-records.test. ; Responsible person\r\n\t\t\t  2026121003   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-module-records.test.\r\n\t\tTXT\t\"at the top\" ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nns1\t\tA\t192.0.2.1\r\nttl\t120\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nwww\t\tA\t192.0.2.10 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "replace the records of a name and type",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=www.capture-module-records.test.&type=A&data=192.0.2.20&ttl=300",
+            "method" : "POST",
+            "target" : "/updaterecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Update A-record for www.capture-module-records.test in zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "replace records that are not there",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=new.capture-module-records.test.&type=AAAA&data=2001%3Adb8%3A%3A1",
+            "method" : "POST",
+            "target" : "/updaterecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Update AAAA-record for new.capture-module-records.test in zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "give the zone another SOA record",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=capture-module-records.test.&type=SOA&data=ns1.capture-module-records.test.%20hostmaster.capture-module-records.test.%202030010101%207200%20900%201209600%203600&ttl=3600",
+            "method" : "POST",
+            "target" : "/updaterecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Update SOA-record for capture-module-records.test in zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records after replacing",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-module-records.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-module-records.test. ; Responsible person\r\n\t\t\t  2030010101   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-module-records.test.\r\n\t\tTXT\t\"at the top\" ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nnew\t\tAAAA\t2001:db8::1 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nns1\t\tA\t192.0.2.1\r\nttl\t120\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nwww\t300\tA\t192.0.2.20 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "several changes",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=a.capture-module-records.test.&type=A&data=192.0.2.31",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for a.capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "several changes",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=a.capture-module-records.test.&type=AAAA&data=2001%3Adb8%3A%3A31",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added AAAA-record for a.capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "several changes",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=a.capture-module-records.test.&type=TXT&data=%22a%22",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added TXT-record for a.capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "several changes",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=new.capture-module-records.test.&type=AAAA",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed AAAA-record(s) for new.capture-module-records.test from zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a good change and a bad one",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=good.capture-module-records.test.&type=A&data=192.0.2.40",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Added A-record for good.capture-module-records.test to zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a good change and a bad one",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=bad.capture-module-records.test.&type=A&data=nothing",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: invalid record data*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "the records after changing",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-module-records.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-module-records.test. ; Responsible person\r\n\t\t\t  2030010106   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-module-records.test.\r\n\t\tTXT\t\"at the top\" ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\na\t\tA\t192.0.2.31 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n\t\tTXT\t\"a\" ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n\t\tAAAA\t2001:db8::31 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\ngood\t\tA\t192.0.2.40 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nns1\t\tA\t192.0.2.1\r\nttl\t120\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nwww\t300\tA\t192.0.2.20 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a record by its data",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=a.capture-module-records.test.&type=A&data=192.0.2.31",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed A-record(s) for a.capture-module-records.test from zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove every record of a name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-module-records.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-module-records.test. ; Responsible person\r\n\t\t\t  2030010107   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-module-records.test.\r\n\t\tTXT\t\"at the top\" ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\na\t\tTXT\t\"a\" ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n\t\tAAAA\t2001:db8::31 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\ngood\t\tA\t192.0.2.40 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nns1\t\tA\t192.0.2.1\r\nttl\t120\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nwww\t300\tA\t192.0.2.20 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove every record of a name",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=A.capture-module-records.test.&type=AAAA",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed AAAA-record(s) for a.capture-module-records.test from zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove every record of a name",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=A.capture-module-records.test.&type=TXT",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed TXT-record(s) for a.capture-module-records.test from zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove the records of a name that has none",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-module-records.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-module-records.test. ; Responsible person\r\n\t\t\t  2030010109   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-module-records.test.\r\n\t\tTXT\t\"at the top\" ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\ngood\t\tA\t192.0.2.40 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nns1\t\tA\t192.0.2.1\r\nttl\t120\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nwww\t300\tA\t192.0.2.20 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove every record of a name and type",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=capture-module-records.test.&type=TXT",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed TXT-record(s) for capture-module-records.test from zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "remove a record that is not there",
+         "request" : {
+            "body" : "zone=capture-module-records.test&name=none.capture-module-records.test.&type=A&data=192.0.2.250",
+            "method" : "POST",
+            "target" : "/removerecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Removed A-record(s) for none.capture-module-records.test from zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records after removing",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-module-records.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-module-records.test. ; Responsible person\r\n\t\t\t  2030010110   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-module-records.test.\r\ngood\t\tA\t192.0.2.40 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nns1\t\tA\t192.0.2.1\r\nttl\t120\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nwww\t300\tA\t192.0.2.20 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "every record at once",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-module-records.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-module-records.test. ; Responsible person\r\n\t\t\t  2030010110   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-module-records.test.\r\ngood\t\tA\t192.0.2.40 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nns1\t\tA\t192.0.2.1\r\nttl\t120\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nwww\t300\tA\t192.0.2.20 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "every record at once",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=secondary"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "every record at once",
+         "request" : {
+            "body" : "zone=capture-module-records.test&data=%24TTL%203600%0D%0A%40%09IN%09SOA%09ns1.capture-module-records.test.%20hostmaster.capture-module-records.test.%20%28%202030010110%207200%20900%201209600%203600%20%29%0D%0A%40%09IN%09NS%09ns1.capture-module-records.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0Attl%09120%09IN%09A%09192.0.2.12%20%3BAdded%20via%20HTTP%20API%20at%2012%2F10%2F2026%2010%3A23%3A08%20PM%0D%0Aset%09IN%09A%09192.0.2.50%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records after setting them",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-records.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-module-records.test. hostmaster.capture-module-records.test. ( 2030010110 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-module-records.test.\r\nns1\tIN\tA\t192.0.2.1\r\nttl\t120\tIN\tA\t192.0.2.12 ;Added via HTTP API at 12/10/2026 10:23:08 PM\r\nset\tIN\tA\t192.0.2.50\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the records of a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-norecords.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "add a record to a zone that is not there",
+         "request" : {
+            "body" : "zone=capture-module-norecords.test&name=www.capture-module-norecords.test.&type=A&data=192.0.2.1",
+            "method" : "POST",
+            "target" : "/addrecord",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error: zone does not exist*",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "delete the zone",
+         "request" : {
+            "body" : "zone=capture-module-records.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module-records.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "module-records-v1",
+   "server" : "5.0"
+}

@@ -30,6 +30,8 @@
 			<a href="canvas.html">Canvases</a>
 			<a href="data.html">Data</a>
 			<a href="api.html" aria-current="page">API</a>
+			<a href="recipes.html">Recipes</a>
+			<a href="cookbook.html">Cookbook</a>
 			<a href="install.html">Install</a>
 		</nav>
 	</div>
@@ -70,7 +72,7 @@
 		</tr>
 		<tr>
 			<td><code>POST /api/analyses</code></td>
-			<td>Creates one. Needs <code>name</code> and <code>datasets</code>; each dataset needs a <code>spec</code> starting <code>table:</code>, <code>path:</code>, <code>url:</code> or <code>redis:</code>, or being <code>mariadb:server/table</code>.</td>
+			<td>Creates one. Needs <code>name</code> and <code>datasets</code>; each dataset needs a <code>spec</code> starting <code>table:</code>, <code>path:</code>, <code>url:</code> or <code>redis:</code>, or being <code>mariadb:server/table</code>. An optional <code>combines</code> lists more specs whose rows are stacked under the first dataset (the files of a Combine view); an entry that is not a spec is passed over.</td>
 			<td><code>201 { id, created: 1 }</code></td>
 		</tr>
 		<tr>
@@ -312,7 +314,8 @@ DELETE /api/analyses/:id/visuals/:visual</code></pre>
 		<tr>
 			<td>Lookups (<a href="data.html#lookups">how they apply</a>)</td>
 			<td><code>GET /lookups/list</code></td>
-			<td><code>POST /lookups/save</code> (<code>name</code>, <code>file</code>, <code>key</code>, optional <code>col</code>, <code>fields</code>, <code>default</code>)</td>
+			<td><code>POST /lookups/save</code> (<code>name</code>, <code>file</code>, <code>key</code>, optional <code>col</code>, <code>fields</code>, <code>default</code>);
+			<code>POST /lookups/addresses</code> writes a lookup file of the IP addresses in <code>col</code> from files of address ranges (<code>file=lookups/NAME.csv</code>, <code>ranges</code> and <code>columns</code> in pairs, optional <code>key</code>, <code>dry</code>; <a href="recipes.html#statements">the recipe statement</a>)</td>
 			<td><code>POST /lookups/delete</code></td>
 		</tr>
 		<tr>
@@ -330,6 +333,39 @@ DELETE /api/analyses/:id/visuals/:visual</code></pre>
 	</tbody>
 </table>
 </div>
+
+<h2 id="recipes">Recipes</h2>
+<div class="table-wrap">
+<table>
+	<thead>
+		<tr><th>Method and path</th><th>Does</th><th>Answers</th></tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td><code>POST /api/recipes/run</code></td>
+			<td>Reads a <a href="recipes.html">recipe</a> and carries it out.
+			Body <code>{ &quot;recipe&quot;: &quot;...&quot;, &quot;set&quot;: { &quot;name&quot;: &quot;value&quot; }, &quot;dry&quot;: false }</code>;
+			with <code>dry</code> it says what it would do and changes nothing.</td>
+			<td>200, or 400 with the same body when it stopped:
+			<code>{ ok, dry, title, steps, canvases, exports, errors, warnings }</code>.
+			Each error and warning starts <code>line N:</code>.</td>
+		</tr>
+		<tr>
+			<td><code>GET /api/recipes</code></td>
+			<td>The recipes the saved canvases were made by, with the canvases each made.</td>
+			<td><code>{ recipes: [ { title, text, set, canvases } ] }</code></td>
+		</tr>
+	</tbody>
+</table>
+</div>
+<p>
+	Each step of a recipe goes through its own route (<code>/calc/save</code>,
+	<code>/lookups/save</code>, <code>/api/analyses</code>, <code>POST /export</code>
+	and the rest) in the server&rsquo;s process, with the caller&rsquo;s session.
+	A canvas a recipe made keeps it as <code>recipe</code>
+	(<code>{ title, text, set }</code>), and <code>GET /api/analyses</code> lists
+	its title.
+</p>
 
 <h2>Behaviour to rely on</h2>
 <ul class="plain">

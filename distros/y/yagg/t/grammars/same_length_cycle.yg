@@ -1,0 +1,9 @@
+%{
+// a and b derive each other without using up any input, so every string
+// has infinitely many derivations. yagg should warn about it.
+%}
+
+%%
+s : a b | b a | a ;
+a : b | 'x' | 'x' a ;
+b : a | 'y' 'y' | b 'z' ;

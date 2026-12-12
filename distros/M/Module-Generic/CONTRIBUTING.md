@@ -1,7 +1,7 @@
 ## How to contribute
  
 Thank you for considering contributing to this distribution.
-I welcome any contribution to Module::Generic, including, but not limited to bug reports, feature requests, general comments, and patches.
+I welcome any contribution to Module::Generic::File, including, but not limited to bug reports, feature requests, general comments, and patches.
 
 Feel free to clone it from its gitlab repository at <https://gitlab.com/deguest/Module-Generic> and issue a pull request.
 
@@ -43,7 +43,7 @@ Issues are currently reported using CPAN [bug tracker](https://gitlab.com/degues
 
 ## More information
 
-Please refer to the [README](https://metacpan.org/source/JDEGUEST/Module-Generic-v1.8.0/README.md)
+Please refer to the [README](https://metacpan.org/source/JDEGUEST/Module-Generic-File-v0.17.0/README.md)
 
 ## Author
 

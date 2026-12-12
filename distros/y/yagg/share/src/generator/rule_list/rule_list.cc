@@ -15,6 +15,7 @@ using namespace std;
 #include "generator/rule_list/rule_list.h"
 #include "generator/rule/rule.h"
 #include "generator/checkpoint/checkpoint.h"
+#include "generator/sampler/sampler.h"
 
 // ---------------------------------------------------------------------------
 
@@ -23,10 +24,12 @@ Rule_List* Rule_List::CURRENTLY_ACTIVE_RULE_LIST;
 
 // ---------------------------------------------------------------------------
 
-Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false)
+Rule_List::Rule_List() : m_action_live(false), m_skip_disabled(false),
+  m_sample(NULL), m_production_number(0)
 {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
   m_cache_entry = NULL;
+  m_replaying_allocations = false;
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 }
 
@@ -81,11 +84,28 @@ void Rule_List::Reset_String()
     return;
   }
 
+  // When sampling, the only allocation is the chosen one, and each rule gets
+  // its own part of the derivation
+  if (m_sample != NULL)
+  {
+    for (size_type i = 0; i < size(); i++)
+      (*this)[i]->Set_Sample(m_sample->children[i]);
+
+    Set_Allocations(m_sample->allocation);
+
+    if (!Allocation_Is_Valid())
+      Invalidate();
+
+    return;
+  }
+
   // First initialize to first allocation
   {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
     m_cache_entry = &Allocations_Cache::Get_Entry(*this);
     m_current_allocations = m_cache_entry->allocations.begin();
+    m_replaying_allocations =
+      m_replay_allocations && m_cache_entry->finalized;
 
     if (m_current_allocations == m_cache_entry->allocations.end() &&
         m_cache_entry->finalized)
@@ -111,7 +131,8 @@ void Rule_List::Reset_String()
   if (Allocation_Is_Valid())
   {
 #ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
-    Allocations_Cache::Store_Allocations(*m_cache_entry, *this);
+    if (!m_replaying_allocations)
+      Allocations_Cache::Store_Allocations(*m_cache_entry, *this);
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 
     return;
@@ -257,7 +278,7 @@ const bool Rule_List::Check_For_String_Without_Incrementing(const iterator in_st
     if ((*a_rule)->m_is_terminal)
       (*a_rule)->Mark_Changed();
 
-    if ((*a_rule)->Check_For_String())
+    if (Check_Rule(*a_rule))
     {
       m_depth_after.resize(size());
       m_depth_after[a_rule - begin()] = Checkpoint::Depth();
@@ -360,9 +381,15 @@ failed = true;
       (*a_rule)->Set_Accessed(false);
 
       // The rules skipped over will be reset without asking them for
-      // another string, so undo their actions now, latest first
+      // another string, so undo their actions now, latest first. They must
+      // also give up their equivalence terminal values: otherwise the rule
+      // skipped to could take a value that no earlier terminal holds, as in
+      // "id_2 id_2 id_1 id_1".
       for (iterator skipped = original_rule; skipped != a_rule; skipped--)
+      {
         (*skipped)->Undo_Live_Actions();
+        (*skipped)->Release_Claims();
+      }
     }
 //a_rule = original_rule;
 #endif // DISABLE_SKIP_TO_TOUCHED_VARIABLE_OPTIMIZATION
@@ -370,6 +397,16 @@ failed = true;
 
   assert(false);
   return false;
+}
+
+// ---------------------------------------------------------------------------
+
+const bool Rule_List::Check_Rule(Rule *in_rule)
+{
+  if (in_rule->m_is_terminal && in_rule->Get_Sample() != NULL)
+    return in_rule->Check_For_Sampled_Terminal_String();
+
+  return in_rule->Check_For_String();
 }
 
 // ---------------------------------------------------------------------------
@@ -488,6 +525,30 @@ const bool Rule_List::Check_For_String_In_Incremented_Allocation()
 
 const bool Rule_List::Find_Next_Valid_Allocation()
 {
+  if (m_sample != NULL)
+    return false;
+
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+  // The finished cache entry holds every valid allocation, in the order the
+  // search below finds them. Stepping through it skips the search, which
+  // tries every way of splitting the length among the rules and took most of
+  // the time of grammars with long productions of terminals.
+  if (m_replaying_allocations)
+  {
+    if (m_current_allocations == m_cache_entry->allocations.end())
+      return false;
+
+    m_current_allocations++;
+
+    if (m_current_allocations == m_cache_entry->allocations.end())
+      return false;
+
+    Move_To_Allocation(*m_current_allocations);
+
+    return true;
+  }
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+
   while(1)
   {
     iterator first_invalid_rule;
@@ -598,6 +659,14 @@ void Rule_List::Undo_Live_Actions()
 
   for (reverse_iterator a_rule = rbegin(); a_rule != rend(); a_rule++)
     (*a_rule)->Undo_Live_Actions();
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule_List::Release_Claims()
+{
+  for (iterator a_rule = begin(); a_rule != end(); a_rule++)
+    (*a_rule)->Release_Claims();
 }
 
 // ---------------------------------------------------------------------------
@@ -783,6 +852,26 @@ const vector< unsigned int > Rule_List::Get_Allocations() const
     allocations.push_back((*a_rule)->Get_Allowed_Length());
 
   return allocations;
+}
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+
+// ---------------------------------------------------------------------------
+
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+// Leave the rules as the search above would on reaching the allocation:
+// rules whose length changes start again at their new length, and the
+// others are reset.
+
+void Rule_List::Move_To_Allocation(const vector< unsigned int > &in_allocations)
+{
+  vector< unsigned int >::const_iterator an_allocation = in_allocations.begin();
+  for (iterator a_rule = begin(); a_rule != end(); a_rule++, an_allocation++)
+  {
+    if ((*a_rule)->Get_Allowed_Length() != *an_allocation)
+      (*a_rule)->Initialize(*an_allocation, (*a_rule)->Get_Previous_Rule());
+    else if (!(*a_rule)->Needs_Reset())
+      (*a_rule)->Reset_String();
+  }
 }
 #endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
 

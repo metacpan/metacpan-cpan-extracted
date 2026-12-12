@@ -1,0 +1,29 @@
+Revision history for SimpleDNSPlus
+
+4.00  2026-12-11
+    - First release on CPAN.
+    - The operations of the HTTP API, each the same call on every server
+      from 5.0 to 9.1, through whichever of its two APIs the server has:
+      zones and their settings, zone files, zone groups, the records of a
+      zone one by one, the addresses of a host, the stored versions of a
+      zone, the statistics and the cache and, from 8.0 on, the options,
+      the IP blocking, the plug-ins and the DNSSEC keys and signing.
+    - What a server would take without keeping it is refused before it is
+      sent, as are the requests that were seen to stop a server or to
+      delete zones that were not named.
+    - The module finds out the server's version and API with one request,
+      the first time it needs to know: server_version(), api() and
+      supports(). Both can be given to new() instead. Behind a proxy that
+      replaces the Server header, the version is read from the server's
+      configuration.
+    - request() sends anything the module has no method for, with Basic or
+      Digest authentication, whichever the server asks for.
+    - SimpleDNSPlus::Compatibility says what works on which version of the
+      server, and what stays different between versions.
+    - SimpleDNSPlus::ZoneFile and SimpleDNSPlus::Record read and write zone
+      files.
+    - Every error is an object of SimpleDNSPlus::Error or of one of its
+      subclasses: HTTP, Transport, Parse, Invalid and Unsupported.
+    - The documentation describes how Simple DNS Plus 5.0 and 5.2
+      authenticate a connection and not each request, and what that means
+      behind a reverse proxy.

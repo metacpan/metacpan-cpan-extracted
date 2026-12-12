@@ -1,0 +1,186 @@
+{
+   "exchanges" : [
+      {
+         "label" : "add an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addaliaszone?zone=capture-alias.test&aliasfor=capture.test"
+         },
+         "response" : {
+            "body" : "OK - Added zone capture-alias.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "alias zone list, default format",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture.test"
+         },
+         "response" : {
+            "body" : "capture-alias.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "alias zone list, format=text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture.test&format=text"
+         },
+         "response" : {
+            "body" : "capture-alias.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "alias zone list, format=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture.test&format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><aliaszones for=\"capture.test\"><zone name=\"capture-alias.test\" group=\"0\" /></aliaszones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "alias zone list, asked by the alias",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture-alias.test&format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><aliaszones for=\"capture-alias.test\"><zone name=\"capture.test\" group=\"0\" /></aliaszones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone list as XML, with an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-alias.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-grp.test\" type=\"primary\" group=\"4\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"0\" /><zone name=\"capture-types.test\" type=\"primary\" group=\"0\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-alias.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture.test. ; Responsible person\r\n\t\t\t  2026120918   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tA\t192.0.2.10\r\n\t\tNS\tns2.capture.test.\r\n\t\tNS\tns1.capture.test.\r\n\t\tMX\t10 mail.capture.test.\r\n\t\tTXT\t\"v=spf1 mx -all\"\r\n\t\tTXT\t\"added at apex\"\r\n\t\tAAAA\t2001:db8::10\r\nabs\t\tA\t192.0.2.14\r\nlower\t\tA\t192.0.2.16\r\nmail\t\tA\t192.0.2.25 ;mail server\r\nnew\t\tA\t192.0.2.21\r\nns1\t\tA\t192.0.2.1\r\nns2\t\tA\t192.0.2.2\r\nquoted\t\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsip\t\tA\t192.0.2.60\r\nsub\t\tNS\tns.sub.capture.test.\r\nwww\t300\tCNAME\t@\r\n*.wild\t\tA\t192.0.2.99\r\n_sip._tcp\t\tSRV\t10 60 5060 sip.capture.test.\r\nns.sub\t\tA\t192.0.2.53\r\nnodot.capture.test\t\tA\t192.0.2.15\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "status of an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-alias.test"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zonestatus name=\"capture-alias.test\" file=\"capture.test.dns\" serial=\"2026120918\" group=\"0\" suspended=\"false\" loaded=\"true\" type=\"primary\" />",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "add an alias zone that exists",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addaliaszone?zone=capture-alias.test&aliasfor=capture.test"
+         },
+         "response" : {
+            "body" : "Not acceptable",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "add an alias for an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addaliaszone?zone=capture-bad.test&aliasfor=nonexistent.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "alias zone list of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "remove the alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=capture-alias.test"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-alias.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v1-aliases",
+   "server" : "5.3"
+}

@@ -1,0 +1,36 @@
+{
+   "exchanges" : [
+      {
+         "label" : "the statistics",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\" encoding=\"utf-16\"?>\r\n<status>\r\n  <section id=\"general\" text=\"General Status\">\r\n    <item id=\"state\" text=\"Current state\" value=\"1\" valueText=\"Running\" />\r\n    <item id=\"uptime\" text=\"Server uptime\" value=\"498\" valueText=\"8 minutes, 18 seconds\" />\r\n    <item id=\"zones\" text=\"DNS zones\" value=\"0\" />\r\n    <item id=\"cached\" text=\"DNS records cached\" value=\"6\" />\r\n  </section>\r\n  <section id=\"InReq\" text=\"DNS Requests Received\">\r\n    <item id=\"total\" text=\"Total\" value=\"0\" />\r\n    <item id=\"udp\" text=\"UDP\" value=\"0\" />\r\n    <item id=\"tcp\" text=\"TCP\" value=\"0\" />\r\n    <item id=\"rd\" text=\"Recursive (RD)\" value=\"0\" />\r\n  </section>\r\n  <section id=\"DropReq\" text=\"Dropped/Ignored DNS Requests\">\r\n    <item id=\"total\" text=\"Total\" value=\"0\" />\r\n    <item id=\"repeat\" text=\"Repeat requests\" value=\"0\" />\r\n    <item id=\"ipblock\" text=\"IP Blocking\" value=\"0\" />\r\n    <item id=\"stealth\" text=\"Lame request Stealth option\" value=\"0\" />\r\n    <item id=\"notify\" text=\"Notify request not matched\" value=\"0\" />\r\n    <item id=\"maxrecur\" text=\"Exceeded max. parallel recursive\" value=\"0\" />\r\n    <item id=\"ignoreroot\" text=\"Ignored UDP request for &lt;root&gt;\" value=\"0\" />\r\n    <item id=\"ignoreudpany\" text=\"Ignored UDP 'ANY' request\" value=\"0\" />\r\n    <item id=\"ignoreplugin\" text=\"Ignore DNS request plug-in\" value=\"0\" />\r\n  </section>\r\n  <section id=\"OutResp\" text=\"DNS Responses Sent\">\r\n    <item id=\"total\" text=\"Total\" value=\"0\" />\r\n    <item id=\"aa\" text=\"Authoritative (AA)\" value=\"0\" />\r\n    <item id=\"tc\" text=\"Truncated (TC)\" value=\"0\" />\r\n    <item id=\"ra\" text=\"Recursion Available (RA)\" value=\"0\" />\r\n  </section>\r\n  <section id=\"OutReq\" text=\"DNS Requests Sent\">\r\n    <item id=\"total\" text=\"Total\" value=\"22\" />\r\n    <item id=\"notify\" text=\"Notify\" value=\"0\" />\r\n    <item id=\"zt\" text=\"Zone transfer\" value=\"6\" />\r\n    <item id=\"ixfr\" text=\"Incremental zone transfer (IXFR)\" value=\"0\" />\r\n    <item id=\"soarefresh\" text=\"Zone SOA refresh\" value=\"0\" />\r\n  </section>\r\n  <section id=\"InResp\" text=\"DNS Responses Received\">\r\n    <item id=\"total\" text=\"Total\" value=\"16\" />\r\n  </section>\r\n  <ReqPerSec>0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0</ReqPerSec>\r\n</status>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "clear the cache",
+         "request" : {
+            "method" : "POST",
+            "target" : "/clearcache"
+         },
+         "response" : {
+            "body" : "OK - Cache cleared\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "module-server-v1",
+   "server" : "8.0"
+}

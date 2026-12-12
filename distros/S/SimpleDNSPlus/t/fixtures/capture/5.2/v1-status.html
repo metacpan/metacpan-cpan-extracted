@@ -1,0 +1,79 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" >
+<head><title>Simple DNS Plus - Status</title>
+<style type="text/css">
+body { font-family: sans-serif; background-color: #00659C; color: white }
+hr { border: dashed 1px white; height:1px }
+a { color: Yellow }
+
+</style>
+</head>
+<body>
+<table width="100%"><tr><td valign="top">
+<h3><u>Simple DNS Plus - Status</u></h3>
+<table>
+<tr><td colspan=3><b>General Status:</b></td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Current state:</td><td>Running</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Server uptime:</td><td>2 hours, 22 minutes, 6 seconds</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>DNS zones:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>DNS records cached:</td><td>0</td></tr>
+<tr><td colspan=3><br/><b>DNS Requests Received:</b></td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Total:</td><td>5</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>UDP:</td><td>5</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>TCP:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Recursive (RD):</td><td>5</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>OpCode 0 - Request:</td><td>5</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Query record type A:</td><td>2</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Query record type PTR:</td><td>1</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Query record type AAAA:</td><td>2</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Query class IN:</td><td>5</td></tr>
+<tr><td colspan=3><br/><b>Dropped/Ignored DNS Requests:</b></td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Total:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Repeat requests:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>IP Blocking:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Lame request Stealth option:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Notify request not matched:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Exceeded max. parallel recursive:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Ignored UDP request for &lt;root&gt;:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Ignored UDP 'ANY' request:</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Ignore DNS request plug-in:</td><td>0</td></tr>
+<tr><td colspan=3><br/><b>DNS Responses Sent:</b></td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Total:</td><td>5</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Authoritative (AA):</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Truncated (TC):</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Recursion Available (RA):</td><td>5</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>RCODE 2 - Server Failure:</td><td>4</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>RCODE 3 - Non-Existent Domain:</td><td>1</td></tr>
+<tr><td colspan=3><br/><b>DNS Requests Sent:</b></td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Total:</td><td>117</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Notify:</td><td>60</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Zone transfer:</td><td>2</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Incremental zone transfer (IXFR):</td><td>0</td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Zone SOA refresh:</td><td>0</td></tr>
+<tr><td colspan=3><br/><b>DNS Responses Received:</b></td></tr>
+<tr><td>&nbsp;&nbsp;&nbsp;</td><td>Total:</td><td>55</td></tr>
+</table>
+</td><td valign="top">
+<table style="background-color:black; margin: 0px 0px auto auto;" cellpadding="5" border="2"><tr><td>
+<table style="background-color:black" cellspacing="1" cellpadding="0">
+<tr><td style="color:yellow;padding-bottom:4px;font-size:12px" colspan="61">DNS requests per second in the last 60 seconds (max 0):</td></tr>
+<tr>
+<td><div style="width:1px;height:300px;background-color:yellow;"></td>
+<script>
+var Hits = new Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
+var MaxHits = 0;
+for(i=0;i<60;i++) {
+  Hght = Hits[i] > 0 ? Math.round(300 * Hits[i] / MaxHits) : 1;
+  document.write('<td valign="bottom"><div style="width:7px;height:' + Hght + 'px;background-color:#40FF40;" title="' + Hits[i] + '"></div></td>');
+}
+</script>
+</tr>
+</table>
+</td></tr></table>
+</td></tr></table>
+<hr/>
+<center>
+<a href="http://www.simpledns.com" target="_blank">Simple DNS Plus</a> - Copyright &copy; 1999-2009 JH Software ApS
+</center>
+</body>
+</html>

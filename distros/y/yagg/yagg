@@ -19,7 +19,7 @@ use File::Path;
 use File::Basename;
 use File::Copy ();
 
-our $VERSION = '1.4300';
+our $VERSION = '2.0000';
 
 # Make unbuffered
 $| = 1;
@@ -28,6 +28,9 @@ our %opts;
 
 my $AUTO_GENERATED_ENUM_VALUE = 257;
 my $VIRTUAL_TERMINAL_NUMBER = 1;
+# Bison searches for counterexamples only when it reports this many conflicts
+# or fewer, since the search can take seconds per conflict
+my $MAX_COUNTEREXAMPLE_CONFLICTS = 10;
 
 ############################################################################
 
@@ -184,23 +187,26 @@ sub Check_Help_Or_Usage
 sub usage
 {
 <<EOF;
-usage: $0 [--help|--version] [-X] [-cdfFm]
+usage: $0 [--help|--version] [-X] [-bcdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
-  [-M "<make arguments>"] [-r <length> [-n <count>]]
+  [-M "<make arguments>"] [-r <length> [-n <count> | -R] [-S <seed>]]
   <nonterminal .yg file> [terminal .lg file]
 
+-b Also build progs/check, a bison parser for checking generated strings
 -c Don't cache nonterminals' strings, to check the caching
 -C Set compiler flags (default is "-Wall -pedantic -O3")
 -d Enable debug output to STDERR
 -f Overwrite existing files in the output directory
--F Fork before every action, ignoring %pure and unaction blocks
+-F Fork before every action, ignoring YAGG_PURE and YAGG_UNDO blocks
 -L Set linker flags (default is "")
 -m Run "make" in the output directory after code generation
 -M Provide extra arguments to "make"
--n With -r, stop after generating this many strings
+-n With -r, print this many strings chosen uniformly at random
 -o Specify the output directory (default is "output")
 -r Automatically run the generator for the given length (implies -m)
+-R With -r, print every string in a random order
+-S With -n or -R, the random seed, to choose the same strings again
 -u Specify the input user code directory
 -X Suppress output of #line directives in generated code
 EOF
@@ -220,7 +226,7 @@ sub Get_Options_And_Arguments
   print usage() and exit(0) if grep { /^--help$/ } @ARGV;
   print "$VERSION\n" and exit(0) if grep { /^--version$/ } @ARGV;
 
-  my @valid_options = qw( c C d f F L m M n o r u X );
+  my @valid_options = qw( b c C d f F L m M n o r R S u X );
 
   # Initialize all options to zero.
   map { $opts{$_} = 0; } @valid_options;
@@ -232,9 +238,10 @@ sub Get_Options_And_Arguments
   $opts{'M'} = '';
   $opts{'n'} = undef;
   $opts{'r'} = undef;
+  $opts{'S'} = undef;
   $opts{'u'} = undef;
 
-  getopt('CLMnuor', \%opts);
+  getopt('CLMnuorS', \%opts);
 
   # Make sure no unknown flags were given
   foreach my $option (keys %opts)
@@ -250,6 +257,16 @@ sub Get_Options_And_Arguments
 
   report_and_exit("-n only makes sense with -r.\n\n" . usage())
     if defined $opts{'n'} && !defined $opts{'r'};
+
+  report_and_exit("-S needs a number.\n\n" . usage())
+    if defined $opts{'S'} && $opts{'S'} !~ /^[0-9]+$/;
+
+  report_and_exit("-R only makes sense with -r, and not with -n.\n\n" .
+      usage())
+    if $opts{'R'} && (!defined $opts{'r'} || defined $opts{'n'});
+
+  report_and_exit("-S only makes sense with -n or -R.\n\n" . usage())
+    if defined $opts{'S'} && !defined $opts{'n'} && !$opts{'R'};
 
   report_and_exit("Invalid arguments.\n\n" . usage())
     unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i ||
@@ -432,7 +449,7 @@ sub Build_Nonterminal_Grammar
 #   - a list reference with the names of the body of the rule
 #   - the precedence (or undef)
 #   - a list reference with the code for the action block, followed by the
-#     line number. This list will contain two more elements if an unaction block
+#     line number. This list will contain two more elements if a YAGG_UNDO block
 #     was specified (undo code, line number)
 # - RETURN_TYPES: A mapping from nonterminal names to return types, or
 #   undef if there isn't one in the union
@@ -475,8 +492,22 @@ sub Post_Process_Grammar
     $grammar->{'STARTING_RULE'} = $starting_rule;
   }
 
+  # The grammar as written, for the ambiguity check, which gives it to bison
+  $grammar->{'BISON_RULES'} =
+    [ map { [ $_->[0], [ @{ $_->[1] } ], $_->[2] ] } @{ $grammar->{'RULES'} } ];
+  $grammar->{'BISON_TOKENS'} = { map { $_ => 1 }
+    grep { !/(^\0|^error$)/ } keys %{ $grammar->{'TERM'} } };
+  $grammar->{'BISON_PRECEDENCE'} = { map { $_ => $grammar->{'TERM'}{$_} }
+    grep { defined $grammar->{'TERM'}{$_} } keys %{ $grammar->{'TERM'} } };
+
+  Specialize_For_Parser($grammar);
+
   # Compute the terminals and nonterminals
-  $grammar->{'TERMINALS'} = [grep { !/(^\0|^error$)/ } keys %{$grammar->{'TERM'}}];
+  # A token that no rule uses, such as one that only names a precedence level
+  # for %prec, needs no values
+  my %used = map { $_ => 1 } map { @{ $_->[1] } } @{ $grammar->{'RULES'} };
+  $grammar->{'TERMINALS'} = [grep { !/(^\0|^error$)/ && $used{$_} }
+    keys %{$grammar->{'TERM'}}];
   $grammar->{'NONTERMINALS'} = [sort keys %{$grammar->{'NTERM'}}];
 
   # Remove any error rules, and any rules with empty productions that result
@@ -490,6 +521,13 @@ sub Post_Process_Grammar
     }
   }
 
+  # Drop tokens that no rule uses, such as one declared only for %prec, as
+  # in "%left NEG". They are never generated, so they need no .lg definition.
+  {
+    my %used = map { map { $_ => 1 } @{ $_->[1] } } @{ $grammar->{'RULES'} };
+    $grammar->{'TERMINALS'} = [grep { $used{$_} } @{ $grammar->{'TERMINALS'} }];
+  }
+
   # Delete old stuff we don't need
   delete $grammar->{'TERM'};
   delete $grammar->{'NTERM'};
@@ -498,55 +536,122 @@ sub Post_Process_Grammar
   delete $grammar->{'UUTERM'};
 
   # Get the union
-  my ($union) = $yapp_grammar->{'OPTIONS'}{'input'} =~ /%union\s*{(.*?)}/s;
+  my $union = $grammar->{'UNION'};
 
   my %unions;
   if (defined $union)
   {
     while ($union =~ /\s*(.*?)\s+(.*?);\s*$/mg)
     {
-      $unions{$2} = $1;
+      my ($type, $name) = ($1, $2);
+
+      # string *text declares text as a string*
+      $type .= $1 if $name =~ s/^([*\s]+)//;
+
+      $unions{$name} = $type;
     }
   }
 
-  # Parse the union member names
+  # %define api.value.type: variant or union (a <tag> is a type), or
+  # {type}, the type of every value
+  my $value_type = $grammar->{'VALUE_TYPE'};
+
+  # The <member> each symbol was given by %token, %type, %left, %right or
+  # %nonassoc, as the parser found them
   {
     my %return_types;
 
-    while ($yapp_grammar->{'OPTIONS'}{'input'} =~
-      /\%(?:left|right|nonassoc|type|token)\s*<(.*?)>\s*(.*?)\s*$/mg)
+    foreach my $symbol (keys %{ $grammar->{'TYPES'} })
     {
-      if (exists $unions{$1})
+      my $member = $grammar->{'TYPES'}{$symbol};
+
+      if (exists $unions{$member})
       {
-        $return_types{$2} = $unions{$1};
+        $return_types{$symbol} = $unions{$member};
       }
-      elsif ($1 eq 'token')
+      elsif ($member eq 'token')
       {
-        $return_types{$2} = 'int';
+        $return_types{$symbol} = 'int';
+      }
+      # With %define api.value.type variant or union, a <tag> is a type
+      elsif (defined $value_type &&
+        ($value_type eq 'variant' || $value_type eq 'union'))
+      {
+        $return_types{$symbol} = $member;
       }
       else
       {
-        warn "Couldn't compute return type for $2. Setting to undef...\n";
-        $return_types{$2} = $1;
+        warn "Couldn't compute return type for $symbol. Setting to undef...\n";
+        $return_types{$symbol} = $member;
       }
     }
 
     $grammar->{'RETURN_TYPES'} = \%return_types;
+    delete $grammar->{'TYPES'};
+    delete $grammar->{'UNION'};
+    delete $grammar->{'VALUE_TYPE'};
+  }
+
+  # With %define api.value.type {type}, every nonterminal has that type
+  my $default_type;
+  $default_type = $1
+    if defined $value_type && $value_type =~ /^\{\s*(.*?)\s*\}$/s;
+
+  # Without %union or %define api.value.type, every value has type YYSTYPE,
+  # as in yacc: int, unless the grammar's code says "#define YYSTYPE double"
+  # or the like. The generated code defines it as int if the code doesn't.
+  # Only nonterminals whose values are used get it, since one without a
+  # type can share its strings (see Generate_Nonterminals).
+  if (!defined $value_type && !defined $union)
+  {
+    foreach my $nonterminal (Nonterminals_With_Used_Values($grammar))
+    {
+      ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = 'YYSTYPE'
+        unless exists ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
+    }
   }
 
   foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
-    ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = undef
+    ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = $default_type
       unless exists ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
+  }
+
+  # A mid-rule action's value needs a type, from <type>{ ... }, $<type>$ in
+  # the action, or $<type>n in an action after it
+  {
+    my %mid_rule_lines = map { $_->[0] => $_->[3][1] }
+      grep { defined $_->[4] } @{ $grammar->{'RULES'} };
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      next unless defined $rule->[3] && defined $rule->[3][0];
+
+      my @uses;
+      push @uses, $rule->[0]
+        if defined $rule->[4] && $rule->[3][0] =~ /\$\$/;
+      my $symbols = defined $rule->[4] ? Previous_Symbols($rule) : $rule->[1];
+      foreach my $n ($rule->[3][0] =~ /\$(\d+)\b/g)
+      {
+        push @uses, $symbols->[$n-1]
+          if $n >= 1 && defined $symbols->[$n-1] &&
+             exists $mid_rule_lines{$symbols->[$n-1]};
+      }
+
+      foreach my $mid_rule (@uses)
+      {
+        report_and_exit "The mid-rule action at line " .
+          "$mid_rule_lines{$mid_rule} has no type, but the action at line " .
+          "$rule->[3][1] uses its value.\nGive it one with <type>{ ... }, " .
+          "\$<type>\$ in the action, or \$<type>n where it is used.\n"
+          unless defined $grammar->{'RETURN_TYPES'}{$mid_rule};
+      }
+    }
   }
 
   dprint "Computing lengths of nodes\n";
 
-  foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
-  {
-    $grammar->{'PRODUCTION_LENGTHS'}{$nonterminal} =
-      [ Compute_Lengths_For_Node($nonterminal,$grammar) ];
-  }
+  Compute_Production_Lengths($grammar);
 
   # Sort everything so that it's easier to compare the grammars during
   # debugging
@@ -560,114 +665,804 @@ sub Post_Process_Grammar
 
 # --------------------------------------------------------------------------
 
-my %lengths;
+# The nonterminals whose values an action uses: as $$ in their own rules, as
+# $n in a rule that uses them, or through the default action $$ = $1 of one
+# of those.
 
-# TODO: This function computes weak expressions for the different productions
-# when they are recursive in nature. For example: A -> xAx | y should have an
-# expression such as "(length-1)%2==0 && length >= 1", but this function
-# computes the weaker statement "length>=1". See the TODO file for more info.
-
-sub Compute_Lengths_For_Node
+sub Nonterminals_With_Used_Values
 {
-  my $node = shift;
   my $grammar = shift;
 
-  local $" = ", " if $opts{'d'};
-  dprint "  $node: Computing length";
+  my %is_nonterminal = map { $_ => 1 } @{ $grammar->{'NONTERMINALS'} };
+  my %used;
 
-  if(exists $lengths{$node})
+  foreach my $rule (@{ $grammar->{'RULES'} })
   {
-    dprint "  $node: FINISHED: Using cached value of \"@{ $lengths{$node} }\"";
-    return @{ $lengths{$node} };
-  }
+    my ($lhs, $rhs, undef, $action) = @$rule;
+    my $code = ref $action ? $action->[0] : undef;
 
-  $lengths{$node} = [ '>=0' ];
+    next unless defined $code;
 
-  if(grep { $node eq $_ } @{ $grammar->{'TERMINALS'} })
-  {
-    $lengths{$node} = [ '=1' ];
-    dprint "  $node: FINISHED: Using terminal value \"=1\"";
-    return ( '=1' );
-  }
+    $used{$lhs} = 1 if $code =~ /\$(<[^>]*>)?\$/;
 
-  my @lengths;
-
-  foreach my $rule (grep { $_->[0] eq $node } @{ $grammar->{'RULES'} })
-  {
-    my $rule_length = undef;
-
-    dprint "  $node: Adding up lengths for productions \"@{$rule->[1]}\"";
-
-    foreach my $product (@{$rule->[1]})
+    while ($code =~ /\$(?:<[^>]*>)?(\d+)/g)
     {
-      my $most_permissive_product_length = undef;
+      my $symbol = $rhs->[$1 - 1];
+      $used{$symbol} = 1 if defined $symbol && $is_nonterminal{$symbol};
+    }
+  }
 
-      foreach my $product_length (Compute_Lengths_For_Node($product,$grammar))
+  # The default action passes the first symbol's value up
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      my ($lhs, $rhs, undef, $action) = @$rule;
+
+      next if ref $action && defined $action->[0];
+      next unless $used{$lhs} && @$rhs && $is_nonterminal{$rhs->[0]};
+      next if $used{$rhs->[0]};
+
+      $used{$rhs->[0]} = 1;
+      $changed = 1;
+    }
+  }
+
+  return grep { $used{$_} } @{ $grammar->{'NONTERMINALS'} };
+}
+
+# --------------------------------------------------------------------------
+
+# The nonterminal that each nonterminal made by Specialize_For_Parser was
+# made from, so that messages can use the grammar's own names
+my %precedence_original;
+
+# --------------------------------------------------------------------------
+
+# Bison chooses one parse where the grammar allows several: by precedence and
+# associativity, by %prec, and in an unresolved conflict by shifting or by
+# reducing the earliest rule. The generator should print only the trees that
+# bison's parser builds. This rewrites the grammar so that it derives exactly
+# those trees, using Parse::Yapp's LALR(1) tables, which are bison's.
+#
+# Each nonterminal A becomes copies A(p, f, L): the subtrees of A that the
+# parser builds starting in state p, whose first token is f (or that are
+# empty), when the token after them is L. A copy has a production only where
+# every shift and reduce the parser does over it is the one the tree needs.
+# The parser can choose differently from the tree only at a conflict point,
+# a state and token where bison discarded an action, so only those are
+# checked. Tokens that act alike at every conflict point are one class, and
+# f and L are tracked only for copies whose trees they can change. Copies
+# that derive the same trees are then merged, as in DFA minimization. A
+# grammar without conflicts is left as it is.
+
+sub Specialize_For_Parser
+{
+  my $grammar = shift;
+
+  my @starts = ($grammar->{'STARTING_RULE'}, @{ $grammar->{'OTHER_STARTS'} || [] });
+
+  my @rules = @{ $grammar->{'RULES'} };
+  my %rules_of;
+  push @{ $rules_of{ $rules[$_][0] } }, $_ foreach 0 .. $#rules;
+
+  my %term = %{ $grammar->{'TERM'} || {} };
+  my %is_term = map { $_ => 1 } keys %term;
+
+  my %copies;      # copy name => [ [ rule index, [ symbols ] ], ... ]
+  my %original;    # copy name => nonterminal
+  my %root_copies; # start => [ copy names ]
+
+  foreach my $run (0 .. $#starts)
+  {
+    my $start = $starts[$run];
+    my $tables = Parser_Tables($grammar, $start);
+    return 0 unless defined $tables;
+
+    my ($states, $cp, $yapp_rule_of, $eof) = @$tables;
+
+    # No conflict reachable from this start symbol: nothing to do for it
+    next unless %$cp;
+
+    my $result = Specialized_Copies($grammar, \@rules, \%rules_of, \%is_term,
+      $start, $states, $cp, $yapp_rule_of, $eof, "r$run");
+
+    my ($copies, $roots) = @$result;
+    foreach my $name (keys %$copies)
+    {
+      $copies{$name} = $copies->{$name};
+      ($original{$name}) = $name =~ /^(.*?)\0/;
+    }
+    $root_copies{$start} = $roots;
+  }
+
+  return 0 unless %copies;
+
+  # Merge copies that derive the same trees: refine a partition of them
+  # until copies in one class have the same productions, up to the classes
+  # of their children
+  my %class = map { $_ => $original{$_} } keys %copies;
+  my $count = scalar keys %{{ reverse %class }};
+  while (1)
+  {
+    my (%id_of_signature, %new_class);
+    foreach my $copy (sort keys %copies)
+    {
+      my $signature = join "\n", $class{$copy}, sort map {
+        join ' ', $_->[0], map { exists $class{$_} ? "<$class{$_}>" : $_ }
+          @{ $_->[1] } } @{ $copies{$copy} };
+      $id_of_signature{$signature} = scalar keys %id_of_signature
+        unless exists $id_of_signature{$signature};
+      $new_class{$copy} = $id_of_signature{$signature};
+    }
+    %class = %new_class;
+    my $new_count = scalar keys %id_of_signature;
+    last if $new_count == $count;
+    $count = $new_count;
+  }
+
+  # Name each class. The start symbol's root copies become the start symbol
+  # itself, with all their productions. Otherwise the first class of a
+  # nonterminal, in the order the copies were made, keeps its name, and the
+  # others get a numbered one.
+  my %names_in_use = map { $_ => 1 } keys %{ $grammar->{'NTERM'} }, keys %term;
+  my %name_of_class;
+  my %number;
+
+  foreach my $start (@starts)
+  {
+    next unless $root_copies{$start};
+    $name_of_class{ $class{$_} } = $start foreach @{ $root_copies{$start} };
+  }
+
+  my %named;
+  $named{$_} = 1 foreach values %name_of_class;
+
+  foreach my $copy (sort { Copy_Order($a, $b) } keys %copies)
+  {
+    my $class = $class{$copy};
+    next if exists $name_of_class{$class};
+
+    my $nonterminal = $original{$copy};
+    my $name = $nonterminal;
+    if ($named{$nonterminal})
+    {
+      do
       {
-        $most_permissive_product_length = $product_length, next
-          unless defined $most_permissive_product_length;
+        $name = $nonterminal . '_parse_' . ++$number{$nonterminal};
+      } while $names_in_use{$name};
+      $precedence_original{$name} = $nonterminal;
+    }
+    $named{$nonterminal} = 1;
+    $name_of_class{$class} = $name;
+  }
 
-        my ($product_modifier) = $product_length =~ /^(=|>=)/;
-        my ($most_permissive_product_modifier) =
-          $most_permissive_product_length =~ /^(=|>=)/;
+  # The new rules, in place of the rules of each nonterminal that has copies
+  my %new_rules_of;
+  my %done;
+  foreach my $copy (sort { Copy_Order($a, $b) } keys %copies)
+  {
+    my $name = $name_of_class{ $class{$copy} };
 
-        $most_permissive_product_length =~ s/^(=|>=)//;
-        $product_length =~ s/^(=|>=)//;
+    foreach my $production (@{ $copies{$copy} })
+    {
+      my ($rule_index, $symbols) = @$production;
+      my @rhs = map { exists $class{$_} ? $name_of_class{ $class{$_} } : $_ }
+        @$symbols;
 
-        if ($most_permissive_product_modifier eq '=' &&
-            $product_modifier eq '=' &&
-            $most_permissive_product_length == $product_length)
-        {
-          $most_permissive_product_length = "=$product_length";
-        }
-        else
-        {
-          if ($most_permissive_product_length < $product_length)
-          {
-            $most_permissive_product_length =
-              ">=$most_permissive_product_length";
-          }
-          else
-          {
-            $most_permissive_product_length = ">=$product_length";
-          }
-        }
-      }
+      next if $done{$name}{ join ' ', $rule_index, @rhs }++;
 
-      $rule_length = $most_permissive_product_length, next
-        unless defined $rule_length;
+      my $rule = $rules[$rule_index];
+      push @{ $new_rules_of{ $original{$copy} } },
+        [ $name, \@rhs, undef, @{$rule}[3 .. $#$rule] ];
+    }
+  }
 
-      my ($rule_modifier) = $rule_length =~ /^(=|>=)/;
-      my ($most_permissive_product_modifier) =
-        $most_permissive_product_length =~ /^(=|>=)/;
+  my @all;
+  my %placed;
+  foreach my $rule (@rules)
+  {
+    my $nonterminal = $rule->[0];
+    if ($new_rules_of{$nonterminal})
+    {
+      push @all, @{ $new_rules_of{$nonterminal} }
+        unless $placed{$nonterminal}++;
+      next;
+    }
+    push @all, $rule;
+  }
+  @{ $grammar->{'RULES'} } = @all;
 
-      $rule_length =~ s/^(=|>=)//;
-      $most_permissive_product_length =~ s/^(=|>=)//;
-
-      if ($rule_modifier eq '=')
+  # A mid-rule action's rule refers to its enclosing rule, for the symbols
+  # before it. Point each copy of one at a copy of the enclosing rule that
+  # uses it, whose symbols have the same types.
+  {
+    my %mid_rule_rules;
+    foreach my $rules (values %new_rules_of)
+    {
+      foreach my $rule (@$rules)
       {
-        $rule_length = $most_permissive_product_modifier .
-          ($rule_length + $most_permissive_product_length);
-      }
-      else
-      {
-        $rule_length = '>=' .
-          ($rule_length + $most_permissive_product_length);
+        push @{ $mid_rule_rules{ $rule->[0] } }, $rule if defined $rule->[4];
       }
     }
 
-    $rule_length = '=0' unless @{$rule->[1]};
-
-    dprint "  $node: Productions sum is \"$rule_length\"";
-
-    push @lengths, $rule_length;
+    foreach my $rules (values %new_rules_of)
+    {
+      foreach my $rule (@$rules)
+      {
+        foreach my $k (0 .. $#{ $rule->[1] })
+        {
+          my $symbol = $rule->[1][$k];
+          next unless $mid_rule_rules{$symbol};
+          $_->[4] = [ $rule, $k ] foreach @{ $mid_rule_rules{$symbol} };
+        }
+      }
+    }
   }
 
-  $lengths{$node} = \@lengths;
+  foreach my $name (values %name_of_class)
+  {
+    next if exists $grammar->{'NTERM'}{$name};
+    my $nonterminal = $precedence_original{$name};
+    $grammar->{'NTERM'}{$name} = [];
+    $grammar->{'TYPES'}{$name} = $grammar->{'TYPES'}{$nonterminal}
+      if $grammar->{'TYPES'} && exists $grammar->{'TYPES'}{$nonterminal};
+  }
 
-  dprint "  $node: FINISHED: Lengths are \"@lengths\"";
+  dprint "Specialized for the parser: " . scalar(keys %copies) .
+    " copies merged into " . scalar(keys %{{ reverse %name_of_class }}) .
+    " nonterminals, " . scalar(@all) . " rules (was " . scalar(@rules) . ")";
 
-  return @lengths;
+  return 1;
+}
+
+# Copies in the order they were made: by run, then by their number
+
+sub Copy_Order
+{
+  my ($a, $b) = @_;
+  my ($ra, $na) = $a =~ /\0(\w+)\0(\d+)$/;
+  my ($rb, $nb) = $b =~ /\0(\w+)\0(\d+)$/;
+  return $ra cmp $rb || $na <=> $nb;
+}
+
+# --------------------------------------------------------------------------
+
+# Parse::Yapp's LALR(1) tables for the grammar, with the given start symbol
+# and the grammar's precedence. Returns the states, the conflict points
+# (state => { token => 1 }), and for each of Parse::Yapp's rule numbers the
+# index of the grammar's rule. Undef if Parse::Yapp can't build them.
+
+sub Parser_Tables
+{
+  my $grammar = shift;
+  my $start = shift;
+
+  my %term = %{ $grammar->{'TERM'} || {} };
+
+  # Parse::Yapp has no "string" literals, so they get names of their own in
+  # its grammar, and back in its tables
+  my (%yapp_name, %name_of);
+  my $literals = 0;
+  my $yapp = sub
+  {
+    my $symbol = shift;
+    return $symbol unless $symbol =~ /^"/;
+    unless (exists $yapp_name{$symbol})
+    {
+      my $name = 'YAGG_LITERAL_' . ++$literals;
+      $name = 'YAGG_LITERAL_' . ++$literals while exists $term{$name};
+      $yapp_name{$symbol} = $name;
+      $name_of{$name} = $symbol;
+    }
+    return $yapp_name{$symbol};
+  };
+
+  my $text = '';
+  my @tokens = map { $yapp->($_) }
+    sort grep { !/^\0/ && $_ ne 'error' && !/^'/ } keys %term;
+  $text .= "%token @tokens\n" if @tokens;
+
+  # Precedence levels, lowest first, and a token for each level for %prec.
+  # %precedence has no associativity: bison shifts on a tie.
+  my %by_level;
+  foreach my $token (sort keys %term)
+  {
+    next unless defined $term{$token};
+    push @{ $by_level{ $term{$token}[1] } }, $token;
+  }
+  my %token_of_level;
+  foreach my $level (sort { $a <=> $b } keys %by_level)
+  {
+    my @level_tokens = @{ $by_level{$level} };
+    my $assoc = $term{ $level_tokens[0] }[0];
+    @level_tokens = map { $yapp->($_) } @level_tokens;
+    $token_of_level{$level} = $level_tokens[0];
+    $assoc = 'RIGHT' if $assoc eq 'PRECEDENCE';
+    $text .= '%' . lc($assoc) . " @level_tokens\n";
+  }
+
+  $text .= "%start $start\n%%\n";
+
+  # Parse::Yapp wants each nonterminal's rules together, so a nonterminal's
+  # rules all come where its first one is. That changes which rule wins a
+  # reduce/reduce conflict only when the rules of two nonterminals are
+  # interleaved.
+  my (%indices_of_rule, %alternatives, @order);
+  foreach my $i (0 .. $#{ $grammar->{'RULES'} })
+  {
+    my ($lhs, $rhs, $level) = @{ $grammar->{'RULES'}[$i] };
+    push @order, $lhs unless $alternatives{$lhs};
+    my @yapp_rhs = map { $yapp->($_) } @$rhs;
+    push @{ $alternatives{$lhs} }, "@yapp_rhs" .
+      (defined $level ? " %prec $token_of_level{$level}" : '');
+    push @{ $indices_of_rule{ join ' ', $lhs, @yapp_rhs } }, $i;
+  }
+  $text .= "$_ : " . join("\n  | ", @{ $alternatives{$_} }) . " ;\n"
+    foreach @order;
+  $text .= "%%\n";
+
+  require Parse::Yapp::Lalr;
+  my $parser = eval { Parse::Yapp::Lalr->new(input => $text) };
+  unless (defined $parser)
+  {
+    warn "yagg: warning: Parse::Yapp couldn't build the parser's tables, " .
+      "so strings that bison's parser rejects or parses differently may be " .
+      "generated: $@";
+    return undef;  ## no critic (ProhibitExplicitReturnUndef)
+  }
+
+  # Parse::Yapp drops useless rules, so its rules are matched to the
+  # grammar's by their symbols, in order
+  my @yapp_rule_of;
+  my $yapp_rules = $parser->{'GRAMMAR'}{'RULES'};
+  foreach my $n (1 .. $#$yapp_rules)
+  {
+    my ($lhs, $rhs) = @{ $yapp_rules->[$n] };
+    $yapp_rule_of[$n] = shift @{ $indices_of_rule{ join ' ', $lhs, @$rhs } };
+  }
+
+  # The literals' own names in the tables
+  my $states = $parser->{'STATES'};
+  if (%name_of)
+  {
+    foreach my $state (@$states)
+    {
+      my $actions = $state->{'ACTIONS'} or next;
+      $state->{'ACTIONS'} = { map { (exists $name_of{$_} ? $name_of{$_} : $_)
+        => $actions->{$_} } keys %$actions };
+    }
+  }
+  my $grammar_name = sub { exists $name_of{$_[0]} ? $name_of{$_[0]} : $_[0] };
+
+  my %cp;
+  my $conflicts = $parser->{'CONFLICTS'};
+  foreach my $state (keys %{ $conflicts->{'SOLVED'} })
+  {
+    $cp{$state}{ $grammar_name->($_->[1]) } = 1
+      foreach @{ $conflicts->{'SOLVED'}{$state} };
+  }
+  foreach my $state (keys %{ $conflicts->{'FORCED'}{'DETAIL'} })
+  {
+    $cp{$state}{ $grammar_name->($_->[0]) } = 1
+      foreach @{ $conflicts->{'FORCED'}{'DETAIL'}{$state}{'LIST'} || [] };
+  }
+
+  return [ $states, \%cp, \@yapp_rule_of,
+    $yapp_rules->[0][1][-1] ];
+}
+
+# --------------------------------------------------------------------------
+
+# The copies of the nonterminals reachable from a start symbol, as
+# [ { copy name => [ [ rule index, [ symbols ] ], ... ] }, [ root copies ] ].
+# A copy's name is its nonterminal's, a NUL, the run and a NUL and its
+# number, in the order the copies are made.
+
+sub Specialized_Copies
+{
+  my ($grammar, $rules, $rules_of, $is_term, $start, $states, $cp,
+    $yapp_rule_of, $eof, $run) = @_;
+
+  # What the parser does in state s with lookahead t: 's' to shift, a rule
+  # index to reduce, or undef for an error
+  my $action = sub
+  {
+    my ($s, $t) = @_;
+    my $actions = $states->[$s]{'ACTIONS'};
+    my $a = exists $actions->{$t} ? $actions->{$t} : $actions->{''};
+    return undef unless defined $a;  ## no critic (ProhibitExplicitReturnUndef)
+    return 's' if $a > 0;
+    return $a == 0 ? 'accept' : $yapp_rule_of->[-$a];
+  };
+
+  # Whether the parser in state s, seeing t, does what the tree needs
+  my $ok = sub
+  {
+    my ($s, $t, $want) = @_;
+    return 1 unless $cp->{$s}{$t};
+    my $a = $action->($s, $t);
+    return defined $a && $a eq $want;
+  };
+
+  my $next_state = sub
+  {
+    my ($s, $x) = @_;
+    return undef unless defined $s;  ## no critic (ProhibitExplicitReturnUndef)
+    if ($is_term->{$x})
+    {
+      my $a = $states->[$s]{'ACTIONS'}{$x};
+      return defined $a && $a > 0 ? $a : undef;
+    }
+    return $states->[$s]{'GOTOS'}{$x};
+  };
+
+  # The states before each symbol of a rule, and after the last one
+  my $states_of = sub
+  {
+    my ($p, $r) = @_;
+    my @q = ($p);
+    push @q, $next_state->($q[-1], $_) foreach @{ $rules->[$r][1] };
+    return @q;
+  };
+
+  my @terms = sort grep { $_ ne 'error' } keys %$is_term, $eof;
+  my @cp_states = sort { $a <=> $b } keys %$cp;
+
+  # Tokens that act alike at every conflict point are one class, named by
+  # the first of them
+  my (%class_of_signature, %cls);
+  foreach my $t (@terms)
+  {
+    my $signature = join ',', map { $cp->{$_}{$t} ?
+      (defined $action->($_, $t) ? $action->($_, $t) : 'e') : '-' } @cp_states;
+    $class_of_signature{$signature} = $t
+      unless exists $class_of_signature{$signature};
+    $cls{$t} = $class_of_signature{$signature};
+  }
+  my @lookaheads = sort values %class_of_signature;
+
+  # The (nonterminal, state) pairs reachable from the start
+  my %reach;
+  my @work = ([$start, 0]);
+  while (my $w = shift @work)
+  {
+    my ($A, $p) = @$w;
+    next if $reach{$A}{$p}++;
+    foreach my $r (@{ $rules_of->{$A} || [] })
+    {
+      my $q = $p;
+      foreach my $x (@{ $rules->[$r][1] })
+      {
+        push @work, [$x, $q] unless $is_term->{$x};
+        $q = $next_state->($q, $x);
+        last unless defined $q;
+      }
+    }
+  }
+
+  my %nullable;
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $rule (@$rules)
+    {
+      next if $nullable{ $rule->[0] };
+      next if grep { $is_term->{$_} || !$nullable{$_} } @{ $rule->[1] };
+      $nullable{ $rule->[0] } = 1;
+      $changed = 1;
+    }
+  }
+
+  # Whether the token after A's subtree from state p can change which trees
+  # the parser builds (Lrel): when a reduction along A's right edge, through
+  # children that can be empty, happens in a state with a conflict point.
+  # Whether A's first token can (Frel): when it is the token after an
+  # earlier sibling whose Lrel holds, or A starts a parent whose Frel holds.
+  my (%Lrel, %Frel);
+  $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $A (keys %reach)
+    {
+      foreach my $p (keys %{ $reach{$A} })
+      {
+        next if $Lrel{$A}{$p};
+        RULE: foreach my $r (@{ $rules_of->{$A} })
+        {
+          my @q = $states_of->($p, $r);
+          next unless defined $q[-1];
+          if ($cp->{ $q[-1] })
+          {
+            $Lrel{$A}{$p} = 1;
+            $changed = 1;
+            last;
+          }
+          my @x = @{ $rules->[$r][1] };
+          for (my $k = $#x; $k >= 0; $k--)
+          {
+            last if $is_term->{ $x[$k] };
+            if ($Lrel{ $x[$k] }{ $q[$k] })
+            {
+              $Lrel{$A}{$p} = 1;
+              $changed = 1;
+              last RULE;
+            }
+            last unless $nullable{ $x[$k] };
+          }
+        }
+      }
+    }
+  }
+
+  $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $A (keys %reach)
+    {
+      foreach my $p (keys %{ $reach{$A} })
+      {
+        foreach my $r (@{ $rules_of->{$A} })
+        {
+          my @q = $states_of->($p, $r);
+          next unless defined $q[-1];
+          my @x = @{ $rules->[$r][1] };
+          my $all_empty_before = 1;
+          for (my $k = 0; $k <= $#x; $k++)
+          {
+            my $need = $all_empty_before && $Frel{$A}{$p};
+            for (my $j = $k - 1; $j >= 0 && !$need; $j--)
+            {
+              last if $is_term->{ $x[$j] };
+              $need = 1 if $Lrel{ $x[$j] }{ $q[$j] };
+              last unless $nullable{ $x[$j] };
+            }
+            if (!$is_term->{ $x[$k] } && $need && !$Frel{ $x[$k] }{ $q[$k] })
+            {
+              $Frel{ $x[$k] }{ $q[$k] } = 1;
+              $changed = 1;
+            }
+            $all_empty_before = 0
+              if $is_term->{ $x[$k] } || !$nullable{ $x[$k] };
+          }
+        }
+      }
+    }
+  }
+
+  my $fkey = sub { my ($A, $p, $f) = @_; $Frel{$A}{$p} ? $f : '*' };
+  my $lkey = sub { my ($A, $p, $L) = @_; $Lrel{$A}{$p} ? $L : '*' };
+
+  # FL{A}{p}{f}{L}: A from state p has a tree whose yield starts with f (''
+  # if empty) that the parser builds when the next token is L
+  my %FL;
+
+  # The ways to finish rule r of A from state p, given the token L after
+  # A: [ first token class, [ symbols ] ], where a symbol is a terminal or
+  # a copy [ B, q, f, L ]. Without $want_symbols, only the distinct firsts.
+  my $suffixes = sub
+  {
+    my ($A, $p, $r, $L, $want_symbols) = @_;
+    my @x = @{ $rules->[$r][1] };
+    my @q = $states_of->($p, $r);
+    return () unless defined $q[-1];
+    return () unless $ok->($q[-1], $L, $r);
+
+    my @suffixes = ([ '', [] ]);
+    for (my $k = $#x; $k >= 0; $k--)
+    {
+      my (%seen, @new);
+      foreach my $suffix (@suffixes)
+      {
+        my ($first, $symbols) = @$suffix;
+        if ($is_term->{ $x[$k] })
+        {
+          next unless defined $cls{ $x[$k] } && $ok->($q[$k], $x[$k], 's');
+          my $f = $cls{ $x[$k] };
+          next if !$want_symbols && $seen{$f}++;
+          push @new, [ $f, $want_symbols ? [ $x[$k], @$symbols ] : [] ];
+        }
+        else
+        {
+          my $B = $x[$k];
+          my $lookahead = $first ne '' ? $first : $L;
+          my $fl = $FL{$B}{ $q[$k] } or next;
+          my $l = $lkey->($B, $q[$k], $lookahead);
+          foreach my $f (sort keys %$fl)
+          {
+            next unless $fl->{$f}{$l};
+            my $new_first = $f ne '' ? $f : $first;
+            next if !$want_symbols && $seen{$new_first}++;
+            push @new, [ $new_first,
+              $want_symbols ? [ [ $B, $q[$k], $f, $l ], @$symbols ] : [] ];
+          }
+        }
+      }
+      @suffixes = @new;
+      last unless @suffixes;
+    }
+
+    return @suffixes;
+  };
+
+  $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+    foreach my $A (sort keys %reach)
+    {
+      foreach my $p (sort { $a <=> $b } keys %{ $reach{$A} })
+      {
+        foreach my $r (@{ $rules_of->{$A} })
+        {
+          foreach my $L ($Lrel{$A}{$p} ? @lookaheads : ('*'))
+          {
+            foreach my $suffix ($suffixes->($A, $p, $r, $L, 0))
+            {
+              my $f = $fkey->($A, $p, $suffix->[0]);
+              $changed = 1 unless $FL{$A}{$p}{$f}{$L}++;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  # Emit the productions of each copy reachable from the start, top down
+  my %name_of;
+  my $number = 0;
+  my $name = sub
+  {
+    my $key = join "\0", @_;
+    $name_of{$key} = "$_[0]\0$run\0" . $number++
+      unless exists $name_of{$key};
+    return $name_of{$key};
+  };
+
+  my (@todo, @roots, %copies);
+  my $end = $lkey->($start, 0, $cls{$eof});
+  foreach my $f (sort keys %{ $FL{$start}{0} || {} })
+  {
+    next unless $FL{$start}{0}{$f}{$end};
+    push @todo, [$start, 0, $f, $end];
+    push @roots, $name->($start, 0, $f, $end);
+  }
+
+  while (my $todo = shift @todo)
+  {
+    my ($A, $p, $F, $L) = @$todo;
+    my $copy = $name->(@$todo);
+    next if exists $copies{$copy};
+    $copies{$copy} = [];
+
+    foreach my $r (@{ $rules_of->{$A} })
+    {
+      foreach my $suffix ($suffixes->($A, $p, $r, $L eq '*' ? $cls{$eof} : $L, 1))
+      {
+        next unless $fkey->($A, $p, $suffix->[0]) eq $F;
+        my @symbols = map { ref $_ ? do { push @todo, $_; $name->(@$_) } : $_ }
+          @{ $suffix->[1] };
+        push @{ $copies{$copy} }, [ $r, \@symbols ];
+      }
+    }
+  }
+
+  return [ \%copies, \@roots ];
+}
+
+# --------------------------------------------------------------------------
+
+# A symbol's name in the user's grammar, and the same for each word of a
+# string of symbols. A mid-rule action's nonterminal is shown as bison
+# shows it, $@N.
+
+sub User_Names
+{
+  my $text = shift;
+
+  $text =~ s{([A-Za-z_][\w.]*)}{
+    my $name = $1;
+    exists $precedence_original{$name} ? $precedence_original{$name} :
+      $name =~ /^yagg_mid_rule_(\d+)_\d+$/ ? "\$\@$1" : $name
+  }ge;
+
+  return $text;
+}
+
+# --------------------------------------------------------------------------
+
+# The lengths of the strings of each nonterminal's productions, in the order
+# of its rules, as PRODUCTION_LENGTHS: "=n" when all the strings of a
+# production have n tokens, and ">=n" otherwise, where n is the length of its
+# shortest string. The generator skips a production at lengths where it has
+# no strings. Both are computed to a fixed point, so recursion through other
+# nonterminals is handled exactly: expr : expr '*' expr | NUMBER gives ">=3"
+# for the first production.
+
+sub Compute_Production_Lengths
+{
+  my $grammar = shift;
+
+  my %shortest = map { $_ => 1 } @{ $grammar->{'TERMINALS'} };
+  # The one length of all of a nonterminal's strings, if they have one
+  my %exact = %shortest;
+
+  my %rules_of;
+  push @{ $rules_of{ $_->[0] } }, $_ foreach @{ $grammar->{'RULES'} };
+
+  # The sum of the symbols' lengths, or undef if one isn't known (yet)
+  my $sum = sub
+  {
+    my ($length_of, $symbols) = @_;
+    my $total = 0;
+    foreach my $symbol (@$symbols)
+    {
+      return undef unless defined $length_of->{$symbol};  ## no critic (ProhibitExplicitReturnUndef)
+      $total += $length_of->{$symbol};
+    }
+    return $total;
+  };
+
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      my $length = $sum->(\%shortest, $rule->[1]);
+      next unless defined $length;
+
+      if (!defined $shortest{ $rule->[0] } || $length < $shortest{ $rule->[0] })
+      {
+        $shortest{ $rule->[0] } = $length;
+        $changed = 1;
+      }
+    }
+
+    # A nonterminal has one length once all its productions are known to
+    # have the same one. Recursion through a token never gets there.
+    foreach my $nonterminal (keys %rules_of)
+    {
+      next if defined $exact{$nonterminal};
+
+      my %lengths = map { my $length = $sum->(\%exact, $_->[1]);
+        (defined $length ? $length : 'unknown') => 1 } @{ $rules_of{$nonterminal} };
+      my @lengths = keys %lengths;
+      next unless @lengths == 1 && $lengths[0] ne 'unknown';
+
+      $exact{$nonterminal} = $lengths[0];
+      $changed = 1;
+    }
+  }
+
+  foreach my $nonterminal (@{ $grammar->{'NONTERMINALS'} })
+  {
+    my @lengths;
+    foreach my $rule (@{ $rules_of{$nonterminal} || [] })
+    {
+      my $exact = $sum->(\%exact, $rule->[1]);
+      if (defined $exact)
+      {
+        push @lengths, "=$exact";
+        next;
+      }
+
+      # A production with a symbol that has no strings has none either: any
+      # bound is right for it
+      my $shortest = 0;
+      $shortest += $shortest{$_} || 0 foreach @{ $rule->[1] };
+      push @lengths, ">=$shortest";
+    }
+
+    $grammar->{'PRODUCTION_LENGTHS'}{$nonterminal} = \@lengths;
+  }
 }
 
 # --------------------------------------------------------------------------
@@ -723,6 +1518,28 @@ sub Post_Process_Terminals
   $terminal_data->{'OPTIONS'}{'prefix'} = "yy"
     unless defined $terminal_data->{'OPTIONS'}{'prefix'};
 
+  # Values given with %token in the grammar file, as in %token VAR [x|y]
+  my $grammar_values = delete $grammar->{'TERMINAL_VALUES'} || {};
+  foreach my $terminal (sort keys %$grammar_values)
+  {
+    report_and_exit "Terminal $terminal has values in both the .yg and the " .
+      ".lg file\n" if exists $terminal_data->{'TERMINALS'}{$terminal};
+
+    $terminal_data->{'TERMINALS'}{$terminal} = $grammar_values->{$terminal};
+    $terminal_data->{'TERMINALS'}{$terminal}{'in_grammar_file'} = 1;
+  }
+
+  # A token that gets no values from either file prints its alias, as in
+  # %token PLUS "+"
+  my $aliases = delete $grammar->{'ALIASES'} || {};
+  foreach my $alias (sort keys %$aliases)
+  {
+    my $terminal = $aliases->{$alias};
+    next if exists $terminal_data->{'TERMINALS'}{$terminal};
+    $terminal_data->{'TERMINALS'}{$terminal} =
+      { 'type' => 'simple', 'data' => $alias };
+  }
+
   ($grammar,$terminal_data) =
     Create_Virtual_Terminals($grammar, $terminal_data);
 
@@ -731,13 +1548,15 @@ sub Post_Process_Terminals
   # file
   foreach my $terminal (@{$grammar->{'TERMINALS'}})
   {
-    report_and_exit "Terminal $terminal is not defined in the .lg file\n"
+    report_and_exit "Terminal $terminal is not defined in the .lg file, " .
+      "or with values in a %token declaration\n"
       unless exists $terminal_data->{'TERMINALS'}{$terminal};
   }
 
 
-  # Make all the terminal strings arrays
-  foreach my $terminal (@{$grammar->{'TERMINALS'}})
+  # Make all the terminal strings arrays, including those of tokens that the
+  # grammar uses only to name a precedence level for %prec
+  foreach my $terminal (keys %{$terminal_data->{'TERMINALS'}})
   {
     $terminal_data->{'TERMINALS'}{$terminal}{'data'} =
       [ $terminal_data->{'TERMINALS'}{$terminal}{'data'} ]
@@ -770,6 +1589,25 @@ sub Infer_Terminal_Return_Types
       next;
     }
 
+    # The user's class supplies values of the terminal's declared type, or
+    # strings
+    if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} =~ /class$/)
+    {
+      ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'string';
+      dprint "  $terminal => string (values from a class)";
+      next;
+    }
+
+    # A range's values are numbers of the kind it names
+    if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} eq 'range')
+    {
+      ${$grammar->{'RETURN_TYPES'}}{$terminal} =
+        $terminal_data->{'TERMINALS'}{$terminal}{'kind'} eq 'int' ?
+        'long long' : 'double';
+      dprint "  $terminal => ${$grammar->{'RETURN_TYPES'}}{$terminal} (a range)";
+      next;
+    }
+
     # Try to infer the return type from the strings given by the user. See
     # the Perl FAQ
     if (scalar(grep { /^'([^'\\]|\\.)'$/ } @strings) == scalar(@strings))
@@ -796,7 +1634,7 @@ sub Infer_Terminal_Return_Types
     # is cheap
     elsif (scalar(grep { /^(?=\d|\.\d)\d*(\.\d*)?([Ee]([+-]?\d+))?$/ } @strings) == scalar(@strings))
     {
-      ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'unsigned double';
+      ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'double';
     }
     # We could check the length and assign a smaller data type, but memory
     # is cheap
@@ -912,6 +1750,12 @@ sub Write_Cpp_Generator_code
   print "Generating main program...\n";
 
   Generate_Main_Program($tempdir,$grammar);
+
+  if ($opts{'b'})
+  {
+    print "Generating bison checker...\n";
+    Generate_Bison_Checker($tempdir,$grammar,$terminal_data);
+  }
 
   if (defined $opts{'u'})
   {
@@ -1329,88 +2173,78 @@ sub Generate_Terminals
     my $return_type = ${$grammar->{'RETURN_TYPES'}}{$terminal};
     my @strings = @{ $terminal_data->{'TERMINALS'}{$terminal}{'data'} };
 
+    # Under -std=c++11, "??=" in a string literal is the trigraph for "#",
+    # so PHP's "'??='" would print as '#'. Escaping the second question
+    # mark of each pair keeps the text as written.
+    s/\?(?=\?)/?\\/g foreach grep { /^"/ } @strings;
+
     local $" = ', ';
     dprint "  $terminal => @strings";
 
-    Write_Terminal_Header_File($tempdir,$terminal,$terminal_type,$return_type);
-    Write_Terminal_Implementation_File($tempdir,$terminal,\@strings,$grammar,$terminal_type,$return_type);
+    # A simple terminal has its own template. Every other kind numbers its
+    # values from 0 and shares one template, which only says what the
+    # values are (see generator/rule/alternation_terminal_rule.h).
+    my $template_name =
+      $terminal_type eq 'simple' ? 'simple_terminal' : 'alternation_terminal';
+
+    my %parameters = (
+      terminal => $terminal,
+      strings => \@strings,
+      return_type => $return_type,
+      nonpointer_return_type => Get_Nonpointer_Type($return_type),
+      equivalence => $terminal_type =~ /^equivalence/ ? 1 : 0,
+      class => $terminal_data->{'TERMINALS'}{$terminal}{'class'},
+      # A reference to a reference: Text::Template makes a hash of a plain one
+      range => \($terminal_type eq 'range' ?
+        $terminal_data->{'TERMINALS'}{$terminal} : undef),
+      # A class named in the .yg file is defined in its code
+      class_in_grammar_file => $terminal_data->{'TERMINALS'}{$terminal}{'in_grammar_file'} ? 1 : 0,
+      generator_prefix => undef,
+      generator_suffix => undef,
+    );
+
+    if ($terminal_type eq 'equivalence generator')
+    {
+      @parameters{'generator_prefix', 'generator_suffix'} =
+        $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+    }
+
+    report_and_exit "Unknown terminal type \"$terminal_type\" for template."
+      unless $terminal_type =~ /^(simple|alternation|class|range|equivalence (alternation|generator|class))$/;
+
+    foreach my $extension ('h', 'cc')
+    {
+      Write_Terminal_File($tempdir, $terminal, $extension,
+        "$yagg::Config{'template_path'}/src/model/terminal_rules/$template_name.template.$extension",
+        \%parameters);
+    }
   }
 }
 
 # --------------------------------------------------------------------------
 
-sub Write_Terminal_Header_File
+sub Write_Terminal_File
 {
   my $tempdir = shift @_;
   my $terminal = shift @_;
-  my $terminal_type = shift @_;
-  my $return_type = shift @_;
+  my $extension = shift @_;
+  my $template_file = shift @_;
+  my $parameters = shift @_;
 
-  my %templates = (
-    'simple' => "$yagg::Config{'template_path'}/src/model/terminal_rules/simple_terminal.template.h",
-    'alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/alternation_terminal.template.h",
-    'equivalence alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_alternation_terminal.template.h",
-    'equivalence generator' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_generator_terminal.template.h",
-  );
-
-  report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-    unless exists $templates{$terminal_type};
-
-  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.h")
+  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.$extension")
     or report_and_exit $!;
 
   my $template =
-    Text::Template->new(SOURCE => $templates{$terminal_type},
+    Text::Template->new(SOURCE => $template_file,
     DELIMITERS => ['[[[',']]]'])
     or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print $out_fh $template->fill_in(HASH => {
-    terminal => $terminal,
-    return_type => $return_type,
-    nonpointer_return_type => Get_Nonpointer_Type($return_type),
-  });
+  my $code = $template->fill_in(HASH => $parameters);
 
-  close $out_fh;
-}
+  report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR"
+    unless defined $code;
 
-# --------------------------------------------------------------------------
-
-sub Write_Terminal_Implementation_File
-{
-  my $tempdir = shift @_;
-  my $terminal = shift @_;
-  my @strings = @{ shift @_ };
-  my $grammar = shift @_;
-  my $terminal_type = shift @_;
-  my $return_type = shift @_;
-
-  my $size = scalar @strings;
-
-  my %templates = (
-    'simple' => "$yagg::Config{'template_path'}/src/model/terminal_rules/simple_terminal.template.cc",
-    'alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/alternation_terminal.template.cc",
-    'equivalence alternation' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_alternation_terminal.template.cc",
-    'equivalence generator' => "$yagg::Config{'template_path'}/src/model/terminal_rules/equivalence_generator_terminal.template.cc",
-  );
-
-  report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-    unless exists $templates{$terminal_type};
-
-  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.cc")
-    or report_and_exit $!;
-
-  my $template =
-    Text::Template->new(SOURCE => $templates{$terminal_type},
-    DELIMITERS => ['[[[',']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
-
-  print $out_fh $template->fill_in(HASH => {
-    terminal => $terminal,
-    strings => \@strings,
-    size => $size,
-    return_type => $return_type,
-    nonpointer_return_type => Get_Nonpointer_Type($return_type),
-  });
+  print $out_fh $code;
 
   close $out_fh;
 }
@@ -1447,19 +2281,37 @@ sub Generate_Nonterminals
           { 'rules'       => $rule->[1],
             'action code' => Generate_Action_Code($nonterminal, $rule->[3][0],
               $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
-              $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data),
+              $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data,
+              Previous_Symbols($rule)),
             'action line' => $rule->[3][1],
             'unaction code' => $opts{'F'} ? undef :
               Generate_Action_Code($nonterminal, $rule->[3][2],
               $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
-              $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data),
+              $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data,
+              Previous_Symbols($rule)),
             'unaction line' => $rule->[3][3],
             'length constraint' => shift @length_constraints,
+            'previous symbols' => Previous_Symbols($rule),
           };
 
+        # Like bison, a production with no action block passes up the value
+        # of its first symbol: $$ = $1. It reads the value when asked for it
+        # instead of copying it in an action, so it has no side effects and
+        # needs no fork. As in bison, it only applies when $1 has $$'s type.
+        my $return_type = $grammar->{'RETURN_TYPES'}{$nonterminal};
+        my $first_rule = $rule->[1][0];
+        if (!defined $productions[-1]{'action code'} &&
+            defined $return_type && defined $first_rule &&
+            defined $grammar->{'RETURN_TYPES'}{$first_rule} &&
+            $grammar->{'RETURN_TYPES'}{$first_rule} eq $return_type)
+        {
+          $productions[-1]{'default value'} =
+            "((yagg_${first_rule}*)(*this)[0])->Get_Value()";
+        }
+
         # An action with side effects needs a way to be undone. Without an
-        # unaction block, the generator forks before running it, unless the
-        # user said with %pure that it changes nothing but $$. -F ignores
+        # YAGG_UNDO block, the generator forks before running it, unless the
+        # user said with YAGG_PURE that it changes nothing but $$. -F ignores
         # both, so that users can check them and measure what they save.
         if (defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/ &&
             ($opts{'F'} || !defined $rule->[3][2] && !$rule->[3][4]))
@@ -1504,11 +2356,12 @@ sub Generate_Nonterminals
        $nonterminal_type = 'caching';
     }
 
-    my $forest_code = $has_forest ?
-      Forest_Code($nonterminal, \@productions, $grammar) : undef;
+    # Every nonterminal describes its productions as a Forest_Symbol, so
+    # that generate -n can count and sample its derivations
+    my $forest_code = Forest_Code($nonterminal, \@productions, $grammar);
 
     Write_Nonterminal_Header_File($tempdir,$nonterminal,\@productions,
-      $nonterminal_type,$return_type,$has_forest);
+      $nonterminal_type,$return_type,1);
     Write_Nonterminal_Implementation_File($tempdir,$nonterminal,\@productions,
       $grammar,$nonterminal_type,$return_type,$forest_code);
   }
@@ -1527,12 +2380,28 @@ sub Describe_Production
   my @rules = @{ shift @_ };
 
   my $description = basename($grammar_filename) . ":$line_number" .
-    " ($nonterminal: " . join(' ', @rules) . ')';
+    User_Names(" ($nonterminal: " . join(' ', @rules) . ')');
 
   $description =~ s/([\\"])/\\$1/g;
   $description =~ s/[^ -~]/?/g;
 
   return $description;
+}
+
+# --------------------------------------------------------------------------
+
+# For a mid-rule action's rule, the symbols before the action in the
+# enclosing rule. undef for other rules.
+
+sub Previous_Symbols
+{
+  my $rule = shift;
+
+  return undef unless defined $rule->[4];  ## no critic (ProhibitExplicitReturnUndef)
+
+  my ($enclosing_rule, $count) = @{ $rule->[4] };
+
+  return [ @{ $enclosing_rule->[1] }[0 .. $count - 1] ];
 }
 
 # --------------------------------------------------------------------------
@@ -1547,8 +2416,15 @@ sub Generate_Action_Code
   my @terminals = @{ shift @_ };
   my $grammar_filename = shift;
   my $terminal_data = shift;
+  # For a mid-rule action, the symbols before it in the enclosing rule
+  my $previous_symbols = shift;
 
   return undef unless defined $code;  ## no critic (ProhibitExplicitReturnUndef)
+
+  # A mid-rule action's nonterminal has no symbols of its own. $n is a symbol
+  # before it in the enclosing rule: the rule just before it is its previous
+  # rule, and so on back.
+  @rules = @$previous_symbols if defined $previous_symbols;
 
   unless ($opts{'X'})
   {
@@ -1578,8 +2454,8 @@ EOF
 
     if ($code =~ /\$$i\b/)
     {
-      report_and_exit "Don't know return type for nonterminal $nonterminal, rule \$$i\n" .
-        "($rules[$i-1])\n"
+      report_and_exit User_Names("Don't know return type for nonterminal " .
+        "$nonterminal, rule \$$i\n($rules[$i-1])\n")
         unless defined $return_type;
 
       my $nonpointer_return_type = Get_Nonpointer_Type($return_type);
@@ -1597,11 +2473,33 @@ EOF
 
       my $i_minus_1 = $i - 1;
 
-      $code =~ s/\$$i\b/(($rules[$i-1]*)(*this)[$i_minus_1])->Get_Value()/g;
+      my $rule_expression = "(*this)[$i_minus_1]";
+      if (defined $previous_symbols)
+      {
+        my $distance = scalar(@rules) + 1 - $i;
+        $rule_expression =
+          'm_previous_rule' . ('->Get_Previous_Rule()' x ($distance - 1));
+      }
+
+      $code =~ s/\$$i\b/((yagg_$rules[$i-1]*)($rule_expression))->Get_Value()/g;
     }
   }
 
   return undef if $code eq '';  ## no critic (ProhibitExplicitReturnUndef)
+
+  # yacc's YYERROR and YYABORT, and bison's YYNOMEM, make the parse fail, so
+  # they drop the string, as a call to yyerror() does, and skip the rest of
+  # the action. YYACCEPT makes the parse succeed, so it only skips the rest
+  # of the action.
+  if ($code =~ /\b(YYERROR|YYABORT|YYNOMEM|YYACCEPT)\b/)
+  {
+    my $yyerror = "$terminal_data->{'OPTIONS'}{'prefix'}error";
+
+    my $reject = qq{do { $yyerror("%s"); goto yagg_end_of_action; } while (0)};
+    $code =~ s/\b(YYERROR|YYABORT|YYNOMEM)\b/sprintf($reject, $1)/ge;
+    $code =~ s/\bYYACCEPT\b/do { goto yagg_end_of_action; } while (0)/g;
+    $code = "{\n$code\n}\nyagg_end_of_action: ;";
+  }
 
   return $code;
 }
@@ -1713,10 +2611,7 @@ sub Has_Equivalence_Terminal
     $equivalences{$node} = 0;
 
     $equivalences{$node} = 1
-      if $terminal_data->{'TERMINALS'}{$node}{'type'} eq
-          'equivalence alternation' ||
-         $terminal_data->{'TERMINALS'}{$node}{'type'} eq
-          'equivalence generator';
+      if $terminal_data->{'TERMINALS'}{$node}{'type'} =~ /^equivalence/;
 
     return $equivalences{$node};
   }
@@ -1847,8 +2742,8 @@ sub Find_Forest_Nonterminals
 
 # --------------------------------------------------------------------------
 
-# The Get_Forest function of a nonterminal that keeps its strings as a shared
-# forest. It adds the productions in the order Initialize adds their rule
+# The Symbol function of a nonterminal that keeps its strings as a lazy
+# shared forest: its productions, in the order Initialize adds their rule
 # lists, with the same length constraints.
 
 sub Forest_Code
@@ -1860,63 +2755,52 @@ sub Forest_Code
   my %terminals = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
 
   my $code = <<"END_CODE";
-const Forest_Node* ${nonterminal}::Get_Forest(const unsigned int in_length)
+const Forest_Symbol& yagg_${nonterminal}::Symbol()
 {
-  static map<unsigned int, const Forest_Node*> nodes;
+  static Forest_Symbol symbol((type_index(typeid(yagg_$nonterminal))));
+  // Its rules' symbols may need this one while their productions are added
+  static bool adding = false;
 
-  map<unsigned int, const Forest_Node*>::const_iterator found =
-    nodes.find(in_length);
-  if (found != nodes.end())
-    return found->second;
+  if (symbol.filled || adding)
+    return symbol;
 
-  Forest::Frame frame;
-  if (!Forest::Enter(typeid($nonterminal), in_length, frame))
-    return Forest::Empty();
-
-  Forest_Node *node = Forest::New_Node();
+  adding = true;
 END_CODE
 
-  foreach my $i (1..@productions)
+  foreach my $production (@productions)
   {
-    my $production = $productions[$i-1];
-    my $operator = $production->{'length constraint'} =~ /^=/ ? '==' : '>=';
+    my $exact = $production->{'length constraint'} =~ /^=/ ? 'true' : 'false';
     my ($number) = $production->{'length constraint'} =~ /(\d+)/;
 
-    my @getters = map { $terminals{$_} ? "&Terminal_Forest<$_>" :
-      "&${_}::Get_Forest" } @{ $production->{'rules'} };
+    my @symbols = map { $terminals{$_} ? "&Terminal_Symbol<yagg_$_>()" :
+      "&yagg_${_}::Symbol()" } @{ $production->{'rules'} };
+
+    local $" = ",\n      ";
+    my ($declaration, $children) = @symbols ?
+      ("    const Forest_Symbol *children[] = {\n      @symbols };\n",
+       'vector<const Forest_Symbol*>(children, children + ' .
+         scalar(@symbols) . ')') :
+      ('', 'vector<const Forest_Symbol*>()');
 
     $code .= <<"END_CODE";
 
-#ifndef DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-  if (in_length $operator $number)
-#endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-END_CODE
-
-    if (@getters)
-    {
-      local $" = ', ';
-      my $count = scalar @getters;
-      $code .= <<"END_CODE";
   {
-    static const Forest::Child_Getter children[] = { @getters };
-    Forest::Add_Production(*node, in_length, children, $count);
+$declaration    symbol.Add_Production(
+#ifndef DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
+      $exact, $number,
+#else
+      false, 0,
+#endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
+      $children);
   }
 END_CODE
-    }
-    else
-    {
-      $code .= "    Forest::Add_Production(*node, in_length, NULL, 0);\n";
-    }
   }
 
   $code .= <<"END_CODE";
 
-  Forest::Finish(*node);
+  symbol.filled = true;
 
-  if (Forest::Leave(frame))
-    nodes[in_length] = node;
-
-  return node;
+  return symbol;
 }
 END_CODE
 
@@ -2016,6 +2900,836 @@ sub Generate_Utilities
     \@terminals,$grammar_filename);
   Generate_Utility_Files($tempdir,$grammar,$terminal_data,'terminal',
     \@terminals,$terminal_filename);
+
+  # An infinitely ambiguous grammar already gets its own warning
+  my @cycle = Generate_Grammar_Properties($tempdir,$grammar);
+
+  Check_For_Ambiguity($grammar, $terminal_data) unless @cycle;
+}
+
+# --------------------------------------------------------------------------
+
+# Facts about the grammar that the generator's own code needs
+
+sub Generate_Grammar_Properties
+{
+  my $tempdir = shift @_;
+  my $grammar = shift @_;
+
+  my @cycle = Find_Same_Length_Cycle($grammar);
+
+  # Such a grammar is infinitely ambiguous: a string has infinitely many
+  # derivations, so there is no right answer to generating all of them
+  if (@cycle)
+  {
+    local $" = ' -> ';
+    warn User_Names("yagg: warning: $cycle[0] can derive itself without " .
+      "using up any input (@cycle), so the grammar is infinitely " .
+      "ambiguous. The generator may repeat strings or never finish.\n");
+  }
+
+  # Why generate -n can't sample the grammar, if it can't
+  my $unsupported = 'NULL';
+  if (@cycle)
+  {
+    $unsupported = '"the grammar is infinitely ambiguous"';
+  }
+
+  my $replay = @cycle ? 'false' : 'true';
+  my $cycle = @cycle ? 'true' : 'false';
+
+  mkpath "$tempdir/src/model/utility";
+
+  Write_File("$tempdir/src/model/utility/grammar_properties.cc", <<"EOF");
+// Written by yagg: facts about the grammar that the generator needs
+
+#include "generator/rule_list/rule_list.h"
+#include "generator/forest/forest.h"
+#include "generator/sampler/sampler.h"
+
+#ifndef DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+// See Rule_List::Find_Next_Valid_Allocation
+const bool Rule_List::m_replay_allocations = $replay;
+#endif // DISABLE_ALLOCATION_CACHING_OPTIMIZATION
+
+// See Forest::Has_Same_Length_Cycle
+const bool Forest::s_same_length_cycle = $cycle;
+
+// See Sampler::s_unsupported
+const char* const Sampler::s_unsupported = $unsupported;
+EOF
+
+  return @cycle;
+}
+
+# --------------------------------------------------------------------------
+
+# Deciding whether a grammar is ambiguous is undecidable, but bison's conflict
+# report is a strong hint, and its unifying counterexamples are proof: strings
+# with two parse trees, which the generator prints more than once. Bison
+# gets the grammar as written, with its precedence declarations, which
+# Specialize_For_Parser follows. Skipped when bison isn't installed.
+
+sub Check_For_Ambiguity
+{
+  my $grammar = shift;
+  my $terminal_data = shift;
+
+  my $bison = $yagg::Config{'programs'}{'bison'};
+  return unless defined $bison;
+
+  my $dir = File::Temp::tempdir('yagg-bison-XXXXX', TMPDIR => 1, CLEANUP => 1);
+
+  Write_File("$dir/grammar.y", Bison_Grammar($grammar, $terminal_data));
+
+  my $output = Run_Bison($bison, $dir);
+
+  unless (defined $output)
+  {
+    dprint "Couldn't run bison to check the grammar for ambiguity\n";
+    return;
+  }
+
+  dprint "bison output:\n$output";
+
+  # Bison 3 says "warning: 2 shift/reduce conflicts", and older ones say
+  # "conflicts: 2 shift/reduce, 1 reduce/reduce"
+  my @conflicts = $output =~ /warning: (\d+ (?:shift|reduce)\/reduce) conflicts?/g;
+  if (!@conflicts && $output =~ /conflicts: (.*)/)
+  {
+    @conflicts = $1 =~ /(\d+ (?:shift|reduce)\/reduce)/g;
+  }
+  return unless @conflicts;
+
+  my $total = 0;
+  $total += $_ foreach map { /^(\d+)/ } @conflicts;
+
+  # Bison 3.7 and later can search for counterexamples. The search can take
+  # seconds a conflict, and hours for a grammar with hundreds of conflicts,
+  # so only a few conflicts get one.
+  if ($total <= $MAX_COUNTEREXAMPLE_CONFLICTS)
+  {
+    my $examples_output = Run_Bison($bison, $dir, '-Wcounterexamples');
+    $output = $examples_output if defined $examples_output;
+  }
+
+  # A unifying counterexample is one "Example:" line with two derivations
+  # from the same nonterminal. Nonunifying ones have "First example:" and
+  # "Second example:", and a reduce/reduce conflict can have an "Example:"
+  # whose two derivations make different nonterminals, which proves nothing.
+  my %seen;
+  my @examples;
+  foreach my $block (split /^(?=\S)/m, $output)
+  {
+    next unless $block =~ /^\s+Example: (.*?)\s*$/m;
+    my $example = $1;
+    my @roots = $block =~ /derivation\s*\n\s+(\S+)\s*$/mg;
+    next unless @roots == 2 && $roots[0] eq $roots[1];
+
+    $example =~ s/\s+\.(?=\s|$)//;
+    $example =~ s/\s+/ /g;
+    $example = User_Names($example);
+    push @examples, $example unless $seen{$example}++;
+  }
+
+
+  my $message = "yagg: warning: bison reports " . join(' and ', @conflicts) .
+    ($total == 1 ? ' conflict' : ' conflicts') . " in the grammar.";
+
+  if (@examples)
+  {
+    my $shown = @examples > 5 ? 5 : @examples;
+    $message .= " The grammar is ambiguous. Like bison's parser, the " .
+      "generator follows bison's choice in each conflict, a shift or the " .
+      "earlier rule, and leaves out the other parse trees. Each of these " .
+      "strings has two:\n" . join('', map { "  $_\n" } @examples[0..$shown-1]);
+    $message .= "  (and " . (@examples - $shown) . " more)\n"
+      if @examples > $shown;
+  }
+  else
+  {
+    $message .= " The grammar may be ambiguous. Like bison's parser, the " .
+      "generator follows bison's choice in each conflict, a shift or the " .
+      "earlier rule.\n";
+  }
+
+  warn $message;
+}
+
+# --------------------------------------------------------------------------
+
+# Runs bison on grammar.y in the directory, returning what it printed, or
+# undef if it couldn't run or failed
+
+sub Run_Bison
+{
+  my $bison = shift;
+  my $dir = shift;
+  my @flags = @_;
+
+  local $ENV{'LC_ALL'} = 'C';
+
+  # With no error handle, open3 sends stderr to the output handle too
+  my ($in, $out);
+  my $pid = eval
+  {
+    open3($in, $out, undef, $bison, @flags, '-o', "$dir/grammar.c",
+      "$dir/grammar.y");
+  };
+  return undef unless defined $pid;  ## no critic (ProhibitExplicitReturnUndef)
+
+  close $in;
+  my $output = do { local $/; <$out> };
+  $output = '' unless defined $output;
+  close $out;
+  waitpid $pid, 0;
+
+  return $? == 0 ? $output : undef;
+}
+
+# --------------------------------------------------------------------------
+
+# The grammar as bison sees it: the rules as written, before
+# Specialize_For_Parser, with their precedence declarations, but without actions.
+# A named terminal with one constant value is declared with the value as its
+# alias, so that bison's examples show the value.
+
+sub Bison_Grammar
+{
+  my $grammar = shift;
+  my $terminal_data = shift;
+
+  my $declarations = '';
+
+  foreach my $terminal (sort keys %{ $grammar->{'BISON_TOKENS'} })
+  {
+    next if $terminal =~ /^['"]/;
+
+    my $data = $terminal_data->{'TERMINALS'}{$terminal};
+
+    if (defined $data && $data->{'type'} eq 'simple' &&
+        @{ $data->{'data'} } == 1 && $data->{'data'}[0] =~ /^(['"])(.*)\1$/s)
+    {
+      my $text = $2;
+      $text =~ s/\\(.)/$1/gs;
+      $text =~ s/(["\\])/\\$1/g;
+      $text =~ s/\n/\\n/g;
+      $text =~ s/\t/\\t/g;
+      $declarations .= "%token $terminal \"$text\"\n";
+    }
+    else
+    {
+      $declarations .= "%token $terminal\n";
+    }
+  }
+
+  # Precedence declarations, lowest first, and a token for each level, for
+  # %prec
+  my %precedence = %{ $grammar->{'BISON_PRECEDENCE'} };
+  my %by_level;
+  push @{ $by_level{$precedence{$_}[1]} }, $_ foreach sort keys %precedence;
+  my %token_of_level;
+  foreach my $level (sort { $a <=> $b } keys %by_level)
+  {
+    my @tokens = @{ $by_level{$level} };
+    $token_of_level{$level} = $tokens[0];
+    $declarations .= '%' . lc($precedence{$tokens[0]}[0]) . " @tokens\n";
+  }
+
+  my $rules = '';
+  foreach my $rule (@{ $grammar->{'BISON_RULES'} })
+  {
+    my ($lhs, $rhs, $level) = @$rule;
+    $rules .= "$lhs : " . (@$rhs ? "@$rhs" : '/* empty */') .
+      (defined $level ? " %prec $token_of_level{$level}" : '') . " ;\n";
+  }
+
+  return "$declarations%start $grammar->{'STARTING_RULE'}\n%%\n$rules";
+}
+
+# --------------------------------------------------------------------------
+
+# With -b: progs/check, a bison parser of the grammar that reads the
+# generator's output and reports the strings that bison's parser rejects.
+# The grammar is the one bison sees (Bison_Grammar's rules, without
+# actions), with each named token renamed so that it can't clash with C++.
+# The lexer knows each terminal's values as the generator prints them, and
+# matches the longest one, so values with spaces work. Values from a range
+# or a generator such as "id_#" are matched by pattern, and values from a
+# class by any word that nothing else matches.
+
+sub Generate_Bison_Checker
+{
+  my $tempdir = shift;
+  my $grammar = shift;
+  my $terminal_data = shift;
+
+  my $bison = $yagg::Config{'programs'}{'bison'};
+  report_and_exit "-b needs bison, which wasn't found. Set YAGG_BISON to " .
+    "its path.\n" unless defined $bison;
+
+  warn "yagg: warning: the grammar has several start symbols, and progs/check " .
+    "parses the strings of $grammar->{'STARTING_RULE'} only (generate " .
+    "$grammar->{'STARTING_RULE'} <length>)\n"
+    if @{ $grammar->{'OTHER_STARTS'} || [] };
+
+  # The bison symbol of each terminal, and the C++ expression for its token
+  # code in the lexer
+  my %code_of_symbol;
+  my %name_of_symbol;
+  my $count = 0;
+  my $declarations = '';
+
+  my @symbols = (sort(grep { !/^['"]/ } keys %{ $grammar->{'BISON_TOKENS'} }));
+  my %in_rules = map { $_ => 1 } map { @{ $_->[1] } } @{ $grammar->{'BISON_RULES'} };
+  push @symbols, sort grep { /^"/ && !$grammar->{'BISON_TOKENS'}{$_} }
+    keys %in_rules;
+
+  foreach my $symbol (@symbols)
+  {
+    next if $symbol eq 'error';
+    my $name = 'YAGG_TOKEN_' . ++$count;
+    $name_of_symbol{$symbol} = $name;
+    $code_of_symbol{$symbol} = $name;
+    $declarations .= "%token $name\n";
+  }
+
+  my $rename = sub
+  {
+    my $symbol = shift;
+    return exists $name_of_symbol{$symbol} ? $name_of_symbol{$symbol} : $symbol;
+  };
+
+  # Precedence declarations, lowest first, and a token for each level, for
+  # %prec
+  my %precedence = %{ $grammar->{'BISON_PRECEDENCE'} };
+  my %by_level;
+  push @{ $by_level{$precedence{$_}[1]} }, $_ foreach sort keys %precedence;
+  my %token_of_level;
+  foreach my $level (sort { $a <=> $b } keys %by_level)
+  {
+    my @tokens = map { $rename->($_) } @{ $by_level{$level} };
+    $token_of_level{$level} = $tokens[0];
+    $declarations .= '%' . lc($precedence{ $by_level{$level}[0] }[0]) .
+      " @tokens\n";
+  }
+
+  my $rules = '';
+  foreach my $rule (@{ $grammar->{'BISON_RULES'} })
+  {
+    my ($lhs, $rhs, $level) = @$rule;
+    $rules .= "$lhs : " .
+      (@$rhs ? join(' ', map { $rename->($_) } @$rhs) : '/* empty */') .
+      (defined $level ? " %prec $token_of_level{$level}" : '') . " ;\n";
+  }
+
+  # The lexer's table: literal values, patterns, and terminals that take
+  # any word
+  my $table = '';
+  my %headers;
+  foreach my $terminal (sort keys %{ $terminal_data->{'TERMINALS'} })
+  {
+    my $data = $terminal_data->{'TERMINALS'}{$terminal};
+    my $type = $data->{'type'};
+
+    # A virtual terminal is a literal in the grammar: its value is its symbol
+    my $symbol = $terminal =~ /^VIRTUAL_TERMINAL_\d+$/ ?
+      (ref $data->{'data'} ? $data->{'data'}[0] : $data->{'data'}) : $terminal;
+    next unless $in_rules{$symbol};
+
+    my $code = exists $code_of_symbol{$symbol} ? $code_of_symbol{$symbol} :
+      $symbol =~ /^'/ ? $symbol : undef;
+    next unless defined $code;
+
+    my @strings = ref $data->{'data'} ? @{ $data->{'data'} } :
+      defined $data->{'data'} ? ($data->{'data'}) : ();
+    s/\?(?=\?)/?\\/g foreach grep { /^"/ } @strings;
+
+    if ($type eq 'range')
+    {
+      # The generator's own class for the terminal says what its values are
+      my $pattern = $data->{'kind'} eq 'int' ? '-?[0-9]+' :
+        '-?[0-9]+(\\\\.[0-9]+)?';
+      $headers{"terminal_rules/$terminal"} = 1;
+      $table .= "  Add_Range< Values_Of<yagg_$terminal> >(\"$pattern\", $code);\n";
+    }
+    elsif ($type eq 'equivalence generator')
+    {
+      my ($prefix, $suffix) = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+      $table .= "  Add_Pattern(Quote(\"$prefix\") + \"[0-9]+\" + " .
+        "Quote(\"$suffix\"), $code);\n";
+    }
+    elsif ($type =~ /class$/)
+    {
+      # The user's class, from the code of the file that names it
+      $headers{'utility/' . ($data->{'in_grammar_file'} ? 'nonterminal' : 'terminal') .
+        '_utility'} = 1;
+      $table .= "  { $data->{'class'} values; Add_Values(values, $code); }\n";
+    }
+    else
+    {
+      $table .= "  { ostringstream value; value << $_; " .
+        "Add_Literal(value.str(), $code); }\n" foreach @strings;
+    }
+  }
+
+  my $includes = join '', map { "#include \"model/$_.h\"\n" }
+    sort keys %headers;
+
+  my $bison_grammar = <<"EOF";
+%{
+#include "generator/rule/terminal_values.h"
+${includes}#include <cstdio>
+#include <cstdlib>
+#include <algorithm>
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+using namespace std;
+
+#define YYMAXDEPTH 100000000
+#define START_SYMBOL "$grammar->{'STARTING_RULE'}"
+
+static int yylex();
+static void yyerror(const char *);
+%}
+$declarations%start $grammar->{'STARTING_RULE'}
+%%
+$rules%%
+EOF
+
+  $bison_grammar .= <<'EOF';
+// The values of the terminals, as the generator prints them, by their first
+// word, and the patterns that a word of some terminals' values matches
+static unordered_map< string, vector< pair<string, int> > > literals;
+static vector< pair<regex, int> > patterns;
+
+// The first word of a value: up to a space, or through a newline, after
+// which the generator prints no space
+static string First_Word(const string &in_text,
+  const string::size_type in_position)
+{
+  string::size_type end = in_text.find_first_of(" \n", in_position);
+  if (end == string::npos)
+    end = in_text.size();
+  else if (in_text[end] == '\n')
+    end++;
+  return in_text.substr(in_position, end - in_position);
+}
+
+static inline string Quote(const string &in_text)
+{
+  static const regex special("[.^$|()\\[\\]{}*+?\\\\]");
+  return regex_replace(in_text, special, "\\$&");
+}
+
+static inline void Add_Literal(const string &in_text, const int in_code)
+{
+  if (!in_text.empty())
+    literals[First_Word(in_text, 0)].push_back(make_pair(in_text, in_code));
+}
+
+static inline void Add_Pattern(const string &in_pattern, const int in_code)
+{
+  patterns.push_back(make_pair(regex(in_pattern), in_code));
+}
+
+// The values of a user's class. An equivalence class may have no end, but a
+// string can't use more of its values than it has words.
+template <class T>
+static inline void Add_Values(Terminal_Values<T> &in_values, const int in_code)
+{
+  T value;
+  for (unsigned int i = 0; i < 100000 && in_values.Value(i, value); i++)
+  {
+    ostringstream text;
+    text << value;
+    Add_Literal(text.str(), in_code);
+  }
+}
+
+// The values of a range: as many as there are, and then any number
+template <class T>
+class Values_Of : public T
+{
+public:
+  const string* Value(const unsigned int in_index)
+  {
+    return this->Set_Value(in_index);
+  }
+};
+
+template <class T>
+static inline void Add_Range(const string &in_pattern, const int in_code)
+{
+  T values;
+  for (unsigned int i = 0; i < 100000; i++)
+  {
+    const string *value = values.Value(i);
+    if (value == NULL)
+      return;
+    Add_Literal(*value, in_code);
+  }
+  Add_Pattern(in_pattern, in_code);
+}
+
+static void Initialize_Table()
+{
+EOF
+
+  $bison_grammar .= $table . <<'EOF';
+}
+
+// The string being parsed, and where the lexer is in it
+static string text;
+static string::size_type position;
+static bool had_error;
+static string error_message;
+
+// When terminals share a value, each reading of the string is tried in turn:
+// for each shared value that the lexer has met, which of its terminals it
+// returns, and how many there are
+static vector<size_t> choices;
+static vector<size_t> choice_counts;
+static size_t shared_values_seen;
+
+// A value ends at the end of the string, before the space that separates it
+// from the next one, or with a newline, after which the generator prints no
+// space
+static bool Ends_Value(const string::size_type in_end, const string &in_value)
+{
+  return in_end == text.size() || text[in_end] == ' ' ||
+    (!in_value.empty() && in_value[in_value.size() - 1] == '\n');
+}
+
+static int yylex()
+{
+  if (position >= text.size())
+    return 0;
+
+  // The longest value that matches here, and the terminals that have it
+  string::size_type best_length = 0;
+  int best_code = -1;
+  vector<int> codes;
+  unordered_map< string, vector< pair<string, int> > >::const_iterator
+    bucket = literals.find(First_Word(text, position));
+  if (bucket != literals.end())
+  {
+    for (vector< pair<string, int> >::const_iterator a_literal =
+         bucket->second.begin(); a_literal != bucket->second.end(); a_literal++)
+    {
+      const string &value = a_literal->first;
+      if ((value.size() >= best_length || best_code == -1) &&
+          text.compare(position, value.size(), value) == 0 &&
+          Ends_Value(position + value.size(), value))
+      {
+        if (value.size() > best_length || best_code == -1)
+          codes.clear();
+        if (find(codes.begin(), codes.end(), a_literal->second) == codes.end())
+          codes.push_back(a_literal->second);
+        best_length = value.size();
+        best_code = a_literal->second;
+      }
+    }
+  }
+
+  if (codes.size() > 1)
+  {
+    if (shared_values_seen == choices.size())
+    {
+      choices.push_back(0);
+      choice_counts.push_back(codes.size());
+    }
+    best_code = codes[choices[shared_values_seen]];
+    shared_values_seen++;
+  }
+
+  string::size_type word_end = text.find(' ', position);
+  if (word_end == string::npos)
+    word_end = text.size();
+  const string word = text.substr(position, word_end - position);
+
+  if (best_code == -1)
+  {
+    for (vector< pair<regex, int> >::const_iterator a_pattern = patterns.begin();
+         a_pattern != patterns.end(); a_pattern++)
+    {
+      if (regex_match(word, a_pattern->first))
+      {
+        best_length = word.size();
+        best_code = a_pattern->second;
+        break;
+      }
+    }
+  }
+
+  if (best_code == -1)
+  {
+    error_message = "no terminal has the value \"" + word + "\"";
+    position = text.size();
+    return 256;
+  }
+
+  position += best_length;
+  if (position < text.size() && text[position] == ' ')
+    position++;
+
+  return best_code;
+}
+
+static void yyerror(const char *in_message)
+{
+  had_error = true;
+  if (error_message.empty())
+    error_message = in_message;
+}
+
+// With -d, the hashes of the strings seen so far, to find duplicates
+static bool find_duplicates;
+static unordered_set<size_t> seen;
+
+static void Check(const string &in_string, unsigned long &io_checked,
+  unsigned long &io_rejected, unsigned long &io_duplicates,
+  const bool in_print_accepted)
+{
+  io_checked++;
+
+  // Each reading of the string, until one parses. Error recovery can still
+  // accept: that's a rejection too.
+  choices.clear();
+  choice_counts.clear();
+  string first_error;
+  bool accepted = false;
+  for (unsigned long readings = 0; readings < 100000; readings++)
+  {
+    text = in_string;
+    position = 0;
+    had_error = false;
+    error_message.clear();
+    shared_values_seen = 0;
+
+    if (yyparse() == 0 && !had_error)
+    {
+      accepted = true;
+      break;
+    }
+
+    if (readings == 0)
+      first_error = error_message;
+
+    // The next reading: the last shared value that can be read another way
+    // is, and those after it start again
+    choices.resize(shared_values_seen);
+    choice_counts.resize(shared_values_seen);
+    while (!choices.empty() && choices.back() + 1 == choice_counts.back())
+    {
+      choices.pop_back();
+      choice_counts.pop_back();
+    }
+    if (choices.empty())
+      break;
+    choices.back()++;
+  }
+  error_message = first_error;
+
+  // A string with a value that terminals share can be printed once for each
+  // reading
+  if (find_duplicates && !(accepted && shared_values_seen > 0) &&
+      !seen.insert(hash<string>()(in_string)).second)
+  {
+    io_duplicates++;
+    if (!in_print_accepted)
+      cout << "DUPLICATE: " << in_string << endl;
+  }
+
+  if (!accepted)
+  {
+    io_rejected++;
+    if (!in_print_accepted)
+      cout << "REJECTED (" << error_message << "): " << in_string << endl;
+  }
+  else if (in_print_accepted)
+    cout << in_string << endl;
+}
+
+// Reads the generator's output: each string follows a line "--", and may
+// have newlines of its own. Prints the strings that bison's parser rejects,
+// and a summary. With -a it prints only the strings that the parser accepts.
+// With -d it also prints the strings that it has seen before. With -s it
+// prints the start symbol, whose strings it checks.
+int main(int argc, char *argv[])
+{
+  bool print_accepted = false;
+  for (int i = 1; i < argc; i++)
+  {
+    if (strcmp(argv[i], "-a") == 0)
+      print_accepted = true;
+    else if (strcmp(argv[i], "-d") == 0)
+      find_duplicates = true;
+    else if (strcmp(argv[i], "-s") == 0)
+    {
+      // The start symbol, whose strings this parser checks
+      cout << START_SYMBOL << endl;
+      return 0;
+    }
+    else
+    {
+      cerr << "Usage: check [-a] [-d] < strings\n       check -s\n";
+      return 2;
+    }
+  }
+
+  Initialize_Table();
+
+  unsigned long checked = 0, rejected = 0, duplicates = 0;
+  string line, current;
+  bool in_string = false, first_line = true;
+
+  while (getline(cin, line))
+  {
+    if (line == "--")
+    {
+      if (in_string)
+        Check(current, checked, rejected, duplicates, print_accepted);
+      current.clear();
+      in_string = true;
+      first_line = true;
+      continue;
+    }
+
+    if (!in_string)
+      continue;
+
+    if (!first_line)
+      current += "\n";
+    current += line;
+    first_line = false;
+  }
+
+  if (in_string)
+    Check(current, checked, rejected, duplicates, print_accepted);
+
+  if (!print_accepted)
+  {
+    cout << "Checked " << checked << " strings, " << rejected << " rejected";
+    if (find_duplicates)
+      cout << ", " << duplicates << " duplicates";
+    cout << endl;
+  }
+
+  return rejected > 0 || duplicates > 0 ? 1 : 0;
+}
+EOF
+
+  Write_File("$tempdir/check.y", $bison_grammar);
+
+  local $ENV{'LC_ALL'} = 'C';
+  my $output = `"$bison" --no-lines -o "$tempdir/src/progs/check.cc" "$tempdir/check.y" 2>&1`;
+  report_and_exit "bison couldn't build progs/check:\n$output" if $?;
+  unlink "$tempdir/check.y";
+}
+
+# --------------------------------------------------------------------------
+
+# A nonterminal that can derive itself at the same length, as the list of
+# nonterminals around the cycle, or an empty list if there is none. It goes
+# through
+# productions whose other symbols can all be empty, as in a : b ; b : a | ...
+# The generator cuts such a cycle when it comes back to a nonterminal it is
+# already resetting at that length, so whether a rule is valid at a length
+# then depends on which rules are being reset around it, and the valid
+# allocations found in one place can't be reused in another.
+
+sub Find_Same_Length_Cycle
+{
+  my $grammar = shift;
+
+  my %is_nonterminal = map { $_ => 1 } @{ $grammar->{'NONTERMINALS'} };
+
+  # The nonterminals that can derive the empty string
+  my %nullable;
+  my $changed = 1;
+  while ($changed)
+  {
+    $changed = 0;
+
+    foreach my $rule (@{ $grammar->{'RULES'} })
+    {
+      next if $nullable{$rule->[0]};
+
+      next if grep { !$nullable{$_} } @{ $rule->[1] };
+
+      $nullable{$rule->[0]} = 1;
+      $changed = 1;
+    }
+  }
+
+  # Which nonterminals each one can derive at its own length
+  my %same_length;
+  foreach my $rule (@{ $grammar->{'RULES'} })
+  {
+    my @symbols = @{ $rule->[1] };
+
+    for my $i (0..$#symbols)
+    {
+      next unless $is_nonterminal{$symbols[$i]};
+
+      next if grep { !$nullable{$symbols[$_]} } grep { $_ != $i } 0..$#symbols;
+
+      $same_length{$rule->[0]}{$symbols[$i]} = 1;
+    }
+  }
+
+  # Look for a cycle, depth first, keeping the path to report it
+  my %state;
+  my @path;
+  my $visit;
+  $visit = sub
+  {
+    my $node = shift;
+
+    if (($state{$node} || '') eq 'visiting')
+    {
+      my ($start) = grep { $path[$_] eq $node } 0..$#path;
+      @path = (@path[$start..$#path], $node);
+      return 1;
+    }
+
+    return 0 if ($state{$node} || '') eq 'done';
+
+    $state{$node} = 'visiting';
+    push @path, $node;
+
+    foreach my $next (sort keys %{ $same_length{$node} || {} })
+    {
+      return 1 if $visit->($next);
+    }
+
+    pop @path;
+    $state{$node} = 'done';
+
+    return 0;
+  };
+
+  foreach my $nonterminal (@{ $grammar->{'NONTERMINALS'} })
+  {
+    if ($visit->($nonterminal))
+    {
+      undef $visit;
+      return @path;
+    }
+  }
+
+  undef $visit;
+  return ();
 }
 
 # --------------------------------------------------------------------------
@@ -2040,31 +3754,27 @@ sub Generate_Utility_Files
 
   my ($head,$tail);
 
-  if ($file_type eq 'nonterminal')
-  {
-    $head = $grammar->{'HEAD'}[0][0] ;
-  }
-  else
-  {
-    $head = $terminal_data->{'HEAD'}[0][0] ;
-  }
+  # Every %{ %} and %code block, in order, each with its own #line
+  my $blocks = $file_type eq 'nonterminal' ? $grammar->{'HEAD'} :
+    $terminal_data->{'HEAD'};
 
-  if(defined $head)
+  $head = '';
+
+  foreach my $block (@{ $blocks || [] })
   {
+    my ($code, $line_number) = @$block;
+
     unless ($opts{'X'})
     {
       $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
-      my $line_number = $grammar->{'HEAD'}[0][1];
 
-      $head =<<"EOF";
+      $code =<<"EOF";
 #line $line_number "$filename"
-$head
+$code
 EOF
     }
-  }
-  else
-  {
-    $head = '';
+
+    $head .= $code;
   }
 
   my $tail_line_number;
@@ -2124,12 +3834,34 @@ EOF
 
   # Make any declarations extern
   {
-    while($head =~ /\G(\s+|#.*?\n|[^;]+;\n?)/mgsc)
+    # Comments are skipped on their own, so that a declaration after one is
+    # still found. A class, struct, union, enum or namespace is skipped
+    # whole, braces and all, so that the statements in its member functions
+    # aren't taken for declarations.
+    # (Braces are matched by hand: recursive patterns need perl 5.10.)
+    while (1)
     {
+      if ($head =~ /\G((?:template\s*<[^>]*>\s*)?(?:class|struct|union|enum|namespace)\b[^;{]*\{)/gc)
+      {
+        my $depth = 1;
+        while ($depth > 0 && $head =~ /\G[^{}]*([{}])/gc)
+        {
+          $depth += $1 eq '{' ? 1 : -1;
+        }
+
+        $head =~ /\G[^;{}\n]*;?\n?/gc;
+
+        next;
+      }
+
+      last unless $head =~ m~\G(\s+|\#.*?\n|//[^\n]*\n?|/\*.*?\*/|[^;]+;\n?)~mgsc;
+
       my $definition = $1;
 
       next if $definition =~ /^#/ || $definition =~ /^\s+$/s;
-      next if $definition =~ /^\s*(extern|using\s+namespace|class|struct)\b/s;
+      # A static declaration is meant to be copied into every file, and a
+      # typedef declares nothing to share
+      next if $definition =~ /^\s*(extern|static|typedef|using|class|struct|union|enum|namespace|template)\b/s;
       next if $definition =~ /^\s*(\/\/|\/\*)/s;
 
       # Try to catch initializations, but not function declarations
@@ -2169,6 +3901,35 @@ EOF
 
 using namespace std;
 EOF
+
+  # A yacc grammar's epilogue often has a main() that calls yyparse(). The
+  # generator has its own main, so rename the grammar's, and give it a
+  # yyparse that does nothing.
+  if ($file_type eq 'nonterminal')
+  {
+    $tail =~ s/^((?:\w+[\s*]+)+)main(\s*\()/$1yagg_grammar_main$2/mg;
+
+    if ($tail =~ /\byyparse\b/ &&
+      $tail !~ /^(?:\w+[\s*]+)+yyparse\s*\([^;{]*\)\s*\{/m)
+    {
+      $append_to_head .= "int yyparse();\n";
+      $prepend_to_tail .= "int yyparse() { return 0; }\n";
+    }
+
+    # Its yyerror, such as yyerror(const char *s), would be called instead of
+    # the generator's yyerror(string), so make it reject the string too, and
+    # return before it prints anything
+    if ($tail =~ /^\s*((?:\w+[\s*]+)+?)yyerror\s*\([^;{]*\)\s*\{/mg)
+    {
+      my $return_type = $1;
+      my $return = $return_type =~ /^\s*(static\s+)?void\s*$/ ?
+        'return;' : 'return 0;';
+
+      substr($tail, pos $tail, 0) = " Utility::yyerror(); $return";
+
+      $prepend_to_tail .= "#include \"generator/utility/utility.h\"\n";
+    }
+  }
 
   # Make any function definitions extern
   {
@@ -2425,6 +4186,8 @@ sub Run_Generator
 
   my $arguments = $opts{'r'};
   $arguments = "-n $opts{'n'} $arguments" if defined $opts{'n'};
+  $arguments = "-S $opts{'S'} $arguments" if defined $opts{'S'};
+  $arguments = "-R $arguments" if $opts{'R'};
 
   print "Running \"$opts{'o'}{'path'}/progs/generate $arguments\"";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
@@ -2468,8 +4231,8 @@ program how to generate strings for terminals in the grammar.
 If the programmer already has a YACC or Bison parser file, it can be used
 as is: the generator undoes the side effects of action blocks itself, by
 running them in forked processes. Marking actions that have no side effects
-with C<%pure>, or adding "unaction" blocks that undo the side effects, makes
-the generator faster. If the programmer already has a LEX or FLEX
+with C<YAGG_PURE>, or adding C<YAGG_UNDO> blocks that undo the side effects,
+makes the generator faster, and bison still accepts the file. If the programmer already has a LEX or FLEX
 lexer input file, he or she only needs to remove extraneous code and replace
 any regular expressions with one of the terminal generator specifications.
 
@@ -2491,7 +4254,19 @@ the LEX file that a programmer might write to parse an input file. See the
 section L<"INPUT FILE SYNTAX"> below for details.
 
 This input file is not necessary if you use constant strings exclusively in
-your grammar (i.e. if the grammar has no terminals).
+your grammar (i.e. if the grammar has no terminals), or if every terminal gets
+its values from a C<%token> declaration or its alias.
+
+=item B<-b>
+
+Also build F<progs/check>, a bison parser for the grammar, without its
+actions, that reads the generator's output and prints each string that it
+rejects. With C<-a> it prints only the strings that it accepts, and with
+C<-d> also each string that it has seen before. It exits with status 1 if any
+string was rejected or repeated. Its lexer knows each terminal by the values
+that the generator prints for it, so terminals must not share a value. This
+needs bison. The B<yagg_check> program uses it to test the generator for a
+grammar.
 
 =item B<-c>
 
@@ -2534,8 +4309,9 @@ no longer has, are always removed, along with what was compiled from them.
 
 =item B<-F>
 
-Fork before every action that has code, ignoring C<%pure> and unaction blocks.
-Use it to check that your C<%pure> marks and unaction blocks are right, since
+Fork before every action that has code, ignoring C<YAGG_PURE> and
+C<YAGG_UNDO> blocks. Use it to check that your C<YAGG_PURE> marks and
+C<YAGG_UNDO> blocks are right, since
 the generator should then produce exactly the same strings, only more slowly.
 It also shows how much time they save. See L</Language Grammar File>.
 
@@ -2553,17 +4329,56 @@ B<ssh>, or whatever the I<RSYNC_RSH> environment variable is set to.
 
 =item B<-M>
 
-Pass these additional arguments to "make". This is useful if you want to set a
-control what is built on the remote machine. For example, you can send
-"LD=g++" to set g++ as the linker, or send "test" to run the tests.
+Pass these additional arguments to "make", to set its variables or control
+what it builds. For example, "-j4" builds four files at once, "LD=g++" sets
+g++ as the linker, "CFLAGS=-O0" compiles faster without optimizing (the
+makefile still adds its own -I directories), and "test" runs the tests.
 
 =item B<-n <count>>
 
-With B<-r>, stop after generating the given number of strings. Use it when
-you only need an example or two of the given length. The generator program
-takes the same option:
+With B<-r>, print the given number of strings of the length, chosen
+uniformly at random from all of them, instead of every string. Use it when
+you only need a few examples of the given length. The generator program
+takes the same option, and B<-S> I<seed> makes its choice repeatable
+(otherwise it prints the seed it chose on standard error):
 
-  ./output/progs/generate -n 1 40
+  ./output/progs/generate -n 10 40
+  ./output/progs/generate -n 10 -S 12345 40
+
+The generator doesn't search for the strings. It counts the derivations of
+the length, ignoring actions, and numbers them. It then tries the numbers in
+the order of a keyed pseudo-random permutation, so that none is tried twice
+and nothing needs to be remembered: for each number it builds that
+derivation and runs its actions as usual, printing the string if they accept
+it. The strings printed are thus a uniform sample of those that the full
+search prints. When the actions reject most derivations, it tries more of
+them, but never more than there are: asking for at least as many strings as
+there are prints every one of them once. With several C<%start> symbols, their
+strings are sampled together, so that 10 strings may come from any of them,
+and each string is headed by its start symbol when it changes. In an
+ambiguous grammar a string with two derivations is twice as likely to be
+chosen, as it is printed twice by the full search.
+
+Equivalence classes count as the full search prints them: with
+C<[ a | b | c ]>, C<a + a> and C<a + b> are the only strings of
+C<VARIABLE "+" VARIABLE>, so each is chosen half the time, and C<c> never
+appears. The sampler counts the trees by how many instances of each class
+they have, and each tree's strings by the ways to give those instances
+values.
+
+When the actions reject most derivations, as in the fault tree examples, each
+string takes many tries to find. A handful is still quick, but asking for
+most of the strings can take longer than printing them all.
+
+It counts in 128 bits, and with GMP (L<https://gmplib.org/>) at lengths
+with more derivations than that. The generator's GNUmakefile uses GMP when
+it finds it: install libgmp-dev (Debian, Ubuntu), gmp-devel (Fedora) or gmp
+(Homebrew) to sample long strings. Without GMP, -n at such a length says so
+and exits with an error. Set YAGG_GMP=no, as in -M YAGG_GMP=no, to build
+without it.
+
+It can't yet choose at random in grammars that are infinitely ambiguous.
+Then it says so, and prints the first strings of the search instead.
 
 =item B<-r <length>>
 
@@ -2580,6 +4395,22 @@ computer.
 WARNING: The makefile uses a set of programs such as ln, g++, etc. The remote
 build will use whatever program paths happen to be in your default path.
 
+=item B<-R>
+
+With B<-r>, print every string of the length in a random order. The
+generator program takes the same option. It works like B<-n> with no limit:
+it tries every derivation once, in the order of the random permutation, so
+it prints the same strings as a normal run, each once. That takes from about
+1.5 times as long as a normal run to about 25 times, for grammars like
+hexadecimal.yg, where a normal run reuses most of each string for the next.
+A grammar that can't be sampled is printed in the normal order, with a
+message saying why.
+
+=item B<-S <seed>>
+
+With B<-n> or B<-R>, the seed for choosing the strings at random, so that a
+later run chooses the same ones.
+
 =item B<-o directory>
 
 Specify the output directory. A remote directory, in any of the formats that
@@ -2593,6 +4424,13 @@ Specify a directory with user-supplied files for the generator. Any files and
 subdirectories are copied into the output directory, overriding any generated
 files. You can use this to provide custom versions of any file, such as the
 F<src/progs/generate.cc> file for the main program.
+
+The class for each rule and token is its name with a C<yagg_> prefix, so a
+rule named C<expr> is the class C<yagg_expr> in
+F<src/model/nonterminal_rules/expr.h>. That way no grammar symbol can clash
+with a C++ keyword, a library name or one of yagg's own classes. The
+classes are internal to the generator and may change; to test a rule, run
+C<generate> with the rule's name, as the fault_trees example's tests do.
 
 =item B<-X>
 
@@ -2624,18 +4462,33 @@ L<yagg::Tutorial> for more discussion.
 
 =head2 Language Grammar File
 
-The language grammar file syntax is based on that of YACC.
-B<yagg> should be able to process your F<.y> file unchanged.
+The language grammar file syntax is that of Bison and YACC (see
+L<"Bison Syntax">). B<yagg> should be able to process your F<.y> file
+unchanged.
 (Please report a bug if it can not.) To make the generator faster, you can
-then mark actions that have no side effects with C<%pure>, and add "unaction"
-blocks to reverse the side effects of the others (described in more detail
-shortly).
+then mark actions that have no side effects with C<YAGG_PURE>, and add
+C<YAGG_UNDO> blocks to reverse the side effects of the others (described in
+more detail shortly). Both are written inside the action, so the file still
+works with bison, given these definitions in its C<%{ %}> code:
+
+  #define YAGG_UNDO if (0)
+  #define YAGG_PURE
+
+B<yagg> doesn't need them, but doesn't mind them either.
 
 A couple of things must be kept in mind. First, make very sure that your code
 does not contain memory leaks. While you may not notice them for a single
 execution of a parser, the generator will run your action code many times, in
 which case memory leaks will accrue. (Valgrind on Linux is a good leak
 checker.)
+
+As in bison, a production without an action block gets the default action
+C<$$ = $1>, when its first symbol has the same type as the nonterminal (with
+C<%union> and C<%type>). For example, in C<exp : term ;> the value of
+C<term> passes up as the value of C<exp>. The generator reads the value of
+C<$1> whenever C<$$> is needed instead of copying it, so the default action
+never forks. Unlike bison, a production with an action block doesn't start
+with C<$$> set to C<$1>.
 
 The generator backtracks in its search, so it needs to undo the effects of
 an action block after running it. Changes to C<$$> are handled automatically.
@@ -2661,30 +4514,33 @@ string.)
 
 =item *
 
-Mark the production C<%pure> if its action changes nothing but C<$$>, so that
-the generator runs the action without forking. Put C<%pure> after the action
-block (or anywhere in the rule, like C<%prec>):
+Write C<YAGG_PURE;> in the action if it changes nothing but C<$$>, so that
+the generator runs the action without forking:
 
-  expression : expression "+" term { $$ = $1 + $3; } %pure ;
+  expression : expression "+" term { $$ = $1 + $3; YAGG_PURE; } ;
 
-Be careful: if a C<%pure> action does have side effects, nothing undoes them,
-and the generator will quietly produce the wrong strings.
+B<yagg> removes C<YAGG_PURE> from the code. Be careful: if a C<YAGG_PURE>
+action does have side effects, nothing undoes them, and the generator will
+quietly produce the wrong strings.
 
 =item *
 
-Provide an unaction block that reverses the side effects, as described below.
-The generator then runs both blocks without forking.
+End the action with a C<YAGG_UNDO { ... }> block that reverses the side
+effects, as described below. The generator then runs both blocks without
+forking.
 
 =back
 
 When forking took more than 10% of the run time, and more than a second, the
 generator reports at exit how long forking took and which productions forked
-most, so that you know which ones to mark C<%pure> or give unaction blocks.
+most, so that you know which ones to mark C<YAGG_PURE> or give C<YAGG_UNDO>
+blocks.
 Set the environment variable YAGG_FORK_REPORT to 1 to always see the report,
 or to 0 to never see it. The report is also printed if you interrupt the
 generator with Ctrl-C.
 
-To check your C<%pure> marks and unaction blocks, run B<yagg> with B<-F>,
+To check your C<YAGG_PURE> marks and C<YAGG_UNDO> blocks, run B<yagg> with
+B<-F>,
 which ignores them, and compare the strings with those of a normal run. They
 should be the same. Comparing the run times shows what the marks and blocks
 save. For example, here is the fault tree example in F<examples/fault_trees>,
@@ -2698,7 +4554,7 @@ for each fork):
     fault_tree.yg:132 (eof: END_OF_FILE): 22004 forks (21936 failed), about 10% of the run time
     fault_tree.yg:169 (node_list: node): 21495 forks (0 failed), about 10% of the run time
     fault_tree.yg:201 (gate: identifier_nonterminal gate_type_and_parameter_specifier identifier_list SEMICOLON): 21900 forks (4572 failed), about 9% of the run time
-  yagg generator: to avoid forking, mark a production %pure if its action only changes $$, or give it an unaction block.
+  yagg generator: to avoid forking, write YAGG_PURE; in an action that only changes $$, or end the action with a YAGG_UNDO { } block.
 
 =over
 
@@ -2709,42 +4565,49 @@ With nothing optimized (B<-F>), the run takes about 90 seconds.
 =item *
 
 Optimizing just the five productions in the report takes it to about 16
-seconds: the first four only change C<$$> and get C<%pure>, and the gate
-production gets an unaction block. The new report then names the next
+seconds: the first four only change C<$$> and get C<YAGG_PURE>, and the
+gate production gets a C<YAGG_UNDO> block. The new report then names the next
 productions to look at.
 
 =item *
 
-With every action that only changes C<$$> marked C<%pure>, and unaction
-blocks for the eight productions that change the fault tree or global
+With every action that only changes C<$$> marked C<YAGG_PURE>, and
+C<YAGG_UNDO> blocks for the eight productions that change the fault tree or global
 variables, nothing forks and the run takes 0.14 seconds, over 600 times
 faster.
 
 =back
 
-An example rule with an unaction block follows:
+An example rule with a C<YAGG_UNDO> block follows:
 
   // nonterminal and rule_1 have a return type of string*
   nonterminal : rule_1 "constant string"
   {
-    // Normal action block
+    // Normal action code
     global_count += $2;
     $$ = new string(*$1);
     delete $1;
-  }
-  {
-    // New unaction block
-    global_count -= $2; // <--- To restore global state
+
+    YAGG_UNDO {
+      global_count -= $2; // <--- To restore global state
+    }
   };
 
+The C<YAGG_UNDO> block can be anywhere in the action, but an action can
+have only one. B<yagg> takes it out of the action and runs it as a separate
+block after the action, and bison never runs it (C<if (0)>). Because it is separate,
+it can't use the action's local variables: under bison it is nested inside
+the action, so it would compile, but under B<yagg> such a name refers to a
+global of that name, if there is one, or doesn't compile.
+
 First, notice that I am careful to delete the C<$1> positional parameter in
-the action block. Failing to do so would cause a memory leak. In the unaction
+the action block. Failing to do so would cause a memory leak. In the YAGG_UNDO
 block, I decrement the C<global_count> variable. Note that you do not have to
 worry about deallocating or otherwise restoring the state of C<$$>--that is
 handled automatically.  Any positional parameters such as C<$2> that are used
-in the unaction block are automatically initialized with copies.  (This means
+in the C<YAGG_UNDO> block are automatically initialized with copies.  (This means
 that any pointers to user-defined types must have a copy constructor defined.)
-Copies will not be made in the unaction block if you do not use a positional
+Copies will not be made in the C<YAGG_UNDO> block if you do not use a positional
 parameter, so you only need to delete C<$1> if you use it.
 
 In an action block, any call to C<yyerror()> is interpreted by the generator
@@ -2765,11 +4628,109 @@ generated strings:
     }
 
     delete $1;
-  }
-  {
-    if (!m_error_occurred) // <--- Only decrement for valid strings
-      global_count -= $2;
+
+    YAGG_UNDO {
+      if (!m_error_occurred) // <--- Only decrement for valid strings
+        global_count -= $2;
+    }
   };
+
+As in yacc and bison, C<YYERROR> also drops the string, and skips the rest
+of the action block:
+
+  nonterminal : rule_1 { if (*$1 == "foo") YYERROR; $$ = new string(*$1); } ;
+
+C<YYABORT>, and bison's C<YYNOMEM>, make bison's parser fail too, so they do
+the same. C<YYACCEPT> makes bison's parser stop and succeed, ignoring the
+rest of its input. B<yagg> skips the rest of the action block for it, but
+does not drop the string, and still generates the rest of it.
+
+=head2 Bison Syntax
+
+B<yagg> reads the grammar file syntax of Bison 3.8, and of POSIX yacc. Bison
+declarations that only change the parser bison writes are read and ignored,
+with a warning the first time each is used: C<%debug>, C<%locations>,
+C<%glr-parser>, C<%header>, C<%require>, C<%skeleton>, C<%language>,
+C<%destructor>, C<%printer>, C<%param> and the like. C<%define> is ignored
+without a warning, except for C<api.value.type> (below). Precedence and
+associativity (C<%left>, C<%right>, C<%nonassoc>, C<%precedence>, C<%prec>)
+and GLR directives in rules (C<%dprec>, C<%merge>) are read but not used.
+
+The rest means the same as in bison:
+
+=over
+
+=item *
+
+C<%{ ... %}> and C<%code { ... }> blocks (with any qualifier, such as
+C<requires>) are all included in the generated code, in order, except that
+C<%code top> blocks come first.
+
+=item *
+
+C<%token>, C<%nterm>, C<%type> and the precedence declarations give symbols
+types with C<< <type> >>. With C<%union>, a type names one of its members.
+With C<%define api.value.type variant> (or C<union>), the type is a C++ type,
+such as C<< <std::string> >>. With C<%define api.value.type {type}>,
+nonterminals without a type of their own have that one. With neither
+C<%union> nor C<api.value.type>, as in yacc, a nonterminal whose value an
+action uses has type C<YYSTYPE>: C<int>, unless the grammar's code has
+something like C<#define YYSTYPE double>. A terminal's type still comes
+from its values in the terminal generator file.
+
+=item *
+
+A token that no rule uses, such as C<NEG> in C<%left NEG> for
+C<%prec NEG>, needs no definition in the terminal generator file.
+
+=item *
+
+If the code at the end of the grammar has a C<main()>, as a yacc grammar's
+often does, it is renamed so that it doesn't clash with F<generate>'s, and
+C<yyparse()> does nothing. If it has its own C<yyerror()>, such as
+C<int yyerror(const char *s)>, a call to it from an action drops the string
+being generated, and the rest of its body is skipped.
+
+=item *
+
+Named references: C<exp[result] : exp[left] '+' term { $result = $left +
+$term; } ;>. A symbol's own name can be used when it appears only once in
+the rule, and C<$[name]> works for names with dots or dashes.
+
+=item *
+
+Mid-rule actions, C<a : b { ... } c { ... } ;>, run after the symbols before
+them, and can read their values as C<$1> and so on. A mid-rule action that
+sets C<$$> needs a type, given as C<< <type>{ ... } >>, C<< $<type>$ >> in
+the action, or C<< $<type>n >> in a later action that reads it as C<$n>.
+
+=item *
+
+C<%empty> marks an empty rule.
+
+=item *
+
+A semantic predicate C<%?{ expression }> in a rule drops the string being
+generated when the expression is false, as if the rule's action had called
+C<yyerror()>.
+
+=item *
+
+Symbol names can have dots and dashes, such as C<string.opt>, which C++ names
+can't. The generated code changes C<.> to C<_dot_> and C<-> to C<_dash_>, so
+C<string.opt> becomes C<string_dot_opt>. That's the name to give
+F<generate> to start from that nonterminal. The terminal generator file
+can use the original names.
+
+=item *
+
+With several start symbols (C<%start a b>), F<generate> prints the strings
+of each in turn, each group under a C<Start symbol a:> line, and skips one
+whose shortest string is longer than the length asked for. Each start
+symbol with no strings of that length gets a warning on standard error.
+C<-n> chooses its strings from those of all the start symbols together. C<generate b 5> generates from C<b> alone.
+
+=back
 
 =head2 Terminal Generator File
 
@@ -2805,8 +4766,30 @@ If there are several possibilities for a terminal, you can use the syntax
   }
 
 This example also demonstrates an alternative form for the return statement.
+As in many LEX files, the name can also be in parentheses: C<return(OPERATOR);>.
 During generation, the C<OPERATOR> terminal will be replaced with each of the
 alternatives, creating four times as many output strings.
+
+=head3 Values Without Quotes
+
+A value doesn't need quotes if it has no spaces, double quotes or any of
+C<| ( ) [ ] { }>. Such a bare value means the same as it does in double
+quotes, so C<( red | += | 3d | "light blue" )> is the same as C<( "red" |
+"+=" | "3d" | "light blue" )>, and
+
+  -> return ARROW;
+
+is the same as C<"-E<gt>" return ARROW;>. This works in alternations, in
+equivalence classes and generators (C<[ x | y ]>, C<[ var_# ]>), and for a
+simple value on its own. The words C<class> and C<return> are values too,
+except for C<class> in C<class Name> and C<[ class Name ]>.
+
+A few values keep their meaning, and need quotes to be strings: one that is
+a number, such as C<3>, C<-0.5> or C<0x1F>, stays a number, for terminals
+with a numeric type; one in single quotes, such as C<'x'>, is a C++ character;
+and C<<< <<EOF>> >>> is the end of the input. A value can't start with C<#>,
+C<//> or C</*>, which start comments, or end in a backslash, which would escape
+the closing quote.
 
 =head3 Equivalence Classes
 
@@ -2843,7 +4826,8 @@ Similarly, x+y is the same as y+x.
 If the terminal specification is an equivalence containing one literal string
 containing one "#" character, then the generator will create strings as
 needed, replacing the "#" character with 1, 2, 3, etc. Use "\#" if you want a
-literal "#" character in the produced string.
+literal "#" character in the produced string. Anywhere else, such as in an
+alternation, a "#" is just a "#".
 
 This is useful when generating an unlimited number of terminals such as
 variable names:
@@ -2861,15 +4845,112 @@ With the equivalence generator, the following strings will be generated:
 
 You can think of this feature as an "infinite equivalence class".
 
+=head3 Numeric Ranges
+
+A terminal whose values are numbers in a range can name the range:
+
+  int[1..1000] return NUMBER;
+  int[0 .. 100 by 5] return PERCENT;
+  float[0.0 .. 10.0 by 0.5] return WEIGHT;
+  float[0.0 .. 1.0] return PROBABILITY;
+
+The values start at the first number and go up by the step, or down when the
+step is negative, as far as the end. The end is one of the values when a whole
+number of steps reaches it, so C<int[0..10 by 4]> is 0, 4 and 8. Without a
+step, an C<int> range counts by 1, and a C<float> range has 101 values, 100
+equal steps apart, the first and last exactly the ends of the range.
+
+The values are exact decimals, and print with as many decimals as the range
+is written with: C<float[0.0..1.0 by 0.1]> prints 0.3 and not
+0.30000000000000004, and C<float[0..1 by 0.25]> prints 0.00, 0.25, 0.50 and
+so on. A C<float> range without a step uses more decimals if its values need
+them to differ: C<float[0..1]> prints every hundredth, 0.00, 0.01, 0.02 and so
+on up to 1.00, and C<float[0.0..10.0]> prints 0.0, 0.1 and so on up to 10.0.
+When the steps don't land on those decimals, as in C<float[0..1.23]>, the
+values are rounded to them.
+
+The terminal's value in actions is a C<long long> for C<int> and a
+C<double> for C<float>, unless the terminal has a C<%token> type in the
+language grammar file, which must be a numeric type. A float value is the
+C<double> nearest the decimal printed, so C<$1 == 0.3> is true for the
+value printed as 0.3.
+
+Every value is a separate string, so a terminal used twice in a string with
+a range of 1000 values makes a million strings. Keep the ranges small, or
+the strings short.
+
+=head3 Classes of Values
+
+When a terminal has too many values to list, or they are easier to compute,
+name a C++ class that supplies them:
+
+  class Nouns return NOUN;
+  [ class Variable_Names ] return VARIABLE;
+
+The class derives from C<Terminal_Values<T>>, where C<T> is the terminal's
+type: its C<%token> type in the language grammar file, without the pointer,
+or C<string> if it has none. It defines one method, which sets the value at
+an index, counting from 0, and returns false when there are no more:
+
+  class Nouns : public Terminal_Values<string>
+  {
+  public:
+    bool Value(const unsigned int in_index, string &out_value)
+    {
+      static const char *nouns[] = { "frog", "pond", "moon" };
+
+      if (in_index >= 3)
+        return false;
+
+      out_value = nouns[in_index];
+      return true;
+    }
+  };
+
+The string printed for a value is what C<<< operator<< >>> writes for it. Define
+the class in the C<%{ %}> block of the terminal generator file, or in a header
+of your own included from there (for example in the directory you give to
+B<-u>). One instance of the class serves every instance of the terminal, and
+the generator asks for the values in order, each one many times, so it
+should return the same value for an index every time.
+
+In square brackets, the values form an equivalence class, as above, and there
+may be infinitely many of them: the generator only ever asks for one more
+value than the string already uses. Without them, the class must run out of
+values.
+
+=head3 Values in the Grammar File
+
+A grammar can give a terminal's values in its C<%token> declaration instead
+of in the terminal file, with the same syntax. A grammar whose terminals are
+all given this way, or written as constants in its rules, needs no terminal
+file at all:
+
+  %token OPERATOR ( "+" | "-" )
+  %token VARIABLE [ x | y | z ]
+  %token IDENTIFIER [ "id_#" ]
+  %token NOUN ( class Nouns )
+  %token NAME [ class Names ]
+
+These are an alternation, an equivalence class, an equivalence generator,
+and classes of values, as described above. Plain words need no quotes. A
+class named in C<%token> is defined in the grammar file's C<%{ %}> code. A
+terminal can't get values from both files. As in bison, a single string after
+a token name, as in C<%token PLUS "+">, is the token's alias, not its value
+list. But a token that gets no values from either file has its alias as its
+only value, so a grammar whose tokens all have aliases needs no terminal file.
+
 =head1 BUGS, LIMITATIONS, POSSIBLE IMPROVEMENTS
 
 =over
 
 =item Not fully tested
 
-I still need to test it for grammars found "in the wild." I also need to
-validate the steps in the second example of the tutorial. I have not tested it
-on many different platforms.
+I have tested it on the grammars of bison's bistromathic example, dtc, jq,
+Linux's kconfig, the one true awk, PHP and PostgreSQL, which are in the
+F<xt/bison_grammars> directory of the distribution. I also need to validate
+the steps in the second example of the tutorial. I have not tested it on many
+different platforms.
 
 =item Not optimized for speed or memory
 
@@ -2885,18 +4966,55 @@ fastest. In a left-recursive rule such as C<list : item | list "," item>,
 the last rule is short, so the generator often moves on to the next
 alternative of a nonterminal, and then rebuilds the whole derivation below
 it. Such grammars gain less from the forest than right-recursive ones. A
-nonterminal whose alternatives are each one terminal, such as C<item : "a" |
-"b">, is kept as one list of tokens, which avoids the rebuild when it is the
-last rule, but deeper nonterminals in that position still cost one.
+nonterminal whose alternatives at a length are each one terminal, such as
+C<item : "a" | "b"> or C<factor : "x" | "(" expr ")"> at length 1, is kept
+there as one list of tokens, which avoids the rebuild when it is the last
+rule, but deeper nonterminals in that position still cost one.
 
-=item Precedence and associativity are ignored
+=item Grammars that derive a nonterminal from itself without input
 
-yagg ignores C<%left>, C<%right>, C<%nonassoc> and C<%prec>. Bison uses them
-to choose one parse of an ambiguous grammar, such as C<exp : exp "+" exp |
-exp "*" exp | NUMBER ;>, but yagg generates every parse. So for such a grammar
-it generates the same string more than once, and strings that a parser
-generated by Bison from the same grammar rejects, such as C<a == b == c> when
-C<==> is C<%nonassoc>.
+If a nonterminal can derive itself without using up any input, as in
+C<a : b ; b : a | "x" ;>, or through symbols that can all be empty, every
+string has infinitely many derivations. Bison reports conflicts for these
+rules, and B<yagg> follows its parser, which never goes around such a cycle,
+so each string is generated once, as bison parses it. If B<yagg> can't build
+the parser's tables, it warns about such a grammar instead, naming the
+cycle, and the generator may print strings many times or never finish.
+Recursion through a symbol that always uses up input, as in
+C<list : item list | ;>, is fine.
+
+=item Ambiguous grammars and precedence
+
+B<yagg> generates the parse trees that bison's parser builds, and no others.
+Where the grammar allows several parses, bison chooses one: by precedence and
+associativity (C<%left>, C<%right>, C<%nonassoc>, C<%precedence> and
+C<%prec>), and in a conflict that they don't resolve, by shifting or by
+reducing the earlier rule. So each string is generated once, C<a == b == c>
+isn't generated when C<==> is C<%nonassoc>, a low-precedence prefix operator
+such as Perl's C<not> can start a right operand, as in C<a == not b>, and for
+C's dangling else only the tree that attaches the C<else> to the inner C<if>
+is generated.
+
+To do this, B<yagg> builds the parser's LALR(1) tables with Parse::Yapp, and
+makes copies of nonterminals for the parser states and tokens around them
+that change which trees bison builds, so that the grammar derives exactly
+those trees. The copies are named after the original, such as C<exp_parse_1>,
+messages use the original name, and actions see the same C<$n>. The start
+symbol keeps its name, and so does one copy of each other nonterminal,
+which is what C<generate E<lt>ruleE<gt> E<lt>lengthE<gt>> generates for it.
+A grammar without conflicts is unchanged. One difference from bison: when the
+rules of two nonterminals are interleaved, a reduce/reduce conflict between
+them is resolved as if each nonterminal's rules were together.
+
+Whether a grammar is ambiguous can't be decided in general, but when bison is
+installed, B<yagg> runs it on the grammar, without actions, and warns if
+bison reports conflicts that the precedence declarations don't resolve.
+When there are at most ten conflicts, Bison 3.7 and later also look for
+strings with two parse trees, which prove the grammar ambiguous, and B<yagg>
+prints the first few, such as C<"if" "(" expression ")" "if" "(" expression
+")" statement "else" statement> for C's dangling else. Without such a string
+a conflict only hints at ambiguity: some unambiguous grammars have conflicts
+too. Set YAGG_BISON to an empty value to skip the check.
 
 =item C<%{ ... %}> and code block parsing is error-prone
 
@@ -2908,7 +5026,7 @@ compile.
 
 =item Other bugs and planned changes
 
-See the TODO file.
+See L<https://github.com/coppit/yagg/issues>.
 
 =back
 
@@ -2920,7 +5038,9 @@ L<https://github.com/coppit/yagg/issues>.
 yagg finds the external programs it uses (GNU make, a C++ compiler, cpp,
 some standard Unix tools, and rsync for a remote output directory) in the
 PATH when it starts, and stops with a message if one that the run needs is
-missing. To use a particular
+missing. It also uses bison, if it's installed, to check the grammar for
+ambiguity (see L</BUGS, LIMITATIONS, POSSIBLE IMPROVEMENTS>). To use a
+particular
 program, set YAGG_<NAME> to its path, for example YAGG_MAKE, YAGG_CXX,
 YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
 unavailable.
@@ -2929,7 +5049,7 @@ RSYNC_RSH sets the remote shell used with a remote B<-o> output location.
 
 =head1 LICENSE
 
-This code is distributed under the GNU General Public License (GPL) Version 2.
+This code is distributed under the GNU General Public License (GPL) Version 3.
 See the file LICENSE in the distribution for details.
 
 =head1 AUTHOR

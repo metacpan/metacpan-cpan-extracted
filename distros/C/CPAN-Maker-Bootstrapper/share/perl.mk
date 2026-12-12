@@ -207,6 +207,8 @@ test-resolver: render-files
 # convenience targets
 # ------------------------------------------------------------------
 
+TIDY_LIST ?= $(shell find lib bin -name '*.p[lm].in' -print)
+
 .PHONY: tidy critic lint
 
 tidy: ## run perltidy on all source files
@@ -222,11 +224,14 @@ tidy: ## run perltidy on all source files
 	  echo "WARNING: PERLTIDYRC not set - using perltidy defaults"; \
 	fi; \
 	$(MAKE) check-syntax SYNTAX_CHECKING=on LINT=off; \
-	FILE_LIST=$$(find lib bin -name '*.p[lm].in'); \
-	for f in $$FILE_LIST; do \
+	for f in $(TIDY_LIST); do \
 	  echo "tidying: $$f"; \
 	  $(PERLTIDY) $(if $(PERLTIDYRC),--profile="$(PERLTIDYRC)") "$$f"; \
-	  mv "$$f.tdy" "$$f"; \
+	  if ! cmp -s "$$f.tdy" "$$f"; then \
+	    mv "$$f.tdy" "$$f"; \
+	  else \
+	    rm -f "$$f.tdy"; \
+	  fi; \
 	done
 
 critic: ## run perlcritic on all source files

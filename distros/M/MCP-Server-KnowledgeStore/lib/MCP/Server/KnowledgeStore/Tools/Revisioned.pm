@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Tools::Revisioned;
 use v5.38;
 use Mojo::Base -strict, -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: Generic tool set for a revisioned, taggable, project-scoped resource
 
@@ -151,6 +151,27 @@ sub register ($class, $server, $backend, %config) {
       );
       return $tool->structured_result(
         { name => $entry->{name}, revision => $entry->{revision} });
+    },
+  );
+
+  $server->tool(
+    name        => "rename_${kind}",
+    description => "Rename a $kind while preserving its revision history and tags",
+    input_schema => {
+      type       => 'object',
+      properties => {
+        name     => { type => 'string', pattern => $NAME_PATTERN },
+        new_name => { type => 'string', pattern => $NAME_PATTERN },
+      },
+      required             => [qw(name new_name)],
+      additionalProperties => false,
+    },
+    code => sub ($tool, $args) {
+      my $result = eval {
+        $backend->rename($kind, $args->{name}, $args->{new_name});
+      };
+      return $tool->text_result($@, 1) if $@;
+      return $tool->structured_result($result);
     },
   );
 
@@ -451,7 +472,7 @@ MCP::Server::KnowledgeStore::Tools::Revisioned - Generic tool set for a revision
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

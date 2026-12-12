@@ -8,7 +8,7 @@ use IO::Interactive qw(is_interactive);
 
 use CPAN::Audit;
 
-our $VERSION = "1.503";
+our $VERSION = "1.504";
 
 __PACKAGE__->run( @ARGV ) unless caller;
 
@@ -78,7 +78,7 @@ sub format_dump {
 sub format_json {
 	state $rc = require JSON;
 	my( $result ) = @_;
-	return JSON::encode_json($result);
+	return JSON::to_json($result);
 }
 
 sub format_text {
@@ -102,7 +102,7 @@ sub format_text {
 
 	$s .= "\n" if length $s;
 
-    if ( $opts->{'no-color'} or $opts->{'ascii'} ) {
+    if ( $opts->{no_color} or $opts->{'ascii'} ) {
         $s =~ s{__BOLD__}{}g;
         $s =~ s{__GREEN__}{}g;
         $s =~ s{__RED__}{}g;
@@ -138,7 +138,7 @@ sub run {
 	my( $class, @args ) = @_;
 
 	my( $opts ) = $class->process_options( \@args );
-	unless( ! $opts->{interactive} ) {
+	unless( is_interactive() ) {
 		$opts->{ascii} = 1;
 		$opts->{no_color} //= 1;
 	}
@@ -164,7 +164,7 @@ sub run {
 
 	if( @{ $result->{errors} } > 0 ) {
 		my $message = join "\n", map "Error: $_", @{ $result->{errors} };
-		unless( $opts->{'no-color'} ) {
+		unless( $opts->{no_color} ) {
 			$message = "\e[31m" . $message . "\e[0m"
 		}
 		print STDERR $message;

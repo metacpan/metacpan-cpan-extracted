@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore;
 use v5.38;
 use Mojo::Base 'Mojolicious', -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: MCP server for shared memories, skills, specs, and agents
 
@@ -120,7 +120,7 @@ MCP::Server::KnowledgeStore - MCP server for shared memories, skills, specs, and
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

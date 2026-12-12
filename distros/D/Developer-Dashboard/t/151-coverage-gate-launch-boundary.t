@@ -108,7 +108,19 @@ sub run_gate {
     my $out  = File::Spec->catfile( $dir, 'gate.out' );
     my %env  = %{ $args{env} || {} };
     local @ENV{ keys %env } = values %env;
-    my $status = system("perl -I'$tlib' -MLocal::CoverageGate -e 'exit Local::CoverageGate::main(\@ARGV)' -- --dry-run > '$out' 2>&1");
+    # Every element of the launch string and the redirect path is
+    # single-quoted with embedded single quotes escaped by the
+    # standard sequence, the t/1100 shape, so a quote inside any
+    # element or path cannot corrupt the command.
+    my $shell_quote = sub {
+        my ($value) = @_;
+        $value =~ s/'/'\\''/g;
+        return "'$value'";
+    };
+    my @cmd = ( 'perl', "-I$tlib", '-MLocal::CoverageGate', '-e', 'exit Local::CoverageGate::main(@ARGV)', '--', '--dry-run' );
+    my $shell = join( ' ', map { $shell_quote->($_) } @cmd )
+      . ' >' . $shell_quote->($out) . ' 2>&1';
+    my $status = system($shell);
     open my $fh, '<', $out or die "cannot read gate output: $!";
     my $text = do { local $/; <$fh> };
     close $fh;

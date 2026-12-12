@@ -5,6 +5,7 @@ use File::Path qw(make_path);
 use File::Spec;
 use FindBin qw($Bin);
 use Test::More;
+use Config ();
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );
@@ -109,7 +110,11 @@ my $server = $LOADED
   ? Developer::Dashboard::WebSocket->new( paths => $paths, idle_seconds => 2 )
   : undef;
 my $started = $server && eval { $server->start; 1 };
-ok( $started, 'the WebSocket server starts' );
+SKIP: {
+    skip 'this perl is built without interpreter threads', 1
+      if !$Config::Config{useithreads};
+    ok( $started, 'the WebSocket server starts' );
+}
 
 my $SUB_A = 'ws:cmd:demo:wsfixture.lines?alpha beta';
 my $SUB_B = 'ws:cmd:demo:wsfixture.lines?gamma';
@@ -226,7 +231,11 @@ SKIP: {
     Local::WebSocketProbe::set_web_config( $config, { websocket_port => $port2 } );
     my $server2 = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
     my $started2 = $server2 && eval { $server2->start; 1 };
-    ok( $started2, 'the grammar server starts' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $started2, 'the grammar server starts' );
+    }
 
     my $subscribe2 = sub {
         my ($subscription) = @_;

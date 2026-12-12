@@ -50,9 +50,12 @@ is( $f->filepath, File::Spec->rel2abs( "plop$$.txt" ), 'abs' );
 my $cwd = cwd();
 is( $cwd, Cwd::cwd(), 'cwd' );
 
-my $tmpdir = tempdir;
+my $tmpdir = tempdir( debug => $DEBUG, auto_remove => ( $DEBUG ? 0 : 1 ) );
 ok( ( -e( $tmpdir ) && -d( $tmpdir ) ), 'tempdir' );
-ok( $tmpdir->chdir, 'chdir' );
+if( !ok( $tmpdir->chdir, 'chdir' ) )
+{
+    diag( "Could not chdir to $tmpdir: ", $tmpdir->error ) if( $DEBUG );
+}
 is( cwd(), $tmpdir->resolve, 'chdir -> cwd' );
 $tmpdir->debug( $DEBUG );
 my $rv = $tmpdir->chmod( 0700 );
@@ -1008,6 +1011,56 @@ subtest 'Auto-remove edge case' => sub
         my $filepath = "$file";
         undef( $file ); # Trigger DESTROY
         ok( !-e( $filepath ), 'File removed despite repository state' );
+    };
+};
+
+# NOTE: Verify explicit temporary directory permissions without changing the default.
+subtest 'Temporary directory permissions' => sub
+{
+    SKIP:
+    {
+        skip( 'Unix permission bits are required', 8 ) if( $^O eq 'MSWin32' );
+        my $parent = tempdir( mode => 0700, cleanup => 1 ) || BAIL_OUT( Module::Generic::File->error );
+        my $original_umask = umask(0022);
+        my $default = tempdir( dir => "$parent", cleanup => 1 );
+        my $private = tempdir( dir => "$parent", mode => 0700, cleanup => 1 );
+        my $priority = tempdir( dir => "$parent", mode => 0777, perms => 0700, cleanup => 1 );
+        umask(0777);
+        my $restricted = tempdir( dir => "$parent", perms => 0700, cleanup => 1 );
+        umask( $original_umask );
+        for my $case ( [$default, 0755], [$private, 0700], [$priority, 0700], [$restricted, 0700] )
+        {
+            my( $tmp, $expected ) = @$case;
+            ok( $tmp && -d( "$tmp" ), 'Temporary directory created' );
+            my @st = $tmp ? CORE::stat( "$tmp" ) : ();
+            is( @st ? ( $st[2] & 0777 ) : undef(), $expected, sprintf( 'Expected permissions %04o', $expected ) );
+        }
+    };
+};
+
+# NOTE: Temporary directory creation options must not be passed to the constructor.
+subtest 'Temporary directory constructor options' => sub
+{
+    SKIP:
+    {
+        skip( 'Unix permission bits are required', 3 ) if( $^O eq 'MSWin32' );
+        my $parent = tempdir( cleanup => 1 ) || BAIL_OUT( Module::Generic::File->error );
+        my @options;
+        my $new = \&Module::Generic::new;
+        {
+            no warnings 'redefine';
+            local *Module::Generic::File::new = sub
+            {
+                my( $class, $path, $opts ) = @_;
+                push( @options, { %$opts } ) if( ref( $opts ) eq 'HASH' );
+                return( $new->( @_ ) );
+            };
+            my $opts = { dir => "$parent", tmpdir => 1, mode => 0700, perms => 0700, cleanup => 1 };
+            my $tmp = tempdir( $opts );
+            ok( $tmp && -d( "$tmp" ), 'Temporary directory created' );
+            is_deeply( $opts, { dir => "$parent", tmpdir => 1, mode => 0700, perms => 0700, cleanup => 1 }, 'Caller options remain unchanged' );
+        }
+        ok( @options && !grep( exists( $options[0]->{$_} ), qw( dir tmpdir mode perms ) ), 'Creation options consumed before construction' );
     };
 };
 

@@ -19,11 +19,11 @@ HTML::D3 - A simple Perl module for generating charts using D3.js.
 
 =head1 VERSION
 
-Version 0.33
+Version 0.34
 
 =cut
 
-our $VERSION = '0.33';
+our $VERSION = '0.34';
 
 # A Content-Security-Policy nonce: base64 or base64url, so it cannot end the
 # attribute it is written into.
@@ -1513,6 +1513,11 @@ its colour encodes the cell's numeric value using a sequential D3 colour
 scale.  Returns C<{ svg_id =E<gt> 'heatmap', html =E<gt> Str }>.  The
 caller is responsible for loading D3 v7 before embedding the fragment.
 
+The column names run along the top.  When one is wider than its column
+they are drawn at 45 degrees, rising to the right, and the plot gives up
+as much room above and to the right as they need (it keeps at least 40% of
+its height and width).
+
 =head3 Data format
 
 Each element of C<\@triples> is C<[$x_label, $y_label, $value]>.
@@ -1768,6 +1773,32 @@ LEGBLOCK
         innerW      -= grow;
     })();
 
+    // Column names along the top that are wider than their column run into
+    // each other: the widest is measured, and when one does not fit they are
+    // drawn at 45 degrees, rising to the right.  The top margin is widened
+    // for them, taking from the plot (which keeps at least 40% of the
+    // height), and the right margin for the last one's reach.
+    var rotateX = false;
+    (function() {
+        var probe = d3.select("#$svg_id").append("g").attr("class", "hm-x-axis")
+            .call(d3.axisTop(d3.scaleBand().domain(xLabels).range([0, innerW])).tickSize(0));
+        var widest = 0;
+        probe.selectAll("text").each(function() {
+            try { widest = Math.max(widest, this.getComputedTextLength()); } catch (e) { }
+        });
+        probe.remove();
+        var step = xLabels.length ? innerW / xLabels.length : innerW;
+        if (widest + 4 <= step) return;
+        rotateX = true;
+        var reach   = Math.ceil(widest * Math.SQRT1_2);
+        var growTop = Math.min(Math.max(0, reach + 12 - margin.top), Math.max(0, innerH - 0.4 * $height));
+        margin.top += growTop;
+        innerH     -= growTop;
+        var growRight = Math.min(Math.max(0, reach + 8 - step / 2 - margin.right), Math.max(0, innerW - 0.4 * $width));
+        margin.right += growRight;
+        innerW       -= growRight;
+    })();
+
     var maxV = d3.max(data, function(d) { return d.v; }) || 0;
     var colorScale = d3.scaleSequential($d3_interpolator)
         .domain(maxV === 0 ? [0, 1] : [0, maxV]);
@@ -1784,9 +1815,10 @@ LEGBLOCK
     var g = svg.append("g")
         .attr("transform", "translate(" + margin.left + "," + margin.top + ")");
 
-    g.append("g").attr("class", "hm-x-axis")
+    var xAxisG = g.append("g").attr("class", "hm-x-axis")
         .call(d3.axisTop(xScale).tickSize(0))
         .call(function(a) { a.select(".domain").remove(); });
+    if (rotateX) xAxisG.selectAll("text").attr("transform", "rotate(-45)").style("text-anchor", "start");
     var yAxisG = g.append("g").attr("class", "hm-y-axis")
         .call(d3.axisLeft(yScale).tickSize(0))
         .call(function(a) { a.select(".domain").remove(); });

@@ -2,7 +2,7 @@ package App::Pvim;
 use 5.010;
 use strict;
 use warnings;
-our $VERSION = '0.1.16';
+our $VERSION = '0.1.18';
 1;
 __END__
 

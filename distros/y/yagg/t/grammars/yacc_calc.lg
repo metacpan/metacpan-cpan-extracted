@@ -1,0 +1,11 @@
+%%
+
+// Rules one after another, with return(NAME) as lex files often have it
+( 1 | 0.5 ) return(NUMBER);
+"+" return(PLUS);
+"-" return(MINUS);
+"*" return(TIMES);
+"/" return(DIVIDE);
+"(" return(LEFT_PARENTHESIS);
+")" return(RIGHT_PARENTHESIS);
+";" { return(END); }

@@ -1,0 +1,703 @@
+{
+   "exchanges" : [
+      {
+         "label" : "a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "change a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones />",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "change a zone that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "delete a zone that is not there",
+         "request" : {
+            "body" : "zone=capture-module-none.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a primary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a primary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp1) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     22 hours, 25 minutes, 18 seconds\r\nDNS zones:                         0\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             2\r\nUDP:                               2\r\nTCP:                               0\r\nRecursive (RD):                    2\r\nOpCode 0 - Request:                2\r\nQuery record type SOA:             1\r\nQuery record type PTR:             1\r\nQuery class IN:                    2\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             2\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          2\r\nRCODE 0 - No Error:                1\r\nRCODE 3 - Non-Existent Domain:     1\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             109\r\nNotify:                            104\r\nZone transfer:                     4\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a primary zone",
+         "request" : {
+            "body" : "zone=capture-module.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp1.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp1.%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the new zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its records",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp1. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp1.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create it again",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp1. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp1.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone after that",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-grp.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp1) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     22 hours, 25 minutes, 18 seconds\r\nDNS zones:                         1\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             2\r\nUDP:                               2\r\nTCP:                               0\r\nRecursive (RD):                    2\r\nOpCode 0 - Request:                2\r\nQuery record type SOA:             1\r\nQuery record type PTR:             1\r\nQuery class IN:                    2\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             2\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          2\r\nRCODE 0 - No Error:                1\r\nRCODE 3 - Non-Existent Domain:     1\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             109\r\nNotify:                            104\r\nZone transfer:                     4\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone in a group",
+         "request" : {
+            "body" : "zone=capture-module-grp.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp1.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp1.%0D%0A&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-grp.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-sec.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "create a secondary zone",
+         "request" : {
+            "body" : "zone=capture-module-sec.test&masterip=192.0.2.200&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "put the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "put the zone in a group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp1. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp1.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "put the zone in a group",
+         "request" : {
+            "body" : "zone=capture-module.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp1.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp1.%0D%0A&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone in its group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "its records in the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp1. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp1.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "take the zone out of the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "take the zone out of the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "$TTL 10800\r\n@ IN SOA sdnsp1. nobody.invalid. ( 2026010101 10800 3600 1209600 3600 )\r\n@ IN NS sdnsp1.\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "take the zone out of the group",
+         "request" : {
+            "body" : "zone=capture-module.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp1.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp1.%0D%0A&zonegroup=0",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zone out of the group",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a change that changes nothing",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "an address for a primary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "another address for the secondary zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "another address for the secondary zone",
+         "request" : {
+            "body" : "zone=capture-module-sec.test&masterip=192.0.2.201&zonegroup=7",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the secondary zone with it",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.201\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone in a group that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module-none.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a zone in a group that is not there",
+         "request" : {
+            "method" : "GET",
+            "target" : "/status"
+         },
+         "response" : {
+            "body" : "Simple DNS Plus (sdnsp1) - Status\r\n\r\n\r\nGeneral Status\r\n--------------\r\nCurrent state:                     Running\r\nServer uptime:                     22 hours, 25 minutes, 18 seconds\r\nDNS zones:                         3\r\nDNS records cached:                0\r\n\r\nDNS Requests Received\r\n---------------------\r\nTotal:                             2\r\nUDP:                               2\r\nTCP:                               0\r\nRecursive (RD):                    2\r\nOpCode 0 - Request:                2\r\nQuery record type SOA:             1\r\nQuery record type PTR:             1\r\nQuery class IN:                    2\r\n\r\nDropped/Ignored DNS Requests\r\n----------------------------\r\nTotal:                             0\r\nRepeat requests:                   0\r\nIP Blocking:                       0\r\nLame request Stealth option:       0\r\nNotify request not matched:        0\r\nExceeded max. parallel recursive:  0\r\n\r\nDNS Responses Sent\r\n------------------\r\nTotal:                             2\r\nAuthoritative (AA):                0\r\nTruncated (TC):                    0\r\nRecursion Available (RA):          2\r\nRCODE 0 - No Error:                1\r\nRCODE 3 - Non-Existent Domain:     1\r\n\r\nDNS Requests Sent\r\n-----------------\r\nTotal:                             109\r\nNotify:                            104\r\nZone transfer:                     4\r\nIncremental zone transfer (IXFR):  0\r\nZone SOA refresh:                  0\r\n\r\nDNS Responses Received\r\n----------------------\r\nTotal:                             1\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "a zone in a group that is not there",
+         "request" : {
+            "body" : "zone=capture-module-none.test&data=%24TTL%2010800%0D%0A%40%20IN%20SOA%20sdnsp1.%20nobody.invalid.%20%28%202026010101%2010800%203600%201209600%203600%20%29%0D%0A%40%20IN%20NS%20sdnsp1.%0D%0A&zonegroup=99999",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-module-none.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "what that made",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-none.test\" type=\"primary\" group=\"99999\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.201\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete a zone",
+         "request" : {
+            "body" : "zone=capture-module.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the deleted zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module-grp.test\" type=\"primary\" group=\"7\" /><zone name=\"capture-module-none.test\" type=\"primary\" group=\"99999\" /><zone name=\"capture-module-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.201\" group=\"7\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the deleted zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-module.test"
+         },
+         "response" : {
+            "body" : "*Error 404 Document Not Found*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "delete the others",
+         "request" : {
+            "body" : "zone=capture-module-grp.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module-grp.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete the others",
+         "request" : {
+            "body" : "zone=capture-module-sec.test",
+            "method" : "POST",
+            "target" : "/removezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Unloaded zone capture-module-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "the zones at the end",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?listtype=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture-module-none.test\" type=\"primary\" group=\"99999\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.0.125.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "module-zones-v1",
+   "server" : "5.0"
+}

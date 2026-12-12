@@ -1,0 +1,6 @@
+// UMINUS only names a precedence level for %prec, but has a value in the
+// .lg file. That used to crash yagg.
+%left PLUS
+%right UMINUS
+%%
+e : e PLUS e | PLUS e %prec UMINUS | NUM ;

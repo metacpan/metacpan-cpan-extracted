@@ -36,6 +36,10 @@ use Carp;
 
 my($input,$lexlevel,$lineno,$old_lineno,$number_of_errors,$context);
 
+# Where bare values can be: inside a ( | ) or [ | ] list, and at the start
+# of a rule's pattern
+my($in_list,$at_pattern,$last_token);
+
 my($token);
 
 my(%TERMINALS,%OPTIONS,@PROLOGUES,$EPILOGUE);
@@ -58,13 +62,13 @@ sub new {
 	},
 	{#State 1
 		ACTIONS => {
-			'OPTION_OP' => 3,
-			"%%" => 6,
-			'PROLOGUE' => 5
+			'PROLOGUE' => 5,
+			'OPTION_OP' => 6,
+			"%%" => 7
 		},
 		GOTOS => {
-			'declaration' => 4,
-			'options' => 7
+			'options' => 4,
+			'declaration' => 3
 		}
 	},
 	{#State 2
@@ -73,249 +77,326 @@ sub new {
 		}
 	},
 	{#State 3
-		DEFAULT => -8,
-		GOTOS => {
-			'optionlist' => 9
-		}
+		DEFAULT => -2
 	},
 	{#State 4
-		DEFAULT => -2
+		DEFAULT => -4
 	},
 	{#State 5
 		DEFAULT => -5
 	},
 	{#State 6
-		ACTIONS => {
-			'EOF_OP' => 20,
-			'STRING' => 10,
-			"(" => 14,
-			"[" => 19,
-			'CHAR' => 11,
-			'NUMBER' => 12
-		},
+		DEFAULT => -8,
 		GOTOS => {
-			'value' => 18,
-			'rules' => 15,
-			'pattern' => 16,
-			'equivalence_alternation' => 21,
-			'simple_alternation' => 17,
-			'equivalence_generator' => 13,
-			'rule' => 22
+			'optionlist' => 9
 		}
 	},
 	{#State 7
-		DEFAULT => -4
+		ACTIONS => {
+			"(" => 11,
+			'EOF_OP' => 12,
+			'CLASS' => 19,
+			'GENERATOR_STRING' => 20,
+			'NUMBER' => 25,
+			'RANGE' => 21,
+			"[" => 14,
+			'STRING' => 16,
+			'CHAR' => 17
+		},
+		GOTOS => {
+			'simple_alternation' => 10,
+			'pattern' => 15,
+			'equivalence_alternation' => 23,
+			'rule' => 22,
+			'rules' => 18,
+			'value' => 13,
+			'equivalence_generator' => 24
+		}
 	},
 	{#State 8
 		DEFAULT => 0
 	},
 	{#State 9
 		ACTIONS => {
-			'OPT_PREFIX' => 24
+			'OPT_PREFIX' => 27
 		},
 		DEFAULT => -6,
 		GOTOS => {
-			'option' => 23
+			'option' => 26
 		}
 	},
 	{#State 10
-		DEFAULT => -24
+		DEFAULT => -19
 	},
 	{#State 11
-		DEFAULT => -25
+		ACTIONS => {
+			'NUMBER' => 25,
+			'GENERATOR_STRING' => 20,
+			'CHAR' => 17,
+			'STRING' => 16
+		},
+		GOTOS => {
+			'alternation_value' => 28,
+			'alternation' => 29,
+			'value' => 30
+		}
 	},
 	{#State 12
-		DEFAULT => -26
+		DEFAULT => -17
 	},
 	{#State 13
 		DEFAULT => -18
 	},
 	{#State 14
 		ACTIONS => {
-			'STRING' => 10,
-			'NUMBER' => 12,
-			'CHAR' => 11
+			'NUMBER' => 25,
+			'GENERATOR_STRING' => 31,
+			'CLASS' => 32,
+			'CHAR' => 17,
+			'STRING' => 16
 		},
 		GOTOS => {
-			'value' => 26,
-			'alternation' => 25
+			'alternation_value' => 28,
+			'alternation' => 33,
+			'value' => 30
 		}
 	},
 	{#State 15
 		ACTIONS => {
-			'NUMBER' => 12,
-			"(" => 14,
-			'EOF_OP' => 20,
-			'STRING' => 10,
-			'CHAR' => 11,
-			"%%" => 27,
-			"[" => 19
-		},
-		DEFAULT => -27,
-		GOTOS => {
-			'pattern' => 16,
-			'equivalence_alternation' => 21,
-			'epilogue_opt' => 28,
-			'simple_alternation' => 17,
-			'rule' => 29,
-			'equivalence_generator' => 13,
-			'value' => 18
+			'RETURN' => 34,
+			"{" => 35
 		}
 	},
 	{#State 16
-		ACTIONS => {
-			'RETURN' => 31,
-			"{" => 30
-		}
+		DEFAULT => -31
 	},
 	{#State 17
-		DEFAULT => -16
+		DEFAULT => -33
 	},
 	{#State 18
-		DEFAULT => -15
+		ACTIONS => {
+			"[" => 14,
+			'CHAR' => 17,
+			'STRING' => 16,
+			"%%" => 38,
+			'RANGE' => 21,
+			'CLASS' => 19,
+			'GENERATOR_STRING' => 20,
+			'EOF_OP' => 12,
+			"(" => 11,
+			'NUMBER' => 25
+		},
+		DEFAULT => -35,
+		GOTOS => {
+			'pattern' => 15,
+			'simple_alternation' => 10,
+			'epilogue_opt' => 37,
+			'value' => 13,
+			'equivalence_generator' => 24,
+			'rule' => 36,
+			'equivalence_alternation' => 23
+		}
 	},
 	{#State 19
 		ACTIONS => {
-			'GENERATOR_STRING' => 32,
-			'STRING' => 10,
-			'NUMBER' => 12,
-			'CHAR' => 11
-		},
-		GOTOS => {
-			'alternation' => 33,
-			'value' => 26
+			'IDENTIFIER' => 39
 		}
 	},
 	{#State 20
-		DEFAULT => -14
+		DEFAULT => -32
 	},
 	{#State 21
-		DEFAULT => -17
+		DEFAULT => -22
 	},
 	{#State 22
 		DEFAULT => -11
 	},
 	{#State 23
-		DEFAULT => -7
+		DEFAULT => -20
 	},
 	{#State 24
-		ACTIONS => {
-			"=" => 34
-		}
+		DEFAULT => -21
 	},
 	{#State 25
-		ACTIONS => {
-			")" => 36,
-			"|" => 35
-		}
+		DEFAULT => -34
 	},
 	{#State 26
-		ACTIONS => {
-			"|" => 37
-		}
+		DEFAULT => -7
 	},
 	{#State 27
 		ACTIONS => {
-			'EPILOGUE' => 38
+			"=" => 40
 		}
 	},
 	{#State 28
-		DEFAULT => -1
+		ACTIONS => {
+			"|" => 41
+		}
 	},
 	{#State 29
-		DEFAULT => -10
+		ACTIONS => {
+			")" => 43,
+			"|" => 42
+		}
 	},
 	{#State 30
-		ACTIONS => {
-			'RETURN' => 39
-		}
+		DEFAULT => -30
 	},
 	{#State 31
 		ACTIONS => {
-			'IDENTIFIER' => 40
-		}
+			"]" => 44
+		},
+		DEFAULT => -32
 	},
 	{#State 32
 		ACTIONS => {
-			"]" => 41
+			'IDENTIFIER' => 45
 		}
 	},
 	{#State 33
 		ACTIONS => {
-			"]" => 42,
-			"|" => 35
+			"|" => 42,
+			"]" => 46
 		}
 	},
 	{#State 34
 		ACTIONS => {
-			'STRING' => 43
+			'IDENTIFIER' => 50,
+			"(" => 49
+		},
+		GOTOS => {
+			'returned_name' => 48,
+			'terminal_name' => 47
 		}
 	},
 	{#State 35
 		ACTIONS => {
-			'STRING' => 10,
-			'CHAR' => 11,
-			'NUMBER' => 12
-		},
-		GOTOS => {
-			'value' => 44
+			'RETURN' => 51
 		}
 	},
 	{#State 36
-		DEFAULT => -21
+		DEFAULT => -10
 	},
 	{#State 37
-		ACTIONS => {
-			'STRING' => 10,
-			'CHAR' => 11,
-			'NUMBER' => 12
-		},
-		GOTOS => {
-			'value' => 45
-		}
+		DEFAULT => -1
 	},
 	{#State 38
-		DEFAULT => -28
+		ACTIONS => {
+			'EPILOGUE' => 52
+		}
 	},
 	{#State 39
-		ACTIONS => {
-			'IDENTIFIER' => 46
-		}
+		DEFAULT => -23
 	},
 	{#State 40
 		ACTIONS => {
-			";" => 47
+			'STRING' => 53
 		}
 	},
 	{#State 41
-		DEFAULT => -23
-	},
-	{#State 42
-		DEFAULT => -22
-	},
-	{#State 43
-		DEFAULT => -9
-	},
-	{#State 44
-		DEFAULT => -20
-	},
-	{#State 45
-		DEFAULT => -19
-	},
-	{#State 46
 		ACTIONS => {
-			";" => 48
+			'STRING' => 16,
+			'CHAR' => 17,
+			'GENERATOR_STRING' => 20,
+			'NUMBER' => 25
+		},
+		GOTOS => {
+			'alternation_value' => 54,
+			'value' => 30
 		}
 	},
+	{#State 42
+		ACTIONS => {
+			'NUMBER' => 25,
+			'GENERATOR_STRING' => 20,
+			'CHAR' => 17,
+			'STRING' => 16
+		},
+		GOTOS => {
+			'alternation_value' => 55,
+			'value' => 30
+		}
+	},
+	{#State 43
+		DEFAULT => -27
+	},
+	{#State 44
+		DEFAULT => -29
+	},
+	{#State 45
+		ACTIONS => {
+			"]" => 56
+		}
+	},
+	{#State 46
+		DEFAULT => -28
+	},
 	{#State 47
-		DEFAULT => -13
+		DEFAULT => -14
 	},
 	{#State 48
 		ACTIONS => {
-			"}" => 49
+			";" => 57
 		}
 	},
 	{#State 49
+		ACTIONS => {
+			'IDENTIFIER' => 50
+		},
+		GOTOS => {
+			'terminal_name' => 58
+		}
+	},
+	{#State 50
+		DEFAULT => -16
+	},
+	{#State 51
+		ACTIONS => {
+			"(" => 49,
+			'IDENTIFIER' => 50
+		},
+		GOTOS => {
+			'terminal_name' => 47,
+			'returned_name' => 59
+		}
+	},
+	{#State 52
+		DEFAULT => -36
+	},
+	{#State 53
+		DEFAULT => -9
+	},
+	{#State 54
+		DEFAULT => -25
+	},
+	{#State 55
+		DEFAULT => -26
+	},
+	{#State 56
+		DEFAULT => -24
+	},
+	{#State 57
+		DEFAULT => -13
+	},
+	{#State 58
+		ACTIONS => {
+			")" => 60
+		}
+	},
+	{#State 59
+		ACTIONS => {
+			";" => 61
+		}
+	},
+	{#State 60
+		DEFAULT => -15
+	},
+	{#State 61
+		ACTIONS => {
+			"}" => 62
+		}
+	},
+	{#State 62
 		DEFAULT => -12
 	}
 ],
@@ -339,7 +420,7 @@ sub new {
 	[#Rule 5
 		 'declaration', 1,
 sub
-#line 41 "etc/terminal_parser_grammar.yp"
+#line 45 "etc/terminal_parser_grammar.yp"
 { push @PROLOGUES,$_[1]; undef }
 	],
 	[#Rule 6
@@ -354,7 +435,7 @@ sub
 	[#Rule 9
 		 'option', 3,
 sub
-#line 52 "etc/terminal_parser_grammar.yp"
+#line 56 "etc/terminal_parser_grammar.yp"
 {
                           $_[3][0] =~ /^"(.*)"$/;
                           $OPTIONS{'prefix'} = $1;
@@ -369,7 +450,7 @@ sub
 	[#Rule 12
 		 'rule', 6,
 sub
-#line 65 "etc/terminal_parser_grammar.yp"
+#line 69 "etc/terminal_parser_grammar.yp"
 {
                           if (exists $TERMINALS{$_[4][0]})
                           {
@@ -384,7 +465,7 @@ sub
 	[#Rule 13
 		 'rule', 4,
 sub
-#line 77 "etc/terminal_parser_grammar.yp"
+#line 81 "etc/terminal_parser_grammar.yp"
 {
                           if (exists $TERMINALS{$_[3][0]})
                           {
@@ -397,101 +478,153 @@ sub
 			}
 	],
 	[#Rule 14
-		 'pattern', 1,
-sub
-#line 91 "etc/terminal_parser_grammar.yp"
-{
-                          {data => '""',type => 'simple'};
-			}
+		 'returned_name', 1, undef
 	],
 	[#Rule 15
-		 'pattern', 1,
+		 'returned_name', 3,
 sub
-#line 96 "etc/terminal_parser_grammar.yp"
+#line 97 "etc/terminal_parser_grammar.yp"
 {
-                          {data => $_[1][0],type => 'simple'};
+                          $_[2]
 			}
 	],
 	[#Rule 16
-		 'pattern', 1,
+		 'terminal_name', 1,
 sub
-#line 101 "etc/terminal_parser_grammar.yp"
+#line 106 "etc/terminal_parser_grammar.yp"
 {
-                          $_[1];
+                          $_[1][0] =~ s/\./_dot_/g;
+                          $_[1][0] =~ s/-/_dash_/g;
+                          $_[1]
 			}
 	],
 	[#Rule 17
 		 'pattern', 1,
 sub
-#line 106 "etc/terminal_parser_grammar.yp"
+#line 115 "etc/terminal_parser_grammar.yp"
 {
-                          $_[1];
+                          {data => '""',type => 'simple'};
 			}
 	],
 	[#Rule 18
 		 'pattern', 1,
 sub
-#line 111 "etc/terminal_parser_grammar.yp"
+#line 120 "etc/terminal_parser_grammar.yp"
+{
+                          {data => $_[1][0],type => 'simple'};
+			}
+	],
+	[#Rule 19
+		 'pattern', 1,
+sub
+#line 125 "etc/terminal_parser_grammar.yp"
 {
                           $_[1];
 			}
 	],
-	[#Rule 19
+	[#Rule 20
+		 'pattern', 1,
+sub
+#line 130 "etc/terminal_parser_grammar.yp"
+{
+                          $_[1];
+			}
+	],
+	[#Rule 21
+		 'pattern', 1,
+sub
+#line 135 "etc/terminal_parser_grammar.yp"
+{
+                          $_[1];
+			}
+	],
+	[#Rule 22
+		 'pattern', 1,
+sub
+#line 140 "etc/terminal_parser_grammar.yp"
+{
+                          $_[1][0];
+			}
+	],
+	[#Rule 23
+		 'pattern', 2,
+sub
+#line 145 "etc/terminal_parser_grammar.yp"
+{
+                          {data => [], class => $_[2][0], type => 'class'};
+			}
+	],
+	[#Rule 24
+		 'pattern', 4,
+sub
+#line 150 "etc/terminal_parser_grammar.yp"
+{
+                          {data => [], class => $_[3][0],
+                            type => 'equivalence class'};
+			}
+	],
+	[#Rule 25
 		 'alternation', 3,
 sub
-#line 118 "etc/terminal_parser_grammar.yp"
+#line 158 "etc/terminal_parser_grammar.yp"
 {
                           { data => [$_[1][0],$_[3][0]],type => 'alternation'};
 			}
 	],
-	[#Rule 20
+	[#Rule 26
 		 'alternation', 3,
 sub
-#line 123 "etc/terminal_parser_grammar.yp"
+#line 163 "etc/terminal_parser_grammar.yp"
 {
                           {data => [@{$_[1]->{'data'}},$_[3][0]],type => 'alternation'};
 			}
 	],
-	[#Rule 21
+	[#Rule 27
 		 'simple_alternation', 3,
 sub
-#line 130 "etc/terminal_parser_grammar.yp"
+#line 170 "etc/terminal_parser_grammar.yp"
 {
                           {data => $_[2]->{'data'},type => 'alternation'};
 			}
 	],
-	[#Rule 22
+	[#Rule 28
 		 'equivalence_alternation', 3,
 sub
-#line 137 "etc/terminal_parser_grammar.yp"
+#line 177 "etc/terminal_parser_grammar.yp"
 {
                           {data => $_[2]->{'data'},type => 'equivalence alternation'};
 			}
 	],
-	[#Rule 23
+	[#Rule 29
 		 'equivalence_generator', 3,
 sub
-#line 144 "etc/terminal_parser_grammar.yp"
+#line 184 "etc/terminal_parser_grammar.yp"
 {
                           {data => $_[2][0],type => 'equivalence generator'};
 			}
 	],
-	[#Rule 24
+	[#Rule 30
+		 'alternation_value', 1, undef
+	],
+	[#Rule 31
 		 'value', 1, undef
 	],
-	[#Rule 25
+	[#Rule 32
 		 'value', 1, undef
 	],
-	[#Rule 26
+	[#Rule 33
 		 'value', 1, undef
 	],
-	[#Rule 27
+	[#Rule 34
+		 'value', 1, undef
+	],
+	[#Rule 35
 		 'epilogue_opt', 0, undef
 	],
-	[#Rule 28
+	[#Rule 36
 		 'epilogue_opt', 2,
 sub
-#line 158 "etc/terminal_parser_grammar.yp"
+#line 206 "etc/terminal_parser_grammar.yp"
 {
       $EPILOGUE=$_[2]
     }
@@ -501,7 +634,7 @@ sub
     bless($self,$class);
 }
 
-#line 163 "etc/terminal_parser_grammar.yp"
+#line 211 "etc/terminal_parser_grammar.yp"
 
 
 sub _Error {
@@ -512,7 +645,63 @@ sub _Error {
     _SyntaxError(1,"Unexpected $what",$$value[1]);
 }             
           
-sub _Lexer {  
+# Keep track of where bare values can be, from the tokens returned
+sub _Lexer {
+    my @token = _Next_Token();
+
+    if ($lexlevel eq 'rules')
+    {
+      my $type = $token[0];
+
+      # Not the parentheses of return(NAME);
+      $in_list = 1 if ($type eq '(' && $last_token ne 'RETURN') || $type eq '[';
+      $in_list = 0 if $type eq ')' || $type eq ']';
+      $at_pattern = ($type eq ';' || $type eq '}' || $type eq '%%') ? 1 : 0;
+      $last_token = $type;
+    }
+
+    return @token;
+}
+
+# A bare value, in a list or as a whole pattern, is a run of characters other
+# than whitespace, double quotes and | ( ) [ ] { }. It means the same as that
+# run in double quotes, so a "#" in it makes a generator, as in [ id_# ], and
+# "\#" is a literal "#". A run that is a whole number, such as 3, -0.5 or
+# 0x1F, stays a number. The words class and return are bare values, except
+# for "class" in [ class Name ] and class Name, and int and float are bare
+# values except in a range, int[1..10]. A quoted character such as
+# 'x' stays a character.
+sub _Bare_Value {
+    return if $lexlevel ne 'rules' || !($in_list || $at_pattern);
+
+    # The class name in [ class Name ]
+    return if $last_token eq 'CLASS';
+
+    return if $$input =~ /\G(?:<<EOF>>|'(?:[^'\\]|\\.)')/;
+
+    return if $in_list && $$input =~ /\Gclass\s+[A-Za-z_]\w*\s*\]/;
+    return if $at_pattern && $$input =~ /\Gclass\s+(?!return\b)[A-Za-z_]/;
+
+    # A numeric range, int[1..10] or float[0.0..1.0]
+    return if $at_pattern && $$input =~ /\G(?:int|float)\s*\[/;
+
+    $$input =~ /\G([^\s"|()\[\]{}]+)/gc or return;
+
+    my $value = $1;
+
+    return ('NUMBER', [ $value, $old_lineno ])
+      if $value =~ /^[+-]?(?:0[xX][0-9A-Fa-f]+|(?=\d|\.\d)\d*(?:\.\d*)?(?:[Ee][+-]?\d+)?)$/;
+
+    _SyntaxError(1, "Bare value $value ends in a backslash. Quote it", $old_lineno)
+      if $value =~ /(?<!\\)(?:\\\\)*\\$/;
+
+    my $string = "\"$value\"";
+
+    return ($string =~ /[^\\]#/ ? 'GENERATOR_STRING' : 'STRING',
+      [ $string, $old_lineno ]);
+}
+
+sub _Next_Token {
               
     #At EOF
         pos($$input) >= length($$input)
@@ -563,10 +752,36 @@ sub _Lexer {
 
     if ($context ne 'options')
     {
+      my @bare = _Bare_Value();
+      return @bare if @bare;
+
           $$input=~/\Greturn\b/gc
       and return('RETURN',[ undef, $old_lineno ]);
 
-          $$input=~/\G([A-Za-z_.][A-Za-z0-9_.]*)/gc
+          $$input=~/\Gclass\b/gc
+      and return('CLASS',[ undef, $old_lineno ]);
+
+      # A numeric range: int[1..10], int[0..100 by 5], float[0.0..1.0 by 0.1]
+      # or float[0.0..1.0]
+          $$input=~/\G(int|float)\s*\[/gc
+      and do {
+          my $kind = $1;
+          my $number = qr/[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?/;
+
+          unless ($$input=~/\G(\s*($number)\s*\.\.\s*($number)\s*(?:by\s+($number)\s*)?\])/gc)
+          {
+            _SyntaxError(2, "Malformed range. Write $kind\[start..end\] or " .
+              "$kind\[start..end by step\]", $old_lineno);
+          }
+
+          my ($text, $start, $end, $step) = ($1, $2, $3, $4);
+          $lineno += $text =~ tr/\n//;
+
+          return('RANGE',
+            [ _Range($kind, $start, $end, $step, $old_lineno), $old_lineno ]);
+      };
+
+          $$input=~/\G([A-Za-z_.][-A-Za-z0-9_.]*)/gc
       and return('IDENTIFIER',[ $1, $old_lineno ]);
 
           $$input=~/\G("(?:[^"\\]|\\\\|\\"|\\)+?")/gc
@@ -728,6 +943,170 @@ sub _Lexer {
 
 }
 
+# --------------------------------------------------------------------------
+
+# Splits a decimal number as written into its sign, digits and number of
+# decimal places, so that 1.25 is ('', '125', 2) and -3e2 is ('-', '300', 0)
+sub _Split_Decimal {
+    my $number = shift;
+
+    my ($sign, $whole, $fraction, $exponent) =
+      $number =~ /^([+-]?)(\d*)(?:\.(\d*))?(?:[Ee]([+-]?\d+))?$/;
+
+    $fraction = '' unless defined $fraction;
+    $exponent = 0 unless defined $exponent;
+
+    my $digits = $whole . $fraction;
+    my $decimals = length($fraction) - $exponent;
+
+    if ($decimals < 0)
+    {
+      $digits .= '0' x -$decimals;
+      $decimals = 0;
+    }
+
+    return ($sign, $digits, $decimals);
+}
+
+# --------------------------------------------------------------------------
+
+# A number as an integer count of 10^-$decimals, or undef if it is too big
+# for a double to hold exactly
+sub _Scale_Decimal {
+    my ($sign, $digits, $decimals, $scale) = @_;
+
+    $digits .= '0' x ($scale - $decimals);
+    $digits =~ s/^0+(?=\d)//;
+
+    return undef if length($digits) > 15;
+
+    return $sign eq '-' ? -$digits : $digits + 0;
+}
+
+# --------------------------------------------------------------------------
+
+# The values of a range terminal. All the arithmetic is on integers counting
+# 10^-decimals, so that values are exact: float[0.0..1.0 by 0.1] has 0.3 and
+# 1.0, not 0.30000000000000004 and 0.9999999999999999. The end is a value if
+# a whole number of steps reaches it. With no step, an int range counts by 1
+# and a float range is cut into $DEFAULT_FLOAT_INTERVALS equal steps, with
+# as many decimals as they need to differ, so that float[0..1] has every
+# hundredth from 0.00 to 1.00. The values are rounded if the steps don't
+# land on those decimals, and the first and last are exact.
+my $DEFAULT_FLOAT_INTERVALS = 100;
+
+sub _Range {
+    my ($kind, $start, $end, $step, $line) = @_;
+
+    my @parts = map { defined $_ ? [ _Split_Decimal($_) ] : undef }
+      $start, $end, $step;
+
+    my $decimals = 0;
+    foreach my $part (grep { defined } @parts)
+    {
+      $decimals = $part->[2] if $part->[2] > $decimals;
+    }
+
+    if ($kind eq 'int' && $decimals > 0)
+    {
+      _SyntaxError(1, "The values of an int range must be whole numbers", $line);
+      return undef;
+    }
+
+    my %range = (data => [], type => 'range', kind => $kind);
+
+    if ($kind eq 'float' && !defined $step)
+    {
+      my ($start_value, $end_value);
+
+      # Add decimals until the values differ
+      while (1)
+      {
+        ($start_value, $end_value) =
+          map { _Scale_Decimal(@$_, $decimals) } @parts[0,1];
+
+        last if !defined $start_value || !defined $end_value ||
+          abs($end_value - $start_value) >= $DEFAULT_FLOAT_INTERVALS ||
+          $end_value == $start_value;
+
+        $decimals++;
+      }
+
+      unless (defined $start_value && defined $end_value)
+      {
+        _SyntaxError(1, "The values of this range need more than 15 digits", $line);
+        return undef;
+      }
+
+      my @values;
+
+      if ($start_value == $end_value)
+      {
+        @values = ($start_value);
+      }
+      else
+      {
+        use integer;
+
+        my $span = $end_value - $start_value;
+        my $intervals = $DEFAULT_FLOAT_INTERVALS;
+
+        # Rounded to the nearest, halves away from 0
+        foreach my $i (0 .. $intervals)
+        {
+          my $offset = (2 * abs($span) * $i + $intervals) / (2 * $intervals);
+          push @values, $start_value + ($span < 0 ? -$offset : $offset);
+        }
+      }
+
+      @range{'decimals', 'values', 'count'} =
+        ($decimals, \@values, scalar @values);
+
+      return \%range;
+    }
+
+    my ($start_value, $end_value, $step_value) =
+      map { defined $_ ? _Scale_Decimal(@$_, $decimals) : 1 } @parts;
+
+    unless (defined $start_value && defined $end_value && defined $step_value)
+    {
+      _SyntaxError(1, "The values of this range need more than 15 digits", $line);
+      return undef;
+    }
+
+    if ($step_value == 0)
+    {
+      _SyntaxError(1, "The step of a range can't be 0", $line);
+      return undef;
+    }
+
+    if (($end_value - $start_value) * $step_value < 0)
+    {
+      _SyntaxError(1, "The step of this range goes away from its end" .
+        ($step_value > 0 ? ". Use a negative step to count down" : ''), $line);
+      return undef;
+    }
+
+    my $count;
+    {
+      use integer;
+      $count = ($end_value - $start_value) / $step_value + 1;
+    }
+
+    if ($count > 4294967295)
+    {
+      _SyntaxError(1, "This range has more than 4294967295 values", $line);
+      return undef;
+    }
+
+    @range{'decimals', 'start', 'step', 'count'} =
+      ($decimals, $start_value, $step_value, $count);
+
+    return \%range;
+}
+
+# --------------------------------------------------------------------------
+
 sub _SyntaxError {
     my($level,$message,$error_lineno)=@_;
 
@@ -764,6 +1143,9 @@ sub Parse {
 
     $token={};
     $context = '';
+    $in_list = 0;
+    $at_pattern = 0;
+    $last_token = '';
     %OPTIONS = ();
     %TERMINALS = ();
     @PROLOGUES = ();

@@ -18,7 +18,7 @@ use Fcntl qw( :flock );
 use Errno qw( EPERM ); # kill( 0 ) on a process of another user fails with EPERM
 use Data::Tools;
 
-our $VERSION = '1.63';
+our $VERSION = '1.64';
 
 our @ISA    = qw( Exporter );
 # :all and :none import tags, used in the SYNOPSIS

@@ -389,6 +389,90 @@ sub test_list_placeholder {
 # Checking that it is impossible to create more then one list for the
 # same class.
 
+###############################################################################
+
+# Unique indexes on connected tables must be built on the actual
+# connector field, not on a hard-coded 'parent_unique_id'.
+#
+sub test_unique_custom_connector {
+    my $self=shift;
+
+    my $odb=$self->get_odb();
+
+    my $c1=$odb->fetch('/Customers/c1');
+
+    $c1->add_placeholder(
+        name        => 'Orders',
+        type        => 'list',
+        class       => 'Data::Order',
+        key         => 'order_id',
+        connector   => 'cust_uid',
+    );
+
+    my $order=$c1->get('Orders')->get_new;
+
+    my %fields=(
+        uint    => { type => 'integer', minvalue => 0, unique => 1 },
+        ureal   => { type => 'real', unique => 1 },
+        utext   => { type => 'text', maxlength => 20, unique => 1 },
+        itext   => { type => 'text', maxlength => 20, index => 1 },
+    );
+
+    foreach my $name (sort keys %fields) {
+        $order->add_placeholder(name => $name, %{$fields{$name}});
+    }
+
+    my $table=$order->_class_description->{'table'};
+    my $indexes=$self->get_table_indexes($table);
+
+    foreach my $name (qw(uint ureal utext)) {
+        my $idata=$indexes->{"fsu__${name}_"};
+        $self->assert($idata && $idata->{'unique'} && $idata->{'columns'} eq "cust_uid_,${name}_",
+                      "Expected a unique index fsu__${name}_ on (cust_uid_,${name}_), got ".
+                      ($idata ? "($idata->{'columns'})" : 'none'));
+    }
+
+    $self->assert($indexes->{'fsi__itext_'} && !$indexes->{'fsi__itext_'}->{'unique'},
+                  "Expected a non-unique fsi__itext_ index");
+
+    # Same values in different containers are fine, in the same
+    # container they are not.
+    #
+    my $c2=$odb->fetch('/Customers/c2');
+    $order->put(uint => 1, ureal => 1.5, utext => 'A', itext => 'X');
+    $c1->get('Orders')->put(o1 => $order);
+    $c2->get('Orders')->put(o1 => $order);
+
+    my $stored=1;
+    try {
+        # The SQL error is expected, keeping DBI's warning about it out
+        # of the test output.
+        #
+        local $SIG{'__WARN__'}=sub { warn @_ unless $_[0] =~ /Duplicate entry/ };
+        $c1->get('Orders')->put(o2 => $order);
+    } otherwise {
+        $stored=0;
+    };
+    $self->assert(!$stored,
+                  "Succeeded storing a duplicate unique value in the same container");
+
+    # Reloading with a consistency check and dropping must work too.
+    #
+    $odb=$self->reconnect;
+
+    my $o1=$odb->fetch('/Customers/c1/Orders/o1');
+    foreach my $name (sort keys %fields) {
+        $o1->drop_placeholder($name);
+    }
+
+    $indexes=$self->get_table_indexes($table);
+    my @left=grep { /^fs[iu]__/ } keys %$indexes;
+    $self->assert(!@left,
+                  "Expected no field indexes after dropping, got (@left)");
+}
+
+###############################################################################
+
 sub test_multiple_same_class {
     my $self=shift;
 
@@ -428,6 +512,275 @@ sub test_multiple_same_class {
     };
     $self->assert(!$got,
                   "Succeeded in creating second list of the same class (After error! Weird..)");
+}
+
+###############################################################################
+
+# Field descriptions for index transition tests: name => [ type, from, to ]
+#
+my %index_transitions=(
+    none_index      => [ { type => 'text', maxlength => 50 }, { },              { index => 1 } ],
+    none_unique     => [ { type => 'real' },                  { },              { unique => 1 } ],
+    index_unique    => [ { type => 'integer' },               { index => 1 },   { index => 1, unique => 1 } ],
+    unique_index    => [ { type => 'integer' },               { unique => 1 },  { index => 1 } ],
+    index_none      => [ { type => 'blob', maxlength => 20 }, { index => 1 },   { } ],
+    unique_none     => [ { type => 'integer' },               { unique => 1 },  { } ],
+    unique_same     => [ { type => 'integer' },               { unique => 1 },  { index => 1, unique => 1 } ],
+);
+
+sub _index_transition_structure ($$) {
+    my ($self,$step)=@_;
+
+    my %fields=map {
+        my $tr=$index_transitions{$_};
+        ($_ => { %{$tr->[0]}, %{$tr->[$step]}, _force => 1 });
+    } keys %index_transitions;
+
+    return (
+        Customers => {
+            type        => 'list',
+            class       => 'Data::Customer',
+            key         => 'customer_id',
+            structure   => {
+                name => {
+                    type        => 'text',
+                    maxlength   => 40,
+                },
+                %fields,
+                Orders => {
+                    type        => 'list',
+                    class       => 'Data::Order',
+                    key         => 'order_id',
+                    structure   => \%fields,
+                },
+            },
+        },
+    );
+}
+
+# Checks that both the field description and physical indexes match the
+# expected state.
+#
+sub _check_index_state ($$$$) {
+    my ($self,$obj,$step,$label)=@_;
+
+    my $table=$obj->_class_description->{'table'};
+    my $connector=$obj->_connector_field;
+
+    my $indexes=$self->get_table_indexes($table);
+
+    foreach my $name (sort keys %index_transitions) {
+        my $want=$index_transitions{$name}->[$step];
+        my $index=($want->{'index'} || $want->{'unique'}) ? 1 : 0;
+        my $unique=$want->{'unique'} ? 1 : 0;
+
+        my $desc=$obj->describe($name);
+        $self->assert(($desc->{'index'} ? 1 : 0) == $index && ($desc->{'unique'} ? 1 : 0) == $unique,
+                      "$label: expected index=$index unique=$unique in description of '$name', got ".
+                      "index=".($desc->{'index'}//'undef')." unique=".($desc->{'unique'}//'undef'));
+
+        my %expect;
+        if($unique && $connector) {
+            $expect{"fsu__${name}_"}="unique(${connector}_,${name}_)";
+        }
+        elsif($index) {
+            $expect{"fsi__${name}_"}=($unique ? 'unique' : 'index')."(${name}_)";
+        }
+
+        my %got=map {
+            ($_ => ($indexes->{$_}->{'unique'} ? 'unique' : 'index')."($indexes->{$_}->{'columns'})")
+        } grep { /^fs[iu]__${name}_$/ } keys %$indexes;
+
+        my $expect=join(' ',map { "$_=$expect{$_}" } sort keys %expect);
+        my $got=join(' ',map { "$_=$got{$_}" } sort keys %got);
+
+        $self->assert($expect eq $got,
+                      "$label: expected indexes on '$name' in $table to be '$expect', got '$got'");
+    }
+}
+
+sub test_build_structure_index {
+    my $self=shift;
+    my $odb=$self->get_odb;
+
+    # Both customers have the same default values, unique fields could
+    # not be created with both.
+    #
+    my $clist=$odb->fetch('/Customers');
+    $clist->delete('c2');
+
+    my $res=$odb->fetch('/')->build_structure($self->_index_transition_structure(1));
+    $self->assert($res->{'changed'}==0,
+                  "Expected no changes when creating, got $res->{'changed'}");
+
+    # Distinct values for unique fields within each container, the same
+    # values in different containers.
+    #
+    my $n=0;
+    foreach my $cid (qw(c1 c2)) {
+        my $is_new=!$clist->exists($cid);
+        my $customer=$is_new ? $clist->get_new : $clist->get($cid);
+        ++$n;
+        $customer->put($_ => $n) foreach grep { $_ ne 'index_none' } keys %index_transitions;
+
+        if($is_new) {
+            $clist->put($cid => $customer);
+            $customer=$clist->get($cid);
+        }
+
+        my $orders=$customer->get('Orders');
+        foreach my $oid (qw(o1 o2)) {
+            my $order=$orders->get_new;
+            my $v=($oid eq 'o1' ? 1 : 2);
+            $order->put($_ => $v) foreach grep { $_ ne 'index_none' } keys %index_transitions;
+            $orders->put($oid => $order);
+        }
+    }
+
+    $self->_check_index_state($odb->fetch('/Customers/c1'),1,'before');
+    $self->_check_index_state($odb->fetch('/Customers/c1/Orders/o1'),1,'before');
+
+    $res=$odb->fetch('/')->build_structure($self->_index_transition_structure(2));
+
+    my $expect=2*(scalar(keys %index_transitions)-1);
+    $self->assert($res->{'changed'}==$expect,
+                  "Expected $expect changes, got $res->{'changed'}");
+
+    $self->_check_index_state($odb->fetch('/Customers/c1'),2,'after');
+    $self->_check_index_state($odb->fetch('/Customers/c1/Orders/o1'),2,'after');
+
+    # Meta-data must have been stored, not just kept in memory
+    #
+    $odb=$self->reconnect;
+
+    $self->_check_index_state($odb->fetch('/Customers/c1'),2,'reloaded');
+    $self->_check_index_state($odb->fetch('/Customers/c1/Orders/o1'),2,'reloaded');
+
+    $res=$odb->fetch('/')->build_structure($self->_index_transition_structure(2));
+    $self->assert($res->{'changed'}==0,
+                  "Expected no changes on repeated build, got $res->{'changed'}");
+
+    # And back again
+    #
+    $res=$odb->fetch('/')->build_structure($self->_index_transition_structure(1));
+    $self->assert($res->{'changed'}==$expect,
+                  "Expected $expect changes on the way back, got $res->{'changed'}");
+
+    $self->_check_index_state($odb->fetch('/Customers/c1'),1,'back');
+    $self->_check_index_state($odb->fetch('/Customers/c1/Orders/o1'),1,'back');
+}
+
+###############################################################################
+
+sub test_build_structure_index_errors {
+    my $self=shift;
+    my $odb=$self->get_odb;
+
+    my $customer=$odb->fetch('/Customers/c1');
+
+    my %structure=(
+        long => {
+            type        => 'text',
+            maxlength   => 300,
+        },
+        dup => {
+            type        => 'integer',
+        },
+        gone => {
+            type        => 'integer',
+            index       => 1,
+        },
+        pre => {
+            type        => 'integer',
+        },
+        Orders => {
+            type        => 'list',
+            class       => 'Data::Order',
+            key         => 'order_id',
+            structure   => {
+                odup => {
+                    type        => 'integer',
+                },
+            },
+        },
+    );
+
+    $_->{'_force'}=1 foreach values %structure;
+    $structure{'Orders'}->{'structure'}->{'odup'}->{'_force'}=1;
+
+    $odb->fetch('/Customers/c2')->build_structure(\%structure);
+
+    my $try_build=sub {
+        my ($obj,$structure)=@_;
+        my $error;
+        try {
+            $obj->build_structure($structure);
+        } otherwise {
+            $error=''.shift;
+        };
+        return $error;
+    };
+
+    # Too long for an index
+    #
+    my $error=$try_build->($customer,{ long => { %{$structure{'long'}}, index => 1 } });
+    $self->assert(defined $error && $error =~ /too long for an index/,
+                  "Expected an error indexing a long text field, got ".($error // 'none'));
+    $self->assert(!$customer->describe('long')->{'index'},
+                  "Index on 'long' got into the description after an error");
+
+    # Duplicates in a top level list -- both customers have the
+    # default value.
+    #
+    my $table=$customer->_class_description->{'table'};
+
+    $error=$try_build->($customer,{ dup => { %{$structure{'dup'}}, unique => 1, _force => 1 } });
+    $self->assert(defined $error && $error =~ /duplicate values/,
+                  "Expected a duplicates error on 'dup', got ".($error // 'none'));
+    $self->assert(!$customer->describe('dup')->{'unique'} && !$customer->describe('dup')->{'index'},
+                  "Index on 'dup' got into the description after an error");
+    $self->assert(!grep({ /__dup_$/ } keys %{$self->get_table_indexes($table)}),
+                  "Index on 'dup' got into the database after an error");
+
+    # Duplicates within one container
+    #
+    my $orders=$customer->get('Orders');
+    my $order=$orders->get_new;
+    $orders->put(o1 => $order);
+    $orders->put(o2 => $order);
+    $order=$orders->get('o1');
+
+    $error=$try_build->($order,{ odup => { type => 'integer', unique => 1, _force => 1 } });
+    $self->assert(defined $error && $error =~ /duplicate values within the same container/,
+                  "Expected a duplicates error on 'odup', got ".($error // 'none'));
+
+    $orders->get('o2')->put(odup => 1);
+
+    $error=$try_build->($order,{ odup => { type => 'integer', unique => 1, _force => 1 } });
+    $self->assert(!defined $error,
+                  "Expected 'odup' to become unique, got ".($error // 'no error'));
+
+    # Physical indexes not matching the meta-data, as if an earlier
+    # change was interrupted after altering the table.
+    #
+    my $cn=$odb->_driver->connector;
+    $cn->sql_do("ALTER TABLE $table DROP INDEX fsi__gone_");
+    $cn->sql_do("ALTER TABLE $table ADD INDEX fsi__pre_ (pre_)");
+
+    $error=$try_build->($customer,{
+        gone    => { type => 'integer', _force => 1 },
+        pre     => { type => 'integer', index => 1, _force => 1 },
+    });
+    $self->assert(!defined $error,
+                  "Expected recovery from mismatched indexes, got ".($error // 'no error'));
+
+    my $indexes=$self->get_table_indexes($table);
+    $self->assert(!$indexes->{'fsi__gone_'},
+                  "Expected no index on 'gone'");
+    $self->assert($indexes->{'fsi__pre_'} && !$indexes->{'fsi__pre_'}->{'unique'},
+                  "Expected a non-unique index on 'pre'");
+    $self->assert($customer->describe('pre')->{'index'} && !$customer->describe('gone')->{'index'},
+                  "Expected descriptions to follow the structure");
 }
 
 ###############################################################################

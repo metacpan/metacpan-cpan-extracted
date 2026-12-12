@@ -3,7 +3,7 @@
 #
 #  (C) Paul Evans, 2016-2024 -- leonerd@leonerd.org.uk
 
-package Future::AsyncAwait 0.71;
+package Future::AsyncAwait 0.72;
 
 use v5.14;
 use warnings;

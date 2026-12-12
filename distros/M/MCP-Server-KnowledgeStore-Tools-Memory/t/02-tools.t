@@ -30,7 +30,7 @@ subtest 'this plugin registers exactly its own tools' => sub {
   my @names = sort map { $_->{name} } @{ $mcp->list_tools->{tools} };
   eq_or_diff \@names, [
     sort qw(
-      list_memories search_memories get_memory save_memory
+      list_memories search_memories get_memory save_memory rename_memory
       list_memory_revisions mark_memory_useful tag_memory untag_memory
       archive_memory restore_memory purge_memory list_archived_memories
     )
@@ -342,6 +342,19 @@ subtest 'archive with wrong expected_revision fails' => sub {
   # Restore for cleanup
   $mcp->call_tool(
     restore_memory => { name => 'rev-check-test', author => 'cleanup' });
+};
+
+subtest 'rename preserves memory history' => sub {
+  $store->save('memory', 'old-rename-memory', 'Body', type => 'project');
+  my $result = $mcp->call_tool(rename_memory => {
+    name => 'old-rename-memory', new_name => 'new-rename-memory',
+  });
+  eq_or_diff $result->{structuredContent}, {name => 'new-rename-memory'},
+    'rename returned the new name';
+  ok $mcp->call_tool(get_memory => {name => 'old-rename-memory'})->{isError},
+    'old name is gone';
+  ok @{ $store->history('memory', 'new-rename-memory') },
+    'history follows the new name';
 };
 
 done_testing;

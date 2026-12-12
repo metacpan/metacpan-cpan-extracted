@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::Progress;
 use strict;
 use warnings;
 
-our $VERSION = '6.55';
+our $VERSION = '6.57';
 
 # new(%args)
 # Constructs a terminal progress renderer for restart/stop lifecycle commands.

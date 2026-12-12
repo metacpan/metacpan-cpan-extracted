@@ -1,0 +1,37 @@
+// Conflicts that bison resolves outside of operator productions of one
+// nonterminal. yagg must generate exactly the trees bison's parser builds.
+%token N IF ELSE YIELD TRY FIELD
+%precedence NONOPT
+%precedence '?'
+%precedence YIELD
+%precedence TRY
+%left '+'
+%precedence UMINUS
+%%
+s : stmt
+  | N 'x'
+  | r 'x' 'y'
+  | u 'z'
+  | v 'z' 'w'
+  ;
+// A reduce/reduce conflict, which bison resolves by the earlier rule
+u : 'q' ;
+v : 'q' ;
+r : N ;
+// Dangling else: an unresolved conflict, which bison resolves by shifting
+stmt : IF e stmt
+     | IF e stmt ELSE stmt
+     | e ';'
+     ;
+e : YIELD
+  | YIELD e
+  | TRY e
+  | e '+' e
+  | '-' e %prec UMINUS
+  | t
+  ;
+// A conflict resolved by %prec on a production without an operator
+t : FIELD %prec NONOPT
+  | FIELD '?'
+  | N
+  ;

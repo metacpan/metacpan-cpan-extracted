@@ -112,6 +112,40 @@ identity: a page that subscribes under either spelling of the
 same stream receives the stream on the handler it registered,
 with nothing held back for the spelling it chose.
 
+A skill command started through a command subscription runs
+with the same environment as the same command started any
+other way: the skill's environment layers are merged and
+handed to the command, with the usual precedence - the home
+layer first, then the skill root layers, then the skill's
+command-line layers, then deeper runtime layers, so a value
+from a later layer wins over the same name in an earlier
+one, as L<The Env Files Guide|Developer::Dashboard::Guide::EnvFiles>
+sets out. The merged environment belongs to the command
+alone: the server's own environment is unchanged by it, and
+no environment value appears in the subscription's identity
+or in the status stream. If the environment cannot be
+loaded, the command is not started at all: the stream
+closes with a terminal error line saying the skill
+environment could not be loaded, in general words, with no
+value from the failing file shown.
+
+When the command finishes, the stream closes with a final
+line naming the command: C<Command '<command>' finished -
+stream ended>. The output is delivered whole: a last piece
+of output with no newline at its end is still delivered, as
+a final line of its own, before that closing line. A partial
+line is held only while the command runs, never discarded
+at the end.
+
+If a command's output can no longer be read after some of
+it was already delivered, the stream does not close as a
+clean end: the closing line reads C<Command '<command>'
+finished - output could not be read, stream ended>, and the
+server logs a warning naming the producer. An output file
+that is simply not there yet when a producer starts is not
+an error and is never reported as one: the failure is a
+file that was being read and then could not be.
+
 =head2 Sending input to a command
 
   send <identity> <payload>
@@ -154,9 +188,9 @@ whole - part of a payload is never accepted. When a command
 ends or is terminated, including under the idle rule, its input
 closes with it, and a later send draws the ended refusal.
 
-On Windows there is no input channel in this shape: a command's
-stdin stays on devnull, and send draws a named platform no-input
-refusal instead.
+Sending input works the same on Windows as on Linux and
+macOS: the same per-command queue, the same bound and the
+same refusals, with no platform exception.
 
 =head2 Every collector's status
 

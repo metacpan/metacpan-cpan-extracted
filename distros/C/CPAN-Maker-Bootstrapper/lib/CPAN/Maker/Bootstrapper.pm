@@ -13,9 +13,9 @@ with 'CPAN::Maker::Role::ModuleUtils';
 
 CLI::Simple->import(qw(:roles .roles/*/role.yml));
 
-our $VERSION   = '2.6.3';
-our $GIT_SHA   = '8648619e71f0f97edc4e098a4f8a597fb863f60b';
-our $GIT_DIRTY = '2.0.0-35-g8648619e71f0f97edc4e098a4f8a597fb863f60b-dirty';
+our $VERSION   = '2.6.4';
+our $GIT_SHA   = '36d036e3fc3aab2a248ed656596863049a5eec2a';
+our $GIT_DIRTY = '2.0.0-38-g36d036e3fc3aab2a248ed656596863049a5eec2a';
 
 with 'CPAN::Maker::Bootstrapper::Role::Init';
 
@@ -83,21 +83,25 @@ Core features include:
 
 =over 4
 
-=item * Continuous dependency discovery and maintenance for runtime,
-test, recommended, and suggested dependencies
+=item * Automatic discovery, classification, and maintenance of
+distribution dependencies, with independent dependency management for
+author tests
+
+=item * Conventional testing targets for distribution, author, and
+smoke tests, with extensible project-specific testing and release
+qualification workflows
 
 =item * Syntax checking, perltidy, perlcritic, POD checking, and other
 build-time quality gates
 
-=item * Hermetic project-local dependency installation coupled with
-syntax checking of modules and scripts to expose undeclared
-dependencies
+=item * Project-local dependency installation coupled with syntax
+checking of modules and scripts to help expose undeclared dependencies
 
 =item * Extensible project-specific build logic through F<project.mk>
 without modifying managed build files
 
-=item * Semantic versioning, release-note generation, CPAN publishing,
-and CI workflow support
+=item * Semantic versioning, release-note generation, CI workflow
+support, and optional CPAN publishing through the PAUSE plugin
 
 =item * DarkPAN dependency manifests for distributions that depend on
 modules published outside CPAN
@@ -231,7 +235,7 @@ Use the version targets to increment it:
 If you imported the primary module rather than generating it from a
 stub, make sure its version declaration uses the project version token:
 
-  our $VERSION = C<E<64>PACKAGE_VERSIONE<64>>;
+C<our $VERSION = E<64>PACKAGE_VERSIONE<64>;>
 
 When C<make> generates the F<.pm> file from its F<.pm.in> source,
 C<E<64>PACKAGE_VERSIONE<64>> is replaced with the value from
@@ -243,18 +247,25 @@ As your project grows, add new modules beneath F<lib/> as F<.pm.in>
 files and scripts beneath F<bin/> as F<.pl.in> files. The build system
 discovers them automatically - no Makefile changes are required.
 
-Distribution tests belong beneath F<t/>.
+Distribution tests belong beneath F<t/> and are executed during
+normal distribution construction. To execute them directly from the
+development tree, use:
 
-Additional test suites may use the conventional extended-test
-directories:
+  make test
 
-  xt/author/
-  xt/release/
-  xt/smoke/
+Author tests conventionally reside beneath F<xt/author/>. To install
+the dependencies required by the selected author tests and then
+execute those tests, use:
 
-These suites can be run explicitly with C<make test-author>,
-C<make test-release>, and C<make test-smoke>, or together with
-C<make test-all>.
+  make author-local
+  make test-author
+
+By default, only test files directly beneath F<xt/author/> are
+selected. Author testing is independent of the build process.
+
+C<make test-smoke> executes an explicitly selected collection of tests,
+while C<make test-release> provides an extension point for
+project-specific release qualification.
 
 =item Add additional files to the distribution
 
@@ -343,6 +354,9 @@ logic and customizing the managed build framework.
 
 See L</Dependencies Management> for details on dependency discovery,
 classification, filtering, and generated dependency artifacts.
+
+See L<README-TESTING.md|https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md>
+for a comprehensive guide to testing with the framework.
 
 See L</FAQ> for common questions and practical recipes.
 
@@ -785,6 +799,11 @@ place:
   xt/release/
   xt/smoke/
 
+The importer preserves these directory conventions independently of
+the testing targets. Imported release and smoke tests are not
+automatically selected for execution; the project defines its release
+qualification procedure and smoke test selection in F<project.mk>.
+
 Within those directories, files with the following extensions are
 treated as test material:
 
@@ -1112,7 +1131,8 @@ in F<project.mk>:
     lib/My/Script/Role/Frobnicate.pm \
     lib/My/Script/Role/List.pm
 
-See L</Inter-module dependencies> for details.
+See the inter-module dependencies entry under L</CUSTOM BUILD TARGETS>
+for details.
 
 =back
 
@@ -1234,7 +1254,7 @@ as editable sources. The generated C<.pm> and C<.pl> files are derived
 from them by the Makefile and will be overwritten by subsequent
 builds.>
 
-=item * C<t/00-E<lt>project-nameE<gt>.t> - minimal smoke test that calls
+=item * C<t/00-E<lt>project-nameE<gt>.t> - generated bootstrap test that calls
 C<use_ok> on your module.
 
 =item * F<.includes/> - the managed build system directory. Contains
@@ -1250,7 +1270,7 @@ with C<make update>.
   .includes/help.mk            - make help target
   .includes/local.mk           - vendors dependencies for syntax checking
   .includes/perl.mk            - pattern rules, syntax checking, tidy, critic
-  .includes/test.mk            - recipes for the test targets; test, test-all, etc
+  .includes/test.mk            - recipes for distribution, author, and smoke testing
   .includes/update.mk          - make update target
   .includes/upgrade.mk         - make upgrade/check-upgrade targets
   .includes/version.mk         - make release/minor/major targets
@@ -1480,87 +1500,55 @@ C<clean-local> target with a double-colon.
 
 =item C<make test>
 
-Runs the project's distribution unit tests under F<t/>:
+Builds the source files as necessary, installs required distribution
+dependencies, and executes the distribution tests beneath F<t/> in
+the development tree. The target also invokes C<test-local>.
 
- prove -I lib -I local/lib/perl5 -v t/
+=item C<make test-local>
 
-C<make test> also runs any project-specific C<test-local::> recipes
-defined in F<project.mk>.
+An extension point for project-specific development testing activities.
+Projects may extend this target using a double-colon rule in
+F<project.mk>. Distribution tests should not depend on preparation
+performed by this target.
 
-Projects may have tests that exercise development infrastructure,
-external services, generated artifacts, or other behavior that should
-not be included in the CPAN distribution. These can be added through
-the C<test-local::> extension point:
+=item C<make author-local>
 
- test-local::
-     ./bin/test-integration
-
-The double-colon form allows F<project.mk> to extend the managed
-C<test-local> target without replacing it.
-
-C<make test> also recognizes the conventional extended-test
-directories F<xt/author/>, F<xt/release/>, and F<xt/smoke/>. These
-test suites are not run by default, but may be enabled through the
-corresponding environment or make variables:
-
- AUTHOR_TESTING=1 make test
- RELEASE_TESTING=1 make test
- AUTOMATED_TESTING=1 make test
-
-When enabled, C<make test> invokes the corresponding test target after
-the normal F<t/> test suite and C<test-local::> recipes have completed.
+Discovers and installs Perl module dependencies required by the
+selected author tests into F<local/>. These dependencies are managed
+independently of the distribution dependencies.
 
 =item C<make test-author>
 
-Runs tests under F<xt/author/>:
+Executes the tests selected by C<AUTHOR_TESTS>, which defaults to the
+F<.t> files directly beneath F<xt/author/>. Subdirectories are not
+searched by default. The same variable controls dependency discovery
+by C<make author-local>.
 
- prove -I lib -I local/lib/perl5 -r xt/author
+  make author-local
+  make test-author
 
-The F<xt/author/> directory is created automatically if it does not
-already exist.
-
-This target uses a double-colon rule and may therefore be extended in
-F<project.mk> without replacing the managed target:
-
- test-author::
-     ./bin/check-generated-docs
+Both targets perform no default operation when C<AUTHOR_TESTS> is empty.
+C<make test-author> does not build source files or install dependencies.
 
 =item C<make test-release>
 
-Runs tests under F<xt/release/>:
-
- prove -I lib -I local/lib/perl5 -r xt/release
-
-The F<xt/release/> directory is created automatically if it does not
-already exist.
-
-The target may be extended in F<project.mk> using C<test-release::>.
+An extension point for project-specific release qualification. Define
+the desired procedure using C<test-release::> in F<project.mk>. CMB does
+not provide a default release testing procedure.
 
 =item C<make test-smoke>
 
-Runs tests under F<xt/smoke/>:
+Executes the tests explicitly selected by C<SMOKE_TESTS> without
+building source files or installing dependencies. For example:
 
- prove -I lib -I local/lib/perl5 -r xt/smoke
+  make test-smoke SMOKE_TESTS=t/01-basic.t
 
-The F<xt/smoke/> directory is created automatically if it does not
-already exist.
+If C<SMOKE_TESTS> is empty, no tests are executed by the default recipe.
+The target may be extended using C<test-smoke::> in F<project.mk>.
 
-The target may be extended in F<project.mk> using C<test-smoke::>.
-
-=item C<make test-all>
-
-Runs the complete test suite: distribution tests under F<t/>, any
-project-specific C<test-local::> recipes, and the author, release, and
-smoke test suites.
-
-It is equivalent to running:
-
- make test AUTHOR_TESTING=1 RELEASE_TESTING=1 AUTOMATED_TESTING=1
-
-The extended test directories follow established Perl distribution
-conventions. C<CPAN::Maker::Bootstrapper> preserves those conventions
-rather than requiring imported or existing projects to reorganize
-their tests.
+See L<README-TESTING.md|https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md>
+for details on test selection, dependency management, and specialized
+testing workflows.
 
 =item C<make tidy>
 
@@ -1872,16 +1860,14 @@ are addressed.
 See L</IMPORTING FILES> for the manifest format and available
 file-selection options.
 
-=item publish-to-cpan
+=item add-plugin
 
- cmb publish-to-cpan distribution.tar.gz [username [password]]
+Registers an installed extension in the current project.
 
-Uploads a distribution tarball to PAUSE.
+  cmb add-plugin Example
 
-The username and password may be supplied as arguments or through
-C<PAUSE_USER> and C<PAUSE_PASSWORD>. Normally this command is invoked
-by C<make publish>, which rebuilds and tests the distribution before
-uploading it.
+Normally this command is invoked through C<make add-plugin> so that
+the managed build framework is also refreshed. See L</EXTENSIONS>.
 
 =item resolve-vars
 
@@ -1891,7 +1877,7 @@ Filters C<source-file> to STDOUT, substituting C<@TOKEN@> placeholders
 with values drawn from the environment (or from a C<--vars-file>). This
 is the mechanism the generated F<Makefile> uses to turn F<.pm.in> and
 F<.pl.in> sources into their built C<.pm>/C<.pl> counterparts -- for
-example filling C<2.6.3> from the F<VERSION> file or
+example filling C<2.6.4> from the F<VERSION> file or
 C<@BUILD_DATE@> at build time.
 
 A placeholder is required to have a value only when it appears in live
@@ -1915,7 +1901,7 @@ substituted to an empty string.
 
 =back
 
-See L</C<--vars-file>> and L</C<--strict, --no-strict>>.
+See C<--vars-file> and C<--strict, --no-strict> under L</OPTIONS>.
 
 =back
 
@@ -2106,7 +2092,7 @@ Two extensions illustrate this approach:
 Integrates large language models into development workflows, providing
 commands for tasks such as source code review and documentation analysis.
 
-=item * C<CPAN::Maker::Bootstrapper::Role::PAUSEUpload>
+=item * C<CPAN::Maker::Bootstrapper::Role::PAUSE>
 
 Integrates distribution uploads to PAUSE (the Perl Authors Upload Server)
 into the project's release workflow.
@@ -2154,6 +2140,22 @@ registration when checking out the project.
 
 Those developers must also install the corresponding Perl extension
 distribution.
+
+=head2 Publishing to CPAN
+
+CPAN publishing is an optional extension rather than a requirement of
+the Bootstrapper build framework.
+
+Install and register the PAUSE plugin in your project:
+
+  cpanm CPAN::Maker::Bootstrapper::Role::PAUSE
+  make add-plugin PLUGIN=PAUSE
+
+The plugin provides the C<make publish> target, which incorporates
+distribution validation into the publishing process.
+
+Refer to the PAUSE plugin documentation for its commands, credential
+configuration, and publishing procedures.
 
 =head2 Extension Components
 
@@ -2515,10 +2517,10 @@ or strip it entirely from the built F<.pm>
 
 =item C<PERLINCLUDE="-I path"> - additional include paths used during
 the C<perl -wc> syntax check. Defaults to C<-I lib -I local/lib/perl5>
-for hermetic checking; see L</The local dependency library>.
+for project-local checking; see L</The local dependency library>.
 
 =item C<CPAN_INSTALLER=cpm|carton> - selects the installer used to
-populate F<local/> for hermetic syntax checking. Auto-detected (C<cpm>
+populate F<local/> for syntax checking and testing. Auto-detected (C<cpm>
 preferred) if unset.
 
 =back
@@ -2585,12 +2587,24 @@ appending to C<CLEANFILES>:
 
 =item Extending the test recipe
 
-Projects may have development or integration tests that should not be
-included in the CPAN distribution. Add them to C<make test> by
-extending C<test-local> with a double-colon rule:
+Use C<test-local> to incorporate additional development testing
+activities into C<make test>, such as tests that use an alternative
+test harness. Distribution tests should not depend on preparation
+performed by this extension point.
 
- test-local::
-     prove -I lib -v xt/
+For independently executable collections of author tests, delegate to
+C<test-author> rather than duplicating the test harness invocation:
+
+ .PHONY: test-integration
+ test-integration: ## run integration tests
+     $(NO_ECHO)$(MAKE) test-author AUTHOR_TESTS="$(INTEGRATION_TESTS)"
+
+Define C<INTEGRATION_TESTS> in F<project.mk> to identify the desired
+collection. Prepare its Perl module dependencies separately using
+C<author-local> with the same test selection.
+
+See L<README-TESTING.md|https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md>
+for examples of project-specific testing targets.
 
 =back
 
@@ -2654,16 +2668,6 @@ The following targets manage the lifecycle of the build system itself:
 Checks MetaCPAN to see if a newer version of
 C<CPAN::Maker::Bootstrapper> is available.
 
-=item C<make publish>
-
-Builds the distribution tarball, unpacks it into a temporary directory,
-runs its normal C<Makefile.PL>, build, and test sequence, and uploads
-the tarball to PAUSE if all checks succeed.
-
-Set the PAUSE credentials with:
-
- make publish PAUSE_USER=username PAUSE_PASSWORD=password
-
 =item C<make upgrade>
 
 Checks MetaCPAN, installs the latest version via C<cpanm>, then
@@ -2689,7 +2693,6 @@ The following files are managed and may be updated:
  .includes/version.mk
  .includes/bash-completion.mk
  .includes/modulino.mk
- .includes/publish.mk
 
 Your F<project.mk>, F<buildspec.yml>, F<requires>, F<VERSION>, source
 files and tests are B<never> touched by C<make update>.
@@ -2779,11 +2782,17 @@ distribution metadata:
  F<recommends>
  F<suggests>
 
+Dependencies required exclusively by author tests are discovered and
+installed separately using C<make author-local>. They are installed
+into the same F<local/> library but are not incorporated into the
+distribution dependency metadata by this operation.
+
 Distribution dependency scanning is controlled by C<SCAN>. Set
 C<SCAN=OFF> to skip updates to F<requires>, F<test-requires>,
 F<recommends>, and F<suggests> for a build; the default is C<ON>.
 
-To prevent an entry from being removed by a rescan, prefix the module
+To prevent an entry in a distribution dependency file from being
+removed by a rescan, prefix the module
 name with C<+>. These entries are sticky and survive all subsequent
 scans even if the scanner no longer detects them.  To pin a specific
 version, simply edit the version number in the F<requires> file. If
@@ -2803,20 +2812,25 @@ required.>
 
 =head3 The local dependency library
 
-Syntax checking is performed in a I<hermetic> environment: each
+Syntax checking is performed in a project-local environment: each
 generated F<.pm> is compiled with C<perl -wc> against C<lib> and a
-project-local library at F<local/lib/perl5> only, with C<PERL5LIB>
-explicitly cleared for the check. This ensures a module's dependencies
-are actually declared and installed, rather than being satisfied by
-chance from whatever happens to be in your C<PERL5LIB> or system
-C<@INC>. A dependency that compiles on your machine but is missing
-from the declared dependency set will fail the build here instead of
-surprising you on a clean install or CI box.
+project-local library at F<local/lib/perl5>, with C<PERL5LIB>
+explicitly cleared for the check. This reduces reliance on modules
+installed outside the project and helps expose undeclared dependencies.
+The local library may accumulate modules installed for author tests
+or earlier versions of the software. An independently prepared build
+environment provides additional assurance that the distribution's
+dependency declarations are complete.
 
-To populate that library, the build installs your declared dependencies into
-F<local/> using C<cpm> (preferred) or C<carton>:
+To populate that library, the build installs required runtime and
+distribution test dependencies into F<local/> using C<cpm> (preferred)
+or C<carton>:
 
-  make local # installs requires/recommends/suggests/test-requires into local/lib/perl5
+  make local
+
+Dependencies classified as C<recommends> or C<suggests> are not
+automatically installed. Author test dependencies can be installed
+explicitly using C<make author-local>.
 
 This runs automatically as a prerequisite of the module build, so a
 normal C<make> installs dependencies first, then syntax-checks against
@@ -2835,13 +2849,11 @@ affecting how anything else resolves -- annotate that module's entry
 in F<requires> with C<mirror=>, C<url=>, or C<dist=> (see
 L</build-mirrors>).
 
-The C<+> prefix has a second use beyond protecting mirror annotations.
-Because the check is hermetic, B<a module reached only at runtime will not
-be found unless it is declared>. Static scanning (C<scandeps-static.pl>)
-cannot see a dependency loaded dynamically -- for example a module pulled
-in through a method call rather than a C<use> statement -- so it will never
-add it to F<requires>. Declare such modules explicitly with C<+>, which
-makes the entry sticky and survives every rescan:
+The C<+> prefix also allows authors to declare required dependencies
+that static scanning (C<scandeps-static.pl>) cannot discover, such as a
+module loaded dynamically through a method call rather than a C<use>
+statement. Declare such modules explicitly in F<requires> with C<+>,
+which makes the entry sticky and preserves it across rescans:
 
   +Log::Log4perl    # loaded at runtime via a framework call; scanner can't see it
 
@@ -2939,7 +2951,8 @@ project build.
 
 C<make build-ci> provides the corresponding local clean-room build. It
 uses the current working tree as its source, copies that tree into a
-disposable container build directory, and invokes F<builder> there.
+disposable container build directory, removes the copied F<local/>
+directory, and invokes F<builder> there.
 
 This separation keeps F<builder> independent of repository hosting,
 branch selection, and source-control workflow while allowing the same
@@ -3160,12 +3173,15 @@ build environment.
 
 Unlike a CI workflow that clones the repository, C<build-ci> uses the
 current working tree as its source. The project is mounted read-only,
-copied into the container build area, and then passed to F<builder>.
+copied into the container build area, and then passed to F<builder>
+after the copied F<local/> directory has been removed.
 
 This means the build reflects the files currently present on disk,
 including uncommitted changes and untracked files.
 
-The source tree itself is not modified by the container build.
+The local Perl module installation is therefore reconstructed independently
+of the author's existing F<local/> directory. The source tree itself
+is not modified by the container build.
 
 C<make build-ci> accepts the following variables:
 
@@ -3192,6 +3208,11 @@ F<builder> recognizes project files that supply additional build
 requirements without modifying F<builder> itself.
 
 =over 4
+
+=item F<build-requires>
+
+Additional Perl modules required to build the project. F<builder>
+installs these dependencies before invoking the project build.
 
 =item F<build-apt-deps>
 
@@ -3228,9 +3249,9 @@ F<project.mk>.
 
 =head3 C<perlcritic> and C<perltidy> Gates
 
-During a CI build, the build script enables C<PERLTIDY> and
-C<PERLCRITIC> when it can find the corresponding configuration files
-in the project.
+Linting is disabled by default in the builder. To enable it, set
+C<LINT=on> in F<builder.env> and provide the appropriate lint profiles
+as described under L</Environment variables>.
 
 For reproducible CI builds, keep the project's C<perltidyrc> and
 C<perlcriticrc> aligned with the configuration used in your development
@@ -3239,17 +3260,12 @@ environment.
 Many editors and IDEs run Perltidy or Perl::Critic automatically while
 you work. If those tools use a personal configuration that differs from
 the project's checked-in configuration, code that appears clean locally
-may fail during C<build-ci>.
-
-When a project-local C<perltidyrc> or C<perlcriticrc> is present,
-C<build-ci> uses it to enforce the project's formatting and critic
-policies in the clean build environment. If no project-local
-configuration can be discovered, the corresponding check is disabled
-rather than falling back to the tool's default configuration.
+may fail when linting is enabled during C<build-ci>.
 
 =head3 See Also
 
-L</make workflow>, L</make build-ci>
+See the C<make workflow> entry under L</Makefile Targets> and
+L</make build-ci>.
 
 =head1 PREREQUISITES
 
@@ -3264,18 +3280,19 @@ The following tool(s) must be on your C<PATH>:
 =item * C<curl> - used by C<make upgrade> to query MetaCPAN
 
 =item * C<cpm> or C<carton> - installs declared dependencies into a
-project-local library (F<local/lib/perl5>) for hermetic syntax checking
+project-local library (F<local/lib/perl5>) for syntax checking and testing
 
 =back
 
 You can set make variables like C<SYNTAX_CHECKING> in F<config.mk>, which
 is included on every invocation of C<make>, to alter build behavior -- for
 example C<SYNTAX_CHECKING=OFF> to skip the check when neither installer is
-present (undeclared dependencies then go undetected).
+present (this also disables a check that can expose undeclared
+dependencies).
 
 I<Note: neither C<cpm> nor C<carton> is a hard prerequisite of
 C<CPAN::Maker::Bootstrapper> itself; they are needed only to populate the
-local library for hermetic checking. C<cpm> is preferred for its
+local library for development and testing. C<cpm> is preferred for its
 multi-mirror support (see L</build-mirrors>).>
 
 =head1 CAVEATS
@@ -3323,17 +3340,19 @@ in F<project.mk>:
 
  lib/Foo/Bar.pm: lib/Foo.pm
 
-See L</Inter-module dependencies> for details.
+See the inter-module dependencies entry under L</CUSTOM BUILD TARGETS>
+for details.
 
-Another cause is a real dependency that is not installed in
-F<local/>. Because syntax checking runs against F<local/lib/perl5>
-with C<PERL5LIB> cleared, a dependency that is present elsewhere on
-your system but not declared will fail here. 
+Another cause is a required dependency that is not available to the
+Perl interpreter. Syntax checking clears C<PERL5LIB> and includes
+F<lib/> and F<local/lib/perl5> by default. This helps expose undeclared
+dependencies, although modules available through Perl's standard
+include paths may still be found.
 
 Confirm it is in F<requires> (add it with a sticky C<+> if the scanner
 can't see it -- see L</Dependencies Management>), then C<make local>
-to install it. This is the check working as intended: it catches a
-missing declaration on your machine instead of on someone else's.
+to install it. This can expose a missing declaration on your machine
+instead of on someone else's.
 
 If the module genuinely cannot be loaded outside its runtime
 environment (an Apache handler, a mod_perl module, etc.), add it to
@@ -3362,6 +3381,29 @@ You can also disable individual features:
  make SCAN=OFF             # skip distribution dependency scanning only
  make LINT=OFF             # skip all linting only
  make SYNTAX_CHECKING=OFF  # skip syntax checking only
+
+=head2 How do I run a single test without rebuilding the distribution?
+
+ make test-smoke SMOKE_TESTS=t/01-basic.t
+
+This executes the selected test against the existing development
+sources and local Perl installation without rebuilding the software
+or installing dependencies. If you have changed a source template,
+regenerate the corresponding source file first, for example with
+C<make check>.
+
+=head2 How do I install dependencies for author tests?
+
+ make author-local
+ make test-author
+
+Both targets use C<AUTHOR_TESTS> to select tests. By default, they
+operate on test files directly beneath F<xt/author/>. Dependencies
+needed exclusively by author tests are not added to the distribution's
+dependency declarations by C<author-local>.
+
+See L<README-TESTING.md|https://github.com/rlauer6/CPAN-Maker-Bootstrapper/blob/main/README-TESTING.md>
+for examples of selecting tests and organizing specialized test suites.
 
 =head2 Why should I commit config.mk to my project?
 
@@ -3442,7 +3484,8 @@ F<cpanm.darkpan> are automatically added to F<buildspec.yml> as extra
 files. They are therefore subject to the normal git tracking check. If
 the developer wants to include these generated manifests in the
 distribution without tracking them in the repository, they may be
-added explicitly to F<extra-files.skip>. See L</DARKPAN_REQUIRES>.
+added explicitly to F<extra-files.skip>. See the C<DARKPAN_REQUIRES>
+entry under L</Makefile Targets>.
 
 =head2 I want to pin a version or add a module the scanner missed
 
@@ -3620,8 +3663,8 @@ This requires C<Log::Log4perl> to be installed at runtime.
 
 C<CPAN::Maker::Bootstrapper> scans your project to discover
 dependencies and installs them into an isolated build environment for
-syntax checking. This prevents modules installed in the developer's
-local environment from masking undeclared dependencies.
+syntax checking. This reduces the possibility that modules installed
+outside the project mask undeclared dependencies.
 
 Because your code does not directly load C<Log::Log4perl>, the
 dependency scanner may not discover it. Furthermore, C<CLI::Simple>
@@ -3710,11 +3753,12 @@ See F<Makefile.PL>, F<META.json>, or F<META.yml> in the distribution
 for the authoritative dependency set.
 
 Some optional features require additional dependencies only when those
-features are used.
+features are used. Dependencies needed exclusively for author tests
+are managed separately and are not part of the distribution metadata.
 
 =head1 VERSION
 
-This documentation refers to version 2.6.3
+This documentation refers to version 2.6.4
 
 =head1 AUTHOR
 

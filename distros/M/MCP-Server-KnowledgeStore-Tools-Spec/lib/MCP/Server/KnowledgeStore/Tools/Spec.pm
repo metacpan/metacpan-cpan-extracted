@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Tools::Spec;
 use v5.38;
 use Mojo::Base -strict, -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: The spec MCP tools, as an MCP::Server::KnowledgeStore::Tools plugin
 
@@ -155,6 +155,27 @@ sub register ($class, $server, $store, %opts) {
           };
       }
       return $tool->structured_result({ revisions => \@revisions });
+    },
+  );
+
+  $server->tool(
+    name        => 'rename_spec',
+    description => 'Rename a spec while preserving its revision history',
+    input_schema => {
+      type       => 'object',
+      properties => {
+        name     => { type => 'string', pattern => $NAME_PATTERN },
+        new_name => { type => 'string', pattern => $NAME_PATTERN },
+      },
+      required             => [qw(name new_name)],
+      additionalProperties => false,
+    },
+    code => sub ($tool, $args) {
+      my $result = eval {
+        $store->rename('spec', $args->{name}, $args->{new_name});
+      };
+      return $tool->text_result($@, 1) if $@;
+      return $tool->structured_result($result);
     },
   );
 
@@ -381,7 +402,7 @@ MCP::Server::KnowledgeStore::Tools::Spec - The spec MCP tools, as an MCP::Server
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

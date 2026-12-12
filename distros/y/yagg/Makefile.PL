@@ -52,9 +52,9 @@ WriteMakefile(
   AUTHOR           => 'David Coppit <david@coppit.org>',
   VERSION_FROM     => 'yagg',
   ABSTRACT_FROM    => 'yagg',
-  LICENSE          => 'gpl_2',
+  LICENSE          => 'gpl_3',
   MIN_PERL_VERSION => '5.008001',
-  EXE_FILES        => ['yagg'],
+  EXE_FILES        => ['yagg', 'yagg_check'],
 
   CONFIGURE_REQUIRES => {
     'ExtUtils::MakeMaker' => '6.64',
@@ -77,6 +77,8 @@ WriteMakefile(
     'IPC::Cmd'            => 0,
     'IPC::Open3'          => 0,
     'Parse::Yapp::Driver' => '1.05',
+    # Builds the parser's tables, to generate only the trees it builds
+    'Parse::Yapp::Lalr'   => 0,     # no $VERSION; same dist as Driver
     'Text::Template'      => 0,
     'URI'                 => 0,
   },

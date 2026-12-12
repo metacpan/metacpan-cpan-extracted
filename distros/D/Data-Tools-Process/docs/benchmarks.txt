@@ -1,0 +1,132 @@
+Data::Tools::Process::ForkPool benchmarks
+==============================================================================
+
+2026-12-11, version 1.64 (pre-release), policy WAIT 1 vs WAIT 4
+
+System
+
+  CPU     AMD Ryzen 9 9950X 16-Core Processor (32 threads)
+  RAM     32 GB (31947788 kB)
+  OS      Debian 13.7, Linux 6.12.85+deb13-amd64
+  Perl    v5.40.1
+
+Test
+
+  tt/t11-data-tools-process-forkpool-perf.pl, defaults: 4 workers,
+  200 rounds, 5000 messages of 100 bytes, worker poll 0.0005 s,
+  FPOOL_PERF_LOOP_SLEEP 0 (main loop does not sleep, fpool_manage()
+  waits by policy). Run twice for each WAIT, in order: WAIT 1, WAIT 4,
+  WAIT 1, WAIT 4:
+
+    FPOOL_PERF_WAIT=1 perl -Iblib/lib tt/t11-data-tools-process-forkpool-perf.pl
+    FPOOL_PERF_WAIT=4 perl -Iblib/lib tt/t11-data-tools-process-forkpool-perf.pl
+
+  All 22 tests passed in every run.
+
+Results
+
+  Medians in ms unless noted, run a / run b.
+
+  measure                                   WAIT 1            WAIT 4
+  ----------------------------------------  ----------------  ----------------
+  fork 4 processes, per fork                0.149 / 0.221     0.155 / 0.210
+  fork to all idle states received          0.978 / 1.313     1.021 / 1.303
+  round trip, one worker at a time          0.556 / 0.556     0.556 / 0.556
+  round trip, all 4 workers at once         0.556 / 0.556     0.556 / 0.556
+  fpool_update_state() wake-up after send   0.016 / 0.055     0.045 / 0.036
+  workers to supervisor, msgs/s             1003314 / 917510  926652 / 1082499
+  supervisor to workers, msgs/s             919289 / 819008   738609 / 855396
+  round trip during flood, read limit 32    0.557 / 0.556     0.557 / 0.553
+  round trip during flood, read limit 1M    0.556 / 0.559     0.557 / 0.562
+  fpool_manage(), message after 50 ms       50.648 / 50.550   50.277 / 50.522
+  main loop traffic, message latency        0.119 / 0.131     0.120 / 0.148
+  main loop traffic, CPU                    0.2% / 0.2%       0.2% / 0.2%
+  grow lag, last busy to new forks          1.142 / 0.987     1.030 / 1.067
+  grow lag, last busy to new workers idle   1.409 / 1.226     1.259 / 1.362
+  fpool_manage(), no messages               1001.1 / 1001.1   4001.8 / 4003.1
+  main loop idle 3 s, loops and CPU         3, 0.0% / 0.3%    1, 0.0% / 0.0%
+
+Notes
+
+  * No significant difference between WAIT 1 and WAIT 4. Messages, state
+    changes and grow decisions wake the poll at once, WAIT does not affect
+    them. Run to run spread is about the same as the WAIT 1 / WAIT 4
+    difference.
+
+  * Only the idle measures differ, because they measure the wait itself: a
+    call without messages takes the full WAIT, so an idle main loop runs 4
+    times less often with WAIT 4. CPU use is near 0 either way.
+
+  * Round trip is about 0.556 ms, which is the worker poll step (0.0005 s)
+    plus overhead, not the supervisor side.
+
+  * Not covered: a worker which closes its socket a moment before it can be
+    reaped while other sockets are still polled. Its replacement waits up to
+    WAIT, so a bigger WAIT may delay refilling the pool in that case.
+
+  * Default WAIT kept at 1.
+
+==============================================================================
+
+2026-12-11, version 1.64 (pre-release), grow policy MIN 4, MAX 512,
+STEP 16, WAIT 8
+
+System
+
+  same as above
+
+Test
+
+  tt/t11-data-tools-process-forkpool-perf.pl with the new grow policy
+  knobs FPOOL_PERF_MIN, FPOOL_PERF_MAX and FPOOL_PERF_STEP (they set the
+  grow pool policy only, the main PERF pool keeps MIN = MAX = 4 workers,
+  STEP 1). Run twice:
+
+    FPOOL_PERF_WAIT=8 FPOOL_PERF_MIN=4 FPOOL_PERF_MAX=512 FPOOL_PERF_STEP=16 \
+      perl -Iblib/lib tt/t11-data-tools-process-forkpool-perf.pl
+
+  All 22 tests passed in both runs, 48 s and 47 s wall time.
+
+  The first fill forks at least STEP processes (fpool_manage() fills up
+  to MIN, at least STEP at a time), so with MIN 4 and STEP 16 the grow pool
+  starts with 16 idle workers, not 4. When all 16 are busy it grows by 16
+  more, to 32.
+
+Results
+
+  Medians in ms unless noted, run a / run b. WAIT 1 column from above for
+  comparison (grow policy there: MIN 4, MAX 8, STEP 4, grows 4 by 4).
+
+  measure                                   4/512/16/8        WAIT 1 above
+  ----------------------------------------  ----------------  ----------------
+  fork 4 processes, per fork                0.196 / 0.160     0.149 / 0.221
+  fork to all idle states received          1.243 / 1.048     0.978 / 1.313
+  round trip, one worker at a time          0.556 / 0.556     0.556 / 0.556
+  round trip, all 4 workers at once         0.557 / 0.556     0.556 / 0.556
+  fpool_update_state() wake-up after send   0.015 / 0.047     0.016 / 0.055
+  workers to supervisor, msgs/s             949442 / 862334   1003314 / 917510
+  supervisor to workers, msgs/s             817866 / 793902   919289 / 819008
+  round trip during flood, read limit 32    0.553 / 0.556     0.557 / 0.556
+  round trip during flood, read limit 1M    0.553 / 0.555     0.556 / 0.559
+  fpool_manage(), message after 50 ms       50.404 / 50.306   50.648 / 50.550
+  main loop traffic, message latency        0.107 / 0.086     0.119 / 0.131
+  main loop traffic, CPU                    0.2% / 0.0%       0.2% / 0.2%
+  grow lag, last busy to new forks          3.279 / 3.164     1.142 / 0.987
+  grow lag, last busy to new workers idle   3.618 / 3.501     1.409 / 1.226
+  fpool_manage(), no messages               8005.7 / 8008.1   1001.1 / 1001.1
+  main loop idle 3 s, loops and CPU         1, 0.0% / 0.0%    3, 0.0% / 0.3%
+
+Notes
+
+  * Messaging, wake-up and throughput are the same as with WAIT 1 and 4,
+    WAIT 8 does not slow down anything driven by messages.
+
+  * Grow lag is about 3.2 ms instead of about 1 ms: the pool forks 16
+    processes at once instead of 4, about 0.2 ms per fork. The lag follows
+    STEP, not WAIT: the last busy state wakes the poll at once.
+
+  * The idle measures take the full WAIT (8 s per call without messages,
+    the 3 s idle main loop phase runs one 8 s loop). CPU use stays near 0.
+
+  * MIN below STEP: the pool is first filled to STEP, not MIN. This is the
+    documented "up to MIN, at least STEP at a time" rule.

@@ -25,8 +25,9 @@ my $mcp = MCP::Client->new(ua => $t->ua, url => $t->ua->server->url->path('/mcp'
 subtest 'this plugin registers exactly its own tools' => sub {
   my @names = sort map { $_->{name} } @{ $mcp->list_tools->{tools} };
   eq_or_diff \@names, [sort qw(
-    list_skills get_skill save_skill
+    list_skills get_skill save_skill rename_skill
     list_skill_revisions mark_skill_useful tag_skill untag_skill
+    search_skills archive_skill restore_skill purge_skill list_archived_skills
   )], 'nothing borrowed from another plugin';
 };
 
@@ -105,6 +106,18 @@ subtest 'missing entries are tool errors, not crashes' => sub {
   my $result = $mcp->call_tool(get_skill => {name => 'absent'});
   ok $result->{isError}, 'flagged as an error';
   like $result->{content}[0]{text}, qr/No skill named 'absent'/, 'says which';
+};
+
+subtest 'rename keeps the same skill' => sub {
+  my $result = $mcp->call_tool(rename_skill => {
+    name => 'shell-workflows', new_name => 'shell-practices',
+  });
+  eq_or_diff $result->{structuredContent}, {name => 'shell-practices'},
+    'rename returned the new name';
+  ok $mcp->call_tool(get_skill => {name => 'shell-workflows'})->{isError},
+    'old name is gone';
+  like $mcp->call_tool(get_skill => {name => 'shell-practices'})
+    ->{content}[0]{text}, qr/Prefer zsh/, 'content is still readable';
 };
 
 done_testing;

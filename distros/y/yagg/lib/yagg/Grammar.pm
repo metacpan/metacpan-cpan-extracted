@@ -260,11 +260,16 @@ sub _UsefulRules {
 }#_UsefulRules
 
 sub _Reachable {
-    my($rules,$nterm,$term,$ufrules,$ufnterm)=@_;
+    my($rules,$nterm,$term,$ufrules,$ufnterm,$other_starts)=@_;
     my($reachable);
     my(@fifo)=( 0 );
 
     $reachable={ '$start' => 1 }; #$start is always reachable
+
+    for my $other (@{ $other_starts || [] }) {
+        ++$$reachable{$other};
+        push(@fifo, grep { vec($ufrules,$_,1) } @{$$nterm{$other}});
+    }
 
     while(@fifo) {
         my($ruleno)=shift(@fifo);
@@ -335,7 +340,13 @@ sub _ReduceGrammar {
     my($ufrules,$ufnterm,$reachable);
     my($grammar)={ HEAD => $values->{HEAD},
                    TAIL => $values->{TAIL},
-                   EXPECT => $values->{EXPECT} };
+                   EXPECT => $values->{EXPECT},
+                   TYPES => $values->{TYPES},
+                   UNION => $values->{UNION},
+                   VALUE_TYPE => $values->{VALUE_TYPE},
+                   OTHER_STARTS => $values->{OTHER_STARTS},
+                   TERMINAL_VALUES => $values->{TERMINAL_VALUES},
+                   ALIASES => $values->{ALIASES} };
     my($rules,$nterm,$term) =  @$values {'RULES', 'NTERM', 'TERM'};
 
     ($ufrules,$ufnterm) = _UsefulRules($rules,$nterm);
@@ -343,7 +354,15 @@ sub _ReduceGrammar {
         exists($$ufnterm{$values->{START}})
     or  die "*Fatal* Start symbol $values->{START} derives nothing, at eof\n";
 
-    $reachable = _Reachable($rules,$nterm,$term,$ufrules,$ufnterm);
+    # Other %start symbols are kept, so that generate can start from them
+    my @other_starts = @{ $values->{OTHER_STARTS} || [] };
+    for my $other (@other_starts) {
+            exists($$ufnterm{$other})
+        or  die "*Fatal* Start symbol $other derives nothing, at eof\n";
+    }
+
+    $reachable = _Reachable($rules,$nterm,$term,$ufrules,$ufnterm,
+                            \@other_starts);
 
     $$grammar{TERM}{chr(0)}=undef;
     for my $sym (keys %$term) {

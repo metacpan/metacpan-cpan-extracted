@@ -140,9 +140,29 @@ ETCDIR = etc
 UTILSDIR ?= util
 DOCUMENTDIR = doc
 
-# Add $(BUILDDIR) because there may be generated .h files from yacc.
-CFLAGS          := -I$(SRCDIR) -I$(BUILDDIR) -I$(SRCDIR)/model $(CFLAGS)
-LDFLAGS         := -L$(LIBDIR) $(LDFLAGS)
+# Add $(BUILDDIR) because there may be generated .h files from yacc. Use
+# override so that the directories are added to flags set on make's command
+# line too (make CFLAGS=-O0), which otherwise replace them.
+override CFLAGS  := -I$(SRCDIR) -I$(BUILDDIR) -I$(SRCDIR)/model $(CFLAGS)
+override LDFLAGS := -L$(LIBDIR) $(LDFLAGS)
+
+# The random sampler (generate -n and -R) counts with GMP when it's
+# installed, so that it isn't limited to 2^128 derivations at a length. Set
+# YAGG_GMP=no to build without it. Homebrew's GMP is found with brew, and
+# included with -isystem, so that clang doesn't warn about gmpxx.h, which
+# would fail the tests that expect no output on stderr.
+GMP_PREFIX := $(shell brew --prefix gmp 2>/dev/null)
+GMP_CFLAGS := $(if $(GMP_PREFIX),-isystem $(GMP_PREFIX)/include)
+GMP_LIBS := $(if $(GMP_PREFIX),-L$(GMP_PREFIX)/lib) -lgmpxx -lgmp
+ifeq ($(origin YAGG_GMP),undefined)
+YAGG_GMP := $(shell printf '\043include <gmpxx.h>\nint main() { mpz_class a(1); return a.get_si() - 1; }\n' | \
+  $(CXX) $(CXXFLAGS) $(GMP_CFLAGS) -x c++ - -o /dev/null $(GMP_LIBS) \
+  >/dev/null 2>&1 && echo yes)
+endif
+ifeq ($(YAGG_GMP),yes)
+override CFLAGS := $(CFLAGS) -DYAGG_GMP $(GMP_CFLAGS)
+GMP_LINK := $(GMP_LIBS)
+endif
 
 # -----------------------------------------------------------------------------
 
@@ -643,7 +663,7 @@ $(BUILDDIR)/%.$(CCFILEEXT) : $(SRCDIR)/%.$(LEXFILEEXT)
 $(TESTDIR)/% : $(LIBDIR)/lib$(LIBRARY_NAME).a $(BUILDDIR)/tests/%.o
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making test case $@)
-	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/tests/$*.o $(LIB_FLAGS) -o $@
+	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/tests/$*.o $(LIB_FLAGS) $(GMP_LINK) -o $@
 
 # Rule to copy tests which are scripts
 $(TESTDIR)/%.$(SCRIPTFILEEXT) : $(PROGS) $(SRCDIR)/$(TESTDIR)/%.$(SCRIPTFILEEXT)
@@ -670,7 +690,7 @@ $(COVERAGEDIR)/individual/% : $(TESTS)
 $(PROGDIR)/% : $(LIBDIR)/lib$(LIBRARY_NAME).a $(BUILDDIR)/progs/%.o
 	$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(call sub_step_msg,Making program $@)
-	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/progs/$*.o $(LIB_FLAGS) -o $@
+	$(LD) $(LDFLAGS) $(CFLAGS) $(BUILDDIR)/progs/$*.o $(LIB_FLAGS) $(GMP_LINK) -o $@
 
 # Object and dependency files whose source file is gone, such as those of a
 # nonterminal that the grammar no longer has
@@ -680,9 +700,15 @@ STALE_BUILD_FILES = $(filter-out $(OBJFILES) $(addsuffix .d,$(OBJFILES)), \
 
 .PHONY: remove_stale_build_files
 remove_stale_build_files :
-	@if test '$(STALE_BUILD_FILES)' != ''; then \
-	   $(RM) -f $(STALE_BUILD_FILES); \
-	 fi
+	$(if $(STALE_BUILD_FILES),@$(RM) -f $(STALE_BUILD_FILES))
+
+# A large grammar has more objects than fit on one command line, so they're
+# added to the archive a few hundred at a time, one command per line.
+define newline
+
+
+endef
+archive_in_chunks = $(if $(2),$(AR) q $(1) $(wordlist 1,200,$(2)) 2>&1$(newline)$(call archive_in_chunks,$(1),$(wordlist 201,$(words $(2)),$(2))))
 
 # Rule to create the library. It's made afresh, so that it doesn't keep the
 # objects of source files that are gone.
@@ -691,10 +717,7 @@ $(LIBDIR)/lib$(LIBRARY_NAME).a : $(call compute_ofiles,$(SRC_DIRS_PATTERN)) \
 	@$(call sub_step_msg,Making library $@)
 	@$(call make_directory,$(shell $(DIRNAME) $@))
 	@$(RM) -f $@
-	@if test '$^' != ''; then \
-	   $(AR) rv $@ $^ 2>&1; \
-	   ranlib $@; \
-	 fi
+	$(if $^,@$(call archive_in_chunks,$@,$^)ranlib $@)
 
 # Rule to generate parser .$(CCFILEEXT) files from .$(YACCFILEEXT) files
 $(BUILDDIR)/%.$(CCFILEEXT) $(BUILDDIR)/%.h : $(SRCDIR)/%.$(YACCFILEEXT)

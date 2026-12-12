@@ -1,5 +1,8 @@
 Revision history for Crypt-SysRandom
 
+0.009     2026-12-11 23:33:06+01:00 Europe/Brussels
+          - Check count more strictly in Windows code
+
 0.008     2026-11-06 17:02:33+01:00 Europe/Brussels
           - Add random_hex, random_base64, random_base64url and
           random_uuid functions

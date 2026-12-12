@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+#-*- mode:sh; -*-
+
+set -euo pipefail
+
+DIST_NAME=${1:-}
+
+# 1. Make sure source project has been committed
+if [[ -n $(git status --porcelain --untracked-files=no) ]]; then
+    echo "Cannot migrate: working tree or index contains uncommitted changes" >&2
+    exit 1
+fi
+
+echo "1. Migration directory clean...proceeding..."
+
+# 2. Create staging/target directories
+stagedir=$(mktemp -d)
+distdir=$(mktemp -d)
+
+NO_CLEANUP=${NO_CLEANUP:-}
+
+# preserve $distdir if NO_CLEANUP
+if [[ -z "$NO_CLEANUP" ]]; then 
+    trap 'rm -rf "$stagedir" "$distdir"' EXIT;
+    CLEANUP="ON"
+else 
+    trap 'rm -rf "$stagedir"' EXIT;
+    CLEANUP="OFF"
+fi
+
+if [[ -z "$DIST_NAME" ]]; then
+    DIST_NAME=$(basename "$PWD")
+fi
+
+echo "2. Temporary directories created successfully..."
+echo "   Migrating project.......[$DIST_NAME]"
+echo "   Staging directory.......[$stagedir]"
+echo "   Installation directory..[$distdir]"
+echo "   Cleanup.................[$CLEANUP]"
+
+# 3. Copy source files (*.in) from lib, bin to staging directory
+for dir in lib bin; do
+    [[ -d "$dir" ]] || continue
+
+    while IFS= read -r -d '' file; do
+        target="${stagedir}/${file%.in}"
+        mkdir -p "$(dirname "$target")"
+        cp "$file" "$target"
+    done < <(find "$dir" -type f -name '*.in' -print0)
+done
+
+# 4. Attempt to determine module name from distribution name (this should be the convention)
+MODULE_NAME=${DIST_NAME//-/::}
+
+if ! grep -rF "package $MODULE_NAME;" "$stagedir/lib" >/dev/null; then
+    echo >&2 "ERROR: cannot migrate $(pwd). No module named $MODULE_NAME found."
+    exit 1
+fi
+
+echo "4. Successfully validated project directory..."
+
+# 5. Create the CPAN::Maker::Bootstrapper based project in our target directory
+echo "5. Migrating project..."
+SYNTAX_CHECKING=off SKIP_TESTS=1 LINT=off cmb -I "$stagedir" -i "$distdir" -m "$MODULE_NAME"
+( cd $distdir; make clean )
+
+# 6. Copy .git directory
+echo "6. Copying .git/ directory..."
+
+if [[ -d .git ]]; then
+    cp -r .git $distdir/.git
+fi
+
+# 7. Replace or modify files cmb may have trounced on
+echo "7. Fixing overwritten files..."
+test -e VERSION && cp VERSION $distdir/VERSION
+test -e buildspec.yml && cp buildspec.yml $distdir/buildspec.yml.sav
+test -e ChangeLog && cp ChangeLog $distdir/ChangeLog
+
+# the old Makefile should become the new project.mk (but probably needs attention)
+test -e Makefile && cp Makefile $distdir/project.mk
+
+if [[ -f .gitignore ]]; then
+    {
+        printf '\n# Rules preserved from the original distribution\n'
+        cat .gitignore
+    } >> "$distdir/.gitignore"
+fi
+
+# 8. Restore tracked files that CMB did not create.
+echo "8. Restoring tracked files missed by migration step..."
+git -C "$distdir" ls-files --deleted -z |
+
+while IFS= read -r -d '' file; do
+    source="$PWD/$file"
+    target="$distdir/$file"
+
+    if [[ -f "$source" ]]; then
+        mkdir -p "$(dirname "$target")"
+        cp -p "$source" "$target"
+        echo "Restored: $file"
+    fi
+done
+
+# 9. Add new files to track
+echo "9. Adding new files to repository..."
+(
+cd $distdir
+
+# The previous Makefile is now project.mk, but let's not lose history?
+if [[ -f project.mk ]]; then
+  cp Makefile Makefile.sav
+  mv -f project.mk Makefile
+  git mv Makefile project.mk
+  mv -f Makefile.sav Makefile
+  git add Makefile
+fi
+
+git add .includes builder builder.env config.mk cpanfile recommends suggests
+test -e project.mk && git add project.mk
+)
+
+# 10. Check buildspec.yml for changes which might need manual editing
+echo "10. Detecting buildspec.yml changes..."
+if [[ -f "$distdir/buildspec.yml.sav" ]]; then
+    diff -ywd \
+    "$distdir/buildspec.yml" \
+    "$distdir/buildspec.yml.sav" \
+    > "$distdir/buildspec.diff" || {
+        result=$?
+        if (( result > 1 )); then
+            exit "$result"
+        fi
+    }
+fi
+
+# 11. Create the tarball
+curdir=$(pwd)
+tarball="$curdir/$DIST_NAME.tar.gz"
+
+echo "11. Creating final tarball...$tarball"
+
+# presumably any error will end up on STDERR
+if tar cfvz "$tarball" \
+  --exclude 'make.*' \
+  -C "$distdir" . >/dev/null; then
+    echo "    Successfully create migration tarball: $tarball!!!"
+fi
+
+echo "12. Next steps..."
+echo "    - Extract $tarball in a new directory"
+echo "    - Run 'git status' and review the migration diff"
+echo "    - Reconcile buildspec.yml, including dependencies and packaged resources (see buildspec.diff)"
+echo "    - Review project.mk; remove obsolete distribution-building recipes and preserve project-specific targets."
+echo "    - Run a clean build and the complete test suite (make)."
+echo "    - Review the final Git diff and commit the migration."

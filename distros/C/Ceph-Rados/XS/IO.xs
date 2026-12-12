@@ -11,20 +11,18 @@
 
 MODULE = Ceph::Rados    	PACKAGE = Ceph::Rados::IO
 
-rados_ioctx_t
+SV *
 create(cluster, pool_name)
     rados_t *        cluster
     const char *     pool_name
   PREINIT:
     rados_ioctx_t    io;
     int              err;
-  INIT:
-    New( 0, io, 1, rados_ioctx_t );
   CODE:
     err = rados_ioctx_create(cluster, pool_name, &io);
     if (err < 0)
         croak("cannot open rados pool '%s': %s", pool_name, strerror(-err));
-    RETVAL = io;
+    RETVAL = child_handle(aTHX_ "Ceph::Rados::IO", io, ST(0));
   OUTPUT:
     RETVAL
 
@@ -37,9 +35,12 @@ _write(io, oid, data, len, off)
     uint64_t         off
   PREINIT:
     const char *     buf;
+    STRLEN           avail;
     int              err;
   CODE:
-    buf = (const char *)SvPV_nolen(data);
+    buf = SvPVbyte(data, avail);
+    if (len > avail)
+        len = avail;
     err = rados_write(io, oid, buf, len, off);
     if (err < 0)
         croak("cannot write object '%s': %s", oid, strerror(-err));
@@ -48,39 +49,70 @@ _write(io, oid, data, len, off)
     RETVAL
 
 int
-_write_from_fh(ioctx, oid, fh, psize, debug=false)
+_write_full(io, oid, data, len)
+    rados_ioctx_t    io
+    const char *     oid
+    SV *             data
+    size_t           len
+  PREINIT:
+    const char *     buf;
+    STRLEN           avail;
+    int              err;
+  CODE:
+    buf = SvPVbyte(data, avail);
+    if (len > avail)
+        len = avail;
+    err = rados_write_full(io, oid, buf, len);
+    if (err < 0)
+        croak("cannot write object '%s': %s", oid, strerror(-err));
+    RETVAL = err == 0;
+  OUTPUT:
+    RETVAL
+
+uint64_t
+_write_from_fh(ioctx, oid, fh, psize, debug=false, chk_sz=1024*1024)
     rados_ioctx_t  ioctx
     const char *     oid
     SV *             fh
     uint64_t         psize
     bool             debug
+    size_t           chk_sz
   PREINIT:
     char *           buf;
     size_t           len;
+    SSize_t          got;
+    SSize_t          n;
     int              err;
     uint64_t         off;
   INIT:
     PerlIO *  io     = IoIFP(sv_2io(fh));
     uint64_t  retlen = 0;
-    int       chk_sz = 1024 * 1024;
     Newx(buf, chk_sz, char);
+    SAVEFREEPV(buf);
   CODE:
     if (debug)
-        printf("preparing to write from FH to %s\n", oid);
-    for (off=0; off<psize; off+=chk_sz) {
-        len = psize < off + chk_sz ? psize % chk_sz : chk_sz;
-        err = PerlIO_read(io, buf, len);
-        if (err < 0)
-            croak("cannot read from filehandle: %s", strerror(-err));
+        fprintf(stderr, "preparing to write from FH to %s\n", oid);
+    for (off=0; off<psize; off+=got) {
+        len = psize - off < chk_sz ? psize - off : chk_sz;
+        for (got=0; (size_t)got<len; got+=n) {
+            n = PerlIO_read(io, buf+got, len-got);
+            if (n < 0 || (n == 0 && PerlIO_error(io)))
+                croak("cannot read from filehandle: %s", strerror(errno));
+            if (n == 0)
+                break;
+        }
+        if (got == 0)
+            break;
         if (debug)
-            printf("writing %" PRIu64 "-%" PRIu64 " / %" PRIu64 " bytes from FH to %s\n", off, off+len, psize, oid);
-        err = rados_write(ioctx, oid, buf, len, off);
+            fprintf(stderr, "writing %" PRIu64 "-%" PRIu64 " / %" PRIu64 " bytes from FH to %s\n", off, off+got, psize, oid);
+        err = off ? rados_write(ioctx, oid, buf, got, off)
+                  : rados_write_full(ioctx, oid, buf, got);
         if (err < 0)
             croak("cannot write object '%s': %s", oid, strerror(-err));
-        retlen += len;
+        retlen += got;
     }
     if (debug)
-        printf("wrote %" PRIu64 " bytes from FH to %s\n", retlen, oid);
+        fprintf(stderr, "wrote %" PRIu64 " bytes from FH to %s\n", retlen, oid);
     RETVAL = retlen;
   OUTPUT:
     RETVAL
@@ -95,7 +127,7 @@ _append(io, oid, data, len)
     const char *     buf;
     int              err;
   CODE:
-    buf = (const char *)SvPV(data, len);
+    buf = SvPVbyte(data, len);
     err = rados_append(io, oid, buf, len);
     if (err < 0)
         croak("cannot append to object '%s': %s", oid, strerror(-err));
@@ -108,7 +140,7 @@ _stat(io, oid)
     rados_ioctx_t    io
     const char *     oid
   PREINIT:
-    size_t           size;
+    uint64_t         size;
     time_t           mtime;
     int              err;
   PPCODE:
@@ -128,17 +160,30 @@ _read(io, oid, len, off = 0)
   PREINIT:
     char *           buf;
     int              retlen;
-  INIT:
-    Newx(buf, len, char);
+    uint64_t         size;
+    time_t           mtime;
   CODE:
-    retlen = rados_read(io, oid, buf, len, off);
-    if (retlen < 0)
-        croak("cannot read object '%s': %s", oid, strerror(-retlen));
-    RETVAL = newSVpv(buf, retlen);
+    if (len > INT_MAX)
+        croak("cannot read %zu bytes from object '%s' in one call", len, oid);
+    if (len == 0) {
+        /* OSDs read a zero-length extent to end of object */
+        /* https://github.com/ceph/ceph/blob/main/src/osd/PrimaryLogPG.cc */
+        retlen = rados_stat(io, oid, &size, &mtime);
+        if (retlen < 0)
+            croak("cannot read object '%s': %s", oid, strerror(-retlen));
+        RETVAL = newSVpvn("", 0);
+    } else {
+        Newx(buf, len, char);
+        SAVEFREEPV(buf);
+        retlen = rados_read(io, oid, buf, len, off);
+        if (retlen < 0)
+            croak("cannot read object '%s': %s", oid, strerror(-retlen));
+        RETVAL = newSVpvn(buf, retlen);
+    }
   OUTPUT:
     RETVAL
 
-size_t
+uint64_t
 _read_to_fh(ioctx, oid, fh, len = 0, off = 0, debug=false)
     rados_ioctx_t    ioctx
     const char *     oid
@@ -148,44 +193,47 @@ _read_to_fh(ioctx, oid, fh, len = 0, off = 0, debug=false)
     bool             debug
   PREINIT:
     char *           buf;
-    int              buflen;
+    size_t           buflen;
     uint64_t         bufpos;
-    size_t           psize;
+    uint64_t         end;
+    uint64_t         psize;
     time_t           pmtime;
+    int              got;
+    SSize_t          wrote;
     int              err;
   INIT:
     PerlIO *  io     = IoOFP(sv_2io(fh));
-    int       chk_sz = 1024 * 1024;
-    Newx(buf, chk_sz, char);
+    uint64_t  retlen = 0;
+    size_t    chk_sz = 1024 * 1024;
   CODE:
-    if ((0 == len) || debug) {
-        // stat and determine read length
+    if (0 == len) {
         err = rados_stat(ioctx, oid, &psize, &pmtime);
         if (err < 0)
             croak("cannot stat object '%s': %s", oid, strerror(-err));
+        len = off < psize ? psize - off : 0;
     }
-    if (0 == len)
-        len = psize-off;
+    end = off + len;
     if (debug)
-        printf("preparing to write from %s to FH, %zu bytes\n", oid, len);
-    for (bufpos=off; bufpos<len+off; bufpos+=chk_sz) {
-        // logic is 'will bufpos move past ien+off next cycle'
-        buflen = len+off < bufpos+chk_sz ? len % chk_sz : chk_sz;
+        fprintf(stderr, "preparing to write %" PRIu64 "-%" PRIu64 " from %s to FH\n", off, end, oid);
+    Newx(buf, chk_sz, char);
+    SAVEFREEPV(buf);
+    for (bufpos=off; bufpos<end; bufpos+=got) {
+        buflen = end - bufpos < chk_sz ? end - bufpos : chk_sz;
+        got = rados_read(ioctx, oid, buf, buflen, bufpos);
+        if (got < 0)
+            croak("cannot read object '%s': %s", oid, strerror(-got));
+        if (got == 0)
+            break;
         if (debug)
-            printf("Reading %u bytes, offset %" PRIu64 ", of %" PRIu64 "-%" PRIu64 "/%" PRIu64 " from cephio\n", buflen, bufpos, off, len+off, psize);
-
-        err = rados_read(ioctx, oid, buf, buflen, bufpos);
-        if (err < 0)
-            croak("cannot read object '%s': %s", oid, strerror(-err));
-        if (debug)
-            printf("Writing %zu bytes to FH\n", len);
-        err = PerlIO_write(io, buf, buflen);
-        if (err < 0)
-            croak("cannot write to filehandle: %s", strerror(-err));
+            fprintf(stderr, "read %i of %zu bytes at offset %" PRIu64 " from %s\n", got, buflen, bufpos, oid);
+        wrote = PerlIO_write(io, buf, got);
+        if (wrote < 0)
+            croak("cannot write to filehandle: %s", strerror(errno));
+        if (wrote < got)
+            croak("short write to filehandle: %zd of %i bytes", wrote, got);
+        retlen += got;
     }
-    if (err < 0)
-        croak("cannot read object '%s': %s", oid, strerror(-err));
-    RETVAL = len;
+    RETVAL = retlen;
   OUTPUT:
     RETVAL
 
@@ -219,7 +267,11 @@ remove(io, oid)
     RETVAL
 
 void
-destroy(io)
-    rados_ioctx_t    io
+destroy(self)
+    SV *             self
+  PREINIT:
+    rados_ioctx_t    io;
   CODE:
-    rados_ioctx_destroy(io);
+    io = take_handle(aTHX_ self, "Ceph::Rados::IO", "destroy");
+    if (io)
+        rados_ioctx_destroy(io);

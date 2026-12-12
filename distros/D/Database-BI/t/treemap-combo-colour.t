@@ -263,4 +263,24 @@ subtest 'the canvas add-view panel offers the colours' => sub {
 	like $body, qr/options\.scheme\s*=\s*comboSchemeSel\.value/, 'sent as options.scheme';
 };
 
+# HTML::D3 before 0.31 wrote a literal ellipsis into its script (a tile's
+# shortened name) from a file without "use utf8", so it reached the page encoded twice:
+# "Vodafone Li" followed by a-tilde, the euro sign and a broken bar.
+subtest 'a shortened tile name ends in an ellipsis, not three odd characters' => sub {
+	my $DOUBLE = "\xC3\xA2\xC2\x80\xC2\xA6";	# the ellipsis's UTF-8, encoded again
+	my $page = body_of($TREEMAP, 'treemap page');
+	unlike $page, qr/\Q$DOUBLE\E/, 'the treemap page holds no doubly encoded ellipsis';
+	like $page, qr/\xE2\x80\xA6|\\u2026/, 'and spells the ellipsis it uses as one character';
+
+	my $id = $t->post_ok('/api/analyses' => json => {
+		name     => 'Tiles',
+		datasets => [ { spec => 'table:sales' } ],
+		visuals  => [ { kind => 'treemap', encode => { group => 'region', value => 'amount' } } ],
+	})->status_is(201)->tx->res->json->{id};
+	my $canvas = body_of("/a/$id", 'canvas with a treemap card');
+	unlike $canvas, qr/\Q$DOUBLE\E/, 'nor does a canvas with a treemap card';
+	$t->post_ok("/api/analyses/$id/visuals" => json => { kind => 'treemap', encode => { group => 'product', value => 'amount' } });
+	unlike $t->tx->res->body, qr/\Q$DOUBLE\E/, 'nor a card added without a reload (JSON)';
+};
+
 done_testing();

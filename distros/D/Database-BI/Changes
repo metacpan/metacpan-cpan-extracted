@@ -1,5 +1,64 @@
 Revision history for Database-BI
 
+0.026.0	Fri Dec 11 08:09:32 PM EST 2026
+	[ Enhancements ]
+	- A cookbook: worked examples in the manual, the tutorial and the
+	  website, starting with a canvas over DMARC reports that shows who is
+	  spoofing your domains, from where, and how it changes over time.
+	- Recipes: a short text file that says which data to read and what to
+	  make from it (calculated fields, lookups, extractions, groups,
+	  canvases and exported files).  Run one from the new Recipes page,
+	  with bi-recipe (for cron), or through POST /api/recipes/run; Check
+	  says what it would do and changes nothing.  Running it again updates
+	  its canvases in place, and a recipe over a folder of files reads the
+	  files added since.  A canvas made by a recipe has Run recipe again.
+	  A Windows path is best written in 'single' quotes.
+	- A recipe's addresses statement writes a lookup file of where IP
+	  addresses are and who owns them, from DB-IP's free address files,
+	  so the DMARC example now makes its map's places itself.  The file
+	  may go in the temporary folder ($TMPDIR in a recipe), out of the data.
+	- A lookup whose file has gone no longer stops the table, chart or
+	  canvas: its columns are empty, and a note says which lookup and file.
+	- A web address in a canvas text card is now a link, so a card can
+	  credit a data source as its licence asks.  The DMARC example uses one
+	  to credit DB-IP for the map's places.
+	- Save image on a canvas saves the whole canvas as one PNG picture:
+	  as on screen, or fitted into 1200 x 630 or 1080 x 1080 for a social
+	  media post.  Charts, tables, text and maps are all in it.
+
+	[ Bug fixes ]
+	- On Windows, bi-alert and the Alerts panel could not save their state
+	  or log on a drive other than the current one.
+	- On Perl before 5.30, the largest numbers a cell can hold (about
+	  1.8e308) were taken as text, so did not sort or total as numbers.
+	- A line chart with a line per series (by reporter, say) was saved
+	  with the area under each line filled black, in SVG, PNG and PDF.
+	- The column names of a table card on a canvas were white on a pale
+	  grey header, so could not be read in the light theme.
+	- A map card fills its card: it was 320 pixels high whatever the
+	  card's size, leaving white space under it.  A map zoomed out now
+	  shows the world once, filling the map, not repeated (HTML::OSM 0.20,
+	  now the recommended minimum for drawing a map).
+	- On a heatmap, long row names show in full and the y axis title no
+	  longer sits on top of them (HTML::D3 0.32).
+	- Dates and other long names along the x axis of a stacked bar or
+	  combo chart ran into each other; they are now drawn at an angle when
+	  they do not fit.  A stacked chart's colours no longer swap between
+	  loads (HTML::D3 0.33).
+	- A heatmap's column names along the top ran into each other when
+	  long, such as dates; they are now drawn at an angle when they do not
+	  fit (HTML::D3 0.34, now the minimum).
+	- A treemap tile or legend name too long to show in full ended in
+	  three odd characters instead of an ellipsis (fixed in HTML::D3 0.31).
+	- A canvas saved from a stacked view (Combine data, or Combine
+	  selected) showed the first file alone.  It now keeps every file, and
+	  every card reads them all.
+
+	[ Other ]
+	- New tests t/canvas-combine.t, t/recipe.t, t/addresses.t and
+	  t/alert-unit.t (alerts: 68% to 92% covered); t/canvas-text.t tests
+	  links in text cards.
+
 0.025.1	Mon Dec  7 08:58:03 PM EST 2026
 	[ Bug fixes ]
 	- bi-geocode --dry-run and a hashref cache given to Geocode work again

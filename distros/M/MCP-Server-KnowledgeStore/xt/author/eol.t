@@ -28,6 +28,7 @@ my @files = (
     't/07-logging.t',
     't/08-archive.t',
     't/09-cached-plan.t',
+    't/10-rename.t',
     't/lib/Test/StoreDouble.pm'
 );
 

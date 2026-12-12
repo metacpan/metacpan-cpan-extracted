@@ -11,9 +11,9 @@ requires 'Getopt::Long';
 requires 'IO::Uncompress::Gunzip';
 requires 'IO::Uncompress::Unzip';
 requires 'IPC::System::Simple';   # autodie's :system
+requires 'MIME::Base64';
 requires 'Mail::Address';
 requires 'Mail::DKIM';
-requires 'MIME::Base64';
 requires 'Mail::DKIM::Signer';
 requires 'Mail::DKIM::TextWrap';
 requires 'Object::Configure';

@@ -9,7 +9,7 @@ extern list<string> parsed_expressions;
 // ---------------------------------------------------------------------------
 
 // Made global so that anyone can call Print_Strings
-wfe_nonterminal start;
+yagg_wfe_nonterminal start;
 
 void Print_Strings(ostream &in_stream)
 {

@@ -1,0 +1,125 @@
+{
+   "exchanges" : [
+      {
+         "label" : "statistics",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/statistics"
+         },
+         "response" : {
+            "body" : "{\r\n  \"Sections\" : [\r\n    {\r\n      \"ID\" : \"general\",\r\n      \"Text\" : \"General Status\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"state\",\r\n          \"Text\" : \"Current state\",\r\n          \"Value\" : 1,\r\n          \"ValueText\" : \"Running\"\r\n        },\r\n        {\r\n          \"ID\" : \"uptime\",\r\n          \"Text\" : \"Server uptime\",\r\n          \"Value\" : 1293,\r\n          \"ValueText\" : \"21 minutes, 33 seconds\"\r\n        },\r\n        {\r\n          \"ID\" : \"zones\",\r\n          \"Text\" : \"DNS zones\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"cached\",\r\n          \"Text\" : \"DNS records cached\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InReq\",\r\n      \"Text\" : \"DNS Requests Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"udp\",\r\n          \"Text\" : \"UDP\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"tcp\",\r\n          \"Text\" : \"TCP\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"rd\",\r\n          \"Text\" : \"Recursive (RD)\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"DropReq\",\r\n      \"Text\" : \"Dropped/Ignored DNS Requests\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"repeat\",\r\n          \"Text\" : \"Repeat requests\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ipblock\",\r\n          \"Text\" : \"IP Blocking\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"stealth\",\r\n          \"Text\" : \"Lame request Stealth option\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify request not matched\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"maxrecur\",\r\n          \"Text\" : \"Exceeded max. parallel recursive\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreroot\",\r\n          \"Text\" : \"Ignored UDP request for <root>\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreudpany\",\r\n          \"Text\" : \"Ignored UDP 'ANY' request\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ignoreplugin\",\r\n          \"Text\" : \"Ignore DNS request plug-in\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutResp\",\r\n      \"Text\" : \"DNS Responses Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"aa\",\r\n          \"Text\" : \"Authoritative (AA)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"tc\",\r\n          \"Text\" : \"Truncated (TC)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"ra\",\r\n          \"Text\" : \"Recursion Available (RA)\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"OutReq\",\r\n      \"Text\" : \"DNS Requests Sent\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 85\r\n        },\r\n        {\r\n          \"ID\" : \"notify\",\r\n          \"Text\" : \"Notify\",\r\n          \"Value\" : 79\r\n        },\r\n        {\r\n          \"ID\" : \"zt\",\r\n          \"Text\" : \"Zone transfer\",\r\n          \"Value\" : 6\r\n        },\r\n        {\r\n          \"ID\" : \"ixfr\",\r\n          \"Text\" : \"Incremental zone transfer (IXFR)\",\r\n          \"Value\" : 0\r\n        },\r\n        {\r\n          \"ID\" : \"soarefresh\",\r\n          \"Text\" : \"Zone SOA refresh\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    },\r\n    {\r\n      \"ID\" : \"InResp\",\r\n      \"Text\" : \"DNS Responses Received\",\r\n      \"Items\" : [\r\n        {\r\n          \"ID\" : \"total\",\r\n          \"Text\" : \"Total\",\r\n          \"Value\" : 0\r\n        }\r\n      ]\r\n    }\r\n  ],\r\n  \"ReqPerSec\" : [\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0,\r\n    0\r\n  ]\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "options",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/options"
+         },
+         "response" : {
+            "body" : "{\r\n  \"General_Name\" : \"sdnsp5\",\r\n  \"General_TrayBar\" : true,\r\n  \"DNS_In_ListenAll\" : true,\r\n  \"DNS_In_IPs\" : [],\r\n  \"DNS_In_Port\" : 53,\r\n  \"DNS_In_MaxTCP\" : 25,\r\n  \"DNS_Out_ViaIPv4\" : true,\r\n  \"DNS_Out_ViaIPv6\" : false,\r\n  \"DNS_Out_FromIPv4\" : \"0.0.0.0\",\r\n  \"DNS_Out_FromIPv6\" : \"::\",\r\n  \"DNS_Out_PortUDPRandom\" : true,\r\n  \"DNS_Out_PortUDP\" : 35053,\r\n  \"DNS_Out_EDNS\" : true,\r\n  \"DNS_Recursion_Allow\" : {\r\n    \"Match\" : \"Any\"\r\n  },\r\n  \"DNS_Recursion_MaxParallel\" : 500,\r\n  \"DNS_Recursion_MatchRespIP\" : true,\r\n  \"DNS_Recursion_IgnoreNoQSect\" : true,\r\n  \"DNS_Recursion_DNS0x20\" : true,\r\n  \"DNS_RespFilter_Enable\" : true,\r\n  \"DNS_RespFilter_Remove\" : [\r\n    \"10.0.0.0/8\",\r\n    \"127.0.0.1\",\r\n    \"169.254.0.0/16\",\r\n    \"172.16.0.0/12\",\r\n    \"192.0.2.0/16\",\r\n    \"::1\",\r\n    \"fc00::/7\",\r\n    \"fec0::/10\"\r\n  ],\r\n  \"DNS_RespFilter_Trust\" : [\r\n    \"10.0.0.0/8\",\r\n    \"127.0.0.1\",\r\n    \"172.16.0.0/12\",\r\n    \"192.0.2.0/16\",\r\n    \"::1\",\r\n    \"fc00::/7\",\r\n    \"fec0::/10\"\r\n  ],\r\n  \"DNS_Cache_Enable\" : true,\r\n  \"DNS_Cache_MaxTTL\" : 604800,\r\n  \"DNS_Cache_MaxNegativeTTL\" : 1800,\r\n  \"DNS_Cache_MaxRecords\" : 1000000,\r\n  \"DNS_Cache_Reload\" : false,\r\n  \"DNS_Cache_MinTTL\" : 0,\r\n  \"DNS_ZoneTransfer_Keys\" : [],\r\n  \"DNS_ZoneTransfer_IPs\" : {\r\n    \"Match\" : \"None\"\r\n  },\r\n  \"DNS_ZoneTransfer_OneRec\" : false,\r\n  \"DNS_MasterSlave_Slaves\" : [],\r\n  \"DNS_MasterSlave_Unsigned\" : true,\r\n  \"DNS_MasterSlave_Masters\" : [],\r\n  \"DNS_MasterSlave_VerifyIV\" : 604800,\r\n  \"DNS_Secondary_RefreshPerSec\" : 25,\r\n  \"DNS_Secondary_MaxParallel\" : 5,\r\n  \"DNS_Secondary_ExpiredRetry\" : 10800,\r\n  \"DNS_Secondary_UseIXFR\" : true,\r\n  \"DNS_Secondary_OnlyPrimIPNotify\" : false,\r\n  \"DNS_Secondary_MinSOARefresh\" : 0,\r\n  \"DNS_Secondary_MinSOARetry\" : 0,\r\n  \"DNS_Secondary_MinSOAExpire\" : 0,\r\n  \"DNS_SuspZone_Action\" : \"Refuse\",\r\n  \"DNS_SuspZone_SynthMX\" : \".\",\r\n  \"DNS_AutoSPF_Enable\" : false,\r\n  \"DNS_AutoSPF_Data\" : \"v=spf1 mx -all\",\r\n  \"DNS_AutoSPF_TTL\" : 30,\r\n  \"DNS_TSIGUpdate_Keys\" : [],\r\n  \"DNS_ZoneVersions\" : 25,\r\n  \"DNS_Forward\" : [],\r\n  \"DNS_Lame_Action\" : \"Refuse\",\r\n  \"DNS_Lame_SynthMX\" : \".\",\r\n  \"DNS_NXDomain_Enable\" : false,\r\n  \"DNS_NXDomain_OnlyWWW\" : false,\r\n  \"DNS_NXDomain_ExceptAA\" : false,\r\n  \"DNS_NXDomain_ExceptDNSBL\" : true,\r\n  \"DNS_NXDomain_ExceptDomains\" : [],\r\n  \"DNS_NXDomain_ExceptIPs\" : [],\r\n  \"DNS_NATIPAlias_Enable\" : false,\r\n  \"DNS_NATIPAlias_Aliases\" : [],\r\n  \"DNS_NATIPAlias_LANIPs\" : [],\r\n  \"DNS_NATIPAlias_SelfOnLAN\" : true,\r\n  \"DNS_Misc_RoundRobin\" : false,\r\n  \"DNS_Misc_SendNotify\" : true,\r\n  \"DNS_Misc_AutoUpdateRoot\" : true,\r\n  \"DNS_Misc_StandardEmptyZones\" : true,\r\n  \"DNS_Misc_EDNSPayLoad\" : 1280,\r\n  \"DNS_Misc_BINDVer\" : false,\r\n  \"DNS_Misc_BINDVerTXT\" : \"\",\r\n  \"DNS_Misc_LCC\" : false,\r\n  \"DNS_Misc_LCCMax\" : 1200,\r\n  \"DNS_Misc_UdpRootProc\" : 0,\r\n  \"DNS_Misc_UdpRootLog\" : false,\r\n  \"DNS_Misc_UdpAnyProc\" : 0,\r\n  \"DNS_Misc_UdpAnyLog\" : false,\r\n  \"HTTPAPI_Enable\" : true,\r\n  \"HTTPAPI_Prefix\" : \"http://192.0.2.35:8053/\",\r\n  \"HTTPAPI_Auth\" : 1,\r\n  \"HTTPAPI_WinUser\" : false,\r\n  \"HTTPAPI_UserID\" : \"admin\",\r\n  \"HTTPAPI_Password\" : \"REDACTED\",\r\n  \"HTTPAPI_CorsEnable\" : true,\r\n  \"HTTPAPI_CorsOrigins\" : [\r\n    \"https://simpledns.com\"\r\n  ],\r\n  \"HTTPAPI_EnableV1\" : true,\r\n  \"Log_Details_Records\" : true,\r\n  \"Log_Details_EDNS0\" : false,\r\n  \"Log_Details_Outgoing\" : true,\r\n  \"Log_Details_Blocked\" : true,\r\n  \"Log_Details_OnlyErrors\" : false,\r\n  \"Log_Details_IDNNative\" : false,\r\n  \"Log_Files_Begin\" : \"None\",\r\n  \"Log_Files_Recycle\" : \"None\",\r\n  \"Log_Files_Raw\" : false,\r\n  \"Log_Files_HttpFullReq\" : false,\r\n  \"Log_Files_Path\" : \"C:\\\\ProgramData\\\\JH Software\\\\Simple DNS Plus\\\\LogFiles\",\r\n  \"Log_Syslog_Enable\" : false,\r\n  \"Log_Syslog_Port\" : 514,\r\n  \"Log_ActiveLog_Lines\" : 100,\r\n  \"Log_ActiveLog_Buffer\" : false,\r\n  \"Log_WinEvents_Enable\" : true,\r\n  \"Log_WinEvents_Exclude\" : [],\r\n  \"Remote_Enable\" : false,\r\n  \"Remote_Port\" : 9053,\r\n  \"Remote_Password\" : \"REDACTED\"\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "plug-ins",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/plugins"
+         },
+         "response" : {
+            "body" : "{\r\n  \"First\" : true,\r\n  \"Instances\" : []\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "state of an unknown plug-in",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/plugins/00000000-0000-0000-0000-000000000000/state"
+         },
+         "response" : {
+            "body" : "Plug-in not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "IP blocking",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/ipblock"
+         },
+         "response" : {
+            "body" : "{\r\n  \"AutoBlock\" : {\r\n    \"Enabled\" : false,\r\n    \"MaxReqs\" : 250,\r\n    \"WithinSecs\" : 5,\r\n    \"Mode\" : \"RateLimit\",\r\n    \"FixedTime\" : 86400\r\n  },\r\n  \"Blocked\" : [],\r\n  \"Trusted\" : []\r\n}",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "clear the cache",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/cache"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "zone list, no zones",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone group list, no groups",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zonegroups"
+         },
+         "response" : {
+            "body" : "[]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      }
+   ],
+   "group" : "v2-server",
+   "server" : "8.0"
+}

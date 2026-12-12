@@ -26,7 +26,7 @@ BEGIN {
 
 #########################
 
-is($SelectPdf::VERSION, '1.6.0', 'version');
+is($SelectPdf::VERSION, '1.7.0', 'version');
 
 # constants
 is(SelectPdf::PdfStandard::PdfA3A, 'PdfA3A', 'PdfStandard::PdfA3A');
@@ -41,12 +41,56 @@ is(SelectPdf::PageNumbersAlignment::Center, 2, 'PageNumbersAlignment::Center');
 # production / demo mode selection
 my $paid = SelectPdf::HtmlToPdfClient->new('not-a-real-key');
 is($paid->isDemoMode(), 0, 'API key -> production mode');
-is($paid->{apiEndpoint}, 'https://selectpdf.com/api2/convert/', 'API key -> production endpoint');
+is($paid->{apiEndpoint}, $paid->getApiBaseUrl() . '/api2/convert/', 'API key -> production endpoint on the base URL');
 
 for my $key (undef, '', 'demo', 'Demo') {
     my $client = SelectPdf::HtmlToPdfClient->new($key);
-    ok($client->isDemoMode() && $client->{apiEndpoint} eq 'https://selectpdf.com/api2/convert/demo/' && !exists($client->{parameters}{key}),
+    ok($client->isDemoMode() && $client->{apiEndpoint} eq $client->getApiBaseUrl() . '/api2/convert/demo/' && !exists($client->{parameters}{key}),
         'demo key ' . (defined($key) ? "'$key'" : 'undef') . ' -> keyless demo endpoint');
+}
+
+# API base URL
+{
+    local $ENV{SELECTPDF_API_BASE_URL};
+    my $other = 'https://api.example.com';
+
+    is(SelectPdf::ApiClient::DEFAULT_API_BASE_URL, 'https://selectpdf.com', 'DEFAULT_API_BASE_URL');
+    my $client = SelectPdf::HtmlToPdfClient->new('not-a-real-key');
+    is($client->getApiBaseUrl(), 'https://selectpdf.com', 'default base URL');
+    is($client->{apiEndpoint}, 'https://selectpdf.com/api2/convert/', 'default convert endpoint');
+    is($client->{apiAsyncEndpoint}, 'https://selectpdf.com/api2/asyncjob/', 'default async endpoint');
+    is($client->{apiWebElementsEndpoint}, 'https://selectpdf.com/api2/webelements/', 'default web elements endpoint');
+    is(SelectPdf::PdfMergeClient->new('k')->{apiEndpoint}, 'https://selectpdf.com/api2/pdfmerge/', 'default merge endpoint');
+    is(SelectPdf::PdfToTextClient->new('k')->{apiEndpoint}, 'https://selectpdf.com/api2/pdftotext/', 'default pdf to text endpoint');
+    is(SelectPdf::UsageClient->new('k')->{apiEndpoint}, 'https://selectpdf.com/api2/usage/', 'default usage endpoint');
+    is(SelectPdf::AsyncJobClient->new('k', 'j')->{apiEndpoint}, 'https://selectpdf.com/api2/asyncjob/', 'default async job endpoint');
+    is(SelectPdf::WebElementsClient->new('k', 'j')->{apiEndpoint}, 'https://selectpdf.com/api2/webelements/', 'default web elements client endpoint');
+
+    $ENV{SELECTPDF_API_BASE_URL} = "$other/";
+    is(SelectPdf::HtmlToPdfClient->new('k')->{apiEndpoint}, "$other/api2/convert/", 'SELECTPDF_API_BASE_URL environment variable');
+    is(SelectPdf::HtmlToPdfClient->new()->{apiEndpoint}, "$other/api2/convert/demo/", 'environment variable: demo endpoint');
+
+    SelectPdf::ApiClient->setGlobalApiBaseUrl('https://global.example.com');
+    is(SelectPdf::ApiClient->getGlobalApiBaseUrl(), 'https://global.example.com', 'getGlobalApiBaseUrl');
+    is(SelectPdf::HtmlToPdfClient->new('k')->{apiEndpoint}, 'https://global.example.com/api2/convert/', 'global base URL wins over the environment variable');
+    is(SelectPdf::InvoiceClient->new('k', $other)->{apiEndpoint}, "$other/api2/invoice/", 'constructor base URL wins over the global');
+    is(SelectPdf::UsageClient->new('k', $other)->{apiEndpoint}, "$other/api2/usage/", 'UsageClient->new($apiKey, $baseUrl)');
+    is(SelectPdf::PdfMergeClient->new('k', $other)->{apiEndpoint}, "$other/api2/pdfmerge/", 'PdfMergeClient->new($apiKey, $baseUrl)');
+    is(SelectPdf::PdfToTextClient->new('k', $other)->{apiEndpoint}, "$other/api2/pdftotext/", 'PdfToTextClient->new($apiKey, $baseUrl)');
+    SelectPdf::ApiClient->setGlobalApiBaseUrl(undef);
+    is(SelectPdf::HtmlToPdfClient->new('k')->{apiEndpoint}, "$other/api2/convert/", 'environment variable after the global is removed');
+    delete $ENV{SELECTPDF_API_BASE_URL};
+
+    my $custom = SelectPdf::HtmlToPdfClient->new('k');
+    $custom->setApiBaseUrl($other);
+    is($custom->{apiEndpoint}, "$other/api2/convert/", 'setApiBaseUrl');
+    $custom->setApiEndpoint('http://localhost:5141/api2/convert/');
+    $custom->setApiAsyncEndpoint('http://localhost:5141/api2/asyncjob/');
+    $custom->setApiBaseUrl(undef);
+    is($custom->getApiBaseUrl(), 'https://selectpdf.com', 'setApiBaseUrl(undef) goes back to the default');
+    is($custom->{apiEndpoint}, 'http://localhost:5141/api2/convert/', 'setApiEndpoint takes precedence');
+    is($custom->{apiAsyncEndpoint}, 'http://localhost:5141/api2/asyncjob/', 'setApiAsyncEndpoint takes precedence');
+    is($custom->{apiWebElementsEndpoint}, 'https://selectpdf.com/api2/webelements/', 'web elements endpoint follows the base URL');
 }
 
 # new parameters
@@ -85,7 +129,7 @@ eval { SelectPdf::InvoiceClient->new('demo'); };
 like("$@", qr/An API key is required to create electronic invoices/, 'InvoiceClient needs an API key');
 my $invoice = SelectPdf::InvoiceClient->new('not-a-real-key');
 isa_ok($invoice, 'SelectPdf::HtmlToPdfClient');
-is($invoice->{apiEndpoint}, 'https://selectpdf.com/api2/invoice/', 'invoice endpoint');
+is($invoice->{apiEndpoint}, $invoice->getApiBaseUrl() . '/api2/invoice/', 'invoice endpoint on the base URL');
 is($invoice->{parameters}{pdf_standard}, 'PdfA3A', 'invoice carrier defaults to PdfA3A');
 eval { $invoice->createFromHtmlString('<p>x</p>'); };
 like("$@", qr/The invoice XML was not specified/, 'invoice requires XML');

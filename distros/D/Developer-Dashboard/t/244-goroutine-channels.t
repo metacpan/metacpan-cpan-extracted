@@ -2,6 +2,9 @@ use strict;
 use warnings;
 
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use Scalar::Util qw(refaddr);
 use File::Temp qw(tempdir);
 use Time::HiRes qw(time);

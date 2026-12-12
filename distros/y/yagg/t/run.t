@@ -14,7 +14,7 @@ my %tests = (
     ['infinite_loop','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/left_recursion.yg" =>
     ['left_recursion','none'],
-  "yagg -r 3 -n 2 -o $TEMPDIR/output t/grammars/left_recursion.yg" =>
+  "yagg -r 3 -n 2 -S 1 -o $TEMPDIR/output t/grammars/left_recursion.yg" =>
     ['left_recursion_limited','none'],
   "yagg -r 2 -o $TEMPDIR/output t/grammars/error_rule.yg" =>
     ['error_rule','none'],
@@ -26,18 +26,66 @@ my %tests = (
     ['skip_after_success','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/skipped_unaction.yg" =>
     ['skipped_unaction','none'],
+  "yagg -r 4 -o $TEMPDIR/output t/grammars/skip_releases_claims.yg t/grammars/skip_releases_claims.lg" =>
+    ['skip_releases_claims','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
     ['side_effects','none'],
-  "yagg -r 3 -n 2 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
+  "yagg -r 3 -n 2 -S 1 -o $TEMPDIR/output t/grammars/side_effects.yg" =>
     ['side_effects_limited','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/cached_reset.yg" =>
     ['cached_reset','none'],
   "yagg -r 2 -o $TEMPDIR/output t/grammars/cached_value.yg" =>
     ['cached_value','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/default_action.yg" =>
+    ['default_action','none'],
+  "yagg -r 8 -o $TEMPDIR/output t/grammars/class_terminal.yg t/grammars/class_terminal.lg" =>
+    ['class_terminal','none'],
+  "yagg -r 1 -o $TEMPDIR/output t/grammars/ranges.yg t/grammars/ranges.lg" =>
+    ['ranges','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/unquoted_words.yg t/grammars/unquoted_words.lg" =>
+    ['unquoted_words','none'],
+  "yagg -r 6 -o $TEMPDIR/output t/grammars/bare_values.yg t/grammars/bare_values.lg" =>
+    ['bare_values','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/grammar_values.yg" =>
+    ['grammar_values','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/std_names.yg" =>
+    ['std_names','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/cpp_names.yg t/grammars/cpp_names.lg" =>
+    ['cpp_names','none'],
+  "yagg -r 5 -o $TEMPDIR/output t/grammars/precedence_alias.yg t/grammars/precedence_alias.lg" =>
+    ['precedence_alias','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/precedence_token_value.yg t/grammars/precedence_token_value.lg" =>
+    ['precedence_token_value','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/trigraphs.yg t/grammars/trigraphs.lg" =>
+    ['trigraphs','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/bison_syntax.yg t/grammars/bison_syntax.lg" =>
+    ['bison_syntax','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/bison3.yg t/grammars/bison3.lg" =>
+    ['bison3','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/multiple_starts.yg" =>
+    ['multiple_starts','multiple_starts_stderr'],
+  "yagg -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
+    ['nullable','none'],
+  "yagg -c -r 5 -o $TEMPDIR/output t/grammars/nullable.yg t/grammars/nullable.lg" =>
+    ['nullable','none'],
+  # A yacc grammar: no %union, YYSTYPE double, a %prec-only token, main()
+  "yagg -r 4 -o $TEMPDIR/output t/grammars/yacc_calc.yg t/grammars/yacc_calc.lg" =>
+    ['yacc_calc','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/yystype_int.yg" =>
+    ['yystype_int','none'],
+  "yagg -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
+    ['mid_rule_values','none'],
+  "yagg -c -r 5 -o $TEMPDIR/output t/grammars/mid_rule_values.yg" =>
+    ['mid_rule_values','none'],
+  "yagg -r 2 -o $TEMPDIR/output t/grammars/yyerror_macro.yg" =>
+    ['yyerror_macro','none'],
+  "yagg -r 3 -o $TEMPDIR/output t/grammars/yyabort_macro.yg" =>
+    ['yyabort_macro','none'],
   "yagg -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['pure','none'],
-  # -F ignores %pure and unaction blocks, so the result must not change when
-  # they are correct, and must change to the right one when %pure is wrong.
+  # -F ignores YAGG_PURE and YAGG_UNDO blocks, so the result must not change
+  # when they are correct, and must change to the right one when YAGG_PURE is
+  # wrong.
   "yagg -F -r 3 -o $TEMPDIR/output t/grammars/pure.yg" =>
     ['side_effects','none'],
   "yagg -F -r 3 -o $TEMPDIR/output t/grammars/skipped_unaction.yg" =>
@@ -81,7 +129,7 @@ sub TestIt
   my $testname = [splitdir($0)]->[-1];
   $testname =~ s#\.t##;
 
-  my $yagg = Yagg_Command();
+  my $yagg = Yagg_Command() . ' -M -j' . Make_Jobs();
   $test =~ s#\byagg\s#$yagg #g;
 
   my $test_stdout = catfile($TEMPDIR,"${testname}_$stdout_file.stdout");

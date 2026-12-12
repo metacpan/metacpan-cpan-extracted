@@ -280,8 +280,17 @@ t/1092-websocket-loopback-gate-streams.t
 t/1093-paused-status-mark.t
 t/1094-child-skill-fleet.t
 t/1096-websocket-producer-termination.t
+t/1097-websocket-producer-output-gaps.t
+t/1098-goroutine-stdin-pipe.t
+t/1099-websocket-windows-pipe-input.t
 t/11-coverage-closure.t
 t/110-cpan-audit-root-isolation.t
+t/1100-goroutine-runtime-import-teardown.t
+t/1101-websocket-command-skill-env.t
+t/1102-mac-menu-interactivity.t
+t/1103-websocket-reap-stall.t
+t/1104-ps1-macmenu-platform.t
+t/1105-topbar-macmenu-rule.t
 t/111-file-coverage.t
 t/112-folder-coverage.t
 t/113-cli-ask-coverage.t

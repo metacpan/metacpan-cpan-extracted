@@ -1,0 +1,141 @@
+{
+   "exchanges" : [
+      {
+         "label" : "settings of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/nonexistent.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "records of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/nonexistent.test/records"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "zone file of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/nonexistent.test/masterfile"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "state of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/nonexistent.test/state"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "versions of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/nonexistent.test/versions"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "delete an unknown zone",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/nonexistent.test"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "settings of a bad zone name",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/not%20a%20zone%20name!"
+         },
+         "response" : {
+            "body" : "Zone not found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "an unknown part of a zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture.test/nosuch"
+         },
+         "response" : {
+            "body" : "URL path does not exist",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "a path that does not exist",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/nosuch"
+         },
+         "response" : {
+            "body" : "URL path does Not exist",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v2-errors",
+   "server" : "8.0"
+}

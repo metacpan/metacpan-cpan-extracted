@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cookbook &mdash; Database::BI</title>
+<meta name="description" content="Database::BI cookbook: worked examples from files to a finished canvas, starting with DMARC reports - who is spoofing your domain, from where, and how it changes over time.">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="cookbook.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Database::BI">
+<meta property="og:title" content="Cookbook &mdash; Database::BI">
+<meta property="og:description" content="Database::BI cookbook: worked examples from files to a finished canvas, starting with DMARC reports - who is spoofing your domain, from where, and how it changes over time.">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+	<div class="wrap header-inner">
+		<a class="brand" href="index.html">
+			<span class="brand-name">Database::BI</span>
+			<span class="brand-tag">business intelligence for data files</span>
+		</a>
+		<nav class="site-nav" aria-label="Main">
+			<a href="index.html">Overview</a>
+			<a href="charts.html">Charts</a>
+			<a href="canvas.html">Canvases</a>
+			<a href="data.html">Data</a>
+			<a href="api.html">API</a>
+			<a href="recipes.html">Recipes</a>
+			<a href="cookbook.html" aria-current="page">Cookbook</a>
+			<a href="install.html">Install</a>
+		</nav>
+	</div>
+</header>
+
+<main id="main" class="wrap">
+
+<div class="hero">
+	<p class="eyebrow">From files to a finished canvas</p>
+	<h1>Cookbook</h1>
+	<p class="lead">
+		Worked examples: one real job each. Every step uses a feature described
+		elsewhere on this site; the examples show how they fit together.
+	</p>
+</div>
+
+<nav class="toc" aria-label="Examples">
+	<p>Examples</p>
+	<ul>
+		<li><a href="#dmarc">Who is sending mail as your domain: DMARC reports</a></li>
+	</ul>
+</nav>
+
+<h2 id="dmarc">Who is sending mail as your domain: DMARC reports</h2>
+<p>
+	Mail receivers such as Gmail and Outlook send the owner of a domain a daily
+	DMARC <em>aggregate report</em>: an XML file listing every address that sent
+	mail claiming to be from the domain, how many messages, and whether they
+	passed SPF and DKIM. The <code>dmarc-weekly.sh</code> and
+	<code>dmarc-report.pl</code> programs in
+	<a href="https://metacpan.org/dist/Mail-Send-DKIM">Mail::Send::DKIM</a>
+	fetch these reports, check them, and move each one into
+	<code>~/dmarc-archive</code>, named
+	<code><em>reporter</em>!<em>domain</em>!<em>begin</em>!<em>end</em>.xml</code>.
+</p>
+<p>
+	This example turns that folder into one canvas that answers three questions
+	&mdash; <strong>who</strong> is spoofing which of your domains,
+	<strong>where</strong> the spoofers are, and <strong>how it is changing</strong>
+	over time &mdash; and a few more besides.
+</p>
+
+<h3 id="dmarc-columns">1. The columns of a report</h3>
+<p>
+	Each report opens as a table with no conversion. Its repeating
+	<code>record</code> element is a row, and every value is a column named after
+	the path to it, so the report&rsquo;s own details repeat on every row
+	(<a href="data.html#sources">Where data can come from</a>):
+</p>
+<div class="table-wrap">
+<table>
+	<thead><tr><th>Column</th><th>Holds</th></tr></thead>
+	<tbody>
+		<tr><td><code>report_metadata_org_name</code></td><td>who sent the report (<code>google.com</code>)</td></tr>
+		<tr><td><code>report_metadata_date_range_begin</code></td><td>the day it covers, in epoch seconds</td></tr>
+		<tr><td><code>policy_published_domain</code></td><td>your domain, as the policy names it</td></tr>
+		<tr><td><code>policy_published_p, policy_published_pct</code></td><td>the policy: none, quarantine or reject, and the share it applies to</td></tr>
+		<tr><td><code>row_source_ip</code></td><td>the address the mail came from</td></tr>
+		<tr><td><code>row_count</code></td><td>how many messages came from that address</td></tr>
+		<tr><td><code>row_policy_evaluated_dkim, row_policy_evaluated_spf</code></td><td>pass or fail, aligned with the From domain</td></tr>
+		<tr><td><code>row_policy_evaluated_disposition</code></td><td>what the receiver did: none, quarantine or reject</td></tr>
+		<tr><td><code>identifiers_header_from</code></td><td>the domain in the message&rsquo;s From: line</td></tr>
+		<tr><td><code>auth_results_spf_result</code></td><td>SPF&rsquo;s own result (softfail, pass &hellip;)</td></tr>
+	</tbody>
+</table>
+</div>
+<p>
+	Reporters do not send the same fields: Microsoft adds the envelope
+	addresses, Google its contact details. When reports are stacked, a column one
+	reporter lacks is blank in its rows.
+</p>
+
+<h3 id="dmarc-stack">2. One table from the whole folder</h3>
+<p>
+	Reports cover whole days in UTC. So that each lands on its own day rather
+	than the day before, set the <a href="data.html#time-zones">time zone</a> in
+	<code>database_bi.conf</code> and restart:
+</p>
+<pre><code>time_zone =&gt; 'UTC',</code></pre>
+<p>
+	On the home page, click <strong>Browse your files</strong> and go to
+	<code>~/dmarc-archive</code>. Click <strong>Select all</strong>, then
+	<strong>Combine selected</strong>. Every report is now one table, with a
+	<code>source_file</code> column naming the file each row came from. As a URL
+	it is <code>/combine</code> with the first report as <code>l=</code> and every
+	other as <code>c=</code>:
+</p>
+<pre><code>/combine?l=path:/home/you/dmarc-archive/google.com!...xml
+        &amp;c=path:/home/you/dmarc-archive/protection.outlook.com!...xml
+        &amp;c=...&amp;srccol=source_file</code></pre>
+
+<h3 id="dmarc-fields">3. Two calculated columns</h3>
+<p>
+	A message passes DMARC when either its aligned DKIM or its aligned SPF check
+	passes. On the stacked table, open <strong>Calc fields</strong> and save two
+	<a href="data.html#calc">calculated fields</a>:
+</p>
+<pre><code>dmarc  if(row_policy_evaluated_dkim = 'pass', 'pass',
+          if(row_policy_evaluated_spf = 'pass', 'pass', 'fail'))
+day    span(report_metadata_date_range_begin, '1d')</code></pre>
+<p>
+	<code>dmarc</code> is <code>fail</code> for mail that claimed your domain and
+	could not prove it: the spoofing. <code>day</code> turns the epoch seconds
+	into a date such as <code>2026-11-12</code>. Saved fields are filed under the
+	first report in the stack, so every view and canvas that starts from it has
+	them.
+</p>
+
+<h3 id="dmarc-places">4. Where each address is</h3>
+<p>
+	Database::BI does not know where an IP address is, so a
+	<a href="data.html#lookups">stored lookup</a> adds it. The lookup file has
+	one row per address. The <a href="#dmarc-recipe">recipe</a> in step 9 makes
+	it itself, with its <code>addresses</code> statement, from DB-IP&rsquo;s free
+	<em>IP to City Lite</em> and <em>IP to ASN Lite</em> files: download both
+	from <a href="https://db-ip.com/db/lite.php">db-ip.com</a> into
+	<code>~/dbip</code> and there is nothing more to do. Without a recipe, this
+	script makes it from two free sources: the place
+	from DB-IP&rsquo;s <a href="https://db-ip.com/db/download/ip-to-city-lite">IP
+	to City Lite</a> file (licensed CC BY 4.0, so
+	<a href="#dmarc-credit">credit DB-IP</a> on the canvas), and the network that owns the address from
+	<code>whois</code>:
+</p>
+<pre><code>#!/usr/bin/env perl
+# dmarc-ip-lookup DBIP-CSV.gz REPORT.xml... &gt; ip-places.csv
+use strict;
+use warnings;
+use Socket qw(inet_pton AF_INET AF_INET6);
+use Text::CSV;
+
+my $dbip = shift or die &quot;usage: $0 dbip-city-lite.csv.gz report.xml...\n&quot;;
+my %ip;
+for my $file (@ARGV) {
+    open(my $fh, &#x27;&lt;&#x27;, $file) or die &quot;$file: $!\n&quot;;
+    local $/;
+    my $xml = &lt;$fh&gt;;
+    $ip{$1} = {} while($xml =~ /&lt;source_ip&gt;\s*([^&lt;\s]+)\s*&lt;/g);
+}
+# Reports come from strangers: keep only what parses as an address.
+# Packed addresses compare as strings within one family.
+my %packed;
+for my $addr (keys %ip) {
+    my $p = inet_pton($addr =~ /:/ ? AF_INET6 : AF_INET, $addr);
+    if(defined $p) { $packed{$addr} = $p } else { delete $ip{$addr} }
+}
+my $csv = Text::CSV-&gt;new({ binary =&gt; 1, eol =&gt; &quot;\n&quot; });
+open(my $in, &#x27;-|&#x27;, &#x27;gzip&#x27;, &#x27;-dc&#x27;, $dbip) or die &quot;$dbip: $!\n&quot;;
+while(my $r = $csv-&gt;getline($in)) {
+    my ($from, $to, undef, $country, $region, $city, $lat, $lon) = @{$r};
+    my $family = $from =~ /:/ ? AF_INET6 : AF_INET;
+    my ($lo, $hi) = (inet_pton($family, $from), inet_pton($family, $to));
+    for my $addr (grep { length($packed{$_}) == length($lo) } keys %packed) {
+        next if $packed{$addr} lt $lo || $packed{$addr} gt $hi;
+        @{$ip{$addr}}{qw(country region city latitude longitude)}
+            = ($country, $region, $city, $lat, $lon);
+    }
+}
+for my $addr (keys %ip) {
+    my ($org, $net) = (&#x27;&#x27;, &#x27;&#x27;);
+    open(my $whois, &#x27;-|&#x27;, &#x27;whois&#x27;, $addr) or next;    # no shell
+    while(&lt;$whois&gt;) {
+        $org ||= $1 if /^(?:OrgName|org-name):\s*(.+?)\s*$/i;
+        $net ||= $1 if /^netname:\s*(.+?)\s*$/i;
+    }
+    close $whois;
+    $ip{$addr}{owner} = $org || $net;
+    sleep 1;    # be gentle with the registries
+}
+my @cols = qw(ip country region city latitude longitude owner);
+$csv-&gt;print(\*STDOUT, \@cols);
+$csv-&gt;print(\*STDOUT, [ $_, @{$ip{$_}}{@cols[1 .. $#cols]} ]) for sort keys %ip;</code></pre>
+<p>Run it with the output under <code>data_dir</code> (a lookup file must be there, or in the temporary folder):</p>
+<pre><code>dmarc-ip-lookup dbip-city-lite-2026-12.csv.gz ~/dmarc-archive/*.xml \
+    &gt; data/lookups/ip-places.csv</code></pre>
+<div class="note">
+	<span class="note-title">Registered is not located</span>
+	<p>
+		Take the place from the City Lite file, not from <code>whois</code>:
+		<code>whois</code> gives the country a network is <em>registered</em> in,
+		so a cloud server in Frankfurt shows as <code>US</code> because its owner
+		is American.
+	</p>
+</div>
+<p>
+	On the stacked table, open <strong>Lookups</strong> and save one named
+	<code>places</code>: file <code>lookups/ip-places.csv</code>, key
+	<code>ip</code>, column <code>row_source_ip</code>. Every row gains
+	<code>country</code>, <code>region</code>, <code>city</code>,
+	<code>latitude</code>, <code>longitude</code> and <code>owner</code>.
+</p>
+
+<h3 id="dmarc-canvas">5. The canvas</h3>
+<p>
+	Click <strong>New canvas</strong>, name it and open it. Then add each card
+	with <strong>Add visual</strong>, or open the chart from the table and add it
+	from there:
+</p>
+<div class="table-wrap">
+<table>
+	<thead><tr><th>Card</th><th>Kind</th><th>Columns</th><th>Filter</th></tr></thead>
+	<tbody>
+		<tr><td>Messages by domain, pass and fail</td><td>stacked</td><td>cat <code>identifiers_header_from</code>, series <code>dmarc</code>, value <code>row_count</code></td><td>&mdash;</td></tr>
+		<tr><td>Who spoofs which domain</td><td>heatmap</td><td>x <code>identifiers_header_from</code>, y <code>owner</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Where the spoofing comes from</td><td>map</td><td>lat <code>latitude</code>, lon <code>longitude</code>, size <code>row_count</code>; country boundaries coloured by <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Messages a day, pass and fail</td><td>stacked</td><td>cat <code>day</code>, series <code>dmarc</code>, value <code>row_count</code></td><td>&mdash;</td></tr>
+		<tr><td>Spoofed messages a day, by reporter</td><td>line</td><td>x <code>day</code>, y <code>row_count</code> (Sum), series <code>report_metadata_org_name</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Networks sending as you</td><td>treemap</td><td>group <code>owner</code>, size <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Spoofed messages by country</td><td>bar</td><td>cat <code>country</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>What receivers did with it</td><td>pie</td><td>cat <code>row_policy_evaluated_disposition</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Campaigns and one-offs</td><td>heatmap</td><td>x <code>day</code>, y <code>owner</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Mail that passed</td><td>table</td><td><code>day</code>, <code>report_metadata_org_name</code>, <code>row_source_ip</code>, <code>owner</code>, <code>city</code>, <code>row_count</code></td><td><code>dmarc</code> = <code>pass</code></td></tr>
+	</tbody>
+</table>
+</div>
+<p>
+	Clicking a bar, a slice or a tile <a href="canvas.html#cross-filter">filters
+	every other card</a> to it: click a network in the treemap to see which
+	domains it forged, on which days, and where its servers are. The map&rsquo;s
+	country outlines come from OpenStreetMap
+	(<a href="charts.html#maps">Maps</a>), which is sent each marker&rsquo;s
+	rounded position, never the address.
+</p>
+
+<h3 id="dmarc-credit">6. Credit DB-IP</h3>
+<p>
+	DB-IP&rsquo;s Lite files are free under the Creative Commons Attribution 4.0
+	licence, which asks that anything showing their results credits DB-IP with a
+	link to <a href="https://db-ip.com">db-ip.com</a>. A
+	<a href="canvas.html#text">text card</a> does it. Click
+	<strong>Add text</strong> in the canvas toolbar and type:
+</p>
+<pre><code>IP Geolocation by DB-IP: https://db-ip.com (CC BY 4.0)</code></pre>
+<p>
+	A web address in a text card becomes a link when the card is saved. Choose
+	a small size (9 points), <em>Right</em> alignment and <em>Italic</em>; leave
+	<em>Follow the theme</em> ticked so the credit can be read in light and dark,
+	and <em>Hide the frame until pointed at</em>, so it reads as a caption. Click
+	<strong>Add to canvas</strong>, then drag the card under the map and narrow
+	it to the map&rsquo;s width. It is part of the canvas, so a shared link and
+	an embedded copy carry it too. Owner names from <code>whois</code> need no
+	credit.
+</p>
+
+<h3 id="dmarc-reading">7. Reading it</h3>
+<dl class="spec">
+	<dt>Mail that passed should all be yours</dt>
+	<dd>The <em>Mail that passed</em> table should list only the servers you
+	send from. Anything else is a service you forgot (a newsletter or a ticket
+	system sending as you) or a sign that a key or a password has leaked.</dd>
+	<dt>Failing is not always spoofing</dt>
+	<dd>A mailing list or a forward can break both checks on genuine mail. A
+	handful of messages from a mail provider, on days you wrote to a list, is
+	probably that. Hundreds from cloud servers are not.</dd>
+	<dt>Is the policy doing its job?</dt>
+	<dd><em>What receivers did with it</em> is the share of spoofed mail
+	quarantined or rejected. With <code>p=none</code> it is all
+	<code>none</code>: receivers report, but deliver. With <code>pct</code> below
+	100, only that share is acted on.</dd>
+	<dt>Campaigns and one-offs</dt>
+	<dd>A network with a run of days is a campaign; a single cell is a one-off.
+	Two reporters showing the same address on the same day are one run of mail
+	reaching both.</dd>
+	<dt>Quiet is not always good news</dt>
+	<dd>A reporter that stops sending looks like a quiet week. The
+	<em>by reporter</em> line shows when one stops.</dd>
+</dl>
+
+<h3 id="dmarc-refresh">8. Keeping it up to date</h3>
+<p>
+	The easy way is to make the canvas from a <a href="#dmarc-recipe">recipe</a>
+	(step 9). A recipe reads every report in the folder each time it runs, so
+	<strong>Run recipe again</strong> on the canvas, or <code>bi-recipe</code>
+	from cron, brings in next week&rsquo;s reports and finds where their new
+	addresses are:
+</p>
+<pre><code>15 6 * * * cd /opt/database-bi &amp;&amp; ./script/bi-recipe -q recipes/dmarc.recipe</code></pre>
+<p>
+	A canvas saved by hand keeps the list of files it was saved with, so next
+	week&rsquo;s reports are not on it until you add them. This replaces the list with every
+	report in the folder, keeping the first (under which the fields and the
+	lookup are filed), through the <a href="api.html#canvases">canvas API</a>;
+	give it the canvas&rsquo;s id, the last part of its address
+	<code>/a/:id</code>:
+</p>
+<pre><code>perl -MMojo::UserAgent -MMojo::File -E &#x27;
+    my ($id, $dir) = @ARGV;
+    my $ua  = Mojo::UserAgent-&gt;new;
+    my $url = &quot;http://127.0.0.1:3000/api/analyses/$id&quot;;
+    my $first = $ua-&gt;get($url)-&gt;result-&gt;json-&gt;{datasets}[0]{spec} =~ s/^path://r;
+    my @more = map { &quot;path:$_&quot; } grep { $_ ne $first }
+        Mojo::File-&gt;new($dir)-&gt;list-&gt;grep(qr/\.xml\z/)-&gt;sort-&gt;each;
+    say $ua-&gt;patch($url =&gt; json =&gt; { combines =&gt; \@more })-&gt;result-&gt;code;
+&#x27; ID ~/dmarc-archive</code></pre>
+<p>
+	With a password set the API needs a login, so instead open the folder,
+	<strong>Combine selected</strong> again and save a new canvas. Run
+	<code>dmarc-ip-lookup</code> again too, or new addresses have no place.
+</p>
+
+<h3 id="dmarc-recipe">9. All of this as a recipe</h3>
+<p>
+	Steps 2 to 6 as one <a href="recipes.html">recipe</a>. Paste it into the
+	<strong>Recipes</strong> page and click <strong>Run</strong>, or save it as
+	<code>dmarc.recipe</code> and run <code>bi-recipe dmarc.recipe</code>. It
+	makes the lookup file, then the canvas, and running it again brings both up
+	to date. Its owners are the networks&rsquo; names from DB-IP&rsquo;s ASN file
+	(<code>DigitalOcean, LLC</code>), not <code>whois</code>&rsquo;s; the first
+	run takes about 20 seconds, while it reads the city file.
+</p>
+<pre><code># DMARC aggregate reports: who is sending mail as my domains, from where,
+# and how it changes from day to day.
+recipe &quot;DMARC reports&quot;
+
+set folder &quot;~/dmarc-archive&quot;
+# Where DB-IP&#x27;s free IP to City Lite and IP to ASN Lite files are kept
+# (https://db-ip.com/db/lite.php); a newer month&#x27;s download is found by itself.
+set dbip &quot;~/dbip&quot;
+
+# Every report in the folder, stacked into one table.
+data files &quot;$folder/*.xml&quot;
+
+# pass when the aligned DKIM or SPF check passed; fail is spoofing.
+field dmarc = if(row_policy_evaluated_dkim = &#x27;pass&#x27;, &#x27;pass&#x27;,
+        if(row_policy_evaluated_spf = &#x27;pass&#x27;, &#x27;pass&#x27;, &#x27;fail&#x27;))
+field day = span(report_metadata_date_range_begin, &#x27;1d&#x27;)
+
+# Where each sending address is, and the network that owns it.
+# The file is made again on each run, so it lives in the temporary folder:
+# $TMPDIR needs no set line, it is the system&#x27;s (TMPDIR, TEMP or TMP, else /tmp).
+addresses &quot;$TMPDIR/ip-places.csv&quot; from row_source_ip
+    ranges &quot;$dbip/dbip-city-lite*.csv.gz&quot;
+        columns -, country, region, city, latitude, longitude
+    ranges &quot;$dbip/dbip-asn-lite*.csv.gz&quot;
+        columns asn, owner
+lookup places file &quot;$TMPDIR/ip-places.csv&quot; key ip column row_source_ip
+
+canvas &quot;DMARC: who is sending as us&quot;
+    text &quot;DMARC: who is sending as us&quot;
+        size 20
+        bold
+    stacked &quot;Messages by domain, passing and failing&quot;
+        category identifiers_header_from
+        series dmarc
+        value row_count
+        width third
+        height 2
+    heatmap &quot;Who spoofs which domain&quot;
+        x identifiers_header_from
+        y owner
+        value row_count
+        where dmarc is fail
+        width two-thirds
+        height 2
+    map &quot;Where the spoofing comes from&quot;
+        latitude latitude
+        longitude longitude
+        size row_count
+        bounds country
+        heat
+        weight row_count
+        where dmarc is fail
+    text &quot;IP Geolocation by DB-IP: https://db-ip.com (CC BY 4.0)&quot;
+        size 9
+        italic
+        align right
+    stacked &quot;Messages a day, passing and failing&quot;
+        category day
+        series dmarc
+        value row_count
+    line &quot;Spoofed messages a day, by reporter&quot;
+        x day
+        y sum of row_count
+        series report_metadata_org_name
+        where dmarc is fail
+    treemap &quot;Networks sending as you&quot;
+        group owner
+        value row_count
+        where dmarc is fail
+    bar &quot;Spoofed messages by country&quot;
+        category country
+        value row_count
+        where dmarc is fail
+    pie &quot;What receivers did with it&quot;
+        category row_policy_evaluated_disposition
+        value row_count
+        where dmarc is fail
+        width third
+    heatmap &quot;Campaigns and one-offs&quot;
+        x day
+        y owner
+        value row_count
+        where dmarc is fail
+        width two-thirds
+    table &quot;Mail that passed: is it all yours?&quot;
+        columns day, report_metadata_org_name, row_source_ip, owner, country, city, row_count
+        where dmarc is pass
+        height 2</code></pre>
+<p>
+	To read another folder without changing the recipe, give the variable a
+	value: <code>bi-recipe --set folder=/srv/dmarc --set dbip=/srv/dbip dmarc.recipe</code>. To write
+	the spoofing rows to a file as well, add an export at the end:
+</p>
+<pre><code>export &quot;spoofers.csv&quot; to &quot;~/reports&quot;
+    where dmarc is fail
+    columns day, row_source_ip, owner, country, row_count</code></pre>
+
+</main>
+
+<footer class="site-footer">
+	<div class="wrap">
+		<p>Database::BI by Nigel Horne. Released under the GPL2.</p>
+		<p>
+			<a href="https://metacpan.org/dist/Database-BI">MetaCPAN</a> &middot;
+			<a href="https://github.com/nigelhorne/Database-BI">GitHub</a>
+		</p>
+	</div>
+</footer>
+
+</body>
+</html>

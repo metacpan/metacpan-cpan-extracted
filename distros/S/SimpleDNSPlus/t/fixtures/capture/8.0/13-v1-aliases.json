@@ -1,0 +1,186 @@
+{
+   "exchanges" : [
+      {
+         "label" : "add an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addaliaszone?zone=capture-alias.test&aliasfor=capture.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "alias zone list, default format",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "alias zone list, format=text",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture.test&format=text"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "alias zone list, format=xml",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture.test&format=xml"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "alias zone list, asked by the alias",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=capture-alias.test&format=xml"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "zone list as XML, with an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonelist?format=xml"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><zones><zone name=\"capture.test\" type=\"primary\" group=\"0\" /><zone name=\"capture-grp.test\" type=\"primary\" group=\"2\" /><zone name=\"capture-sec.test\" type=\"secondary\" primaryIP=\"192.0.2.200\" group=\"0\" /><zone name=\"capture-types.test\" type=\"primary\" group=\"0\" /><zone name=\"xn--caf-dma.test\" type=\"primary\" group=\"0\" /></zones>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file of an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture-alias.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "status of an alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/zonestatus?zone=capture-alias.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "add an alias zone that exists",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addaliaszone?zone=capture-alias.test&aliasfor=capture.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "add an alias for an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/addaliaszone?zone=capture-bad.test&aliasfor=nonexistent.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "alias zone list of an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/aliaszonelist?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "remove the alias zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/removezone?zone=capture-alias.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/8.0.110.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-aliases",
+   "server" : "8.0"
+}

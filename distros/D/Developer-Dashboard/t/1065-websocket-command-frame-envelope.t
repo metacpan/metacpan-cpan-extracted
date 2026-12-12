@@ -59,6 +59,9 @@ use FindBin qw($Bin);
 use IO::Socket::INET ();
 use JSON::PP ();
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );

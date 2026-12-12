@@ -3,7 +3,7 @@ package Database::BI::Controller::Dashboard;
 use strict;
 use warnings;
 
-our $VERSION = '0.025.1';
+our $VERSION = '0.026.0';
 
 use Mojo::Base 'Mojolicious::Controller', -strict, -signatures;
 
@@ -34,7 +34,6 @@ use File::Temp		qw(tempfile tempdir);
 use Time::HiRes		();
 use Readonly;
 use Sub::Protected;
-use version ();
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -45,7 +44,7 @@ use version ();
 # As many digits as a request parameter may have and still be exact in a Perl
 # number.  More than this is not a page number or a limit, it is someone probing.
 Readonly my $MAX_WHOLE_NUMBER_DIGITS => 15;
-Readonly my %ANALYSIS_KEYS => map { $_ => 1 } qw(id version created updated name datasets joins combines fields measures params visuals layout bookmarks hierarchies alerts);
+Readonly my %ANALYSIS_KEYS => map { $_ => 1 } qw(id version created updated name datasets joins combines fields measures params visuals layout bookmarks hierarchies alerts recipe);
 Readonly my $MAX_HISTOGRAM_BINS      => 200;
 
 # What a text card on a canvas may be styled with.  The fonts are ones browsers
@@ -89,6 +88,8 @@ Readonly my $EXT_RE        => do { my $p = join '|', @SUPPORTED_EXT; qr/\.(?:$p)
 # without an unhandled croak.
 # srccol=: the name of the column that says which file a stacked row came from.
 Readonly my $SOURCE_COL_RE => qr/\A[A-Za-z_][A-Za-z0-9_]{0,63}\z/;
+# A canvas's combines entry: a source spec, as a view's stacked c= is.
+Readonly my $CANVAS_COMBINE_RE => qr/\A(?:path|table|url|redis|mariadb):/i;
 Readonly my $TABLE_NAME_RE => qr/\A[A-Za-z_][A-Za-z0-9_]*\z/;
 
 # URL spec pattern shared by _open_spec and _spec_to_url.
@@ -110,6 +111,10 @@ Readonly my $REDIS_URL_RE  => qr{\Aredis://[^\s|]+\z}si;
 # mariadb_servers configuration.  A spec travels in URLs, links and saved
 # canvases, so it holds no address or password.  It has no '|', which also lets
 # it be the right side of a j= join.
+# A recipe longer than this is refused (Database::BI::Recipe says so too).
+Readonly my $RECIPE_MAX_BYTES  => 262_144;
+# The most files one "files" pattern in a recipe may name.
+Readonly my $RECIPE_MAX_FILES  => 1_000;
 Readonly my $MARIADB_SPEC_RE   => qr{\Amariadb:([A-Za-z_][A-Za-z0-9_]*)/([A-Za-z_][A-Za-z0-9_]*)\z};
 
 # A server with no table: lists its tables.
@@ -121,7 +126,7 @@ Readonly my $MARIADB_SERVER_RE => qr{\Amariadb:([A-Za-z_][A-Za-z0-9_]*)\z};
 # because the [...] notation would be ambiguous in the path syntax).
 Readonly my $REMOTE_HOST_RE => qr/\A(?:[a-zA-Z0-9][a-zA-Z0-9._-]*\@)?[a-zA-Z0-9][a-zA-Z0-9._-]*\z/;
 
-# The tile layer HTML::OSM 0.10 hardcodes.  HTML::OSM >= 0.14 is required;
+# The tile layer HTML::OSM 0.10 hardcodes.  HTML::OSM >= 0.20 is required;
 # 0.12 introduced search => 0, max_zoom, and tile_url (0.11), 0.13 the scale
 # bar, the key on the map and fit, and 0.14 the nonce on its scripts.
 Readonly my $DEFAULT_TILE_URL => 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -138,7 +143,7 @@ Readonly my $DEFAULT_LANGUAGE => 'en';
 # 0.13 draws the scale bar and the key on the map, listing only what is in view
 # (scale, legend, and group on each marker), and opens on every marker (fit).
 # 0.14 puts the Content-Security-Policy nonce on its scripts (nonce).
-Readonly my $MIN_HTML_OSM_VERSION => '0.14';
+Readonly my $MIN_HTML_OSM_VERSION => '0.20';
 
 # ---------------------------------------------------------------------------
 # I18N message dictionary for all user-visible strings in this controller.
@@ -200,7 +205,7 @@ Readonly my %MESSAGES => (
 	error_lookup_name           => 'Lookup name "%s" is not a valid identifier',
 	error_lookup_unknown        => 'Lookup "%s" is not stored for any dataset',
 	error_lookup_remote         => 'Lookup "%s": "%s" is not a file; a lookup reads a file under data_dir (use Import for a URL)',
-	error_lookup_outside        => 'Lookup "%s": "%s" is not under data_dir',
+	error_lookup_outside        => 'Lookup "%s": "%s" is not under data_dir or the temporary folder',
 	error_lookup_not_found      => 'Lookup "%s": file "%s" not found, or not a supported data file',
 	error_lookup_too_large      => 'Lookup "%s": "%s" is %d bytes, more than a lookup may be (%d)',
 	error_lookup_unreadable     => 'Lookup "%s": cannot read "%s": %s',
@@ -209,6 +214,8 @@ Readonly my %MESSAGES => (
 	error_lookup_col_unknown    => 'Lookup "%s": column "%s" is not in this dataset (nolk=%s skips the lookup)',
 	error_lookup_name_taken     => 'Lookup "%s": field "%s" cannot be added, because "%s" is a column already',
 	warn_lookup_duplicate_key   => 'Lookup "%s": %d duplicate key(s) in "%s"; the first row of each is used',
+	warn_lookup_missing         => 'The lookup "%s" reads "%s", which is not in the data folder, so its columns (%s) are empty. Put the file back, or change or delete the lookup.',
+	warn_lookup_missing_unnamed => 'The lookup "%s" reads "%s", which is not in the data folder, so it adds nothing. Put the file back, or change or delete the lookup.',
 	error_extract_name          => 'Extraction name "%s" is not a valid identifier',
 	error_extract_pattern       => 'Extraction "%s": %s',
 	error_extract_no_names      => 'Extraction "%s": the pattern names no group; write one as (?<name>...) for each column',
@@ -233,6 +240,23 @@ Readonly my %MESSAGES => (
 	error_text_card_colour      => 'A colour must be written #rrggbb',
 	error_text_card_align       => 'The alignment must be left, center or right',
 	error_text_card_options     => 'options must be given as an object',
+	error_recipe_body           => 'Send the recipe as JSON: { "recipe": "..." }',
+	error_recipe_stored         => 'recipe must be an object holding title, text and set',
+	error_recipe_table          => 'there is no table %s in the data folder',
+	error_recipe_file           => 'there is no file %s',
+	error_recipe_files_none     => 'no data file matches %s',
+	error_addresses_col         => 'col= names the column of addresses',
+	error_addresses_file        => 'An address lookup is written in the data folder\'s lookups folder or in the temporary folder ($TMPDIR), as a .csv file: "%s" is not',
+	error_addresses_not_ours    => '"%s" is already there, and was not made from addresses here, so it is left alone: delete it, or name another file',
+	error_addresses_ranges      => 'ranges= names at least one file of address ranges',
+	error_addresses_no_ranges   => 'No file of address ranges is at "%s"',
+	error_addresses_column      => 'The data has no column "%s"',
+	error_addresses_twice       => 'Two columns would be called "%s": name one another way, or leave one out with -',
+	error_addresses_none        => 'The column "%s" holds no IP addresses',
+	error_recipe_files_many     => '%s matches more than %d files',
+	error_recipe_url            => 'an address must start with http:// or https://',
+	error_recipe_mariadb        => '%s is not a MariaDB table: write SERVER/TABLE, naming a server in mariadb_servers',
+	error_recipe_spec           => '%s is not a spec: it starts table:, path:, url:, redis: or mariadb:',
 	error_text_card_columns     => 'A text card has no columns to change',
 	error_text_card_no_data     => 'A text card has no data to download',
 	error_visual_not_text       => 'Only a text card can be removed',
@@ -244,9 +268,9 @@ Readonly my %MESSAGES => (
 	error_map_coordinate_range  => 'Column "%s" holds only values outside the range of %s; check that lat= and lon= are not swapped',
 	error_map_coordinate_numeric => 'Columns "%s" and "%s" hold no numeric coordinate pairs; a map needs numbers, or loc=<column> to geocode places',
 	error_map_no_markers        => 'No row has a location that could be plotted',
-	error_map_renderer_missing  => 'Drawing a map needs HTML::OSM 0.14 or later, and it is not installed',
+	error_map_renderer_missing  => 'Drawing a map needs HTML::OSM 0.20 or later, and it is not installed',
 	error_map_renderer_failed   => 'The map could not be drawn; the server log has the reason',
-	error_map_renderer_old      => 'Drawing a map needs HTML::OSM 0.14 or later, but the installed HTML::OSM is %s',
+	error_map_renderer_old      => 'Drawing a map needs HTML::OSM 0.20 or later, but the installed HTML::OSM is %s',
 	warn_join_schema_mismatch   => 'Column "%s" has type %s in %s but %s in %s; the join keeps both columns, so check which one a calculation uses',
 	warn_map_coordinate_rows    => 'Plotted %d of %d rows; %d hold no usable coordinate',
 	warn_map_markers_capped     => 'Showing the first %d of %d markers; add f= filters to see the rest',
@@ -1107,6 +1131,7 @@ sub _crumb_label :Protected ($self, $url) {
 	}
 	return 'Catalog'  if $path eq '/catalog';
 	return 'Canvases' if $path eq '/canvases';
+	return 'Recipes'  if $path eq '/recipes';
 	return 'Tutorial' if $path eq '/tutorial';
 	return 'Preferences' if $path eq '/preferences';
 	return 'Log in'      if $path eq '/login';
@@ -3484,7 +3509,7 @@ sub _grouped_totals :Protected ($self, $pipeline, $spec) {
 	# See: https://rt.cpan.org/Ticket/Display.html?id=181946
 	# Skip the push path whenever any 'by' column has a blank or undef value so
 	# DBD::CSV/SQL::Statement is never asked to GROUP BY a null key.
-	# TODO: remove this guard once SQL-Statement RT#181946 is fixed (last checked: 1.414, still the latest release, 2026-11-06).
+	# TODO: remove this guard once SQL-Statement RT#181946 is fixed (last checked: 1.414, still the latest release, 2026-12-11).
 	my $has_null_by_key = @$by && do {
 		my $found;
 		KEY_SCAN: for my $row (@$records) {
@@ -4326,8 +4351,9 @@ sub _lookups_of_request :Protected ($self, $spec_key) {
 # _lookup_file($self, $name, $file) -> $path
 #
 # Purpose: Resolve a lookup's file= to the file it reads.  A relative path is
-#          under data_dir; an absolute one must be, after symlinks are resolved,
-#          so a link inside data_dir cannot reach outside it.
+#          under data_dir; an absolute one must be under data_dir or the
+#          temporary folder (_lookup_place_ok), after symlinks are resolved,
+#          so a link inside either cannot reach outside it.
 # Entry:   $name names the lookup in the messages.
 # Exit:    The resolved path as a string.  Croaks error_lookup_remote (a URL or
 #          another source spec, or a remote /../host/ path), error_lookup_outside,
@@ -4344,13 +4370,60 @@ sub _lookup_file :Protected ($self, $name, $file) {
 	my $given    = Mojo::File->new($file);
 	my $path     = $given->is_abs ? $given : $data_dir->child($file);
 	croak $self->_i18n('error_lookup_outside', $name, $file)
-		unless _inside_dir(_canonical_path($path), _canonical_path($data_dir));
+		unless $self->_lookup_place_ok($path);
 	croak $self->_i18n('error_lookup_not_found', $name, $file)
 		unless -f $path && $path->basename =~ $EXT_RE;
 	my $size = -s $path // 0;
 	croak $self->_i18n('error_lookup_too_large', $name, $file, $size, $LOOKUP_MAX_BYTES)
 		if $size > $LOOKUP_MAX_BYTES;
 	return _canonical_path($path);
+}
+
+# _temp_folder() -> $canonical_path | undef
+#
+# The system's temporary folder (File::Spec's tmpdir: TMPDIR, TEMP or TMP,
+# else /tmp), resolved; undef when tmpdir falls back to the current folder
+# (it does, made absolute, when none of those is writable), which is no
+# temporary folder at all, nor is the root of the filesystem.
+sub _temp_folder {
+	my $tmp = File::Spec->tmpdir;
+	return undef unless defined $tmp && File::Spec->file_name_is_absolute($tmp) && -d $tmp;
+	my $canon = _canonical_path(Mojo::File->new($tmp));
+	return undef if $canon eq _canonical_path(Mojo::File->new(Cwd::getcwd()))
+		|| $canon eq _canonical_path(Mojo::File->new(File::Spec->rootdir));
+	return $canon;
+}
+
+# _lookup_place_ok($self, $path) -> $bool
+#
+# Purpose: Whether a lookup may read (or an address lookup write) $path: inside
+#          data_dir, or inside the temporary folder and, when file_roots is
+#          set, inside one of those too.  The temporary folder is allowed so a
+#          file a recipe makes need not sit among the data (a checkout's data/).
+sub _lookup_place_ok :Protected ($self, $path) {
+	my $canon = _canonical_path($path);
+	return 1 if _inside_dir($canon, _canonical_path(_data_dir_for($self->app)));
+	my $tmp = _temp_folder();
+	return 0 unless defined $tmp && _inside_dir($canon, $tmp);
+	return _outside_roots($self, $canon) ? 0 : 1;
+}
+
+# _lookup_file_missing($self, $lookup) -> $bool
+#
+# Purpose: Whether a lookup's file is simply not there: a file name that is
+#          not a remote spec and lies inside data_dir, but with nothing at the
+#          path.  Such a lookup leaves its columns empty (with a note) rather
+#          than stopping the page; every other fault still croaks.
+sub _lookup_file_missing :Protected ($self, $lookup) {
+	my $file = $lookup->{file} // '';
+	return 0 unless length $file && CORE::index($file, "\0") < 0;
+	return 0 if $file =~ m{\A(?:[A-Za-z][A-Za-z0-9+.-]+:|/\.\./)};
+	my $data_dir = _data_dir_for($self->app);
+	my $given    = Mojo::File->new($file);
+	my $path     = $given->is_abs ? $given : $data_dir->child($file);
+	return 0 unless $self->_lookup_place_ok($path);
+	no warnings 'newline';
+	return -e $path ? 0 : 1;
 }
 
 # _load_lookup($self, $lookup) -> \%entry
@@ -4446,7 +4519,9 @@ sub _apply_lookups :Protected ($self, $records, $cols, $spec_key) {
 	my %taken   = map { $_ => 1 } grep { !$written->{$_} } @$cols;
 	for my $lookup (@lookups) {
 		my $name  = $lookup->{name};
-		my $entry = $self->_load_lookup($lookup);
+		my $entry = $self->_lookup_file_missing($lookup)
+			? $self->_missing_lookup_entry($lookup)
+			: $self->_load_lookup($lookup);
 		my $col   = length($lookup->{col} // '') ? $lookup->{col} : $lookup->{key};
 		croak $self->_i18n('error_lookup_col_unknown', $name, $col, $name)
 			unless $taken{$col} || $written->{$col};
@@ -4459,7 +4534,9 @@ sub _apply_lookups :Protected ($self, $records, $cols, $spec_key) {
 			push @out, [ $f, $as ];
 		}
 
-		my $default = $lookup->{default};
+		# A missing file fills nothing, not even the default: the default
+		# stands for "a key the file lacks", and there is no file to lack it.
+		my $default = $entry->{missing} ? undef : $lookup->{default};
 		my $map     = $entry->{map};
 		for my $i (0 .. $#$records) {
 			my $k   = _lookup_key($records->[$i]{$col});
@@ -4480,6 +4557,33 @@ sub _apply_lookups :Protected ($self, $records, $cols, $spec_key) {
 	}
 	$self->stash('_lookup_written' => $written);
 	return;
+}
+
+# _missing_lookup_entry($self, $lookup) -> \%entry
+#
+# Purpose: What _apply_lookups uses for a lookup whose file is missing: no
+#          keys, and the fields it was saved with (fields=, else the columns
+#          lookups_save found in the file then), so cards and filters naming
+#          them still find the columns, empty.
+# Side Effects: Adds the reader's note to stash lookup_notes (once a lookup a
+#          request) and logs it once.
+sub _missing_lookup_entry :Protected ($self, $lookup) {
+	my $name   = $lookup->{name};
+	my $file   = $lookup->{file} // '';
+	my @fields = grep { defined && length } @{
+		ref $lookup->{fields} eq 'ARRAY' && @{ $lookup->{fields} } ? $lookup->{fields}
+		: ref $lookup->{seen_fields} eq 'ARRAY' ? $lookup->{seen_fields} : []
+	};
+	my $told = $self->stash('_lookup_told') // {};
+	unless ($told->{$name}++) {
+		my $note = @fields
+			? $self->_i18n('warn_lookup_missing', $name, $file, join(', ', @fields))
+			: $self->_i18n('warn_lookup_missing_unnamed', $name, $file);
+		push @{ $self->stash->{lookup_notes} //= [] }, $note;
+		$self->stash('_lookup_told' => $told);
+		$self->app->log->warn($note);
+	}
+	return { map => {}, fields => \@fields, file => $file, missing => 1 };
 }
 
 # _compile_extraction($self, $name, \%definition) -> (\%compiled, \@fields)
@@ -5581,7 +5685,25 @@ sub _validate_analysis_parts :Protected ($self, $doc) {
 		my $aerr = _alerts_error($doc->{alerts});
 		return $aerr if $aerr;
 	}
+	if (defined $doc->{recipe}) {
+		return _message_text('error_recipe_stored') unless _stored_recipe_ok($doc->{recipe});
+	}
 	return undef;
+}
+
+# _stored_recipe_ok($recipe) -> $bool
+#
+# A canvas made by a recipe keeps it ({ title, text, set }), so Run recipe again
+# can make the canvas afresh.  Only that shape is kept: the text is run again,
+# so it must be text, and set holds plain values.
+sub _stored_recipe_ok {
+	my ($r) = @_;
+	return 0 unless ref $r eq 'HASH';
+	return 0 unless defined $r->{title} && !ref $r->{title} && length $r->{title};
+	return 0 unless defined $r->{text} && !ref $r->{text} && length($r->{text}) <= $RECIPE_MAX_BYTES;
+	return 0 if defined $r->{set} && ref $r->{set} ne 'HASH';
+	return 0 if grep { ref } values %{ $r->{set} // {} };
+	return 1;
 }
 
 # _analysis_to_url($self, \%analysis) -> $url_string_or_undef
@@ -5627,7 +5749,8 @@ sub analyses_list ($self) {
 	my @list = map {
 		my $a = $analyses->{$_};
 		{ id => $_, name => $a->{name}, datasets => $a->{datasets},
-		  updated => $a->{updated} }
+		  updated => $a->{updated},
+		  (ref $a->{recipe} eq 'HASH' && defined $a->{recipe}{title} ? (recipe => $a->{recipe}{title}) : ()) }
 	} sort keys %$analyses;
 	$self->render(json => { analyses => \@list });
 }
@@ -6178,6 +6301,13 @@ sub _text_card_markup {
 	$text =~ s/ (?= )/&#160;/g;
 	$text =~ s/\n/<br>/g;
 
+	# A web address is a link, so a credit can point where its licence asks
+	# (DB-IP's CC BY wants a link to db-ip.com).  It is found in the escaped
+	# text: an address holds no space or '<', and its only '&' is '&amp;', so
+	# '&#160;', '&#39;' and '<br>' end it.  Closing punctuation stays outside.
+	$text =~ s{\b(https?://(?:[^\s<>"&]|&amp;)+?)(?=[.,;:!?)\]]*(?:[\s<"]|&(?!amp;)|\z))}
+		{<a href="$1" rel="noopener" target="_blank">$1</a>}g;
+
 	return qq{<div class="text-card-text"$style>$text</div>};
 }
 
@@ -6287,7 +6417,8 @@ sub _cross_filter_source {
 
 # _build_canvas_pipeline($self, \%analysis) -> ($src, $records, \@cols) or ()
 #
-# Opens the first dataset from a saved analysis and chains any declared joins.
+# Opens the first dataset from a saved analysis, chains any declared joins and
+# stacks any combines (source specs) under the result.
 # Returns the base pipeline triple for _render_visual_html.
 # Returns an empty list on any error so canvas_render can respond 422.
 # _canvas_render_context($self, \%analysis, $query) -> \%ctx | { error, status }
@@ -6414,6 +6545,27 @@ sub _build_canvas_pipeline :Protected ($self, $analysis) {
 	return () if $@;
 	$records //= [];
 	my @columns = _get_columns($src, $records);
+
+	# Stack the canvas's combines under the rows, as /combine stacks its c=
+	# sources: a canvas saved from a stacked view (a folder of reports) must
+	# show every file, not the first.  Anything that is not a source spec is
+	# passed over, and _open_spec applies file_roots to each.
+	my @stack = grep { defined && !ref && /$CANVAS_COMBINE_RE/ } @{ $analysis->{combines} // [] };
+	if (@stack) {
+		my @sources = ([$records, \@columns, $left_spec]);
+		for my $cspec (@stack) {
+			my ($csrc, $clabel) = $self->_open_spec($cspec);
+			next unless $csrc;
+			my $crecs = eval { $csrc->fetch_all };
+			next unless ref $crecs eq 'ARRAY';
+			push @sources, [$crecs, [ _get_columns($csrc, $crecs) ], $clabel];
+		}
+		if (@sources > 1) {
+			($records, my $new_cols) = _combine_tables(\@sources);
+			@columns = @$new_cols;
+			$src = undef;	# a union has no single source to aggregate in SQL
+		}
+	}
 
 	return ($src, $records, \@columns);
 }
@@ -7726,6 +7878,8 @@ sub canvas_render ($self) {
 			title        => $a->{name},
 			canvas_id    => $id,
 			canvas_name  => $a->{name},
+			# The recipe that made this canvas, for Run recipe again.
+			canvas_recipe => (_stored_recipe_ok($a->{recipe}) ? $a->{recipe}{title} : ''),
 			# The other sites the Share panel's embed code works on.
 			embed_origins => [ Database::BI::_embed_frame_ancestors($self->app->config) ],
 			canvas_data_url  => ($self->_analysis_to_url($a) // ''),
@@ -12556,8 +12710,12 @@ sub lookups_save ($self) {
 		(@fields ? (fields => \@fields) : ()),
 		(defined $self->param('default') ? (default => $self->param('default')) : ()),
 	);
-	my $ok = eval { $self->_load_lookup({ %def, name => $name }); 1 };
+	my $entry;
+	my $ok = eval { $entry = $self->_load_lookup({ %def, name => $name }); 1 };
 	return $self->render(json => { error => _tidy_error($@) }, status => 400) unless $ok;
+	# The columns it adds, kept so that, should the file go, the columns
+	# stay (empty) and cards naming them still draw.
+	$def{seen_fields} = [ @{ $entry->{fields} } ] unless @fields;
 
 	my $models = $self->_read_models;
 	$models->{lookups}{$spec}{$name} = \%def;
@@ -12594,6 +12752,154 @@ sub lookups_list ($self) {
 
 	my $models = $self->_read_models;
 	$self->render(json => { lookups => $models->{lookups}{$spec} // {} });
+}
+
+# ---------------------------------------------------------------------------
+# Address lookups  (POST /lookups/addresses)
+# ---------------------------------------------------------------------------
+
+# lookups_addresses: POST /lookups/addresses?l=<spec>[&j=...][&c=...]&col=<col>
+#                    &file=lookups/<name>.csv|<tmpdir>/<name>.csv[&key=<name>]
+#                    &ranges=<file>[&columns=<a,b,...>] (repeated, in pairs)[&dry=1]
+# Writes a lookup file: one row for each IP address in col (as the pipeline
+# gives it), with what each ranges file says about it (Database::BI::Addresses).
+# A ranges= may be a pattern; the last file it matches by name is read, so a
+# monthly download is found whatever its date.  The file is written only in
+# <data_dir>/lookups/ or directly in the temporary folder (_temp_folder; inside
+# file_roots when that is set), and never over a file this route did not make (models
+# address_files records each one), so a reader's own lookup is never lost.
+# Answers are kept in <model_dir>/addresses/, so a second run reads nothing
+# unless the addresses or the ranges file changed.  dry=1 checks the names
+# and the files and writes nothing.
+sub lookups_addresses ($self) {
+	my $col  = $self->param('col')  // '';
+	my $want = $self->param('file') // '';
+	my $key  = $self->param('key');
+	$key = 'ip' unless defined $key && length $key;
+	my @ranges  = grep { length } @{ $self->every_param('ranges') // [] };
+	my @columns = @{ $self->every_param('columns') // [] };
+	my $bad = sub { $self->render(json => { error => $_[0] }, status => $_[1] // 400) };
+
+	return $bad->('l= required') unless length($self->param('l') // '');
+	return $bad->($self->_i18n('error_addresses_col')) unless length $col;
+	return $bad->($self->_i18n('error_addresses_ranges')) unless @ranges;
+	return $bad->($self->_i18n('error_lookup_name', $key)) unless $key =~ $LOOKUP_NAME_RE;
+
+	# Where it goes: <data_dir>/lookups/<name>.csv, or <tmpdir>/<name>.csv, and
+	# nowhere else.  $rel names it in the reply and in address_files: the path
+	# under data_dir, or the temporary file's whole path.
+	my $data_dir = _data_dir_for($self->app);
+	my $target   = Mojo::File->new($want);
+	$target = $data_dir->child($want) unless $target->is_abs;
+	my $name = $target->basename;
+	my $in   = _canonical_path($target->dirname);
+	my $tmp  = _temp_folder();
+	my ($folder, $rel);
+	if ($in eq _canonical_path($data_dir->child('lookups'))) {
+		$folder = $data_dir->child('lookups');
+		$rel    = "lookups/$name";
+	}
+	elsif (defined $tmp && $in eq $tmp && !_outside_roots($self, $tmp)) {
+		$folder = Mojo::File->new($tmp);
+		$rel    = $folder->child($name)->to_string;
+	}
+	return $bad->($self->_i18n('error_addresses_file', $want))
+		unless defined $folder && $name =~ /\A[A-Za-z0-9_][A-Za-z0-9_.-]*\.csv\z/
+			&& !-l $folder && (!-e $folder || -d $folder);
+	my $dest = $folder->child($name);
+
+	# The ranges files: a pattern reads its last file by name.
+	my @read;
+	for my $i (0 .. $#ranges) {
+		my $pattern = _recipe_path($self, $ranges[$i]);
+		require File::Glob;
+		my ($file) = reverse sort grep { CORE::index($_, "\0") < 0 && -f $_ }
+			File::Glob::bsd_glob($pattern, File::Glob::GLOB_NOSORT());
+		return $bad->($self->_i18n('error_addresses_no_ranges', $ranges[$i])) unless defined $file;
+		if (my $refusal = _outside_roots($self, $file)) {
+			return $bad->($refusal, 403);
+		}
+		my $names = defined $columns[$i] && length $columns[$i]
+			? [ map { s/\A\s+|\s+\z//gr } split /,/, $columns[$i] ] : undef;
+		push @read, { file => $file, columns => $names };
+	}
+
+	my $lock   = $self->_models_lock;	# read, change and write as one step
+	my $models = $self->_read_models;
+	my $made   = ref $models->{address_files} eq 'HASH' ? $models->{address_files} : {};
+	if ((-e $dest || -l $dest) && (!$made->{$rel} || -l $dest || !-f $dest)) {
+		return $bad->($self->_i18n('error_addresses_not_ours', $rel), 403);
+	}
+	return $self->render(json => { ok => 1, dry => 1, file => $rel, ranges => [ map { $_->{file} } @read ] })
+		if $self->param('dry');
+
+	# The data is read without any stored lookup of this very file: it is
+	# being remade, and the lookup may not fit it until it is.
+	my $stored = $models->{lookups}{ canonical_spec($self->param('l')) };
+	for my $lk (sort keys %{ ref $stored eq 'HASH' ? $stored : {} }) {
+		my $f = $stored->{$lk}{file} // '';
+		next unless length $f;
+		my $path = Mojo::File->new($f)->is_abs ? Mojo::File->new($f) : $data_dir->child($f);
+		$self->req->params->append(nolk => $lk) if _canonical_path($path) eq _canonical_path($dest);
+	}
+	my ($records, $cols) = $self->_run_export_pipeline;
+	return if $self->stash('_reduce_error');
+	return $bad->('Table not found', 404) unless $records;
+	return $bad->($self->_i18n('error_addresses_column', $col)) unless grep { $_ eq $col } @$cols;
+
+	require Database::BI::Addresses;
+	my (%seen, @addresses, $others);
+	for my $row (@$records) {
+		my $v = $row->{$col};
+		next unless defined $v && !ref $v;
+		$v =~ s/\A\s+|\s+\z//g;
+		next if !length $v || $seen{$v}++;
+		if (Database::BI::Addresses->is_address($v)) { push @addresses, $v } else { $others++ }
+	}
+	return $bad->($self->_i18n('error_addresses_none', $col)) unless @addresses;
+
+	my (@names, %value_of, %taken, @lines_read);
+	$taken{$key} = 1;
+	my $ok = eval {
+		for my $r (@read) {
+			my $answer = Database::BI::Addresses->match(
+				addresses => \@addresses, file => $r->{file},
+				($r->{columns} ? (columns => $r->{columns}) : ()),
+				cache_dir => _model_dir_of($self->app)->child('addresses')->to_string,
+			);
+			for my $n (@{ $answer->{columns} }) {
+				croak $self->_i18n('error_addresses_twice', $n) if $taken{$n}++;
+			}
+			push @names, @{ $answer->{columns} };
+			for my $address (@addresses) {
+				push @{ $value_of{$address} },
+					@{ $answer->{found}{$address} // [ ('') x @{ $answer->{columns} } ] };
+			}
+			push @lines_read, $answer->{read};
+		}
+		1;
+	};
+	return $bad->(_tidy_error($@)) unless $ok;
+
+	my @rows = map {
+		my $address = $_;
+		+{ $key => $address, map { $names[$_] => $value_of{$address}[$_] } 0 .. $#names };
+	} sort @addresses;
+	my $placed = grep { my $v = $value_of{$_}; grep { defined && length } @$v } @addresses;
+	$ok = eval {
+		$folder->make_path;
+		_write_file_atomically($dest->to_string, _serialize_csv(\@rows, [ $key, @names ]));
+		$made->{$rel} = { col => $col, spec => $self->param('l'), made => time };
+		$models->{address_files} = $made;
+		$self->_write_models($models);
+		1;
+	};
+	return $self->render(json => { error => $self->_i18n('error_write_failed', _tidy_error($@)) }, status => 500)
+		unless $ok;
+	$self->render(json => {
+		ok => 1, file => $rel, columns => [ $key, @names ], rows => scalar @addresses,
+		placed => scalar $placed, not_addresses => $others // 0, read => \@lines_read,
+	});
 }
 
 # ---------------------------------------------------------------------------
@@ -13946,9 +14252,6 @@ Readonly my $DEFAULT_SHADE_COLOR => '#d94801';
 # $KEY_ROUND_FROM up; smaller ones are short enough as they are.
 Readonly my $KEY_FIGURES    => 2;
 Readonly my $KEY_ROUND_FROM => 100;
-# The HTML::OSM whose marker key can leave an entry out while a layer is shown
-# (a legend entry's unless_layer).
-Readonly my $OSM_KEY_WAITS_VERSION => '0.19';
 
 # _map_outline_layers($self, $outlines, \@markers, $records, $weight_col)
 #     -> list of { features, colour, weight, opacity }
@@ -14740,15 +15043,12 @@ sub _map_data :Protected ($self, $records, $columns, $encode, $options, $spec_ke
 			my $shade_covers = length($color_col) && $outlines && @{ $outlines->{features} }
 				&& !ref($options->{shade} // '') && ($options->{shade} // '') eq $color_col
 				&& !defined($options->{shade_color});
-			# HTML::OSM 0.19 can leave a key entry out while a layer is shown and
-			# bring it back when the reader hides the layer, so the markers are
-			# never left without a key; an older copy cannot, and gets no colour
-			# entries at all.
-			my $key_waits = $shade_covers
-				&& eval { version->parse($osm_version) >= version->parse($OSM_KEY_WAITS_VERSION) };
-			my %key = $self->_map_key((($shade_covers && !$key_waits) ? '' : $color_col), $color_rules,
+			# So the colour entries are left out of the key while the outlines
+			# are shown, and come back when the reader hides them (HTML::OSM
+			# 0.19's unless_layer), so the markers are never left without a key.
+			my %key = $self->_map_key($color_col, $color_rules,
 				$color_default, defined($options->{scheme}), $size_col, $size_range);
-			if ($key_waits) {
+			if ($shade_covers) {
 				my $layer = $self->_i18n('map_bounds_layer', ucfirst $self->_map_outline_noun($outlines, $bounds_level));
 				$_->{unless_layer} = $layer for grep { defined $_->{group} } @{ $key{legend} // [] };
 			}
@@ -15940,6 +16240,259 @@ sub canvases_view ($self) {
 		canvases_empty => 'There are no saved canvases yet. To make one, open a table and click New canvas..., or import a canvas from a file.',
 		language       => $language,
 	);
+}
+
+=head2 recipes_view
+
+C<GET /recipes> -- The recipe page: a box to type or load a recipe, Check and
+Run buttons, and the recipes behind the saved canvases, each with Edit and Run
+again.  The language is in L<Database::BI/RECIPES>.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+None.
+
+=head4 OUTPUT
+
+C<200> with the HTML page.
+
+=cut
+
+sub recipes_view ($self) {
+	my ($platform, $language) = $self->_resolve_template;
+	$self->render(
+		handler  => 'tt',
+		template => "$platform/$language/recipes",
+		format   => 'html',
+		title    => 'Recipes',
+		recipes  => [ map { { %$_, set_json => to_json($_->{set} // {}) } } @{ $self->_stored_recipes } ],
+		recipe_max_bytes => $RECIPE_MAX_BYTES,
+		language => $language,
+	);
+}
+
+=head2 recipes_api
+
+C<GET /api/recipes> -- The recipes the saved canvases were made by.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+None.
+
+=head4 OUTPUT
+
+  200 application/json
+    { "recipes": [ { "title", "text", "set": {...},
+                     "canvases": [ { "id", "name" }, ... ] }, ... ] }
+
+One entry per recipe name, holding the newest text that made one of its
+canvases, sorted by name.
+
+=cut
+
+sub recipes_api ($self) {
+	return $self->render(json => { recipes => $self->_stored_recipes });
+}
+
+# _stored_recipes($self) -> \@recipes   (see recipes_api)
+sub _stored_recipes :Protected ($self) {
+	my $analyses = $self->_read_analyses;
+	my %by;
+	for my $id (sort keys %$analyses) {
+		my $a = $analyses->{$id};
+		next unless ref $a eq 'HASH' && _stored_recipe_ok($a->{recipe});
+		my $r = $a->{recipe};
+		my $entry = $by{ $r->{title} } //= { title => $r->{title}, canvases => [], updated => -1 };
+		push @{ $entry->{canvases} }, { id => $id, name => $a->{name} // $id };
+		if (($a->{updated} // 0) > $entry->{updated}) {
+			@{$entry}{qw(text set updated)} = ($r->{text}, $r->{set} // {}, $a->{updated} // 0);
+		}
+	}
+	return [ map { delete $by{$_}{updated}; $by{$_} } sort { lc $a cmp lc $b } keys %by ];
+}
+
+=head2 recipes_run
+
+C<POST /api/recipes/run> -- Check or run a recipe.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+  application/json
+    {
+      "recipe": "recipe \"Sales\"\n...",   required; at most 256 KiB
+      "set":    { "folder": "/srv/x" },    optional; wins over the recipe's set lines
+      "dry":    true | false               optional; true checks and sends nothing
+    }
+
+=head4 OUTPUT
+
+  200 application/json   the result of Database::BI::Recipe's run, when it
+                         finished with no error
+  400 application/json   the same, with errors (a mistake in the recipe, or a
+                         step the server refused; steps before it stay done),
+                         or { "error" } when the body is not a recipe
+
+Each step goes through the route a browser would use (C</calc/save>,
+C</lookups/save>, C</api/analyses>, C<POST /export>, ...), in this process, with
+this request's session, so every check those routes make applies.
+
+=cut
+
+sub recipes_run ($self) {
+	my $body = eval { decode_json($self->req->body) };
+	return $self->render(json => { error => _message_text('error_recipe_body') }, status => 400)
+		unless ref $body eq 'HASH' && defined $body->{recipe} && !ref $body->{recipe};
+	my $set = ref $body->{set} eq 'HASH' ? $body->{set} : {};
+	my $result = run_recipe($self, $body->{recipe},
+		set => { map { $_ => $set->{$_} } grep { !ref $set->{$_} } keys %$set },
+		dry => $body->{dry} ? 1 : 0,
+	);
+	return $self->render(json => $result, status => ($result->{ok} ? 200 : 400));
+}
+
+=head2 run_recipe
+
+  my $result = Database::BI::Controller::Dashboard::run_recipe($c, $text, set => \%vars, dry => 0);
+
+A package function, not a route: C<POST /api/recipes/run> and
+C<script/bi-recipe> both call it.  It reads the recipe with
+L<Database::BI::Recipe> and runs it, sending each step through the
+application in this process (C<< $app->handler >>), with C<$c>'s cookies, so a
+logged-in request's session carries over.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+  $c     a controller of this application
+  $text  the recipe
+  set    hashref of variable values; optional
+  dry    boolean; optional
+
+=head4 OUTPUT
+
+The hashref C<Database::BI::Recipe::run> returns.
+
+=cut
+
+sub run_recipe {
+	my ($c, $text, %opt) = @_;
+	require Database::BI::Recipe;
+	my $recipe = Database::BI::Recipe->parse(text => $text // '', set => $opt{set} // {});
+	return $recipe->run(
+		send    => _recipe_sender($c),
+		resolve => sub { _recipe_source($c, $_[0]) },
+		formula => \&_calc_syntax_problem,
+		dry     => $opt{dry} ? 1 : 0,
+	);
+}
+
+# _recipe_sender($c) -> $code
+#
+# Sends one request through the application, in this process, and returns
+# ($status, $json, $body).  The Host is localhost, which every Host check
+# accepts; the session cookie is the caller's, so require_login lets through
+# exactly whom it let through for the recipe.
+sub _recipe_sender {
+	my ($c) = @_;
+	my $app    = $c->app;
+	my $cookie = $c->tx ? $c->req->headers->cookie : undef;
+	require Mojo::UserAgent;
+	my $ua = Mojo::UserAgent->new;
+	return sub {
+		my ($method, $path, %req) = @_;
+		# Accept-Encoding: Mojo::UserAgent asks for gzip unless told otherwise,
+		# and Buffer would compress the reply that nothing here unpacks.
+		my %headers = (
+			Host => 'localhost',
+			'Accept-Encoding' => 'identity',
+			(defined $cookie ? (Cookie => $cookie) : ()),
+			(defined $req{accept} ? (Accept => $req{accept}) : ()),
+		);
+		my @body = $req{form} ? (form => $req{form}) : $req{json} ? (json => $req{json}) : ();
+		my $tx = $ua->build_tx($method => "http://localhost$path" => \%headers => @body);
+		$app->handler($tx);
+		my $res  = $tx->res;
+		my $json = eval { $res->json };
+		return ($res->code, $json, $res->body);
+	};
+}
+
+# _recipe_path($c, $text) -> $absolute_path
+#
+# ~ is the home folder, and a path that is not absolute is in data_dir, so a
+# recipe means the same file whoever runs it and from wherever.
+sub _recipe_path {
+	my ($c, $text) = @_;
+	if ($text =~ m{\A~(?=/|\\|\z)(.*)\z}s) {
+		my $home = $ENV{HOME} // $ENV{USERPROFILE} // '';
+		return Mojo::File->new($home . $1)->to_string;
+	}
+	my $file = Mojo::File->new($text);
+	return $file->is_abs ? $file->to_string : _data_dir_for($c->app)->child($text)->to_string;
+}
+
+# _recipe_source($c, \%source) -> (\@specs, $error)
+#
+# Turns a recipe's data line into the specs the routes read.  A file is
+# refused outside file_roots here, as /open refuses it, and a pattern lists
+# only files inside them; the routes check every spec again when they read it.
+sub _recipe_source {
+	my ($c, $source) = @_;
+	my ($form, $value) = @{$source}{qw(form value)};
+
+	if ($form eq 'table') {
+		return (undef, sprintf(_message_text('error_recipe_table'), $value))
+			unless defined _table_stem(_data_dir_for($c->app), $value);
+		return (["table:$value"]);
+	}
+	if ($form eq 'url') {
+		return (undef, _message_text('error_recipe_url')) unless $value =~ m{\Ahttps?://}i;
+		return (["url:$value"]);
+	}
+	if ($form eq 'mariadb') {
+		return (undef, sprintf(_message_text('error_recipe_mariadb'), $value))
+			unless "mariadb:$value" =~ $MARIADB_SPEC_RE;
+		return (["mariadb:$value"]);
+	}
+	if ($form eq 'spec') {
+		return (["$value"]) if $value =~ m{\A(?:table|url|redis):}i || $value =~ $MARIADB_SPEC_RE;
+		if ($value =~ m{\Apath:(.+)\z}s) {
+			my ($file) = _split_path($1);
+			my $refusal = _outside_roots($c, $file);
+			return (undef, $refusal) if $refusal;
+			return ([$value]);
+		}
+		return (undef, sprintf(_message_text('error_recipe_spec'), $value));
+	}
+	if ($form eq 'file') {
+		my $path = _recipe_path($c, $value);
+		my $refusal = _outside_roots($c, $path);
+		return (undef, $refusal) if $refusal;
+		return (undef, sprintf(_message_text('error_recipe_file'), $path))
+			unless CORE::index($path, "\0") < 0 && -f $path;
+		return (['path:' . $path . (defined $source->{table} ? "#$source->{table}" : '')]);
+	}
+
+	# files: every data file the pattern matches, in name order, the first
+	# being the one fields and lookups are filed under.  No {a,b}: braces
+	# multiply, so a short pattern could ask for millions of names.
+	my $pattern = _recipe_path($c, $value);
+	require File::Glob;
+	my @files = grep {
+		CORE::index($_, "\0") < 0 && -f $_ && is_supported_file($_) && !_outside_roots($c, $_)
+	} File::Glob::bsd_glob($pattern, File::Glob::GLOB_NOSORT());
+	@files = sort @files;
+	return (undef, sprintf(_message_text('error_recipe_files_none'), $pattern)) unless @files;
+	return (undef, sprintf(_message_text('error_recipe_files_many'), $pattern, $RECIPE_MAX_FILES))
+		if @files > $RECIPE_MAX_FILES;
+	return ([ map { "path:$_" } @files ]);
 }
 
 # _share_secret($self) -> $secret_string
@@ -17285,7 +17838,7 @@ C<geocode=wait>, waits for the lookups as before.
 
 The map page never shows the L<HTML::OSM> Nominatim search box: C<search => 0>
 is always passed, so nothing typed on the page leaves the reader's machine.
-L<HTML::OSM> 0.14 or later is the renderer; with an older optional install (or
+L<HTML::OSM> 0.20 or later is the renderer; with an older optional install (or
 none at all) the page still renders the marker count and a warning, rather than
 failing.
 

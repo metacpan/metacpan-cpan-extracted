@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 
+use Config ();
 use Digest::SHA qw(sha1);
 use File::Spec;
 use FindBin qw($Bin);
@@ -69,14 +70,19 @@ ok( $LOADED, 'Developer::Dashboard::WebSocket loads' ) or diag $LOAD_ERROR;
 # The handshake: a real upgrade request gets a 101 with the RFC 6455
 # accept value for the key the client sent.
 my $key = encode_base64( '0123456789abcdef', '' );
-my ( $sock, $status, $headers, undef ) =
-  Local::WebSocketProbe::ws_handshake( $port, key => $key );
-ok( $sock, 'the listener accepts a TCP connection' );
-like( $status // '', qr{^HTTP/1\.1 101}, 'the upgrade is answered 101 Switching Protocols' );
-my $expected_accept = encode_base64( sha1( $key . '258EAFA5-E914-47DA-95CA-C5AB0DC85B11' ), '' );
-is( $headers->{'sec-websocket-accept'} // '', $expected_accept,
-    'Sec-WebSocket-Accept is the RFC 6455 value for the sent key' );
-like( lc( $headers->{upgrade} // '' ), qr/websocket/, 'the response carries the websocket Upgrade header' );
+my ( $sock, $status, $headers );
+SKIP: {
+    skip 'this perl is built without interpreter threads', 4
+      if !$Config::Config{useithreads};
+    ( $sock, $status, $headers, undef ) =
+      Local::WebSocketProbe::ws_handshake( $port, key => $key );
+    ok( $sock, 'the listener accepts a TCP connection' );
+    like( $status // '', qr{^HTTP/1\.1 101}, 'the upgrade is answered 101 Switching Protocols' );
+    my $expected_accept = encode_base64( sha1( $key . '258EAFA5-E914-47DA-95CA-C5AB0DC85B11' ), '' );
+    is( $headers->{'sec-websocket-accept'} // '', $expected_accept,
+        'Sec-WebSocket-Accept is the RFC 6455 value for the sent key' );
+    like( lc( $headers->{upgrade} // '' ), qr/websocket/, 'the response carries the websocket Upgrade header' );
+}
 
 # Frames round-trip: a text frame out (a subscription the server must
 # refuse, for a collector that does not exist) is answered by a text

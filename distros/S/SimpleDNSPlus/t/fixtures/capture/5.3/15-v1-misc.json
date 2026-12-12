@@ -1,0 +1,141 @@
+{
+   "exchanges" : [
+      {
+         "label" : "clear the cache",
+         "request" : {
+            "method" : "GET",
+            "target" : "/clearcache"
+         },
+         "response" : {
+            "body" : "OK - Cache cleared\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "reload every zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/reloadall"
+         },
+         "response" : {
+            "body" : "OK - Reloading all zones\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "reload one zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/loadzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "OK - Reloaded zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "reload an unknown zone",
+         "request" : {
+            "method" : "GET",
+            "target" : "/loadzone?zone=nonexistent.test"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "configuration",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getconfig"
+         },
+         "response" : {
+            "body" : "<?xml version=\"1.0\"?><config Version=\"5.3.104.0\" GUIPort=\"53053\"><General ServerName=\"sdnsp3\" TrayBar=\"true\" /><DNS><Inbound Port=\"53\" ListenAll=\"true\" MaxTCP=\"25\" /><Outbound ViaIPv4=\"true\" ViaIPv6=\"false\" FromIPv4=\"0.0.0.0\" FromIPv6=\"::\" PreferIPv6=\"false\" PortUDPRandom=\"true\" PortUDP=\"35053\" /><Recursion all=\"true\" MaxParallel=\"500\" MatchResponseIP=\"true\" IgnoreNoQSect=\"true\" Dns0x20=\"true\" /><Forwarding /><ResponseFiltering Enabled=\"true\"><Remove><subnet ip=\"10.0.0.0\" masksize=\"8\" /><ip>127.0.0.1</ip><subnet ip=\"169.254.0.0\" masksize=\"16\" /><subnet ip=\"172.16.0.0\" masksize=\"12\" /><subnet ip=\"192.0.2.0\" masksize=\"16\" /><ip>::1</ip><subnet ip=\"fc00::\" masksize=\"7\" /><subnet ip=\"fec0::\" masksize=\"10\" /></Remove><Trusted><subnet ip=\"10.0.0.0\" masksize=\"8\" /><ip>127.0.0.1</ip><subnet ip=\"172.16.0.0\" masksize=\"12\" /><subnet ip=\"192.0.2.0\" masksize=\"16\" /><ip>::1</ip><subnet ip=\"fc00::\" masksize=\"7\" /><subnet ip=\"fec0::\" masksize=\"10\" /></Trusted></ResponseFiltering><Caching Enabled=\"true\" MaxTTL=\"604800\" MaxNegativeTTL=\"1800\" MaxRecords=\"1000000\" Reload=\"false\" /><DataFiles Path=\"C:\\ProgramData\\JH Software\\Simple DNS Plus\\ZoneFiles\" LoadOnDemand=\"false\" /><ZoneTransfers OneRecPerMsg=\"false\"><AllowKeys /><AllowIPs none=\"true\" /></ZoneTransfers><MasterSlave><Slaves UnsignedZT=\"true\" /><Masters VerifyIV=\"604800\" /></MasterSlave><SecondaryZones RefreshPerSec=\"25\" MaxParallel=\"5\" ExpiredRetry=\"10800\" UseIXFR=\"true\" OnlyPrimIPNotify=\"false\" MinSOARefresh=\"0\" MinSOARetry=\"0\" MinSOAExpire=\"0\" /><NATIPAlias Enabled=\"false\" SelfOnLAN=\"true\"><Aliases /><LANIPs none=\"true\" /></NATIPAlias><AutoSPF Missing=\"false\" MissingData=\"v=spf1 mx -all\" MissingTTL=\"30\" /><SuspendedZones Action=\"0\" /><LameRequests Action=\"1\" /><NXDomain Enabled=\"false\" OnlyWWW=\"false\" ExceptAA=\"false\" ExceptDNSBL=\"true\"><ExceptDomains /></NXDomain><TSIGUpdates /><Misc RoundRobin=\"false\" SendNotify=\"true\" AutoUpdateRoot=\"true\" StandardEmptyZones=\"true\" EDNSPayLoad=\"1280\" EDNSTest=\"true\" BINDVer=\"false\" BINDVerTXT=\"\" LCC=\"false\" LCCMax=\"1200\" UdpRootProc=\"0\" UdpRootLog=\"false\" UdpAnyProc=\"0\" UdpAnyLog=\"false\" /></DNS><PlugIns First=\"true\" /><HTTPAPI Enabled=\"true\" Prefix=\"http://192.0.2.33:8053\" Auth=\"1\" WinUser=\"false\" UserID=\"admin\" Password=\"REDACTED\"><ACL all=\"true\" /></HTTPAPI><Log><Details Records=\"true\" EDNS0=\"false\" Outgoing=\"true\" Blocked=\"true\" OnlyErrors=\"false\" IDNNative=\"false\" /><Files Begin=\"0\" Recycle=\"0\" Raw=\"false\" Path=\"C:\\ProgramData\\JH Software\\Simple DNS Plus\\LogFiles\" /><SyslogServer Enabled=\"false\" Port=\"514\" /><ActiveLog Lines=\"100\" Buffer=\"false\" /><WinEvents Write=\"true\" /></Log><RemoteMan Enabled=\"false\" IP=\"*\" Port=\"9053\" Password=\"REDACTED\" /></config>",
+            "headers" : {
+               "Content-Type" : "text/xml; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "plug-in state without a plug-in",
+         "request" : {
+            "method" : "GET",
+            "target" : "/pluginstate"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "state of an unknown plug-in",
+         "request" : {
+            "method" : "GET",
+            "target" : "/pluginstate?name=No+such+plug-in"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "configuration of an unknown plug-in",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getpluginconfig?name=No+such+plug-in"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      },
+      {
+         "label" : "configuration of an unknown plug-in id",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getpluginconfig?id=00000000-0000-0000-0000-000000000000"
+         },
+         "response" : {
+            "body" : "Not Found",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/5.3.104.0 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 404
+         }
+      }
+   ],
+   "group" : "v1-misc",
+   "server" : "5.3"
+}

@@ -59,6 +59,7 @@ use File::Spec;
 use FindBin qw($Bin);
 use IO::Socket::INET ();
 use Test::More;
+use Config ();
 use Time::HiRes ();
 
 use lib File::Spec->catdir( $Bin, 'lib' );
@@ -284,7 +285,11 @@ sub refusal_on_lan {
     Local::WebSocketProbe::set_web_config( $config, { websocket_port => $port } );
     my $server  = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
     my $started = $server && eval { $server->start; 1 };
-    ok( $started, 'loopback bind: the server starts' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $started, 'loopback bind: the server starts' );
+    }
 
     SKIP: {
         skip 'loopback server did not start', 3 if !$started;
@@ -313,7 +318,11 @@ sub refusal_on_lan {
         { host => '0.0.0.0', websocket_port => $port } );
     my $server  = $LOADED ? Developer::Dashboard::WebSocket->new( paths => $paths ) : undef;
     my $started = $server && eval { $server->start; 1 };
-    ok( $started, 'wide bind: the server starts' );
+    SKIP: {
+        skip 'this perl is built without interpreter threads', 1
+          if !$Config::Config{useithreads};
+        ok( $started, 'wide bind: the server starts' );
+    }
 
     SKIP: {
         skip 'wide server did not start', 12 if !$started;

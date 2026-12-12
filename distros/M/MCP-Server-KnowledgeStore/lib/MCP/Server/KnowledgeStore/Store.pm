@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Store;
 use v5.38;
 use Object::Pad;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: Postgres store for memories, skills, specs, agents, and projects
 
@@ -182,6 +182,17 @@ method update_project ($name, %opts) {
   }
   croak "no project named '$name'" unless $row;
   return $row;
+}
+
+method rename_project ($name, $new_name) {
+  croak 'name is required'     unless defined $name     && length $name;
+  croak 'new_name is required' unless defined $new_name && length $new_name;
+  croak "no project named '$name'" unless $self->get_project($name);
+  croak "a project named '$new_name' already exists"
+    if lc($name) ne lc($new_name) && $self->get_project($new_name);
+  return $self->db->query(
+    'UPDATE projects SET name = ? WHERE name = ? RETURNING name',
+    $new_name, $name)->hash;
 }
 
 # revisions.project_id (a spec's required, single project) has no ON
@@ -686,6 +697,42 @@ method save ($kind, $name, $content, %opts) {
   return $self->_entry($new_entry);
 }
 
+method rename ($kind, $name, $new_name) {
+  _check_kind($kind);
+  _check_name($name);
+  _check_name($new_name);
+
+  my $db = $self->db;
+  my $tx = $db->begin;
+  my $entry
+    = $db->query(
+    'SELECT id FROM entries WHERE kind = ? AND name = ? FOR UPDATE',
+    $kind, $name)->hash;
+  croak "no $kind named '$name'" unless $entry;
+  if ($name ne $new_name) {
+    croak "a $kind named '$new_name' already exists"
+      if $db->query('SELECT 1 FROM entries WHERE kind = ? AND name = ?',
+      $kind, $new_name)->hash;
+    $db->query('UPDATE entries SET name = ? WHERE id = ?',
+      $new_name, $entry->{id});
+    $db->query(<<~'SQL', $new_name, $entry->{id});
+      UPDATE revisions r
+         SET search_vector = setweight(to_tsvector('english', ?), 'A') ||
+           setweight(to_tsvector('english', r.description), 'B') ||
+           setweight(to_tsvector('english', r.body), 'C')
+       WHERE r.entry_id = ?
+      SQL
+    $db->query(
+      'DELETE FROM document_tfidf WHERE revision_id IN '
+        . '(SELECT id FROM revisions WHERE entry_id = ?)',
+      $entry->{id}
+    );
+    $db->query('DELETE FROM corpus_idf WHERE kind = ?', $kind);
+  }
+  $tx->commit;
+  return { name => $new_name };
+}
+
 method history ($kind, $name) {
   _check_kind($kind);
   _check_name($name);
@@ -1021,6 +1068,24 @@ method save_agent ($name, $content, %opts) {
     SQL
 }
 
+method rename_agent ($name, $new_name) {
+  _check_name($name);
+  _check_name($new_name);
+  my $db = $self->db;
+  my $tx = $db->begin;
+  croak "no agent named '$name'"
+    unless $db->query('SELECT 1 FROM agents WHERE name = ? FOR UPDATE', $name)
+    ->hash;
+  if ($name ne $new_name) {
+    croak "an agent named '$new_name' already exists"
+      if $db->query('SELECT 1 FROM agents WHERE name = ?', $new_name)->hash;
+    $db->query('UPDATE agents SET name = ?, updated_at = now() WHERE name = ?',
+      $new_name, $name);
+  }
+  $tx->commit;
+  return { name => $new_name };
+}
+
 # Unlike a memory/skill/spec (archive/restore/purge - see above), an
 # agent definition has no revision history to preserve, so there's no
 # soft-delete state to distinguish - this is the only deletion an agent
@@ -1073,7 +1138,7 @@ MCP::Server::KnowledgeStore::Store - Postgres store for memories, skills, specs,
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 
@@ -1562,3 +1627,16 @@ CREATE UNIQUE INDEX projects_name_idx ON projects (name);
 DROP INDEX projects_name_idx;
 ALTER TABLE projects ALTER COLUMN name TYPE text;
 CREATE UNIQUE INDEX projects_name_idx ON projects (lower(name));
+
+-- 12 up
+
+ALTER TABLE project_agents DROP CONSTRAINT project_agents_agent_name_fkey;
+ALTER TABLE project_agents ADD CONSTRAINT project_agents_agent_name_fkey
+  FOREIGN KEY (agent_name) REFERENCES agents (name)
+  ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- 12 down
+
+ALTER TABLE project_agents DROP CONSTRAINT project_agents_agent_name_fkey;
+ALTER TABLE project_agents ADD CONSTRAINT project_agents_agent_name_fkey
+  FOREIGN KEY (agent_name) REFERENCES agents (name) ON DELETE CASCADE;

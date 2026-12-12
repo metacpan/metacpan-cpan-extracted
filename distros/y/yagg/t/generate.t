@@ -8,8 +8,9 @@ use Test::Utils;
 use Test::More;
 use File::Find;
 use File::Spec::Functions qw( :ALL );
+use yagg::Config;
 
-plan tests => 5;
+plan tests => 10;
 
 my $output_dir = catdir($TEMPDIR, 'output');
 
@@ -21,6 +22,57 @@ local $ENV{'YAGG_RSYNC'} = '';
 Run_Yagg("-f -o $output_dir t/grammars/pure.yg")
   and ok(-e catfile($output_dir, 'src', 'model', 'nonterminal_rules',
     'letters.cc'), 'Generated code for t/grammars/pure.yg');
+
+is(read_text(catfile($TEMPDIR, 'generate.stderr')), '',
+  'No warnings for t/grammars/pure.yg');
+
+# A grammar where a nonterminal derives itself without using up any input.
+# The conflicts that this causes are resolved as bison's parser resolves
+# them, which leaves no cycle.
+Run_Yagg("-f -o $output_dir t/grammars/same_length_cycle.yg")
+  and unlike(read_text(catfile($TEMPDIR, 'generate.stderr')),
+    qr/can derive itself/,
+    'No same-length cycle once the grammar follows the parser');
+
+# An ambiguous grammar, which bison can prove ambiguous
+SKIP:
+{
+  skip('bison is not installed', 2)
+    unless defined $yagg::Config{'programs'}{'bison'};
+
+  # Bison 3.7 and later print a string with two parse trees. Older ones,
+  # such as macOS's bison 2.3, only report the conflict.
+  my ($major, $minor) =
+    `$yagg::Config{'programs'}{'bison'} --version` =~ /(\d+)\.(\d+)/;
+  my $counterexamples = $major > 3 || ($major == 3 && $minor >= 7);
+
+  Run_Yagg("-f -o $output_dir t/grammars/ambiguous.yg")
+    and like(read_text(catfile($TEMPDIR, 'generate.stderr')),
+      $counterexamples ?
+        qr/warning: bison reports 1 shift\/reduce conflict .*\n  expression '\+' expression '\+' expression\n/ :
+        qr/warning: bison reports 1 shift\/reduce conflict/,
+      'Warning for an ambiguous grammar');
+
+  local $ENV{'YAGG_BISON'} = '';
+
+  Run_Yagg("-f -o $output_dir t/grammars/ambiguous.yg")
+    and is(read_text(catfile($TEMPDIR, 'generate.stderr')), '',
+      'YAGG_BISON set to empty turns off the ambiguity check');
+}
+
+# A terminal can't get values from both the .yg and the .lg file
+{
+  my $lg = catfile($TEMPDIR, 'twice.lg');
+  open my $lg_fh, '>', $lg or die "Can't write $lg: $!";
+  print $lg_fh "%%\n\"-\" return OP;\n";
+  close $lg_fh;
+
+  my $stderr = catfile($TEMPDIR, 'generate.stderr');
+  system Yagg_Command() .
+    " -f -o $output_dir t/grammars/grammar_values.yg $lg 2>$stderr >/dev/null";
+  like(read_text($stderr), qr/Terminal OP has values in both the \.yg and the \.lg file/,
+    'Error for values given in both files');
+}
 
 # A file that yagg didn't generate, outside src
 my $other_file = catfile($output_dir, 'notes.txt');

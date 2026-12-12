@@ -20,19 +20,19 @@ no_index:
 provides:
   SelectPdf:
     file: lib/SelectPdf.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::ApiClient:
     file: lib/SelectPdf/ApiClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::ApiEnums:
     file: lib/SelectPdf/ApiEnums.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::AsyncJobClient:
     file: lib/SelectPdf/AsyncJobClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::DemoException:
     file: lib/SelectPdf/DemoExceptions.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::DemoRateLimitException:
     file: lib/SelectPdf/DemoExceptions.pm
   SelectPdf::DemoSafetyException:
@@ -41,10 +41,10 @@ provides:
     file: lib/SelectPdf/DemoExceptions.pm
   SelectPdf::HtmlToPdfClient:
     file: lib/SelectPdf/HtmlToPdfClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::InvoiceClient:
     file: lib/SelectPdf/InvoiceClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::OutputFormat:
     file: lib/SelectPdf/ApiEnums.pm
   SelectPdf::PageLayout:
@@ -59,12 +59,12 @@ provides:
     file: lib/SelectPdf/ApiEnums.pm
   SelectPdf::PdfMergeClient:
     file: lib/SelectPdf/PdfMergeClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::PdfStandard:
     file: lib/SelectPdf/ApiEnums.pm
   SelectPdf::PdfToTextClient:
     file: lib/SelectPdf/PdfToTextClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::RenderingEngine:
     file: lib/SelectPdf/ApiEnums.pm
   SelectPdf::SecureProtocol:
@@ -75,10 +75,10 @@ provides:
     file: lib/SelectPdf/ApiEnums.pm
   SelectPdf::UsageClient:
     file: lib/SelectPdf/UsageClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::WebElementsClient:
     file: lib/SelectPdf/WebElementsClient.pm
-    version: v1.6.0
+    version: v1.7.0
   SelectPdf::ZugferdProfile:
     file: lib/SelectPdf/ApiEnums.pm
   SelectPdf::ZugferdRelationship:
@@ -90,5 +90,5 @@ requires:
   HTTP::Status: '0'
   JSON: '0'
   LWP::UserAgent: '0'
-version: v1.6.0
+version: v1.7.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

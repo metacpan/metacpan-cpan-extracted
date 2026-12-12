@@ -1,5 +1,15 @@
 Revision history for SelectPdf Online API client for Perl.
 
+1.7.0
+
+	- API base URL setting on every client: setApiBaseUrl / getApiBaseUrl, an optional $baseUrl
+	  constructor argument (SelectPdf::HtmlToPdfClient->new($apiKey, "https://api.example.com")),
+	  SelectPdf::ApiClient->setGlobalApiBaseUrl for the clients created afterwards, and the
+	  SELECTPDF_API_BASE_URL environment variable. A base URL set in code takes precedence over the
+	  environment variable. Every endpoint is built from the base URL.
+	- The default base URL is unchanged (https://selectpdf.com). Endpoints set with setApiEndpoint,
+	  setApiAsyncEndpoint or setApiWebElementsEndpoint still take precedence over the base URL.
+
 1.6.0
 
 	- Feature parity with the SelectPdf.Api .NET client 1.6.0 (also covers the 1.5.0 features).

@@ -1,0 +1,9 @@
+// Precedence declared on tokens' aliases ("+", "*"), and a precedence
+// declaration before the token's %token, as in bison's examples and PHP's
+// grammar. yagg used to ignore precedence given through an alias, so
+// n + n + n came out twice.
+%left "+"
+%left TIMES
+%token PLUS "+" TIMES "*" NUM "n"
+%%
+e : e "+" e | e "*" e | NUM ;

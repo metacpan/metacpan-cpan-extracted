@@ -1,3 +1,37 @@
+6.57  2026-12-12
+
+  - The browser top bar now follows the prompt
+    rule for indicators moved to the system menu,
+    and a tie between indicators reads the same
+    on every surface.
+  - The test suite's threadless-perl guards are
+    complete: the last two unguarded server
+    starts are covered.
+  - Housekeeping in the test suite and the
+    collector guide.
+
+6.56  2026-12-12
+
+  - On Windows, a command now takes input sent to
+    it: the send reaches the running command and
+    its replies stream back.
+  - Producer output is no longer lost at two
+    points where a finished producer's last output
+    could be dropped.
+  - An ended command's cleanup no longer stalls
+    the other subscription flow on the same
+    connection.
+  - macOS menu entries are interactive: choosing
+    an entry runs its collector, hovering shows
+    the latest capture, and the detail view opens
+    with the full captured output.
+  - A runtime import in the routine engine no
+    longer tears down state it still needs.
+  - A WebSocket command now sees the environment
+    of the skill it belongs to.
+  - Housekeeping in the test suite and its
+    guards.
+
 6.55  2026-12-11
 
   - A disabled collector no longer joins the macOS

@@ -1,0 +1,206 @@
+{
+   "exchanges" : [
+      {
+         "label" : "create a primary zone",
+         "request" : {
+            "body" : "zone=capture.test&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture.test.+hostmaster.capture.test.+(%0D%0A%09%092026010101+%3B+serial%0D%0A%09%097200+++++++%3B+refresh%0D%0A%09%09900++++++++%3B+retry%0D%0A%09%091209600++++%3B+expire%0D%0A%09%093600+)+++++%3B+minimum%0D%0A%40%09IN%09NS%09ns1.capture.test.%0D%0A%40%09IN%09NS%09ns2.capture.test.%0D%0A%40%09IN%09A%09192.0.2.10%0D%0A%40%09IN%09AAAA%092001%3Adb8%3A%3A10%0D%0A%40%09IN%09MX%0910+mail.capture.test.%0D%0A%40%09IN%09TXT%09%22v%3Dspf1+mx+-all%22%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0Ans2%09IN%09A%09192.0.2.2%0D%0Amail%09IN%09A%09192.0.2.25+%3B+mail+server%0D%0Awww%09300%09IN%09CNAME%09capture.test.%0D%0A*.wild%09IN%09A%09192.0.2.99%0D%0A_sip._tcp%09IN%09SRV%0910+60+5060+sip.capture.test.%0D%0Asip%09IN%09A%09192.0.2.60%0D%0Aquoted%09IN%09TXT%09%22text+with+%3B+semicolon%22+%22and+%5C%22escaped%5C%22+quotes%22%0D%0Asub%09IN%09NS%09ns.sub.capture.test.%0D%0Ans.sub%09IN%09A%09192.0.2.53%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file as stored",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture.test. hostmaster.capture.test. (\r\n\t\t2026010101 ; serial\r\n\t\t7200       ; refresh\r\n\t\t900        ; retry\r\n\t\t1209600    ; expire\r\n\t\t3600 )     ; minimum\r\n@\tIN\tNS\tns1.capture.test.\r\n@\tIN\tNS\tns2.capture.test.\r\n@\tIN\tA\t192.0.2.10\r\n@\tIN\tAAAA\t2001:db8::10\r\n@\tIN\tMX\t10 mail.capture.test.\r\n@\tIN\tTXT\t\"v=spf1 mx -all\"\r\nns1\tIN\tA\t192.0.2.1\r\nns2\tIN\tA\t192.0.2.2\r\nmail\tIN\tA\t192.0.2.25 ; mail server\r\nwww\t300\tIN\tCNAME\tcapture.test.\r\n*.wild\tIN\tA\t192.0.2.99\r\n_sip._tcp\tIN\tSRV\t10 60 5060 sip.capture.test.\r\nsip\tIN\tA\t192.0.2.60\r\nquoted\tIN\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsub\tIN\tNS\tns.sub.capture.test.\r\nns.sub\tIN\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "send the same zone again",
+         "request" : {
+            "body" : "zone=capture.test&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture.test.+hostmaster.capture.test.+(%0D%0A%09%092026010101+%3B+serial%0D%0A%09%097200+++++++%3B+refresh%0D%0A%09%09900++++++++%3B+retry%0D%0A%09%091209600++++%3B+expire%0D%0A%09%093600+)+++++%3B+minimum%0D%0A%40%09IN%09NS%09ns1.capture.test.%0D%0A%40%09IN%09NS%09ns2.capture.test.%0D%0A%40%09IN%09A%09192.0.2.10%0D%0A%40%09IN%09AAAA%092001%3Adb8%3A%3A10%0D%0A%40%09IN%09MX%0910+mail.capture.test.%0D%0A%40%09IN%09TXT%09%22v%3Dspf1+mx+-all%22%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0Ans2%09IN%09A%09192.0.2.2%0D%0Amail%09IN%09A%09192.0.2.25+%3B+mail+server%0D%0Awww%09300%09IN%09CNAME%09capture.test.%0D%0A*.wild%09IN%09A%09192.0.2.99%0D%0A_sip._tcp%09IN%09SRV%0910+60+5060+sip.capture.test.%0D%0Asip%09IN%09A%09192.0.2.60%0D%0Aquoted%09IN%09TXT%09%22text+with+%3B+semicolon%22+%22and+%5C%22escaped%5C%22+quotes%22%0D%0Asub%09IN%09NS%09ns.sub.capture.test.%0D%0Ans.sub%09IN%09A%09192.0.2.53%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file after the same data",
+         "request" : {
+            "method" : "GET",
+            "target" : "/getzone?zone=capture.test"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture.test. hostmaster.capture.test. (\r\n\t\t2026010101 ; serial\r\n\t\t7200       ; refresh\r\n\t\t900        ; retry\r\n\t\t1209600    ; expire\r\n\t\t3600 )     ; minimum\r\n@\tIN\tNS\tns1.capture.test.\r\n@\tIN\tNS\tns2.capture.test.\r\n@\tIN\tA\t192.0.2.10\r\n@\tIN\tAAAA\t2001:db8::10\r\n@\tIN\tMX\t10 mail.capture.test.\r\n@\tIN\tTXT\t\"v=spf1 mx -all\"\r\nns1\tIN\tA\t192.0.2.1\r\nns2\tIN\tA\t192.0.2.2\r\nmail\tIN\tA\t192.0.2.25 ; mail server\r\nwww\t300\tIN\tCNAME\tcapture.test.\r\n*.wild\tIN\tA\t192.0.2.99\r\n_sip._tcp\tIN\tSRV\t10 60 5060 sip.capture.test.\r\nsip\tIN\tA\t192.0.2.60\r\nquoted\tIN\tTXT\t\"text with ; semicolon\" \"and \\\"escaped\\\" quotes\"\r\nsub\tIN\tNS\tns.sub.capture.test.\r\nns.sub\tIN\tA\t192.0.2.53\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a primary zone in a group",
+         "request" : {
+            "body" : "zone=capture-grp.test&zonegroup=5&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture-grp.test.+hostmaster.capture-grp.test.+(+2026010101+7200+900+1209600+3600+)%0D%0A%40%09IN%09NS%09ns1.capture-grp.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-grp.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a secondary zone",
+         "request" : {
+            "body" : "zone=capture-sec.test&masterip=192.0.2.200",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-sec.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone with an internationalized name",
+         "request" : {
+            "body" : "zone=xn--caf-dma.test&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.xn--caf-dma.test.+hostmaster.xn--caf-dma.test.+(+2026010101+7200+900+1209600+3600+)%0D%0A%40%09IN%09NS%09ns1.xn--caf-dma.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone xn--caf-dma.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create the zone for record types",
+         "request" : {
+            "body" : "zone=capture-types.test&data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture-types.test.+hostmaster.capture-types.test.+(+2026010101+7200+900+1209600+3600+)%0D%0A%40%09IN%09NS%09ns1.capture-types.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "OK - Updated zone capture-types.test\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "create a zone from text that is not a zone file",
+         "request" : {
+            "body" : "zone=capture-bad.test&data=this+is+not+a+zone+file%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error 406 Not Acceptable*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "create a primary zone without data",
+         "request" : {
+            "body" : "zone=capture-nodata.test",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error 406 Not Acceptable*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "create a zone without a name",
+         "request" : {
+            "body" : "data=%24TTL+3600%0D%0A%40%09IN%09SOA%09ns1.capture.test.+hostmaster.capture.test.+(+2026010101+7200+900+1209600+3600+)%0D%0A%40%09IN%09NS%09ns1.capture.test.%0D%0Ans1%09IN%09A%09192.0.2.1%0D%0A",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error 406 Not Acceptable*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 406
+         }
+      },
+      {
+         "label" : "create a secondary zone with a bad primary address",
+         "request" : {
+            "body" : "zone=capture-bad.test&masterip=not-an-address",
+            "method" : "POST",
+            "target" : "/updatezone",
+            "type" : "application/x-www-form-urlencoded"
+         },
+         "response" : {
+            "body" : "*Error 406 Not Acceptable*\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=utf-8",
+               "Server" : "Simple-DNS-Plus/5.2.129.0"
+            },
+            "status" : 406
+         }
+      }
+   ],
+   "group" : "v1-zones-create",
+   "server" : "5.2"
+}

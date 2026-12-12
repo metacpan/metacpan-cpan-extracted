@@ -12,14 +12,23 @@ share/src/generator/checkpoint/checkpoint.cc
 share/src/generator/checkpoint/checkpoint.h
 share/src/generator/forest/forest.cc
 share/src/generator/forest/forest.h
+share/src/generator/rule/alternation_terminal_rule.cc
+share/src/generator/rule/alternation_terminal_rule.h
+share/src/generator/rule/equivalence_terminal_rule.cc
+share/src/generator/rule/equivalence_terminal_rule.h
 share/src/generator/rule/nonterminal_rule.cc
 share/src/generator/rule/nonterminal_rule.h
 share/src/generator/rule/rule.cc
 share/src/generator/rule/rule.h
+share/src/generator/rule/simple_terminal_rule.cc
+share/src/generator/rule/simple_terminal_rule.h
 share/src/generator/rule/terminal_rule.cc
 share/src/generator/rule/terminal_rule.h
+share/src/generator/rule/terminal_values.h
 share/src/generator/rule_list/rule_list.cc
 share/src/generator/rule_list/rule_list.h
+share/src/generator/sampler/sampler.cc
+share/src/generator/sampler/sampler.h
 share/src/generator/shared/searchable_list
 share/src/generator/utility/to_string.h
 share/src/generator/utility/utility.cc
@@ -30,10 +39,6 @@ share/src/model/nonterminal_rules/noncaching_nonterminal.template.cc
 share/src/model/nonterminal_rules/noncaching_nonterminal.template.h
 share/src/model/terminal_rules/alternation_terminal.template.cc
 share/src/model/terminal_rules/alternation_terminal.template.h
-share/src/model/terminal_rules/equivalence_alternation_terminal.template.cc
-share/src/model/terminal_rules/equivalence_alternation_terminal.template.h
-share/src/model/terminal_rules/equivalence_generator_terminal.template.cc
-share/src/model/terminal_rules/equivalence_generator_terminal.template.h
 share/src/model/terminal_rules/simple_terminal.template.cc
 share/src/model/terminal_rules/simple_terminal.template.h
 share/src/model/utility/nonterminal_utility.template.cc
@@ -50,11 +55,10 @@ share/src/tests/generator/terminal_rules/dependent_terminal.cc
 share/src/tests/generator/terminal_rules/finite_terminal.cc
 share/src/tests/generator/terminal_rules/independent_terminal.cc
 share/util/compute_coverage.pl
-TODO
 
 # The program files
 yagg
-random_generator
+yagg_check
 
 # The module files
 lib/yagg/Grammar.pm
@@ -80,37 +84,101 @@ t/caching.t
 t/compile.t
 t/generate.t
 t/run.t
+t/sample.t
+t/parse.t
+t/ranges.t
+t/precedence.t
+t/terminal_parser.t
+t/yagg_check.t
 
 # Test input files
+t/grammars/ambiguous.yg
+t/grammars/bison3.lg
+t/grammars/bison3.yg
+t/grammars/bison_syntax.lg
+t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
+t/grammars/cpp_names.lg
+t/grammars/cpp_names.yg
+t/grammars/parser_choices.lg
+t/grammars/parser_choices.yg
+t/grammars/precedence_alias.lg
+t/grammars/precedence_alias.yg
+t/grammars/precedence_token_value.lg
+t/grammars/precedence_token_value.yg
+t/grammars/default_action.yg
+t/grammars/class_terminal.lg
+t/grammars/class_terminal.yg
 t/grammars/caching.yg
 t/grammars/empty_action.yg
 t/grammars/equivalence_reset.lg
 t/grammars/equivalence_reset.yg
+t/grammars/grammar_values.yg
 t/grammars/infinite_loop.yg
 t/grammars/left_recursion.yg
+t/grammars/mid_rule_values.yg
+t/grammars/multiple_starts.yg
+t/grammars/nullable.lg
+t/grammars/nullable.yg
 t/grammars/pure.yg
+t/grammars/posix_calc.y
+t/grammars/ranges.lg
+t/grammars/ranges.yg
+t/grammars/precedence.lg
+t/grammars/precedence.yg
+t/grammars/precedence_levels.yg
+t/grammars/precedence_low.yg
+t/grammars/precedence_strings.yg
+t/grammars/same_length_cycle.yg
+t/grammars/sample_overflow.yg
 t/grammars/side_effects.yg
 t/grammars/skip_after_success.lg
 t/grammars/skip_after_success.yg
+t/grammars/skip_releases_claims.lg
+t/grammars/skip_releases_claims.yg
 t/grammars/skipped_unaction.yg
+t/grammars/std_names.yg
+t/grammars/trigraphs.lg
+t/grammars/trigraphs.yg
+t/grammars/bare_values.lg
+t/grammars/bare_values.yg
+t/grammars/unquoted_words.lg
+t/grammars/unquoted_words.yg
 
 
 # Test output files
 t/results/cached_reset
+t/results/bison3
+t/results/bison_syntax
 t/results/cached_value
+t/results/cpp_names
+t/results/precedence_alias
+t/results/precedence_token_value
+t/results/default_action
+t/results/class_terminal
 t/results/empty_action
 t/results/equivalence_reset
+t/results/grammar_values
 t/results/infinite_loop
 t/results/left_recursion
 t/results/left_recursion_limited
+t/results/mid_rule_values
+t/results/multiple_starts
+t/results/multiple_starts_stderr
+t/results/nullable
 t/results/none
 t/results/pure
+t/results/ranges
 t/results/side_effects
 t/results/side_effects_limited
 t/results/skip_after_success
+t/results/skip_releases_claims
 t/results/skipped_unaction
+t/results/std_names
+t/results/trigraphs
+t/results/bare_values
+t/results/unquoted_words
 
 # Example input code for an example in the tutorial
 examples/ab/ab.yg
@@ -157,7 +225,7 @@ examples/fault_trees/user_code/src/model/fault_tree/replication_map.h
 examples/fault_trees/user_code/src/model/fault_tree/threshold.h
 examples/fault_trees/user_code/src/model/fault_tree/threshold_map.h
 examples/fault_trees/user_code/src/model/fault_tree_textual_parser/fault_tree_textual_parser_includes.h
-examples/fault_trees/user_code/src/tests/model/nonterminal_rules/identifier_list.cc
+examples/fault_trees/user_code/src/tests/model/nonterminal_rules/identifier_list.sh
 
 # Example input code for the constrained fault tree generator
 examples/fault_trees_constrained/fault_tree.lg
@@ -182,7 +250,7 @@ examples/fault_trees_constrained/user_code/src/model/fault_tree/replication_map.
 examples/fault_trees_constrained/user_code/src/model/fault_tree/threshold.h
 examples/fault_trees_constrained/user_code/src/model/fault_tree/threshold_map.h
 examples/fault_trees_constrained/user_code/src/model/fault_tree_textual_parser/fault_tree_textual_parser_includes.h
-examples/fault_trees_constrained/user_code/src/tests/model/nonterminal_rules/identifier_list.cc
+examples/fault_trees_constrained/user_code/src/tests/model/nonterminal_rules/identifier_list.sh
 
 # Example input code for the DFT basic event models
 examples/basic_event_models/basic_event_model.lg
@@ -238,6 +306,35 @@ xt/author/critic.t
 xt/author/pod.t
 t/results/logical_expressions_simple_files
 t/grammars/error_rule.yg
+t/grammars/yacc_calc.lg
+t/grammars/yacc_calc.yg
+t/grammars/yystype_int.yg
 t/results/error_rule
+t/results/yacc_calc
+t/results/yystype_int
+t/grammars/yyerror_macro.yg
+t/results/yyerror_macro
+t/grammars/yyabort_macro.yg
+t/results/yyabort_macro
+xt/bison_grammars/README
+xt/bison_grammars/awk/awk.lg
+xt/bison_grammars/awk/awk.yg
+xt/bison_grammars/bistromathic/bistromathic.lg
+xt/bison_grammars/bistromathic/bistromathic.yg
+xt/bison_grammars/c/c.lg
+xt/bison_grammars/c/c.yg
+xt/bison_grammars/dtc/dtc.lg
+xt/bison_grammars/dtc/dtc.yg
+xt/bison_grammars/jq/COPYING
+xt/bison_grammars/jq/jq.lg
+xt/bison_grammars/jq/jq.yg
+xt/bison_grammars/kconfig/kconfig.lg
+xt/bison_grammars/kconfig/kconfig.yg
+xt/bison_grammars/php/LICENSE
+xt/bison_grammars/php/php.lg
+xt/bison_grammars/php/php.yg
+xt/bison_grammars/postgresql/COPYRIGHT
+xt/bison_grammars/postgresql/postgresql.lg
+xt/bison_grammars/postgresql/postgresql.yg
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

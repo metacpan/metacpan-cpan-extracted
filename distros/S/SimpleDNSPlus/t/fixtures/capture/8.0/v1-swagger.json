@@ -1,0 +1,853 @@
+{
+  "swagger" : "2.0",
+  "info" : {
+    "title" : "Simple DNS Plus HTTP API v. 1.0",
+    "description" : "This version of the Simple DNS Plus HTTP API is **DEPRECATED**. It is included for backwards compatibility only, it is no longer maintained, and will be removed in a future version of Simple DNS Plus. All New development should use the current version of the HTTP API instead.\r\n",
+    "contact" : {
+      "name" : "JH Software",
+      "url" : "https://simpledns.com",
+      "email" : "support@simpledns.com"
+    },
+    "version" : "1.0"
+  },
+  "basePath" : "/",
+  "paths" : {
+    "/status" : {
+      "get" : {
+        "tags" : [
+          "Server"
+        ],
+        "summary" : "Returns server status information",
+        "parameters" : [
+          {
+            "name" : "format",
+            "in" : "query",
+            "description" : "Response format",
+            "type" : "string",
+            "enum" : [
+              "text",
+              "xml",
+              "html"
+            ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/clearcache" : {
+      "post" : {
+        "tags" : [
+          "Server"
+        ],
+        "summary" : "Clears the DNS cache",
+        "produces" : [
+          "text/plain"
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/zonelist" : {
+      "get" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Returns a list of DNS zones on the server",
+        "parameters" : [
+          {
+            "name" : "format",
+            "in" : "query",
+            "description" : "Response format",
+            "type" : "string",
+            "enum" : [
+              "text",
+              "xml"
+            ]
+          },
+          {
+            "name" : "zonegroup",
+            "in" : "query",
+            "description" : "Zone group ID. Limit list to zones in a specific zone group",
+            "type" : "integer"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/zonestatus" : {
+      "get" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Returns the status of a zone (XML format)",
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          },
+          "404" : {
+            "description" : "Zone Not found"
+          }
+        }
+      }
+    },
+    "/getzone" : {
+      "get" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Returns zone file text (RFC1035) of a zone",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          },
+          "404" : {
+            "description" : "Zone Not found"
+          }
+        }
+      }
+    },
+    "/zoneversions" : {
+      "get" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Returns a list of stored versions of a zone (XML format)",
+        "produces" : [
+          "text/xml"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          },
+          "404" : {
+            "description" : "Zone Not found"
+          }
+        }
+      }
+    },
+    "/getzoneversion" : {
+      "get" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Returns zone file text (RFC1035) of a zone",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "serial",
+            "in" : "query",
+            "description" : "Serial number of the requested zone version (from SOA-record)",
+            "required" : true,
+            "type" : "integer"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          },
+          "404" : {
+            "description" : "Zone or zone version Not found"
+          }
+        }
+      }
+    },
+    "/removezone" : {
+      "post" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Removes an existing zone from the server",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          },
+          "404" : {
+            "description" : "Zone Not found"
+          }
+        }
+      }
+    },
+    "/suspendzone" : {
+      "post" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Suspends a zone",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          },
+          "404" : {
+            "description" : "Zone Not found"
+          }
+        }
+      }
+    },
+    "/resumezone" : {
+      "post" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Resumes a suspended a zone",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          },
+          "404" : {
+            "description" : "Zone Not found"
+          }
+        }
+      }
+    },
+    "/updatezone" : {
+      "post" : {
+        "tags" : [
+          "Zones"
+        ],
+        "summary" : "Updates or creates a new zone on the server",
+        "consumes" : [
+          "text/plain"
+        ],
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "masterip",
+            "in" : "query",
+            "description" : "IP address of primary DNS server (for secondary zone)",
+            "type" : "string"
+          },
+          {
+            "name" : "zonegroup",
+            "in" : "query",
+            "description" : "Zone group ID",
+            "type" : "integer"
+          },
+          {
+            "name" : "data",
+            "in" : "body",
+            "description" : "Zone file text (RFC1035). Required for primary zones.",
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/updatehost" : {
+      "post" : {
+        "tags" : [
+          "Records"
+        ],
+        "summary" : "Updates, creates, or deletes a host record (A- or AAAA-record)",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "host",
+            "in" : "query",
+            "description" : "Host name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "data",
+            "in" : "query",
+            "description" : "IP address (record is deleted if this is empty)",
+            "type" : "string"
+          },
+          {
+            "name" : "comment",
+            "in" : "query",
+            "description" : "Record comments",
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/addrecord" : {
+      "post" : {
+        "tags" : [
+          "Records"
+        ],
+        "summary" : "Adds a New DNS record to a DNS zone on the server",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Record name (zone file format - @=zonename)",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "type",
+            "in" : "query",
+            "description" : "Record type (for example 'A')",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "data",
+            "in" : "query",
+            "description" : "Record data (zone file format)",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "ttl",
+            "in" : "query",
+            "description" : "Record TTL (in seconds)",
+            "type" : "integer"
+          },
+          {
+            "name" : "comment",
+            "in" : "query",
+            "description" : "Record comments",
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/updaterecord" : {
+      "post" : {
+        "tags" : [
+          "Records"
+        ],
+        "summary" : "Removes any existing records for the record name and type - then adds a new DNS record",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Record name (zone file format - @=zonename)",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "type",
+            "in" : "query",
+            "description" : "Record type (for example 'A')",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "data",
+            "in" : "query",
+            "description" : "Record data (zone file format)",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "ttl",
+            "in" : "query",
+            "description" : "Record TTL (in seconds)",
+            "type" : "integer"
+          },
+          {
+            "name" : "comment",
+            "in" : "query",
+            "description" : "Record comments",
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/removerecord" : {
+      "post" : {
+        "tags" : [
+          "Records"
+        ],
+        "summary" : "Removes one or more DNS records from a DNS zone on the server",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "zone",
+            "in" : "query",
+            "description" : "Zone name",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Record name (zone file format - @=zonename)",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "type",
+            "in" : "query",
+            "description" : "Record type (for example 'A')",
+            "required" : true,
+            "type" : "string"
+          },
+          {
+            "name" : "data",
+            "in" : "query",
+            "description" : "Record data (zone file format)",
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/zonegrouplist" : {
+      "get" : {
+        "tags" : [
+          "ZoneGroups"
+        ],
+        "summary" : "Returns a list of zone groups on the server",
+        "parameters" : [
+          {
+            "name" : "format",
+            "in" : "query",
+            "description" : "Response format",
+            "type" : "string",
+            "enum" : [
+              "text",
+              "xml"
+            ]
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/addzonegroup" : {
+      "post" : {
+        "tags" : [
+          "ZoneGroups"
+        ],
+        "summary" : "Adds a new zone group",
+        "description" : "Returns numeric ID of new zone group",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Group name",
+            "required" : true,
+            "type" : "string",
+            "maxLength" : 255
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/renamezonegroup" : {
+      "post" : {
+        "tags" : [
+          "ZoneGroups"
+        ],
+        "summary" : "Renames an existing zone group",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "query",
+            "description" : "Zone group ID",
+            "required" : true,
+            "type" : "integer"
+          },
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "New group name",
+            "required" : true,
+            "type" : "string",
+            "maxLength" : 255
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/removezonegroup" : {
+      "post" : {
+        "tags" : [
+          "ZoneGroups"
+        ],
+        "summary" : "Deletes a zone group including all zones in it",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "query",
+            "description" : "Zone group ID",
+            "required" : true,
+            "type" : "integer"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/getconfig" : {
+      "get" : {
+        "tags" : [
+          "Server"
+        ],
+        "summary" : "Returns Simple DNS Plus configuration data in XML format (Options dialog settings)",
+        "produces" : [
+          "text/xml"
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/updateconfig" : {
+      "post" : {
+        "tags" : [
+          "Server"
+        ],
+        "summary" : "Updates the Simple DNS Plus configuration (Options dialog settings)",
+        "consumes" : [
+          "text/xml"
+        ],
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "data",
+            "in" : "body",
+            "description" : "Configuration data (XML)",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/pluginstate" : {
+      "get" : {
+        "tags" : [
+          "PlugIns"
+        ],
+        "summary" : "Returns the state data for a plug-in instance (return value of SaveState method)",
+        "description" : "Either the 'name' or the 'id' paramenter (but not both) must be specified",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Plug-in display name",
+            "type" : "string"
+          },
+          {
+            "name" : "id",
+            "in" : "query",
+            "description" : "ID (GUID)",
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/getpluginconfig" : {
+      "get" : {
+        "tags" : [
+          "PlugIns"
+        ],
+        "summary" : "Returns the configuration data for a plug-in instance",
+        "description" : "Either the 'name' or the 'id' paramenter (but not both) must be specified",
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Plug-in display name",
+            "type" : "string"
+          },
+          {
+            "name" : "id",
+            "in" : "query",
+            "description" : "ID (GUID)",
+            "type" : "string"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    },
+    "/updatepluginconfig" : {
+      "post" : {
+        "tags" : [
+          "PlugIns"
+        ],
+        "summary" : "Updates the configuration of a plug-in instance",
+        "description" : "Either the 'name' or the 'id' paramenter (but not both) must be specified",
+        "consumes" : [
+          "text/plain"
+        ],
+        "produces" : [
+          "text/plain"
+        ],
+        "parameters" : [
+          {
+            "name" : "name",
+            "in" : "query",
+            "description" : "Plug-in display name",
+            "type" : "string"
+          },
+          {
+            "name" : "id",
+            "in" : "query",
+            "description" : "ID (GUID)",
+            "type" : "string"
+          },
+          {
+            "name" : "data",
+            "in" : "body",
+            "description" : "Configuration data",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "406" : {
+            "description" : "Required parameter is missing or a parameter value is invalid"
+          }
+        }
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ use SelectPdf::ApiClient;
 use strict;
 our @ISA = qw(SelectPdf::ApiClient);
 
-our $VERSION = '1.6.0';
+our $VERSION = '1.7.0';
 
 =head1 NAME
 
@@ -29,7 +29,7 @@ sub new {
     my $self = $type->SUPER::new;
 
     # API endpoint
-    $self->{apiEndpoint} = "https://selectpdf.com/api2/asyncjob/";
+    $self->_setApiEndpointPath("/api2/asyncjob/");
 
     $self->{parameters}{"key"} = shift;
     $self->{parameters}{"job_id"} = shift;

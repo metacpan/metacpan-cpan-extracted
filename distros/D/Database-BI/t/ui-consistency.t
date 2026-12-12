@@ -349,7 +349,7 @@ subtest 'a canvas card saves its chart as SVG, PNG and PDF' => sub {
 	}
 	like($b, qr/window\.biSaveChartPDF = /, 'the shared PDF writer is on the page');
 	like($b, qr/\['svg', 'png', 'pdf'\]/, 'a card added without a reload gets the same buttons');
-	unlike($b, qr/Save image/, 'the old button has gone');
+	unlike($b, qr/&#x2B07; Save image/, 'the old one-format card button has gone');
 	like($b, qr/biBrandSvg\(cardExportClone\(svg\)\)/, 'a saved SVG names the program');
 	like($b, qr/biSavePNG\(biBrandCanvas\(canv, 1\), /, 'so does a saved PNG');
 	like($b, qr/biSaveFile\(new Blob/, 'a saved SVG goes through the Save As helper');
@@ -357,6 +357,51 @@ subtest 'a canvas card saves its chart as SVG, PNG and PDF' => sub {
 	like($b, qr/window\.biSaveFile = /, 'and is on the page');
 	like($b, qr/addCardLegend\(svg\.closest\('\.visual-card'\), clone, box\)/,
 		'every saved format carries a pie card its legend');
+};
+
+# The whole canvas as one PNG, for a post: drawn in the browser, so only the
+# parts are checked here; a Playwright run checked the picture itself.
+subtest 'a canvas saves itself as one picture' => sub {
+	my $id = $t->post_ok('/api/analyses',
+		{ 'Content-Type' => 'application/json' },
+		Mojo::JSON::encode_json({
+			name     => 'Picture',
+			datasets => [ { spec => 'table:sales', alias => 'left' } ],
+			visuals  => [ { kind => 'bar', encode => { cat => 'region', val => 'amount' }, title => 'T' } ],
+		})
+	)->status_is(201)->tx->res->json->{id};
+	my $b = $t->get_ok("/a/$id")->status_is(200)->tx->res->body;
+	my $dom = Mojo::DOM->new($b);
+	my $btn = $dom->at('#btn-image');
+	ok($btn, 'the toolbar has Save image');
+	is($btn ? $btn->{'data-canvas-name'} : undef, 'Picture', 'which knows the canvas name for the file');
+	is($btn ? $btn->{'aria-controls'} : undef, 'image-panel', 'and opens its panel');
+	is(join(',', map { $_->{value} } $dom->find('#image-panel input[name="image-size"]')->each),
+		'screen,wide,square', 'which offers the screen size, 1200 x 630 and a square');
+	ok($dom->at('#image-panel input[value="screen"][checked]'), 'the screen size first');
+	like($b, qr/SIZES\s*= \{ wide: \[1200, 630\], square: \[1080, 1080\] \}/, 'the sizes are those');
+	like($b, qr/kind: 'chart', clone: cardExportClone\(svg\)/, 'a chart is the copy its own PNG saves');
+	like($b, qr/window\.biTheme\.asLight\(function \(\) \{\s*return cards\.map/, 'colours are read in the light theme');
+	like($b, qr/img\.crossOrigin = 'anonymous'/, 'map tiles are asked for in a form a canvas may keep');
+	like($b, qr/leaflet-control-attribution/, 'a map keeps its attribution');
+	like($b, qr/biBrandCanvas\(out, scale\)/, 'the picture names the program');
+	like($b, qr/biSaveFile\(blob, fileName\(\)\)/, 'and goes through the Save As helper');
+
+	# HTML::D3's multi-series line sets fill: none in a stylesheet, which a
+	# saved copy leaves behind: the area under each line came out black.
+	like($b, qr/copyStyles\(svg, clone, SHAPE, SHAPE_STYLES\)/, 'saved charts keep the paint of their shapes');
+	like($b, qr/SHAPE_STYLES = \['fill', /, 'their fill among it');
+
+	# A recipe's canvas starts with a text card holding its name, which was
+	# then in the picture twice; and a plain text card's unseen header left
+	# a line above it.
+	like($b, qr/withTitle = titleShown\(cards\);/, 'the name heads the picture only when no text card says it');
+	like($b, qr/sameWords\(text\.textContent, CANVAS_TITLE\)/, 'compared as words, whatever the spacing or case');
+	like($b, qr/parseFloat\(hs\.opacity\) > 0 && hs\.visibility !== 'hidden'/, 'a header that is not seen is not drawn');
+	like($b, qr/height = trimBottom\(plans\) \+ PAD/, 'the picture ends below the last content, not the last card');
+	like($b, qr/last && p\.ends != null \? Math\.min\(bottom, p\.ends \+ ROOM\) : bottom/,
+		'only cards at the bottom holding rows or text are shortened, never past their own end');
+	like($b, qr/#bm-panel,\s*#image-panel \{ display: none !important; \}/, 'the panel is not printed');
 };
 
 subtest 'the line chart makes room for its rotated labels' => sub {

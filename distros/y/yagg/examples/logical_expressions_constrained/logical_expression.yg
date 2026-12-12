@@ -43,10 +43,11 @@ wfe_nonterminal :
     }
 
     delete $1;
-  }
-  {
-    if (!error_mode)
-      parsed_expressions.pop_back();
+
+    YAGG_UNDO {
+      if (!error_mode)
+        parsed_expressions.pop_back();
+    }
   } ;
 
 wfe :
@@ -71,10 +72,11 @@ wfe :
 
     delete $2;
     delete $3;
-  }
-  {
-    // Undo the side effect, so that the generator doesn't have to fork
-    error_mode = false;
+
+    YAGG_UNDO {
+      // Undo the side effect, so that the generator doesn't have to fork
+      error_mode = false;
+    }
   }
   |
   LEFT_PAREN wfe RIGHT_PAREN
@@ -82,13 +84,15 @@ wfe :
     $$ = $2;
     $$->push_front("(");
     $$->push_back(")");
-  } %pure
+    YAGG_PURE;
+  }
   |
   UNARY_OPERATOR wfe
   {
     $$ = $2;
     $$->push_front("-");
-  } %pure
+    YAGG_PURE;
+  }
   |
   ATOMIC
   {
@@ -96,7 +100,8 @@ wfe :
     $$->push_back(*$1);
 
     delete $1;
-  } %pure
+    YAGG_PURE;
+  }
   |
   /* Try to go on to the next definition if we hit an error */
   error NEWLINE ;

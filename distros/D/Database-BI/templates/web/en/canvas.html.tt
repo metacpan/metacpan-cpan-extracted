@@ -58,6 +58,9 @@
 	box-sizing: border-box;
 	padding: 0.5rem 0.75rem;
 }
+/* A web address in the text is a link (a credit, say); it keeps the colour the
+ * card chose and is told apart by its underline. */
+.text-card-text a { color: inherit; text-decoration: underline; }
 /* The frame and header come back when the card is pointed at or has focus, and
  * the header sits above the card so it never covers the words. */
 .text-card-plain {
@@ -146,6 +149,14 @@
  * #map is removed for canvas cards so several maps can share a page. */
 .canvas-map-wrap { width: 100%; }
 .canvas-map-wrap .canvas-map { width: 100%; height: 320px; min-height: 220px; }
+/* A map fills its card: the body becomes a column and the map takes the height
+ * the Reset button, the summary and any notes leave, so a taller card is a
+ * taller map, not white space under it.  A browser without :has keeps 320px. */
+.visual-card-body:has(> .canvas-map-wrap) { display: flex; flex-direction: column; }
+.visual-card-body > .canvas-map-wrap { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.visual-card-body > .canvas-map-wrap > button,
+.visual-card-body > .canvas-map-wrap > input { align-self: flex-start; }
+.visual-card-body > .canvas-map-wrap > .canvas-map { flex: 1 1 auto; height: auto; }
 .canvas-map-wrap input[type="text"] {
 	margin: 0.35rem;
 	padding: 0.3rem 0.5rem;
@@ -225,8 +236,11 @@
 	padding: 0.25rem 0.4rem;
 	white-space: nowrap;
 }
+/* The layout's thead rule writes white text for the table page's dark head;
+ * a card's head is pale, so it needs the page's text colour back. */
 .data-table th {
 	background: var(--header-bg, #f8f9fa);
+	color: var(--body-color, #212529);
 	font-weight: 600;
 }
 .canvas-toolbar {
@@ -528,6 +542,9 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 .ac-cs-empty[hidden] { display: none; }
 .ac-note { font-size: 0.72rem; font-weight: 400; color: var(--muted, #6c757d); }
 .ac-actions { display: flex; gap: 0.4rem; margin-top: 0.6rem; }
+/* Save image: the sizes to choose from, one to a line. */
+.image-sizes { border: 0; margin: 0 0 0.4rem; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.82rem; }
+.image-sizes label { display: flex; gap: 0.4rem; align-items: baseline; }
 .ac-actions button {
 	font-size: 0.8rem;
 	padding: 0.28rem 0.7rem;
@@ -792,7 +809,8 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 	.canvas-toolbar .bm-wrap,
 	.param-bar,
 	.canvas-hint,
-	#bm-panel { display: none !important; }
+	#bm-panel,
+	#image-panel { display: none !important; }
 	.canvas-toolbar {
 		flex-wrap: nowrap;
 		margin-bottom: 0.5rem;
@@ -1238,7 +1256,7 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 	        title="Add a title, an explanation or a label to this canvas">&#x2295; Add text</button>
 	<div class="ac-panel tx-panel" id="tx-panel" role="dialog" aria-labelledby="tx-heading" hidden>
 		<h3 id="tx-heading">Add text</h3>
-		<p class="ac-help">Plain text, for a title or an explanation. Move and size it like any other card.</p>
+		<p class="ac-help">Plain text, for a title, an explanation or a credit; a web address becomes a link. Move and size it like any other card.</p>
 		<form id="tx-form">
 			<label class="ac-field">Text
 				<textarea id="tx-text" rows="4" maxlength="[% text_max_chars %]"></textarea>
@@ -1319,6 +1337,11 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 		<p class="ac-help" style="margin-top:0.6rem">Or keep the canvas as a file, which <a href="/canvases#cv-import">Import canvas</a> on the Canvases page reads back: <a id="share-export" href="/api/analyses/[% canvas_id | uri %]/export" download>Download as JSON</a>.</p>
 		<div class="ac-actions"><button type="button" id="share-close">Close</button></div>
 	</div>
+	[% IF canvas_recipe.length %]
+	<button id="btn-recipe-again" type="button" data-canvas-id="[% canvas_id | html %]"
+	        title="Run the recipe [% canvas_recipe | html %] again: its data, fields and cards are read afresh, so new files in its folder are included">&#x21BB; Run recipe again</button>
+	<span class="recipe-again-status" id="recipe-again-status" role="status" hidden></span>
+	[% END %]
 	<button id="btn-alerts" type="button"
 	        aria-haspopup="dialog" aria-expanded="false" aria-controls="alerts-panel"
 	        title="Set limits on the numbers in this canvas's data, check them, and see recent alerts">&#x1F514; Alerts&hellip;</button>
@@ -1376,6 +1399,28 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 	</div>
 	[% END %]
 	<button id="btn-print" type="button" title="Print or save as PDF (Ctrl+P)">&#x1F5A8; Print</button>
+	<!-- The whole canvas as one PNG picture, for a post or a slide: every card
+	     where it is on screen, at the size chosen.  The picture is drawn in the
+	     browser from what the page shows; nothing is sent to the server. -->
+	<button id="btn-image" type="button" data-canvas-name="[% canvas_name | html %]"
+	        aria-haspopup="dialog" aria-expanded="false" aria-controls="image-panel"
+	        title="Save the whole canvas as one picture, to post or share">&#x1F5BC; Save image&hellip;</button>
+	<div class="ac-panel" id="image-panel" role="dialog" aria-labelledby="image-heading" hidden>
+		<h3 id="image-heading">Save the canvas as a picture</h3>
+		<p class="ac-help">A PNG of every card, as the canvas shows it now.</p>
+		<fieldset class="image-sizes">
+			<legend class="sr-only">Size</legend>
+			<label><input type="radio" name="image-size" value="screen" checked> As on screen, twice as sharp</label>
+			<label><input type="radio" name="image-size" value="wide"> 1200 &times; 630, for link previews and most posts</label>
+			<label><input type="radio" name="image-size" value="square"> 1080 &times; 1080, square</label>
+		</fieldset>
+		<p class="ac-help" id="image-status" role="status" hidden></p>
+		<p class="ac-error" id="image-error" role="alert" hidden></p>
+		<div class="ac-actions">
+			<button type="button" class="ac-submit" id="image-save">Save image</button>
+			<button type="button" id="image-close">Close</button>
+		</div>
+	</div>
 	[% IF canvas_id.length %]
 	<button id="btn-delete-canvas" type="button"
 	        data-canvas-name="[% canvas_name | html %]"
@@ -1446,6 +1491,7 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 <!-- D3 before the cards: each card's chart snippet is an inline script that
      runs while the card is parsed, so D3 has to be loaded by then.  Appending a
      card in place re-runs the same snippet after the page is up. -->
+[% PROCESS "web/en/layouts/lookup_notes.html.tt" %]
 <script nonce="[% csp_nonce | html %]" src="[% d3_url | html %]"></script>
 <div class="canvas-grid" id="canvas-grid" data-canvas-id="[% canvas_id | html %]"[% IF sharing_mode %] data-read-only="1"[% END %]
 [% IF drill_name.length %]     data-drill-name="[% drill_name | html %]" data-drill-level="[% drill_level %]" data-drill-max="[% drill_max %]" data-drill-col="[% drill_col | html %]"[% END %]>
@@ -2810,6 +2856,456 @@ menu, so it reads without the menu being opened.</p>
 	if (btnPrint) {
 		btnPrint.addEventListener('click', function () { window.print(); });
 	}
+
+	/* ---- save image: the whole canvas as one PNG ----
+	 *
+	 * Every card is drawn where it is on screen, at SCALE times the size, so a
+	 * post or a slide is sharp.  A chart is the same copy its own PNG button
+	 * saves (cardExportClone), fitted into the card's body; a table, a text
+	 * card and an error are drawn as text where each cell or line is on screen,
+	 * so what is scrolled out of a card is left out, as it is on the page.  A
+	 * map is its tiles, its outlines and markers and its attribution, which
+	 * the tiles' licence asks for.  Tiles come from another site, and a picture
+	 * from another site stops a canvas being saved unless that site allows it,
+	 * so each tile is fetched again asking to be allowed; one that is refused
+	 * is left grey and the panel says so.  Colours are read as they are in the
+	 * light theme, as every saved chart is.  The fixed sizes fit the picture in
+	 * whole, centred on white, rather than cutting any of it off. */
+	(function () {
+		var btn   = document.getElementById('btn-image');
+		var panel = document.getElementById('image-panel');
+		if (!btn || !panel) return;
+		var saveBtn  = document.getElementById('image-save');
+		var statusEl = document.getElementById('image-status');
+		var errEl    = document.getElementById('image-error');
+		var SIZES    = { wide: [1200, 630], square: [1080, 1080] };
+		var SCALE    = 2;
+		var MAX_SIDE = 8000;
+		var TITLE_H  = 40;
+		var ROOM     = 12;
+		var titleH   = TITLE_H;
+		var withTitle = true;
+		var PAD      = 16;
+		var CANVAS_TITLE = btn.getAttribute('data-canvas-name') || '';
+
+		function place() {
+			var r = btn.getBoundingClientRect();
+			var w = panel.offsetWidth;
+			panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+			panel.style.top  = (r.bottom + 4) + 'px';
+			panel.style.maxHeight = Math.max(160, window.innerHeight - r.bottom - 12) + 'px';
+		}
+		function open()  { panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); place(); saveBtn.focus(); }
+		function close(f) { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (f) btn.focus(); }
+		btn.addEventListener('click', function () { if (panel.hidden) open(); else close(1); });
+		document.getElementById('image-close').addEventListener('click', function () { close(1); });
+		panel.addEventListener('keydown', function (e) {
+			if (e.key === 'Escape') { e.preventDefault(); close(1); }
+		});
+		window.addEventListener('resize', function () { if (!panel.hidden) place(); });
+
+		function say(el, text) { el.textContent = text; el.hidden = !text; }
+
+		/* A rectangle on the page, in the picture's units: from the top left of
+		 * the grid, which sits titleH below the top of the picture. */
+		function rectIn(el, origin) {
+			var r = el.getBoundingClientRect();
+			return { x: r.left - origin.left + PAD, y: r.top - origin.top + titleH, w: r.width, h: r.height };
+		}
+
+		function sameWords(a, b) {
+			return a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
+		}
+
+		/* The picture is headed with the canvas name, unless a text card on the
+		 * canvas already says it: a recipe's canvas starts with one, and the
+		 * name was then in the picture twice. */
+		function titleShown(cards) {
+			if (!CANVAS_TITLE) return false;
+			return !cards.some(function (card) {
+				var text = card.querySelector('.text-card-text');
+				return text && sameWords(text.textContent, CANVAS_TITLE);
+			});
+		}
+
+		function visible(c) {
+			return c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c);
+		}
+
+		function loadImage(src, cors) {
+			return new Promise(function (resolve) {
+				var img = new Image();
+				if (cors) img.crossOrigin = 'anonymous';
+				img.onload  = function () { resolve(img); };
+				img.onerror = function () { resolve(null); };
+				img.src = src;
+			});
+		}
+
+		function svgImage(clone) {
+			clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+			var url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],
+				{ type: 'image/svg+xml;charset=utf-8' }));
+			return loadImage(url, false).then(function (img) { URL.revokeObjectURL(url); return img; });
+		}
+
+		/* Text cut to fit width, ending in an ellipsis. */
+		function fitText(ctx, text, width) {
+			if (ctx.measureText(text).width <= width) return text;
+			while (text.length && ctx.measureText(text + '\u2026').width > width) text = text.slice(0, -1);
+			return text.length ? text + '\u2026' : '';
+		}
+
+		/* Lines of text broken at spaces to fit width; a newline starts a line. */
+		function wrapText(ctx, text, width) {
+			var lines = [];
+			text.split('\n').forEach(function (para) {
+				var line = '';
+				para.split(/\s+/).forEach(function (word) {
+					if (!word) return;
+					var next = line ? line + ' ' + word : word;
+					if (line && ctx.measureText(next).width > width) { lines.push(line); line = word; }
+					else line = next;
+				});
+				lines.push(line);
+			});
+			return lines;
+		}
+
+		function fontOf(style) {
+			return style.fontStyle + ' ' + style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+		}
+
+		/* What to draw for one card, read now (in the light theme) and drawn
+		 * later, when the pictures it needs have loaded. */
+		function planCard(card, origin) {
+			var cs   = getComputedStyle(card);
+			var plan = { box: rectIn(card, origin), bg: cs.backgroundColor, border: cs.borderTopColor, parts: [] };
+			/* A plain text card's header is there to be pointed at: it waits,
+			 * unseen, above the card, so it is no part of the picture. */
+			var head = card.querySelector('.visual-card-header');
+			var hs = head ? getComputedStyle(head) : null;
+			if (head && head.offsetHeight && parseFloat(hs.opacity) > 0 && hs.visibility !== 'hidden') {
+				var title = card.querySelector('.visual-card-title');
+				var ts = title ? getComputedStyle(title) : hs;
+				plan.parts.push({ kind: 'header', box: rectIn(head, origin), bg: hs.backgroundColor,
+					line: hs.borderBottomColor, text: title ? title.textContent.trim() : '',
+					font: fontOf(ts), colour: ts.color, inset: parseFloat(hs.paddingLeft) || 12 });
+			}
+			var body = card.querySelector('.visual-card-body');
+			if (!body) return plan;
+			var bodyBox = rectIn(body, origin);
+			plan.body = bodyBox;
+			var svg = cardChartSvg(card);
+			var map = body.querySelector('.leaflet-container');
+			var table = body.querySelector('table');
+			if (svg) {
+				plan.parts.push({ kind: 'chart', clone: cardExportClone(svg) });
+			} else if (map) {
+				plan.parts.push(planMap(map, origin));
+			} else if (table) {
+				var tablePart = planTable(table, origin);
+				plan.parts.push(tablePart);
+				plan.ends = tablePart.cells.reduce(function (end, c) { return Math.max(end, c.box.y + c.box.h); }, bodyBox.y);
+			} else {
+				var textEl = body.querySelector('.text-card-text') || body.querySelector('.visual-error') || body;
+				var s = getComputedStyle(textEl);
+				var textBox = rectIn(textEl, origin);
+				if (textEl !== body) plan.ends = textBox.y + textBox.h;
+				plan.parts.push({ kind: 'text', box: textBox, text: textEl.innerText || '',
+					font: fontOf(s), colour: s.color, bg: s.backgroundColor, align: s.textAlign,
+					lineH: parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.4,
+					pad: parseFloat(s.paddingLeft) || 8 });
+			}
+			return plan;
+		}
+
+		function planTable(table, origin) {
+			var cells = [];
+			Array.prototype.forEach.call(table.querySelectorAll('tr'), function (tr) {
+				Array.prototype.forEach.call(tr.cells, function (cell) {
+					var s = getComputedStyle(cell);
+					cells.push({ box: rectIn(cell, origin), text: cell.textContent.trim(), font: fontOf(s),
+						colour: s.color, bg: s.backgroundColor, line: s.borderBottomColor,
+						right: s.textAlign === 'right', pad: parseFloat(s.paddingLeft) || 4 });
+				});
+			});
+			return { kind: 'table', cells: cells };
+		}
+
+		function planMap(map, origin) {
+			var part = { kind: 'map', box: rectIn(map, origin), bg: getComputedStyle(map).backgroundColor,
+				tiles: [], svgs: [], canvases: [], icons: [], divs: [], credit: '' };
+			Array.prototype.forEach.call(map.querySelectorAll('.leaflet-tile-pane img'), function (img) {
+				if (img.complete && img.naturalWidth) part.tiles.push({ src: img.src, box: rectIn(img, origin) });
+			});
+			Array.prototype.forEach.call(map.querySelectorAll('.leaflet-overlay-pane svg, .leaflet-marker-pane svg'), function (svg) {
+				var clone = svg.cloneNode(true);
+				clone.style.removeProperty('transform');
+				var box = rectIn(svg, origin);
+				clone.setAttribute('width', box.w);
+				clone.setAttribute('height', box.h);
+				part.svgs.push({ clone: clone, box: box });
+			});
+			Array.prototype.forEach.call(map.querySelectorAll('.leaflet-overlay-pane canvas'), function (c) {
+				part.canvases.push({ canvas: c, box: rectIn(c, origin) });
+			});
+			Array.prototype.forEach.call(map.querySelectorAll('.leaflet-marker-pane img, .leaflet-shadow-pane img'), function (img) {
+				part.icons.push({ src: img.src, box: rectIn(img, origin) });
+			});
+			Array.prototype.forEach.call(map.querySelectorAll('.leaflet-marker-pane > div'), function (div) {
+				var inner = div.querySelector('div') || div;
+				var s = getComputedStyle(inner);
+				part.divs.push({ box: rectIn(div, origin), bg: s.backgroundColor, text: div.textContent.trim(),
+					font: fontOf(s), colour: s.color });
+			});
+			var credit = map.querySelector('.leaflet-control-attribution');
+			if (credit) part.credit = credit.textContent.replace(/\s+/g, ' ').trim();
+			return part;
+		}
+
+		/* Loads what a plan's parts need: the chart pictures, the tiles and the
+		 * map markers.  Resolves with how many tiles were refused. */
+		function load(plans) {
+			var jobs = [], refused = 0;
+			plans.forEach(function (plan) {
+				plan.parts.forEach(function (part) {
+					if (part.kind === 'chart') {
+						jobs.push(svgImage(part.clone).then(function (img) { part.img = img; }));
+					} else if (part.kind === 'map') {
+						part.tiles.concat(part.icons).forEach(function (t) {
+							jobs.push(loadImage(t.src, true).then(function (img) {
+								t.img = img;
+								if (!img && part.tiles.indexOf(t) >= 0) refused++;
+							}));
+						});
+						part.svgs.forEach(function (s) {
+							jobs.push(svgImage(s.clone).then(function (img) { s.img = img; }));
+						});
+					}
+				});
+			});
+			return Promise.all(jobs).then(function () { return refused; });
+		}
+
+		function clipTo(ctx, box) {
+			ctx.beginPath();
+			ctx.rect(box.x, box.y, box.w, box.h);
+			ctx.clip();
+		}
+
+		function drawText(ctx, part) {
+			if (visible(part.bg)) { ctx.fillStyle = part.bg; ctx.fillRect(part.box.x, part.box.y, part.box.w, part.box.h); }
+			ctx.font = part.font;
+			ctx.fillStyle = part.colour;
+			ctx.textBaseline = 'top';
+			var width = part.box.w - 2 * part.pad;
+			var x = part.align === 'center' ? part.box.x + part.box.w / 2
+			      : part.align === 'right' || part.align === 'end' ? part.box.x + part.box.w - part.pad
+			      : part.box.x + part.pad;
+			ctx.textAlign = part.align === 'center' ? 'center' : (part.align === 'right' || part.align === 'end') ? 'right' : 'left';
+			wrapText(ctx, part.text, width).forEach(function (line, i) {
+				ctx.fillText(line, x, part.box.y + part.pad + i * part.lineH);
+			});
+			ctx.textAlign = 'left';
+		}
+
+		function drawTable(ctx, part) {
+			ctx.textBaseline = 'middle';
+			part.cells.forEach(function (c) {
+				var b = c.box;
+				if (visible(c.bg)) { ctx.fillStyle = c.bg; ctx.fillRect(b.x, b.y, b.w, b.h); }
+				if (visible(c.line)) { ctx.fillStyle = c.line; ctx.fillRect(b.x, b.y + b.h - 1, b.w, 1); }
+				ctx.font = c.font;
+				ctx.fillStyle = c.colour;
+				var text = fitText(ctx, c.text, b.w - 2 * c.pad);
+				ctx.textAlign = c.right ? 'right' : 'left';
+				ctx.fillText(text, c.right ? b.x + b.w - c.pad : b.x + c.pad, b.y + b.h / 2);
+			});
+			ctx.textAlign = 'left';
+		}
+
+		function drawMap(ctx, part) {
+			var b = part.box;
+			ctx.save();
+			clipTo(ctx, b);
+			ctx.fillStyle = visible(part.bg) ? part.bg : '#ddd';
+			ctx.fillRect(b.x, b.y, b.w, b.h);
+			part.tiles.forEach(function (t) { if (t.img) ctx.drawImage(t.img, t.box.x, t.box.y, t.box.w, t.box.h); });
+			part.canvases.forEach(function (c) { ctx.drawImage(c.canvas, c.box.x, c.box.y, c.box.w, c.box.h); });
+			part.svgs.forEach(function (s) { if (s.img) ctx.drawImage(s.img, s.box.x, s.box.y, s.box.w, s.box.h); });
+			part.icons.forEach(function (t) { if (t.img) ctx.drawImage(t.img, t.box.x, t.box.y, t.box.w, t.box.h); });
+			part.divs.forEach(function (d) {
+				var r = Math.min(d.box.w, d.box.h) / 2;
+				ctx.fillStyle = visible(d.bg) ? d.bg : 'rgba(110, 204, 57, 0.8)';
+				ctx.beginPath();
+				ctx.arc(d.box.x + d.box.w / 2, d.box.y + d.box.h / 2, r, 0, 2 * Math.PI);
+				ctx.fill();
+				if (d.text) {
+					ctx.font = d.font;
+					ctx.fillStyle = d.colour;
+					ctx.textAlign = 'center';
+					ctx.textBaseline = 'middle';
+					ctx.fillText(d.text, d.box.x + d.box.w / 2, d.box.y + d.box.h / 2);
+					ctx.textAlign = 'left';
+				}
+			});
+			if (part.credit) {
+				ctx.font = '10px sans-serif';
+				var w = ctx.measureText(part.credit).width + 8;
+				ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+				ctx.fillRect(b.x + b.w - w, b.y + b.h - 14, w, 14);
+				ctx.fillStyle = '#333';
+				ctx.textBaseline = 'middle';
+				ctx.fillText(part.credit, b.x + b.w - w + 4, b.y + b.h - 7);
+			}
+			ctx.restore();
+		}
+
+		/* A chart keeps its shape, as large as fits in the card's body. */
+		function drawChart(ctx, part, body) {
+			if (!part.img) return;
+			var w = parseFloat(part.clone.getAttribute('width'))  || part.img.width;
+			var h = parseFloat(part.clone.getAttribute('height')) || part.img.height;
+			var fit = Math.min((body.w - 8) / w, (body.h - 8) / h);
+			ctx.drawImage(part.img, body.x + (body.w - w * fit) / 2, body.y + (body.h - h * fit) / 2, w * fit, h * fit);
+		}
+
+		function roundRect(ctx, b, r) {
+			ctx.beginPath();
+			ctx.moveTo(b.x + r, b.y);
+			ctx.arcTo(b.x + b.w, b.y, b.x + b.w, b.y + b.h, r);
+			ctx.arcTo(b.x + b.w, b.y + b.h, b.x, b.y + b.h, r);
+			ctx.arcTo(b.x, b.y + b.h, b.x, b.y, r);
+			ctx.arcTo(b.x, b.y, b.x + b.w, b.y, r);
+			ctx.closePath();
+		}
+
+		function drawCard(ctx, plan) {
+			ctx.save();
+			roundRect(ctx, plan.box, 6);
+			ctx.fillStyle = visible(plan.bg) ? plan.bg : '#fff';
+			ctx.fill();
+			ctx.clip();
+			plan.parts.forEach(function (part) {
+				if (part.kind === 'header') {
+					var b = part.box;
+					if (visible(part.bg)) { ctx.fillStyle = part.bg; ctx.fillRect(b.x, b.y, b.w, b.h); }
+					if (visible(part.line)) { ctx.fillStyle = part.line; ctx.fillRect(b.x, b.y + b.h - 1, b.w, 1); }
+					ctx.font = part.font;
+					ctx.fillStyle = part.colour;
+					ctx.textBaseline = 'middle';
+					ctx.fillText(fitText(ctx, part.text, b.w - 2 * part.inset), b.x + part.inset, b.y + b.h / 2);
+					return;
+				}
+				ctx.save();
+				if (plan.body) clipTo(ctx, plan.body);
+				if (part.kind === 'chart') drawChart(ctx, part, plan.body);
+				else if (part.kind === 'map') drawMap(ctx, part);
+				else if (part.kind === 'table') drawTable(ctx, part);
+				else drawText(ctx, part);
+				ctx.restore();
+			});
+			ctx.restore();
+			if (visible(plan.border)) {
+				ctx.strokeStyle = plan.border;
+				ctx.lineWidth = 1;
+				roundRect(ctx, { x: plan.box.x + 0.5, y: plan.box.y + 0.5, w: plan.box.w - 1, h: plan.box.h - 1 }, 6);
+				ctx.stroke();
+			}
+		}
+
+		/* Where the picture can end.  A card is as tall as the canvas made it,
+		 * so a table of four rows three grid rows high left half the picture
+		 * empty.  The cards at the bottom of the canvas are cut to just below
+		 * what they hold, when they hold rows or text (plan.ends); a chart or a
+		 * map fills its card, and any card higher up stays whole.  Returns the
+		 * new bottom, having shortened the cards that reach past it. */
+		function trimBottom(plans) {
+			var lowest = plans.reduce(function (end, p) { return Math.max(end, p.box.y + p.box.h); }, 0);
+			var cut = plans.reduce(function (end, p) {
+				var bottom = p.box.y + p.box.h;
+				var last   = bottom > lowest - 2;
+				return Math.max(end, last && p.ends != null ? Math.min(bottom, p.ends + ROOM) : bottom);
+			}, 0);
+			plans.forEach(function (p) {
+				if (p.box.y + p.box.h <= cut) return;
+				p.box.h = Math.max(0, cut - p.box.y);
+				if (p.body) p.body.h = Math.max(0, cut - p.body.y);
+			});
+			return cut;
+		}
+
+		function fileName() {
+			var name = (CANVAS_TITLE || 'canvas').replace(/[^A-Za-z0-9_\- ]/g, '_').trim();
+			return (name || 'canvas') + '.png';
+		}
+
+		/* The picture as on screen; then, for a fixed size, fitted onto it. */
+		function compose(plans, width, height, size) {
+			var scale = Math.min(SCALE, MAX_SIDE / width, MAX_SIDE / height);
+			var out = document.createElement('canvas');
+			out.width  = Math.round(width * scale);
+			out.height = Math.round(height * scale);
+			var ctx = out.getContext('2d');
+			ctx.scale(scale, scale);
+			ctx.fillStyle = '#fff';
+			ctx.fillRect(0, 0, width, height);
+			if (withTitle) {
+				ctx.font = '600 20px sans-serif';
+				ctx.fillStyle = '#212529';
+				ctx.textBaseline = 'middle';
+				ctx.fillText(fitText(ctx, CANVAS_TITLE, width - 2 * PAD), PAD, titleH / 2 + 2);
+			}
+			plans.forEach(function (plan) { drawCard(ctx, plan); });
+			var picture = biBrandCanvas(out, scale);
+			if (!size) return picture;
+			var fixed = document.createElement('canvas');
+			fixed.width  = size[0];
+			fixed.height = size[1];
+			var fctx = fixed.getContext('2d');
+			fctx.fillStyle = '#fff';
+			fctx.fillRect(0, 0, size[0], size[1]);
+			var fit = Math.min(size[0] / picture.width, size[1] / picture.height);
+			var w = picture.width * fit, h = picture.height * fit;
+			fctx.imageSmoothingQuality = 'high';
+			fctx.drawImage(picture, (size[0] - w) / 2, (size[1] - h) / 2, w, h);
+			return fixed;
+		}
+
+		saveBtn.addEventListener('click', function () {
+			var grid = document.getElementById('canvas-grid');
+			var cards = grid ? cardsIn(grid).filter(function (c) { return c.offsetWidth; }) : [];
+			say(errEl, '');
+			if (!cards.length) { say(errEl, 'The canvas has no cards to save.'); return; }
+			var choice = panel.querySelector('input[name="image-size"]:checked');
+			var size = SIZES[choice ? choice.value : 'screen'];
+			var origin = grid.getBoundingClientRect();
+			withTitle = titleShown(cards);
+			titleH = withTitle ? TITLE_H : PAD;
+			var plans = window.biTheme.asLight(function () {
+				return cards.map(function (card) { return planCard(card, origin); });
+			});
+			var width = origin.width + 2 * PAD, height = trimBottom(plans) + PAD;
+			saveBtn.disabled = true;
+			say(statusEl, 'Drawing the canvas\u2026');
+			load(plans).then(function (refused) {
+				var picture = compose(plans, width, height, size);
+				picture.toBlob(function (blob) {
+					saveBtn.disabled = false;
+					if (!blob) { say(statusEl, ''); say(errEl, 'The browser could not make the picture.'); return; }
+					say(statusEl, refused
+						? refused + ' map tile' + (refused === 1 ? ' was' : 's were') + ' refused by the map server, and left grey.'
+						: '');
+					biSaveFile(blob, fileName());
+				}, 'image/png');
+			}).catch(function (e) {
+				saveBtn.disabled = false;
+				say(statusEl, '');
+				say(errEl, 'The picture could not be made: ' + (e && e.message ? e.message : e));
+			});
+		});
+	}());
 
 	/* ---- delete canvas button ---- */
 	var btnDeleteCanvas = document.getElementById('btn-delete-canvas');
@@ -5499,5 +5995,52 @@ menu, so it reads without the menu being opened.</p>
 
 }());
 </script>
+[% IF canvas_recipe.length %]
+<script nonce="[% csp_nonce | html %]">
+// Run recipe again: the canvas keeps the recipe that made it, so running that
+// text again rebuilds this canvas (in place: the recipe finds it by name) from
+// the data as it is now, which takes in the files added since.
+(function () {
+	'use strict';
+	var btn = document.getElementById('btn-recipe-again');
+	var status = document.getElementById('recipe-again-status');
+	if (!btn) return;
+	function say(words, bad) {
+		status.textContent = words;
+		status.hidden = false;
+		status.style.color = bad ? 'var(--danger-fg, #c0392b)' : '';
+	}
+	btn.addEventListener('click', function () {
+		btn.disabled = true;
+		say('Running the recipe\u2026');
+		fetch('/api/analyses/' + encodeURIComponent(btn.getAttribute('data-canvas-id')), { headers: { Accept: 'application/json' } })
+			.then(function (res) { return res.json(); })
+			.then(function (doc) {
+				var r = doc && doc.recipe;
+				if (!r || !r.text) throw new Error('This canvas no longer has its recipe.');
+				return fetch('/api/recipes/run', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+					body: JSON.stringify({ recipe: r.text, set: r.set || {} })
+				});
+			})
+			.then(function (res) { return res.json(); })
+			.then(function (r) {
+				var errors = (r && (r.errors || (r.error ? [r.error] : []))) || [];
+				if (errors.length) {
+					btn.disabled = false;
+					say('The recipe stopped: ' + errors[0] + ' Open Recipes to change it.', true);
+					return;
+				}
+				location.reload();
+			})
+			.catch(function (e) {
+				btn.disabled = false;
+				say((e && e.message) || 'The recipe could not be run.', true);
+			});
+	});
+}());
+</script>
+[% END %]
 [% PROCESS "web/en/layouts/chart_export.html.tt" %]
 [%- END -%]

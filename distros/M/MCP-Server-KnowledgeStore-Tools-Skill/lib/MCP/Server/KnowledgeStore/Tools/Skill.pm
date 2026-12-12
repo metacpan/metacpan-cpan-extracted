@@ -2,7 +2,7 @@ package MCP::Server::KnowledgeStore::Tools::Skill;
 use v5.38;
 use Mojo::Base -strict, -signatures;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # ABSTRACT: The skill MCP tools, as an MCP::Server::KnowledgeStore::Tools plugin
 
@@ -31,7 +31,7 @@ MCP::Server::KnowledgeStore::Tools::Skill - The skill MCP tools, as an MCP::Serv
 
 =head1 VERSION
 
-version 0.001
+version 0.002
 
 =head1 SYNOPSIS
 

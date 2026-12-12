@@ -1,0 +1,83 @@
+{
+   "exchanges" : [
+      {
+         "label" : "create the zone for a zone file with every type",
+         "request" : {
+            "body" : "{}",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-file.test",
+            "type" : "application/json"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      },
+      {
+         "label" : "send a zone file with every type",
+         "request" : {
+            "body" : "$TTL 3600\r\n@\tIN\tSOA\tns1.capture-file.test. hostmaster.capture-file.test. ( 2026010101 7200 900 1209600 3600 )\r\n@\tIN\tNS\tns1.capture-file.test.\r\nns1\tIN\tA\t192.0.2.1\r\nprobe-a\tIN\tA\t192.0.2.70\r\nprobe-aaaa\tIN\tAAAA\t2001:db8::70\r\nprobe-afsdb\tIN\tAFSDB\t1 afs.example.net.\r\nprobe-alias\tIN\tALIAS\ttarget.example.net.\r\nprobe-caa\tIN\tCAA\t0 issue \"ca.example.net\"\r\nprobe-cname\tIN\tCNAME\ttarget.example.net.\r\nprobe-dname\tIN\tDNAME\ttarget.example.net.\r\nprobe-ds\tIN\tDS\t12345 8 2 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\nprobe-hinfo\tIN\tHINFO\t\"PC\" \"Windows\"\r\nprobe-https\tIN\tHTTPS\t1 . alpn=\"h2\"\r\nprobe-loc\tIN\tLOC\t51 30 12.748 N 0 7 39.611 W 0.00m 1m 10000m 10m\r\nprobe-mx\tIN\tMX\t20 mx.example.net.\r\nprobe-naptr\tIN\tNAPTR\t100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:info@example.net!\" .\r\nprobe-ns\tIN\tNS\tns.example.net.\r\nprobe-ptr\tIN\tPTR\thost.example.net.\r\nprobe-rp\tIN\tRP\tadmin.example.net. info.example.net.\r\nprobe-spf\tIN\tSPF\t\"v=spf1 -all\"\r\nprobe-srv\tIN\tSRV\t0 5 443 server.example.net.\r\nprobe-sshfp\tIN\tSSHFP\t1 1 123456789abcdef67890123456789abcdef67890\r\nprobe-svcb\tIN\tSVCB\t1 svc.example.net.\r\nprobe-tlsa\tIN\tTLSA\t3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\nprobe-txt\tIN\tTXT\t\"plain text\"\r\nprobe-uri\tIN\tURI\t10 1 \"https://example.net/\"\r\nprobe-bogus\tIN\tBOGUS\tdata\r\nprobe-generic\tIN\tTYPE65534\t\\# 4 0A000001\r\nprobe-last\tIN\tA\t192.0.2.71\r\n",
+            "method" : "PUT",
+            "target" : "/v2/zones/capture-file.test/masterfile",
+            "type" : "text/plain"
+         },
+         "response" : {
+            "body" : "2026120901",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "zone file with every type, as stored",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-file.test/masterfile"
+         },
+         "response" : {
+            "body" : "$TTL 3600\r\n@\t\tIN SOA\t( ns1.capture-file.test. ; Primary DNS server\r\n\t\t\t  hostmaster.capture-file.test. ; Responsible person\r\n\t\t\t  2026120901   ; Serial number\r\n\t\t\t  7200         ; Refresh\r\n\t\t\t  900          ; Retry\r\n\t\t\t  1209600      ; Expire\r\n\t\t\t  3600       ) ; Minimum TTL\r\n\t\tNS\tns1.capture-file.test.\r\nns1\t\tA\t192.0.2.1\r\nprobe-a\t\tA\t192.0.2.70\r\nprobe-aaaa\t\tAAAA\t2001:db8::70\r\nprobe-afsdb\t\tAFSDB\t1 afs.example.net.\r\nprobe-caa\t\tCAA\t0 issue \"ca.example.net\"\r\nprobe-cname\t\tCNAME\ttarget.example.net.\r\nprobe-dname\t\tDNAME\ttarget.example.net.\r\nprobe-ds\t\tDS\t12345 8 2 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\r\nprobe-generic\t\tTYPE65534\t\\# 4 0A000001\r\nprobe-hinfo\t\tHINFO\t\"PC\" \"Windows\"\r\nprobe-https\t\tHTTPS\t1 . alpn=\"h2\"\r\nprobe-last\t\tA\t192.0.2.71\r\nprobe-loc\t\tLOC\t51 30 12.748 N 0 07 39.611 W 0.00m\r\nprobe-mx\t\tMX\t20 mx.example.net.\r\nprobe-naptr\t\tNAPTR\t100 10 \"u\" \"E2U+sip\" \"!^.*$!sip:info@example.net!\" .\r\nprobe-ns\t\tNS\tns.example.net.\r\nprobe-ptr\t\tPTR\thost.example.net.\r\nprobe-rp\t\tRP\tadmin.example.net. info.example.net.\r\nprobe-spf\t\tSPF\t\"v=spf1 -all\"\r\nprobe-srv\t\tSRV\t0 5 443 server.example.net.\r\nprobe-svcb\t\tSVCB\t1 svc.example.net.\r\nprobe-tlsa\t\tTLSA\t3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\r\nprobe-txt\t\tTXT\t\"plain text\"\r\n",
+            "headers" : {
+               "Content-Type" : "text/plain; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "records of the zone file with every type",
+         "request" : {
+            "method" : "GET",
+            "target" : "/v2/zones/capture-file.test/records"
+         },
+         "response" : {
+            "body" : "[\r\n  {\r\n    \"Name\" : \"capture-file.test\",\r\n    \"Type\" : \"SOA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-file.test. hostmaster.capture-file.test. 2026120901 7200 900 1209600 3600\"\r\n  },\r\n  {\r\n    \"Name\" : \"capture-file.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns1.capture-file.test.\"\r\n  },\r\n  {\r\n    \"Name\" : \"ns1.capture-file.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.1\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-a.capture-file.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.70\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-aaaa.capture-file.test\",\r\n    \"Type\" : \"AAAA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"2001:db8::70\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-afsdb.capture-file.test\",\r\n    \"Type\" : \"AFSDB\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"1 afs.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-caa.capture-file.test\",\r\n    \"Type\" : \"CAA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"0 issue \\\"ca.example.net\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-cname.capture-file.test\",\r\n    \"Type\" : \"CNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"target.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-dname.capture-file.test\",\r\n    \"Type\" : \"DNAME\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"target.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-ds.capture-file.test\",\r\n    \"Type\" : \"DS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"12345 8 2 0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-generic.capture-file.test\",\r\n    \"Type\" : \"TYPE65534\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\\# 4 0A000001\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-hinfo.capture-file.test\",\r\n    \"Type\" : \"HINFO\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"PC\\\" \\\"Windows\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-https.capture-file.test\",\r\n    \"Type\" : \"HTTPS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"1 . alpn=\\\"h2\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-last.capture-file.test\",\r\n    \"Type\" : \"A\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"192.0.2.71\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-loc.capture-file.test\",\r\n    \"Type\" : \"LOC\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"51 30 12.748 N 0 07 39.611 W 0.00m\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-mx.capture-file.test\",\r\n    \"Type\" : \"MX\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"20 mx.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-naptr.capture-file.test\",\r\n    \"Type\" : \"NAPTR\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"100 10 \\\"u\\\" \\\"E2U+sip\\\" \\\"!^.*$!sip:info@example.net!\\\" .\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-ns.capture-file.test\",\r\n    \"Type\" : \"NS\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"ns.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-ptr.capture-file.test\",\r\n    \"Type\" : \"PTR\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"host.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-rp.capture-file.test\",\r\n    \"Type\" : \"RP\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"admin.example.net. info.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-spf.capture-file.test\",\r\n    \"Type\" : \"SPF\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"v=spf1 -all\\\"\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-srv.capture-file.test\",\r\n    \"Type\" : \"SRV\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"0 5 443 server.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-svcb.capture-file.test\",\r\n    \"Type\" : \"SVCB\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"1 svc.example.net.\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-tlsa.capture-file.test\",\r\n    \"Type\" : \"TLSA\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"3 1 1 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"\r\n  },\r\n  {\r\n    \"Name\" : \"probe-txt.capture-file.test\",\r\n    \"Type\" : \"TXT\",\r\n    \"TTL\" : 3600,\r\n    \"Data\" : \"\\\"plain text\\\"\"\r\n  }\r\n]",
+            "headers" : {
+               "Content-Type" : "application/json; charset=UTF-8",
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 200
+         }
+      },
+      {
+         "label" : "delete capture-file.test",
+         "request" : {
+            "method" : "DELETE",
+            "target" : "/v2/zones/capture-file.test"
+         },
+         "response" : {
+            "body" : "",
+            "headers" : {
+               "Server" : "Simple-DNS-Plus/9.1.117 Microsoft-HTTPAPI/2.0"
+            },
+            "status" : 204
+         }
+      }
+   ],
+   "group" : "v2-zone-file-types",
+   "server" : "9.1"
+}

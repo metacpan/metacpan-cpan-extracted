@@ -1,0 +1,3 @@
+%%
+"eof" return EOF;
+"null" return NULL;

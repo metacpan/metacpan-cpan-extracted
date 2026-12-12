@@ -229,9 +229,13 @@ DESCRIPTION
 
         unique
             If set to non-zero value then this property will have to be
-            filled with values that are unique troughout the entire class.
-            Placeholder with that modifier can only be added when there are
-            no objects of that class in the database.
+            filled with values that are unique troughout the entire class --
+            or within each containing object for classes stored in lists
+            deeper than the top level. Placeholder with that modifier can
+            only be added when there are no objects of that class in the
+            database, as they would all get the same default value. An
+            existing field can be made unique with build_structure() if its
+            values are already unique.
 
         An example of adding new single-value property placeholder:
 
@@ -263,6 +267,12 @@ DESCRIPTION
         build_structure() method will adjust the database structure when
         possible, or throw an error if an automatic adjustment is not
         supported.
+
+        That includes indexes: adding 'index' or 'unique' to the description
+        of an existing field builds the index, removing them drops it. A
+        field description without 'index' and 'unique' means that the field
+        should not be indexed at all. Making a field unique fails without
+        any changes if the field already holds duplicate values.
 
         Upon return, the object will have at least the given fields. It can
         have some extra fields that were on the object before, but given

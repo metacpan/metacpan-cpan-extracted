@@ -1,6 +1,51 @@
 https://github.com/amaltsev/XAO-FS
 ----------------------------------
 
+commit 3e551f6967d7000df08746fecfe1f6811d3068a9
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Fri Dec 11 12:16:18 2026 -0800
+
+    Silenced warnings in tests
+
+commit 1609e4bf83b8a26174a160bb0da836f06e4d9a3f
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Fri Dec 11 11:51:25 2026 -0800
+
+    v1.28 Automatic index changes in build_structure()
+    
+    Adding or removing 'index' and 'unique' on an existing field now alters
+    the database instead of throwing a structure mismatch. A description
+    without 'index' and 'unique' means the field should not be indexed, so
+    an index gets dropped when these are removed from the structure.
+    
+    All index changes for a table are applied in one ALTER TABLE, after any
+    maxlength/charset/scale changes. Fields are checked for duplicates before
+    making them unique, within the same container for nested lists, and the
+    255 characters limit is checked against the new maxlength before
+    anything is changed. Physically existing indexes are looked up first, so
+    an index missing from or left over in the table does not break the
+    change.
+    
+    Freshly added unique fields now have index=1 in their in-memory
+    description, the same as after loading the structure from the database.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+commit 2e499a4a4f8176c54a577443e62f9c2525493857
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Fri Dec 11 11:45:14 2026 -0800
+
+    Unique indexes on custom connectors
+    
+    Unique fields in nested lists got their (connector, field) index built on
+    a hard-coded parent_unique_id_ column, failing for lists created with a
+    custom 'connector'. The driver now receives the actual connector field
+    name instead of a 'connected' flag.
+    
+    Added a test case and a get_table_indexes() test helper.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
 commit d9fb3e9be7a9b47f2868f39d2b47d18f72fed419
 Author: Andrew Maltsev <am@ejelta.com>
 Date:   Tue Mar 24 17:57:50 2026 -0700
@@ -65,29 +110,4 @@ Date:   Tue Dec 18 11:32:25 2018 -0800
     "Consider scanning" warning only on lists
     
     It makes no sense on hashes, they can't be scanned.
-
-commit a12fd5a59ed074efe2b73c736c4ea99bfaf1b362
-Merge: 1831e0d 1ab1695
-Author: Andrew Maltsev <am@ejelta.com>
-Date:   Fri Sep 14 16:31:43 2018 -0700
-
-    Merge branch 'master' of github.com:amaltsev/XAO-FS
-
-commit 1831e0d2a921e8ebd4818f1cc27052af7c0f28d7
-Author: Andrew Maltsev <am@ejelta.com>
-Date:   Fri Sep 14 16:21:00 2018 -0700
-
-    v1.22 Added DBD::MariaDB support
-    
-    Newer versions of MariaDB don't compile with DBD::mysql, so now
-    it's possible to use them with DBD::MariaDB driver by passing
-    "dbi_driver=MariaDB" option on connection DSN.
-    
-    No code changes should be necessary.
-
-commit 1ab1695fedf7bc650ccd356a274e9e42d03a0144
-Author: Andrew Maltsev <am@ejelta.com>
-Date:   Sat Aug 25 07:45:25 2018 -0700
-
-    Force ExtUtils::MakeMaker 6.64
 

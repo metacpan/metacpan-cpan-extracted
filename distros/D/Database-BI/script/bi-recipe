@@ -1,0 +1,187 @@
+#!/usr/bin/env perl
+
+# bi-recipe: run a Database::BI recipe from the command line, or from cron.
+#
+# A recipe says which data to read and what to make from it: calculated
+# fields, lookups, canvases and files.  This runs one the way the Recipes page
+# does, through the application's own routes, in this process: the same
+# database_bi.conf (data_dir, model_dir, file_roots, export_dirs) applies, and
+# a canvas it makes is on the running server at once, since both read the same
+# store.  Run nightly, a recipe over a folder of reports keeps its canvas up to
+# date:
+#
+#   15 6 * * * cd /opt/myapp && ./script/bi-recipe recipes/dmarc.recipe
+
+use strict;
+use warnings;
+
+use FindBin qw($Bin);
+use lib "$Bin/../lib";
+
+use Getopt::Long qw(GetOptions :config no_ignore_case);
+use Database::BI::I18N ();
+
+$Database::BI::I18N::LANGUAGE = Database::BI::I18N::from_locale();
+
+my (@opt_set, $opt_dry, $opt_data_dir, $opt_model_dir, $opt_quiet, $opt_help);
+
+GetOptions(
+	'set|s=s'       => \@opt_set,
+	'dry-run|n'     => \$opt_dry,
+	'data-dir|d=s'  => \$opt_data_dir,
+	'model-dir|m=s' => \$opt_model_dir,
+	'quiet|q'       => \$opt_quiet,
+	'help|h'        => \$opt_help,
+) or do { _usage(); exit 2 };
+
+if ($opt_help) { _usage(); exit 0 }
+
+if (@ARGV != 1) {
+	print STDERR "bi-recipe: give one recipe file (or - to read it from STDIN)\n";
+	_usage();
+	exit 2;
+}
+
+my %set;
+for my $pair (@opt_set) {
+	my ($name, $value) = $pair =~ /\A([A-Za-z_][A-Za-z0-9_]*)=(.*)\z/s;
+	unless (defined $name) {
+		print STDERR "bi-recipe: --set takes NAME=VALUE, not '$pair'\n";
+		exit 2;
+	}
+	$set{$name} = $value;
+}
+
+my $text = do {
+	my $fh;
+	if ($ARGV[0] eq '-') {
+		$fh = \*STDIN;
+	} elsif (!open $fh, '<:encoding(UTF-8)', $ARGV[0]) {
+		print STDERR "bi-recipe: cannot read $ARGV[0]: $!\n";
+		exit 2;
+	}
+	local $/;
+	my $t = <$fh>;
+	$t // '';
+};
+
+require Mojo::Server;
+my $app = Mojo::Server->new->build_app('Database::BI');
+$app->log->level('fatal');
+$app->config->{data_dir}  = $opt_data_dir  if defined $opt_data_dir;
+$app->config->{model_dir} = $opt_model_dir if defined $opt_model_dir;
+
+# Whoever can run this can read database_bi.conf, which is all the password
+# protects; the requests go to this process alone, never over the network.
+local $app->config->{password_hash};
+
+require Database::BI::Controller::Dashboard;
+require Mojo::Transaction::HTTP;
+my $c = Database::BI::Controller::Dashboard->new(app => $app, tx => Mojo::Transaction::HTTP->new);
+
+my $result = Database::BI::Controller::Dashboard::run_recipe($c, $text, set => \%set, dry => $opt_dry);
+
+unless ($opt_quiet) {
+	if (defined $result->{title}) {
+		my $verb = !$result->{ok} ? 'Stopped' : $opt_dry ? 'Checked' : 'Ran';
+		print "$verb the recipe \"$result->{title}\"\n";
+	}
+	for my $step (@{ $result->{steps} }) {
+		my $mark = $step->{error} ? 'failed' : $step->{done} ? 'done' : 'would';
+		printf "  line %d: %s [%s]\n", $step->{line}, $step->{what}, $mark;
+	}
+	print "  canvas \"$_->{name}\": $_->{url}\n" for @{ $result->{canvases} };
+	print "  wrote $_->{saved}\n" for @{ $result->{exports} };
+}
+print STDERR "bi-recipe: $_\n" for @{ $result->{errors} }, @{ $result->{warnings} };
+
+exit($result->{ok} ? (@{ $result->{warnings} } ? 3 : 0) : 1);
+
+sub _usage {
+	print <<'USAGE';
+Usage: bi-recipe [options] RECIPE-FILE
+
+Run a Database::BI recipe: save its fields and lookups, make or update its
+canvases and write its files.  A RECIPE-FILE of - reads STDIN.
+
+  -n, --dry-run          read the recipe and find its files; change nothing
+  -s, --set NAME=VALUE   give a variable a value (wins over the recipe's set)
+  -d, --data-dir DIR     the data folder (default: database_bi.conf's)
+  -m, --model-dir DIR    where canvases and fields are kept (default: the conf's)
+  -q, --quiet            print only problems
+  -h, --help             this message
+
+Exit status: 0 done; 1 the recipe has a mistake or a step was refused;
+2 bad arguments; 3 done, but some cards could not be drawn.
+USAGE
+	return;
+}
+
+__END__
+
+=head1 NAME
+
+bi-recipe - run a Database::BI recipe that builds canvases and reports
+
+=head1 SYNOPSIS
+
+    bi-recipe [--dry-run] [--set NAME=VALUE ...] [--data-dir DIR]
+              [--model-dir DIR] [--quiet] RECIPE-FILE
+
+=head1 DESCRIPTION
+
+Reads a recipe (see L<Database::BI/RECIPES>) and carries it out as the Recipes
+page does: each calculated field, lookup, extraction and group is saved, each
+canvas is made (or, when this recipe made it before, brought up to date in
+place) and each export is written.  It uses the application's own routes, in
+this process, so C<database_bi.conf> applies as it does to the server:
+C<file_roots>, C<export_dirs> and the rest.
+
+A recipe over a folder of files (C<data files "~/reports/*.xml">) reads every
+file it matches each time it runs, so running it from cron keeps its canvases
+up to date.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--dry-run>, B<-n>
+
+Read the recipe, find its files and check its formulas; save and write
+nothing.
+
+=item B<--set>, B<-s> I<NAME>=I<VALUE>
+
+A value for the recipe's variable C<$NAME>, which wins over the recipe's own
+C<set> line.  Repeatable.
+
+=item B<--data-dir>, B<-d> I<dir>
+
+=item B<--model-dir>, B<-m> I<dir>
+
+Override C<data_dir> and C<model_dir> from C<database_bi.conf>.
+
+=item B<--quiet>, B<-q>
+
+Print only the problems (on STDERR).
+
+=back
+
+=head1 EXIT STATUS
+
+0 when everything was done; 1 when the recipe has a mistake or the server
+refused a step (the steps before it stay done); 2 for bad arguments; 3 when
+everything was done but some cards could not be drawn (a column the data does
+not have), which are listed on STDERR.
+
+=head1 AUTHOR
+
+Nigel Horne C<< <njh@nigelhorne.com> >>
+
+=head1 LICENCE AND COPYRIGHT
+
+Copyright 2026 Nigel Horne.
+
+Usage is subject to the GPL2 licence terms.
+
+=cut

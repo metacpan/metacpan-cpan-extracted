@@ -291,22 +291,28 @@ you at exit which productions forked most, so you can start with those.
 
 =item (8)
 
-Mark each rule whose action changes nothing but C<$$> with C<%pure>, after its
-action block. Its action then runs without forking. Be careful: nothing
-undoes the side effects of a C<%pure> action, so if it has any, the generated
-strings will be wrong. Calling functions that have side effects counts.
-To check your marks, run B<yagg> with B<-F>, which ignores them (and
-unaction blocks too), and make sure that you get the same strings.
+Write C<YAGG_PURE;> in each action that changes nothing but C<$$>. Its
+action then runs without forking. Be careful: nothing undoes the side
+effects of a C<YAGG_PURE> action, so if it has any, the generated strings
+will be wrong. Calling functions that have side effects counts. To check
+your marks, run B<yagg> with B<-F>, which ignores them (and C<YAGG_UNDO>
+blocks too), and make sure that you get the same strings.
+
+To keep using the file with bison, define both macros in its C<%{ %}> code:
+
+  #define YAGG_UNDO if (0)
+  #define YAGG_PURE
 
 =item (9)
 
-For a rule with side effects, you can add another "unaction" block
-immediately following the action block that reverses the effects. Its action
-then runs without forking too. You don't need to worry about any changes to
-C<$$>---they will be handled automatically. If you have an undo block, and if
-any of the positional parameters such as C<$1> are pointers, you only need to
-delete them if (1) they would normally be deleted in the action block, and (2)
-if you actually use them in the unaction block.
+For a rule with side effects, you can add a C<YAGG_UNDO { ... }> block
+inside the action that reverses the effects. Its action then runs without
+forking too. B<yagg> runs the block after the action, as a separate block,
+so it can't use the action's local variables. You don't need to worry about
+any changes to C<$$>---they will be handled automatically. If you have an
+undo block, and if any of the positional parameters such as C<$1> are
+pointers, you only need to delete them if (1) they would normally be deleted
+in the action, and (2) if you actually use them in the C<YAGG_UNDO> block.
 
 If you compare the F<.yg> file to the original F<.y> file, you'll see that I
 added only one undo block, because all the other action blocks only
@@ -379,8 +385,8 @@ generate.
 Specify any length for the generated strings you want. An error message will
 be displayed if you choose too small a number.
 
-If you only need a few strings, such as one example of each length, give a
-maximum number of strings with B<-n> before the length:
+If you only need a few strings, such as one example of each length, ask for
+that many strings chosen at random with B<-n> before the length:
 
   ./progs/generate -n 1 9
 
@@ -449,21 +455,24 @@ which means that we need to define some return types and add action blocks:
         yyerror("\"a\" can't follow \"b\"!");
       else
         $$.push_back($2);
-    } %pure |
+
+      YAGG_PURE;
+    } |
     node
     {
       $$.clear();
       $$.push_back($1);
-    } %pure ;
+      YAGG_PURE;
+    } ;
 
   node :
-    "a" { $$ = $1; } %pure |
-    "b" { $$ = $1; } %pure ;
+    "a" { $$ = $1; YAGG_PURE; } |
+    "b" { $$ = $1; YAGG_PURE; } ;
 
 In this case, we check the node_list as we build it to make sure that we never
 add an "a" after a "b". The call to C<yyerror> is how the generator knows that
-the string is invalid. Note that I didn't need to write any unaction blocks,
-and could mark every action C<%pure> so that the generator doesn't fork for
+the string is invalid. Note that I didn't need to write any C<YAGG_UNDO> blocks,
+and could mark every action C<YAGG_PURE> so that the generator doesn't fork for
 them, because the actions did not change any state other than C<$$>.
 
 Which method is better? I would use the latter only for constraints which

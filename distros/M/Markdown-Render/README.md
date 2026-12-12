@@ -2,263 +2,326 @@
 
 * [README](#readme)
 * [Installation](#installation)
-  * [Prerequisites](#prerequisites)
-  * [Building and Deploying](#building-and-deploying)
-  * [Building from CPAN](#building-from-cpan)
+  * [From CPAN](#from-cpan)
+  * [Optional dependencies](#optional-dependencies)
+  * [Building from source](#building-from-source)
 * [Usage](#usage)
-* [Tips & Tricks](#tips--tricks)
-  * [&#64;DATE(format)&#64;](#dateformat)
-  * [&#64;GIT_EMAIL&#64;](#gitemail)
-  * [&#64;GIT_USER&#64;](#gituser)
+* [Markdown Directives](#markdown-directives)
   * [&#64;TOC&#64;](#toc)
-  * [&#64;TOC_BACK(optional text)&#64;](#tocbackoptional-text)
-  * [Custom TOC Title](#custom-toc-title)
-  * [Prevent heading from being included in table of contents](#prevent-heading-from-being-included-in-table-of-contents)
-* [Rendering](#rendering)
+  * [&#64;TOC_BACK(optional text)&#64;](#toc_backoptional-text)
+  * [&#64;TOC_TITLE&#64;](#toc_title)
+  * [&#64;DATE(format)&#64;](#dateformat)
+  * [&#64;GIT_EMAIL&#64; and &#64;GIT_USER&#64;](#git_email-and-git_user)
+  * [Excluding headings from the table of contents](#excluding-headings-from-the-table-of-contents)
+* [POD Conversion](#pod-conversion)
+* [Rendering HTML](#rendering-html)
+* [Using a Makefile](#using-a-makefile)
+* [Perl API](#perl-api)
 * [License](#license)
 
-__Updated 2026-04-30__ by anonymouse <rclauer@gmail.com>
+__Updated 2026-12-11__ by Rob Lauer <rclauer@gmail.com>
 
 # README
 
-A quick search regarding how to get a table of contents into my
-markdown yielded only a few hits or projects that seemed a little weighty
-to me, so here's a little Perl script with just a few
-dependencies that you might find useful.  See [Usage](#usage) for more
-information.
+Markdown::Render is a lightweight documentation processing toolkit for
+Perl developers. It began as a utility for adding a table of contents to
+Markdown documents and has evolved into a library and command-line tool
+for three independent operations:
 
-The script will render your markdown as HTML using either the [GitHub
-API](https://docs.github.com/en/rest/markdown) or the Perl module [Text::Markdown::Discount](https://metacpan.org/pod/Text::Markdown::Discount)
+- Enrich Markdown with a table of contents, internal links, dates and
+  Git author metadata.
+- Convert Perl POD to Markdown using compatible internal link anchors.
+- Render Markdown as HTML using the [GitHub Markdown API](https://docs.github.com/en/rest/markdown)
+  or [Text::Markdown::Discount](https://metacpan.org/pod/Text::Markdown::Discount).
 
-A default stylesheet will be applied but you can provide your own
-style sheet as well.
+Use these operations independently or combine them in a documentation
+build. Markdown processing and POD conversion do not require access to
+GitHub.
+
+This README is itself generated from a Markdown template using
+`markdown-render`.
 
 # Installation
 
-## Prerequisites
+## From CPAN
 
-The script has been tested with these versions, but others might work
-too.
-
-| Module                   | Version |
-|--------------------------|---------|
-| `CLI::Simple             | 1.0.11 |
-| `Class::Accessor::Fast`  | 0.51  |
-| `Config::Tiny`           | 2.30  |
-| `Date::Format`           | 2.24  |
-| `HTTP::Request`          | 6.00  |
-| `IO::Scalar`             | 2.113 |
-| `IO::Socket::SSL`        | |
-| `JSON`                   | 4.03  |
-| `HTTP::Tiny`             | 6.36  |
-| `Net::SSLeay`            | |
-| `Readonly`               | 2.05  |
-
-## Building and Deploying
-
-The build will now create a CPAN distribution.
-
+```shell
+cpanm Markdown::Render
 ```
+
+The distribution metadata specifies the required Perl modules; your CPAN
+installer can install them for you.
+
+## Optional dependencies
+
+Install `Pod::Markdown` if you want to convert POD to Markdown:
+
+```shell
+cpanm Pod::Markdown
+```
+
+Install `Text::Markdown::Discount` if you want to render HTML locally:
+
+```shell
+cpanm Text::Markdown::Discount
+```
+
+The default HTML engine uses GitHub's API and requires network access
+and working HTTPS support. Neither optional rendering nor POD conversion
+modules are required for Markdown directive interpolation.
+
+## Building from source
+
+```shell
 git clone https://github.com/rlauer6/markdown-utils.git
+cd markdown-utils
 make && make cpan
+cpanm cpan/Markdown-Render-*.tar.gz
 ```
 
-To deploy the application use `cpanm`
+The project uses CPAN::Maker::Bootstrapper to build its distribution.
+Consult the project's build files for the current development prerequisites.
 
-```
-curl -L https://cpanmin.us | perl - --sudo App::cpanminus
-cpanm -n -v cpan/Markdown-Render-*.tar.gz
-```
-
-## Building from CPAN
-
-```
-cpanm -v Markdown::Render
-```
+[Back to Top](#table-of-contents)
 
 # Usage
 
-```
-Usage:
-     md-utils.pl options [markdown-file]
+The command-line interface accepts a filename or reads from standard input.
+By default it interpolates directives and writes Markdown to standard output.
 
-    Utility to add a table of contents and other goodies to your GitHub
-    flavored markdown.
-
-    *   @TOC@ where you want to see your TOC.
-
-    *   @TOC_BACK@ to insert an internal link to TOC
-
-    *   @DATE(format-str)@ where you want to see a formatted date
-
-    *   @GIT_USER@ where you want to see your git user name
-
-    *   @GIT_EMAIL@ where you want to see your git email address
-
-    *   the --render option to render the HTML for the markdown
-
-  Examples:
-     md-utils.pl README.md.in > README.md
-
-     md-utils.pl -r README.md.in
-
-  Options:
-     -B, --body     default is to add body tag, use --nobody to prevent    
-     -b, --both     interpolates intermediate file and renders HTML
-     -c, --css      css file
-     -e, --engine   github, text_markdown (default: github)
-     -h             help
-     -i, --infile   input file, default: STDIN
-     -m, --mode     for GitHub API mode is 'gfm' or 'markdown' (default: markdown)
-     -n, --no-titl  do not print a title for the TOC
-     -o, --outfile  outfile, default: STDOUT
-     -r, --render   render only, does NOT interpolate keywords
-     -R, --raw      return raw HTML from engine
-     -t, --title    string to use for a custom title, default: "Table of Contents"
-     -v, --version  version
-     -N, --nocss    do not add any CSS link
-
-  Tips:
-    *   Use !# to prevent a header from being include in the table of
-        contents.
-
-        Add your own custom back to TOC message @TOC_BACK(Back to Index)@
-
-    *   Date format strings are based on format strings supported by the
-        Perl module 'Date::Format'.
-
-        The default format is %Y-%m-%d if not format is given.
-
-    *   use the --nobody tag to return the HTML without the
-        <html><body></body></html> wrapper.
-
-        "--raw" mode will also return HTML without wrapper.
+```shell
+markdown-render README.md.in > README.md
+markdown-render --pod lib/My/Module.pm > README.md
+markdown-render --render README.md > README.html
+markdown-render --both README.md.in > README.html
 ```
 
-# Tips & Tricks
+The `--pod` option selects the input format; `--render` and `--both`
+select the processing and output operations.
 
-1. Add &#64;TOC&#64; somewhere in your markdown
-1. Use !# to prevent heading from being part of the table of contents
-1. Finalize your markdown...
-   ```
-   cat README.md.in | md-utils.pl > README.md
-   ```
-1. ...or...kick it old school with a `Makefile` if you like
-   ```
-   FILES = \
-       README.md.in
+| Option | Description |
+|--------|-------------|
+| `--pod` | Convert POD input to Markdown before processing. |
+| `-r`, `--render` | Render HTML without directive interpolation. |
+| `-b`, `--both` | Interpolate directives and render HTML. |
+| `--engine` | `github` (default) or `text_markdown`. |
+| `--mode` | GitHub API mode: `markdown` (default) or `gfm`. |
+| `--infile` | Input filename instead of a positional argument. |
+| `--outfile` | Write to a file instead of standard output. |
+| `--title` | Custom table of contents title; also used as the HTML title when supplied. |
+| `--no-title` | Omit the table of contents heading. |
+| `--css` | Use a custom stylesheet URL. |
+| `-N`, `--nocss` | Omit the stylesheet link. |
+| `-B`, `--body` | Include the HTML document wrapper (default). |
+| `--nobody` | Omit the HTML document wrapper. |
+| `-R`, `--raw` | Return the engine's HTML without anchor postprocessing or a document wrapper. |
+| `-h`, `--help` | Display usage information. |
+| `--version` | Display the version. |
 
-   MARKDOWN=$(FILES:.md.in=.md)
-   HTML=$(MARKDOWN:.md=.html)
-   
-   # interpolate the custom markdown keywords
-   $(MARKDOWN): % : %.in
-       md-utils $< > $@
-   
-   $(HTML): $(MARKDOWN)
-       md-utils -r $< > $@
-   
-   all: $(MARKDOWN) $(HTML)
-   
-   markdown: $(MARKDOWN)
-   
-   html: $(HTML)
-   
-   clean:
-       rm -f $(MARKDOWN) $(HTML)
-   ```
-1. ...and then...
-    ```
-    make all
-    ```
+[Back to Top](#table-of-contents)
+
+# Markdown Directives
+
+Place directives in your Markdown template and run `markdown-render` to
+produce the final document. Directives inside fenced code blocks are
+preserved, so you can document the directives themselves.
+
+## &#64;TOC&#64;
+
+Place this directive at the beginning of a line where the table of contents
+should appear. ATX headings (headings beginning with hash characters)
+outside fenced code blocks are included in the table of contents.
+
+```markdown
+@TOC@
+
+# Introduction
+
+## Getting Started
+
+# Examples
+```
+
+## &#64;TOC_BACK(optional text)&#64;
+
+Insert a link back to the table of contents. The default link text is
+"Back to Table of Contents". Supply your own text if desired:
+
+```markdown
+@TOC_BACK@
+@TOC_BACK(Back to Index)@
+```
+
+## &#64;TOC_TITLE&#64;
+
+Insert the configured table of contents title. The generated table of
+contents uses this directive for its heading.
+
+Use `--title` to customize the title, or `--no-title` to omit the generated
+heading. If you omit the heading, provide a corresponding anchor yourself
+before using back-to-TOC links.
 
 ## &#64;DATE(format)&#64;
 
-Add the current date using a custom format.  Essentially calls the
-Perl function `time2str`.  See `perldoc Date::Format`.
+Insert the current date. The optional format string is passed to
+`Date::Format::time2str`; the default is `%Y-%m-%d`.
 
-If no format is present the default is %Y-%m-%d (YYYY-MM-DD).
-
-_Best practice would be to use a `Makefile` to generate your final
-`README.md` from your `README.md.in` template as shown
-[above](#usage) and generate your `README.md` as the last step before
-pushing your branch to a repository._
-
-Example:
-
-&#64;`DATE(%Y-%m-%d)`&#64;
-
-## &#64;GIT_EMAIL&#64;
-## &#64;GIT_USER&#64;
-
-If you've done something like:
-
-```
-git config --global user.name "Fred Flintstone"
-git config --global user.email "fflintstone@bedrock.org"
+```markdown
+@DATE@
+@DATE(%Y-%m-%d)@
 ```
 
-or
+See `perldoc Date::Format` for supported format strings.
 
-```
+## &#64;GIT_EMAIL&#64; and &#64;GIT_USER&#64;
+
+Insert the Git email address and user name. The CLI reads `.git/config`
+in the current directory and `.gitconfig` in the user's home directory.
+Repository-local values take precedence over global values for each field.
+This is not a complete implementation of Git's configuration hierarchy.
+
+```shell
 git config --local user.name "Fred Flintstone"
 git config --local user.email "fflintstone@bedrock.org"
 ```
 
-...then you can expect to see those in your markdown, otherwise don't
-use the tags.
+For example, the metadata line at the top of this README is generated from:
+
+```markdown
+__Updated @DATE(%Y-%m-%d)@__ by @GIT_USER@ <@GIT_EMAIL@>
+```
+
+If no configured value is found, the renderer supplies placeholder values.
+
+## Excluding headings from the table of contents
+
+Prefix a heading with an exclamation mark to exclude it from the table of
+contents. The exclamation mark is removed during directive interpolation.
+
+```markdown
+!# Heading not included in the TOC
+```
 
 [Back to Top](#table-of-contents)
 
-## &#64;TOC&#64;
+# POD Conversion
 
-Add this tag anywhere in your markdown in include a table of contents.
+Generate a README directly from the POD in a Perl module:
 
-## &#64;TOC_BACK(optional text)&#64;
+```shell
+markdown-render --pod lib/My/Module.pm > README.md
+```
 
-Add &#64;TOC_BACK&#64; anywhere in your markdown template to insert an
-internal link back to the table of contents.
+The converter uses `Pod::Markdown` with a custom fragment normalization
+callback. For example, a POD heading and internal link such as:
 
-@`TOC_BACK`@
+```pod
+=head1 F<project.mk>
 
-@`TOC_BACK(Back to Index)`@
+See L</project.mk>.
+```
+
+produce a Markdown heading and a link to `#projectmk`, rather than
+`#project-mk`.
+
+The same normalization method is used for generated TOC links,
+back-to-TOC links and generated HTML anchors. It lowercases heading text,
+decodes HTML entities, removes punctuation other than underscores and
+hyphens, and converts whitespace to hyphens.
+
+POD links to list items may not have corresponding Markdown anchors.
+Prefer links to headings when writing POD intended for Markdown output.
+Duplicate heading names are not automatically disambiguated.
 
 [Back to Top](#table-of-contents)
 
-## Custom TOC Title
+# Rendering HTML
 
-Use the `--no-title` option if you don't want the script to insert a
-header for the TOC.
-Use the `--title` option if you want a custom header for the TOC.
+Render an existing Markdown document using the default GitHub engine:
 
-## Prevent heading from being included in table of contents
+```shell
+markdown-render --render README.md > README.html
+```
 
-Precede the heading level with bang (!) and that heading will not be
-included in the table of contents.
+Or render locally with Text::Markdown::Discount:
+
+```shell
+markdown-render --render --engine text_markdown README.md > README.html
+```
+
+If the local engine is unavailable, the module warns and falls back to
+GitHub's API. Install the local engine if offline rendering is required.
+
+The renderer postprocesses recognized heading and permalink markup to
+make local fragment links work in standalone HTML. Use `--raw` to bypass
+that processing, or `--nobody` to obtain a postprocessed HTML fragment.
+A default stylesheet is included in wrapped HTML output unless disabled.
+
+Anchor generation and fence recognition cover common documentation
+patterns, not every possible Markdown or HTML construct. In particular,
+complex inline heading markup and nested block structures may require
+manual attention.
 
 [Back to Top](#table-of-contents)
 
-# Rendering
+# Using a Makefile
 
-Using the [GiHub rendering
-API](https://developer.github.com/v3/markdown/), you can create HTML
-pretty easily. So if you want to preview your markdown...you might try:
+Keep the documentation source separate from its generated output. A
+Makefile can regenerate Markdown and HTML when the template changes:
 
+```makefile
+MARKDOWN_RENDER ?= markdown-render
+
+.PHONY: all markdown html clean
+
+all: markdown html
+
+markdown: README.md
+
+html: README.html
+
+README.md: README.md.in
+	$(MARKDOWN_RENDER) $< > $@
+
+README.html: README.md
+	$(MARKDOWN_RENDER) --render $< > $@
+
+clean:
+	rm -f README.md README.html
 ```
-jq --slurp --raw-input '{"text": "\(.)", "mode": "markdown"}' < README.md | \
-  curl -s --data @- https://api.github.com/markdown
+
+Run `make markdown` before committing the generated README, or `make html`
+to produce an HTML preview. If the source is POD instead of a Markdown
+template, use `--pod` in the Markdown generation recipe.
+
+[Back to Top](#table-of-contents)
+
+# Perl API
+
+The same operations are available to Perl applications:
+
+```perl
+use Markdown::Render;
+
+my $md = Markdown::Render->new( infile => 'README.md.in' );
+
+$md->finalize_markdown;
+
+my $markdown = $md->get_markdown;
+
+$md->render_markdown;
+$md->print_html( body => 1 );
 ```
 
-__...but alas you might find that your internal links don't work in
-that rendered HTML...__
+Convert POD without creating a renderer object:
 
-Never fear...the `--render` option of this utility will go ahead and set that right for
-you and munge the HTML so that internal links really work...or at
-least they do for me.
+```perl
+my $markdown = Markdown::Render->pod_to_markdown('module.pod');
+my $anchor   = Markdown::Render->normalize_anchor('project.mk');
+```
 
-```
-md-utils --render README.md > README.html
-```
+See `perldoc Markdown::Render` and `perldoc Markdown::Render::CLI` for
+the full API and command-line documentation.
 
 [Back to Top](#table-of-contents)
 

@@ -17,8 +17,8 @@
 ]>
 <ISBNRangeMessage>
   <MessageSource>International ISBN Agency</MessageSource>
-  <MessageSerialNumber>7ed7b086-b4f2-4179-96d4-4df199e8163c</MessageSerialNumber>
-  <MessageDate>Wed, 9 Dec 2026 17:18:18 UTC</MessageDate>
+  <MessageSerialNumber>065f4a32-3bb2-4689-9caa-6df2a79d24f7</MessageSerialNumber>
+  <MessageDate>Fri, 11 Dec 2026 20:02:55 UTC</MessageDate>
   <EAN.UCCPrefixes>
     <EAN.UCC>
       <Prefix>978</Prefix>
@@ -1941,15 +1941,15 @@
           <Length>0</Length>
         </Rule>
         <Rule>
-          <Range>5000000-5399999</Range>
+          <Range>5000000-5499999</Range>
           <Length>2</Length>
         </Rule>
         <Rule>
-          <Range>5400000-9799999</Range>
+          <Range>5500000-9699999</Range>
           <Length>0</Length>
         </Rule>
         <Rule>
-          <Range>9800000-9999999</Range>
+          <Range>9700000-9999999</Range>
           <Length>3</Length>
         </Rule>
       </Rules>
@@ -6535,19 +6535,19 @@
       <Agency>Algeria</Agency>
       <Rules>
         <Rule>
-          <Range>0000000-1999999</Range>
+          <Range>0000000-2499999</Range>
           <Length>2</Length>
         </Rule>
         <Rule>
-          <Range>2000000-4999999</Range>
+          <Range>2500000-4999999</Range>
           <Length>0</Length>
         </Rule>
         <Rule>
-          <Range>5000000-7499999</Range>
+          <Range>5000000-8249999</Range>
           <Length>3</Length>
         </Rule>
         <Rule>
-          <Range>7500000-9299999</Range>
+          <Range>8250000-9299999</Range>
           <Length>0</Length>
         </Rule>
         <Rule>

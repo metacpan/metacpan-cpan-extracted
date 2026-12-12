@@ -7,6 +7,9 @@ use warnings;
 $SIG{PIPE} = 'IGNORE';
 
 use Test::More;
+use Config ();
+plan skip_all => 'this perl is built without interpreter threads'
+  if !$Config::Config{useithreads};
 use File::Path qw(make_path);
 use File::Spec;
 use FindBin qw($Bin);

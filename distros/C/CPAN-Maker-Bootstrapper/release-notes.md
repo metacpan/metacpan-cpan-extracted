@@ -1,141 +1,224 @@
-# CPAN::Maker::Bootstrapper 2.6.1 Release Notes
+# CPAN::Maker::Bootstrapper 2.6.4 Release Notes
 
 ## Overview
 
-This is a patch release containing targeted improvements to build
-system robustness, the `provides` command, and configuration output
-behavior. The changes fall into three areas: making several build
-behaviors unconditional rather than conditionally guarded, reducing
-unnecessary file rewrites, and strengthening the `provides` command
-with deduplication and explicit `buildspec.yml` integration.
+This release establishes a clearer testing architecture, improves the
+isolation of containerized builds, makes source tidying selective and
+idempotent, and simplifies README generation using Markdown::Render
+2.1.2. It also introduces a migration utility and substantially expands
+the project documentation.
+
+The central change is a separation of responsibilities: distribution
+testing, author dependency installation, author testing, smoke testing,
+and release qualification are independently controlled operations.
+
+---
+
+## Testing Architecture
+
+### Distribution tests
+
+`make test` continues to build the source files as necessary, provision
+required distribution dependencies, invoke `test-local`, and execute the
+tests beneath `t/` in the development tree. Normal distribution construction
+continues to exercise distribution tests through the distribution's own
+build process.
+
+The framework no longer uses `AUTHOR_TESTING`, `RELEASE_TESTING`, or
+`AUTOMATED_TESTING` to dispatch additional test suites from `make test`.
+The `test-all` target has been removed. Individual test scripts may still
+use these environment variables for their own purposes.
+
+`test-local::` remains available for project-specific development testing.
+Packaged distribution tests should not depend on preparation that takes
+place exclusively in this extension target.
+
+### Author tests and their dependencies
+
+Author testing now has two explicit targets:
+
+```shell
+make author-local
+make test-author
+```
+
+`author-local` discovers and installs the dependencies required by the
+selected author tests into the project-local dependency library. It does
+not add those dependencies to the distribution's runtime or test
+requirements.
+
+The new `author-test-requires` target scans the selected test files,
+filters core modules and modules provided by the project, and passes the
+results through the bootstrapper's dependency filter. The corresponding
+`author-test-requires.cpanfile` is regenerated only when its contents
+change. Dependency installation supports the configured `cpm` or `carton`
+installer and the applicable mirror configuration.
+
+`test-author` executes the selected tests without building source files
+or installing dependencies. Run `make check` first if generated sources
+need to be refreshed, and run `make author-local` to provision dependencies.
+
+Both targets use `AUTHOR_TESTS`, which defaults to the `.t` files directly
+beneath `xt/author/`. Subdirectories are no longer searched recursively
+by default. Projects may override the selection in `project.mk` or on the
+command line:
+
+```shell
+make author-local AUTHOR_TESTS=xt/author/optional.t
+make test-author AUTHOR_TESTS=xt/author/optional.t
+```
+
+To restore recursive selection, a project can define:
+
+```makefile
+AUTHOR_TESTS := $(shell find xt/author -type f -name '*.t' -print)
+```
+
+Both targets perform no default operation when the selection is empty.
+This design allows projects to exercise optional features deliberately
+without making those features mandatory distribution dependencies or
+silently skipping their author tests.
+
+### Smoke testing
+
+`test-smoke::` is now an on-demand test runner controlled by `SMOKE_TESTS`,
+rather than a recursive runner for `xt/smoke/`:
+
+```shell
+make test-smoke SMOKE_TESTS=t/01-basic.t
+```
+
+The default recipe does not build sources or install dependencies and
+runs no tests if `SMOKE_TESTS` is empty. Projects can define a default
+selection or extend the target in `project.mk`.
+
+### Release qualification
+
+`test-release::` is now an extension point with no default testing
+procedure. Projects define their own release qualification workflow in
+`project.mk`, including any tests, external services, or preparation
+steps that their release process requires.
+
+The framework no longer automatically runs the tests beneath
+`xt/release/`. Their directory placement alone does not select them for
+execution.
 
 ---
 
 ## Build System Changes
 
-### `SYNTAX_CHECKING` now defaults to `on`
+### Cleaner containerized builds
 
-In `perl.mk`, `SYNTAX_CHECKING` previously had no default value,
-leaving it unset unless explicitly configured. It now defaults to `on`
-unconditionally via `?=`. Projects relying on syntax checking being
-absent by default will now have it enabled unless they explicitly set
-`SYNTAX_CHECKING=off` in `config.mk` or on the command line.
+`make build-ci` now removes the copied `local/` directory from the
+container's `/build` tree before invoking the builder. Dependencies
+installed during development are therefore not carried into the
+containerized build through that directory.
 
-### `deps.mk` include and recipe are now always active
+This improves the ability of the CI build to expose missing dependencies
+and avoids reusing a local Perl library built for a different environment.
+The source checkout mounted at `/src` remains read-only; its local library
+is not deleted.
 
-The `ifneq`/`endif` guard around the `deps.mk` include and its
-regeneration recipe has been removed from `perl.mk`. Inter-module
-dependency discovery now runs unconditionally rather than only under
-certain build configurations. This prevents the `deps.mk` include
-from silently being skipped in configurations where `SCAN` was
-disabled or similar conditions held.
+### Selective tidying with `TIDY_LIST`
 
-### Avoidance of unnecessary file rewrites
+`make tidy` now uses the overridable `TIDY_LIST` variable to determine
+which source files to format. The default selection remains the `.pm.in`
+and `.pl.in` files beneath `lib/` and `bin/`.
 
-Both the `cpanfile.runtime` target in the `Makefile` and the
-`test-requires.cpanfile` target in `test.mk` now write to a
-temporary file and move it into place only when the content has
-actually changed. This prevents downstream `make` targets from
-seeing an updated timestamp on these files when nothing substantive
-changed, avoiding spurious rebuilds.
+To format a single source file:
 
-### `provides` target gains `buildspec.yml` as a prerequisite
+```shell
+make tidy TIDY_LIST=lib/My/Module.pm.in
+```
 
-The `provides` target in the `Makefile` now lists `buildspec.yml` as
-an explicit prerequisite. The `provides` file is rebuilt whenever
-`buildspec.yml` changes, which matters now that the `provides`
-command reads explicit module names from that file (see below).
-
-### Dynamic `MANAGED_MK_FILES` derivation
-
-Both `update.mk` and the `Makefile` now derive `MANAGED_MK_FILES`
-dynamically via a `wildcard` over `BOOTSTRAPPER_DIST_DIR` rather than
-maintaining a static list. `INCLUDES_FILES` is derived from
-`MANAGED_MK_FILES`. Projects that add or remove managed `.mk` files
-through bootstrapper upgrades no longer require manual list updates.
+The existing syntax-checking prerequisite step remains in place.
+Additionally, the recipe compares the tidied output with the original
+source and replaces the source only when the contents differ. Unchanged
+sources retain their timestamps, avoiding unnecessary downstream builds.
 
 ---
 
-## `provides` Command
+## README Generation
 
-`cmd_provides` in `CPAN::Maker::Bootstrapper::Role::Provides` has
-been revised in several ways:
+When a project does not supply `README.md.in`, the managed Makefile now
+uses `markdown-render --pod` to convert the primary module's POD to
+Markdown, then generates the table of contents and interpolates directives.
+The separate `pod2markdown` executable is no longer invoked.
 
-- The internal storage switches from an array (`@provides`) to a
-  hash (`%provides`), deduplplicating entries that appear in both
-  `buildspec.yml` and the `lib/` tree.
-- When `buildspec.yml` is present and contains a `provides` list,
-  those module names are read and used to seed `%provides`. This
-  allows distributions to declare provides for modules that are not
-  discovered automatically from `lib/`.
-- Each explicitly declared module name is validated against a Perl
-  package name pattern. Invalid names cause the command to die with a
-  diagnostic message.
-- `Scalar::Util::reftype` is used to validate that the `provides`
-  value in `buildspec.yml` is an array reference rather than some
-  other structure.
+The POD-based recipe checks for Markdown::Render **2.1.2 or later** and
+`Pod::Markdown` before attempting the conversion. If either is unavailable,
+the recipe issues a warning. Conversion errors are no longer deliberately
+suppressed, and pipeline failure detection is enabled.
 
----
+Markdown::Render 2.1.2 uses a common anchor normalization mechanism for
+POD cross-references, generated TOC links, backlinks, and generated HTML
+anchors. This corrects inconsistencies involving headings such as
+`project.mk` and names containing underscores.
 
-## `CreateBuildConfig` Role
+The `MD_UTILS` configuration variable remains supported, including
+project overrides. `create-build-config` no longer discovers or emits
+`POD2MARKDOWN`; old configuration entries for that tool are harmless.
 
-`_build_config` in `CPAN::Maker::Bootstrapper::Role::CreateBuildConfig`
-no longer unconditionally emits a `SYNTAX_CHECKING` key in the
-generated `build-config.mk`. The key is now only emitted when
-`$defaults{syntax_checking}` is set. When no syntax-checking default
-is configured, the key is omitted entirely, allowing the
-`perl.mk`-level default of `on` to take effect without interference.
+The `README.md.in` processing path is unchanged and does not impose the
+new minimum version check.
 
 ---
 
-## `local.mk`: `CPM_CONFIG` default renamed
+## Migration Utility
 
-The default value of `CPM_CONFIG` has changed from `cpm-config.yaml`
-to `cpm-config.json`. Projects using a `cpm` configuration file under
-the old name will need to rename it or override `CPM_CONFIG` in
-`config.mk`.
+The new `cmb-migration` utility assists with migrating existing projects
+whose editable Perl sources already use `.in` templates into the managed
+bootstrapper framework.
 
----
+The utility stages the source templates, imports them into a temporary
+project, preserves Git history and tracked files where applicable, retains
+version and ChangeLog information, and saves the original Makefile as
+`project.mk`. It preserves the original `buildspec.yml` separately and
+produces a comparison for manual reconciliation. The result is a migration
+tarball rather than an in-place replacement of the original project.
 
-## `git.mk`: Expanded `RECOMMENDED_ARTIFACTS`
-
-The `RECOMMENDED_ARTIFACTS` list used by `make git` to stage files for
-the initial commit now includes `build-mirrors`, `builder`, `cpanfile`,
-`builder.env`, `config.mk`, `project.mk`, `share/`, and `t/`. Items
-that exist in the project are staged; items that do not exist are
-silently skipped.
-
----
-
-## `version.mk`: New `next-release` Target
-
-A new `next-release` target automates the mechanics of starting a new
-release cycle. It checks out `main`, bumps the patch version, creates
-a branch named after the new version, prepends a ChangeLog stub
-(including the new version header and a `VERSION: bump` entry), and
-commits `VERSION` and `ChangeLog`. This replaces a manual sequence of
-steps that was previously performed by hand at the start of each
-release.
+The tracked working tree and index must be clean before migration. The
+result must be reviewed before adoption: reconcile distribution metadata,
+remove obsolete build recipes from `project.mk`, retain project-specific
+logic, and run a clean build and the full applicable test suite. This is
+an assisted migration, not an automatic guarantee of build equivalence.
 
 ---
 
-## Dependency Cleanup (`deps.mk`)
+## Documentation
 
-The `ConfigReader` dependency has been removed from
-`Role/Init.pm`'s entry in `deps.mk`. All `tmp/Bedrock`
-intra-project dependency entries that were added in 2.6.0 from an
-imported project scan have been removed.
+The new `README-TESTING.md` provides a dedicated guide to distribution,
+author, smoke, and release testing, including dependency provisioning,
+explicit test selection, and project-specific testing workflows.
+
+The main README and module POD have been extensively revised to describe
+the current testing architecture, managed build files, dependency
+classification, extension registration, PAUSE publishing, CI operation,
+and common development and troubleshooting workflows. Internal Markdown
+cross-references benefit from the new README generation path.
 
 ---
 
 ## Changes Requiring User Action
 
-- **`SYNTAX_CHECKING` now defaults to `on`**: If your project
-  previously relied on syntax checking being absent by default and
-  lacks the dependencies required for hermetic checking (a local
-  `cpm` or `carton` install), set `SYNTAX_CHECKING=off` in
-  `config.mk` until the environment is configured.
-- **`CPM_CONFIG` default is now `cpm-config.json`**: Rename any
-  existing `cpm-config.yaml` file or add `CPM_CONFIG = cpm-config.yaml`
-  to `config.mk` to preserve the previous behavior.
-
+- **`test-all` and environment-driven test dispatch have been removed.**
+  Update local scripts and CI jobs to invoke the desired testing targets
+  explicitly.
+- **Author tests are no longer recursive by default.** Set `AUTHOR_TESTS`
+  if your project organizes author tests in subdirectories. Use the same
+  selection when installing dependencies and executing tests.
+- **Author dependency installation is explicit.** Run `make author-local`
+  before `make test-author` when provisioning a new environment or when
+  author test dependencies change. Build generated sources separately
+  when necessary.
+- **Smoke and release tests are explicitly selected or project-defined.**
+  Configure `SMOKE_TESTS` and extend `test-release::` in `project.mk` as
+  appropriate. Merely placing files in `xt/smoke/` or `xt/release/` is no
+  longer sufficient to run them through the corresponding targets.
+- **POD-based README generation requires Markdown::Render 2.1.2 or later
+  and Pod::Markdown.** Upgrade the documentation tools if you use this
+  feature. Review any custom internal links that depended on previous
+  anchor normalization behavior.
+- **Refresh managed build files.** After upgrading the installed
+  bootstrapper, run `make update` in existing projects and review any
+  project-specific testing or documentation overrides.

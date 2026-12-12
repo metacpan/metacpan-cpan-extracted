@@ -1,5 +1,326 @@
 Revision history for yagg
 
+2.0000 2026-12-12
+  - On macOS, clang warned about Homebrew's gmpxx.h while building the
+    generated code, which failed the tests that expect no warnings. GMP's
+    headers are now included with -isystem.
+  - clang also warned, while building the generated code on macOS, that the
+    sampler's static members had no definition; the header now declares the
+    instantiations that sampler.cc provides.
+  - The random sampler (-n, -R) skips the lengths a rule can't have when it
+    counts, and counts the trees of grammars with equivalence terminals,
+    such as id_#, by how many instances of each they have, then the ways to
+    give those instances values, instead of once for every number of values
+    already in use. One random string of length 29 of the C grammar in
+    xt/bison_grammars took 55 s, now 0.5 s. A seed gives different strings
+    than before for such grammars.
+  - The random sampler counts with GMP, when the generator is built with
+    it, at lengths with more than 2^128 derivations, and in 128 bits
+    elsewhere, which is faster. The generated GNUmakefile uses GMP when it
+    finds it; YAGG_GMP=no turns it off. Without GMP, -n at such a length
+    says to install it and exits with an error, instead of printing the
+    first strings.
+  - Incompatible change: -n, in yagg and in the generator, prints that many
+    strings of the length chosen uniformly at random, instead of the first
+    ones the search finds: generate -n 10 30 prints 10 random strings of
+    length 30, without generating the rest. It counts the derivations,
+    picks numbers in a random order without repeats, and runs the actions
+    on each derivation it picks, keeping the ones they accept. -S sets the
+    random seed. Equivalence classes are sampled as the search prints them,
+    counting the values the terminals before them use. Lengths with more
+    than 2^128 derivations, which it can't sample yet, get the first
+    strings as before. yagg_check -n checks that many
+    random strings of each length, and now checks them for duplicates too.
+    (Issue #26)
+  - New option -R, in yagg and in the generator, which prints every string
+    of the length in a random order. (Issue #26)
+  - Removed the old random_generator script, which -n replaces.
+  - Incompatible change: unactions and pure actions are written inside the
+    action, so that bison accepts the same file (GitHub #44). End the
+    action's side effects with YAGG_UNDO { ... }, anywhere in the action,
+    where yagg 1 had a second { ... } block after it, and write YAGG_PURE;
+    in an action that only sets $$, where yagg 1 had %pure. For bison,
+    #define YAGG_UNDO if (0) and #define YAGG_PURE as nothing. %pure is now
+    an error that says what to write instead. Two blocks in a row, { A } { B },
+    are now a mid-rule action and an action, as in bison. yagg reports an
+    error only when the second block reads m_error_occurred, which only a
+    yagg 1 unaction can use. YAGG_PURE also works in mid-rule
+    actions. The examples, test grammars and documentation use the new
+    syntax.
+  - A grammar with a "string" literal that no %token declares, such as
+    e : e "+" e | "x" ;, now gets strings as bison's parser reads them,
+    each once. Parse::Yapp, which yagg uses for the parser's tables, has no
+    string literals and stopped with "Unexpected input", so yagg warned and
+    generated every tree, as for e "+" e "+" e twice.
+  - New program yagg_check, which tests the generator for a grammar with
+    bison: "yagg_check grammar.yg [terminals.lg] 5" builds the generator
+    and a bison parser, then checks that the parser accepts every string
+    of lengths 1 to 5, and that none is printed twice. -n checks only some
+    strings of each length, and -t stops after a time limit. A later run
+    with unchanged files and yagg skips the build.
+  - New yagg option -b, which also builds progs/check, a bison parser for
+    the grammar that checks the generator's output.
+  - A token that gets no values from the .lg file or a %token declaration
+    gets its alias as its value, as in %token PLUS "+", so a grammar whose
+    tokens all have aliases needs no .lg file.
+  - The grammars of bison's bistromathic example, dtc, jq, Linux's kconfig,
+    the one true awk, PHP and PostgreSQL, and James A. Roskind's ANSI C
+    grammar, are in xt/bison_grammars, without their actions, for testing
+    yagg with yagg_check. Each keeps its own license.
+  - yagg is now distributed under the GNU General Public License, version 3.
+  - YYABORT in an action drops the string, as YYERROR does, since it too
+    makes bison's parser fail. So does bison's YYNOMEM. YYACCEPT skips the
+    rest of the action and keeps the string.
+  - The tests build the generated code with make -j, one job per CPU,
+    which cut the time "make test" takes from about 10 minutes to 4 on a
+    4-CPU machine.
+  - CFLAGS or LDFLAGS on make's command line, as in yagg -M "CFLAGS=-O0",
+    replaced the -I and -L directories that the generated GNUmakefile adds
+    to them, so the build failed. They now keep those directories.
+
+1.4400  2026-12-11
+  - The shared forest is lazy: it computes each next string from the
+    grammar as it goes, like a generator in Python, instead of building
+    every alternative of every nonterminal at every length before the
+    first string. It keeps only whether each symbol has strings at each
+    length, and the first derivation of each one it has used. The string
+    counts are gone, as nothing used them. PostgreSQL's first string at
+    length 6 (generate -n 1 6) took 55 s and 10.8 GB, and now takes
+    0.01 s and 19 MB, as do lengths up to 50; its first 100,000 strings
+    took 53 s and now take 0.04 s. Generating every string
+    costs about the same as before, up to a third more on the test
+    grammars with the most alternatives, and the output is unchanged.
+  - Generate exactly the parse trees that bison's parser builds. yagg
+    used to apply precedence only to the operator productions of one
+    nonterminal, so jq, PHP and PostgreSQL got strings twice and strings
+    that bison rejects, from %prec on productions without an operator
+    (FIELD %prec NONOPT, relation_expr %prec UMINUS), yield vs. yield
+    expr, and prefix operators across nonterminals. Conflicts that the
+    precedence declarations don't resolve now follow bison's defaults too,
+    a shift or the earlier rule, so an ambiguous grammar such as C's
+    dangling else gives each string once, as bison parses it. yagg builds
+    the parser's tables with Parse::Yapp and makes copies of nonterminals
+    for the parser states and tokens that change the trees, named like
+    expr_parse_1 (formerly expr_prec_1). A grammar without conflicts is
+    unchanged. Checked against bison on jq, awk and PHP to length 5 and
+    PostgreSQL to length 4. New test grammar t/grammars/parser_choices.
+  - Faster generation for grammars with mutually recursive rules. The
+    shortest length of each production, which the generator uses to skip
+    productions that can't fit, was computed wrongly for recursive rules:
+    expr : expr '*' expr got 1 instead of 3, so the generator searched for
+    strings at lengths where there were none. It is now computed exactly.
+    On PostgreSQL's grammar after precedence, a_expr at length 2 took 54 s
+    and now takes 0.01 s. The output is unchanged.
+  - A terminal value with two question marks in a row, such as PHP's
+    "??=", prints as written. The C++ compiler used to read it as a
+    trigraph, so "??=" printed as "#" and "??/" broke the build. Found in
+    PHP's grammar.
+  - Build the generator for grammars with thousands of rules. The library
+    used to be archived with one command, which failed with "Argument list
+    too long" for PostgreSQL's grammar.
+  - The ambiguity check asks bison for counterexamples only when there are
+    at most ten conflicts. The search can take seconds per conflict, so a
+    grammar with hundreds of conflicts made yagg seem to hang.
+  - A production without an action whose value is its first symbol's (the
+    default $$ = $1) no longer declares an unused $$, which clang warns
+    about (-Wunused-private-field) and which broke the tests on macOS.
+  - Rules and tokens can have any name, such as and, not, class, string,
+    list, size_t, printf, EOF, NULL or Rule. Each one's C++ class is now
+    its name with a yagg_ prefix (yagg_expr for expr), so it can't clash
+    with C++ keywords, the standard library, macros or yagg's own classes.
+    These class names are internal to the generator; use "generate <rule>
+    <length>" to generate a rule's strings. File names are unchanged. The
+    fault_trees examples' identifier_list tests now run the generator
+    instead of using the class. A replacement src/progs/generate.cc given
+    with -u must use the prefixed name for its start rule, as
+    logical_expressions_constrained now does (yagg_wfe_nonterminal).
+  - Honor precedence given through a token's alias, as in %left "+" with
+    %token PLUS "+", in either order. yagg used to ignore it, so it
+    printed strings such as n + n + n twice. Also, a precedence
+    declaration before a token's %token no longer warns "Token redefined".
+    Found in Bison's bistromathic example and the grammars of jq and PHP.
+  - Fix a crash ("Can't use string as an ARRAY ref") when a token that
+    only names a precedence level for %prec has a value in the .lg file.
+    Found in the grammars of jq, PHP, PostgreSQL and awk.
+  - YYERROR in an action drops the string, as a call to yyerror() does,
+    and skips the rest of the action, as in yacc and bison.
+  - Honor %left, %right, %nonassoc, %precedence and %prec. yagg used to
+    ignore them, generating each string once for every parse, so a string
+    such as 1 + 2 * 3 came out twice, and strings that bison rejects, such
+    as a < b < c for a %nonassoc "<". yagg now rewrites each nonterminal's
+    operator productions so that it derives exactly the parse trees that
+    bison builds, including low-precedence prefix operators that start a
+    right operand (a == not b). Checked against bison by trying every
+    string up to length 9 on several grammars. Tokens that only name a
+    precedence level for %prec no longer need a value in the .lg file.
+    (GitHub #23)
+  - A grammar can give a terminal's values in its %token declaration, with
+    the terminal file's syntax, so that it needs no .lg file:
+    %token VARIABLE [ x | y ], %token OP ( "+" | "-" ), [ "id_#" ] and
+    ( class Name ) or [ class Name ]. (GitHub #31)
+  - Mid-rule actions can read the values of the symbols before them ($1 and
+    so on) and set their own $$, typed with <type>{ ... }, $<type>$, or
+    $<type>n in a later action. (GitHub #42)
+  - Read Bison 3.8 grammar syntax (GitHub #41). yagg's grammar parser now
+    follows Bison's own grammar (src/parse-gram.y), and reads Bison's own
+    grammar file:
+    - %code blocks (all go in the generated code like %{ %}; %code top
+      first), and several %{ %} blocks, of which only the first was used
+    - %define api.value.type variant, union and {type}: <type> is a C++
+      type, or every nonterminal has that type
+    - Named references: exp[left], $left, $[name], and symbols' own names
+    - %empty, %nterm, %precedence, several %start symbols, tags in the
+      middle of %token, <*> and <>, _("alias"), hexadecimal numbers
+    - Semantic predicates, %?{ expression }, which drop the string when
+      false
+    - Names with dots and dashes, such as string.opt, which become
+      string_dot_opt in the generated code
+    - Options that only change bison's parser are read and ignored, with a
+      warning the first time each is used: %require, %skeleton, %language,
+      %header, %glr-parser, %destructor, %printer, %initial-action, and
+      the rest. %define is ignored without a warning, except for
+      api.value.type. %dprec and %merge are ignored too.
+    - An unknown directive is an error, instead of being read as % and a
+      name.
+    - Several %start symbols: generate prints the strings of each in turn,
+      under "Start symbol <name>:", with -n counting each one's strings;
+      "generate b 5" generates from b alone. A grammar with one start
+      symbol prints as before.
+  - With several %start symbols, generate warns on stderr about each start
+    symbol that has no strings of the length asked for, and gives its
+    shortest length when that is longer.
+  - generate given an unknown rule name lists the rules instead of
+    crashing.
+  - Read yacc grammars like the old pltplp.net lex and yacc tutorial's
+    calculator (GitHub #24):
+    - Without %union or api.value.type, nonterminals whose values actions
+      use get type YYSTYPE, which is int unless the grammar's code defines
+      it (#define YYSTYPE double)
+    - Any token that no rule uses needs no definition in the .lg file, not
+      only one that names a precedence level
+    - A main() at the end of the grammar is renamed instead of clashing
+      with generate's, and yyparse() is given a stub. A yyerror() there,
+      such as int yyerror(const char *s), now drops the string when an
+      action calls it instead of being called in place of yagg's.
+    - .lg files accept return(NAME);
+    - A number terminal with a decimal point, such as ( 1 | 2.5 ), is a
+      double instead of "unsigned double", which didn't compile
+  - Fix strings with identifiers out of order, such as "id_2 id_2 id_1
+    id_1" for s : ID ID ID ID with ID = ["id_#"], when an action fails.
+    The generator then skips back to the last rule the action looked at,
+    but the rules it skipped kept their equivalence values, so the rule it
+    skipped to could take a value that no earlier terminal held. Found with
+    the fixed fault_trees_constrained example below, which printed 180
+    fault trees of length 16 for 81 different ones. (GitHub #33)
+  - fault_trees_constrained example: generate every fault tree. The
+    definitions had to be both in type order and start with the system
+    event, so a tree whose system event isn't of the first type used, such
+    as an OR gate over an AND gate, was never generated. The system event's
+    definition now comes first, then the rest in type order. At lengths up
+    to 19, it generates every fault tree that the fault_trees example does,
+    up to renaming and reordering. (GitHub #33)
+  - Fix missing tokens in generated strings when a nonterminal can derive
+    the empty string: exp : t | exp PLUS t ; t : | NUM ; gave "+ + + 1"
+    twice at length 5, instead of "+ + + + 1" and "1 + + + 1". A rule that
+    had printed no tokens kept reusing its empty output after it changed.
+    This happened for nonterminals with actions, which are never cached,
+    and for all of them with -c. (GitHub #45)
+  - Accept more bison and yacc grammar syntax. Found by generating every
+    Bison grammar of up to 7 tokens from Bison's own grammar and comparing
+    what bison and yagg accept:
+    - A nonterminal's rules can be split into groups (a : x ; b : y ;
+      a : z ;), as yacc and bison allow. Before, "Non-terminal redefined".
+    - A mid-rule action in the first rule no longer becomes the start
+      symbol, and grammars with mid-rule actions compile (their nonterminals
+      were named like @1-0, which isn't a C++ name). Mid-rule actions that
+      use $$ or $n are reported as unsupported. (GitHub #42)
+    - %type can name tokens, as in bison (%token NUM / %type <i> NUM e).
+      Before, NUM became a nonterminal and the grammar "derives nothing".
+    - The types given by %token, %type, %left, %right and %nonassoc come
+      from the grammar parser. Before, a regular expression read them one
+      line at a time, so a declaration spanning lines lost the types after
+      its first line, and one sharing a line with other text could type the
+      wrong symbols.
+    - %token-table and %expect-rr no longer read as %token and %expect.
+    - %type without a <tag>, character literals in %token (%token '+'),
+      with an alias too (%token '+' "plus"), token numbers in %left,
+      %right and %nonassoc, and a named %union.
+    - A character literal after a token name in %token is a token of its
+      own, as in bison, instead of the name's alias: %token PLUS '+'
+      declares two tokens. Only a string ("plus") can be an alias.
+    - %defines "file", %output "file", %name-prefix "x" and
+      %file-prefix "x" without =, and %parse-param, %lex-param and %param
+      with their { code } arguments, which yagg ignores with a warning.
+    - Grammar declarations in the rules section, followed by ";".
+    - Another alternative after a rule's ";" (a : x ; | y ;).
+    - %prec with a symbol that has no precedence is a warning, not an
+      error, as in bison.
+  - Faster generation for grammars whose actions read values or that have
+    long productions: basic_event_models at length 24 runs 56% fewer
+    instructions (0.41 s -> 0.21 s), logical_expressions_constrained at
+    length 10 33% fewer (1.7 s -> 1.3 s at length 11), fault_trees at
+    length 16 7% fewer. Grammars whose strings all come from the forest,
+    such as hexadecimal, don't change. (GitHub #21, #25)
+    - A nonterminal found the production it was using, for $n in actions,
+      by trying dynamic_cast to each one in turn, which took about a
+      quarter of the time of logical_expressions_constrained. It now
+      compares pointers.
+    - Once the allocation cache holds every way a rule list's length can be
+      split among its rules, the search steps through it instead of trying
+      every split again. Not for grammars where a nonterminal can derive
+      itself at the same length, whose valid splits depend on context.
+  - A terminal's values can come from a C++ class of your own, for word lists
+    too long to write out or values that are easier to compute:
+    class Nouns return NOUN; in the .lg file, or [ class Names ] for an
+    equivalence class, which may have unboundedly many values. See "Classes
+    of Values" in the yagg documentation. (GitHub #28)
+  - Numeric ranges in the .lg file: int[1..1000], int[0..100 by 5],
+    float[0.0..10.0 by 0.5], and float[0.0..1.0], which has 101 values,
+    every hundredth. Values are exact decimals, printed with as many decimals
+    as the range is written with: 0.3, not 0.30000000000000004. The end is
+    a value when a whole number of steps reaches it. A range's values are
+    long long or double, or the terminal's %token type. See "Numeric
+    Ranges" in the yagg documentation. (Requested by Casiano Rodriguez
+    Leon.) (GitHub #27)
+  - Each kind of terminal now has a base class in the generator
+    (Simple_Terminal_Rule, Alternation_Terminal_Rule,
+    Equivalence_Terminal_Rule), so the generated terminal classes only say
+    what their values are. (GitHub #25)
+  - Fix %{ %} blocks with a declaration right after a comment (defined in
+    every file, so linking failed) or a class with member functions (cut at
+    its first ";", so it didn't compile).
+  - Alternations and equivalence classes in the .lg file accept plain words
+    without quotes: ( red | green ) and [ x | y ]. (GitHub #32)
+  - Other values in the .lg file need no quotes either, unless they have
+    spaces, double quotes or | ( ) [ ] { }: ( foo-bar | += | 3d ),
+    [ id_# ], class and return in lists, and a value on its own, as in
+    -> return ARROW;. Numbers stay numbers. A "#" in an alternation or
+    equivalence class is now just a "#" instead of a syntax error; it makes
+    a generator only alone in square brackets. (GitHub #32)
+  - When bison is installed, yagg runs it on the grammar, without actions,
+    and warns about conflicts that precedence doesn't resolve, which hint
+    that the generator will print some strings more than once. With bison
+    3.7 or later it also prints strings that have two parse trees, which
+    prove the grammar ambiguous, such as C's dangling else. Set YAGG_BISON
+    to an empty value to skip the check. (GitHub #22)
+  - yagg warns about a grammar in which a nonterminal can derive itself
+    without using up any input, naming the cycle. Such a grammar has
+    infinitely many derivations of each string, so the generator may repeat
+    strings or never finish. (GitHub #37)
+  - Fix generated code that didn't compile for nonterminals named like
+    standard library names: initializer_list, which clashed with
+    std::initializer_list, and pointer, reference, iterator and other
+    typedefs of the list class that rule lists are built on. Generated code
+    now refers to rule classes as ::name. Found running the ANSI C grammar.
+  - Productions without an action block get bison's default action
+    $$ = $1, when the first symbol has the nonterminal's type. Before, the
+    value of such a nonterminal was left uninitialized (or a newly allocated
+    default value for pointer types). (GitHub #30)
+  - Fix %type, %token and precedence declarations that name several
+    symbols, such as %type <number> exp term: only a single symbol got its
+    type. A %union member written as string *text now gets type string*.
+  - Move the TODO items to GitHub issues and remove the TODO file
+
 1.4300  2026-12-09
   - Faster generation, with far less memory, for grammars with nonterminals
     that have no actions or equivalence terminals below them. hexadecimal at
@@ -122,6 +443,8 @@ Revision history for yagg
     YAGG_CXX and so on to use other programs.
   - On a BSD find, such as macOS's, adapt the generated makefile at run time
   - Report bugs on GitHub Issues instead of RT
+  - The dist's metadata gives the repository, the bug tracker and the
+    license (gpl_2). (Suggested by Paul Howarth.)
   - The generated code's utilities no longer need File::Slurper, which was never
     a prerequisite. Also fix a syntax error in compute_coverage.pl.
     https://rt.cpan.org/Ticket/Display.html?id=130526

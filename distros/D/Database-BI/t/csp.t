@@ -175,8 +175,8 @@ subtest 'the page loads only what its policy allows' => sub {
 	page_loads_allowed("/graph$sales&x=sale_date&y=amount", 'line chart');
 
 	SKIP: {
-		skip 'HTML::OSM 0.14 is not installed', 1
-			unless eval { require HTML::OSM; HTML::OSM->VERSION(0.14); 1 };
+		skip 'HTML::OSM 0.20 is not installed', 1
+			unless eval { require HTML::OSM; HTML::OSM->VERSION(0.20); 1 };
 		my $dir = tempdir(CLEANUP => 1);
 		my $csv = File::Spec->catfile($dir, 'points.csv');
 		open my $fh, '>', $csv or BAIL_OUT("cannot write $csv: $!");
@@ -217,8 +217,8 @@ subtest 'inline script runs only by the nonce' => sub {
 	scripts_by_nonce("/bar$sales&cat=nosuch&val=amount", '400 page', { Accept => 'text/html' });
 
 	SKIP: {
-		skip 'HTML::OSM 0.14 is not installed', 1
-			unless eval { require HTML::OSM; HTML::OSM->VERSION(0.14); 1 };
+		skip 'HTML::OSM 0.20 is not installed', 1
+			unless eval { require HTML::OSM; HTML::OSM->VERSION(0.20); 1 };
 		my $dir = tempdir(CLEANUP => 1);
 		my $csv = File::Spec->catfile($dir, 'points.csv');
 		open my $fh, '>', $csv or BAIL_OUT("cannot write $csv: $!");

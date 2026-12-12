@@ -165,8 +165,8 @@ void Report()
     cerr << line << endl;
   }
 
-  cerr << "yagg generator: to avoid forking, mark a production %pure if its "
-    "action only changes $$, or give it an unaction block." << endl;
+  cerr << "yagg generator: to avoid forking, write YAGG_PURE; in an action "
+    "that only changes $$, or end the action with a YAGG_UNDO { } block." << endl;
 }
 
 // ---------------------------------------------------------------------------
@@ -240,8 +240,8 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
 
   if (depth >= MAX_CHECKPOINT_DEPTH)
     Fail("too many action blocks in effect at once; giving up to avoid "
-      "running out of processes. Mark productions %pure or give them "
-      "unaction blocks to fork less.");
+      "running out of processes. Mark actions YAGG_PURE or give them "
+      "YAGG_UNDO blocks to fork less.");
 
   if (in_production >= MAX_PRODUCTIONS)
     in_production = MAX_PRODUCTIONS - 1;
@@ -411,6 +411,16 @@ unsigned long Checkpoint::Count_String()
     return ++strings_before_forking;
 
   return ++shared->strings;
+}
+
+// ---------------------------------------------------------------------------
+
+unsigned long Checkpoint::Strings_Printed()
+{
+  if (shared == NULL)
+    return strings_before_forking;
+
+  return shared->strings;
 }
 
 // ---------------------------------------------------------------------------

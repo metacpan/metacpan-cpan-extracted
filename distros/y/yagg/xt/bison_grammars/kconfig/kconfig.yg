@@ -1,0 +1,301 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+/* Modified for yagg on 11 December 2026 from scripts/kconfig/parser.y in https://github.com/torvalds/linux:
+   its actions, value types, code and code-only declarations were removed. */
+/*
+ * Copyright (C) 2002 Roman Zippel <zippel@linux-m68k.org>
+ */
+
+
+%token  T_HELPTEXT
+%token  T_WORD
+%token  T_WORD_QUOTE
+%token T_BOOL
+%token T_CHOICE
+%token T_CLOSE_PAREN
+%token T_COLON_EQUAL
+%token T_COMMENT
+%token T_CONFIG
+%token T_DEFAULT
+%token T_DEF_BOOL
+%token T_DEF_HEX
+%token T_DEF_INT
+%token T_DEF_STRING
+%token T_DEF_TRISTATE
+%token T_DEPENDS
+%token T_ENDCHOICE
+%token T_ENDIF
+%token T_ENDMENU
+%token T_HELP
+%token T_HEX
+%token T_IF
+%token T_IMPLY
+%token T_INT
+%token T_MAINMENU
+%token T_MENU
+%token T_MENUCONFIG
+%token T_MODULES
+%token T_ON
+%token T_OPEN_PAREN
+%token T_PLUS_EQUAL
+%token T_PROMPT
+%token T_RANGE
+%token T_SELECT
+%token T_SOURCE
+%token T_STRING
+%token T_TRANSITIONAL
+%token T_TRISTATE
+%token T_VISIBLE
+%token T_EOL
+%token  T_ASSIGN_VAL
+
+%left T_OR
+%left T_AND
+%left T_EQUAL T_UNEQUAL
+%left T_LESS T_LESS_EQUAL T_GREATER T_GREATER_EQUAL
+%nonassoc T_NOT
+
+%type  nonconst_symbol
+%type  symbol
+%type  type default
+%type  expr
+%type  if_expr
+%type  end
+%type  if_entry menu_entry choice_entry
+%type  assign_val
+%type  assign_op
+
+%%
+input: mainmenu_stmt stmt_list | stmt_list;
+
+/* mainmenu entry */
+
+mainmenu_stmt: T_MAINMENU T_WORD_QUOTE T_EOL
+;
+
+stmt_list:
+	  /* empty */
+	| stmt_list assignment_stmt
+	| stmt_list choice_stmt
+	| stmt_list comment_stmt
+	| stmt_list config_stmt
+	| stmt_list if_stmt
+	| stmt_list menu_stmt
+	| stmt_list menuconfig_stmt
+	| stmt_list source_stmt
+	| stmt_list T_WORD error T_EOL	
+	| stmt_list error T_EOL		
+;
+
+stmt_list_in_choice:
+	  /* empty */
+	| stmt_list_in_choice comment_stmt
+	| stmt_list_in_choice config_stmt
+	| stmt_list_in_choice if_stmt_in_choice
+	| stmt_list_in_choice error T_EOL	
+;
+
+/* config/menuconfig entry */
+
+config_entry_start: T_CONFIG nonconst_symbol T_EOL
+;
+
+config_stmt: config_entry_start config_option_list
+;
+
+menuconfig_entry_start: T_MENUCONFIG nonconst_symbol T_EOL
+;
+
+menuconfig_stmt: menuconfig_entry_start config_option_list
+;
+
+config_option_list:
+	  /* empty */
+	| config_option_list config_option
+	| config_option_list depends
+	| config_option_list help
+;
+
+config_option: type prompt_stmt_opt T_EOL
+;
+
+config_option: T_PROMPT T_WORD_QUOTE if_expr T_EOL
+;
+
+config_option: T_TRANSITIONAL T_EOL
+;
+
+config_option: default expr if_expr T_EOL
+;
+
+config_option: T_SELECT nonconst_symbol if_expr T_EOL
+;
+
+config_option: T_IMPLY nonconst_symbol if_expr T_EOL
+;
+
+config_option: T_RANGE symbol symbol if_expr T_EOL
+;
+
+config_option: T_MODULES T_EOL
+;
+
+/* choice entry */
+
+choice: T_CHOICE T_EOL
+;
+
+choice_entry: choice choice_option_list
+;
+
+choice_end: end
+;
+
+choice_stmt: choice_entry stmt_list_in_choice choice_end
+;
+
+choice_option_list:
+	  /* empty */
+	| choice_option_list choice_option
+	| choice_option_list depends
+	| choice_option_list help
+;
+
+choice_option: T_PROMPT T_WORD_QUOTE if_expr T_EOL
+;
+
+choice_option: T_DEFAULT nonconst_symbol if_expr T_EOL
+;
+
+type:
+	  T_BOOL		
+	| T_TRISTATE		
+	| T_INT			
+	| T_HEX			
+	| T_STRING		
+
+default:
+	  T_DEFAULT		
+	| T_DEF_BOOL		
+	| T_DEF_HEX		
+	| T_DEF_INT		
+	| T_DEF_STRING		
+	| T_DEF_TRISTATE	
+
+/* if entry */
+
+if_entry: T_IF expr T_EOL
+;
+
+if_end: end
+;
+
+if_stmt: if_entry stmt_list if_end
+;
+
+if_stmt_in_choice: if_entry stmt_list_in_choice if_end
+;
+
+/* menu entry */
+
+menu: T_MENU T_WORD_QUOTE T_EOL
+;
+
+menu_entry: menu menu_option_list
+;
+
+menu_end: end
+;
+
+menu_stmt: menu_entry stmt_list menu_end
+;
+
+menu_option_list:
+	  /* empty */
+	| menu_option_list visible
+	| menu_option_list depends
+;
+
+source_stmt: T_SOURCE T_WORD_QUOTE T_EOL
+;
+
+/* comment entry */
+
+comment: T_COMMENT T_WORD_QUOTE T_EOL
+;
+
+comment_stmt: comment comment_option_list
+;
+
+comment_option_list:
+	  /* empty */
+	| comment_option_list depends
+;
+
+/* help option */
+
+help_start: T_HELP T_EOL
+;
+
+help: help_start T_HELPTEXT
+;
+
+/* depends option */
+
+depends: T_DEPENDS T_ON expr if_expr T_EOL
+;
+
+/* visibility option */
+visible: T_VISIBLE if_expr T_EOL
+;
+
+/* prompt statement */
+
+prompt_stmt_opt:
+	  /* empty */
+	| T_WORD_QUOTE if_expr
+;
+
+end:	  T_ENDMENU T_EOL	
+	| T_ENDCHOICE T_EOL	
+	| T_ENDIF T_EOL		
+;
+
+if_expr:  /* empty */			
+	| T_IF expr			
+;
+
+expr:	  symbol				
+	| symbol T_LESS symbol			
+	| symbol T_LESS_EQUAL symbol		
+	| symbol T_GREATER symbol		
+	| symbol T_GREATER_EQUAL symbol		
+	| symbol T_EQUAL symbol			
+	| symbol T_UNEQUAL symbol		
+	| T_OPEN_PAREN expr T_CLOSE_PAREN	
+	| T_NOT expr				
+	| expr T_OR expr			
+	| expr T_AND expr			
+;
+
+/* For symbol definitions, selects, etc., where quotes are not accepted */
+nonconst_symbol: T_WORD ;
+
+symbol:	  nonconst_symbol
+	| T_WORD_QUOTE	
+;
+
+/* assignment statement */
+
+assignment_stmt:  T_WORD assign_op assign_val T_EOL	
+
+assign_op:
+	  T_EQUAL	
+	| T_COLON_EQUAL	
+	| T_PLUS_EQUAL	
+;
+
+assign_val:
+	/* empty */		;
+	| T_ASSIGN_VAL
+;
+

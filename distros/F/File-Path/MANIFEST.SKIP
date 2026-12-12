@@ -34,9 +34,11 @@ svndiff/
 ^init
 ^results
 ^htmlify
-.git/
 ^MYMETA.*
 \.gitignore
+\B\.git\b
+\B\.github\b
+
 \.travis.yml
 \.appveyor.yml
 ^README.md

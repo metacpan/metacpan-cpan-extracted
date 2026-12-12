@@ -1,5 +1,6 @@
 #include "generator/rule/rule.h"
 #include "generator/utility/utility.h"
+#include "generator/sampler/sampler.h"
 
 // ---------------------------------------------------------------------------
 
@@ -23,6 +24,8 @@ Rule::Rule()
   m_needs_reset = true;
   m_accessed = false;
   m_is_terminal = false;
+  m_sample = NULL;
+  m_sample_given = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -39,6 +42,7 @@ void Rule::Initialize(const unsigned int in_allowed_length, const Rule *in_previ
   m_previous_rule = in_previous_rule;
   m_needs_reset = true;
   m_accessed = false;
+  m_sample_given = false;
 
   Mark_Changed();
 }
@@ -94,8 +98,11 @@ void Rule::Append_Token(const string &in_token, string &out_string)
 void Rule::Render(string &out_string) const
 {
   // Unchanged since it was rendered where the output has got to, so its
-  // tokens are still there
+  // tokens are still there. A rule that rendered no tokens and was then
+  // marked changed has m_output_start == s_output_unchanged, and must be
+  // rendered again: it may have tokens now.
   if (s_output_reusing && m_output_start == s_output_position &&
+      m_output_start < s_output_unchanged &&
       m_output_end <= s_output_unchanged)
   {
     s_output_position = m_output_end;
@@ -158,6 +165,34 @@ void Rule::Reset_String()
   m_is_valid = true;
   m_needs_reset = false;
   m_accessed = false;
+  m_sample_given = false;
+}
+
+// ---------------------------------------------------------------------------
+
+const bool Rule::Check_For_Sampled_Terminal_String()
+{
+  if (Needs_Reset())
+    this->Reset_String();
+
+  // Done: give up an equivalence terminal's value, as it does when it runs
+  // out of values, so that the next sample starts with none in use
+  if (m_sample_given)
+  {
+    Release_Claims();
+    return false;
+  }
+
+  // A terminal's strings come in the order that the sampler numbered them.
+  // An equivalence terminal's depend on the values that the ones before it
+  // use, as the sampler counted them.
+  for (unsigned int i = 0; i <= m_sample->token; i++)
+    if (!Check_For_String())
+      return false;
+
+  m_sample_given = true;
+
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +235,12 @@ const bool Rule::Needs_Reset() const
 // ---------------------------------------------------------------------------
 
 void Rule::Undo_Live_Actions()
+{
+}
+
+// ---------------------------------------------------------------------------
+
+void Rule::Release_Claims()
 {
 }
 

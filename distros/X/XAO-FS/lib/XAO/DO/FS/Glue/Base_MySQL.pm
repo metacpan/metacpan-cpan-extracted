@@ -141,7 +141,7 @@ B<Note:> Indexes only work with MySQL 3.23 and later.
 
 sub add_field_integer ($$$$$) {
     my $self=shift;
-    my ($table, $name, $index, $unique, $min, $max, $default, $connected, $fdesc) = @_;
+    my ($table, $name, $index, $unique, $min, $max, $default, $connector_field, $fdesc) = @_;
 
     $name.='_';
 
@@ -158,15 +158,15 @@ sub add_field_integer ($$$$$) {
     my $cn=$self->connector;
     $cn->sql_do($sql, [$default // 0]);
 
-    if(($index || $unique) && (!$unique || !$connected)) {
+    if(($index || $unique) && (!$unique || !$connector_field)) {
         my $usql=$unique ? " UNIQUE" : "";
         $sql="ALTER TABLE $table ADD$usql INDEX fsi__$name ($name)";
         #dprint ">>>$sql<<<";
         $cn->sql_do($sql);
     }
 
-    if($unique && $connected) {
-        $sql="ALTER TABLE $table ADD UNIQUE INDEX fsu__$name (parent_unique_id_,$name)";
+    if($unique && $connector_field) {
+        $sql="ALTER TABLE $table ADD UNIQUE INDEX fsu__$name (${connector_field}_,$name)";
         #dprint ">>>$sql<<<";
         $cn->sql_do($sql);
     }
@@ -186,7 +186,7 @@ B<Note:> Indexes only work with MySQL 3.23 and later.
 
 sub add_field_real ($$$;$$) {
     my $self=shift;
-    my ($table,$name,$index,$unique,$min,$max,$scale,$default,$connected)=@_;
+    my ($table,$name,$index,$unique,$min,$max,$scale,$default,$connector_field)=@_;
     $name.='_';
 
     if($self->tr_loc_active || $self->tr_ext_active) {
@@ -203,15 +203,15 @@ sub add_field_real ($$$;$$) {
 
     $cn->sql_do($sql,[$default || 0]);
 
-    if(($index || $unique) && (!$unique || !$connected)) {
+    if(($index || $unique) && (!$unique || !$connector_field)) {
         my $usql=$unique ? " UNIQUE" : "";
         $sql="ALTER TABLE $table ADD$usql INDEX fsi__$name ($name)";
         ### dprint ">>>$sql<<<";
         $cn->sql_do($sql);
     }
 
-    if($unique && $connected) {
-        $sql="ALTER TABLE $table ADD UNIQUE INDEX fsu__$name (parent_unique_id_,$name)";
+    if($unique && $connector_field) {
+        $sql="ALTER TABLE $table ADD UNIQUE INDEX fsu__$name (${connector_field}_,$name)";
         ### dprint ">>>$sql<<<";
         $cn->sql_do($sql);
     }
@@ -222,12 +222,13 @@ sub add_field_real ($$$;$$) {
 =item add_field_text ($$$$$)
 
 Adds new text field to the given table. First is table name, then field
-name, then index flag, then unique flag, maximum length, default value
-and 'connected' flag. Depending on maximum length it will create CHAR,
-TEXT, MEDIUMTEXT or LONGTEXT.
+name, then index flag, then unique flag, maximum length, default value,
+charset and connector field name. Depending on maximum length it will
+create CHAR, TEXT, MEDIUMTEXT or LONGTEXT.
 
-'Connected' flag must be set if that table holds elements deeper into
-the tree then the top level.
+Connector field name must be given if that table holds elements deeper
+into the tree then the top level. Unique indexes are then built on the
+connector and the field, making values unique within each container.
 
 B<Note:> Modifiers 'index' and 'unique' only work with MySQL 3.23 and
 later.
@@ -236,7 +237,7 @@ later.
 
 sub add_field_text ($$$$$$) {
     my $self=shift;
-    my ($table,$name,$index,$unique,$maxlength,$default,$charset,$connected)=@_;
+    my ($table,$name,$index,$unique,$maxlength,$default,$charset,$connector_field)=@_;
     $name.='_';
 
     if($self->tr_loc_active || $self->tr_ext_active) {
@@ -256,15 +257,15 @@ sub add_field_text ($$$$$$) {
     !$index || $maxlength<=255 ||
         throw $self "add_field_text - property is too long for an index ($maxlength)";
 
-    if(($index || $unique) && (!$unique || !$connected)) {
+    if(($index || $unique) && (!$unique || !$connector_field)) {
         my $usql=$unique ? " UNIQUE" : "";
         my $sql="ALTER TABLE $table ADD$usql INDEX fsi__$name ($name)";
         ### dprint ">>>$sql<<<";
         $cn->sql_do($sql);
     }
 
-    if($unique && $connected) {
-        my $sql="ALTER TABLE $table ADD UNIQUE INDEX fsu__$name (parent_unique_id_,$name)";
+    if($unique && $connector_field) {
+        my $sql="ALTER TABLE $table ADD UNIQUE INDEX fsu__$name (${connector_field}_,$name)";
         ### dprint ">>>$sql<<<";
         $cn->sql_do($sql);
     }
@@ -561,6 +562,149 @@ sub minmax_change_execute ($$) {
 
 ###############################################################################
 
+=item index_duplicates ($$;$)
+
+Returns a reference to an array of up to five values of the given field
+that occur more than once, making it impossible to build a unique index
+on it. With a connector field name the values only count as duplicates
+within the same container.
+
+=cut
+
+sub index_duplicates ($$$;$) {
+    my ($self,$table,$name,$connector_field)=@_;
+
+    my $fname=$self->mangle_field_name($name);
+
+    my $group=$connector_field ? $self->mangle_field_name($connector_field).",$fname" : $fname;
+
+    my $cn=$self->connector;
+    my $qr=$cn->sql_execute("SELECT $fname FROM $table GROUP BY $group HAVING COUNT(*)>1 LIMIT 5");
+
+    return $cn->sql_first_column($qr);
+}
+
+###############################################################################
+
+=item index_change_prepare ($;$)
+
+Prepares an internal structure for a later one-shot modification of
+indexes in a table. The connector field name must be given for tables
+holding elements deeper into the tree than the top level.
+
+=cut
+
+sub index_change_prepare ($$;$) {
+    my ($self,$table,$connector_field)=@_;
+
+    $table || throw $self "- no 'table' given";
+
+    # Indexes that physically exist. They may not match the meta-data
+    # if an earlier change was interrupted between altering the table
+    # and updating Global_Fields.
+    #
+    my $cn=$self->connector;
+    my $qr=$cn->sql_execute("SHOW INDEX FROM $table");
+    my %existing;
+    while(my $row=$cn->sql_fetch_row($qr)) {
+        $existing{$row->[2]}=1;     # Key_name
+    }
+    $cn->sql_finish($qr);
+
+    return {
+        table           => $table,
+        connector_field => $connector_field,
+        existing        => \%existing,
+        clauses         => [ ],
+    };
+}
+
+###############################################################################
+
+=item index_change_field ($$$$)
+
+Adds a field to the list of things to alter on index_change_execute().
+Old and new states are given as hash references with 'index' and
+'unique' flags.
+
+=cut
+
+sub index_change_field ($$$$$) {
+    my ($self,$csh,$name,$old,$new)=@_;
+
+    my $old_def=$self->_field_index_definition($csh,$name,$old);
+    my $new_def=$self->_field_index_definition($csh,$name,$new);
+
+    my $existing=$csh->{'existing'};
+    my $clauses=$csh->{'clauses'};
+
+    # Dropping the old index and anything occupying the new index name,
+    # whatever the meta-data says.
+    #
+    foreach my $iname (grep { defined } ($old_def->{'name'},$new_def->{'name'})) {
+        next unless $existing->{$iname};
+        push(@$clauses,"DROP INDEX $iname");
+        delete $existing->{$iname};
+    }
+
+    push(@$clauses,"ADD $new_def->{'sql'}") if $new_def->{'sql'};
+}
+
+###############################################################################
+
+sub _field_index_definition ($$$$) {
+    my ($self,$csh,$name,$state)=@_;
+
+    return { } unless $state->{'index'} || $state->{'unique'};
+
+    my $fname=$self->mangle_field_name($name);
+
+    my $connector_field=$csh->{'connector_field'};
+
+    if($state->{'unique'} && $connector_field) {
+        my $cname=$self->mangle_field_name($connector_field);
+        return {
+            name    => "fsu__$fname",
+            sql     => "UNIQUE INDEX fsu__$fname ($cname,$fname)",
+        };
+    }
+    else {
+        return {
+            name    => "fsi__$fname",
+            sql     => ($state->{'unique'} ? 'UNIQUE ' : '')."INDEX fsi__$fname ($fname)",
+        };
+    }
+}
+
+###############################################################################
+
+=item index_change_execute ($)
+
+Executes actual SQL collected from index_change_field(). Returns the SQL
+executed or undef if there was nothing to change.
+
+=cut
+
+sub index_change_execute ($$) {
+    my ($self,$csh)=@_;
+
+    if($self->tr_loc_active || $self->tr_ext_active) {
+        throw $self "- modifying structure in transaction scope is not supported";
+    }
+
+    my $clauses=$csh->{'clauses'};
+
+    return undef unless @$clauses;
+
+    my $sql="ALTER TABLE $csh->{'table'} ".join(', ',@$clauses);
+
+    $self->connector->sql_do($sql);
+
+    return $sql;
+}
+
+###############################################################################
+
 =item consistency_checked
 
 Returns true if load_structure() was asked to and performed meta-data
@@ -637,14 +781,14 @@ sub disconnect ($) {
 Drops the given field from the given table in the database. Whatever
 content was in that field is lost irrevocably.
 
-If index, unique and connected flags are given then it first will drop
-the appropriate index.
+If index, unique flags and the connector field name are given then it
+first will drop the appropriate index.
 
 =cut
 
 sub drop_field ($$$$$$) {
     my $self=shift;
-    my ($table,$name,$index,$unique,$connected)=@_;
+    my ($table,$name,$index,$unique,$connector_field)=@_;
 
     if($self->tr_loc_active || $self->tr_ext_active) {
         throw $self "drop_field - modifying structure in transaction scope is not supported";
@@ -653,13 +797,13 @@ sub drop_field ($$$$$$) {
     $name.='_';
 
     my $cn=$self->connector;
-    if($index && (!$unique || !$connected)) {
+    if($index && (!$unique || !$connector_field)) {
         my $sql="ALTER TABLE $table DROP INDEX fsi__$name";
         # dprint ">>>$sql<<<";
         $cn->sql_do($sql);
     }
 
-    if($unique && $connected) {
+    if($unique && $connector_field) {
         my $sql="ALTER TABLE $table DROP INDEX fsu__$name";
         # dprint ">>>$sql<<<";
         $cn->sql_do($sql);

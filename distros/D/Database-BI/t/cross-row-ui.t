@@ -5,6 +5,7 @@ use warnings;
 use Test::Most;
 use Test::Mojo;
 use Mojo::Util qw(url_escape);
+use File::Temp qw(tempdir);
 
 # The panel, the chips and the round trip through the page: the cross-row pass
 # itself is covered by t/cross-row.t and t/canvas-cross-row.t.  What is checked
@@ -13,6 +14,9 @@ use Mojo::Util qw(url_escape);
 # carries the columns with it.
 
 my $t = Test::Mojo->new('Database::BI');
+# Its own model store: a field saved on table:sales in the checkout's .bi (the
+# Recipes page's example saves one) would be a column of every table here.
+$t->app->config->{model_dir} = tempdir(CLEANUP => 1);
 
 my $sales_path = $t->app->home->child('data/sales.csv')->to_string;
 plan skip_all => 'data/sales.csv not found' unless -f $sales_path;

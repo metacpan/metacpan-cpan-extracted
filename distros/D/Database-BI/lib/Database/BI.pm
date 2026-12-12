@@ -21,8 +21,8 @@ use Database::BI::Model::DataSource;
 use Database::BI::Tutorial;
 
 # version->declare here alone: this is VERSION_FROM, and with it MakeMaker
-# writes 0.025.1 into META; a plain dotted string becomes v0.025.1 there.
-use version; our $VERSION = version->declare('0.025.1');
+# writes 0.026.0 into META; a plain dotted string becomes v0.026.0 there.
+use version; our $VERSION = version->declare('0.026.0');
 
 # The roadmap after 0.021.0, from its gap analysis (2026-11-06).
 #
@@ -135,7 +135,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 =head1 VERSION
 
-0.025.1
+0.026.0
 
 =head1 DESCRIPTION
 
@@ -303,7 +303,9 @@ bar disables a window the data cannot answer.
 =item *
 
 B<Saved canvases> -- the "Save as Canvas" panel saves the current data
-configuration as a named multi-visual canvas (C</a/:id>).  Visuals are
+configuration as a named multi-visual canvas (C</a/:id>).  A view that stacks
+several files (Combine data, or Combine selected) keeps them all: the
+canvas's C<combines> lists every file after the first.  Visuals are
 arranged on a 12-column grid: drag a card by its header to any free cell
 (the header also takes focus, and the arrow keys move the card a cell at a
 time, Shift going to the edge), and resize it from the corner handle.  A
@@ -315,7 +317,7 @@ opened.  Each move is announced -- the column and row the
 card landed in, and any card the move pushed down -- and saved as you go.  The whole position and size is
 saved with the canvas, so a card put in row 4 stays in row 4 rather than
 being packed up the page.  B<Add text> in the toolbar adds a card of plain
-text, for a title or an explanation, with a font, a size in points, colours and
+text, for a title, an explanation or a credit (a web address in it is a link), with a font, a size in points, colours and
 an alignment of its own; it can hide its frame and header until it is pointed
 at, and a row holding only one-row text cards is as tall as its text.  Double-click the text, or use B<Edit text>, to change it or
 to remove the card.  B<Add current view> in the toolbar appends another
@@ -331,7 +333,10 @@ Median, Std dev, First, Last, Range or a Percentile with its level, so a card
 can show a median, a spread or a percentile where the chart pages behind it
 could only sum.  Canvases support
 cross-filtering, drill-through hierarchies, parameterisation, bookmarks
-with undo/redo, per-visual SVG, PNG and PDF download, and print to PDF/paper.
+with undo/redo, per-visual SVG, PNG and PDF download, print to PDF/paper,
+and Save image: the whole canvas as one PNG, as on screen or at
+1200 x 630 or 1080 x 1080 for a social media post (map tiles are
+included when the tile server allows it).
 
 =item *
 
@@ -1059,9 +1064,8 @@ C<color_rule=gt:100000:red> the largest county is the strongest red.  The key
 lists every shade by size, the largest totals at the top, so it runs from the
 strongest red down to the strongest green.  It then stands for the markers'
 colours as well, so the markers' own key of those colours is left out while the outlines are
-shown.  With L<HTML::OSM> 0.19 it comes back when the reader hides the outlines
-with their checkbox, and goes again when they are shown; an older HTML::OSM
-leaves it out throughout.  The markers' key always stays when the shade is of
+shown.  It comes back when the reader hides the outlines with their checkbox,
+and goes again when they are shown.  The markers' key always stays when the shade is of
 another column or of one colour, where nothing else says what the marker
 colours mean.  Give C<shade_color=> to shade
 every outline in one colour as before.
@@ -1078,9 +1082,10 @@ together with C<series=>, or a transposed lat/lon pair.  The page never shows
 the L<HTML::OSM> Nominatim search box (C<search =E<gt> 0> is always passed), so
 nothing typed on the map is sent anywhere.  With C<loc=>, a place the local
 data does not know is sent to Nominatim, as the place name alone; set
-C<map_geocode_online> to 0 to keep every lookup local.  L<HTML::OSM> 0.14 or
+C<map_geocode_online> to 0 to keep every lookup local.  L<HTML::OSM> 0.20 or
 later is the renderer; an older optional install still returns the page with a
-warning.
+warning.  A map cannot zoom out past the world filling it, so the world shows
+once rather than repeated side by side.
 
 =item C<GET /line>
 
@@ -1093,6 +1098,39 @@ the main navigation's Canvases link; the home page shows the same list,
 without Import canvas.  With
 no canvases, the page says how to make one.  A canvas's breadcrumb leads back
 here unless its C<back=> names another page.
+
+=item C<GET /recipes>
+
+The Recipes page (the main navigation's Recipes link): a box to type or load a
+recipe, B<Check> and B<Run>, and the recipes behind the saved canvases, each
+with Edit and Run again.  See L</RECIPES>.
+
+=item C<GET /api/recipes>
+
+  { "recipes": [ { "title", "text", "set", "canvases": [ { "id", "name" } ] } ] }
+
+The recipes the saved canvases were made by, one entry per recipe name,
+holding the newest text.
+
+=item C<POST /api/recipes/run>
+
+Body C<{ "recipe": "...", "set": { "name": "value" }, "dry": false }>.  Reads
+the recipe and carries it out (or, with C<dry>, says what it would do and
+changes nothing).  The reply is C<200> when it finished without an error, else
+C<400>, with the same body:
+
+  { "ok": 1, "dry": 0, "title": "Sales",
+    "steps":    [ { "line": 4, "what": "Save the calculated field margin", "done": 1 } ],
+    "canvases": [ { "line": 6, "name": "Sales at a glance", "id": "...", "url": "/a/...", "created": 1 } ],
+    "exports":  [ { "line": 20, "saved": "/home/me/reports/out.csv" } ],
+    "errors":   [ "line 9: ..." ],
+    "warnings": [ "line 12: the card \"Typo\" cannot be drawn: Column not found: regoin" ] }
+
+Each step goes through its own route in this process, with this request's
+session.  A canvas the recipe made before (the same recipe and canvas names)
+is replaced in place, through C<PATCH /api/analyses/:id>; a canvas keeps its
+recipe as C<recipe> (C<{ title, text, set }>), which C<GET /api/analyses> lists
+by title.  See L</RECIPES>.
 
 =item C<GET /a/:id>
 
@@ -1112,6 +1150,9 @@ Returns C<{ analyses: [{id, name, datasets, updated}] }>.
 Creates a new analysis from a JSON request body.  Required fields: C<name>
 and C<datasets> (array; each entry must have a C<spec> starting with
 C<table:>, C<path:>, C<url:> or C<redis:>, or being C<mariadb:server/table>).
+An optional C<combines> array lists more specs whose rows are stacked under
+the first dataset, as C</combine> stacks its C<c=> sources; an entry that is
+not a spec is passed over.  Save as Canvas fills it from a stacked view.
 Returns C<201 { id, created: 1 }>.
 
 =item C<GET /api/analyses/:id>
@@ -1320,6 +1361,18 @@ only when they were given.  See L</Stored lookups>.
 Saves a lookup.  Body: C<l=&name=&file=&key=>, plus optional C<col=>,
 C<fields=> and C<default=>.  The file is read when it is saved, so a bad one is
 a 400 at once.
+
+=item C<POST /lookups/addresses>
+
+Writes a lookup file of the IP addresses in a column, from files of address
+ranges: the recipe statement C<addresses> (see L</Statements>).  Body:
+C<l=> (and C<j=>, C<c=>, C<f=> as for C</export>), C<col=> (the column of
+addresses), C<file=lookups/E<lt>nameE<gt>.csv>, C<ranges=> (a file or a
+pattern; repeat for more) with, in the same order, C<columns=> (comma-separated
+names, C<-> to leave one out, empty to read the file's header), optional
+C<key=> (default C<ip>) and C<dry=1> (check, write nothing).  Answers
+C<{ ok, file, columns, rows, placed, not_addresses, read }>; C<403> for a file
+outside C<file_roots> or a target it did not make.
 
 =item C<POST /lookups/delete>
 
@@ -1594,8 +1647,9 @@ one key: a shop code in the orders gains the shop's city and region.
   POST /lookups/save  l=table:orders&name=shops&file=lookups/shops.csv
                       &key=code&col=shop&fields=city,region&default=unknown
 
-C<file=> is a data file under C<data_dir> (a relative path is read from there),
-of at most 8 MiB; a file outside it, a symlink that leads outside it, a URL and
+C<file=> is a data file under C<data_dir> (a relative path is read from there)
+or in the system's temporary folder (inside C<file_roots>, when that is set),
+of at most 8 MiB; a file elsewhere, a symlink that leads elsewhere, a URL and
 a remote path are refused.  C<key=> is the lookup file's key column and C<col=>
 the dataset's (default: the same name).  C<fields=> lists the columns to add
 (default: all but the key).  Keys are compared as text after trimming spaces,
@@ -1605,6 +1659,14 @@ log says so.  A row whose key is not in the file gets C<default=>, or nothing.
 A field keeps its own name unless the dataset already has a column of that
 name; it is then called C<E<lt>nameE<gt>_E<lt>fieldE<gt>> (C<shops_region>).  A
 source column is never overwritten.
+
+When a lookup's file is no longer there, its columns stay but are empty, and
+the table, every chart page and every canvas over the data say which lookup and
+which file, above what they draw.  The columns are the ones C<fields=> names,
+or else the ones the file had when the lookup was saved (listed as
+C<seen_fields> by C</lookups/list>).  Put the file back, or change or delete the
+lookup.  Every other fault in a lookup (a key the file lacks, a file outside
+C<data_dir> and the temporary folder) still stops the page.
 
 The table page's Lookups panel saves, lists and deletes them, and can skip one
 in the current view.  Stored lookups apply on every route, a canvas and
@@ -2129,7 +2191,7 @@ itself.
 An inline script runs only if it carries the request's nonce, a random value
 made for each request and named in the policy (C<'nonce-...'>).  Every
 C<E<lt>scriptE<gt>> the templates write carries it, and so do those that
-L<HTML::D3> (0.30 or later) and L<HTML::OSM> (0.14 or later) write, because
+L<HTML::D3> (0.30 or later) and L<HTML::OSM> (0.20 or later) write, because
 the application passes it to them.  A script that came in with a cell's text
 cannot know it, so it does not run; nor does an C<onclick> or C<onerror>
 attribute, which no nonce can cover, so the pages use none.  Style attributes
@@ -2239,7 +2301,7 @@ the application does not start.
 =head1 COMMAND-LINE TOOLS
 
 The scripts in C<script/> are installed with the distribution, each with a
-manual page (C<man bi-extract>, C<man bi-geocode>, C<man bi-alert>,
+manual page (C<man bi-extract>, C<man bi-geocode>, C<man bi-alert>, C<man bi-recipe>,
 C<man database-bi>).  The maintenance scripts use the same data and model
 directories as the web application, found from the folder they are run in or
 given with C<--data-dir> and C<--model-dir>, and are safe to run from cron.
@@ -2265,6 +2327,21 @@ the place the map then asks for.
 It is idempotent: a second run against a warm cache resolves nothing and says
 so.  Exit status is 0 on success, 1 when the column is missing or no rows load,
 and 2 on bad arguments or an unopenable source.
+
+=head2 script/bi-recipe
+
+Runs a recipe (see L</RECIPES>), as the Recipes page does, through the
+application's own routes in this process:
+
+    ./script/bi-recipe [--dry-run] [--set NAME=VALUE ...] [--quiet]
+                       [--data-dir DIR] [--model-dir DIR] RECIPE-FILE
+
+It prints each step and the address of each canvas.  Exit status is 0 when
+everything was done, 1 when the recipe has a mistake or a step was refused, 2
+on bad arguments, and 3 when everything was done but some cards could not be
+drawn.  Whoever can run it can read C<database_bi.conf>, so it does not ask
+for the password; its requests never leave the process.  A canvas it makes is
+on the running server at once.
 
 =head2 script/bi-extract
 
@@ -2410,6 +2487,628 @@ C<script/database-bi> is the web application launcher: run with no arguments it
 starts the reloading development server, with the name of one database it does
 the same and shows that database, with a command word it runs that command, and C<hypnotoad script/database-bi> starts a preforking server (see
 L</SYNOPSIS>).
+
+=head1 RECIPES
+
+A recipe is a short text file that says which data to read and what to make
+from it: calculated fields, lookups, extractions and groups to keep with the
+data, canvases of charts, and files to write.  Running it again brings
+everything up to date, in place: a canvas keeps its address, and a recipe that
+reads a folder of reports reads the files added since.
+
+  recipe "Sales"
+
+  data table sales
+  field margin = amount - cost
+
+  canvas "Sales at a glance"
+      text "Sales at a glance"
+          size 20
+          bold
+      bar "Margin by region"
+          category region
+          value sum of margin
+          width half
+      table "The bigger sales"
+          columns sale_date, region, amount
+          where amount > 1000
+
+=head2 Running a recipe
+
+=over 4
+
+=item * B<The Recipes page> (C</recipes>, the main navigation's Recipes link).
+Type the recipe, paste it, or click I<Load a file>.  B<Check> reads it, finds
+its files and checks its formulas, and lists what B<Run> would do, changing
+nothing.  B<Run> carries it out and links to each canvas.  A mistake is listed
+with its line number; click the number to select the line.  The box keeps what
+you typed when the page is reloaded.
+
+=item * B<Run recipe again>, on a canvas a recipe made.  The canvas keeps its
+recipe (and any C<--set> values it was run with), so this runs it once more:
+the same steps, the data read afresh.  The Recipes page also lists the recipes
+behind the saved canvases, to edit or run again.  B<Edit> puts one in the box,
+says so above it, and runs it with the values it was last run with; B<Cancel>
+puts back what the box held before.
+
+=item * B<script/bi-recipe> (see L</script/bi-recipe>), for cron.
+
+=item * B<C<POST /api/recipes/run>> (see L</ROUTES>).
+
+=back
+
+Every step goes through the route a browser would use (C</calc/save>,
+C</lookups/save>, C</extract/save>, C</groups/save>, C</api/analyses>,
+C<POST /export>), in the server's own process.  So a recipe can do nothing a
+reader could not do in the browser: C<file_roots>, C<export_dirs>, the
+password and every check on a field, lookup or canvas apply to it.  A recipe
+cannot run a program.
+
+A step the server refuses stops the recipe there; the steps before it stay
+done.  A canvas card that cannot be drawn (a misspelt column, say) does not
+stop it: it is listed under I<Cards that could not be drawn>, with its line.
+
+=head2 How a recipe is written
+
+=over 4
+
+=item * One statement a line.  Words are separated by spaces; a value holding
+spaces goes in quotes, C<"double"> (which read C<\">, C<\\>, C<\n> and C<\t>,
+and keep any other backslash) or C<'single'> (which read everything as
+written).  A Windows path is safest in single quotes: in double quotes
+C<C:\temp> holds a tab.  Commas separate the items of a list.
+
+=item * A line indented under another belongs to it: a canvas's cards under
+the canvas, a card's settings under the card.  Tabs count as spaces, to the
+next multiple of 8.
+
+=item * A line whose first character (after spaces) is C<#> is a note, and is
+not read.  A C<#> anywhere else is text: colours such as C<#aa0000> hold one.
+
+=item * C<set NAME "value"> (or C<set NAME = value>) names a value, which
+C<$NAME> or C<${NAME}> then stands for anywhere later, inside quotes too;
+C<$$> is a dollar sign.  A value given to the run (C<bi-recipe --set>) wins
+over the recipe's own C<set> line, so one recipe can serve several folders.
+C<$TMPDIR> is set already: the system's temporary folder (the C<TMPDIR>,
+C<TEMP> or C<TMP> environment variable, else F</tmp>).
+
+=item * A path that starts with C<~> is in your home folder; one that is not
+absolute is in C<data_dir>, whoever runs the recipe and from wherever.
+
+=back
+
+=head2 Statements
+
+=over 4
+
+=item C<recipe "NAME">
+
+The first line.  The name finds the canvases this recipe made before: running
+it again replaces those, and only those.
+
+=item C<data SOURCE>
+
+The data the lines after it use, until the next C<data> line.  C<SOURCE> is
+one of C<table NAME> (a table in C<data_dir>), C<file "PATH"> (C<file "PATH"
+table NAME> for one table of a SQLite file), C<files "PATTERN"> (every data
+file the pattern matches, with C<*>, C<?> and C<[...]>, stacked in name
+order as Browse's I<Combine selected> does: fields and lookups are filed under
+the first), C<url "ADDRESS">, C<mariadb SERVER/TABLE> or C<spec "SPEC"> (any
+spec the routes take, such as C<redis:...>).
+
+=item C<join SOURCE on COLUMN> / C<join SOURCE on COLUMN = COLUMN>
+
+Merges another source in (Merge on a table page), matching a column of the
+data with one of its own.  A canvas or export after it has the merged columns.
+
+=item C<stack SOURCE>
+
+Adds the rows of another source (or of every file a C<files> pattern matches)
+under the data's, as I<Combine data> does.
+
+=item C<field NAME = FORMULA>
+
+Saves a calculated field (see L<Database::BI::Calc>).  A long formula may go on
+over lines indented under it.
+
+=item C<addresses "lookups/FILE.csv" from COLUMN> (or C<"$TMPDIR/FILE.csv">)
+
+Writes a lookup file: one row for each IP address (IPv4 or IPv6) in the
+column, saying what files of address ranges say about it, such as where it is
+and which network owns it.  Each C<ranges "FILE"> line indented under it names
+one such file, a CSV file whose lines start with the first and last address of
+a range, optionally gzipped: DB-IP's free I<IP to City Lite> and I<IP to ASN
+Lite> downloads (L<https://db-ip.com/db/lite.php>, CC BY 4.0, so credit DB-IP)
+are of this kind.  The file may be a pattern, and the last file it matches by
+name is read, so a newer month's download is used without changing the recipe.
+C<columns A, B, ...> (on the same line or indented under it) names the columns
+after the two addresses; C<-> leaves one out.  A file whose first line names
+its columns needs none.  C<key NAME> names the address column (default C<ip>).
+
+  addresses "$TMPDIR/ip-places.csv" from row_source_ip
+      ranges "~/dbip/dbip-city-lite-*.csv.gz"
+          columns -, country, region, city, latitude, longitude
+      ranges "~/dbip/dbip-asn-lite-*.csv.gz"
+          columns asn, owner
+  lookup places file "$TMPDIR/ip-places.csv" key ip column row_source_ip
+
+An address in no range gets empty columns, and the run warns how many there
+were.  The file is written only in the data folder's F<lookups> folder or
+directly in the temporary folder (C<$TMPDIR>; inside C<file_roots>, when that
+is set), and never over a file there that was not made this way.  The
+temporary folder keeps a made file out of the data, but the system may clear
+it (often at a restart): the canvas then says the lookup's file is missing
+until the recipe is run again.  The first run reads each
+ranges file once (DB-IP's city file takes about 15 seconds); the answers are
+kept in C<model_dir>, so running the recipe again reads only for addresses it
+has not seen, or after a new download.
+
+=item C<lookup NAME file "PATH" key COLUMN column COLUMN>
+
+Saves a stored lookup (see L</Stored lookups>): C<file> is under C<data_dir>,
+C<key> is the lookup file's column, C<column> the data's.  Optional
+C<fields A, B> and C<default "VALUE">.  The settings may also go on lines
+indented under it.
+
+=item C<extract NAME column COLUMN pattern "PATTERN">
+
+Saves a stored extraction (see L</Field extraction>); optional C<fields A, B>.
+
+=item C<group "NAME" of COLUMN = "VALUE", "VALUE">
+
+Saves a named group of a column's values.
+
+=item C<canvas "NAME">
+
+Makes a canvas of the cards indented under it (see L</Cards>), from the data
+as it stands at this line: its joins and stacks too.  The cards are placed
+left to right in the order written, a new row starting when one does not fit.
+
+=item C<export "FILE" to "FOLDER">
+
+Writes the data to a file (C<.csv>, C<.json> or C<.sql>), as the Export
+panel's Save does, so C<export_dirs> applies.  Indented under it: C<where>
+lines, and C<columns A, B, C> to keep those columns in that order.
+
+=back
+
+=head2 Cards
+
+A card is a line naming its kind and, in quotes, its title (for a text card,
+its text): C<bar "Sales by region">.  Its settings are on the lines indented
+under it.
+
+  Kind        Needs                         Also takes
+  text        its text                      size (8-96 points), font, colour,
+                                            background, align, bold, italic,
+                                            framed
+  bar         category                      value, measure, top, horizontal
+  pie         category                      value (rows when not given), measure
+  line        x, y                          series, measure
+  scatter     x, y                          series, size
+  heatmap     x, y                          value, measure, show values
+  stacked     category, series              value, measure
+  treemap     group                         category, value, colour, measure
+  histogram   column                        bins
+  map         place, or latitude and        size, add to each place, bounds,
+              longitude                     heat, weight, shade, shade colour,
+                                            popup, zoom
+  wordcloud   column                        top
+  table       nothing                       columns, rows
+
+Every card takes C<width> (a number of columns, 1 to 12, or C<full>, C<half>,
+C<third>, C<quarter>, C<two-thirds>, C<three-quarters>) and C<height> (rows, 1
+to 6).  A text card is a full-width row by default, a map or a table full
+width and 3 rows, any other card half width and 3 rows.  Every card but text
+takes C<where> (below) and C<scheme NAME>.
+
+C<value> (and a line's or heatmap's C<y>) is a column, C<rows> to count rows,
+or C<FUNCTION of COLUMN>: C<value sum of amount>.  The functions are those of
+the canvas's value menu: C<sum avg min max count count_distinct median stdev
+first last range>, and C<p1> to C<p100>.  C<measure FUNCTION> says the same on
+its own line.
+
+A text card's C<font> is C<arial>, C<georgia>, C<times>, C<verdana>,
+C<trebuchet> or C<courier>; C<colour> and C<background> are C<#rrggbb>;
+C<align> is C<left>, C<centre> or C<right>.  It hides its frame until pointed
+at, as a new text card does, unless it says C<framed>.  A web address in it is
+a link.  A map's C<bounds> is C<country>, C<state>, C<county>, C<city>,
+C<town> or C<neighbourhood>.
+
+Anything else a stored card holds can be set by its stored name, with
+C<encode KEY VALUE> or C<option KEY VALUE>.
+
+=head2 Where
+
+C<where COLUMN COMPARISON VALUE> keeps the rows that match.  A card or an
+export may have several; a row must match them all.
+
+  where region is North            where amount > 100
+  where region is not North        where amount between 10 and 20
+  where name contains "smith"      where region in North, "South East"
+  where code starts with GB        where note is empty
+  where shipped differs from ordered    where note is not empty
+
+C<=>, C<!=>, C<E<lt>>, C<E<lt>=>, C<E<gt>> and C<E<gt>=> may be used for
+C<is>, C<is not> and the comparisons.  Text comparisons ignore case, and dates
+are compared as dates, as the filter panel does.  The words must be separated
+by spaces: C<amount E<gt> 100>, not C<amountE<gt>100>.
+
+=head1 COOKBOOK
+
+Worked examples: one real job each, from the files on disc to a finished
+canvas.  Every step uses a feature described above; the examples show how
+they fit together.
+
+=head2 Who is sending mail as your domain: DMARC reports
+
+Mail receivers such as Gmail and Outlook send the owner of a domain a daily
+DMARC I<aggregate report>: an XML file listing every address that sent mail
+claiming to be from the domain, how many messages, and whether they passed
+SPF and DKIM.  The C<dmarc-weekly.sh> and C<dmarc-report.pl> programs in
+L<Mail::Send::DKIM> fetch these reports, check them, and move each one into
+F<~/dmarc-archive>, named I<reporter>!I<domain>!I<begin>!I<end>F<.xml>:
+
+  google.com!example.org!1794355200!1794441599.xml
+  protection.outlook.com!example.org!1794528000!1794614400.xml
+
+This example turns that folder into one canvas that answers three
+questions -- who is spoofing which of your domains, where the spoofers are, and
+how it is changing over time -- and a few more besides.
+
+=head3 1. The columns of a report
+
+Each report opens as a table with no conversion.  Its repeating C<record>
+element is a row, and every value is a column named after the path to it, so
+the report's own details repeat on every row:
+
+  report_metadata_org_name          who sent the report (google.com)
+  report_metadata_date_range_begin  the day it covers, in epoch seconds
+  policy_published_domain           your domain, as the policy names it
+  policy_published_p, _pct          the policy: none, quarantine or reject
+  row_source_ip                     the address the mail came from
+  row_count                         how many messages, from that address
+  row_policy_evaluated_dkim         pass or fail, aligned with the From domain
+  row_policy_evaluated_spf          pass or fail, aligned with the From domain
+  row_policy_evaluated_disposition  what the receiver did: none, quarantine, reject
+  identifiers_header_from           the domain in the message's From: line
+  auth_results_spf_result           SPF's own result (softfail, pass ...)
+
+Reporters do not send the same fields: Microsoft adds the envelope addresses,
+Google the contact details.  When reports are stacked, a column one reporter
+lacks is blank in its rows.
+
+=head3 2. One table from the whole folder
+
+Days are what a trend is made of, and reports cover whole days in UTC.  So
+that a report lands on its own day rather than the day before, set the time
+zone in F<database_bi.conf> (see L</Time zones>) and restart:
+
+  time_zone => 'UTC',
+
+On the home page, click B<Browse your files> and go to F<~/dmarc-archive>.
+Click B<Select all>, then B<Combine selected>.  Every report is now one table,
+with a C<source_file> column naming the file each row came from.  The same
+table as a URL is C</combine> with the first report as C<l=> and every other
+as C<c=>:
+
+  /combine?l=path:/home/you/dmarc-archive/google.com!...xml
+          &c=path:/home/you/dmarc-archive/protection.outlook.com!...xml
+          &c=...&srccol=source_file
+
+=head3 3. Two calculated columns
+
+A message passes DMARC when either its aligned DKIM or its aligned SPF check
+passes.  On the stacked table, open B<Calc fields>, and save two fields:
+
+  dmarc  if(row_policy_evaluated_dkim = 'pass', 'pass',
+            if(row_policy_evaluated_spf = 'pass', 'pass', 'fail'))
+  day    span(report_metadata_date_range_begin, '1d')
+
+C<dmarc> is C<fail> for mail that claimed your domain and could not prove it:
+the spoofing.  C<day> turns the epoch seconds into a date such as
+C<2026-11-12>, so charts can bucket by day.  Saved fields are filed under the
+first report in the stack, so every view and canvas that starts from it has
+them.
+
+=head3 4. Where each address is
+
+Database::BI does not know where an IP address is, so a stored lookup (see
+L</Stored lookups>) adds it.  The lookup file has one row per address.  The
+recipe in step 9 makes it itself, with its C<addresses> statement, from DB-IP's
+free I<IP to City Lite> and I<IP to ASN Lite> files: download both from
+L<https://db-ip.com/db/lite.php> into F<~/dbip> and there is nothing more to
+do.  Without a recipe, this script makes it from two free sources: the place from DB-IP's I<IP to City
+Lite> file (download F<dbip-city-lite-YYYY-MM.csv.gz> from
+L<https://db-ip.com/db/download/ip-to-city-lite>; licensed CC BY 4.0, so
+credit DB-IP on the canvas: see step 6), and the network that owns
+the address from C<whois>:
+
+  #!/usr/bin/env perl
+  # dmarc-ip-lookup DBIP-CSV.gz REPORT.xml... > ip-places.csv
+  use strict;
+  use warnings;
+  use Carp qw(croak);
+  use Socket qw(inet_pton AF_INET AF_INET6);
+  use Text::CSV;
+
+  my $dbip = shift or croak "usage: $0 dbip-city-lite.csv.gz report.xml...";
+  my %ip;
+  for my $file (@ARGV) {
+      open(my $fh, '<', $file) or croak "$file: $!";
+      local $/;
+      my $xml = <$fh>;
+      $ip{$1} = {} while($xml =~ /<source_ip>\s*([^<\s]+)\s*</g);
+  }
+  # Reports come from strangers: keep only what parses as an address.
+  # Packed addresses compare as strings within one family.
+  my %packed;
+  for my $addr (keys %ip) {
+      my $p = inet_pton($addr =~ /:/ ? AF_INET6 : AF_INET, $addr);
+      if(defined $p) { $packed{$addr} = $p } else { delete $ip{$addr} }
+  }
+  my $csv = Text::CSV->new({ binary => 1, eol => "\n" });
+  open(my $in, '-|', 'gzip', '-dc', $dbip) or die "$dbip: $!\n";
+  while(my $r = $csv->getline($in)) {
+      my ($from, $to, undef, $country, $region, $city, $lat, $lon) = @{$r};
+      my $family = $from =~ /:/ ? AF_INET6 : AF_INET;
+      my ($lo, $hi) = (inet_pton($family, $from), inet_pton($family, $to));
+      for my $addr (grep { length($packed{$_}) == length($lo) } keys %packed) {
+          next if $packed{$addr} lt $lo || $packed{$addr} gt $hi;
+          @{$ip{$addr}}{qw(country region city latitude longitude)}
+              = ($country, $region, $city, $lat, $lon);
+      }
+  }
+  for my $addr (keys %ip) {
+      my ($org, $net) = ('', '');
+      open(my $whois, '-|', 'whois', $addr) or next;    # no shell
+      while(<$whois>) {
+          $org ||= $1 if /^(?:OrgName|org-name):\s*(.+?)\s*$/i;
+          $net ||= $1 if /^netname:\s*(.+?)\s*$/i;
+      }
+      close $whois;
+      $ip{$addr}{owner} = $org || $net;
+      sleep 1;    # be gentle with the registries
+  }
+  my @cols = qw(ip country region city latitude longitude owner);
+  $csv->print(\*STDOUT, \@cols);
+  $csv->print(\*STDOUT, [ $_, @{$ip{$_}}{@cols[1 .. $#cols]} ]) for sort keys %ip;
+
+Run it with the output under C<data_dir> (a lookup file must be there, or in
+the temporary folder):
+
+  dmarc-ip-lookup dbip-city-lite-2026-12.csv.gz ~/dmarc-archive/*.xml \
+      > data/lookups/ip-places.csv
+
+It reads the 80 MB file once, so it takes a minute or two, plus a second an
+address for C<whois>.  Take the place from the City Lite file, not from
+C<whois>: C<whois> gives the country the network is I<registered> in, so a
+cloud server in Frankfurt shows as C<US> because its owner is American.
+
+On the stacked table, open B<Lookups>, and save one named C<places>: file
+C<lookups/ip-places.csv>, key C<ip>, column C<row_source_ip>.  Every row gains
+C<country>, C<region>, C<city>, C<latitude>, C<longitude> and C<owner>.
+
+=head3 5. The canvas
+
+Click B<New canvas>, name it, and open it.  Then add each card with B<Add
+visual> (or open the chart from the table and add it from there), filtered on
+C<dmarc> = C<fail> except where the list says otherwise:
+
+  Card                              Kind     Columns
+  Messages by domain, pass and     stacked  cat identifiers_header_from,
+    fail (no filter)                         series dmarc, value row_count
+  Who spoofs which domain           heatmap  x identifiers_header_from,
+                                             y owner, value row_count
+  Where the spoofing comes from     map      lat latitude, lon longitude,
+                                             size row_count; boundaries:
+                                             country, coloured by row_count
+  Messages a day, pass and fail     stacked  cat day, series dmarc,
+    (no filter)                              value row_count
+  Spoofed messages a day,           line     x day, y row_count (Sum),
+    by reporter                              series report_metadata_org_name
+  Networks sending as you           treemap  group owner, size row_count
+  Spoofed messages by country       bar      cat country, value row_count
+  What receivers did with it        pie      cat row_policy_evaluated_disposition,
+                                             value row_count
+  Campaigns and one-offs            heatmap  x day, y owner, value row_count
+  Mail that passed (dmarc = pass)   table    day, report_metadata_org_name,
+                                             row_source_ip, owner, city,
+                                             row_count
+
+Clicking a bar, a slice or a tile filters every other card to it: click a
+network in the treemap to see which domains it forged, on which days, and
+where its servers are.  The map's country outlines need
+C<map_geocode_online> (on by default): they come from OpenStreetMap, which is
+sent each marker's rounded position, never the address.
+
+=head3 6. Credit DB-IP
+
+DB-IP's Lite files are free under the Creative Commons Attribution 4.0
+licence, which asks that anything showing their results credits DB-IP with a
+link to L<https://db-ip.com>.  A text card does it.  Click B<Add text> in the
+canvas toolbar and type:
+
+  IP Geolocation by DB-IP: https://db-ip.com (CC BY 4.0)
+
+A web address in a text card becomes a link when the card is saved.  Choose a
+small size (9 points), I<Right> alignment and I<Italic>; leave I<Follow the
+theme> ticked so the credit can be read in light and dark, and I<Hide the frame
+until pointed at>, so it reads as a caption.  Click B<Add to canvas>, then drag
+the card under the map and narrow it to the map's width.  It is part of the
+canvas, so a shared link and an embedded copy carry it too.
+
+Owner names from C<whois> need no credit.
+
+=head3 7. Reading it
+
+=over 4
+
+=item * Mail that passed should all be yours
+
+The I<Mail that passed> table should list only the servers you send from.
+Anything else there is either a service you forgot (a newsletter or a ticket
+system sending as you) or a sign that a key or a password has leaked.
+
+=item * Failing is not always spoofing
+
+A mailing list or a forward can break both checks on genuine mail.  An
+address that sends a handful of messages, from a mail provider, on the same
+days you sent to a list, is probably that.  Hundreds of messages from cloud
+servers are not.
+
+=item * Is the policy doing its job?
+
+I<What receivers did with it> is the share of spoofed mail quarantined or
+rejected.  With C<p=none> it is all C<none>: receivers report, but deliver.
+With C<pct> below 100, only that share is acted on.
+
+=item * Campaigns and one-offs
+
+In I<Campaigns and one-offs>, a network with a run of days is a campaign; a
+single cell is a one-off.  Two reporters showing the same address on the same
+day are one run of mail reaching both.
+
+=item * Quiet is not always good news
+
+A reporter that stops sending looks like a quiet week.  The I<by reporter>
+line shows when one stops.
+
+=back
+
+=head3 8. Keeping it up to date
+
+The easy way is to make the canvas from a recipe (step 9).  A recipe reads
+every report in the folder each time it runs, so B<Run recipe again> on the
+canvas, or C<bi-recipe> from cron, brings in next week's reports, and finds
+where their new addresses are:
+
+  15 6 * * * cd /opt/database-bi && ./script/bi-recipe -q recipes/dmarc.recipe
+
+A canvas saved by hand keeps the list of files it was saved with, so next
+week's reports are not on it until you add them.  This replaces the list with every report in
+the folder, keeping the first (under which the fields and the lookup are
+filed); give it the canvas's id, the last part of its address C</a/:id>:
+
+  perl -MMojo::UserAgent -MMojo::File -E '
+      my ($id, $dir) = @ARGV;
+      my $ua  = Mojo::UserAgent->new;
+      my $url = "http://127.0.0.1:3000/api/analyses/$id";
+      my $first = $ua->get($url)->result->json->{datasets}[0]{spec} =~ s/^path://r;
+      my @more = map { "path:$_" } grep { $_ ne $first }
+          Mojo::File->new($dir)->list->grep(qr/\.xml\z/)->sort->each;
+      say $ua->patch($url => json => { combines => \@more })->result->code;
+  ' ID ~/dmarc-archive
+
+With C<password_hash> set the API needs a login, so run it from a browser
+session instead: open the folder and B<Combine selected> again, then save a
+new canvas.  Run C<dmarc-ip-lookup> again too, or new addresses have no place.
+
+=head3 9. All of this as a recipe
+
+Steps 2 to 6 as one recipe (see L</RECIPES>).  Paste it into the Recipes page
+and click B<Run>, or save it as F<dmarc.recipe> and run
+C<bi-recipe dmarc.recipe>.  It makes the lookup file, then the canvas, and
+running it again brings both up to date.  Its owners are the networks' names
+from DB-IP's ASN file (C<DigitalOcean, LLC>), not C<whois>'s; the first run
+takes about 20 seconds, while it reads the city file.
+
+  # DMARC aggregate reports: who is sending mail as my domains, from where,
+  # and how it changes from day to day.
+  recipe "DMARC reports"
+
+  set folder "~/dmarc-archive"
+  # Where DB-IP's free IP to City Lite and IP to ASN Lite files are kept
+  # (https://db-ip.com/db/lite.php); a newer month's download is found by itself.
+  set dbip "~/dbip"
+
+  # Every report in the folder, stacked into one table.
+  data files "$folder/*.xml"
+
+  # pass when the aligned DKIM or SPF check passed; fail is spoofing.
+  field dmarc = if(row_policy_evaluated_dkim = 'pass', 'pass',
+          if(row_policy_evaluated_spf = 'pass', 'pass', 'fail'))
+  field day = span(report_metadata_date_range_begin, '1d')
+
+  # Where each sending address is, and the network that owns it.
+  # The file is made again on each run, so it lives in the temporary folder:
+  # $TMPDIR needs no set line, it is the system's (TMPDIR, TEMP or TMP, else /tmp).
+  addresses "$TMPDIR/ip-places.csv" from row_source_ip
+      ranges "$dbip/dbip-city-lite*.csv.gz"
+          columns -, country, region, city, latitude, longitude
+      ranges "$dbip/dbip-asn-lite*.csv.gz"
+          columns asn, owner
+  lookup places file "$TMPDIR/ip-places.csv" key ip column row_source_ip
+
+  canvas "DMARC: who is sending as us"
+      text "DMARC: who is sending as us"
+          size 20
+          bold
+      stacked "Messages by domain, passing and failing"
+          category identifiers_header_from
+          series dmarc
+          value row_count
+          width third
+          height 2
+      heatmap "Who spoofs which domain"
+          x identifiers_header_from
+          y owner
+          value row_count
+          where dmarc is fail
+          width two-thirds
+          height 2
+      map "Where the spoofing comes from"
+          latitude latitude
+          longitude longitude
+          size row_count
+          bounds country
+          heat
+          weight row_count
+          where dmarc is fail
+      text "IP Geolocation by DB-IP: https://db-ip.com (CC BY 4.0)"
+          size 9
+          italic
+          align right
+      stacked "Messages a day, passing and failing"
+          category day
+          series dmarc
+          value row_count
+      line "Spoofed messages a day, by reporter"
+          x day
+          y sum of row_count
+          series report_metadata_org_name
+          where dmarc is fail
+      treemap "Networks sending as you"
+          group owner
+          value row_count
+          where dmarc is fail
+      bar "Spoofed messages by country"
+          category country
+          value row_count
+          where dmarc is fail
+      pie "What receivers did with it"
+          category row_policy_evaluated_disposition
+          value row_count
+          where dmarc is fail
+          width third
+      heatmap "Campaigns and one-offs"
+          x day
+          y owner
+          value row_count
+          where dmarc is fail
+          width two-thirds
+      table "Mail that passed: is it all yours?"
+          columns day, report_metadata_org_name, row_source_ip, owner, country, city, row_count
+          where dmarc is pass
+          height 2
+
+To read another folder without changing the recipe, give the variable a value:
+C<bi-recipe --set folder=/srv/dmarc --set dbip=/srv/dbip dmarc.recipe>.  To write the spoofing
+rows to a file as well, add an export at the end:
+
+  export "spoofers.csv" to "~/reports"
+      where dmarc is fail
+      columns day, row_source_ip, owner, country, row_count
 
 =head1 COMMON PITFALLS
 
@@ -3345,6 +4044,7 @@ sub startup ($self) {
 	$r->get('/dates/list')    ->to('Dashboard#dates_list');
 	$r->post('/lookups/save')  ->to('Dashboard#lookups_save');
 	$r->post('/lookups/delete')->to('Dashboard#lookups_delete');
+	$r->post('/lookups/addresses')->to('Dashboard#lookups_addresses');
 	$r->get('/lookups/list')   ->to('Dashboard#lookups_list');
 	$r->post('/extract/save')  ->to('Dashboard#extract_save');
 	$r->post('/extract/delete')->to('Dashboard#extract_delete');
@@ -3385,6 +4085,9 @@ sub startup ($self) {
 
 	# extracts, catalog, sharing, embedding, per-visual downloads
 	$r->get('/canvases')                      ->to('Dashboard#canvases_view');
+	$r->get('/recipes')               ->to('Dashboard#recipes_view');
+	$r->get('/api/recipes')           ->to('Dashboard#recipes_api');
+	$r->post('/api/recipes/run')      ->to('Dashboard#recipes_run');
 	$r->get('/catalog')                       ->to('Dashboard#catalog_view');
 	$r->get('/a/:id/visual/:n/:fmt')          ->to('Dashboard#visual_download');
 	$r->post('/api/analyses/:id/share')       ->to('Dashboard#analyses_share');

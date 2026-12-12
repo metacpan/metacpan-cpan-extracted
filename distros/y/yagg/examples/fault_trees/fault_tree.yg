@@ -93,7 +93,7 @@ set<string> declarations;
 %type  <event>       trigger_parameter
 %token               END_OF_FILE
 
-// Actions marked %pure only change $$ (and the debug string, when
+// Actions marked YAGG_PURE only change $$ (and the debug string, when
 // FT_PARSER_DEBUG is defined), so yagg runs them without forking. Actions
 // with unaction blocks undo their own changes, so yagg never needs to fork.
 
@@ -104,12 +104,14 @@ fault_tree:
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a gate or basic event.\n";
 #endif // FT_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   system_event gate_or_basic_event node_list eof {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed multiple gates and basic events.\n";
 #endif // FT_PARSER_DEBUG
-  } %pure;
+    YAGG_PURE;
+  };
 
 system_event:
   SYSTEM_EVENT EQUALS identifier_nonterminal SEMICOLON {
@@ -122,14 +124,15 @@ system_event:
     parsed_fault_tree.Set_System_Event(system_event);
 
     delete $3;
-  }
-  {
-    Event system_event = Event_By_Identifier(*$3);
-    if (parsed_fault_tree.Event_Not_Referenced(system_event))
-      parsed_fault_tree.Remove_Event_Description(system_event);
-    parsed_fault_tree.Unset_System_Event();
 
-    delete $3;
+    YAGG_UNDO {
+      Event system_event = Event_By_Identifier(*$3);
+      if (parsed_fault_tree.Event_Not_Referenced(system_event))
+        parsed_fault_tree.Remove_Event_Description(system_event);
+      parsed_fault_tree.Unset_System_Event();
+
+      delete $3;
+    }
   };
 
 eof:
@@ -155,48 +158,56 @@ eof:
     // This is an additional check to avoid generating lots of unconstrained
     // trees. We would need to update the grammar to get this.
     Ensure_Connectedness();
-  } %pure;
+    YAGG_PURE;
+  };
 
 gate_or_basic_event:
   gate {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a gate\n";
 #endif // FT_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   basic_event {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a basic event\n";
 #endif // FT_PARSER_DEBUG
-  } %pure;
+    YAGG_PURE;
+  };
 
 node_list:
   node {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a node\n";
 #endif // FT_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   node_list node {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed multiple nodes\n";
 #endif // FT_PARSER_DEBUG
-  } %pure;
+    YAGG_PURE;
+  };
 
 node:
   gate {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a gate\n";
 #endif // FT_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   constraint {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed constraint\n";
 #endif // FT_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   basic_event {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed basic event\n";
 #endif // FT_PARSER_DEBUG
-  } %pure |
+    YAGG_PURE;
+  } |
   // Try to go on to the next definition if we hit an error
   error SEMICOLON
   ;
@@ -257,51 +268,52 @@ gate:
 
     delete $1;
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event gate = Event_By_Identifier(*$1);
-
-      Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
-
-      parsed_fault_tree.Remove_Gate_Inputs(gate);
-
-      Input_Sequence::const_iterator an_input_event;
-      for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-          parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        declarations.erase(*$1);
+
+        Event gate = Event_By_Identifier(*$1);
+
+        Input_Sequence inputs = parsed_fault_tree.Get_Gate_Inputs(gate);
+
+        parsed_fault_tree.Remove_Gate_Inputs(gate);
+
+        Input_Sequence::const_iterator an_input_event;
+        for (an_input_event = inputs.begin(); an_input_event != inputs.end(); an_input_event++)
+        {
+          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+        }
+
+        switch ($2)
+        {
+          case AND :
+            parsed_fault_tree.Remove_And_Gate(gate);
+            break;
+          case OR :
+            parsed_fault_tree.Remove_Or_Gate(gate);
+            break;
+          case THRESHOLD :
+            parsed_fault_tree.Remove_Threshold_Gate(gate);
+            break;
+          case PAND :
+            parsed_fault_tree.Remove_Pand_Gate(gate);
+            break;
+          case SPARE :
+            parsed_fault_tree.Remove_Spare_Gate(gate);
+            break;
+          default :
+            assert(false);
+        }
+
+        if (parsed_fault_tree.Event_Not_Referenced(gate))
+          parsed_fault_tree.Remove_Event_Description(gate);
       }
 
-      switch ($2)
-      {
-        case AND :
-          parsed_fault_tree.Remove_And_Gate(gate);
-          break;
-        case OR :
-          parsed_fault_tree.Remove_Or_Gate(gate);
-          break;
-        case THRESHOLD :
-          parsed_fault_tree.Remove_Threshold_Gate(gate);
-          break;
-        case PAND :
-          parsed_fault_tree.Remove_Pand_Gate(gate);
-          break;
-        case SPARE :
-          parsed_fault_tree.Remove_Spare_Gate(gate);
-          break;
-        default :
-          assert(false);
-      }
-
-      if (parsed_fault_tree.Event_Not_Referenced(gate))
-        parsed_fault_tree.Remove_Event_Description(gate);
+      delete $1;
     }
-
-    delete $1;
   };
 
 identifier_nonterminal:
@@ -312,7 +324,8 @@ identifier_nonterminal:
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an identifier: \"" + temp_string.str() + "\"\n";
 #endif // FT_PARSER_DEBUG
     $$ = $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 gate_type_and_parameter_specifier:
   AND {
@@ -320,13 +333,15 @@ gate_type_and_parameter_specifier:
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an AND gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = AND;
-  } %pure |
+    YAGG_PURE;
+  } |
   OR {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an OR gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = OR;
-  } %pure |
+    YAGG_PURE;
+  } |
   THRESHOLD threshold_parameter {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a THRESHOLD gate\n";
@@ -339,25 +354,28 @@ gate_type_and_parameter_specifier:
     fault_tree_textual_parser_threshold = *$2;
     delete $2;
     $$ = THRESHOLD;
-  }
-  {
-    fault_tree_textual_parser_threshold = saved_thresholds.back();
-    saved_thresholds.pop_back();
 
-    delete $2;
+    YAGG_UNDO {
+      fault_tree_textual_parser_threshold = saved_thresholds.back();
+      saved_thresholds.pop_back();
+
+      delete $2;
+    }
   } |
   PAND {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an PAND gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = PAND;
-  } %pure |
+    YAGG_PURE;
+  } |
   SPARE {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a SPARE gate\n";
 #endif // FT_PARSER_DEBUG
     $$ = SPARE;
-  } %pure;
+    YAGG_PURE;
+  };
 
 threshold_parameter:
   MAXIMUM EQUALS natural_nonterminal {
@@ -368,7 +386,8 @@ threshold_parameter:
 #endif // FT_PARSER_DEBUG
     $$ = new Threshold(*$3);
     delete $3;
-  } %pure;
+    YAGG_PURE;
+  };
 
 natural_nonterminal:
   ZERO {
@@ -379,7 +398,8 @@ natural_nonterminal:
 #endif // FT_PARSER_DEBUG
     $$ = new Natural(*$1);
     delete $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   NATURAL {
 #ifdef FT_PARSER_DEBUG
     ostringstream temp_string;
@@ -388,7 +408,8 @@ natural_nonterminal:
 #endif // FT_PARSER_DEBUG
     $$ = new Natural(*$1);
     delete $1;
-  } %pure;
+    YAGG_PURE;
+  };
 
 identifier_list:
   identifier_nonterminal {
@@ -401,7 +422,8 @@ identifier_list:
     $$->push_back(*$1);
 
     delete $1;
-  } %pure |
+    YAGG_PURE;
+  } |
   identifier_list identifier_nonterminal {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed multiple identifiers\n";
@@ -422,7 +444,8 @@ identifier_list:
     }
 
     delete $2;
-  } %pure;
+    YAGG_PURE;
+  };
 
 constraint:
   identifier_nonterminal constraint_type_and_parameter_specifier identifier_list SEMICOLON {
@@ -512,52 +535,53 @@ constraint:
 
     delete $1;
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      if ($2 == SEQ)
+    YAGG_UNDO {
+      if (!m_error_occurred)
       {
-        Input_Sequence seq = Identifier_List_To_Input_Sequence(*$3);
-        parsed_fault_tree.Remove_SEQ_Constraint(seq);
-        parsed_fault_tree.Remove_SEQ_Description(seq);
+        declarations.erase(*$1);
 
-        Input_Sequence::const_iterator an_input_event;
-        for (an_input_event = seq.begin(); an_input_event != seq.end(); an_input_event++)
+        if ($2 == SEQ)
         {
-          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+          Input_Sequence seq = Identifier_List_To_Input_Sequence(*$3);
+          parsed_fault_tree.Remove_SEQ_Constraint(seq);
+          parsed_fault_tree.Remove_SEQ_Description(seq);
+
+          Input_Sequence::const_iterator an_input_event;
+          for (an_input_event = seq.begin(); an_input_event != seq.end(); an_input_event++)
+          {
+            if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+              parsed_fault_tree.Remove_Event_Description(*an_input_event);
+          }
         }
-      }
-      else if ($2 == FDEP)
-      {
-        /* Using a global this way is really ugly, but I need to pass back
-           the trigger somehow. */
-        Input_Sequence dependents =
-          Identifier_List_To_Input_Sequence(*$3);
-
-        Functional_Dependency an_fdep;
-        an_fdep.Set_Trigger(fault_tree_textual_parser_trigger);
-        an_fdep.Set_Dependents(dependents);
-
-        parsed_fault_tree.Remove_FDEP_Constraint(an_fdep);
-        parsed_fault_tree.Remove_FDEP_Description(an_fdep);
-
-        Input_Sequence::const_iterator an_input_event;
-        for (an_input_event = dependents.begin(); an_input_event != dependents.end(); an_input_event++)
+        else if ($2 == FDEP)
         {
-          if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
-            parsed_fault_tree.Remove_Event_Description(*an_input_event);
+          /* Using a global this way is really ugly, but I need to pass back
+             the trigger somehow. */
+          Input_Sequence dependents =
+            Identifier_List_To_Input_Sequence(*$3);
+
+          Functional_Dependency an_fdep;
+          an_fdep.Set_Trigger(fault_tree_textual_parser_trigger);
+          an_fdep.Set_Dependents(dependents);
+
+          parsed_fault_tree.Remove_FDEP_Constraint(an_fdep);
+          parsed_fault_tree.Remove_FDEP_Description(an_fdep);
+
+          Input_Sequence::const_iterator an_input_event;
+          for (an_input_event = dependents.begin(); an_input_event != dependents.end(); an_input_event++)
+          {
+            if (parsed_fault_tree.Event_Not_Referenced(*an_input_event))
+              parsed_fault_tree.Remove_Event_Description(*an_input_event);
+          }
         }
+        else
+          assert(false);
       }
-      else
-        assert(false);
+
+      delete $1;
+      delete $3;
     }
-
-    delete $1;
-    delete $3;
   };
 
 constraint_type_and_parameter_specifier:
@@ -566,7 +590,8 @@ constraint_type_and_parameter_specifier:
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed a SEQ\n";
 #endif // FT_PARSER_DEBUG
     $$ = SEQ;
-  } %pure |
+    YAGG_PURE;
+  } |
   FDEP trigger_parameter {
 #ifdef FT_PARSER_DEBUG
     fault_tree_textual_parser_debug_string += "DFT_PARSER: Parsed an FDEP\n";
@@ -577,12 +602,13 @@ constraint_type_and_parameter_specifier:
     fault_tree_textual_parser_trigger = *$2;
 
     delete $2;
-  }
-  {
-    fault_tree_textual_parser_trigger = saved_triggers.back();
-    saved_triggers.pop_back();
 
-    delete $2;
+    YAGG_UNDO {
+      fault_tree_textual_parser_trigger = saved_triggers.back();
+      saved_triggers.pop_back();
+
+      delete $2;
+    }
   };
 
 trigger_parameter:
@@ -594,12 +620,13 @@ trigger_parameter:
     $$ = new Event(Event_By_Identifier(*$3));
 
     delete $3;
-  }
-  {
-    if (parsed_fault_tree.Event_Not_Referenced(Event_By_Identifier(*$3)))
-      parsed_fault_tree.Remove_Event_Description(Event_By_Identifier(*$3));
 
-    delete $3;
+    YAGG_UNDO {
+      if (parsed_fault_tree.Event_Not_Referenced(Event_By_Identifier(*$3)))
+        parsed_fault_tree.Remove_Event_Description(Event_By_Identifier(*$3));
+
+      delete $3;
+    }
   };
 
 basic_event:
@@ -624,19 +651,20 @@ basic_event:
     }
 
     delete $1;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event basic_event = Event_By_Identifier(*$1);
-      parsed_fault_tree.Remove_Basic_Event(basic_event);
-      if (parsed_fault_tree.Event_Not_Referenced(basic_event))
-        parsed_fault_tree.Remove_Event_Description(basic_event);
+    YAGG_UNDO {
+      if (!m_error_occurred)
+      {
+        declarations.erase(*$1);
+
+        Event basic_event = Event_By_Identifier(*$1);
+        parsed_fault_tree.Remove_Basic_Event(basic_event);
+        if (parsed_fault_tree.Event_Not_Referenced(basic_event))
+          parsed_fault_tree.Remove_Event_Description(basic_event);
+      }
+
+      delete $1;
     }
-
-    delete $1;
   } |
   identifier_nonterminal BE replication_parameter SEMICOLON {
 #ifdef FT_PARSER_DEBUG
@@ -663,19 +691,20 @@ basic_event:
 
     delete $1;
     delete $3;
-  }
-  {
-    if (!m_error_occurred)
-    {
-      declarations.erase(*$1);
 
-      Event basic_event = Event_By_Identifier(*$1);
-      parsed_fault_tree.Remove_Basic_Event(basic_event);
-      if (parsed_fault_tree.Event_Not_Referenced(basic_event))
-        parsed_fault_tree.Remove_Event_Description(basic_event);
+    YAGG_UNDO {
+      if (!m_error_occurred)
+      {
+        declarations.erase(*$1);
+
+        Event basic_event = Event_By_Identifier(*$1);
+        parsed_fault_tree.Remove_Basic_Event(basic_event);
+        if (parsed_fault_tree.Event_Not_Referenced(basic_event))
+          parsed_fault_tree.Remove_Event_Description(basic_event);
+      }
+
+      delete $1;
     }
-
-    delete $1;
   };
 
 replication_parameter:
@@ -683,7 +712,8 @@ replication_parameter:
     $$ = new Replication(*$3);
 
     delete $3;
-  } %pure;
+    YAGG_PURE;
+  };
 
 //-----------------------------------------------------------------------------
 
