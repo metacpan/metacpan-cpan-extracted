@@ -1,0 +1,87 @@
+=head1 NAME
+
+Rocket::Touchdown::Manual::Format - records and links
+
+=head1 A RECORD
+
+Text, a line at a time.
+
+    rocket-touchdown 1
+    engine 1
+    seed 77
+    start lean -2
+    start wind 9.5
+    input 100 wind 15
+    input 100 kick -20
+    check 320 f2c06f7a83fbd1aa
+    check 640 0e4d5b8f3c5fe2a1
+    end 803 landed 7f9a0cf1b2e8d344
+
+=over 4
+
+=item C<rocket-touchdown> I<form>
+
+The first line. The form is 1.
+
+=item C<engine> I<version>
+
+The engine the flight was flown by.
+
+=item C<seed> I<number>
+
+=item C<vehicle> I<type>
+
+The type of vehicle. One that does not say is the booster.
+
+=item C<dimensions> I<number>
+
+3 for a flight in space. One that does not say is in the plane.
+
+=item C<start> I<setting> I<value>
+
+What was given of the start. What is not there is the seed's own.
+
+=item C<input> I<frame> I<kind> I<value>
+
+What was put in before that frame, in order.
+
+=item C<check> I<frame> I<hash>
+
+The fingerprint after that many frames, every 320.
+
+=item C<end> I<frames> I<outcome> I<hash>
+
+The last line. A flight that was left in the air has the outcome C<flying>.
+
+=back
+
+Numbers are decimal, with six places after the point at most and no exponent. Empty lines
+are nothing.
+
+=head1 A LINK
+
+The same in one word, without the checks:
+
+    1~1~77~lean-2_wind9.5~100wind15_100kick-20~803landed~7f9a0cf1b2e8d344
+
+the form, the engine, the seed, the start, the inputs, the end and the hash. The seed has
+the type of vehicle after it when that is not the booster, and C<3d> when it is in space:
+C<77_lander_3d>.
+
+=head1 SEE ALSO
+
+L<Rocket::Touchdown::Record>.
+
+=head1 AUTHOR
+
+LNATION, C<< <email at lnation.org> >>
+
+=head1 LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)
+
+=cut

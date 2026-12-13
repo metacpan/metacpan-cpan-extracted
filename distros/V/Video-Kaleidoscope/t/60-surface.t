@@ -45,7 +45,7 @@ for my $seed (SceneText::seeds()) {
         is_deeply($about->{angle}, [ 180, $m->{copies} ], "a rosette's mirrors are at 180 / $m->{copies} degrees");
         is($about->{copies}, 2 * $m->{copies}, 'which makes twice as many copies');
         is($about->{turn}, $m->{turn}, 'turned as the seed chose');
-        is_deeply([ sort keys %$about ], [ qw(angle colours copies frames height look mirrors quality rate seconds shapes size turn width) ], 'and that is all it says');
+        is_deeply([ sort keys %$about ], [ qw(angle colours copies frames height look mirrors motion quality rate seconds shapes size threads turn width) ], 'and that is all it says');
     } else {
         my $long = 120 * $m->{part_upper} / $m->{part_lower};
         cmp_ok(abs($about->{cell}[0] - $long), '<=', 2, "a chamber's cell is $about->{cell}[0] pixels long, which is $m->{part_upper}/$m->{part_lower} of the side to the step");
@@ -53,7 +53,7 @@ for my $seed (SceneText::seeds()) {
         is($about->{corner}, $m->{corner}, 'placed by the corner the seed chose');
         is($about->{turn}, ($m->{turn} + ($m->{tall} ? 2 : 0)) % 8, 'and turned as it chose') if $m->{kind} eq 'rectangle';
         is($about->{turn}, $m->{turn}, 'and turned as it chose') if $m->{kind} ne 'rectangle';
-        is_deeply([ sort keys %$about ], [ qw(cell colours corner frames height look mirrors quality rate seconds shapes size turn width) ], 'and that is all it says');
+        is_deeply([ sort keys %$about ], [ qw(cell colours corner frames height look mirrors motion quality rate seconds shapes size threads turn width) ], 'and that is all it says');
     }
     is_deeply($k->_seen, $scene, 'and the whole scene is the one the seed gives');
 }

@@ -11,7 +11,7 @@ use Perlier::Glob qw(glob_regex);
 
 # The patterns of ignore files in .gitignore's syntax, each relative to the
 # directory of its file. Of the optional files, those missing are skipped.
-sub new ($class, %files) {
+sub new($class, %files) {
   my @files = (
     (grep { -f } @{$files{optional} // []}),
     @{$files{required} // []},
@@ -46,7 +46,7 @@ sub new ($class, %files) {
   return bless { rules => \@rules }, $class;
 }
 
-sub ignores ($self, $path) {
+sub ignores($self, $path) {
   my $abs = File::Spec->rel2abs($path);
   $abs = Cwd::abs_path($abs) // $abs;
   # As git: what is inside an ignored directory stays ignored
@@ -59,7 +59,7 @@ sub ignores ($self, $path) {
 }
 
 # The last matching pattern decides
-sub _matches ($self, $abs, $is_dir) {
+sub _matches($self, $abs, $is_dir) {
   my $ignored = !!0;
   for my $rule ($self->{rules}->@*) {
     next if $rule->{dir_only} && !$is_dir;
@@ -69,7 +69,7 @@ sub _matches ($self, $abs, $is_dir) {
   return $ignored;
 }
 
-sub _relative ($abs, $base) {
+sub _relative($abs, $base) {
   return if index($abs, "$base/") != 0;
   return substr $abs, length($base) + 1;
 }

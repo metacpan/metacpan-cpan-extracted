@@ -102,15 +102,16 @@ run('unknown algorithm, value not base64: a syntax error all the same',
 }
 
 # Review R1: thousands of items cost no key lookups: past
-# MAX_SIGNATURE_ITEMS the field is refused before any is fetched.
+# MAX_SIGNATURE_ITEMS the field is refused before any is fetched. (2000
+# keeps the field under MAX_FIELD_LENGTH, which would refuse it first.)
 {
-    my $s = join('|', map { "x$_:unknown$_:AAAA" } 1 .. 4000) . '|sel1:rsa-sha256:SIG';
+    my $s = join('|', map { "x$_:unknown$_:AAAA" } 1 .. 2000) . '|sel1:rsa-sha256:SIG';
     my $raw = DKIM2SignedFixture::signed(s => $s);
     $calls = 0;
     my $v = DKIM2SignedFixture::verify($raw, PubkeyCallback => $counting);
     is($v->result_detail, 'permerror (PERMERROR: DKIM2-Signature i=1 has more than 8 signatures)',
-        '4001 items: refused');
-    is($calls, 0, '4001 items: no key lookup');
+        '2001 items: refused');
+    is($calls, 0, '2001 items: no key lookup');
     $s = join('|', map { "x$_:unknown$_:AAAA" } 1 .. 7) . '|sel1:rsa-sha256:SIG';
     $calls = 0;
     $v = DKIM2SignedFixture::verify(DKIM2SignedFixture::signed(s => $s), PubkeyCallback => $counting);

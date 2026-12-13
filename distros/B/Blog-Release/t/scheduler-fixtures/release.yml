@@ -1,0 +1,24 @@
+---
+timezone: America/Aruba
+
+types:
+  article:
+    path: article
+    desc:
+      min: 100
+      max: 180
+
+defaults:
+  draft: false
+
+publish:
+  - name: test-schedule.md
+    type: article
+    date: REPLACE_WITH_TODAY
+
+announce:
+  - name: test-schedule.md
+    type: article
+    date: REPLACE_WITH_TODAY
+    announce: |
+      Test announcement text

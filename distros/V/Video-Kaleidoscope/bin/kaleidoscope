@@ -11,9 +11,14 @@ kaleidoscope - colours and a seed made into a looping kaleidoscope video
 =head1 SYNOPSIS
 
     kaleidoscope --seed tulip --out tulip.mp4 ff0044 ffd400 0b3d91
+    kaleidoscope --solid --seed tulip --out room.mp4 ff0044 ffd400 0b3d91
 
     kaleidoscope [--seed TEXT] [--out FILE] [--size N or WxH] [--width N] [--height N]
                  [--rate N] [--seconds N] [--quality N] [--no-play] [--check] [--about]
+                 [--solid] [--mirrors NAME] [--depth N] [--threads N]
+                 [--still FILE] [--tile FILE] [--frame N] [--tube] [--length N]
+                 [--shapes N] [--solids N] [--motion N] [--eye still or round] [--lens N]
+                 [--zoom] [--ratio 2, 4 or 8] [--realms N]
                  COLOUR COLOUR ...
     kaleidoscope --seed TEXT --seed TEXT ... [--seconds N,N,...] [--blend N] ...
     kaleidoscope --help
@@ -34,6 +39,12 @@ byte for byte, every time.
 
 With more than one C<--seed> it makes one video that plays each seed in
 turn and blends each into the next, and the last into the first.
+
+With C<--solid> the mirrors are in space, with solid shapes between them,
+and the video is 720 pixels a side. Such a video cannot be drawn as fast
+as it is shown, so what is played first is rough: small, and seen through
+few mirrors. It shows how the video will move. The file is the video as
+it is.
 
 While the loop plays, any key ends the playing and the file is then
 written. C<q> ends the program with no file, and so does Control-C.
@@ -74,8 +85,8 @@ replaced once the new one is whole.
 
 =item --size N, --size WxH
 
-How many pixels a side: an even whole number from 16 to 4096. 1080 where
-it is not given. Two numbers with an C<x> between are a width and a
+How many pixels a side: an even whole number from 16 to 4096. Where it is
+not given it is 1080, or 720 with C<--solid>. Two numbers with an C<x> between are a width and a
 height, for a video that is not square: C<--size 1920x1080>.
 
 =item --width N, --height N
@@ -104,6 +115,126 @@ shortest seed plays.
 
 From 1 to 100. 70 where it is not given. A higher quality is a larger file
 and a picture nearer to the frames as they were drawn.
+
+=item --solid, --3d
+
+Mirrors in space and not on a plane: a room of mirrors with solid shapes
+in it, or a jewel or a rosette of them seen from outside. The two names
+are one option. A solid video of 720 a side and 300 frames takes about 25
+seconds to write on the ten cores of the machine this was written on.
+
+=item --zoom
+
+A video that goes into the picture for ever. Each seed is a realm, a flat
+kaleidoscope with the next inside it at its middle behind a line of ink,
+and each realm grows out of the middle of the one before. After the last
+comes the first, so the video loops.
+
+    kaleidoscope --zoom --seed tulip --out zoom.mp4 ff0044 ffd400 0b3d91
+    kaleidoscope --zoom --seed tulip --seed amber --seed glass --out zoom.mp4 ff0044 ffd400 0b3d91
+
+With one C<--seed> the realms are made from it. C<--seconds> is how long
+each realm takes to grow to the size of the one outside it. Not with
+C<--solid>, C<--tube> or C<--blend>.
+
+=item --realms N
+
+With C<--zoom> and one seed: how many realms are made from it, from 1 to
+64. 4 where it is not given.
+
+=item --ratio N
+
+With C<--zoom>: how many times the realm inside it each realm is: 2, 4 or
+8, and 4 where it is not given.
+
+=item --tube
+
+The flat picture seen close, down a tube of its mirrors, as in a
+kaleidoscope held to the eye. The eye moves round, and goes down the tube
+toward the picture and back, so the picture grows, shrinks and slides
+across the frame. Each reflection is a little darker than what it
+reflects, and nothing is dark. Not with C<--solid>.
+
+    kaleidoscope --tube --seed tulip --out tube.mp4 ff0044 ffd400 0b3d91
+
+=item --length N
+
+With C<--tube>: how long the tube is, in hundredths of the length of the
+cell between its mirrors, from 100 to 800. The seed chooses from 250 to
+430 where it is not given.
+
+=item --shapes N, --solids N
+
+How many shapes a flat kaleidoscope or a tube has, from 6 to 40, or how
+many solids a solid one has, from 1 to 16, in place of what the seed
+would choose.
+
+=item --motion N
+
+How many times the shapes or the solids go through their motions in the
+loop: 0 for none, 1 as the seed has it, 2 or 3 for twice or three times.
+
+=item --eye still, --eye round
+
+With C<--solid> or C<--tube>: an eye that stays where it begins, or one
+that goes round, which is how it is where nothing is said.
+
+=item --lens N
+
+With C<--solid> or C<--tube>: how long the eye's lens is, in hundredths
+of the frame's shorter side, from 30 to 400. A short lens sees wide.
+
+=item --mirrors NAME
+
+The mirrors by name, in place of those the seed would choose. The seed
+still chooses the rest. A name of two words is one argument, so it is
+quoted.
+
+Without C<--solid>: C<rosette>, C<rectangle>, C<45-45-90>, C<60-60-60> or
+C<30-60-90>, or C<rosette> and an n from 2 to 12, as C<'rosette 7'> is.
+
+With C<--solid>: C<box>, C<'prism 45-45-90'>, C<'prism 60-60-60'>,
+C<'prism 30-60-90'>, C<'tetrahedron 1'>, C<'tetrahedron 2'>,
+C<'tetrahedron 3'>, C<'jewel tetrahedron'>, C<'jewel octahedron'>,
+C<'jewel icosahedron'>, C<rosette> or C<'rosette floor'>, and a rosette
+may have an n from 2 to 12, as C<'rosette 7'> and C<'rosette 7 floor'>
+have.
+
+    kaleidoscope --solid --mirrors 'jewel icosahedron' --seed tulip ff0044 ffd400 0b3d91
+
+=item --depth N
+
+With C<--solid>: through how many mirrors a room that closes is seen, from
+1 to 32. 8 where it is not given. A jewel and a rosette are seen whole
+whatever it is. With C<--tube>: over how many walls the picture darkens to
+half its light.
+
+=item --threads N
+
+On how many threads a frame is drawn, from 1 to 64. As many as the machine
+runs at once where it is not given, to 16 at the most. The file is the
+same bytes whatever the number.
+
+=item --still FILE
+
+Writes one frame as a picture. The ending of the name says what kind:
+C<.png>, C<.jpg>, C<.jpeg>, C<.gif>, C<.bmp> or C<.webp>. With C<--still>
+or C<--tile> nothing is played, and the video is written only where
+C<--out> is given as well.
+
+    kaleidoscope --seed tulip --still tulip.png --frame 40 ff0044 ffd400 0b3d91
+
+=item --tile FILE
+
+Writes the piece of a frame that repeats with no seam, for a kaleidoscope
+whose mirrors are a rectangle or a 45-45-90 triangle:
+
+    kaleidoscope --seed tulip --mirrors rectangle --tile tile.png ff0044 ffd400 0b3d91
+
+=item --frame N
+
+Which frame C<--still> and C<--tile> write, numbered from 0. The first
+where it is not given.
 
 =item --no-play
 
@@ -141,6 +272,22 @@ bytes:
 
     seed tulip: two mirrors at 180/10 degrees, 20 copies, 21 shapes, 3 colours, 300 frames of 1080 by 1080
     tulip.mp4: 300 frames, 62427438 bytes
+
+With C<--solid> the first line says the room and how many solids are in
+it:
+
+    seed tulip: a room of mirrors, the tetrahedron 2, 10 solids, 3 colours, 300 frames of 720 by 720
+    seed tulip: two upright mirrors at 180/7 degrees on a mirror floor, 28 copies, 10 solids, 3 colours, 300 frames of 720 by 720
+
+With C<--tube> it says how long the tube is and what its walls are:
+
+    seed tulip: down a tube 3.94 cells long, two mirrors at 180/10 degrees, 21 shapes, 3 colours, 300 frames of 1080 by 1080
+
+With C<--zoom> there is a line for each realm and then one of the whole:
+
+    seed tulip: realm 1, two mirrors at 180/10 degrees, 21 shapes, 300 frames
+    seed tulip: realm 2, a 30-60-90 tiling, 15 shapes, 300 frames
+    2 realms, 3 colours, 600 frames of 1080 by 1080, each realm 4 times the one inside it
 
 For a chain there is a line for each seed and then one of the whole:
 

@@ -38,6 +38,20 @@ is_output sub { $kotoha->transform }, <<EOS, 'ことはは、ひとりで変身'
 あまねく生命に祝福を! キュアフェリーチェ!
 EOS
 
+# CureFelice transforms after the pair, on her own (#75).
+($mirai, $riko, $kotoha) = Acme::PrettyCure->girls('MahoGirls');
+is_output sub { $mirai->transform($riko, $kotoha) }, <<EOS, 'ふたりのあと、ことはも変身';
+キュアップ・ラパパ! ダイヤ!
+ミラクル・マジカル・ジュエリーレ!
+ふたりの奇跡! キュアミラクル!
+ふたりの魔法! キュアマジカル!
+魔法つかいプリキュア!
+キュアップ・ラパパ! エメラルド!
+フェリーチェ・ファンファン・フラワーレ!
+あまねく生命に祝福を! キュアフェリーチェ!
+EOS
+ok $_->is_precure, $_->name . 'に変身している' for $mirai, $riko, $kotoha;
+
 is $mirai->fairy->name, 'モフルン',  'the fairy of みらい';
 is $riko->fairy->name,  'モフルン',  'and of リコ';
 is $kotoha->fairy_name, 'はーちゃん', 'ことは was the fairy はーちゃん';

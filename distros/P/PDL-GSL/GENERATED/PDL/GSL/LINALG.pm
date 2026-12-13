@@ -23,7 +23,7 @@ use DynaLoader;
 
 
 
-#line 4 "lib/PDL/GSL/LINALG.pd"
+#line 8 "lib/PDL/GSL/LINALG.pd"
 
 use strict;
 use warnings;
@@ -228,7 +228,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 
 
-#line 40 "lib/PDL/GSL/LINALG.pd"
+#line 44 "lib/PDL/GSL/LINALG.pd"
 
 =head1 SEE ALSO
 

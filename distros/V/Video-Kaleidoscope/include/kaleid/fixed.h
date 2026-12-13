@@ -25,6 +25,11 @@ uint32_t kaleid_root(uint64_t n);
 /* How far through the loop frame `frame` of `frames` is: the frame times a
  * turn over the count, rounded down. */
 uint32_t kaleid_phase(uint32_t frame, uint32_t frames);
+/* 2 to the power of a part of one, where the part is of 65,536: from 2 to
+ * the 30th for no part to 2 to the 31st for all of it. From a table of
+ * 1,025 values, and on the straight line between two of them, rounded
+ * half up. */
+uint32_t kaleid_power(uint32_t part);
 /* One value of the sine table, for the tests. */
 int32_t  kaleid_sine_table(unsigned index);
 

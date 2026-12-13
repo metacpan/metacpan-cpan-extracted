@@ -10,7 +10,7 @@ our @EXPORT_OK = qw(glob_regex);
 my %GLOB = ('**/' => '(?:.*/)?', '**' => '.*', '*' => '[^/]*', '?' => '[^/]');
 
 # *, **, ?, [...], {a,b} and \ escapes, as minimatch reads them
-sub glob_regex ($glob) {
+sub glob_regex($glob) {
   my $re = '';
   my $braces = 0;
   my @tokens =

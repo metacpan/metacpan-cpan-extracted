@@ -1,5 +1,8 @@
 Revision history of Data-Frame
 
+0.006006    2026-12-12
+    - add IO::Columnar to support PDL::ML ecosystem better (#40) - thanks @cjac
+
 0.006005    2026-04-05
     - fix maximum width detection test that would be broken by PDL 2.104
 

@@ -36,10 +36,21 @@ for my $key (qw(tv_series all_series)) {
     $now->{$key} = [ grep { $old{$_} } $now->{$key}->@* ];
 }
 
+# In 1.0.0, the five of FiveGoGo did not say the finale with MilkyRose among them. Now they transform
+# as Five does, with the finale, and she transforms after it (#76).
+$golden->{transform}{FiveGoGo}{all}{output} =
+    $golden->{transform}{Five}{all}{output} . $golden->{alone}{MilkyRose}{output};
+
 # AllStar has the girls of the series after 1.0.0 too (#45), after the girls of 1.0.0: what 1.0.0
 # had comes first, as it was, and so does what `allstar` printed.
 splice $now->{team}{AllStar}->@*, scalar $golden->{team}{AllStar}->@*;
 $now->{allstar}{output} = substr $now->{allstar}{output}, 0, length $golden->{allstar}{output};
+
+# In 1.0.0, ShinyLuminous did not transform with the pair of MaxHeart. Now she does, after it (#75):
+# what the pair says comes first, as it was, and then what she says alone.
+my $maxheart = $golden->{transform}{MaxHeart}{all};
+$maxheart->{output} .= $golden->{alone}{ShinyLuminous}{output};
+$maxheart->{names}[2] = $golden->{alone}{ShinyLuminous}{name};
 
 for my $key (sort keys %$golden) {
     is($now->{$key}, $golden->{$key}, $key);

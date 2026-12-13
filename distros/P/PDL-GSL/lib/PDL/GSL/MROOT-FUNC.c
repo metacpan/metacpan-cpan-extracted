@@ -25,6 +25,7 @@ void set_funname(SV *fn, PDL_Indx n) {
 
 void DFF(double* xval, double* vector){
   //this version tries just to get the output
+  dTHX;
   dSP;
   ENTER;
   SAVETMPS;

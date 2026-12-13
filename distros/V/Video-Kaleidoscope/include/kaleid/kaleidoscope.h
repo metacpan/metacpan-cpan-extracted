@@ -7,6 +7,9 @@
 #include "kaleid/colour.h"
 #include "kaleid/fold.h"
 #include "kaleid/scene.h"
+#include "kaleid/scene3.h"
+#include "kaleid/tube.h"
+#include "kaleid/zoom.h"
 
 /* The settings. size is this structure's size as the caller was compiled:
  * no more is read than that, and a member that is not there, or is 0, asks
@@ -23,9 +26,15 @@ typedef struct {
     uint32_t seconds;                   /* 1 to 3600 */
     uint32_t quality;                   /* 1 to 100 */
     uint32_t wide, tall;                /* each even, 16 to 4096 */
+    uint32_t depth;                     /* how many mirrors deep a solid kaleidoscope is seen, 1 to 32 */
+    uint32_t threads;                   /* how many threads draw a frame, 1 to 64: 0 for as many as the machine has, to 16 */
+    uint32_t zoom;                      /* 0, or for a kaleidoscope that zooms in: 2, 4 or 8, how many times a realm is the one inside it */
 } kaleid_how;
 
 #define KALEID_SIDE_DEFAULT    1080
+/* A kaleidoscope with a solid seed in it is this many pixels a side where
+ * no size is given. */
+#define KALEID_SOLID_SIDE_DEFAULT 720
 #define KALEID_RATE_DEFAULT    30
 #define KALEID_SECONDS_DEFAULT 10
 #define KALEID_QUALITY_DEFAULT 70
@@ -52,7 +61,30 @@ typedef struct {
     const uint8_t *seed;
     size_t len;
     uint32_t seconds;
+    /* Whether it is a solid kaleidoscope: mirrors in space. And its
+     * mirrors by name: the kind of its room, or of its flat arrangement,
+     * and one more, or 0 for the seed's own choice. copies is a flat
+     * rosette's n where its kind is named, or 0 for the seed's own. */
+    uint32_t solid, named, copies;
+    /* Whether it is seen down a tube of its flat mirrors, and how long
+     * the tube is in hundredths of a length of its cell, or 0 for the
+     * seed's own choice. Not with solid. */
+    uint32_t tube, length;
+    /* What a caller may say in the seed's place, each 0 for the seed's
+     * own. shapes is how many shapes a flat seed or a tube has, 6 to 40,
+     * and solids how many a solid one has, 1 to 16. motion is one more
+     * than how many times its shapes or solids go through their motions
+     * in the loop: 1 for none at all, 2 for once as the seed has it, to 4
+     * for three times. eye is 1 for an eye that stays where it begins
+     * and 2 for one that goes round, and lens is how long its lens is in
+     * hundredths of the frame's shorter side, 30 to 400: both are of a
+     * solid seed or a tube. */
+    uint32_t shapes, solids, motion, eye, lens;
 } kaleid_link;
+
+#define KALEID_MOTION_MOST 3
+#define KALEID_EYE_STILL   1
+#define KALEID_EYE_ROUND   2
 #define KALEID_LINKS_MOST 64
 
 /* A kaleidoscope of many seeds, one after another. Each plays its own
@@ -73,6 +105,18 @@ void kaleid_free(kaleid *k);
  * own. A frame at another side has a second fold worked
  * out, and kept until yet another side is asked for. */
 int  kaleid_frame(kaleid *k, uint32_t number, uint32_t side, uint8_t *rgba);
+/* How large the piece of a frame is that repeats with no seam: the top
+ * left of the frame at that side, so many pixels wide and high, laid
+ * beside itself and under itself is the picture. Only a kaleidoscope of
+ * one flat seed whose mirrors are a rectangle or a 45-45-90 triangle has
+ * one: KALEID_E_ARGUMENT for any other. */
+int  kaleid_tile_of(kaleid *k, uint32_t side, uint32_t *wide, uint32_t *high);
+/* The same drawn rough, for playing a solid kaleidoscope as it goes: a
+ * ray is followed through no more than so many mirrors, where that is
+ * fewer than the kaleidoscope's own. A depth of 0 is its own. */
+#define KALEID_ROUGH_SIDE  128
+#define KALEID_ROUGH_DEPTH 3
+int  kaleid_frame_rough(kaleid *k, uint32_t number, uint32_t side, uint32_t depth, uint8_t *rgba);
 /* The picture at any exact point, by the one function that draws a pixel.
  * Where two seeds are showing it is the first's alone, whose mirrors the
  * point is a point of. */
@@ -86,6 +130,28 @@ int  kaleid_mirrors_hold(kaleid *k, uint32_t number, uint32_t side, kaleid_held 
 /* For the control of that check: the wall it reflects in, moved. */
 void kaleid_check_wall_moved(kaleid *k, unsigned wall, int32_t by);
 
+/* Whether a seed of the chain is solid, and where it is, its scene and
+ * its room. */
+int  kaleid_part_solid(const kaleid *k, uint32_t which, const kaleid_scene3 **scene, const kaleid_room **room);
+/* Whether a seed of the chain is a realm of a kaleidoscope that zooms in,
+ * and then what it chose of its flat picture. */
+int  kaleid_part_realm(const kaleid *k, uint32_t which, const kaleid_scene **scene);
+/* For a kaleidoscope that zooms in: which ring one pixel of a frame is
+ * in, counted from the one that reaches past the frame, which seed of
+ * the chain is that ring's realm, the pixel's place in that realm's own
+ * lengths, and how much of it is the ink line between rings, of 256. */
+int  kaleid_ring_at(kaleid *k, uint32_t number, uint32_t side, uint32_t i, uint32_t j, uint32_t *ring, uint32_t *realm, int32_t *x, int32_t *y,
+                    uint32_t *inked);
+/* Where the ray of one pixel of a frame arrives at the end of a tube, for
+ * a kaleidoscope whose seed at that frame is seen down one. */
+int  kaleid_arrived_at(kaleid *k, uint32_t number, uint32_t side, uint32_t i, uint32_t j, kaleid_arrived *out);
+/* How a seed of the chain moves: how many times its shapes or solids go
+ * through their motions in the loop, whether its eye stays, and its lens
+ * in hundredths of the frame's shorter side, which is 0 for a flat seed. */
+int  kaleid_part_moves(const kaleid *k, uint32_t which, uint32_t *motion, uint32_t *still, uint32_t *lens);
+/* Whether a seed of the chain is seen down a tube, and then what it chose
+ * of its flat picture, its tube, and how long that is in hundredths. */
+int  kaleid_part_tube(const kaleid *k, uint32_t which, const kaleid_scene **scene, const kaleid_tube **tube, uint32_t *length);
 uint32_t kaleid_frames_of(const kaleid *k);
 /* How wide and how high a frame is whose shorter side is side, which is
  * this kaleidoscope's own frame where side is 0 or its own. A frame at

@@ -89,6 +89,23 @@ my @long  = ('--size', '64', '--rate', '2', '--seconds', '6');
     ok($typed =~ /\e\[\?25h/, 'and the cursor is shown again');
 }
 
+# A solid kaleidoscope is played rough first, and then written.
+{
+    my ($exit, $typed) = at_terminal('blocks', undef, '--solid', '--mirrors', 'box', '--seed', 'tulip', '--out', 'solid.mp4', @short, @colours);
+    is($exit, 0, 'with --solid at a terminal the program exits 0');
+    ok($typed =~ /seed tulip: a room of mirrors, the box, /, 'it says the room the seed is in');
+    ok($typed =~ /\e\[\?1049h/ && $typed =~ /\e\[\?1049l/, 'takes the other screen to play on, and gives it back');
+    my @blocks = $typed =~ /\x{e2}\x{96}\x{80}/g;
+    cmp_ok(scalar @blocks, '>', 100, 'what it played is half blocks, ' . scalar(@blocks) . ' of them');
+    cmp_ok(rindex($typed, "\e[?1049l"), '<', index($typed, 'solid.mp4: '), 'and then writes its file and says the path');
+    ok($typed =~ /solid\.mp4: 5 frames, \d+ bytes/ && -s File::Spec->catfile($dir, 'solid.mp4'), 'which is there');
+}
+{
+    my ($exit, $typed) = at_terminal('blocks', 'q', '--solid', '--mirrors', 'rosette 6', '--seed', 'tulip', '--out', 'left.mp4', @long, @colours);
+    is($exit, 0, 'q typed while a solid one plays: the program exits 0');
+    ok(!-e File::Spec->catfile($dir, 'left.mp4'), 'with no file written');
+}
+
 # With --no-play nothing is played, and the terminal is sent no picture.
 {
     my ($exit, $typed) = at_terminal('blocks', undef, '--no-play', '--seed', 'tulip', '--out', 'quiet.mp4', @short, @colours);
@@ -172,6 +189,20 @@ my $key = $k->play(loops => 3);
 print "\nthe key was ", defined $key ? $key : 'undef', "\n";
 PERL
     ok($typed =~ /the key was 120\b/, 'a key typed while play plays ends it, and play gives the key');
+}
+
+# A solid kaleidoscope at a terminal of a hundred rows: it is drawn rough,
+# at no more than 128 a side, and shown as large as the terminal is.
+{
+    my ($exit, $typed) = perl_at_terminal(<<'PERL', rows => 100, cols => 300);
+my $k = kaleidoscope(colours => \@colours, seed => 'tulip', solid => 1, mirrors => 'tetrahedron 1', rate => 5, seconds => 1);
+my $key = $k->play;
+print "\nthe key was ", defined $key ? $key : 'undef', "\n";
+PERL
+    is($exit, 0, 'a solid kaleidoscope played at a large terminal ends well');
+    ok($typed =~ /the key was 0\b/, 'and gives 0 where the loop played to its end');
+    my @drawn = $typed =~ /\e\[\?2026h/g;
+    cmp_ok(scalar @drawn, '>=', 3, scalar(@drawn) . ' frames of it were drawn in the second it plays for');
 }
 
 # A terminal of four rows: the loop is drawn at the least size and shown

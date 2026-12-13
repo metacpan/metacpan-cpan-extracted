@@ -1,5 +1,5 @@
 package Playwright::Util;
-$Playwright::Util::VERSION = '1.641';
+$Playwright::Util::VERSION = '1.660';
 use strict;
 use warnings;
 
@@ -45,14 +45,11 @@ sub request ( $method, $url, $host, $port, $ua, %args ) {
     my $content  = $response->decoded_content();
 
     # If we get this kind of response the server failed to come up :(
-    die "playwright server failed to spawn!"
-      if $content =~ m/^Can't connect to/;
+    die "playwright server failed to spawn!" if $content =~ m/^Can't connect to/;
 
     local $@;
     my $decoded = eval { JSON::MaybeXS::decode_json($content) } or do {
-        confess(
-            qq[error decoding Playwright server response: $@\ncontent:\n$content\n]
-        );
+        confess(qq[error decoding Playwright server response: $@\ncontent:\n$content\n]);
     };
 
     my $msg = $decoded->{message};
@@ -77,8 +74,7 @@ sub _encode_file_payloads ($args) {
         elsif ( $type eq 'HASH' ) {
             $$slot = {%$value};
             if ( _is_file_payload($value) ) {
-                $$slot->{buffer} = { base64 =>
-                      MIME::Base64::encode_base64( $value->{buffer}, '' ) };
+                $$slot->{buffer} = { base64 => MIME::Base64::encode_base64( $value->{buffer}, '' ) };
                 next;
             }
             push @queue, map { \$$slot->{$_} } keys %{$$slot};
@@ -88,20 +84,12 @@ sub _encode_file_payloads ($args) {
 }
 
 sub _is_file_payload ($hash) {
-    return
-         exists $hash->{name}
-      && exists $hash->{mimeType}
-      && defined $hash->{buffer}
-      && !ref $hash->{buffer};
+    return exists $hash->{name} && exists $hash->{mimeType} && defined $hash->{buffer} && !ref $hash->{buffer};
 }
 
 sub arr2hash ( $array, $primary_key, $callback = '' ) {
     my $inside_out = {};
-    @$inside_out{
-        map {
-            $callback ? $callback->( $_->{$primary_key} ) : $_->{$primary_key}
-        } @$array
-    } = @$array;
+    @$inside_out{ map { $callback ? $callback->( $_->{$primary_key} ) : $_->{$primary_key} } @$array } = @$array;
     return $inside_out;
 }
 
@@ -125,8 +113,7 @@ sub _child ( $filename, $subroutine ) {
 
 sub await ($to_wait) {
     waitpid( $to_wait->{pid}, 0 );
-    confess("Timed out while waiting for event.")
-      unless -f $to_wait->{file}->filename && -s _;
+    confess("Timed out while waiting for event.") unless -f $to_wait->{file}->filename && -s _;
     return Sereal::Decoder->decode_from_file( $to_wait->{file}->filename );
 }
 
@@ -141,8 +128,7 @@ sub find_playwright_server {
 
 sub _find {
     my $to_find = shift;
-    my $dir =
-      File::Basename::dirname( Cwd::abs_path( $INC{'Playwright/Util.pm'} ) );
+    my $dir     = File::Basename::dirname( Cwd::abs_path( $INC{'Playwright/Util.pm'} ) );
     while ( !-e "$dir/$to_find" ) {
         $dir = Cwd::abs_path("$dir/..");
         last if $dir eq '/';
@@ -164,7 +150,7 @@ Playwright::Util - Common utility functions for the Playwright module
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head2 request(STRING method, STRING url, STRING host, INTEGER port, LWP::UserAgent ua, HASH args) = HASH
 

@@ -11,10 +11,16 @@
 #include "kaleid/colour.h"
 #include "kaleid/shape.h"
 #include "kaleid/fold.h"
+#include "kaleid/random.h"
 
 #define KALEID_LOOK        1
 #define KALEID_SHAPES_LEAST 14
 #define KALEID_SHAPES_MOST  24
+/* What a seed chooses is from the least to the most. A caller may say how
+ * many: no fewer than six, which is the four at the back, one for an
+ * ornament to sit on and one ornament, and no more than are held. */
+#define KALEID_SHAPES_SAID_LEAST 6
+#define KALEID_SHAPES_HELD  40
 /* The shapes are drawn back to front in four ranks. The first is the
  * base, the largest of all. The next two are large. Half of the rest are
  * of a middle size, and those in front of them are small. A shape's sizes
@@ -88,14 +94,23 @@ typedef struct {
     kaleid_ground ground;
     kaleid_slide  slide;
     uint32_t colours, shapes;
-    kaleid_shape shape[KALEID_SHAPES_MOST];
-    kaleid_path  path[KALEID_SHAPES_MOST];
+    kaleid_shape shape[KALEID_SHAPES_HELD];
+    kaleid_path  path[KALEID_SHAPES_HELD];
 } kaleid_scene;
 
 /* Everything a seed chooses, for so many colours. extra is for a test: so
  * many draws taken from the stream `motion` before any is used. */
 int  kaleid_scene_make(kaleid_scene *scene, const uint8_t *seed, size_t len, uint32_t colours);
 int  kaleid_scene_make_with(kaleid_scene *scene, const uint8_t *seed, size_t len, uint32_t colours, uint32_t extra);
+/* The same with the mirrors named: named is the kind and one more, or 0
+ * for the seed's own, and copies is a rosette's n from 2 to 12, or 0 for
+ * the seed's own. The seed still chooses everything else. */
+int  kaleid_scene_make_named(kaleid_scene *scene, const uint8_t *seed, size_t len, uint32_t colours, uint32_t extra, uint32_t named, uint32_t copies);
+/* The same with how many shapes said, from 6 to 40, or 0 for the seed's
+ * own count. The shapes a seed has are then the first of them, as it has
+ * them. */
+int  kaleid_scene_make_said(kaleid_scene *scene, const uint8_t *seed, size_t len, uint32_t colours, uint32_t extra, uint32_t named, uint32_t copies,
+                            uint32_t shapes);
 /* The plane of shapes at a phase: how far it has slid, how far it has
  * turned, and the middle of the cell it turns about, which is box_along
  * by box_across lengths of the cell. */
@@ -126,6 +141,12 @@ int  kaleid_choice_arranged(kaleid_arrangement *a, const kaleid_choice *choice, 
  * part of the shorter side. */
 int  kaleid_choice_framed(kaleid_arrangement *a, const kaleid_choice *choice, uint32_t wide, uint32_t high);
 const char *kaleid_kind_name(int kind);
+
+/* A flat shape drawn from a stream for a solid to be made of: its kind,
+ * its sides and its two sizes, which are its kind's own times so many
+ * tenths. And whether a kind can be drawn as a band along its own edge. */
+void kaleid_flat_drawn(kaleid_shape *s, kaleid_stream *stream, uint32_t tenths);
+int  kaleid_flat_hollows(int kind);
 
 /* The ranges a scene's numbers lie in, for the tests and for the contract
  * to be held to: a name, the least and the most. */

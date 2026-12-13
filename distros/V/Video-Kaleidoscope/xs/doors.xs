@@ -219,6 +219,8 @@ _fixed(what, a, b = 0)
         mPUSHi(kaleid_div((int32_t)SvIV(a), (int32_t)SvIV(b)));
     else if (strEQ(name, "by_sine"))
         mPUSHi(kaleid_by_sine((int32_t)SvIV(a), (int32_t)SvIV(b)));
+    else if (strEQ(name, "power"))
+        mPUSHu(kaleid_power((uint32_t)SvUV(a)));
     else if (strEQ(name, "root"))
         mPUSHu(kaleid_root((uint64_t)strtoull(SvPV_nolen(a), NULL, 16)));
     else if (strEQ(name, "phase"))
@@ -588,7 +590,7 @@ _weights(what, count, ...)
     XSRETURN((int)count);
 
 void
-_shape(what, kind, size, other, sides, x, y, turn, swell, u, v, edge = 0, solid = 256, hollow = 0, far = 256)
+_shape(what, kind, size, other, sides, x, y, turn, swell, u, v, edge = 0, solid = 256, hollow = 0, how_far = 256)
     SV *what
     IV kind
     IV size
@@ -603,7 +605,7 @@ _shape(what, kind, size, other, sides, x, y, turn, swell, u, v, edge = 0, solid 
     IV edge
     UV solid
     IV hollow
-    UV far
+    UV how_far
   PREINIT:
     const char *name = SvPV_nolen(what);
     kaleid_shape s;
@@ -618,7 +620,7 @@ _shape(what, kind, size, other, sides, x, y, turn, swell, u, v, edge = 0, solid 
     s.sides = (uint32_t)sides;
     s.solid = (uint32_t)solid;
     s.hollow = (int32_t)hollow;
-    s.far    = (uint32_t)far;
+    s.how_far = (uint32_t)how_far;
     s.second = 1;
     at.x = (int32_t)x;
     at.y = (int32_t)y;
@@ -722,6 +724,469 @@ _ranges()
         mXPUSHp(kaleid_ranges[i].name, strlen(kaleid_ranges[i].name));
         mXPUSHi(kaleid_ranges[i].least);
         mXPUSHi(kaleid_ranges[i].most);
+    }
+    PUTBACK;
+    return;
+
+void
+_near(a, b)
+    IV a
+    IV b
+  PPCODE:
+    if (b <= 0)
+        croak("_near: the second is over nought");
+    mPUSHi((IV)kaleid_near((int64_t)a, (int64_t)b));
+    XSRETURN(1);
+
+void
+_ray_followed(box, balls, at, way, depth, outline = 0, grain = 0)
+    SV *box
+    SV *balls
+    SV *at
+    SV *way
+    UV depth
+    IV outline
+    IV grain
+  PREINIT:
+    kaleid_room room;
+    kaleid_solid solid[KALEID_SOLIDS_MOST];
+    kaleid_ray ray;
+    kaleid_met met;
+    kaleid_sight sight;
+    int32_t eye[3], going[3];
+    unsigned solids;
+    int code;
+  PPCODE:
+    /* A ray followed through a box of balls: how it ended, which ball,
+     * how far, how many mirrors it passed, where, and the nearest it came
+     * to a ball it passed. Nothing where the ray is no ray. */
+    solids = room_given(aTHX_ "_ray_followed", box, balls, &room, solid);
+    numbers_of(aTHX_ "_ray_followed", at, eye, 3);
+    numbers_of(aTHX_ "_ray_followed", way, going, 3);
+    sight.depth   = (uint32_t)depth;
+    sight.outline = (int32_t)outline;
+    sight.grain   = (int32_t)grain;
+    code = kaleid_room_ray(&ray, &room, eye, going);
+    if (code == KALEID_OK)
+        code = kaleid_ray_followed(&room, solid, solids, &ray, &sight, &met);
+    if (code != KALEID_OK)
+        XSRETURN_EMPTY;
+    EXTEND(SP, 9);
+    mPUSHi(met.ended);
+    mPUSHi(met.solid);
+    mPUSHi((IV)met.how_far);
+    mPUSHu(met.mirrors);
+    mPUSHi(met.at[0]);
+    mPUSHi(met.at[1]);
+    mPUSHi(met.at[2]);
+    mPUSHi(met.nearest < KALEID_FAR_OFF ? (IV)met.nearest : -1);
+    mPUSHu(met.nearest_mirrors);
+    XSRETURN(9);
+
+void
+_ray_image(box, at, way, mirror)
+    SV *box
+    SV *at
+    SV *way
+    UV mirror
+  PREINIT:
+    kaleid_room room;
+    kaleid_ray ray;
+    int32_t size[3], eye[3], going[3];
+    int64_t upper = 0, lower = 0;
+    int first, k;
+  PPCODE:
+    /* A ray's image in one mirror of a box, or of a room given as its
+     * kind and one more taken from nought, its length and its height, and
+     * which mirror
+     * the ray itself meets first, with where as a fraction. */
+    numbers_of(aTHX_ "_ray_image", box, size, 3);
+    numbers_of(aTHX_ "_ray_image", at, eye, 3);
+    numbers_of(aTHX_ "_ray_image", way, going, 3);
+    if ((size[0] >= 0 ? kaleid_room_box(&room, size[0], size[1], size[2]) : kaleid_room_made(&room, -size[0] - 1, size[1], size[2])) != KALEID_OK
+        || room.turns || mirror >= room.mirrors || kaleid_room_ray(&ray, &room, eye, going) != KALEID_OK)
+        XSRETURN_EMPTY;
+    first = kaleid_first_of(&ray, room.mirror, room.mirrors, room.dims, &upper, &lower);
+    kaleid_ray_image(&ray, &room.mirror[mirror], room.dims);
+    EXTEND(SP, 9);
+    /* As the room holds them: on a floor of 60 degrees the image is said
+     * as the place and the way it is, which a door takes. */
+    if (room.dims == 4) {
+        int32_t place[3], way[3];
+
+        kaleid_room_three(place, &ray.eye, &room);
+        kaleid_room_three(way, &ray.way, &room);
+        for (k = 0; k < 3; k++)
+            mPUSHi(place[k]);
+        for (k = 0; k < 3; k++)
+            mPUSHi(way[k]);
+    } else {
+        for (k = 0; k < 3; k++)
+            mPUSHi(ray.eye.at[k]);
+        for (k = 0; k < 3; k++)
+            mPUSHi(ray.way.at[k]);
+    }
+    mPUSHi(first);
+    PUSHs(sv_2mortal(newSVpvf("%" IVdf, (IV)upper)));
+    PUSHs(sv_2mortal(newSVpvf("%" IVdf, (IV)lower)));
+    XSRETURN(9);
+
+void
+_room_frame(colours, box, balls, at, toward, lens, light, depth, wide, high)
+    SV *colours
+    SV *box
+    SV *balls
+    SV *at
+    SV *toward
+    IV lens
+    SV *light
+    UV depth
+    UV wide
+    UV high
+  PREINIT:
+    kaleid_colours given, palette;
+    kaleid_room room;
+    kaleid_solid solid[KALEID_SOLIDS_MOST];
+    kaleid_eye eye;
+    kaleid_light lamp;
+    int32_t place[3], target[3], lit[7];
+    unsigned solids;
+    SV *made;
+    int code;
+  PPCODE:
+    /* A frame of a box of balls from an eye that looks toward a place.
+     * The light is the way to it and then how much light, how much ink,
+     * how wide an outline and how dark a mirror. */
+    colours_given(aTHX_ "_room_frame", colours, &given);
+    (void)kaleid_palette(&palette, &given);
+    solids = room_given(aTHX_ "_room_frame", box, balls, &room, solid);
+    numbers_of(aTHX_ "_room_frame", at, place, 3);
+    numbers_of(aTHX_ "_room_frame", toward, target, 3);
+    numbers_of(aTHX_ "_room_frame", light, lit, 7);
+    if (kaleid_eye_looking(&eye, place, target, (int32_t)lens) != KALEID_OK || wide < 2 || high < 2 || wide > 4096 || high > 4096)
+        XSRETURN_EMPTY;
+    memset(&lamp, 0, sizeof lamp);
+    lamp.from[0] = lit[0];
+    lamp.from[1] = lit[1];
+    lamp.from[2] = lit[2];
+    lamp.lit     = (uint32_t)lit[3];
+    lamp.shade   = (uint32_t)lit[4];
+    lamp.outline = lit[5];
+    lamp.dim     = (uint32_t)lit[6];
+    made = sv_2mortal(newSV((STRLEN)wide * high * 4 + 1));
+    SvPOK_only(made);
+    code = kaleid_space_frame((uint8_t *)SvPVX(made), &room, solid, solids, &eye, &lamp, &palette, (uint32_t)depth, (uint32_t)wide, (uint32_t)high);
+    if (code != KALEID_OK)
+        XSRETURN_EMPTY;
+    SvCUR_set(made, (STRLEN)wide * high * 4);
+    *SvEND(made) = 0;
+    PUSHs(made);
+    XSRETURN(1);
+
+void
+_solid(what, made, x, y, z)
+    SV *what
+    SV *made
+    IV x
+    IV y
+    IV z
+  PREINIT:
+    const char *name = SvPV_nolen(what);
+    kaleid_solid solid;
+    int32_t at[3], facing[3];
+  PPCODE:
+    /* One solid, as a list of five or of fourteen numbers, and a place:
+     * how far the place is from it, which way its surface faces there,
+     * or the radius of the ball that bounds it. */
+    solid_given(aTHX_ "_solid", made, &solid);
+    at[0] = (int32_t)x;
+    at[1] = (int32_t)y;
+    at[2] = (int32_t)z;
+    if (strEQ(name, "distance")) {
+        mPUSHi(kaleid_solid_distance(&solid, at));
+    } else if (strEQ(name, "reach")) {
+        mPUSHi(solid.reach);
+    } else if (strEQ(name, "faces")) {
+        kaleid_solid_faces(facing, &solid, at);
+        EXTEND(SP, 3);
+        mPUSHi(facing[0]);
+        mPUSHi(facing[1]);
+        mPUSHi(facing[2]);
+        XSRETURN(3);
+    } else {
+        croak("_solid: distance, reach or faces");
+    }
+    XSRETURN(1);
+
+void
+_scene3(seed, colours, room = -1, extra = 0, copies = 0)
+    SV *seed
+    UV colours
+    IV room
+    UV extra
+    UV copies
+  PREINIT:
+    kaleid_scene3 scene;
+    const uint8_t *bytes;
+    STRLEN len;
+  PPCODE:
+    /* Everything a seed chooses in space. A room that is named takes the
+     * seed's place, by its kind. */
+    seed  = bytes_of(aTHX_ seed);
+    bytes = bytes_at(aTHX_ seed, &len);
+    if (kaleid_scene3_make(&scene, bytes, len, (uint32_t)colours, room < 0 ? -1 : (int)room, (uint32_t)copies, (uint32_t)extra) != KALEID_OK)
+        XSRETURN_UNDEF;
+    PUSHs(scene3_made(aTHX_ &scene));
+    XSRETURN(1);
+
+void
+_scene3_at(seed, colours, room, frame, frames, copies = 0)
+    SV *seed
+    UV colours
+    IV room
+    UV frame
+    UV frames
+    UV copies
+  PREINIT:
+    kaleid_scene3 scene;
+    kaleid_room made;
+    kaleid_solid solid[KALEID_BODIES_HELD];
+    kaleid_eye eye;
+    kaleid_light light;
+    const uint8_t *bytes;
+    STRLEN len;
+    int64_t inside = INT64_MAX, clear = INT64_MAX;
+    uint32_t i;
+    SV *all;
+  PPCODE:
+    /* A scene at a frame of a loop of so many: where the eye is, how far
+     * inside the nearest mirror of its room it is, how far it is from the
+     * nearest solid, and every number of the scene there as bytes, so
+     * that two frames can be held to each other. The frame is not brought
+     * inside the loop first. */
+    seed  = bytes_of(aTHX_ seed);
+    bytes = bytes_at(aTHX_ seed, &len);
+    if (kaleid_scene3_make(&scene, bytes, len, (uint32_t)colours, room < 0 ? -1 : (int)room, (uint32_t)copies, 0) != KALEID_OK)
+        XSRETURN_EMPTY;
+    (void)kaleid_scene3_room(&made, &scene);
+    (void)kaleid_scene3_at(&scene, &made, kaleid_phase((uint32_t)frame, (uint32_t)frames), solid, &eye, &light);
+    if (made.closed) {
+        kaleid_ray ray;
+        static const int32_t way[3] = { 1, 0, 0 };
+
+        (void)kaleid_room_ray(&ray, &made, eye.at, way);
+        for (i = 0; i < made.mirrors; i++) {
+            /* How far inside, as a length: a mirror's side is that times
+             * how long its way across is. */
+            int64_t side = kaleid_mirror_side(&made.mirror[i], &ray.eye, made.dims) * 65536 / (int64_t)kaleid_root((uint64_t)made.mirror[i].over << 32);
+
+            if (side < inside)
+                inside = side;
+        }
+    }
+    all = sv_2mortal(newSVpvn((const char *)&eye, sizeof eye));
+    sv_catpvn(all, (const char *)&light, sizeof light);
+    for (i = 0; i < scene.solids; i++) {
+        int32_t distance = kaleid_solid_distance(&solid[i], eye.at);
+
+        if (distance < clear)
+            clear = distance;
+        sv_catpvn(all, (const char *)solid[i].at, sizeof solid[i].at);
+        sv_catpvn(all, (const char *)solid[i].own, sizeof solid[i].own);
+    }
+    EXTEND(SP, 7);
+    mPUSHi(eye.at[0]);
+    mPUSHi(eye.at[1]);
+    mPUSHi(eye.at[2]);
+    mPUSHi((IV)inside);
+    mPUSHi((IV)clear);
+    mPUSHi(made.closed);
+    PUSHs(all);
+    XSRETURN(7);
+
+void
+_ranges3()
+  PREINIT:
+    unsigned i;
+  PPCODE:
+    for (i = 0; i < kaleid_ranges3_count; i++) {
+        mXPUSHp(kaleid_ranges3[i].name, strlen(kaleid_ranges3[i].name));
+        mXPUSHi(kaleid_ranges3[i].least);
+        mXPUSHi(kaleid_ranges3[i].most);
+    }
+    PUTBACK;
+    return;
+
+void
+_room(box)
+    SV *box
+  PREINIT:
+    kaleid_room room;
+    kaleid_solid none[1];
+    const char *name;
+    AV *mirrors, *corners;
+    unsigned n, k;
+  PPCODE:
+    /* A room as it is made: its name, whether it closes, each mirror as
+     * the way across it, where it is along that way and the square of
+     * how long the way is, each corner, and how many images of its cell
+     * and how many planes it keeps where it keeps them. A mirror kept
+     * some other way than across x, y and z is said across those. */
+    (void)room_given(aTHX_ "_room", box, sv_2mortal(newRV_noinc((SV *)newAV())), &room, none);
+    name    = kaleid_room_name(room.kind);
+    mirrors = newAV();
+    corners = newAV();
+    for (n = 0; n < room.mirrors; n++) {
+        AV *one = newAV();
+
+        if (room.turns) {
+            for (k = 0; k < 3; k++)
+                av_push(one, newSVnv((NV)room.lies[n][k] / KALEID_SINE_ONE));
+            av_push(one, newSViv(0));
+            av_push(one, newSViv(1));
+        } else if (room.dims == 4) {
+            const kaleid_mirror *m = &room.mirror[n];
+
+            av_push(one, newSVnv(((NV)m->across[0] - m->across[1]) / sqrt(2.0)));
+            av_push(one, newSVnv(((NV)m->across[0] + m->across[1] - 2.0 * m->across[2]) / sqrt(6.0)));
+            av_push(one, newSViv(m->across[3]));
+            av_push(one, newSViv(m->at));
+            av_push(one, newSViv(m->over));
+        } else {
+            for (k = 0; k < 3; k++)
+                av_push(one, newSViv(room.mirror[n].across[k]));
+            av_push(one, newSViv(room.mirror[n].at));
+            av_push(one, newSViv(room.mirror[n].over));
+        }
+        av_push(mirrors, newRV_noinc((SV *)one));
+    }
+    for (n = 0; n < room.corners; n++) {
+        AV *one = newAV();
+
+        for (k = 0; k < 3; k++)
+            av_push(one, newSViv(room.corner[n][k]));
+        av_push(corners, newRV_noinc((SV *)one));
+    }
+    EXTEND(SP, 6);
+    mPUSHp(name, strlen(name));
+    mPUSHi(room.closed);
+    mPUSHs(newRV_noinc((SV *)mirrors));
+    mPUSHs(newRV_noinc((SV *)corners));
+    mPUSHu(room.turns);
+    mPUSHu(room.planes);
+    XSRETURN(6);
+
+void
+_room_within(box, at)
+    SV *box
+    SV *at
+  PREINIT:
+    kaleid_room room;
+    kaleid_solid none[1];
+    int32_t place[3], in[3];
+    uint32_t images = 0;
+  PPCODE:
+    /* A place brought into a room by its mirrors: where its image in the
+     * cell is, and of how many mirrors that is the image. Nothing where
+     * it is too far outside to be brought in. */
+    (void)room_given(aTHX_ "_room_within", box, sv_2mortal(newRV_noinc((SV *)newAV())), &room, none);
+    numbers_of(aTHX_ "_room_within", at, place, 3);
+    if (kaleid_room_brought(&room, place, in, &images) != KALEID_OK)
+        XSRETURN_EMPTY;
+    EXTEND(SP, 4);
+    mPUSHi(in[0]);
+    mPUSHi(in[1]);
+    mPUSHi(in[2]);
+    mPUSHu(images);
+    XSRETURN(4);
+
+void
+_threads(refused = -1)
+    IV refused
+  PPCODE:
+    /* How many threads this machine runs at once, and how many the last
+     * frame or check started beside the caller's own. With a number, no
+     * sharing starts more than that many from now on, and with one under
+     * nought any number again. */
+    if (items)
+        kaleid_threads_refused(refused < 0 ? UINT_MAX : (unsigned)refused);
+    EXTEND(SP, 2);
+    mPUSHu(kaleid_threads_here());
+    mPUSHu(kaleid_threads_started());
+    XSRETURN(2);
+
+void
+_reached(box, walls, at, way, depth, high, mirror = -1, moved = 0)
+    SV *box
+    UV walls
+    SV *at
+    SV *way
+    UV depth
+    IV high
+    IV mirror
+    IV moved
+  PREINIT:
+    kaleid_room room;
+    kaleid_solid none[1];
+    kaleid_reached reached;
+    int32_t place[3], going[3];
+  PPCODE:
+    /* A ray followed past the first so many mirrors of a room, which are
+     * its upright walls, until it is so high: how it ended, how many
+     * walls it passed, how far it went and where it then is. With a
+     * mirror, it is the ray's image in that wall that is followed, the
+     * wall moved by so much. Nothing where there is no such ray. */
+    (void)room_given(aTHX_ "_reached", box, sv_2mortal(newRV_noinc((SV *)newAV())), &room, none);
+    numbers_of(aTHX_ "_reached", at, place, 3);
+    numbers_of(aTHX_ "_reached", way, going, 3);
+    if (walls < room.mirrors)
+        room.mirrors = (unsigned)walls;
+    if (kaleid_room_reached(&room, place, going, mirror < 0 ? -1 : (int)mirror, (int32_t)moved, (uint32_t)depth, (int32_t)high, &reached) != KALEID_OK)
+        XSRETURN_EMPTY;
+    EXTEND(SP, 6);
+    mPUSHi(reached.ended);
+    mPUSHu(reached.mirrors);
+    mPUSHi((IV)reached.how_far);
+    mPUSHi(reached.at[0]);
+    mPUSHi(reached.at[1]);
+    mPUSHi(reached.at[2]);
+    XSRETURN(6);
+
+void
+_ranges_tube()
+  PREINIT:
+    unsigned i;
+  PPCODE:
+    for (i = 0; i < kaleid_ranges_tube_count; i++) {
+        mXPUSHp(kaleid_ranges_tube[i].name, strlen(kaleid_ranges_tube[i].name));
+        mXPUSHi(kaleid_ranges_tube[i].least);
+        mXPUSHi(kaleid_ranges_tube[i].most);
+    }
+    PUTBACK;
+    return;
+
+void
+_zoom(wide, high, ratio, part)
+    UV wide
+    UV high
+    UV ratio
+    UV part
+  PREINIT:
+    kaleid_zoomed z;
+    unsigned k;
+  PPCODE:
+    /* The rings of a frame, so far through a realm's time: how many are
+     * told apart, half the width of the ink line, and then for each how
+     * far out its edge is, both in 65,536ths of a half pixel, and how
+     * wide a pixel is in its realm's lengths. Nothing for a frame or a
+     * ratio there is none of. */
+    if (kaleid_zoom_at(&z, (uint32_t)wide, (uint32_t)high, ratio == 2 ? 1 : ratio == 4 ? 2 : ratio == 8 ? 3 : 0, (uint32_t)part) != KALEID_OK)
+        XSRETURN_EMPTY;
+    mXPUSHu(z.rings);
+    mXPUSHn((NV)z.line);
+    for (k = 0; k < KALEID_RINGS_MOST; k++) {
+        mXPUSHn((NV)z.out[k]);
+        mXPUSHi(z.edge[k]);
     }
     PUTBACK;
     return;

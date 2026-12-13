@@ -1,5 +1,5 @@
 package PDL::Role::RowNameable;
-$PDL::Role::RowNameable::VERSION = '0.006005';
+$PDL::Role::RowNameable::VERSION = '0.006006';
 use strict;
 use warnings;
 
@@ -19,7 +19,7 @@ PDL::Role::RowNameable
 
 =head1 VERSION
 
-version 0.006005
+version 0.006006
 
 =head1 AUTHORS
 

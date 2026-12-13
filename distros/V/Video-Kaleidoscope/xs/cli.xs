@@ -73,6 +73,40 @@ run(...)
             slot = &asked.seconds;
         else if (strEQ(text, "--quality"))
             slot = &asked.quality;
+        else if (strEQ(text, "--mirrors"))
+            slot = &asked.mirrors;
+        else if (strEQ(text, "--depth"))
+            slot = &asked.depth;
+        else if (strEQ(text, "--threads"))
+            slot = &asked.threads;
+        else if (strEQ(text, "--still"))
+            slot = &asked.still;
+        else if (strEQ(text, "--tile"))
+            slot = &asked.tile;
+        else if (strEQ(text, "--frame"))
+            slot = &asked.frame;
+        else if (strEQ(text, "--solid") || strEQ(text, "--3d"))
+            flag = &asked.solid;
+        else if (strEQ(text, "--tube"))
+            flag = &asked.tube;
+        else if (strEQ(text, "--zoom"))
+            flag = &asked.zoom;
+        else if (strEQ(text, "--ratio"))
+            slot = &asked.ratio;
+        else if (strEQ(text, "--realms"))
+            slot = &asked.realms;
+        else if (strEQ(text, "--length"))
+            slot = &asked.length;
+        else if (strEQ(text, "--shapes"))
+            slot = &asked.shapes;
+        else if (strEQ(text, "--solids"))
+            slot = &asked.solids;
+        else if (strEQ(text, "--motion"))
+            slot = &asked.motion;
+        else if (strEQ(text, "--eye"))
+            slot = &asked.eye;
+        else if (strEQ(text, "--lens"))
+            slot = &asked.lens;
         else if (strEQ(text, "--no-play"))
             flag = &asked.no_play;
         else if (strEQ(text, "--check"))
@@ -131,7 +165,7 @@ run(...)
                 break;
             }
             asked.seconds = sv_2mortal(newSVpv(value, 0));
-        } else if (slot != &asked.out) {
+        } else if (slot != &asked.out && slot != &asked.mirrors && slot != &asked.still && slot != &asked.tile && slot != &asked.eye) {
             /* A number, or two: for the rate with a stroke between, and
              * for the size, which is then a width and a height, with an x. */
             const char *stroke = second ? strchr(value, slot == &asked.size ? 'x' : '/') : NULL;
@@ -170,6 +204,8 @@ run(...)
         XSRETURN_IV(cli_wrong(aTHX_ "give from 2 to 16 colours%s", ""));
     if (asked.out && !SvCUR(asked.out))
         XSRETURN_IV(cli_wrong(aTHX_ "%s needs a value", "--out"));
+    if (asked.frame && !asked.still && !asked.tile)
+        XSRETURN_IV(cli_wrong(aTHX_ "--frame says which frame %s", "--still or --tile writes"));
     /* With no seed, one from the clock, printed so that it can be given
      * back. */
     if (av_len(asked.seeds) < 0) {
@@ -198,7 +234,7 @@ run(...)
         ENTER;
         SAVETMPS;
         PUSHMARK(SP);
-        EXTEND(SP, 22);
+        EXTEND(SP, 50);
         mPUSHp("colours", 7);
         mPUSHs(newRV_inc((SV *)asked.colours));
         if (seeds == 1) {
@@ -263,6 +299,62 @@ run(...)
             mPUSHp("quality", 7);
             PUSHs(asked.quality);
         }
+        if (asked.solid) {
+            mPUSHp("solid", 5);
+            mPUSHi(1);
+        }
+        if (asked.mirrors) {
+            mPUSHp("mirrors", 7);
+            PUSHs(asked.mirrors);
+        }
+        if (asked.tube) {
+            mPUSHp("tube", 4);
+            mPUSHi(1);
+        }
+        if (asked.zoom) {
+            mPUSHp("zoom", 4);
+            mPUSHi(1);
+        }
+        if (asked.ratio) {
+            mPUSHp("ratio", 5);
+            PUSHs(asked.ratio);
+        }
+        if (asked.realms) {
+            mPUSHp("realms", 6);
+            PUSHs(asked.realms);
+        }
+        if (asked.length) {
+            mPUSHp("length", 6);
+            PUSHs(asked.length);
+        }
+        if (asked.shapes) {
+            mPUSHp("shapes", 6);
+            PUSHs(asked.shapes);
+        }
+        if (asked.solids) {
+            mPUSHp("solids", 6);
+            PUSHs(asked.solids);
+        }
+        if (asked.motion) {
+            mPUSHp("motion", 6);
+            PUSHs(asked.motion);
+        }
+        if (asked.eye) {
+            mPUSHp("eye", 3);
+            PUSHs(asked.eye);
+        }
+        if (asked.lens) {
+            mPUSHp("lens", 4);
+            PUSHs(asked.lens);
+        }
+        if (asked.depth) {
+            mPUSHp("depth", 5);
+            PUSHs(asked.depth);
+        }
+        if (asked.threads) {
+            mPUSHp("threads", 7);
+            PUSHs(asked.threads);
+        }
         PUTBACK;
         /* One thing comes back, which is undef where it died. */
         (void)call_pv("Video::Kaleidoscope::kaleidoscope", G_SCALAR | G_EVAL);
@@ -292,8 +384,10 @@ run(...)
         for (at = 0; at < seeds; at++)
             PerlIO_printf(PerlIO_stdout(), "seed %" SVf "\n", SVfARG(*av_fetch(asked.seeds, at, 0)));
         cli_about(aTHX_ about, "");
-        for (at = 0; parts && at < seeds; at++) {
-            SV *before = sv_2mortal(Perl_newSVpvf(aTHX_ "seed %" SVf " ", SVfARG(*av_fetch(asked.seeds, at, 0))));
+        /* One seed that zooms in has a part for each realm made from it. */
+        for (at = 0; parts && at <= av_len((AV *)SvRV(*parts)); at++) {
+            SV *before = seeds > 1 ? sv_2mortal(Perl_newSVpvf(aTHX_ "seed %" SVf " ", SVfARG(*av_fetch(asked.seeds, at, 0))))
+                                   : sv_2mortal(Perl_newSVpvf(aTHX_ "realm %ld ", (long)(at + 1)));
 
             cli_about(aTHX_ (HV *)SvRV(*av_fetch((AV *)SvRV(*parts), at, 0)), SvPV_nolen(before));
         }
@@ -301,6 +395,55 @@ run(...)
     }
     cli_chosen(aTHX_ k, asked.seeds);
     (void)PerlIO_flush(PerlIO_stdout());
+    /* A still picture, a tile, or both, written as a caller of the module
+     * writes them. With either, the video is written only where --out
+     * says where, and nothing is played. */
+    for (said = 0; said < 2; said++) {
+        SV *to = said ? asked.tile : asked.still;
+        int bad;
+
+        if (!to)
+            continue;
+        {
+            dSP;
+            SV *made;
+
+            ENTER;
+            SAVETMPS;
+            PUSHMARK(SP);
+            EXTEND(SP, 4);
+            PUSHs(object);
+            PUSHs(to);
+            if (asked.frame) {
+                mPUSHp("frame", 5);
+                PUSHs(asked.frame);
+            }
+            PUTBACK;
+            (void)call_method(said ? "tile" : "still", G_SCALAR | G_EVAL);
+            SPAGAIN;
+            made = POPs;
+            PUTBACK;
+            bad = SvTRUE(ERRSV) ? 1 : 0;
+            if (bad) {
+                /* The module's words begin with still or tile, and the
+                 * program's own name goes before them. */
+                PerlIO_printf(PerlIO_stderr(), "kaleidoscope: ");
+                cli_said(aTHX_ ERRSV);
+            } else {
+                HV *about = (HV *)SvRV(made);
+
+                PerlIO_printf(PerlIO_stdout(), "%" SVf ": %" UVuf " by %" UVuf ", frame %" UVuf "\n", SVfARG(*hv_fetchs(about, "path", 0)),
+                              SvUV(*hv_fetchs(about, "width", 0)), SvUV(*hv_fetchs(about, "height", 0)), SvUV(*hv_fetchs(about, "frame", 0)));
+            }
+            FREETMPS;
+            LEAVE;
+        }
+        if (bad)
+            XSRETURN_IV(1);
+    }
+    if ((asked.still || asked.tile) && !asked.out)
+        XSRETURN_IV(0);
+    asked.no_play |= asked.still || asked.tile;
     cli_interrupted = 0;
     before = signal(SIGINT, cli_on_interrupt);
     /* The loop, once, where standard output is a terminal. A key ends

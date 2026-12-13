@@ -1,0 +1,12 @@
+rocket-touchdown 1
+engine 1
+seed 8
+start fuel 8000
+start height 5000
+start speed 0
+input 0 manual 1
+input 0 thrust 1
+check 320 2a7ae7478f42a3e1
+check 640 54a901fea0a80df5
+check 960 f91151c88a0fc07f
+end 1092 gone ad0a4190b7c3cd45

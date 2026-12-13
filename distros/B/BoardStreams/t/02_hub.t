@@ -18,6 +18,7 @@ $admin->db->query("drop schema if exists $schema cascade");
 $admin->db->query("create schema $schema");
 
 my $joins = 0;
+my %slow = (running => 0, peak => 0, started => []);    # what the "slow" handler has seen
 my $sabotage = 0;    # how many more updates of the "fragile" handlers lose their database connection
 
 # Called while an update holds its transaction open: ends that connection,
@@ -67,6 +68,13 @@ sub build_app (%conf) {
                 return { thanks => Mojo::JSON->true };
             },
             peek => sub ($ctx, $payload) { 'nothing changed' },
+            slow => async sub ($ctx, $payload) {
+                push $slow{started}->@*, $payload->{n};
+                $slow{peak} = $slow{running} if ++$slow{running} > $slow{peak};
+                await Mojo::Promise->timer(0.1);
+                $slow{running}--;
+                return $payload->{n};
+            },
             boom => sub ($ctx, $payload) { die "kaboom\n" },
         },
     );
@@ -699,6 +707,93 @@ subtest 'the hub uses no more database connections at a time than max_connection
         Mojo::Promise->timer(0.3)->wait;
         is_deeply [sort @done], ['first', 'second'], '...and all of it is done in the end';
     }
+};
+
+subtest 'a connection has a few of its messages handled at a time' => sub {
+    my $channel = 'counter:burst';
+    my $busy = Test::Mojo->new($t->app);
+    ws($busy)->send_ok({ json => { type => 'join', channel => $channel } })->message_ok;
+    my $other = Test::Mojo->new($t->app);
+    ws($other)->send_ok({ json => { type => 'join', channel => $channel } })->message_ok;
+
+    # Twenty requests in one go, each of which takes a tenth of a second.
+    %slow = (running => 0, peak => 0, started => []);
+    $busy->tx->send({ json => { type => 'request', channel => $channel, id => "burst-$_", name => 'slow', payload => { n => $_ } } })
+        for 1 .. 20;
+    Mojo::Promise->timer(0.15)->wait;
+    cmp_ok scalar $slow{started}->@*, '<=', 8, 'most of them have not been started yet';
+
+    # Another connection is not kept waiting by them.
+    $other->send_ok({ json => { type => 'request', channel => $channel, id => 'burst-other', name => 'peek' } });
+    msg $other, { type => 'response', id => 'burst-other', seq => 0, ok => Mojo::JSON->true, payload => 'nothing changed' },
+        'a request on another connection is answered meanwhile';
+    cmp_ok scalar $slow{started}->@*, '<', 20, '...while some of the twenty are still to be started';
+
+    my %answered;
+    for (1 .. 20) {
+        $busy->message_ok;
+        my $m = Mojo::JSON::decode_json($busy->message->[1]);
+        $answered{ $m->{id} } = $m->{payload};
+    }
+    is_deeply \%answered, { map { ("burst-$_" => $_) } 1 .. 20 }, 'all twenty are answered';
+    is_deeply [sort { $a <=> $b } $slow{started}->@*], [1 .. 20], '...each having been started once';
+    ok !(grep { $slow{started}[$_] > $_ + 4 } 0 .. 19), '...in the order they were sent, give or take the four in hand'
+        or diag "started: $slow{started}->@*";
+    is $slow{peak}, 4, '...four at a time';
+
+    # The connection works as before afterwards.
+    $busy->send_ok({ json => { type => 'request', channel => $channel, id => 'burst-after', name => 'peek' } });
+    msg $busy, { type => 'response', id => 'burst-after', seq => 0, ok => Mojo::JSON->true, payload => 'nothing changed' },
+        'a later request on the same connection is answered';
+    $_->finish_ok for $busy, $other;
+};
+
+subtest 'a browser that joins behind the others while updates are being read for them' => sub {
+    # Holds back chosen reads of the channel's updates: the one a join
+    # makes (it names the last update it wants) and the one made to
+    # deliver updates to members (it does not).
+    my %hold;
+    my $original = \&BoardStreams::Hub::_updates;
+    no warnings 'redefine';
+    local *BoardStreams::Hub::_updates = sub ($self, $channel, $after, $upto = undef) {
+        my $held = delete $hold{ defined $upto ? 'join' : 'delivery' };
+        return $self->$original($channel, $after, $upto) unless $held;
+        return $held->then(sub { $self->$original($channel, $after, $upto) });
+    };
+    my $hub     = $t->app->boardstreams;
+    my $channel = 'counter:behind';
+    my $bump    = sub { $t2->app->boardstreams->update($channel, sub ($u) { $u->state->{n}++ })->wait };
+    my $update  = sub ($seq) { { type => 'update', channel => $channel, seq => $seq, diff => { o => { n => { v => $seq } } }, events => [] } };
+
+    my $ahead = Test::Mojo->new($t->app);
+    ws($ahead)->send_ok({ json => { type => 'join', channel => $channel } })->message_ok;
+    $bump->() for 1 .. 3;
+    msg $ahead, $update->($_), "the member gets update $_" for 1 .. 3;
+
+    # A browser that saw update 1 joins; its read of what it missed is held.
+    my $release_join = $hold{join} = Mojo::Promise->new;
+    my $behind = Test::Mojo->new($t->app);
+    ws($behind)->send_ok({ json => { type => 'join', channel => $channel, since => 1 } });
+    Mojo::Promise->timer(0.3)->wait;
+    ok !$hold{join}, 'the join is reading what it missed';
+
+    # The channel moves on, and the member with it. The next read made for
+    # the member, from update 4 on, is held too.
+    $bump->();
+    msg $ahead, $update->(4), "the member gets update 4";
+    my $release_delivery = $hold{delivery} = Mojo::Promise->new;
+    $bump->();
+    Mojo::Promise->timer(0.3)->wait;
+    ok !$hold{delivery}, 'updates are being read for the member';
+
+    # The join completes during that read, one update behind where it started.
+    $release_join->resolve;
+    msg $behind, { type => 'joined', channel => $channel, seq => 3, updates => [map { my %u = $update->($_)->%*; delete @u{qw(type channel)}; \%u } 2, 3] },
+        'the browser joins with the updates it missed';
+    $release_delivery->resolve;
+    msg $ahead,  $update->(5), q{the member gets the next update};
+    msg $behind, $update->($_), "the browser that joined behind it gets update $_, not the whole state as after a gap" for 4, 5;
+    $_->finish_ok for $ahead, $behind;
 };
 
 subtest 'an update whose callback is async' => sub {

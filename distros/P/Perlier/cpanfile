@@ -1,14 +1,13 @@
 requires 'perl', '5.026';
 requires 'IPC::Run3';
-requires 'JSON::PP';
 requires 'version', '0.9909';
-requires 'YAML::PP', '0.039';
 
 on configure => sub {
   requires 'Module::Build', '0.4005';
 };
 
 on test => sub {
+  requires 'JSON::PP';
   requires 'Test2::V0';
 };
 

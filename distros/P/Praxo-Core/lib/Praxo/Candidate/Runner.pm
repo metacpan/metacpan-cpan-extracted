@@ -15,38 +15,76 @@ my $run_sequence = 0;
 
 sub new {
     my ($class, $options) = @_;
-    return bless { options => $options }, $class;
+    return bless {
+        options => $options,
+        assembly => _assembly_governance($options),
+    }, $class;
 }
 
 sub run {
     my ($self, $session, $prompt) = @_;
     my $effective = Praxo::Candidate::Boundary::call('run.validate', sub {
-        return _snapshot($self->{options});
+        return _snapshot($self->{options}, $self->{assembly});
     });
     return _execute($effective, $session, $prompt);
 }
 
-sub _snapshot {
+sub _assembly_governance {
     my ($source) = @_;
+    return undef
+        unless blessed($source) && $source->isa('Praxo::Candidate::Options');
+    my %assembly = (
+        policy => $source->{policy},
+        allow_no_policy => $source->{allow_no_policy},
+        allow_all_tools => $source->{allow_all_tools},
+        require_policy => $source->{require_policy},
+        require_tool_scope => $source->{require_tool_scope},
+        scope_provided => defined($source->{allowed_tools}) ? 1 : 0,
+    );
+    if ($assembly{scope_provided}) {
+        $assembly{scope} = _copy($source->{allowed_tools});
+    } elsif ($source->{allow_all_tools} && !$source->{require_tool_scope}) {
+        $assembly{scope} = [ _registered_names($source->{tools}) ];
+    }
+    return \%assembly;
+}
+
+sub _registered_names {
+    my ($registry) = @_;
+    return () unless $registry;
+    my $tools = $registry->{tools};
+    return () unless ref($tools) eq 'HASH';
+    return sort keys %$tools;
+}
+
+sub _snapshot {
+    my ($source, $assembly) = @_;
     Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS', 'candidate options required')
         unless blessed($source) && $source->isa('Praxo::Candidate::Options');
     Praxo::Errors::praxo_error('AGENT_MODEL_REQUIRED', 'model required')
         unless defined $source->{model};
-    for my $flag (qw(allow_no_policy allow_all_tools)) {
-        my $value = $source->{$flag};
+    my $policy = $assembly ? $assembly->{policy} : $source->{policy};
+    my $allow_no_policy = $assembly
+        ? $assembly->{allow_no_policy} : $source->{allow_no_policy};
+    my $allow_all_tools = $assembly
+        ? $assembly->{allow_all_tools} : $source->{allow_all_tools};
+    my $require_policy = $assembly
+        ? $assembly->{require_policy} : $source->{require_policy};
+    my $require_tool_scope = $assembly
+        ? $assembly->{require_tool_scope} : $source->{require_tool_scope};
+    my $scope = $assembly
+        ? $assembly->{scope} : $source->{allowed_tools};
+    my $scope_provided = $assembly
+        ? $assembly->{scope_provided} : (defined($scope) ? 1 : 0);
+    for my $value ($allow_no_policy, $allow_all_tools) {
         Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS', 'opt-out must be boolean')
             unless defined($value) && !ref($value) && ($value eq '0' || $value eq '1');
     }
-    if (!defined($source->{policy})
-        && (!$source->{allow_no_policy} || $source->{require_policy})) {
-        Praxo::Errors::praxo_error('AGENT_POLICY_REQUIRED', 'policy required');
-    }
-    my $scope = $source->{allowed_tools};
-    if (!defined($scope)
-        && (!$source->{allow_all_tools} || $source->{require_tool_scope})) {
-        Praxo::Errors::praxo_error('AGENT_TOOL_SCOPE_REQUIRED', 'scope required');
-    }
-    if ($source->{allow_all_tools} && defined($scope)) {
+    Praxo::Errors::praxo_error('AGENT_POLICY_REQUIRED', 'policy required')
+        if !defined($policy) && (!$allow_no_policy || $require_policy);
+    Praxo::Errors::praxo_error('AGENT_TOOL_SCOPE_REQUIRED', 'scope required')
+        if !defined($scope) && (!$allow_all_tools || $require_tool_scope);
+    if ($allow_all_tools && $scope_provided) {
         Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS',
             'scope conflicts with all-tools opt-out');
     }
@@ -64,12 +102,15 @@ sub _snapshot {
         @names = sort keys %{ $registry->{tools} // {} };
     }
     my %effective = %$source;
+    $effective{policy} = $policy;
     $effective{system_prompt} = _copy($source->{system_prompt});
     $effective{tool_choice} = _copy($source->{tool_choice});
     $effective{interrupt_on} = _copy($source->{interrupt_on});
     $effective{allowed_tools} = \@names;
-    $effective{allow_no_policy} = $source->{allow_no_policy} ? 1 : 0;
-    $effective{allow_all_tools} = $source->{allow_all_tools} ? 1 : 0;
+    $effective{allow_no_policy} = $allow_no_policy ? 1 : 0;
+    $effective{allow_all_tools} = $allow_all_tools ? 1 : 0;
+    $effective{require_policy} = $require_policy;
+    $effective{require_tool_scope} = $require_tool_scope;
     $effective{middleware} = [
         map { _wrap_middleware($_) } @{ $source->{middleware} // [] }
     ];

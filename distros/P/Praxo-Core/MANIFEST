@@ -21,6 +21,7 @@ tests/authorization.pl
 tests/candidate.pl
 tests/execution.pl
 tests/kelivela_adapter_test.pl
+tests/portable_config.pl
 t/load.t
 lib/Praxo/Adapters/Anthropic.pm
 lib/Praxo/Adapters/Gemini.pm
@@ -41,6 +42,7 @@ lib/Praxo/Candidate/Tools.pm
 lib/Praxo/Core.pm
 lib/Praxo/Errors.pm
 lib/Praxo/Execution.pm
+lib/Praxo/Experimental/PortableConfig.pm
 lib/Praxo/Json.pm
 lib/Praxo/JsonSchema.pm
 lib/Praxo/Middleware.pm

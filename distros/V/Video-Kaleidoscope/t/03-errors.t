@@ -80,7 +80,30 @@ said('a quality of 101', sub { kaleidoscope(%small, quality => 101) }, qr/\Akale
 said('a rate so slow there is no frame', sub { kaleidoscope(%small, rate => [ 1, 2 ]) }, qr/\Akaleidoscope: a video of that rate and that many seconds has no frames, or more than a file can say\z/);
 said('a rate so fast a file cannot say it', sub { kaleidoscope(%small, rate => 2000000000, seconds => 3600) }, qr/\Akaleidoscope: a video of that rate and that many seconds has no frames, or more/);
 said('a name that is not known', sub { kaleidoscope(%small, colour => 'full') }, qr/\Akaleidoscope: no argument is called colour\z/);
-said('a name of the tests\' doors', sub { kaleidoscope(%small, mirrors => [ 0, 5, 0, 0, 0, 0, 0, 0, 0 ]) }, qr/\Akaleidoscope: no argument is called mirrors\z/);
+# Mirrors by name: a name of the list for the kind of kaleidoscope it is.
+said('mirrors that are the nine numbers of the tests\' door', sub { kaleidoscope(%small, mirrors => [ 0, 5, 0, 0, 0, 0, 0, 0, 0 ]) }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('mirrors of no name', sub { kaleidoscope(%small, mirrors => 'hexagon') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('a rosette of one', sub { kaleidoscope(%small, mirrors => 'rosette 1') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('a rosette of thirteen', sub { kaleidoscope(%small, mirrors => 'rosette 13') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('a rosette of nought five', sub { kaleidoscope(%small, mirrors => 'rosette 05') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('a rosette of a hundred', sub { kaleidoscope(%small, mirrors => 'rosette 100') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('a rosette of a word', sub { kaleidoscope(%small, mirrors => 'rosette x') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('a rosette of one and a letter', sub { kaleidoscope(%small, mirrors => 'rosette 1x') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('a room for a flat kaleidoscope', sub { kaleidoscope(%small, mirrors => 'box') }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+said('flat mirrors for a solid kaleidoscope', sub { kaleidoscope(%small, solid => 1, mirrors => 'rectangle') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a room of no name', sub { kaleidoscope(%small, solid => 1, mirrors => 'dome') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a room that is a list', sub { kaleidoscope(%small, solid => 1, mirrors => []) }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette of one', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 1') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette of thirteen', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 13') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette of nought five', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 05') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette of a hundred and five', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 105') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette of a word', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette six') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette on a roof', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 5 roof') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette with a letter after its n', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 5x') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette on a floor and more', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 5 floors') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a solid rosette of two fives', sub { kaleidoscope(%small, solid => 1, mirrors => 'rosette 5 5') }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+said('a depth of nought', sub { kaleidoscope(%small, solid => 1, depth => 0) }, qr/\Akaleidoscope: depth is a whole number from 1 to 32\z/);
+said('a depth of 33', sub { kaleidoscope(%small, solid => 1, depth => 33) }, qr/\Akaleidoscope: depth is a whole number from 1 to 32\z/);
 said('a name with no value', sub { kaleidoscope(%small, 'size') }, qr/\Akaleidoscope takes name and value pairs\z/);
 {
     Video::Kaleidoscope::_allocator_hook(0);
@@ -137,7 +160,14 @@ said('a name with no value', sub { kaleidoscope(%small, 'size') }, qr/\Akaleidos
     said('a seed in a list by itself', sub { kaleidoscope(%chain, seeds => [ ['a'] ]) }, qr/\Akaleidoscope: a seed with its seconds is a list of the two\z/);
     said('a seed of undef in a chain', sub { kaleidoscope(%chain, seeds => [ 'a', undef ]) }, qr/\Akaleidoscope: a seed is bytes, and undef was given\z/);
     said('a seed of undef with a length', sub { kaleidoscope(%chain, seeds => [ [ undef, 2 ] ]) }, qr/\Akaleidoscope: a seed is bytes, and undef was given\z/);
-    said('a seed that is a hash in a chain', sub { kaleidoscope(%chain, seeds => [ {} ]) }, qr/\Akaleidoscope: a seed is bytes, and a reference was given\z/);
+    said('a seed that is a hash with no seed in it', sub { kaleidoscope(%chain, seeds => [ {} ]) }, qr/\Akaleidoscope: a seed is bytes, and undef was given\z/);
+    said('a seed that is a hash with a seed of undef', sub { kaleidoscope(%chain, seeds => [ { seed => undef } ]) }, qr/\Akaleidoscope: a seed is bytes, and undef was given\z/);
+    said('a seed that says its size', sub { kaleidoscope(%chain, seeds => [ { seed => 'a', size => 64 } ]) }, qr/\Akaleidoscope: a seed has seed, seconds, solid, tube, mirrors, length, shapes, solids, motion, eye and lens, and not size\z/);
+    said('a seed that says no seconds', sub { kaleidoscope(%chain, seeds => [ { seed => 'a', seconds => 0 } ]) }, qr/\Akaleidoscope: seconds is a whole number from 1 to 3600\z/);
+    said('a seed with mirrors of no name', sub { kaleidoscope(%chain, seeds => [ { seed => 'a', mirrors => 'dome' } ]) }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+    said('a solid seed with flat mirrors', sub { kaleidoscope(%chain, seeds => [ { seed => 'a', solid => 1, mirrors => '45-45-90' } ]) }, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it\z/);
+    said('a flat seed in a solid chain with a room', sub { kaleidoscope(%chain, solid => 1, seeds => [ { seed => 'a', solid => 0, mirrors => 'box' } ]) }, qr/\Akaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90\z/);
+    said('a seed that is a list of a list', sub { kaleidoscope(%chain, seeds => [ [ [ 'a' ], 2 ] ]) }, qr/\Akaleidoscope: a seed is bytes, and a reference was given\z/);
     said('a seed that plays for no seconds', sub { kaleidoscope(%chain, seeds => [ [ 'a', 0 ] ]) }, qr/\Akaleidoscope: seconds is a whole number from 1 to 3600\z/);
     said('a seed that plays for a word', sub { kaleidoscope(%chain, seeds => [ [ 'a', 'long' ] ]) }, qr/\Akaleidoscope: seconds is a whole number from 1 to 3600\z/);
     said('a blend longer than a seed plays', sub { kaleidoscope(%chain, seeds => [ 'a', [ 'b', 2 ] ], blend => 3) },
@@ -217,6 +247,47 @@ said('each that is no code', sub { $k->decodes(path('whole.mp4'), each => [ 1 ])
 # play.
 said('loops of 0', sub { $k->play(loops => 0) }, qr/\Aplay: loops is a whole number from 1 to 1000000\z/);
 said('a name that is not known', sub { $k->play(times => 2) }, qr/\Aplay: no argument is called times\z/);
+
+# A tube.
+said('a seed both solid and seen down a tube', sub { kaleidoscope(%small, solid => 1, tube => 1) }, qr/\Akaleidoscope: a seed is solid or is seen down a tube, and not both\z/);
+said('a length and no tube', sub { kaleidoscope(%small, length => 400) }, qr/\Akaleidoscope: length is of a seed seen down a tube, and no seed here is one\z/);
+said('a tube of no length', sub { kaleidoscope(%small, tube => 1, length => 0) }, qr/\Akaleidoscope: length is a whole number from 100 to 800\z/);
+
+# What a caller says in a seed's place.
+said('shapes for a solid kaleidoscope', sub { kaleidoscope(%small, solid => 1, shapes => 20) }, qr/\Akaleidoscope: shapes is of a flat seed or one seen down a tube, and no seed here is one\z/);
+said('solids for a flat one', sub { kaleidoscope(%small, solids => 8) }, qr/\Akaleidoscope: solids is of a solid seed, and no seed here is one\z/);
+said('a lens for a flat one', sub { kaleidoscope(%small, lens => 100) }, qr/\Akaleidoscope: lens is of a solid seed or one seen down a tube, and no seed here is one\z/);
+said('an eye for a flat seed of a chain', sub { kaleidoscope(%small, seeds => [ { seed => 'a', eye => 'still' }, { seed => 'b', solid => 1 } ], seed => undef) },
+    qr/\Akaleidoscope: eye is of a solid seed or one seen down a tube, and the seed that says it is not one\z/);
+said('an eye that hovers', sub { kaleidoscope(%small, solid => 1, eye => 'hovers') }, qr/\Akaleidoscope: eye is still or round\z/);
+said('an eye that is a list', sub { kaleidoscope(%small, solid => 1, eye => [ 'still' ]) }, qr/\Akaleidoscope: eye is still or round\z/);
+said('five shapes', sub { kaleidoscope(%small, shapes => 5) }, qr/\Akaleidoscope: shapes is a whole number from 6 to 40\z/);
+said('seventeen solids', sub { kaleidoscope(%small, solid => 1, solids => 17) }, qr/\Akaleidoscope: solids is a whole number from 1 to 16\z/);
+said('motion of four', sub { kaleidoscope(%small, motion => 4) }, qr/\Akaleidoscope: motion is a whole number from 0 to 3\z/);
+said('a lens of 29', sub { kaleidoscope(%small, solid => 1, lens => 29) }, qr/\Akaleidoscope: lens is a whole number from 30 to 400\z/);
+
+# A kaleidoscope that zooms in.
+said('a ratio of 3', sub { kaleidoscope(%small, zoom => 1, ratio => 3) }, qr/\Akaleidoscope: ratio is 2, 4 or 8\z/);
+said('a ratio with no zoom', sub { kaleidoscope(%small, ratio => 4) }, qr/\Akaleidoscope: ratio is of a kaleidoscope that zooms in, and this is not one\z/);
+said('realms with seeds', sub { kaleidoscope(%small, seed => undef, seeds => [ 'a', 'b' ], zoom => 1, realms => 2) },
+    qr/\Akaleidoscope: realms is how many are made from one seed, and seeds are each a realm already\z/);
+said('a zoom with a blend', sub { kaleidoscope(%small, zoom => 1, blend => 1) }, qr/\Akaleidoscope: a kaleidoscope that zooms in has no blend: each realm is inside the one before it\z/);
+said('a solid zoom', sub { kaleidoscope(%small, zoom => 1, solid => 1) }, qr/\Akaleidoscope: every seed of a kaleidoscope that zooms in is a realm, and none is solid or seen down a tube\z/);
+
+# still and tile.
+said('a still that ends as no picture does', sub { $k->still(path('x.mp4')) }, qr/\Astill: .*x\.mp4 does not end as a picture's file does: \.png, \.jpg, \.jpeg, \.gif, \.bmp or \.webp\z/);
+said('a tile that ends as no picture does', sub { $k->tile(path('x')) }, qr/\Atile: .*x does not end as a picture's file does: \.png, \.jpg, \.jpeg, \.gif, \.bmp or \.webp\z/);
+said('a tile of a solid kaleidoscope', sub { kaleidoscope(%small, solid => 1)->tile(path('x.png')) },
+    qr/\Atile: only a kaleidoscope of one flat seed, whose mirrors are a rectangle or a 45-45-90 triangle, has a tile\z/);
+said('a still of a frame there is none of', sub { $k->still(path('x.png'), frame => 1e9) }, qr/\Astill: there are \d+ frames, numbered from 0\z/);
+said('a still at a size that is odd', sub { $k->still(path('x.png'), size => 17) }, qr/\Astill: size is an even whole number from 16 to 4096\z/);
+said('a still where there is no directory', sub { $k->still(path('none', 'x.png')) }, qr/\Astill: .*x\.png could not be written: /);
+{
+    require Image::Pixels;
+    Image::Pixels::_allocator_hook(0);
+    said('a still with no memory to pack it in', sub { $k->still(path('x.png')) }, qr/\Astill: Image::Pixels refused: more pixels than were allowed, or no memory for them\z/);
+    Image::Pixels::_allocator_restore();
+}
 
 # A video that cannot be finished: the path becomes a directory with a
 # file in it while the last frame is written.
@@ -359,6 +430,13 @@ said('frame of a hash blessed by hand', sub { Video::Kaleidoscope::frame(bless({
             'a reference is not bytes' => 'said by the doors of the tests alone: a function of the surface says it in its own words first',
             'Video::Kaleidoscope needs Video::Frames, and could not have it: %' => 'raised in programs of their own by t/02-frames.t',
             'Video::Kaleidoscope needs Video::Frames, and could not have it: it gave no table' => 'raised in a program of its own by t/02-frames.t',
+            '%s: a box has three sizes over nought' => 'said by the doors of the tests alone, and raised by t/81-room.t',
+            '%s: a room has a length over nought, and a height where it is a prism' => 'said by the doors of the tests alone, and raised by t/85-rooms.t',
+            '%s: a rosette has an n from 2 to 12, a length and a height over nought' => 'said by the doors of the tests alone, and raised by t/85-rooms.t',
+            '%s: a picture is written by Image::Pixels, which could not be had: %' => 'said where Image::Pixels is not there, and raised in a program of its own by t/87-stills.t',
+            '%s: a list of %ld numbers' => 'said by the doors of the tests alone, and raised by t/80-space.t',
+            '%s: a list of no more than %d solids' => 'said by the doors of the tests alone, and raised by t/81-room.t',
+            '%s: a solid has a making and a flat shape' => 'said by the doors of the tests alone, and raised by t/82-solids.t',
         );
         my @unraised;
         for my $words (sort keys %source) {

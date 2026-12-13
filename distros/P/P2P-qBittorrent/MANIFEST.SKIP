@@ -1,0 +1,12 @@
+^\.git/
+^\.gitignore$
+^\.vscode/
+^blib/
+^pm_to_blib$
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^MANIFEST\.bak$
+^P2P-qBittorrent-
+\.swp$
+\.tmp$

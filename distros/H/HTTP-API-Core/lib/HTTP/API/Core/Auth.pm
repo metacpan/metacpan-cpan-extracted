@@ -4,6 +4,7 @@ use strict;
 use warnings;
 use Exporter 'import';
 use MIME::Base64 qw(encode_base64);
+use HTTP::API::Core::_Query qw(_uri_escape);
 
 our @EXPORT_OK = qw(bearer_auth basic_auth api_key_auth);
 
@@ -91,14 +92,6 @@ sub _query_has_key {
         return 1 if $key eq $wanted;
     }
     return 0;
-}
-
-sub _uri_escape {
-    my ($value) = @_;
-    my $bytes = "$value";
-    utf8::encode($bytes) if utf8::is_utf8($bytes);
-    $bytes =~ s/([^A-Za-z0-9\-._~])/sprintf('%%%02X', ord($1))/ge;
-    return $bytes;
 }
 
 1;

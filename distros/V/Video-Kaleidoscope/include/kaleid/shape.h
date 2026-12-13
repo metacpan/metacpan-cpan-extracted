@@ -57,7 +57,7 @@ typedef struct {
     int32_t  inset;             /* how far inside its edge a smaller one of its second colour begins, as a part of its depth, and 0 for none */
     int32_t  hollow;            /* how wide a band of it is drawn along its edge, and 0 for all of it */
     uint32_t across;            /* whether its two colours run from side to side, and not from middle to edge */
-    uint32_t far;               /* how much of its second colour it reaches, of 256 */
+    uint32_t how_far;           /* how much of its second colour it reaches, of 256 */
 } kaleid_shape;
 
 /* Where a shape is at one frame, how it is turned, and how swollen it is:
@@ -80,7 +80,7 @@ typedef struct {
     uint32_t contour;
     int32_t  inset;             /* how far inside its edge its second colour begins */
     int32_t  hollow, deep;      /* deep is how far inside its first colour is whole */
-    uint32_t across, far;
+    uint32_t across, how_far;
     int64_t  beyond;            /* the square of how far from its middle it reaches */
     unsigned first, second, third;
     uint32_t solid;

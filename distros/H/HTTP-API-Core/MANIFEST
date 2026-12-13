@@ -35,6 +35,7 @@ lib/HTTP/API/Core/Form.pm
 lib/HTTP/API/Core/Pagination.pm
 lib/HTTP/API/Core/RateLimit.pm
 lib/HTTP/API/Core/Response.pm
+lib/HTTP/API/Core/_Query.pm
 t/00-load.t
 t/ascii-http-numeric-fields.t
 t/ascii-configuration-digits.t
@@ -47,6 +48,7 @@ t/client.t
 t/conflicting-response-headers.t
 t/contracts.t
 t/error-model.t
+t/diagnostic-299.t
 t/error-log-summary.t
 t/false-valued-error-subclass.t
 t/http-tiny-internal-exception.t

@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Disposable;
-$Playwright::Disposable::VERSION = '1.641';
+$Playwright::Disposable::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -86,7 +86,7 @@ Playwright::Disposable - Automatically generated class for Playwright::Disposabl
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 

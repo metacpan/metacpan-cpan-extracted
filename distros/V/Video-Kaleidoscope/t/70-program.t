@@ -197,12 +197,167 @@ my @small = qw(--size 64 --seconds 1);
     like($ran->{err}, qr/\Akaleidoscope: height is an even whole number from 16 to 4096\n/, 'in the library\'s words');
 }
 
+# A solid kaleidoscope: --solid, which is also --3d, with its mirrors by
+# name and how deep it is seen.
+{
+    my $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'box', '--out', 'room.mp4', @small, @colours);
+    is($ran->{exit}, 0, 'with --solid the program exits 0') or diag $ran->{err};
+    is($ran->{err}, '', 'with nothing on standard error');
+    is($ran->{out}, "seed tulip: a room of mirrors, the box, 10 solids, 3 colours, 30 frames of 64 by 64\nroom.mp4: 30 frames, " . (-s path('room.mp4')) . " bytes\n",
+        'it says the room and how many solids, and then the file');
+    my $k = Video::Kaleidoscope::kaleidoscope(colours => [ map { "#$_" } @colours ], seed => 'tulip', solid => 1, mirrors => 'box', size => 64, seconds => 1);
+    $k->write(path('module.mp4'));
+    is(WrittenFiles::digest_of(path('room.mp4')), WrittenFiles::digest_of(path('module.mp4')), 'which is the file the module writes for the same');
+    $ran = run('--3d', '--seed=tulip', '--mirrors=box', '--out', 'three.mp4', @small, @colours);
+    is(WrittenFiles::digest_of(path('three.mp4')), WrittenFiles::digest_of(path('room.mp4')), '--3d is --solid');
+    $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'box', '--depth', '2', '--out', 'shallow.mp4', @small, @colours);
+    is($ran->{exit}, 0, 'with a depth it exits 0');
+    isnt(WrittenFiles::digest_of(path('shallow.mp4')), WrittenFiles::digest_of(path('room.mp4')), 'and writes another file');
+    $ran = run('--solid', '--about', '--seed', 'tulip', '--mirrors', 'rosette 7 floor', '--depth', '5', @small, @colours);
+    like($ran->{out}, qr/\Aseed tulip\nangle 180 7\ncolours 3\ncopies 28\ndepth 5\n(?:.*\n)*mirrors rosette floor\n(?:.*\n)*solid 1\nsolids 10\n/, '--about of a solid rosette says its angle, its copies, its depth and its solids');
+    $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'rosette 7 floor', '--out', 'rosette.mp4', @small, @colours);
+    like($ran->{out}, qr/\Aseed tulip: two upright mirrors at 180\/7 degrees on a mirror floor, 28 copies, 10 solids, 3 colours, 30 frames of 64 by 64\n/, 'a rosette on a floor says its angle and its copies');
+    $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'rosette 4', '--out', 'rosette.mp4', @small, @colours);
+    like($ran->{out}, qr/\Aseed tulip: two upright mirrors at 180\/4 degrees, 8 copies, /, 'and one with no floor says none');
+    # Flat mirrors by name, and a chain of solid seeds.
+    $ran = run('--seed', 'tulip', '--mirrors', '30-60-90', '--out', 'flat.mp4', @small, @colours);
+    like($ran->{out}, qr/\Aseed tulip: a 30-60-90 chamber, /, '--mirrors names the mirrors of a flat kaleidoscope too');
+    $ran = run('--solid', '--seed', 'tulip', '--seed', 'amber', '--mirrors', 'jewel icosahedron', '--seconds', '1,2', '--rate', '6', '--size', '64', '--out', 'two.mp4', @colours);
+    is($ran->{out}, "seed tulip: a room of mirrors, the jewel icosahedron, 10 solids, 6 frames\nseed amber: a room of mirrors, the jewel icosahedron, 6 solids, 12 frames\n"
+        . "2 seeds, 3 colours, 18 frames of 64 by 64, each seed blended into the next over 1 second\ntwo.mp4: 18 frames, " . (-s path('two.mp4')) . " bytes\n",
+        'a chain of solid seeds says each, and the whole');
+    # Both checks on a solid file.
+    $ran = run('--solid', '--check', '--seed', 'tulip', '--mirrors', 'prism 60-60-60', '--out', 'checked.mp4', '--size', '48', '--seconds', '1', '--rate', '6', @colours);
+    is($ran->{exit}, 0, '--check on a solid kaleidoscope exits 0') or diag $ran->{out};
+    like($ran->{out}, qr/^check one, the mirrors: held\. 3 frames, 11520 pixels each held to its image in every mirror, 0 differ\n/m, 'check one holds, each pixel in each of five mirrors');
+    like($ran->{out}, qr/^check two, the decoder: held\. 6 frames read back, 6 of them exact, /m, 'and check two');
+    # What the module refuses, the program says in the module's words.
+    $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'dome', '--out', 'none.mp4', @small, @colours);
+    is($ran->{exit}, 1, 'a room there is none of: 1');
+    like($ran->{err}, qr/\Akaleidoscope: the mirrors of a solid kaleidoscope are one of box, /, 'in the words of the module');
+    ok(!-e path('none.mp4'), 'and no file');
+    $ran = run('--seed', 'tulip', '--mirrors', 'box', '--out', 'none.mp4', @small, @colours);
+    like($ran->{err}, qr/\Akaleidoscope: mirrors is one of rosette, /, 'as with a room for a flat kaleidoscope');
+    $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'box', '--threads', '1', '--out', 'one.mp4', @small, @colours);
+    is($ran->{exit}, 0, 'with --threads 1 it exits 0');
+    is(WrittenFiles::digest_of(path('one.mp4')), WrittenFiles::digest_of(path('room.mp4')), 'and writes the same file as on every thread the machine has');
+    $ran = run('--about', '--seed', 'tulip', '--threads', '3', @small, @colours);
+    like($ran->{out}, qr/^threads 3\n/m, '--about says the threads');
+    $ran = run('--seed', 'tulip', '--threads', '65', '--out', 'none.mp4', @small, @colours);
+    like($ran->{err}, qr/\Akaleidoscope: threads is a whole number from 1 to 64\n/, 'and 65 threads are refused in the module\'s words');
+    $ran = run('--solid', '--seed', 'tulip', '--depth', '33', '--out', 'none.mp4', @small, @colours);
+    like($ran->{err}, qr/\Akaleidoscope: depth is a whole number from 1 to 32\n/, 'and a depth of 33');
+}
+
+# Seen down a tube: --tube, and how long with --length.
+{
+    my $ran = run('--tube', '--seed', 'tulip', '--mirrors', '60-60-60', '--length', '450', '--out', 'tube.mp4', @small, @colours);
+    is($ran->{exit}, 0, 'with --tube the program exits 0') or diag $ran->{err};
+    is($ran->{out}, "seed tulip: down a tube 4.50 cells long, its walls a 60-60-60 chamber, 21 shapes, 3 colours, 30 frames of 64 by 64\ntube.mp4: 30 frames, " . (-s path('tube.mp4')) . " bytes\n",
+        'it says how long the tube is and what its walls are, and then the file');
+    my $k = Video::Kaleidoscope::kaleidoscope(colours => [ map { "#$_" } @colours ], seed => 'tulip', tube => 1, mirrors => '60-60-60', length => 450, size => 64, seconds => 1);
+    $k->write(path('module.mp4'));
+    is(WrittenFiles::digest_of(path('tube.mp4')), WrittenFiles::digest_of(path('module.mp4')), 'which is the file the module writes for the same');
+    $ran = run('--tube', '--seed', 'tulip', '--mirrors', 'rosette 5', '--about', @small, @colours);
+    like($ran->{out}, qr/\Aseed tulip\nangle 180 5\n(?:.*\n)*copies 10\ndepth 8\n(?:.*\n)*length \d+\n(?:.*\n)*mirrors rosette\n(?:.*\n)*tube 1\n/, '--about of a tube says its length, its mirrors and that it is one');
+    $ran = run('--tube', '--seed', 'tulip', '--mirrors', 'rosette 5', '--out', 'rosette.mp4', @small, @colours);
+    like($ran->{out}, qr/\Aseed tulip: down a tube \d\.\d\d cells long, two mirrors at 180\/5 degrees, 21 shapes, /, 'a tube of two mirrors says their angle');
+    $ran = run('--tube', '--check', '--seed', 'tulip', '--mirrors', 'rectangle', '--out', 'checked.mp4', '--size', '48', '--seconds', '1', '--rate', '6', @colours);
+    like($ran->{out}, qr/^check one, the mirrors: held\. 3 frames, 9216 pixels each held to its image in every mirror, 0 differ\n/m, '--check holds check one in each of four walls');
+    like($ran->{out}, qr/^check two, the decoder: held\. /m, 'and check two');
+    $ran = run('--tube', '--solid', '--seed', 'tulip', '--out', 'none.mp4', @small, @colours);
+    is($ran->{exit}, 1, '--tube with --solid: 1');
+    like($ran->{err}, qr/\Akaleidoscope: a seed is solid or is seen down a tube, and not both\n/, 'in the words of the module');
+    $ran = run('--seed', 'tulip', '--length', '400', '--out', 'none.mp4', @small, @colours);
+    like($ran->{err}, qr/\Akaleidoscope: length is of a seed seen down a tube, and no seed here is one\n/, 'and so is a length with no tube');
+    ok(!-e path('none.mp4'), 'and no file');
+    unlink map { path($_) } qw(tube.mp4 module.mp4 rosette.mp4 checked.mp4);
+}
+
+# What is said in the seed's place: how many, how fast, the eye and its
+# lens.
+{
+    my $ran = run('--seed', 'tulip', '--shapes', '9', '--motion', '2', '--out', 'said.mp4', @small, @colours);
+    is($ran->{exit}, 0, 'with --shapes and --motion the program exits 0') or diag $ran->{err};
+    like($ran->{out}, qr/\Aseed tulip: .*, 9 shapes, 3 colours, /, 'and says the shapes that were asked for');
+    my $k = Video::Kaleidoscope::kaleidoscope(colours => [ map { "#$_" } @colours ], seed => 'tulip', shapes => 9, motion => 2, size => 64, seconds => 1);
+    $k->write(path('module.mp4'));
+    is(WrittenFiles::digest_of(path('said.mp4')), WrittenFiles::digest_of(path('module.mp4')), 'the file is the one the module writes for the same');
+    $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'box', '--solids', '3', '--eye', 'still', '--lens', '150', '--motion', '0', '--about', @small, @colours);
+    like($ran->{out}, qr/^eye still\n(?:.*\n)*lens 150\n(?:.*\n)*motion 0\n(?:.*\n)*solids 3\n/m, '--about says the eye, the lens, the motion and the solids that were asked for');
+    $ran = run('--solid', '--seed', 'tulip', '--mirrors', 'box', '--solids', '3', '--eye=still', '--lens', '150', '--out', 'still.mp4', @small, @colours);
+    like($ran->{out}, qr/\Aseed tulip: a room of mirrors, the box, 3 solids, /, 'and the first line says the solids');
+    $ran = run('--solid', '--seed', 'tulip', '--eye', 'hovers', '--out', 'none.mp4', @small, @colours);
+    is($ran->{exit}, 1, 'an eye that hovers: 1');
+    like($ran->{err}, qr/\Akaleidoscope: eye is still or round\n/, 'in the words of the module');
+    $ran = run('--seed', 'tulip', '--solids', '4', '--out', 'none.mp4', @small, @colours);
+    like($ran->{err}, qr/\Akaleidoscope: solids is of a solid seed, and no seed here is one\n/, 'as are solids for a flat kaleidoscope');
+    ok(!-e path('none.mp4'), 'and no file');
+    unlink map { path($_) } qw(said.mp4 module.mp4 still.mp4);
+}
+
+# Zooming in: --zoom, with --realms from one seed, or a realm for each seed.
+{
+    my @quick = qw(--size 64 --seconds 1 --rate 6);
+    my $ran = run('--zoom', '--seed', 'tulip', '--realms', '3', '--mirrors', 'rosette 5', '--out', 'zoom.mp4', @quick, @colours);
+    is($ran->{exit}, 0, 'with --zoom the program exits 0') or diag $ran->{err};
+    is($ran->{out}, join('', map { "seed tulip: realm $_, two mirrors at 180/5 degrees, " . [ 21, 15, 16 ]->[ $_ - 1 ] . " shapes, 6 frames\n" } 1 .. 3)
+        . "3 realms, 3 colours, 18 frames of 64 by 64, each realm 4 times the one inside it\nzoom.mp4: 18 frames, " . (-s path('zoom.mp4')) . " bytes\n",
+        'it says each realm, how they nest, and then the file') or diag $ran->{out};
+    my $k = Video::Kaleidoscope::kaleidoscope(colours => [ map { "#$_" } @colours ], seed => 'tulip', zoom => 1, realms => 3, mirrors => 'rosette 5', size => 64, seconds => 1, rate => 6);
+    $k->write(path('module.mp4'));
+    is(WrittenFiles::digest_of(path('zoom.mp4')), WrittenFiles::digest_of(path('module.mp4')), 'which is the file the module writes for the same');
+    $ran = run('--zoom', '--seed', 'tulip', '--seed', 'amber', '--ratio', '8', '--about', @quick, @colours);
+    like($ran->{out}, qr/^ratio 8\n(?:.*\n)*realms 2\n(?:.*\n)*zoom 1\n/m, '--about of two seeds says two realms, the ratio and that it zooms');
+    $ran = run('--zoom', '--seed', 'tulip', '--realms', '2', '--about', @quick, @colours);
+    like($ran->{out}, qr/\Aseed tulip\n(?:.*\n)*realms 2\n(?:.*\n)*zoom 1\nrealm 1 angle 180 10\n(?:.*\n)*realm 2 begins 6\n(?:.*\n)*realm 2 shapes \d+\n\z/,
+        '--about of one seed names the seed once, says the whole, and then each realm by its number');
+    $ran = run('--zoom', '--check', '--seed', 'tulip', '--realms', '2', '--out', 'checked.mp4', '--size', '48', '--seconds', '1', '--rate', '6', @colours);
+    is($ran->{exit}, 0, '--check on a zoom exits 0') or diag $ran->{out};
+    like($ran->{out}, qr/^check one, the mirrors: held\. /m, 'check one holds');
+    like($ran->{out}, qr/^check two, the decoder: held\. /m, 'and check two');
+    $ran = run('--zoom', '--seed', 'tulip', '--ratio', '5', '--out', 'none.mp4', @quick, @colours);
+    is($ran->{exit}, 1, 'a ratio of 5: 1');
+    like($ran->{err}, qr/\Akaleidoscope: ratio is 2, 4 or 8\n/, 'in the words of the module');
+    $ran = run('--seed', 'tulip', '--realms', '3', '--out', 'none.mp4', @quick, @colours);
+    like($ran->{err}, qr/\Akaleidoscope: realms is of a kaleidoscope that zooms in, and this is not one\n/, 'as are realms with no --zoom');
+    ok(!-e path('none.mp4'), 'and no file');
+    unlink map { path($_) } qw(zoom.mp4 module.mp4 checked.mp4);
+}
+
+# A still picture and a tile. With either, no video is written unless
+# --out says where.
+{
+    require Image::Pixels;
+    my $before = join ' ', left();
+    my $k = Video::Kaleidoscope::kaleidoscope(colours => [ map { "#$_" } @colours ], seed => 'tulip', mirrors => 'rectangle', size => 64, seconds => 1);
+    my $ran = run('--seed', 'tulip', '--mirrors', 'rectangle', '--still', 'one.png', '--frame', '7', @small, @colours);
+    is($ran->{exit}, 0, 'with --still the program exits 0') or diag $ran->{err};
+    like($ran->{out}, qr/\Aseed tulip: a rectangle chamber, .*\none\.png: 64 by 64, frame 7\n\z/, 'it says what the seed chose, and then the picture, its size and its frame');
+    is(Image::Pixels::decode_file(path('one.png'))->{rgba}, $k->frame(7), 'the picture is that frame');
+    is(join(' ', left()), join(' ', sort(split(' ', $before), 'one.png')), 'and no video is written: the picture is all that is new');
+    $ran = run('--seed', 'tulip', '--mirrors', 'rectangle', '--tile', 'tile.png', '--still', 'first.bmp', '--out', 'with.mp4', @small, @colours);
+    like($ran->{out}, qr/\nfirst\.bmp: 64 by 64, frame 0\ntile\.png: (\d+) by (\d+), frame 0\nwith\.mp4: 30 frames, \d+ bytes\n\z/, 'a still, a tile and --out together write all three, in that order');
+    is(Image::Pixels::decode_file(path('first.bmp'))->{rgba}, $k->frame(0), 'the still is the first frame where none is said');
+    ok(-s path('tile.png') && -s path('with.mp4'), 'and the tile and the video are there');
+    $ran = run('--seed', 'tulip', '--mirrors', 'rosette 5', '--tile', 'none.png', @small, @colours);
+    is($ran->{exit}, 1, 'a tile of a rosette: 1');
+    like($ran->{err}, qr/\Akaleidoscope: tile: only a kaleidoscope of one flat seed, /, 'in the words of the module, after the program\'s name') or diag $ran->{err};
+    $ran = run('--seed', 'tulip', '--still', 'x.txt', '--out', 'never.mp4', @small, @colours);
+    is($ran->{exit}, 1, 'a still that ends as no picture does: 1');
+    ok(!-e path('never.mp4'), 'and the video is not written after it');
+    $ran = run('--seed', 'tulip', '--still', 'x.png', '--frame', '30', @small, @colours);
+    like($ran->{err}, qr/still: there are 30 frames, numbered from 0\n/, 'and a frame past the last is refused');
+    unlink map { path($_) } qw(one.png tile.png first.bmp with.mp4);
+    is(join(' ', left()), $before, 'what was refused left nothing behind');
+}
+
 # --help and --version.
 {
     my $ran = run('--help');
     is($ran->{exit}, 0, '--help exits 0');
     like($ran->{out}, qr/\Ausage: kaleidoscope /, 'and prints the usage on standard output');
-    like($ran->{out}, qr/--\Q$_\E\b/, "which names --$_") for qw(seed out size rate seconds quality no-play check about help version);
+    like($ran->{out}, qr/--\Q$_\E\b/, "which names --$_") for qw(seed out size rate seconds quality no-play check about solid mirrors depth threads still tile frame tube length shapes solids motion eye lens zoom ratio realms help version);
     is($ran->{err}, '', 'and nothing on standard error');
     $ran = run('--version');
     is($ran->{out}, "kaleidoscope $Video::Kaleidoscope::VERSION\n", '--version prints the version');
@@ -236,6 +391,24 @@ my @small = qw(--size 64 --seconds 1);
         [ 'a blend that is a word', [ '--seed', 'a', '--seed', 'b', '--blend', 'slow', @colours ], qr/\Akaleidoscope: --blend takes a whole number\n/ ],
         [ 'a rate of three numbers', [ '--rate', '30/1/1', @colours ], qr/\Akaleidoscope: --rate takes a whole number, or two with a stroke between\n/ ],
         [ 'a quality with nothing after it', [ @colours, '--quality' ], qr/\Akaleidoscope: --quality needs a value\n/ ],
+        [ 'mirrors with nothing after them', [ @colours, '--mirrors' ], qr/\Akaleidoscope: --mirrors needs a value\n/ ],
+        [ 'a depth that is a word', [ '--solid', '--depth', 'deep', @colours ], qr/\Akaleidoscope: --depth takes a whole number\n/ ],
+        [ 'threads that are a word', [ '--threads', 'all', @colours ], qr/\Akaleidoscope: --threads takes a whole number\n/ ],
+        [ 'a length that is a word', [ '--tube', '--length', 'long', @colours ], qr/\Akaleidoscope: --length takes a whole number\n/ ],
+        [ 'a ratio that is a word', [ '--zoom', '--ratio', 'double', @colours ], qr/\Akaleidoscope: --ratio takes a whole number\n/ ],
+        [ 'realms with nothing after them', [ '--zoom', @colours, '--realms' ], qr/\Akaleidoscope: --realms needs a value\n/ ],
+        [ 'zoom with a value', [ '--zoom=in', @colours ], qr/\Akaleidoscope: --zoom takes no value\n/ ],
+        [ 'shapes that are a word', [ '--shapes', 'many', @colours ], qr/\Akaleidoscope: --shapes takes a whole number\n/ ],
+        [ 'solids that are a fraction', [ '--solid', '--solids', '2.5', @colours ], qr/\Akaleidoscope: --solids takes a whole number\n/ ],
+        [ 'motion under nought', [ '--motion', '-1', @colours ], qr/\Akaleidoscope: --motion takes a whole number\n/ ],
+        [ 'a lens of nothing', [ '--solid', '--lens', '', @colours ], qr/\Akaleidoscope: --lens takes a whole number\n/ ],
+        [ 'an eye with nothing after it', [ '--solid', @colours, '--eye' ], qr/\Akaleidoscope: --eye needs a value\n/ ],
+        [ 'tube with a value', [ '--tube=yes', @colours ], qr/\Akaleidoscope: --tube takes no value\n/ ],
+        [ 'a frame that is a word', [ '--still', 'x.png', '--frame', 'last', @colours ], qr/\Akaleidoscope: --frame takes a whole number\n/ ],
+        [ 'a frame of no picture', [ '--frame', '3', @colours ], qr/\Akaleidoscope: --frame says which frame --still or --tile writes\n/ ],
+        [ 'a still with nothing after it', [ @colours, '--still' ], qr/\Akaleidoscope: --still needs a value\n/ ],
+        [ 'solid with a value', [ '--solid=yes', @colours ], qr/\Akaleidoscope: --solid takes no value\n/ ],
+        [ '3d with a value', [ '--3d=1', @colours ], qr/\Akaleidoscope: --3d takes no value\n/ ],
         [ 'a flag with a value', [ '--check=yes', @colours ], qr/\Akaleidoscope: --check takes no value\n/ ],
         [ 'a path of nothing', [ '--out', '', @colours ], qr/\Akaleidoscope: --out needs a value\n/ ],
     ) {

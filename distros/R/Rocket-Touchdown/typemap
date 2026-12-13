@@ -1,0 +1,23 @@
+TYPEMAP
+rt_run *        T_RUN
+rt_record *     T_RECORD
+rt_session *    T_SESSION
+rt_vehicle *    T_VEHICLE
+pl_solver *     T_SOLVER
+pl_view *       T_VIEW
+term_raster *   T_RASTER
+INPUT
+T_RUN
+    $var = (rt_run *)pl_unwrap(aTHX_ $arg, \"Rocket::Touchdown::Flight\")
+T_RECORD
+    $var = (rt_record *)pl_unwrap(aTHX_ $arg, \"Rocket::Touchdown::Record\")
+T_SESSION
+    $var = (rt_session *)pl_unwrap(aTHX_ $arg, \"Rocket::Touchdown::Session\")
+T_VEHICLE
+    $var = (rt_vehicle *)pl_unwrap(aTHX_ $arg, \"Rocket::Touchdown::Vehicle\")
+T_SOLVER
+    $var = (pl_solver *)pl_unwrap(aTHX_ $arg, \"Rocket::Touchdown::Solver\")
+T_VIEW
+    $var = (pl_view *)pl_unwrap(aTHX_ $arg, \"Rocket::Touchdown::View\")
+T_RASTER
+    $var = (term_raster *)pl_unwrap(aTHX_ $arg, \"Rocket::Touchdown::CLI::Raster\")

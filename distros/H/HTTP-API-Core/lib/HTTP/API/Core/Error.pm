@@ -72,6 +72,45 @@ sub log_summary {
     return join(' ', @parts);
 }
 
+
+sub pagination_context { +{%{ $_[0]->{_diagnostic_pagination} || {} }} }
+sub attempts { $_[0]->{_diagnostic_attempts} }
+sub retry_history { [ map { +{%$_} } @{ $_[0]->{_diagnostic_history} || [] } ] }
+
+sub diagnostic {
+    my ($self, %opts) = @_;
+    my $max = exists $opts{max_body} ? $opts{max_body} : 4096;
+    die "max_body must be an integer between 0 and 65536\n"
+        if !defined($max) || ref($max) || $max !~ /\A[0-9]{1,5}\z/ || $max > 65536;
+    my @lines = ($self->log_summary);
+    for my $name (qw(attempts elapsed)) {
+        my $v = $self->$name();
+        push @lines, "$name=$v" if defined($v) && $v =~ /\A[0-9]{1,12}(?:\.[0-9]{1,12})?\z/;
+    }
+    my $pagination = $self->pagination_context;
+    for my $key (qw(mode pages_fetched offset page page_size)) {
+        my $v = $pagination->{$key};
+        next unless defined $v;
+        next unless $key eq 'mode' ? $v =~ /\A(?:offset|page|cursor|next_url)\z/ : $v =~ /\A[0-9]{1,20}\z/;
+        push @lines, "pagination_$key=$v";
+    }
+    for my $entry (@{ $self->retry_history }) {
+        push @lines, join(' ', 'attempt=' . $entry->{attempt}, $entry->{summary}, 'elapsed=' . $entry->{elapsed});
+    }
+    for my $pair ([include_url => 'url'], [include_body => 'body'], [include_request_id => 'request_id']) {
+        next unless $opts{$pair->[0]};
+        my $method = $pair->[1];
+        my $v = $self->$method();
+        next unless defined $v;
+        my $limit = $method eq 'body' ? $max : 4096;
+        my $truncated = length($v) > $limit;
+        $v = substr($v, 0, $limit);
+        $v =~ s/[\x00-\x1f\x7f-\x9f]/sprintf("\\x%02X", ord($&))/ge;
+        push @lines, "$method=$v" . ($truncated ? ' [truncated]' : '');
+    }
+    return join("\n", @lines);
+}
+
 1;
 
 __END__
@@ -141,6 +180,24 @@ Returns normalized rate-limit metadata when an associated response exists.
 
 Returns the human-readable diagnostic message. Exact message wording is not
 part of the machine-readable compatibility contract.
+
+=head2 diagnostic
+
+Returns multiline diagnostic information with safe metadata by default.
+C<include_url>, C<include_body> and C<include_request_id> explicitly expose
+potentially sensitive data. Use only in protected logs. C<max_body> limits
+body characters before control-character escaping (default 4096, maximum 65536).
+
+=head2 pagination_context
+
+Returns a defensive copy of numeric page position and pagination mode when
+an HTTP or JSON decoding error occurs during page retrieval. No cursor or URL
+is included.
+
+=head2 attempts, retry_history
+
+Return the number of request attempts when available and a defensive copy
+of up to the last 20 failed attempt summaries.
 
 =head2 log_summary
 

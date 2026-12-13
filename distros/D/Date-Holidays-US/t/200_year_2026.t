@@ -1,7 +1,7 @@
 # - perl -
 use strict;
 use warnings;
-use Test::More tests => 13;
+use Test::More tests => 14;
 use Date::Holidays::US qw{is_holiday holidays};
 
 #From: https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/#url=2026
@@ -17,6 +17,7 @@ is(is_holiday(2026,  9,  7), q{Labor Day});
 is(is_holiday(2026, 10, 12), q{Columbus Day});
 is(is_holiday(2026, 11, 11), q{Veterans Day});
 is(is_holiday(2026, 11, 26), q{Thanksgiving Day});
+is(is_holiday(2026, 12, 24), q{Day before Christmas Day});
 is(is_holiday(2026, 12, 25), q{Christmas Day});
 
-is(scalar(keys %{holidays(2026)}), 12, 'count of holidays');
+is(scalar(keys %{holidays(2026)}), 13, 'count of holidays');

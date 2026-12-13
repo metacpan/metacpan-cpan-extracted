@@ -35,6 +35,7 @@ my %WriteMakefileArgs = (
     "Function::Parameters" => "2.001003",
     "Hash::Ordered" => 0,
     "Import::Into" => 0,
+    "JSON::PP" => 0,
     "List::AllUtils" => "0.19",
     "Module::Load" => 0,
     "Module::Runtime" => 0,
@@ -87,7 +88,7 @@ my %WriteMakefileArgs = (
     "Test2::V0" => 0,
     "Test::File::ShareDir" => 0
   },
-  "VERSION" => "0.006005",
+  "VERSION" => "0.006006",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -107,6 +108,7 @@ my %FallbackPrereqs = (
   "Function::Parameters" => "2.001003",
   "Hash::Ordered" => 0,
   "Import::Into" => 0,
+  "JSON::PP" => 0,
   "List::AllUtils" => "0.19",
   "Math::BigInt" => 0,
   "Module::Load" => 0,

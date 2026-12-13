@@ -16,6 +16,9 @@ keywords:
   - agent-framework
   - llm
   - tool-calling
+  - agent-governance
+  - ai-governance
+  - policy-engine
   - human-in-the-loop
   - checkpoints
 license: mit
@@ -30,7 +33,7 @@ no_index:
 provides:
   Praxo::Core:
     file: lib/Praxo/Core.pm
-    version: v0.11.2
+    version: v0.12.3
 requires:
   Cwd: '0'
   File::Spec: '0'
@@ -41,5 +44,5 @@ resources:
   bugtracker: https://github.com/axisvela/praxo-core/issues
   homepage: https://axisvela.github.io/praxo-core/
   repository: https://github.com/axisvela/praxo-core
-version: v0.11.2
+version: v0.12.3
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

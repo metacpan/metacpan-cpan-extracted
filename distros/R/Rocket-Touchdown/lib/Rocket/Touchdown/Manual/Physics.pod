@@ -1,0 +1,136 @@
+=head1 NAME
+
+Rocket::Touchdown::Manual::Physics - the vehicle, the air and the ground
+
+=head1 DESCRIPTION
+
+The model the engine flies, F<include/rt/rt_vehicle.h>, F<include/rt/rt_model.h> and
+F<include/rt/rt_wind.h>. The vehicles are made up.
+
+=head2 The vehicle
+
+A rigid body in the plane of the screen: C<x> to the right and C<z> up, of the centre
+of mass, from the middle of the pad; C<pitch> from upright, positive to the right. Its
+numbers are those of its type, and these are the first one's, a booster with not much to
+spare:
+
+    dry mass                24 000 kg
+    fuel                    up to 8 000 kg
+    thrust                  three engines of 240 kN
+    throttle                25% to 100%, at 100% a second
+    gimbal                  10 degrees, at 30 degrees a second
+    exhaust speed           2844 m/s
+    height, radius          32 m, 1.75 m
+    feet                    6 m out, 1.5 m below the engines
+
+At the least throttle and dry it weighs 1.3 times what it pushes, so it can come down
+slowly. It cannot do so from a great height for nothing.
+
+Mass is what is dry and the fuel. The centre of mass is 11.5 m above the engines dry,
+and the fuel's is 8 m; the inertia follows from both.
+
+Thrust is along the axis turned by the gimbal, at the foot. So to lean right the foot
+is pushed left, and the whole vehicle goes a little to the left before it goes right.
+
+=head2 The types
+
+    booster   24 t, 3 engines of 240 kN, 32 m     as above
+    hopper    1.2 t, 1 of 32 kN, 9 m              quick to turn; no engine to spare
+    heavy     65 t, 5 of 400 kN, 44 m             the booster half as big again, slower
+    lander    9 t, 4 of 60 kN, 7 m                squat and wide, much drag, little arm
+
+A type is a row of numbers in F<include/rt/rt_model.h>: the body, the engines and where
+they are, the air, what it survives, what its guidance is allowed, how it answers, and
+where a seed starts it. Another type is another row.
+
+All of them can hover: at the least throttle, and dry, they weigh more than they push. The
+guidance burns all the way and never coasts, so one that could not hover would go up
+again. Landing one of those is another problem, not another row.
+
+=head2 Space
+
+In three dimensions C<y> is away. The attitude is a quaternion, and the body turns about
+its own three axes, the two across it and the long one, whose inertia is less. The gimbal
+turns two ways. The engines have places, so that one that is out turns the body whichever
+way it was, and turning the gimbal with one out rolls it a little; small thrusters, a few
+kilonewton metres of them, stop it rolling. They are not steered with and what they burn
+is not counted.
+
+The feet are a ring and the pad is round. The wind has a second part, the other way, with
+gusts of its own as strong as the first's.
+
+Where everything lies in one plane it is the vehicle in the plane; F<t/12-space.t>
+compares the two.
+
+=head2 The air
+
+The density is 1.225 kg/m^3 at the pad and a factor of e less for every 8500 m. The
+flow past the vehicle, with the wind in it, is resolved along the body and across it.
+
+    along     density x speed x 4.8 m^2 x the part along
+    across    density x (speed x 8 m^2 + 20 m^2 x the part across) x the part across
+
+The first term across is the lift of a slender body, which grows with the speed of the
+flow; the second is the drag of its side. Both act 2 m above the centre of mass, so
+they turn the foot into the flow, and there is a damping of the turn.
+
+Falling foot first and leaning right, the flow pushes the vehicle left. At speed that
+is a good part of what leaning right does.
+
+=head2 The wind
+
+Blows across the screen. What is set is the wind 200 m up; at the ground it is half of
+that, and half as much again 2200 m up. The gusts are a first order Gauss-Markov
+process two seconds long, with a deviation that is a share of the wind. A kick is one
+gust more, a squared sine over two seconds.
+
+The gusts come from the seed, a value a frame, so they are the same whatever the
+vehicle does.
+
+=head2 Time
+
+Physics is 256 steps a second, semi-implicit Euler: velocities first and then positions
+from the new ones. Guidance and everything the viewer sees are 32 frames a second. Both
+are powers of two, so that their periods are exact.
+
+=head2 The ground
+
+The flight is over when the lower foot is at the ground. It has, or is,
+
+    landed    within 4 m/s down, 2 m/s across, 8 degrees of upright, turning less
+              than 10 degrees a second, and the axis within 15 m of the middle
+    missed    all that but off the pad
+    hard      too fast
+    tipped    leaning or turning too far
+    gone      never down: more than 12 km off, or up
+
+and the engines are put out. There is nothing after: it does not bounce.
+
+=head2 What breaks
+
+An engine that is out takes its thrust with it, and what is left pushes off the axis.
+The gimbal leans through the middle of what is left, by 2.7 degrees for one outer
+engine, and the body leans as much the other way. The guidance is told how many engines
+there are.
+
+A gimbal that is jammed stays where it is. A throttle that is stuck stays where it is,
+and the guidance is told, and there is rarely a plan for that.
+
+=head1 SEE ALSO
+
+L<Rocket::Touchdown::Vehicle>, L<Rocket::Touchdown::Flight>,
+L<Rocket::Touchdown::Manual::Guidance>.
+
+=head1 AUTHOR
+
+LNATION, C<< <email at lnation.org> >>
+
+=head1 LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)
+
+=cut

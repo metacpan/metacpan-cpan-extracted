@@ -165,6 +165,14 @@ is_missing(self)
   OUTPUT:
     RETVAL
 
+bool
+has_error(self)
+    SV *self
+  CODE:
+    RETVAL = ts_node_has_error(node_raw(aTHX_ array_of(aTHX_ self)));
+  OUTPUT:
+    RETVAL
+
 UV
 child_count(self)
     SV *self
@@ -190,6 +198,43 @@ child_nodes(self)
       } while (ts_tree_cursor_goto_next_sibling(&cursor));
     }
     ts_tree_cursor_delete(&cursor);
+
+bool
+children_cover(self)
+    SV *self
+  PREINIT:
+    AV *node;
+    TSNode n;
+    TSTreeCursor cursor;
+    const char *src;
+    uint32_t at, end, from, to;
+  CODE:
+    /* Whether only whitespace lies outside the children: then the node
+     * prints from them. In C: Perl's substr on a UTF-8 string counts
+     * characters from the start each time, quadratic on long files. A
+     * byte >= 0x80 counts as text, which keeps the node as written. */
+    node = array_of(aTHX_ self);
+    n = node_raw(aTHX_ node);
+    src = SvPVX(AvARRAY(node_tree(aTHX_ node))[TREE_SRC]);
+    at = ts_node_start_byte(n);
+    end = ts_node_end_byte(n);
+    RETVAL = TRUE;
+    cursor = ts_tree_cursor_new(n);
+    if (ts_tree_cursor_goto_first_child(&cursor)) {
+      do {
+        TSNode k = ts_tree_cursor_current_node(&cursor);
+        from = ts_node_start_byte(k);
+        to = ts_node_end_byte(k);
+        for (; at < from && RETVAL; at++)
+          RETVAL = strchr(" \t\n\r\f\v", src[at]) && src[at];
+        if (to > at) at = to;
+      } while (RETVAL && ts_tree_cursor_goto_next_sibling(&cursor));
+    }
+    ts_tree_cursor_delete(&cursor);
+    for (; at < end && RETVAL; at++)
+      RETVAL = strchr(" \t\n\r\f\v", src[at]) && src[at];
+  OUTPUT:
+    RETVAL
 
 SV *
 parent(self)

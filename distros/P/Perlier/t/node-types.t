@@ -9,7 +9,7 @@ use FindBin;
 use Perlier::Formatter;
 
 # Every node type with children must have a rule: a printer of its own,
-# verbatim, or a spacing rule for generic printing. A grammar update that
+# verbatim, or generic printing with a spacing rule. A grammar update that
 # brings new node types fails here, instead of formatting them by accident.
 my $file = "$FindBin::RealBin/../vendor/tree-sitter-perl/src/node-types.json";
 my $types = decode_json(
@@ -27,7 +27,6 @@ my %INSIDE_VERBATIM = map { $_ => 1 } qw(
 
 my @missing = grep {
   !Perlier::Formatter::has_printer($_) &&
-    !defined Perlier::Formatter::generic_rule($_) &&
     !$INSIDE_VERBATIM{$_} &&
     $_ ne 'source_file'
 }

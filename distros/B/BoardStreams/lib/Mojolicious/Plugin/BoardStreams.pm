@@ -1,7 +1,7 @@
 package Mojolicious::Plugin::BoardStreams;
 use v5.44;
 
-our $VERSION = "v0.0.62";
+our $VERSION = "v0.0.63";
 
 use Mojo::Base 'Mojolicious::Plugin', -signatures;
 

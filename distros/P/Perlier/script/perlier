@@ -5,69 +5,218 @@ use feature qw(signatures);
 no warnings qw(experimental::signatures);
 
 use File::Find ();
+use IO::Handle ();
+use List::Util qw(max min);
+use POSIX ();
 use Getopt::Long qw(:config bundling no_ignore_case);
 use Perlier;
+use Perlier::Cache;
+use Perlier::Config;
 use Perlier::Ignore;
 
 my (%opt, %format);
-my @inc;
-GetOptions(
-  'check' => \$opt{check},
-  'write|w' => \$opt{write},
-  'config!' => \($opt{config} = 1),
-  'ignore-path=s' => \my @ignore_paths,
-  'I=s' => \@inc,
-  'help|h' => \$opt{help},
-  'version|v' => \$opt{version},
-  'print-width=i' => \$format{print_width},
-  'tab-width=i' => \$format{tab_width},
-  'use-tabs!' => \$format{use_tabs},
-  'trailing-comma=s' => \$format{trailing_comma},
-  'bracket-spacing!' => \$format{bracket_spacing},
-  'end-of-line=s' => \$format{end_of_line},
-) or
-  usage(2);
+my (@inc, @range_starts, @range_ends, @ignore_paths);
+# Alone, perlier shows how to call it
+usage(2) if !@ARGV;
+# Getopt::Long warns of what it does not take
+my @wrong;
+my $parsed = do {
+  local $SIG{__WARN__} = sub ($why) { push @wrong, $why =~ s/\n\z//r };
+  GetOptions(
+    'check|c' => \$opt{check},
+    'list-different|l' => \$opt{list},
+    'stdin-filepath=s' => \$opt{stdin_filepath},
+    'range-start=i' => \@range_starts,
+    'range-end=i' => \@range_ends,
+    'write|w' => \$opt{write},
+    'cache!' => \($opt{cache} = 1),
+    'cache-location=s' => \$opt{cache_location},
+    'ignore-path=s' => \@ignore_paths,
+    'I=s' => \@inc,
+    'help|h' => \$opt{help},
+    'version|v' => \$opt{version},
+    'jobs|j=i' => \$opt{jobs},
+    'print-width=i' => \$format{print_width},
+  );
+};
+usage_error(@wrong) if !$parsed;
 usage(0) if $opt{help};
 if ($opt{version}) {
   say $Perlier::VERSION;
   exit 0;
 }
-usage(2) if !@ARGV || ($opt{check} && $opt{write});
+usage_error('use only one of --check, --list-different and --write')
+  if 1 < grep { $opt{$_} } qw(check write list);
+my $range = ranges();
+if (defined $opt{stdin_filepath}) {
+  usage_error('--stdin-filepath reads the code from stdin, not from files')
+    if @ARGV;
+  usage_error('--write cannot write to stdin') if $opt{write};
+} else {
+  usage_error('no files given') if !@ARGV;
+}
 delete @format{grep { !defined $format{$_} } keys %format};
+check_width();
 
-sub usage ($code) {
-  print {$code ? *STDERR : *STDOUT} <<~'USAGE';
-    usage: perlier [--check | --write] [options] FILE|DIR...
-      (default)            print the formatted file to stdout
-      --check              report files that are not formatted; exit 1 if any
-      --write              rewrite files in place
-      -I dir               library path for compiling the code to verify it
-                           (lib and t/lib are always searched)
-      --no-config          ignore .prettierrc and .perlierrc
-      --ignore-path FILE   files to skip, in .gitignore's syntax; repeatable
-                           (.gitignore and .perlierignore)
-      --version            print perlier's version
-    Prettier's options, which win over the configuration files:
-      --print-width N      line width (80)
-      --tab-width N        spaces per indentation level (2)
-      --use-tabs           indent with tabs
-      --trailing-comma X   all, es5 (= all) or none (all)
-      --no-bracket-spacing {a => 1} instead of { a => 1 }
-      --end-of-line X      lf, crlf or auto (lf)
-    A directory stands for its .pm, .pl, .t and .psgi files.
-    A change perlier cannot prove equivalent is refused (exit 2).
+# The n-th --range-start with the n-th --range-end; without any of one
+# kind, those default to the start and the end of the file. Offsets of one
+# file: only one file at a time.
+sub ranges() {
+  my $n = max(scalar @range_starts, scalar @range_ends);
+  return undef if !$n;
+  usage_error(
+    sprintf '%d --range-start and %d --range-end do not pair up',
+      scalar @range_starts,
+      scalar @range_ends,
+  ) if @range_starts && @range_ends && @range_starts != @range_ends;
+  usage_error('a range takes one file or stdin')
+    if !defined $opt{stdin_filepath} && (@ARGV != 1 || -d $ARGV[0]);
+  my @ranges = map { [$range_starts[$_] // 0, $range_ends[$_]] } 0 .. $n - 1;
+  usage_error('--range-start must be 0 or more and at most its --range-end')
+    if grep { $_->[0] < 0 || (defined $_->[1] && $_->[1] < $_->[0]) } @ranges;
+  return \@ranges;
+}
+
+# What is wrong with the call, and where to look
+sub usage_error(@why) {
+  print STDERR map { "[error] $_\n" } @why;
+  print STDERR "[error] See perlier --help for the options.\n";
+  exit 2;
+}
+
+# A bad width is the caller's, not one file's: no file is formatted
+sub check_width() {
+  if (defined $format{print_width}) {
+    eval {
+      Perlier::Config::valid_width('--print-width', $format{print_width});
+    } // usage_error($@ =~ s/\n\z//r);
+    return;
+  }
+  return if eval { Perlier::Config::from_env() };
+  print STDERR "[error] $@";
+  exit 2;
+}
+
+sub usage($code) {
+  my $cache_dir = Perlier::Cache->default_dir // 'none';
+  $cache_dir =~ s/\A\Q$ENV{HOME}\E(?=\/)/~/ if $ENV{HOME};
+  my $usage = <<~'USAGE' =~ s/\{cache_dir\}/$cache_dir/r;
+    Usage: perlier [options] [file/dir ...]
+
+    By default, the formatted file is written to stdout. A directory stands
+    for its .pm, .pl, .t and .psgi files.
+
+    Output options:
+
+      -c, --check              Check if the given files are formatted; list those
+                               that are not, exit 1 if any.
+      -l, --list-different     Print only the names of the files that are not
+                               formatted.
+      -w, --write              Edit files in place.
+
+    Format options:
+
+      --print-width <int>      The line length where perlier tries to wrap.
+                               Defaults to PERLIER_PRINT_WIDTH, else
+                               max_line_length in .editorconfig, else 80.
+
+    Config options:
+
+      --ignore-path <path>     A file with patterns of files to ignore, in
+                               .gitignore's syntax. Multiple values are accepted.
+                               Defaults to .gitignore and .perlierignore.
+
+    Verification options:
+
+      -I <dir>                 A library path for compiling the code, to verify
+                               it. lib and t/lib are always searched.
+
+    Other options:
+
+      --no-cache               Format every file, also those that were
+                               formatted before with the same perlier and
+                               options.
+      --cache-location <dir>   Where to remember which files are formatted.
+                               Defaults to {cache_dir}.
+      --stdin-filepath <path>  Format stdin as the file at <path>: with its
+                               .editorconfig, ignore files and name.
+      --range-start <int>      Format only the statements from this character
+                               offset on. Defaults to 0.
+      --range-end <int>        Format only the statements up to this character
+                               offset (exclusive). Defaults to the end of the
+                               file. --range-start and --range-end may be given
+                               more than once, as pairs, for several ranges.
+      -j, --jobs <int>         How many files are formatted at once.
+                               Defaults to the number of CPU cores.
+      -v, --version            Print perlier's version.
+      -h, --help               Show this help.
+
+    A statement whose change perlier cannot prove equivalent stays as
+    written, with a warning; if that does not help, the file stays as it is
+    (exit 2).
     USAGE
+  print {$code ? *STDERR : *STDOUT} $usage;
   exit $code;
 }
 
 # Like prove -l: the project's own modules
 push @inc, grep { -d } 'lib', 't/lib';
-my %perlier; # per configuration, not per file
-sub perlier_for ($file) {
-  my $config = $opt{config} ? Perlier::Config::for_file($file) : {};
-  my %o = (%$config, %format);
-  my $key = join "\0", map { "$_=$o{$_}" } sort keys %o;
-  return $perlier{$key} //= Perlier->new(%o, inc => \@inc);
+my $cache = cache();
+my %setup; # per line width, not per file
+
+# A Perlier for the line width of %$options, and the cache's name for its
+# layout
+sub setup_for($options) {
+  return $setup{$options->{print_width} // ''} //= do {
+    # Formatting the result again, to see it stays, costs as much as the
+    # formatting: worth it where a report is the point, as in CI
+    my $perlier = Perlier->new(
+      %$options,
+      inc => \@inc,
+      check_stable => !!($opt{check} || $opt{list}),
+    );
+    {
+      perlier => $perlier,
+      profile => $cache && $cache->profile_id($perlier->options),
+    };
+  };
+}
+
+# How to format $file. Dies with { config => why } where its configuration
+# cannot be read, as an .editorconfig without permission to read it.
+sub job_for($file) {
+  my ($options, $tab_width) = eval {
+    (
+      defined $format{print_width}
+        ? \%format
+        : Perlier::Config::for_file($file),
+      # Only the whitespace a range keeps has tabs to measure
+      $range ? Perlier::Config::tab_width($file) : undef,
+    );
+  } or die { config => $@ };
+  return {
+    file => $file,
+    setup => setup_for($options),
+    tab_width => $tab_width,
+  };
+}
+
+# A configuration job_for cannot read is the call's error, not one file's:
+# no file is formatted. Perlier::Config names the path at fault.
+sub config_error($err) {
+  die $err if ref $err ne 'HASH' || !defined $err->{config};
+  print STDERR "[error] $err->{config}";
+  exit 2;
+}
+
+# A range formats part of a file: what it leaves says nothing of the rest
+sub cache() {
+  return undef if !$opt{cache} || defined $opt{stdin_filepath} || $range;
+  my $dir = $opt{cache_location} // Perlier::Cache->default_dir // return undef;
+  return Perlier::Cache->new(
+    dir => $dir,
+    warn_on_failure => defined $opt{cache_location},
+  );
 }
 
 # As Prettier: .gitignore and .perlierignore of the working directory,
@@ -78,55 +227,92 @@ my $ignore = Perlier::Ignore->new(
     : (optional => ['.gitignore', '.perlierignore']),
 );
 
-# Every file's configuration first: a broken one stops before any write
-my @jobs = map {
-  my $file = $_;
-  [$file, eval { perlier_for($file) } || die "$file: $@"];
+if (defined(my $path = $opt{stdin_filepath})) {
+  binmode $_, ':raw' for *STDIN, *STDOUT, *STDERR;
+  my $bytes =
+    do {
+      local $/;
+      <STDIN>;
+    } // '';
+  # As Prettier: an ignored file comes back as it is
+  if ($ignore->ignores($path)) {
+    print $bytes;
+    exit 0;
+  }
+  my $job = eval { job_for($path) } // config_error($@);
+  my $r = check_bytes($job, $bytes);
+  print STDERR $r->{err};
+  print $r->{out};
+  exit $r->{exit};
 }
-  grep { !$ignore->ignores($_) }
-  map { -d $_ ? perl_files($_) : $_ }
-  @ARGV;
 
-# Reports as Prettier's: progress on stdout, problems on stderr
+# Every file's configuration first: a broken one stops before any write
+my $jobs =
+  eval {
+    [
+      map { job_for($_) }
+        grep { !$ignore->ignores($_) }
+        map { -d $_ ? perl_files($_) : $_ }
+        @ARGV,
+    ];
+  } // config_error($@);
+my @jobs = @$jobs;
+
+# Reports as Prettier's: progress on stdout, problems on stderr. Paths and
+# code are printed as the bytes they are.
 $| = 1;
+binmode $_, ':raw' for *STDOUT, *STDERR;
 say 'Checking formatting...' if $opt{check};
 my $exit = 0;
 my $unformatted = 0;
-for my $job (@jobs) {
-  my ($file, $perlier) = @$job;
-  my $bytes = do {
-    open my $fh, '<:raw', $file or die "$file: $!\n";
-    local $/;
-    <$fh>;
-  };
-  my $res = $perlier->format_source($bytes, $file);
-  if ($res->is_refused) {
-    warn "[error] $file: refused: " . $res->reason . "\n";
-    $exit = 2;
-    print $bytes if !$opt{check} && !$opt{write};
-    next;
+my $print = sub ($job, $r) {
+  if (my $fixed = $r->{fixed_point}) {
+    my $setup = $job->{setup};
+    $cache->add($setup->{profile}, $fixed->{digest}, \@inc, @{$fixed->{kept}});
   }
-  if ($opt{check}) {
-    if ($res->changed) {
-      warn "[warn] $file\n";
-      $unformatted++;
-      $exit ||= 1;
-    }
-  } elsif ($opt{write}) {
-    if (!$res->changed) {
-      say "$file (unchanged)";
-      next;
-    }
-    say $file;
-    open my $fh, '>:raw', "$file.perlier-tmp" or die "$file: $!\n";
-    print {$fh} $res->output;
-    close $fh or die "$file: $!\n";
-    rename "$file.perlier-tmp", $file or die "$file: $!\n";
-  } else {
-    binmode STDOUT, ':raw';
-    print $res->output;
-  }
+  print STDERR $r->{err} if length $r->{err};
+  print $r->{out} if length $r->{out};
+  $unformatted++ if $r->{unformatted};
+  $exit = $r->{exit} if $r->{exit} > $exit;
+};
+# Written in place once every file is verified: verifying one compiles the
+# modules it uses, which must not be read half written
+my @written;
+my $report = sub ($job, $r) {
+  return $print->($job, $r) if !defined $r->{write};
+  push @written, [$job, $r];
+};
+# What the cache knows needs no formatting; the rest goes to the workers
+my %known = map {
+  my $result = known($jobs[$_]);
+  $result ? ($_ => $result) : ();
+} 0 .. $#jobs;
+my @todo = grep { !$known{$_} } 0 .. $#jobs;
+my $workers = min($opt{jobs} // cores(), scalar @todo);
+if ($workers > 1) {
+  in_parallel($workers, \@todo, \%known, $report);
+} else {
+  $report->($jobs[$_], $known{$_} // run_job($jobs[$_])) for 0 .. $#jobs;
 }
+for (@written) {
+  my ($job, $r) = @$_;
+  # Half written, a file holds new text before old: ^C waits until it is
+  # whole, reported and in the cache
+  my @caught;
+  {
+    local @SIG{qw(INT TERM HUP)} = (sub ($sig) { push @caught, $sig }) x 3;
+    my $ok = eval {
+      replace($job->{file}, delete $r->{write});
+      1;
+    };
+    $r = { %$r, out => '', err => $r->{err} . "[error] $@", exit => 2 } if !$ok;
+    $print->($job, $r);
+  }
+  next if !@caught;
+  $cache->save if $cache;
+  kill $caught[0], $$;
+}
+$cache->save if $cache;
 if ($opt{check}) {
   if ($unformatted) {
     my $files = $unformatted == 1 ? 'the above file' : "$unformatted files";
@@ -137,17 +323,225 @@ if ($opt{check}) {
 }
 exit $exit;
 
-# Like Prettier: hidden directories and build output are not the project's
-# code
-sub perl_files ($dir) {
+# The result of a file the cache knows, as if formatted; else undef
+sub known($job) {
+  my $profile = $job->{setup}{profile} // return undef;
+  my $file = $job->{file};
+  open my $fh, '<:raw', $file or return undef;
+  my $bytes =
+    do {
+      local $/;
+      <$fh>;
+    } // return undef;
+  my $kept =
+    $cache->known($profile, $cache->digest($bytes), \@inc) // return undef;
+  return {
+    err => kept_warnings($file, @$kept),
+    exit => 0,
+    unformatted => 0,
+    out => $opt{write}
+      ? "$file (unchanged)\n"
+      : ($opt{check} || $opt{list})
+        ? ''
+        : $bytes,
+  };
+}
+
+# As Prettier warns: formatted, except for these statements
+sub kept_warnings($file, @kept) {
+  return join '',
+    map { "[warn] $file:$_->[1]: left as written: $_->[0]\n" } @kept;
+}
+
+# One file: what to print, and the exit code it asks for
+sub run_job($job) {
+  my $file = $job->{file};
+  my %r = (out => '', err => '', exit => 0, unformatted => 0);
+  my $bytes = eval {
+    open my $fh, '<:raw', $file or die "$file: $!\n";
+    local $/;
+    <$fh>;
+  };
+  return { %r, err => "[error] $@", exit => 2 } if !defined $bytes;
+  return check_bytes($job, $bytes);
+}
+
+sub check_bytes($job, $bytes) {
+  my ($file, $setup) = @$job{qw(file setup)};
+  my $res = $setup->{perlier}->format_source(
+    $bytes,
+    $file,
+    range => $range,
+    tab_width => $job->{tab_width},
+  );
+  my %r = (
+    out => '',
+    err => kept_warnings($file, $res->kept),
+    exit => 0,
+    unformatted => 0,
+  );
+  # Formatted already: worth remembering, as it holds for these bytes, with
+  # the statements left as written. Not what --write wrote: nothing checked
+  # that it stays.
+  $r{fixed_point} = { digest => $cache->digest($bytes), kept => [$res->kept] }
+    if $setup->{profile} && $res->status eq 'unchanged';
+  if ($res->is_refused) {
+    $r{err} .= "[error] $file: refused: " . $res->reason . "\n";
+    $r{out} = $bytes if !grep { $opt{$_} } qw(check list write);
+    return { %r, exit => 2 };
+  }
+  if ($opt{check} || $opt{list}) {
+    return \%r if !$res->changed;
+    return {
+      %r,
+      $opt{list} ? (out => "$file\n") : (err => $r{err} . "[warn] $file\n"),
+      exit => 1,
+      unformatted => 1,
+    };
+  }
+  if ($opt{write}) {
+    return { %r, out => "$file (unchanged)\n" } if !$res->changed;
+    return { %r, out => "$file\n", write => $res->output };
+  }
+  return { %r, out => $res->output };
+}
+
+# Files are independent, and verifying one compiles it twice: spread them
+# over processes, report in the order of the files
+# Workers ask for the next file when done, largest first, so no core idles
+# at the end while one works through a long file. Messages are frames of a
+# length and Storable bytes, read with sysread: select never misses one
+# that a buffer already holds.
+sub in_parallel($workers, $todo, $known, $report) {
+  require IO::Select;
+  require Storable;
+  my @queue = map { $_->[1] }
+    sort { $b->[0] <=> $a->[0] || $a->[1] <=> $b->[1] }
+    map { [-s $jobs[$_]{file} // 0, $_] }
+    @$todo;
+  my (%worker, %pid);
+  for (1 .. $workers) {
+    pipe my $results, my $results_w or die "pipe: $!";
+    pipe my $tasks_r, my $tasks or die "pipe: $!";
+    my $pid = fork // die "fork: $!";
+    if (!$pid) {
+      $SIG{$_} = 'DEFAULT' for qw(INT TERM);
+      close $_ for $results, $tasks;
+      while (defined(my $i = read_frame($tasks_r))) {
+        my $res =
+          eval { run_job($jobs[$i]) } //
+          { out => '', err => "[error] $jobs[$i]{file}: $@", exit => 2 };
+        write_frame($results_w, [$i, $res]);
+      }
+      POSIX::_exit(0);
+    }
+    close $_ for $results_w, $tasks_r;
+    $pid{$pid} = 1;
+    $worker{fileno $results} = { results => $results, tasks => $tasks };
+  }
+  # ^C reaches the workers too; stop the rest, and those that ignore it
+  my $stop = sub ($sig) {
+    kill TERM => keys %pid;
+    waitpid $_, 0 for keys %pid;
+    $SIG{$sig} = 'DEFAULT';
+    kill $sig, $$;
+  };
+  local $SIG{INT} = $stop;
+  local $SIG{TERM} = $stop;
+  my $give = sub ($w) {
+    if (@queue) {
+      write_frame($w->{tasks}, shift @queue);
+    } else {
+      close $w->{tasks};
+    }
+  };
+  $give->($_) for values %worker;
+  my $select = IO::Select->new(map { $_->{results} } values %worker);
+  my %done = %$known;
+  my $next = 0;
+  my $flush = sub {
+    $report->($jobs[$next], delete $done{$next++}) while exists $done{$next};
+  };
+  $flush->();
+  while ($select->count) {
+    for my $fh ($select->can_read) {
+      my $item = read_frame($fh);
+      if (!defined $item) {
+        $select->remove($fh);
+        close $fh;
+        next;
+      }
+      $give->($worker{fileno $fh});
+      $done{$item->[0]} = $item->[1];
+      $flush->();
+    }
+  }
+  waitpid $_, 0 for keys %pid;
+  die "perlier: a worker stopped early\n" if $next < @jobs;
+}
+
+sub write_frame($fh, $data) {
+  my $bytes = Storable::nfreeze(\$data);
+  my $frame = pack('N', length $bytes) . $bytes;
+  while (length $frame) {
+    my $n = syswrite $fh, $frame;
+    die "perlier: $!\n" if !defined $n;
+    substr $frame, 0, $n, '';
+  }
+  return;
+}
+
+# The next message, or undef at the end
+sub read_frame($fh) {
+  my $head = _read_exactly($fh, 4) // return undef;
+  my $bytes = _read_exactly($fh, unpack 'N', $head) // die "perlier: cut off\n";
+  return ${Storable::thaw($bytes)};
+}
+
+sub _read_exactly($fh, $length) {
+  my $buf = '';
+  while (length $buf < $length) {
+    my $n = sysread $fh, $buf, $length - length $buf, length $buf;
+    die "perlier: $!\n" if !defined $n;
+    return undef if !$n && !length $buf;
+    die "perlier: cut off\n" if !$n;
+  }
+  return $buf;
+}
+
+sub cores() {
+  my $n =
+    $^O eq 'darwin' ? `sysctl -n hw.ncpu 2>/dev/null` : `nproc 2>/dev/null`;
+  return $n && $n =~ /\A(\d+)/ ? $1 : 1;
+}
+
+# In place, as Prettier: the inode stays, so hardlinks, ownership, ACLs and
+# file watchers keep working, and a symbolic link writes its target.
+# Truncating last, not on open, leaves no moment with an empty file.
+sub replace($file, $bytes) {
+  open my $fh, '+<:raw', $file or die "$file: $!\n";
+  print {$fh} $bytes or die "$file: $!\n";
+  $fh->flush or die "$file: $!\n";
+  truncate $fh, length $bytes or die "$file: $!\n";
+  # A signal held back meanwhile interrupts fsync, not the write
+  until ($fh->sync) {
+    die "$file: $!\n" if !$!{EINTR};
+  }
+  close $fh or die "$file: $!\n";
+}
+
+sub perl_files($dir) {
   my @files;
   File::Find::find(
     {
       no_chdir => 1,
+      # Like Prettier: hidden directories and build output are not the
+      # project's code
       preprocess => sub {
         sort grep { !/^\./ && !/^(?:blib|local|_build|node_modules)\z/ } @_;
       },
-      wanted => sub { push @files, $_ if -f && /\.(?:pm|pl|t|psgi)\z/ },
+      # As Prettier: a directory's symbolic links are not followed
+      wanted => sub { push @files, $_ if !-l && -f && /\.(?:pm|pl|t|psgi)\z/ },
     },
     $dir,
   );
@@ -162,7 +556,8 @@ perlier - format Perl code the one way
 
 =head1 SYNOPSIS
 
-  perlier [--check | --write] [options] FILE|DIR...
+  perlier [--check | --list-different | --write] [options] FILE|DIR...
+  perlier [options] --stdin-filepath PATH < CODE
 
 =head1 OPTIONS
 
@@ -172,27 +567,80 @@ perlier - format Perl code the one way
 
 Print the formatted file to stdout.
 
-=item --check
+=item --check, -c
 
-Report the files that are not formatted; exit 1 if there are any.
+Report the files that are not formatted; exit 1 if there are any. Unlike
+C<--write>, this also formats each result again, to make sure it stays:
+a statement that would change again stays as written, with a warning,
+like one perlier cannot prove; a file that still would not stay is
+refused.
+
+=item --list-different, -l
+
+Print only the names of the files that are not formatted; exit 1 if there
+are any.
 
 =item --write, -w
 
-Rewrite the files in place, and list them.
+Rewrite the files in place, and list them. Each file keeps its inode, so
+links, owner and permissions stay. Only once every file is formatted and
+proven does perlier write, one file at a time: the new text over the old,
+then the old text's tail cut off. Interrupted by ^C or C<kill>, perlier
+first finishes the file it writes; only a crash or C<kill -9> in between
+can leave a file with the new text followed by part of the old.
+
+=item --no-cache, --cache-location DIR
+
+perlier remembers which file contents it found formatted, for the same
+perlier and the same options, and skips them next time. Entries are
+digests of the contents, so a rename, a branch switch or a fresh clone
+keeps them, and a changed file is never taken for formatted. Files that
+perlier changes or refuses are not remembered. A file with statements
+left as written is remembered with them, and their warnings come again
+without verifying them anew. The cache is in
+F<perlier> under C<$XDG_CACHE_HOME>, F<~/Library/Caches> on macOS or
+F<~/.cache>; C<--cache-location> puts it elsewhere, such as a directory
+CI keeps between runs. C<--no-cache> neither reads nor writes it.
+
+=item --stdin-filepath PATH
+
+Format the code on stdin as if it were the file PATH, which need not
+exist: with PATH's F<.editorconfig> and ignore files, and compiled as PATH to
+verify it. For editors. An ignored PATH prints the code as it is.
+
+=item --range-start N, --range-end N
+
+Format only the statements that the range from C<--range-start>
+(inclusive, default 0) to C<--range-end> (exclusive, default the end of
+the file) touches, as Prettier's options of those names; the rest of the
+file stays byte for byte. Offsets count characters (Unicode
+code points) of the decoded file. A range is widened to whole statements
+of the innermost block that holds it, and each is printed at the
+indentation of the line it starts on, whose whitespace stays as written,
+tabs or spaces. Measuring lines, a tab there counts as C<tab_width> of
+F<.editorconfig> columns, else a numeric C<indent_size>, else 2. The
+result is verified as a whole;
+a statement that cannot be proven stays as written, with a warning.
+
+Both may be given more than once, as pairs: the n-th C<--range-start>
+with the n-th C<--range-end>, all offsets into the file as it is. The
+statements any range touches are formatted, those of overlapping ranges
+together. Without any C<--range-end>, each range goes to the end of the file,
+and without any C<--range-start>, each starts at 0. With a range, perlier
+takes one file, or stdin.
 
 =item -I dir
 
 Library path for compiling the code to verify it. F<lib> and F<t/lib> of
-the current directory are always searched.
+the current directory are always searched, and so is the directory a
+module lies under by its package name: F<Foo/Bar.pm> with
+C<package Foo::Bar> under F<.>.
 
-=item --no-config
+=item --print-width N
 
-Ignore F<.prettierrc> and F<.perlierrc>.
-
-=item --print-width N, --tab-width N, --use-tabs, --trailing-comma X, --no-bracket-spacing, --end-of-line X
-
-Prettier's options (see L<Perlier/OPTIONS>), winning over the
-configuration files.
+The line width, perlier's one setting. Without it, perlier takes the
+environment variable C<PERLIER_PRINT_WIDTH>, else C<max_line_length> from
+F<.editorconfig> (see L<Perlier/OPTIONS>), else 80.
 
 =item --ignore-path FILE
 
@@ -201,17 +649,29 @@ more than once. Without it, F<.gitignore> and F<.perlierignore> in the
 working directory are read, as Prettier reads F<.gitignore> and
 F<.prettierignore>. Files named on the command line are skipped too.
 
+=item --jobs N, -j N
+
+How many files are formatted at once; by default one per CPU core.
+Reports keep the order of the files.
+
 =item --version, -v
 
 Print perlier's version.
+
+=item --help, -h
+
+Print the options.
 
 =back
 
 A directory stands for the F<.pm>, F<.pl>, F<.t> and F<.psgi> files in it,
 except in hidden directories and in F<blib>, F<local>, F<_build> and
-F<node_modules>.
+F<node_modules>, and except symbolic links. A symbolic link named on the
+command line is followed: C<--write> changes the file it points to.
 
-A file whose result perlier cannot prove equivalent is left alone, and
-perlier exits 2.
+A statement whose change perlier cannot prove equivalent stays as written,
+and perlier warns: C<[warn] FILE:LINE: left as written: REASON>. If the file
+still fails, or more than a few statements do, the whole file is left
+alone, and perlier exits 2.
 
 =cut

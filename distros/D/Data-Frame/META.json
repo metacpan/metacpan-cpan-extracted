@@ -39,6 +39,7 @@
             "Function::Parameters" : "2.001003",
             "Hash::Ordered" : "0",
             "Import::Into" : "0",
+            "JSON::PP" : "0",
             "List::AllUtils" : "0.19",
             "Module::Load" : "0",
             "Module::Runtime" : "0",
@@ -83,6 +84,10 @@
             "strict" : "0",
             "utf8" : "0",
             "warnings" : "0"
+         },
+         "suggests" : {
+            "PDL::IO::Arrow" : "0",
+            "PDL::IO::DuckDB" : "0"
          }
       },
       "test" : {
@@ -106,7 +111,7 @@
       },
       "x_IRC" : "irc://irc.perl.org/#pdl"
    },
-   "version" : "0.006005",
+   "version" : "0.006006",
    "x_contributors" : [
       "Andreas Marienborg (omega)",
       "Mohammad S Anwar <manwar@cpan.org>",

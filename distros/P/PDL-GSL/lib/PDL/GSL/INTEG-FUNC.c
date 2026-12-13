@@ -20,15 +20,8 @@ void dec_func() {
   current_fun--;
 }
 
-void my_handler (const char * reason,
-                 const char * file,
-                 int line,
-                 int gsl_errno){
-  printf("Warning: %s at line %d of GSL file %s\n",reason,line,file);
-}
-
 double FUNC(double x,void * p){
-
+  dTHX;
   SV* funname;
 
   int count;

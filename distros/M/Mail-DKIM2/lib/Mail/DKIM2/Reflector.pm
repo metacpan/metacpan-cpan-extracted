@@ -1,7 +1,7 @@
 package Mail::DKIM2::Reflector;
 use strict; use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 use 5.020;
 
 use Email::MIME;
@@ -194,8 +194,22 @@ sub generate_dsn {
     return $out->{raw};
 }
 
-# Domain part of an email address.
-sub _addr_domain { my ($a) = @_; $a =~ /\@([^>]+?)>?\s*$/ ? $1 : $a }
+# Domain part of an email address: what follows the first "@" after any
+# ">" but a closing one, the closing ">" and white space after the domain
+# left off; the address itself when there is none. Read as
+# /\@([^>]+?)>?\s*$/ was, which is quadratic in a run of white space
+# inside the address; this is linear. (An "@" followed by nothing but
+# white space gave that white space's first character, so it still does.)
+sub _addr_domain {
+    my ($a) = @_;
+    (my $t = $a) =~ s/\s+\z//;
+    my $closed = $t =~ s/>\z//;
+    my $at = index($t, '@', rindex($t, '>') + 1);
+    return $a if $at < 0;
+    return substr($t, $at + 1) if $at < length($t) - 1;
+    return $a if $closed || $at == length($a) - 1;
+    return substr($a, $at + 1, 1);
+}
 
 # True iff dkim2test._domainkey.$domain is a CNAME to dkim2test._domainkey.dkim2.com.
 # Live DNS (kept out of generate_brand so the message logic is testable offline).
@@ -427,7 +441,8 @@ sub reflect {
     if (defined $auth_detail && length $auth_detail) {
         ($why = $auth_detail) =~ s/[()\\\r\n]+/ /g;
         $why =~ s/\s+/ /g;
-        $why =~ s/\A\s+|\s+\z//g;
+        $why =~ s/\A\s+//;
+        $why =~ s/\s+\z//;
     }
     my $ar = "Authentication-Results: $a{domain}; dkim2=$auth";
     $ar .= " ($why)" if $auth ne 'pass' && length $why;
@@ -517,7 +532,8 @@ sub _dkim1_aligned {
         1 while $ar =~ s/\([^()]*\)//g;       # strip CFWS comments (may hold ';')
         my ($id, $rest) = split /;/, $ar, 2;
         next unless defined $rest;
-        $id =~ s/^\s+|\s+$//g;
+        $id =~ s/\A\s+//;
+        $id =~ s/\s+\z//;
         $id =~ s/\s.*\z//;                     # drop optional version after authserv-id
         next unless lc($id) eq lc($authserv_id);
         # The first A-R bearing our authserv-id is OpenDKIM's genuine result
@@ -597,7 +613,8 @@ sub _rewrite_from {
             $phrase =~ s/\\(.)/$1/g;
             $name = length $phrase ? $phrase : $addr;
         } elsif ($decoded =~ /\S/) {
-            ($name = $decoded) =~ s/\A\s+|\s+\z//g;
+            ($name = $decoded) =~ s/\A\s+//;
+            $name =~ s/\s+\z//;
         }
     }
     my $phrase = "$name via DKIM2 reflector";

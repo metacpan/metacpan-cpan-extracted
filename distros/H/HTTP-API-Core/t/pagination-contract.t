@@ -432,8 +432,16 @@ for my $case (
       qr/allow_cross_origin must be a scalar/, 'reference cross-origin flag' ],
     [ [client => $validation_client, path => '/validation', cursor => []],
       qr/cursor must be a scalar or undef/, 'reference cursor' ],
+    [ [client => $validation_client, path => '/validation', start_page => undef],
+      qr/start_page must be a positive integer/, 'undefined start page' ],
     [ [client => $validation_client, path => '/validation', start_offset => undef],
       qr/start_offset must be a non-negative integer/, 'undefined start offset' ],
+    [ [client => $validation_client, path => '/validation',
+       items => [], page_param => '', page_size => 0, unknown => 1],
+      qr/pagination items extractor must be/, 'extractor checked before request parameters' ],
+    [ [client => $validation_client, path => '/validation',
+       page_size => 0, max_pages => 0, start_page => undef, unknown => 1],
+      qr/page_size must be a positive integer/, 'page size checked before other limits and unknown options' ],
 ) {
     my ($args, $pattern, $label) = @$case;
     my @warnings;
@@ -465,6 +473,7 @@ is_deeply $validation_client->{calls}, [], 'invalid constructor options never fe
 
 my $default_mode = HTTP::API::Core::Pagination->new(
     client => $validation_client, path => '/validation', mode => '',
+    items => undef, page_size => undef, max_pages => undef,
 );
 is_deeply scalar($default_mode->all), [1], 'empty mode retains next_url default';
 is_deeply [map { $_->[0] } @{ $validation_client->{calls} }],

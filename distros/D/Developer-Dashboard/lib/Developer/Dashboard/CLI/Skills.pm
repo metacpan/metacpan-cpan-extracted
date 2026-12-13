@@ -3,7 +3,7 @@ package Developer::Dashboard::CLI::Skills;
 use strict;
 use warnings;
 
-our $VERSION = '6.57';
+our $VERSION = '6.58';
 
 use Getopt::Long qw(GetOptionsFromArray);
 use Developer::Dashboard::PathIdentity qw(current_working_directory);

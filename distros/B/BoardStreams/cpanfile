@@ -1,9 +1,10 @@
 requires 'perl', 'v5.44.0';
-requires 'Future::AsyncAwait', '0.71';
+requires 'Future::AsyncAwait', '0.72';
+    requires 'XS::Parse::Sublike', '0.43';
 requires 'Mojo::Pg', '5.01';
 requires 'Mojolicious', '9.54';
 
-requires 'RxPerl', 'v6.30.1';
+requires 'RxPerl', 'v6.31.0';
 requires 'RxPerl::Mojo', 'v6.8.2';
 requires 'RxPerl::Extras', 'v0.0.5';
 

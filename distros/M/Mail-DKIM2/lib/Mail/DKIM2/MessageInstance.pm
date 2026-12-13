@@ -2,7 +2,7 @@ package Mail::DKIM2::MessageInstance;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 
 use Mail::DKIM2::Fold ();
@@ -24,6 +24,7 @@ use Mail::DKIM2::Common qw(
     chain_number_error
     mi_version_tag
     duplicate_number_error
+    MAX_FIELD_LENGTH
 );
 use Mail::DKIM2::Canon qw(should_skip dkim2_canonicalize_header check_ignore_prefixes);
 use Mail::DKIM2::RecipeJSON qw(encode_tag_json decode_tag_json);
@@ -970,6 +971,16 @@ sub calculate {
     }
     if (keys %hdiff) {
         $self->set_tag('rh', \%hdiff);
+    }
+
+    # No field may be longer than MAX_FIELD_LENGTH octets, this one as it
+    # is folded for the message included: a body Recipe that makes it
+    # longer is given up for the null one, as over MaxRecipeLiterals.
+    # Header Recipes cannot be given up (-09 section 5.1 has no null one).
+    if (length($self->as_header) > MAX_FIELD_LENGTH) {
+        $self->set_null_body_recipe if $rb_recipe;
+        die "Message-Instance would be longer than " . MAX_FIELD_LENGTH . " octets\n"
+            if length($self->as_header) > MAX_FIELD_LENGTH;
     }
 
     return $self;

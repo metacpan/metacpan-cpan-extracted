@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::WebMCP;
-$Playwright::WebMCP::VERSION = '1.641';
+$Playwright::WebMCP::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -22,21 +22,21 @@ sub spec {
     return $Playwright::spec->{'WebMCP'}{members};
 }
 
-sub callTool {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'callTool',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
 sub tools {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
         command => 'tools',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub callTool {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'callTool',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -86,7 +86,7 @@ Playwright::WebMCP - Automatically generated class for Playwright::WebMCP
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -97,17 +97,17 @@ Instead it should be returned to you as the result of calls on Playwright object
 
 =head1 METHODS
 
-=head2 callTool(@args)
-
-Execute the WebMCP::callTool playwright routine.
-
-See L<https://playwright.dev/docs/api/class-WebMCP#WebMCP-callTool> for more information.
-
 =head2 tools(@args)
 
 Execute the WebMCP::tools playwright routine.
 
 See L<https://playwright.dev/docs/api/class-WebMCP#WebMCP-tools> for more information.
+
+=head2 callTool(@args)
+
+Execute the WebMCP::callTool playwright routine.
+
+See L<https://playwright.dev/docs/api/class-WebMCP#WebMCP-callTool> for more information.
 
 =head2 on(@args)
 

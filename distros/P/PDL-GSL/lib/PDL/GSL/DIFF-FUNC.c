@@ -10,7 +10,7 @@ void set_funname(SV *fn) {
 }
 
 double FUNC(double x,void * p){
-
+  dTHX;
   double res;
   int count;
 

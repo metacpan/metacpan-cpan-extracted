@@ -1,0 +1,12 @@
+rocket-touchdown 1
+engine 1
+seed 9
+input 64 gimbal 1
+input 90 gimbal 0
+input 200 valve 1
+input 260 valve 0
+input 300 engine 2
+input 420 engine 0
+check 320 d1b55b019f3cc389
+check 640 a0408015c1236563
+end 826 landed 2cb6fb348cee755b

@@ -146,6 +146,38 @@ sub error_from {
         'retry preserves normal loop guard and fetch sequence';
 }
 
+# A later cycle can revisit a non-initial page. A corrected response must
+# still fit the page budget and must not expose items from the rejected page.
+for my $mode (qw(next_url cursor)) {
+    my $cursor = $mode eq 'cursor';
+    my $field = $cursor ? 'next_cursor' : 'next';
+    my $type = $cursor ? 'cursor' : 'url';
+    my ($second, $third) = $cursor ? ('0', 'third') : ('/second', '/third');
+    my $url2 = $cursor ? '/start?cursor=0' : $second;
+    my $url3 = $cursor ? '/start?cursor=third' : $third;
+    my $client = T::AtomicPageClient->new({
+        '/start' => [ { items => [1], $field => $second } ],
+        $url2 => [ { items => [2], $field => $third } ],
+        $url3 => [
+            { items => [99], $field => $second },
+            { items => [98], $field => $third },
+            { items => [3], $field => undef },
+        ],
+    });
+    my $pager = HTTP::API::Core::Pagination->new(
+        client => $client, path => '/start', mode => $mode, max_pages => 3,
+    );
+    is $pager->next, 1, "$mode accepts the initial page";
+    is $pager->next, 2, "$mode accepts a second page";
+    for my $cycle ('earlier continuation', 'current page') {
+        is error_from(sub { $pager->next }), "pagination continuation repeated: $type\n",
+            "$mode rejects a cycle to the $cycle without exposing its value";
+    }
+    is_deeply scalar($pager->all), [3], "$mode commits only the corrected final page";
+    is_deeply $client->{calls}, ['/start', $url2, $url3, $url3, $url3],
+        "$mode refetches only the rejected page";
+}
+
 # Cross-origin continuation errors also leave the failed page uncommitted.
 {
     my $client = T::AtomicPageClient->new({
@@ -220,6 +252,26 @@ for my $case ([undef, 'missing'], ['1.5', 'fractional'], [-1, 'negative']) {
     is_deeply scalar($pager->all), [1], "$label total leaves items and allowance uncommitted";
     is_deeply $client->{calls}, ['/offset?offset=0', '/offset?offset=0'],
         "$label total leaves offset unchanged";
+}
+
+# Offset mode validates metadata even for empty pages. Total takes precedence
+# over has_more, and an empty page can never advance the offset.
+{
+    my $client = T::AtomicPageClient->new({
+        '/empty?offset=0' => [
+            { items => [], total => undef },
+            { items => [], total => 7 },
+        ],
+    });
+    my $pager = HTTP::API::Core::Pagination->new(
+        client => $client, path => '/empty', mode => 'offset', max_pages => 1,
+        total => 'total', has_more => sub { die "unexpected has_more\n" },
+    );
+    like error_from(sub { $pager->next }), qr/total extractor must return/,
+        'empty offset page still validates total';
+    is_deeply scalar($pager->all), [], 'corrected empty offset page stops despite larger total';
+    is_deeply $client->{calls}, ['/empty?offset=0', '/empty?offset=0'],
+        'invalid empty page consumes neither offset nor page allowance';
 }
 
 # Page-number fallback without a size or has_more stops at the first empty

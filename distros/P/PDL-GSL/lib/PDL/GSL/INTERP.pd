@@ -1,6 +1,10 @@
 use strict;
 use warnings;
 
+{ no warnings 'once'; # pass info back to Makefile.PL
+$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= " gslerr\$(OBJ_EXT)";
+}
+
 pp_bless('PDL::GSL::INTERP');  # make the functions generated go into our namespace
 
 pp_addpm({At=>'Top'},<<'EOD');
@@ -70,7 +74,6 @@ EOD
 pp_addhdr('
 #include<string.h>
 #include<math.h>
-#include<gsl/gsl_errno.h>
 #include<gsl/gsl_spline.h>
 #include "gslerr.h"
 
@@ -372,7 +375,6 @@ acc_DESTROY(accel)
 
 pp_export_nothing;
 
-pp_add_boot('gsl_set_error_handler_off();
-');
+pp_add_boot("gsl_set_error_handler(pdl_gsl_handler);\n");
 
 pp_done();

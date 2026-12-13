@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Worker;
-$Playwright::Worker::VERSION = '1.641';
+$Playwright::Worker::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -22,31 +22,11 @@ sub spec {
     return $Playwright::spec->{'Worker'}{members};
 }
 
-sub waitForClose {
+sub waitForEvent {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'waitForClose',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub evaluate {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'evaluate',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub evaluateHandle {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'evaluateHandle',
+        command => 'waitForEvent',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -62,11 +42,31 @@ sub url {
     );
 }
 
-sub waitForEvent {
+sub console {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'waitForEvent',
+        command => 'console',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub evaluate {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'evaluate',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub waitForClose {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'waitForClose',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -82,21 +82,21 @@ sub waitForConsoleMessage {
     );
 }
 
-sub close {
+sub evaluateHandle {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'close',
+        command => 'evaluateHandle',
         object  => $self->{guid},
         type    => $self->{type}
     );
 }
 
-sub console {
+sub close {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'console',
+        command => 'close',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -126,7 +126,7 @@ Playwright::Worker - Automatically generated class for Playwright::Worker
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -137,23 +137,11 @@ Instead it should be returned to you as the result of calls on Playwright object
 
 =head1 METHODS
 
-=head2 waitForClose(@args)
+=head2 waitForEvent(@args)
 
-Execute the Worker::waitForClose playwright routine.
+Execute the Worker::waitForEvent playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Worker#Worker-waitForClose> for more information.
-
-=head2 evaluate(@args)
-
-Execute the Worker::evaluate playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Worker#Worker-evaluate> for more information.
-
-=head2 evaluateHandle(@args)
-
-Execute the Worker::evaluateHandle playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Worker#Worker-evaluateHandle> for more information.
+See L<https://playwright.dev/docs/api/class-Worker#Worker-waitForEvent> for more information.
 
 =head2 url(@args)
 
@@ -161,11 +149,23 @@ Execute the Worker::url playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Worker#Worker-url> for more information.
 
-=head2 waitForEvent(@args)
+=head2 console(@args)
 
-Execute the Worker::waitForEvent playwright routine.
+Execute the Worker::console playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Worker#Worker-waitForEvent> for more information.
+See L<https://playwright.dev/docs/api/class-Worker#Worker-console> for more information.
+
+=head2 evaluate(@args)
+
+Execute the Worker::evaluate playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Worker#Worker-evaluate> for more information.
+
+=head2 waitForClose(@args)
+
+Execute the Worker::waitForClose playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Worker#Worker-waitForClose> for more information.
 
 =head2 waitForConsoleMessage(@args)
 
@@ -173,17 +173,17 @@ Execute the Worker::waitForConsoleMessage playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Worker#Worker-waitForConsoleMessage> for more information.
 
+=head2 evaluateHandle(@args)
+
+Execute the Worker::evaluateHandle playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Worker#Worker-evaluateHandle> for more information.
+
 =head2 close(@args)
 
 Execute the Worker::close playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Worker#Worker-close> for more information.
-
-=head2 console(@args)
-
-Execute the Worker::console playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Worker#Worker-console> for more information.
 
 =head2 on(@args)
 

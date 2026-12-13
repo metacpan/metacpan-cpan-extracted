@@ -2,7 +2,7 @@ package Mail::DKIM2::HeaderParser;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 # Thin base class for streaming message parsing.
 # Replaces the deep Mail::DKIM::Common → Mail::DKIM::MessageParser
@@ -10,6 +10,7 @@ our $VERSION = '0.36';
 
 use Carp;
 use Scalar::Util qw(blessed);
+use Mail::DKIM2::Common qw(MAX_FIELD_LENGTH);
 
 # The constructor options a subclass accepts, as a list of CamelCase names.
 # new() refuses anything else, so a misspelt option is an error at the call
@@ -219,6 +220,8 @@ sub stopped { return $_[0]->{_stopped} }
 
 sub malformed_header { return $_[0]->{_malformed_header} ? 1 : 0 }
 
+sub long_header { return $_[0]->{_long_header} ? 1 : 0 }
+
 # Parse a block of header text into individual headers (handling continuation lines)
 sub _parse_headers {
     my ($self, $block) = @_;
@@ -247,8 +250,15 @@ sub _parse_headers {
 # Dropping it let lines be added to a signed message that no
 # Message-Instance covered while other parsers read them (reported against
 # 0.34, CVE-2026-129847).
+#
+# A field longer than MAX_FIELD_LENGTH octets, name to the end of its last
+# line without the final line break, is kept and hashed as any other, and
+# long_header says so. A string held as characters is hashed as the octets
+# they stand for, one each (0.34), so length is its octets either way.
 sub _emit_header {
     my ($self, $raw) = @_;
+    $self->{_long_header} = 1
+        if length($raw) - ($raw =~ /(\r?\n)\z/ ? length $1 : 0) > MAX_FIELD_LENGTH;
     unless ($raw =~ /^([^\s:]+)[ \t]*:\s*(.*)/s) {
         $self->{_malformed_header} = 1;
         return;
@@ -325,6 +335,13 @@ Feeds message data, in chunks of any size, with CRLF line endings exactly
 as the message has them; several arguments are concatenated. When the blank line ending the headers has been
 seen, the header fields are parsed and C<finish_header> is called. Body
 data is kept until C<CLOSE> unless the subclass has called C<stop>.
+
+=head2 long_header()
+
+True if a header field is longer than C<MAX_FIELD_LENGTH> (65536) octets
+(L<Mail::DKIM2::Common>), from the start of its name to the end of its last
+line, folds included, the final line break not. The Verifier then gives
+C<PERMERROR: header field too long> and the Signer refuses. New in 0.37.
 
 =head2 malformed_header()
 

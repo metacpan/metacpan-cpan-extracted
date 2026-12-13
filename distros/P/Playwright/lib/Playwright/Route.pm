@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Route;
-$Playwright::Route::VERSION = '1.641';
+$Playwright::Route::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -22,11 +22,11 @@ sub spec {
     return $Playwright::spec->{'Route'}{members};
 }
 
-sub abort {
+sub fulfill {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'abort',
+        command => 'fulfill',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -52,11 +52,11 @@ sub request {
     );
 }
 
-sub fulfill {
+sub abort {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'fulfill',
+        command => 'abort',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -126,7 +126,7 @@ Playwright::Route - Automatically generated class for Playwright::Route
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -137,11 +137,11 @@ Instead it should be returned to you as the result of calls on Playwright object
 
 =head1 METHODS
 
-=head2 abort(@args)
+=head2 fulfill(@args)
 
-Execute the Route::abort playwright routine.
+Execute the Route::fulfill playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Route#Route-abort> for more information.
+See L<https://playwright.dev/docs/api/class-Route#Route-fulfill> for more information.
 
 =head2 continue(@args)
 
@@ -155,11 +155,11 @@ Execute the Route::request playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Route#Route-request> for more information.
 
-=head2 fulfill(@args)
+=head2 abort(@args)
 
-Execute the Route::fulfill playwright routine.
+Execute the Route::abort playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Route#Route-fulfill> for more information.
+See L<https://playwright.dev/docs/api/class-Route#Route-abort> for more information.
 
 =head2 fetch(@args)
 

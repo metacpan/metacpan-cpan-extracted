@@ -3,7 +3,7 @@ package Developer::Dashboard::PerlEnv;
 use strict;
 use warnings;
 
-our $VERSION = '6.57';
+our $VERSION = '6.58';
 
 use Config ();
 use Cwd qw(abs_path);

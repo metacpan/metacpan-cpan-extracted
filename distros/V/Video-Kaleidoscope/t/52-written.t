@@ -26,7 +26,7 @@ my %want;
     }
 }
 my @files = WrittenFiles::list();
-is(scalar @files, 11, 'eleven files are promised: six at 64 a side, two at 180, one wide, one tall and a chain of three seeds');
+is(scalar @files, 24, 'twenty-four files are promised: six at 64 a side, two at 180, one wide, one tall, a chain of three seeds, six solid ones, a chain of a flat seed and a solid one, three down a tube, a chain of all three kinds and two that zoom in');
 is(scalar keys %want, scalar @files, 'and a digest is kept for each');
 
 for my $file (@files) {

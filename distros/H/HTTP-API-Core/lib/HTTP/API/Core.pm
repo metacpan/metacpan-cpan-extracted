@@ -11,8 +11,9 @@ use Time::Local qw(timegm);
 use HTTP::API::Core::Response;
 use HTTP::API::Core::Error;
 use HTTP::API::Core::Pagination;
+use HTTP::API::Core::_Query qw(_append_query);
 
-our $VERSION = '1.16';
+our $VERSION = '1.17';
 
 sub new {
     my $class = shift;
@@ -112,7 +113,136 @@ sub request {
     die "query must be a hash reference\n" if ref($query) ne 'HASH';
     $url = _append_query($url, $query);
 
-    my $request_headers = exists $opts{headers} ? delete($opts{headers}) : {};
+    my $headers = _prepare_request_headers($self, \%opts);
+
+    die "json and content request options are mutually exclusive\n"
+        if exists($opts{json}) && exists($opts{content});
+
+    my $content;
+
+    if (exists $opts{json}) {
+        my $value = delete $opts{json};
+        $content = eval { encode_json($value) };
+        if ($@) {
+            die HTTP::API::Core::Error->new(
+                category => 'encode',
+                method   => $method,
+                url      => $url,
+                message  => "failed to encode JSON request: $@",
+            );
+        }
+        _set_header_if_absent($headers, 'content-type', 'application/json');
+        _set_header_if_absent($headers, 'accept', 'application/json');
+    }
+    elsif (exists $opts{content}) {
+        $content = delete $opts{content};
+    }
+
+    my $retry = _request_retry_policy($self, \%opts);
+    my $request_hooks = exists $opts{hooks}
+        ? _normalize_hooks(delete($opts{hooks}))
+        : {};
+    my $hooks = _merge_hooks($self->{hooks}, $request_hooks);
+
+    die "unknown request option: $_\n" for sort keys %opts;
+
+    my $attempts = _method_is_retryable($method, $retry)
+        ? $retry->{attempts}
+        : 1;
+    my $attempt = 0;
+    my @history;
+
+    while (1) {
+        my $context = {
+            method  => $method,
+            url     => $url,
+            headers => { %$headers },
+            content => $content,
+            attempt => ++$attempt,
+        };
+
+        my ($response, $error, $dispatched_method) =
+            _run_request_attempt($self, $context, $hooks);
+        return $response if defined $response;
+
+        my $elapsed = $error->elapsed;
+        push @history, { attempt => $attempt, summary => $error->log_summary,
+            elapsed => defined($elapsed) && $elapsed =~ /\A[0-9]+(?:\.[0-9]+)?\z/ ? sprintf('%.6f', $elapsed) : 'unknown' };
+        shift @history if @history > 20;
+        $error->{_diagnostic_attempts} = $attempt;
+        $error->{_diagnostic_history} = [ map { +{%$_} } @history ];
+
+        die $error if $attempt >= $attempts
+            || !$error->retryable
+            || !_method_is_retryable($dispatched_method, $retry);
+
+        my $delay = _retry_delay($retry, $attempt, $error);
+        sleep($delay) if $delay > 0;
+    }
+}
+
+sub _request_retry_policy {
+    my ($self, $opts) = @_;
+    my $default = $self->{retry};
+    my $retry = exists $opts->{retry} ? delete($opts->{retry}) : $default;
+    my $type = ref($retry);
+    if ($type eq 'HASH') {
+        return $retry == $default ? $default : _normalize_retry($retry);
+    }
+    die "retry must be a hash reference or scalar switch\n" if $type ne '';
+    return $retry ? $default : _normalize_retry({ attempts => 1 });
+}
+
+sub _run_request_attempt {
+    my ($self, $context, $hooks) = @_;
+    my ($method, $url) = @$context{qw(method url)};
+    my $hook_error = _run_hooks($hooks->{before_request}, $context);
+    die _hook_error($hook_error, $method, $url) if defined $hook_error;
+    _validate_request_context($context);
+
+    # Snapshot the normalized method before on_error can change the context.
+    my $dispatched_method = $context->{method};
+    $context->{started_at} = time;
+    my ($response, $error, $elapsed) = $self->_request_once(
+        $dispatched_method,
+        $context->{url},
+        $context->{headers},
+        $context->{content},
+    );
+
+    my ($callbacks, $result) = defined($response)
+        ? ($hooks->{after_response}, $response)
+        : ($hooks->{on_error}, $error);
+    $context->{elapsed} = $elapsed;
+    $context->{request_id} = $result->request_id;
+    $hook_error = _run_hooks($callbacks, $result, $context);
+    die _hook_error($hook_error, $context->{method}, $context->{url})
+        if defined $hook_error;
+
+    return ($response, $error, $dispatched_method);
+}
+
+sub _validate_request_context {
+    my ($context) = @_;
+    my $context_method_ref = ref($context->{method});
+    die "method must be a non-empty scalar\n"
+        if !defined($context->{method}) || $context_method_ref ne '' || $context->{method} eq '';
+    # Hooks may supply a different method spelling. Normalize the actual
+    # dispatched method before transport, metadata, and retry decisions.
+    $context->{method} = uc($context->{method});
+    _validate_request_url($context->{url});
+    die "headers must be a hash reference\n"
+        if ref($context->{headers}) ne 'HASH';
+    _validate_header_values($context->{headers});
+    my $context_content_ref = ref($context->{content});
+    die "content must be a scalar or undef\n"
+        if defined($context->{content}) && $context_content_ref ne '';
+    return;
+}
+
+sub _prepare_request_headers {
+    my ($self, $opts) = @_;
+    my $request_headers = exists $opts->{headers} ? delete($opts->{headers}) : {};
     die "headers must be a hash reference\n" if ref($request_headers) ne 'HASH';
     _validate_header_values($request_headers);
     my %headers = %{ $self->{headers} };
@@ -124,8 +254,8 @@ sub request {
         $headers{$name} = $request_headers->{$name};
     }
 
-    if (exists $opts{idempotency}) {
-        my $idempotency = delete $opts{idempotency};
+    if (exists $opts->{idempotency}) {
+        my $idempotency = delete $opts->{idempotency};
         die "idempotency must be a hash reference\n"
             if ref($idempotency) ne 'HASH';
 
@@ -146,126 +276,7 @@ sub request {
         $headers{$header} = "$key" if !$already;
     }
 
-    die "json and content request options are mutually exclusive\n"
-        if exists($opts{json}) && exists($opts{content});
-
-    my $content;
-
-    if (exists $opts{json}) {
-        my $value = delete $opts{json};
-        $content = eval { encode_json($value) };
-        if ($@) {
-            die HTTP::API::Core::Error->new(
-                category => 'encode',
-                method   => $method,
-                url      => $url,
-                message  => "failed to encode JSON request: $@",
-            );
-        }
-        _set_header_if_absent(\%headers, 'content-type', 'application/json');
-        _set_header_if_absent(\%headers, 'accept', 'application/json');
-    }
-    elsif (exists $opts{content}) {
-        $content = delete $opts{content};
-    }
-
-    my $retry = exists $opts{retry} ? delete($opts{retry}) : $self->{retry};
-    my $retry_ref = ref($retry);
-    if ($retry_ref eq 'HASH' && $retry != $self->{retry}) {
-        $retry = _normalize_retry($retry);
-    }
-    elsif ($retry_ref eq '') {
-        $retry = $retry ? $self->{retry} : _normalize_retry({ attempts => 1 });
-    }
-    elsif ($retry_ref ne 'HASH') {
-        die "retry must be a hash reference or scalar switch\n";
-    }
-
-    my $request_hooks = exists $opts{hooks}
-        ? _normalize_hooks(delete($opts{hooks}))
-        : {};
-    my $hooks = _merge_hooks($self->{hooks}, $request_hooks);
-
-    die "unknown request option: $_\n" for sort keys %opts;
-
-    my $attempts = _method_is_retryable($method, $retry)
-        ? $retry->{attempts}
-        : 1;
-    my $attempt = 0;
-
-    while (++$attempt <= $attempts) {
-        my $context = {
-            method  => $method,
-            url     => $url,
-            headers => { %headers },
-            content => $content,
-            attempt => $attempt,
-        };
-
-        my $hook_error = _run_hooks($hooks->{before_request}, $context);
-        die _hook_error($hook_error, $method, $url) if defined $hook_error;
-        my $context_method_ref = ref($context->{method});
-        die "method must be a non-empty scalar\n"
-            if !defined($context->{method}) || $context_method_ref ne '' || $context->{method} eq '';
-        # Hooks may supply a different method spelling. Normalize the actual
-        # dispatched method before transport, metadata, and retry decisions.
-        $context->{method} = uc($context->{method});
-        _validate_request_url($context->{url});
-        die "headers must be a hash reference\n"
-            if ref($context->{headers}) ne 'HASH';
-        _validate_header_values($context->{headers});
-        my $context_content_ref = ref($context->{content});
-        die "content must be a scalar or undef\n"
-            if defined($context->{content}) && $context_content_ref ne '';
-
-        # Hooks may change the method. Keep the actual dispatched method for
-        # retry eligibility even if on_error hooks later mutate the context.
-        my $dispatched_method = $context->{method};
-        my $started_at = time;
-        $context->{started_at} = $started_at;
-
-        my ($response, $error, $elapsed) = $self->_request_once(
-            $dispatched_method,
-            $context->{url},
-            $context->{headers},
-            $context->{content},
-        );
-
-        $context->{elapsed} = $elapsed;
-        $context->{request_id} = defined($response)
-            ? $response->request_id
-            : defined($error) ? $error->request_id : undef;
-
-        if ($response) {
-            my $after_error = _run_hooks(
-                $hooks->{after_response},
-                $response,
-                $context,
-            );
-            die _hook_error(
-                $after_error,
-                $context->{method},
-                $context->{url},
-            ) if defined $after_error;
-            return $response;
-        }
-
-        my $on_error_error = _run_hooks($hooks->{on_error}, $error, $context);
-        die _hook_error(
-            $on_error_error,
-            $context->{method},
-            $context->{url},
-        ) if defined $on_error_error;
-
-        die $error if $attempt >= $attempts
-            || !$error->retryable
-            || !_method_is_retryable($dispatched_method, $retry);
-
-        my $delay = _retry_delay($retry, $attempt, $error);
-        sleep($delay) if $delay > 0;
-    }
-
-    die "unreachable retry state\n";
+    return \%headers;
 }
 
 sub _request_once {
@@ -570,52 +581,6 @@ sub _retry_after_delay {
 
     my $delay = $epoch - $now;
     return $delay > 0 ? $delay : 0;
-}
-
-sub _append_query {
-    my ($url, $query) = @_;
-    my @pairs;
-
-    for my $key (sort keys %$query) {
-        die "query parameter names must be scalars\n" if ref($key) ne '';
-        my $value = $query->{$key};
-        next if !defined $value;
-
-        my @values;
-        if (ref($value) eq 'ARRAY') {
-            die "query parameter array values must contain only scalars or undef\n"
-                if grep { defined($_) && ref($_) ne '' } @$value;
-            @values = grep { defined $_ } @$value;
-        }
-        elsif (ref($value) ne '') {
-            die "query values must be scalars, array references, or undef\n";
-        }
-        else {
-            @values = ($value);
-        }
-
-        push @pairs, map {
-            _uri_escape($key) . '=' . _uri_escape($_)
-        } @values;
-    }
-
-    return $url if !@pairs;
-
-    my $fragment = '';
-    if ($url =~ s/(#.*)\z//) {
-        $fragment = $1;
-    }
-
-    my $separator = index($url, '?') >= 0 ? '&' : '?';
-    return $url . $separator . join('&', @pairs) . $fragment;
-}
-
-sub _uri_escape {
-    my ($value) = @_;
-    my $bytes = defined($value) ? "$value" : '';
-    utf8::encode($bytes) if utf8::is_utf8($bytes);
-    $bytes =~ s/([^A-Za-z0-9\-._~])/sprintf('%%%02X', ord($1))/ge;
-    return $bytes;
 }
 
 sub _validate_request_url {

@@ -23,7 +23,7 @@ use DynaLoader;
 
 
 
-#line 7 "lib/PDL/Stats/Distr.pd"
+#line 11 "lib/PDL/Stats/Distr.pd"
 
 use strict;
 use warnings;
@@ -1018,7 +1018,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 
 
-#line 646 "lib/PDL/Stats/Distr.pd"
+#line 663 "lib/PDL/Stats/Distr.pd"
 sub PDL::pmf_poisson_factorial {
   my ($x, $l) = @_;
   my $pdlx = PDL->topdl($x);
@@ -1037,9 +1037,9 @@ sub PDL::pmf_poisson_factorial {
 
 
 
-#line 662 "lib/PDL/Stats/Distr.pd"
+#line 679 "lib/PDL/Stats/Distr.pd"
 
-#line 663 "lib/PDL/Stats/Distr.pd"
+#line 680 "lib/PDL/Stats/Distr.pd"
 
 =head2 plot_distr
 

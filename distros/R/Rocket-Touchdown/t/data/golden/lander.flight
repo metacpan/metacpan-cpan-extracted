@@ -1,0 +1,14 @@
+rocket-touchdown 1
+engine 1
+seed 8
+vehicle lander
+dimensions 3
+start crosslean -4
+start crosswind 9
+input 60 manual 1
+input 61 crossstick 5
+input 62 stick -3
+input 120 manual 0
+check 320 5a1f473d85f0956c
+check 640 c973b06b61d81f40
+end 824 landed 552577717ed2f2e1

@@ -203,7 +203,7 @@ if (defined $opts{'max-recipe-literals'}) {
 sub _read_parent_from {
     my ($file) = @_;
     open my $fh, '<', $file or return [];
-    my @d = map { s/#.*//r =~ s/\A\s+|\s+\z//gr } <$fh>;
+    my @d = map { s/#.*//r =~ s/\A\s+//r =~ s/\s+\z//r } <$fh>;
     close $fh;
     return [ grep { length } @d ];
 }
@@ -1114,7 +1114,7 @@ sub _strip_exploded_header {
 # reconstructed message. Returns the values that were there, trimmed.
 sub _strip_header {
     my ($ctx, $priv, $message_ref, $name) = @_;
-    my @val = map { $_->[1] =~ s/^\s+|\s+$//gr }
+    my @val = map { $_->[1] =~ s/\A\s+//r =~ s/\s+\z//r }
               grep { lc $_->[0] eq lc $name } @{$priv->{headers}};
     return () unless @val;
     $ctx->chgheader($name, $_, '') for reverse 1 .. @val;

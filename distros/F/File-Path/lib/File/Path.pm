@@ -18,7 +18,7 @@ BEGIN {
 
 use Exporter ();
 use vars qw($VERSION @ISA @EXPORT @EXPORT_OK);
-$VERSION   = '2.21';
+$VERSION   = '2.23';
 $VERSION   = eval $VERSION;
 @ISA       = qw(Exporter);
 @EXPORT    = qw(mkpath rmtree);
@@ -727,7 +727,7 @@ File::Path - Create or remove directory trees
 
 =head1 VERSION
 
-2.21 - released December 11 2126.
+2.23 - released December 12 2026.
 
 =head1 SYNOPSIS
 
@@ -1334,6 +1334,8 @@ Contributors to File::Path, in alphabetical order by first name.
 
 =item <F<bulkdd@cpan.org>>
 
+=item Chad Granum <exodist7@gmail.com>
+
 =item Charlie Gonzalez <F<itcharlie@cpan.org>>
 
 =item Craig A. Berry <F<craigberry@mac.com>>
@@ -1341,6 +1343,8 @@ Contributors to File::Path, in alphabetical order by first name.
 =item James E Keenan <F<jkeenan@pobox.com>>
 
 =item John Lightsey <F<john@perlsec.org>>
+
+=item Mohammad S Anwar F<mohammad.anwar@yahoo.com>
 
 =item Nigel Horne <F<njh@bandsman.co.uk>>
 

@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Screencast;
-$Playwright::Screencast::VERSION = '1.641';
+$Playwright::Screencast::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -22,31 +22,11 @@ sub spec {
     return $Playwright::spec->{'Screencast'}{members};
 }
 
-sub hideOverlays {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'hideOverlays',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
 sub showChapter {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
         command => 'showChapter',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub start {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'start',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -62,11 +42,11 @@ sub showOverlays {
     );
 }
 
-sub hideActions {
+sub hideOverlays {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'hideActions',
+        command => 'hideOverlays',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -82,6 +62,26 @@ sub showOverlay {
     );
 }
 
+sub showActions {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'showActions',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub hideActions {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'hideActions',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
 sub stop {
     my $self = shift;
     return $self->_api_request(
@@ -92,11 +92,11 @@ sub stop {
     );
 }
 
-sub showActions {
+sub start {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'showActions',
+        command => 'start',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -146,7 +146,7 @@ Playwright::Screencast - Automatically generated class for Playwright::Screencas
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -157,23 +157,11 @@ Instead it should be returned to you as the result of calls on Playwright object
 
 =head1 METHODS
 
-=head2 hideOverlays(@args)
-
-Execute the Screencast::hideOverlays playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Screencast#Screencast-hideOverlays> for more information.
-
 =head2 showChapter(@args)
 
 Execute the Screencast::showChapter playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Screencast#Screencast-showChapter> for more information.
-
-=head2 start(@args)
-
-Execute the Screencast::start playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Screencast#Screencast-start> for more information.
 
 =head2 showOverlays(@args)
 
@@ -181,11 +169,11 @@ Execute the Screencast::showOverlays playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Screencast#Screencast-showOverlays> for more information.
 
-=head2 hideActions(@args)
+=head2 hideOverlays(@args)
 
-Execute the Screencast::hideActions playwright routine.
+Execute the Screencast::hideOverlays playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Screencast#Screencast-hideActions> for more information.
+See L<https://playwright.dev/docs/api/class-Screencast#Screencast-hideOverlays> for more information.
 
 =head2 showOverlay(@args)
 
@@ -193,17 +181,29 @@ Execute the Screencast::showOverlay playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Screencast#Screencast-showOverlay> for more information.
 
+=head2 showActions(@args)
+
+Execute the Screencast::showActions playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Screencast#Screencast-showActions> for more information.
+
+=head2 hideActions(@args)
+
+Execute the Screencast::hideActions playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Screencast#Screencast-hideActions> for more information.
+
 =head2 stop(@args)
 
 Execute the Screencast::stop playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Screencast#Screencast-stop> for more information.
 
-=head2 showActions(@args)
+=head2 start(@args)
 
-Execute the Screencast::showActions playwright routine.
+Execute the Screencast::start playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Screencast#Screencast-showActions> for more information.
+See L<https://playwright.dev/docs/api/class-Screencast#Screencast-start> for more information.
 
 =head2 on(@args)
 

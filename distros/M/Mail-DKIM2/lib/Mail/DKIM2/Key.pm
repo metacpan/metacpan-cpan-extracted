@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 use Scalar::Util ();
 use MIME::Base64 qw(decode_base64);
@@ -165,7 +165,7 @@ sub _parse_dns_tag_list {
         my ($name, $value) = $spec =~ /\A[ \t\r\n]*([A-Za-z][A-Za-z0-9_]*)[ \t\r\n]*=(.*)\z/s
             or return;
         return if exists $tag{$name};
-        $value = _trim_wsp($value);
+        $value = Mail::DKIM2::Util::trim_wsp($value);
         # Every value, unknown tags' included, must fit the tag-list grammar
         # (RFC 6376 §3.2 VALCHAR): ignoring a tag comes after parsing it
         # (follow-up review F5).
@@ -227,25 +227,19 @@ sub key_records {
 
 # The value of a TXT record's first tag when that tag is "v", else undef:
 # read without parsing the rest, since -09 section 3.7 sorts records on it
-# before any is used.
+# before any is used. The value is everything up to the first ";", then
+# trimmed: a lazy capture followed by "[ \t\r\n]*(?:;|\z)" was quadratic
+# in a run of WSP inside it, on a record any signer's zone can serve
+# (reported against 0.36, CVE-2026-130879).
 sub _leading_v {
     my ($txt) = @_;
     return unless defined $txt;
-    $txt =~ /\A[ \t\r\n]*v[ \t\r\n]*=[ \t\r\n]*([^;]*?)[ \t\r\n]*(?:;|\z)/ or return;
-    return $1;
+    $txt =~ /\A[ \t\r\n]*v[ \t\r\n]*=([^;]*)/ or return;
+    return Mail::DKIM2::Util::trim_wsp($1);
 }
 
-# $s without leading or trailing WSP, in linear time: a TXT record is
-# whatever the signer's DNS serves (up to 64 KB), and a trailing-WSP match
-# tried at every position of a long inner run of spaces is quadratic. The
-# lookbehind starts it only at the beginning of a run.
-sub _trim_wsp {
-    my ($s) = @_;
-    $s =~ s/\A[ \t\r\n]+//;
-    $s =~ s/(?<![ \t\r\n])[ \t\r\n]+\z//;
-    return $s;
-}
-
+# A TXT record is whatever the signer's DNS serves (up to 64 KB): every
+# trim of one is Util::trim_wsp, linear in a long inner run of WSP.
 # domain_policy(@txt): the Domain Policy Record held by the TXT records at
 # _domainkey.<domain> (-09 section 3.8, DKIMKEYS -03 section 6): 'strict'
 # when subdomains are not authorized to make that domain's From Authentic,
@@ -260,7 +254,7 @@ sub domain_policy {
     my ($tag) = _parse_dns_tag_list($dpr[0]) or return 'strict';
     my $f = $tag->{f};
     return 'open' unless defined $f && length $f;
-    my @flags = map { _trim_wsp($_) } split /:/, $f, -1;
+    my @flags = map { Mail::DKIM2::Util::trim_wsp($_) } split /:/, $f, -1;
     return 'strict' if grep { !/\A[A-Za-z](?:[A-Za-z0-9-]*[A-Za-z0-9])?\z/ } @flags;
     return (grep { $_ eq 'strict' } @flags) ? 'strict' : 'open';
 }

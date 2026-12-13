@@ -1,0 +1,36 @@
+---
+abstract: 'Perl client for the qBittorrent WebUI API v2'
+author:
+  - 'shdb <shdb@cpan.org>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  FindBin: '0'
+  HTTP::Response: '0'
+  Test::More: '0.98'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: P2P-qBittorrent
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Carp: '0'
+  HTTP::Cookies: '0'
+  JSON::MaybeXS: '0'
+  LWP::UserAgent: '0'
+  Moose: '0'
+  URI: '0'
+  namespace::autoclean: '0'
+  perl: '5.036'
+resources:
+  bugtracker: https://github.com/shdb/P2P-qBittorrent/issues
+  repository: https://github.com/shdb/P2P-qBittorrent.git
+version: '0.01'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -1,17 +1,6 @@
 use v5.44;
 use experimental 'class';
 
-# What a promise of the hub rejects with when the work failed because the
-# database could not be reached, as opposed to failing in itself. In a
-# string it reads as the original error message.
-#
-# (Declared first: a field with attributes fails to compile after an
-# "async sub" that has a signature, with Future::AsyncAwait 0.71.)
-class BoardStreams::Hub::Unavailable {
-    field $error :param :reader;
-    use overload q("") => sub { $_[0]->error }, fallback => 1;
-}
-
 # The database handles that have work under way in this process, by address.
 my %ACTIVE;
 
@@ -29,7 +18,7 @@ END {
 # browsers over WebSockets, and keeps channel state and events in
 # PostgreSQL so that they survive disconnections and restarts.
 class BoardStreams::Hub {
-    our $VERSION = "v0.0.62";
+    our $VERSION = "v0.0.63";
 
     use Future::AsyncAwait future_class => "Mojo::Promise";
     use Mojo::IOLoop;
@@ -49,6 +38,7 @@ class BoardStreams::Hub {
     use constant CONTROL_NAME => 'boardstreams_control';
     use constant CONTROL_MAX  => 7000;    # PostgreSQL allows notifications of just under 8000 bytes
     use constant TURN_WAIT    => 30;      # seconds that work may wait for a database connection
+    use constant PER_CONNECTION => 4;      # messages of one connection that are handled at a time
     # Pauses between looks at a message whose first copy has changed the
     # channel but has no recorded outcome yet: about five seconds in all.
     use constant OUTCOME_WAITS => (0.1, 0.2, 0.4, 0.8, 1.5, 2);
@@ -220,26 +210,24 @@ class BoardStreams::Hub {
     # If the work fails because the database cannot be reached, the promise
     # rejects with a BoardStreams::Hub::Unavailable, which tells callers
     # that trying again later makes sense.
-    method _with_db ($work, %opt) {
-        return (async sub {
-            await $self->_turn($opt{first});
-            my ($db, $result);
-            my $ok = eval {
-                $db = $self->_db;
-                weaken($ACTIVE{ refaddr $db } = $db);
-                $result = await Mojo::Promise->resolve($work->($db));
-                1;
-            };
-            my $err = $@;
-            delete $ACTIVE{ refaddr $db } if $db;
-            # No connection at all, or one that the failure left dead.
-            my $unreachable = (!$ok and !$outdated and !blessed $err and !($db and eval { $db->ping }));
-            undef $db;
-            $self->_done;
-            return $result if $ok;
-            die BoardStreams::Hub::Unavailable->new(error => "$err") if $unreachable;
-            die $err;
-        })->();
+    async method _with_db ($work, %opt) {
+        await $self->_turn($opt{first});
+        my ($db, $result);
+        my $ok = eval {
+            $db = $self->_db;
+            weaken($ACTIVE{ refaddr $db } = $db);
+            $result = await Mojo::Promise->resolve($work->($db));
+            1;
+        };
+        my $err = $@;
+        delete $ACTIVE{ refaddr $db } if $db;
+        # No connection at all, or one that the failure left dead.
+        my $unreachable = (!$ok and !$outdated and !blessed $err and !($db and eval { $db->ping }));
+        undef $db;
+        $self->_done;
+        return $result if $ok;
+        die BoardStreams::Hub::Unavailable->new(error => "$err") if $unreachable;
+        die $err;
     }
 
     # A promise of a turn to use a database connection; _done ends the turn.
@@ -327,19 +315,17 @@ class BoardStreams::Hub {
 
     # The row of a channel, created first if the channel does not exist.
     # It can be deleted again before it is read, hence the retries.
-    method _row ($db, $channel, $lock) {
-        return (async sub {
-            for my $attempt (1 .. 5) {
-                my $row = (await $db->query_p(
-                    "select seq, state::text as state from bs_channel where name = ?$lock", $channel))->hash;
-                return $row if $row;
-                await $db->query_p(
-                    'insert into bs_channel (name, seq, state) select ?, seq, ?::jsonb from bs_floor
-                     on conflict (name) do nothing',
-                    $channel, { json => $self->_initial_state($channel) });
-            }
-            die "BoardStreams: channel $channel keeps disappearing\n";
-        })->();
+    async method _row ($db, $channel, $lock) {
+        for my $attempt (1 .. 5) {
+            my $row = (await $db->query_p(
+                "select seq, state::text as state from bs_channel where name = ?$lock", $channel))->hash;
+            return $row if $row;
+            await $db->query_p(
+                'insert into bs_channel (name, seq, state) select ?, seq, ?::jsonb from bs_floor
+                 on conflict (name) do nothing',
+                $channel, { json => $self->_initial_state($channel) });
+        }
+        die "BoardStreams: channel $channel keeps disappearing\n";
     }
 
     # Deletes a channel: its state, its history and its recorded requests.
@@ -347,20 +333,18 @@ class BoardStreams::Hub {
     # the reason, as with kick_all. If the channel is used again it starts
     # afresh from its initial state. Returns a promise of whether there
     # was anything to delete.
-    method delete_channel ($channel, $reason = 'deleted', $data = undef) {
-        return (async sub {
-            my $message = { op => 'deleted', channel => $channel, reason => $reason, data => $data, scope => $self->_scope };
-            die "BoardStreams: the reason and data of a deletion must be small\n"
-                if length(encode_json($message)) > CONTROL_MAX;
-            my $db = $self->_db;
-            my $tx = $db->begin;
-            my $deleted = (await $db->query_p('delete from bs_channel where name = ?', $channel))->rows;
-            # Sent by the same transaction, so that no process hears of the
-            # deletion before it can see it.
-            await $db->query_p('select pg_notify(?, ?)', CONTROL_NAME, to_json($message));
-            $tx->commit;
-            return $deleted > 0 ? 1 : 0;
-        })->();
+    async method delete_channel ($channel, $reason = 'deleted', $data = undef) {
+        my $message = { op => 'deleted', channel => $channel, reason => $reason, data => $data, scope => $self->_scope };
+        die "BoardStreams: the reason and data of a deletion must be small\n"
+            if length(encode_json($message)) > CONTROL_MAX;
+        my $db = $self->_db;
+        my $tx = $db->begin;
+        my $deleted = (await $db->query_p('delete from bs_channel where name = ?', $channel))->rows;
+        # Sent by the same transaction, so that no process hears of the
+        # deletion before it can see it.
+        await $db->query_p('select pg_notify(?, ?)', CONTROL_NAME, to_json($message));
+        $tx->commit;
+        return $deleted > 0 ? 1 : 0;
     }
 
     # Deletes events and request ids older than the retention period.
@@ -418,14 +402,12 @@ class BoardStreams::Hub {
     }
 
     # Tells every server process, this one included, to act on a user.
-    method _control ($message) {
-        return (async sub {
-            $message->{scope} = $self->_scope;
-            die "BoardStreams: the reason and data of a kick or disconnect must be small\n"
-                if length(encode_json($message)) > CONTROL_MAX;
-            await $pg->db->query_p('select pg_notify(?, ?)', CONTROL_NAME, to_json($message));
-            return;
-        })->();
+    async method _control ($message) {
+        $message->{scope} = $self->_scope;
+        die "BoardStreams: the reason and data of a kick or disconnect must be small\n"
+            if length(encode_json($message)) > CONTROL_MAX;
+        await $pg->db->query_p('select pg_notify(?, ?)', CONTROL_NAME, to_json($message));
+        return;
     }
 
     method _controlled ($message) {
@@ -469,7 +451,8 @@ class BoardStreams::Hub {
         my $tx = $c->tx;
         my $id = ++$next_conn;
         my $user = $identify ? $identify->($c) : undef;
-        $conns{$id} = { c => $c, tx => $tx, channels => {}, user => (defined $user ? "$user" : undef) };
+        $conns{$id} = { c => $c, tx => $tx, channels => {}, user => (defined $user ? "$user" : undef),
+            inbox => [], handling => 0, paused => 0 };
         $c->inactivity_timeout($heartbeat_interval * 2 + 10);
         # Two signs of life per interval: a WebSocket ping, whose automatic
         # pong tells this side that the browser is there, and a heartbeat
@@ -486,13 +469,9 @@ class BoardStreams::Hub {
 
         $tx->on(json => sub ($tx, $msg) {
             return unless ref $msg eq 'HASH' and defined $msg->{type} and defined $msg->{channel};
-            my $type = $msg->{type};
-            my $p = $type eq 'join'    ? $self->_join($id, $msg)
-                  : $type eq 'leave'   ? $self->_leave($id, $msg->{channel})
-                  : $type eq 'action'  ? $self->_call($id, $msg, 'actions')
-                  : $type eq 'request' ? $self->_call($id, $msg, 'requests')
-                  :                      undef;
-            $p->catch(sub ($err) { $log->error("BoardStreams: $type failed: $err") }) if blessed $p;
+            my $conn = $conns{$id} or return;
+            push $conn->{inbox}->@*, $msg;
+            $self->_feed($id);
         });
         $tx->on(finish => sub {
             Mojo::IOLoop->remove($ping);
@@ -503,6 +482,41 @@ class BoardStreams::Hub {
         # headers earlier steps of the route have put on the response.
         $c->rendered(101) unless $tx->established;
         return $self;
+    }
+
+    # Starts on the messages a connection has sent, in the order they
+    # came, but on no more than PER_CONNECTION of them at a time. While
+    # some are waiting, nothing more is read from the connection, so the
+    # rest stays with the sender. A browser that sends a great many at once
+    # (all it had not got through, after an outage) thus has a few of them
+    # in this process at any moment, and not all of them waiting here for
+    # a database connection, for longer than that wait may last.
+    method _feed ($id) {
+        my $conn = $conns{$id} or return;
+        while ($conn->{handling} < PER_CONNECTION and defined(my $msg = shift $conn->{inbox}->@*)) {
+            my $type = $msg->{type};
+            my $p = $type eq 'join'    ? $self->_join($id, $msg)
+                  : $type eq 'leave'   ? $self->_leave($id, $msg->{channel})
+                  : $type eq 'action'  ? $self->_call($id, $msg, 'actions')
+                  : $type eq 'request' ? $self->_call($id, $msg, 'requests')
+                  :                      undef;
+            next unless blessed $p;
+            $conn->{handling}++;
+            $p->catch(sub ($err) { $log->error("BoardStreams: $type failed: $err") })->finally(sub {
+                $conn->{handling}--;
+                $self->_feed($id);
+            });
+            # Handling it may have ended the connection.
+            return unless $conns{$id};
+        }
+        my $waiting = $conn->{inbox}->@* ? 1 : 0;
+        return if $waiting == $conn->{paused};
+        # Absent if the connection is not one of this event loop, in
+        # which case reading goes on and the messages wait here.
+        my $stream = Mojo::IOLoop->stream($conn->{tx}->connection // '') or return;
+        $conn->{paused} = $waiting;
+        $waiting ? $stream->stop : $stream->start;
+        return;
     }
 
     method _spec ($channel) {
@@ -655,90 +669,86 @@ class BoardStreams::Hub {
         };
     }
 
-    method _join ($id, $msg) {
+    async method _join ($id, $msg) {
         my $channel = $msg->{channel};
-        return (async sub {
-            my $spec = $self->_spec($channel);
-            my $reject = sub ($reason, $data = undef) {
-                $self->_send($id, { type => 'rejected', channel => $channel, reason => $reason, data => $data });
-            };
-            return $reject->('unknown_channel') unless $spec and $spec->{join};
-            my $conn = $conns{$id} or return;
+        my $spec = $self->_spec($channel);
+        my $reject = sub ($reason, $data = undef) {
+            $self->_send($id, { type => 'rejected', channel => $channel, reason => $reason, data => $data });
+        };
+        return $reject->('unknown_channel') unless $spec and $spec->{join};
+        my $conn = $conns{$id} or return;
 
-            my $ctx = BoardStreams::Context->new(
-                hub => $self, c => $conn->{c}, channel => $channel, connection => $id, user => $conn->{user});
-            my $accepted = eval { await Mojo::Promise->resolve($spec->{join}->($ctx)) };
-            if (my $err = $@) {
-                return $reject->($err->reason, $err->data) if _is_rejection($err);
-                $log->error("BoardStreams: join handler for $channel died: $err");
-                return $reject->('internal_error');
-            }
-            return $reject->('forbidden') unless $accepted;
+        my $ctx = BoardStreams::Context->new(
+            hub => $self, c => $conn->{c}, channel => $channel, connection => $id, user => $conn->{user});
+        my $accepted = eval { await Mojo::Promise->resolve($spec->{join}->($ctx)) };
+        if (my $err = $@) {
+            return $reject->($err->reason, $err->data) if _is_rejection($err);
+            $log->error("BoardStreams: join handler for $channel died: $err");
+            return $reject->('internal_error');
+        }
+        return $reject->('forbidden') unless $accepted;
 
-            $conn->{channels}{$channel} = 1;
-            unless (eval { await $self->_enter($id, $channel, $msg->{since}); 1 }) {
-                # Most likely PostgreSQL is unreachable: drop the connection
-                # so that the browser retries, instead of leaving it joined
-                # to nothing.
-                $log->warn("BoardStreams: cannot join $channel: $@");
-                $conn->{tx}->finish(1013) if $conns{$id};
-            }
-        })->();
+        $conn->{channels}{$channel} = 1;
+        unless (eval { await $self->_enter($id, $channel, $msg->{since}); 1 }) {
+            # Most likely PostgreSQL is unreachable: drop the connection
+            # so that the browser retries, instead of leaving it joined
+            # to nothing.
+            $log->warn("BoardStreams: cannot join $channel: $@");
+            $conn->{tx}->finish(1013) if $conns{$id};
+        }
     }
 
     # Sends a browser what it needs to be up to date on a channel (the
     # updates it missed, or failing that the whole state) and makes it a
     # member from that point on.
-    method _enter ($id, $channel, $since, $gap = 0) {
-        return (async sub {
-            my ($snapshot, $seq, $updates);
-            while (1) {
-                # If the channel is deleted while this join reads it, what
-                # it read belongs to a channel that no longer exists. The
-                # deletion notice finds this mark and sets it.
-                my $stale  = 0;
-                my $number = ++$next_join;
-                $joining{$channel}{$number} = \$stale;
-                my $ok = eval {
-                    $snapshot = await $self->snapshot($channel);
-                    $seq      = $snapshot->{seq};
-                    undef $updates;
-                    if (defined $since and $since =~ /\A[0-9]+\z/ and !$gap) {
-                        if    ($since == $seq) { $updates = [] }
-                        elsif ($since < $seq) {
-                            # At most PUMP_BATCH of them; a browser further
-                            # behind than that joins at the last one it is
-                            # given here, and is sent the rest as updates.
-                            my $rows = await $self->_updates($channel, $since, $seq);
-                            if (@$rows and $rows->[-1]{seq} == $since + @$rows
-                                and (@$rows == PUMP_BATCH or $rows->[-1]{seq} == $seq)) {
-                                $updates = $rows;
-                                $seq     = $rows->[-1]{seq};
-                            }
+    async method _enter ($id, $channel, $since, $gap = 0) {
+        my ($snapshot, $seq, $updates);
+        while (1) {
+            # If the channel is deleted while this join reads it, what
+            # it read belongs to a channel that no longer exists. The
+            # deletion notice finds this mark and sets it.
+            my $stale  = 0;
+            my $number = ++$next_join;
+            $joining{$channel}{$number} = \$stale;
+            my $ok = eval {
+                $snapshot = await $self->snapshot($channel);
+                $seq      = $snapshot->{seq};
+                undef $updates;
+                if (defined $since and $since =~ /\A[0-9]+\z/ and !$gap) {
+                    if    ($since == $seq) { $updates = [] }
+                    elsif ($since < $seq) {
+                        # At most PUMP_BATCH of them; a browser further
+                        # behind than that joins at the last one it is
+                        # given here, and is sent the rest as updates.
+                        my $rows = await $self->_updates($channel, $since, $seq);
+                        if (@$rows and $rows->[-1]{seq} == $since + @$rows
+                            and (@$rows == PUMP_BATCH or $rows->[-1]{seq} == $seq)) {
+                            $updates = $rows;
+                            $seq     = $rows->[-1]{seq};
                         }
-                        $gap = 1 unless $updates;
                     }
-                    1;
-                };
-                my $err = $@;
-                delete $joining{$channel}{$number};
-                delete $joining{$channel} unless $joining{$channel}->%*;
-                die $err unless $ok;
-                last unless $stale;
-                # Read again; whatever the browser had before is history.
-                $gap = 1 if defined $since;
-            }
+                    $gap = 1 unless $updates;
+                }
+                1;
+            };
+            my $err = $@;
+            delete $joining{$channel}{$number};
+            delete $joining{$channel} unless $joining{$channel}->%*;
+            die $err unless $ok;
+            last unless $stale;
+            # Read again; whatever the browser had before is history.
+            $gap = 1 if defined $since;
+        }
 
-            my %msg = (type => 'joined', channel => $channel, seq => $seq);
-            if   ($updates) { $msg{updates} = $updates }
-            else            { $msg{state} = $snapshot->{state}; $msg{gap} = \1 if $gap }
+        my %msg = (type => 'joined', channel => $channel, seq => $seq);
+        if   ($updates) { $msg{updates} = $updates }
+        else            { $msg{state} = $snapshot->{state}; $msg{gap} = \1 if $gap }
 
-            my $conn = $conns{$id} or return;
-            return unless $conn->{channels}{$channel};    # left meanwhile
-            $members{$channel}{$id} = $seq;
-            $self->_send($id, \%msg);
-            $self->_pump($channel);
-        })->();
+        my $conn = $conns{$id} or return;
+        return unless $conn->{channels}{$channel};    # left meanwhile
+        $members{$channel}{$id} = $seq;
+        $self->_send($id, \%msg);
+        $self->_pump($channel);
     }
 
     method _updates ($channel, $after, $upto = undef) {
@@ -771,40 +781,7 @@ class BoardStreams::Hub {
         return unless $members{$channel};
         return $pumping{$channel} = 2 if $pumping{$channel};
         $pumping{$channel} = 1;
-
-        (async sub {
-            while (my $of = $members{$channel}) {
-                $pumping{$channel} = 1;
-                my ($from) = sort { $a <=> $b } values %$of;
-                my $rows = await $self->_updates($channel, $from);
-                $of = $members{$channel} or last;
-
-                for my $id (keys %$of) {
-                    for my $row (@$rows) {
-                        next if $row->{seq} <= $of->{$id};
-                        last if $row->{seq} != $of->{$id} + 1;
-                        $self->_send($id, { type => 'update', channel => $channel, %$row });
-                        $of->{$id} = $row->{seq};
-                    }
-                }
-
-                # A member whose next update no longer exists (purged) is
-                # given the whole state again, flagged as a gap.
-                if (@$rows) {
-                    my $last = $rows->[-1]{seq};
-                    for my $id (grep { $of->{$_} < $last } keys %$of) {
-                        delete $of->{$id};
-                        $self->_enter($id, $channel, undef, 1)->catch(sub ($err) {
-                            $log->warn("BoardStreams: cannot resync $channel: $err");
-                            $conns{$id}{tx}->finish(1013) if $conns{$id};
-                        });
-                    }
-                    delete $members{$channel} unless %$of;
-                }
-                last if @$rows < PUMP_BATCH and $pumping{$channel} == 1;
-            }
-            delete $pumping{$channel};
-        })->()->catch(sub ($err) {
+        $self->_deliver($channel)->catch(sub ($err) {
             $log->warn("BoardStreams: cannot read updates of $channel, retrying: $err");
             Mojo::IOLoop->timer($retry_delay => sub {
                 delete $pumping{$channel};
@@ -814,82 +791,120 @@ class BoardStreams::Hub {
         return;
     }
 
+    # The rounds of _pump: reads what the member furthest behind is due
+    # and sends each member its share, until nobody is due anything.
+    async method _deliver ($channel) {
+        while (my $of = $members{$channel}) {
+            $pumping{$channel} = 1;
+            my ($from) = sort { $a <=> $b } values %$of;
+            my $rows = await $self->_updates($channel, $from);
+            $of = $members{$channel} or last;
+
+            for my $id (keys %$of) {
+                for my $row (@$rows) {
+                    next if $row->{seq} <= $of->{$id};
+                    last if $row->{seq} != $of->{$id} + 1;
+                    $self->_send($id, { type => 'update', channel => $channel, %$row });
+                    $of->{$id} = $row->{seq};
+                }
+            }
+
+            # A member whose next update no longer exists (purged) is
+            # given the whole state again, flagged as a gap. Not so a
+            # member that joined while the rows were being read, from
+            # further back than they start: its updates are read next.
+            my $again = 0;
+            if (@$rows) {
+                my $last = $rows->[-1]{seq};
+                for my $id (grep { $of->{$_} < $last } keys %$of) {
+                    $again = 1, next if $of->{$id} < $from;
+                    delete $of->{$id};
+                    $self->_enter($id, $channel, undef, 1)->catch(sub ($err) {
+                        $log->warn("BoardStreams: cannot resync $channel: $err");
+                        $conns{$id}{tx}->finish(1013) if $conns{$id};
+                    });
+                }
+                delete $members{$channel} unless %$of;
+            }
+            last if !$again and @$rows < PUMP_BATCH and $pumping{$channel} == 1;
+        }
+        delete $pumping{$channel};
+    }
+
     # Runs an action or request handler, at most once per unique id.
-    method _call ($id, $msg, $kind) {
+    async method _call ($id, $msg, $kind) {
         my ($channel, $name, $msg_id) = @$msg{qw(channel name id)};
         my $is_request = $kind eq 'requests';
-        return (async sub {
-            my $reply = sub ($res, $seq) {
-                return $self->_send($id, { type => 'ack', id => $msg_id }) unless $is_request;
-                $self->_send($id, { type => 'response', id => $msg_id, seq => $seq, %$res });
-            };
-            my $failure = sub ($reason, $data = undef) {
-                return { ok => \0, error => { reason => $reason, data => $data } };
-            };
+        my $reply = sub ($res, $seq) {
+            return $self->_send($id, { type => 'ack', id => $msg_id }) unless $is_request;
+            $self->_send($id, { type => 'response', id => $msg_id, seq => $seq, %$res });
+        };
+        my $failure = sub ($reason, $data = undef) {
+            return { ok => \0, error => { reason => $reason, data => $data } };
+        };
 
-            return $reply->($failure->('not_joined'), 0) unless $conns{$id} and $conns{$id}{channels}{$channel};
-            my $spec    = $self->_spec($channel);
-            my $handler = defined $name ? $spec->{$kind}{$name} : undef;
-            return $reply->($failure->("unknown_" . ($is_request ? 'request' : 'action')), 0) unless $handler;
+        return $reply->($failure->('not_joined'), 0) unless $conns{$id} and $conns{$id}{channels}{$channel};
+        my $spec    = $self->_spec($channel);
+        my $handler = defined $name ? $spec->{$kind}{$name} : undef;
+        return $reply->($failure->("unknown_" . ($is_request ? 'request' : 'action')), 0) unless $handler;
 
-            # When the database cannot be reached there is no telling the
-            # browser anything true: not that the message took effect, and
-            # not that it failed for good. So it gets no answer, and loses
-            # its connection instead, which makes it send the message
-            # again later; the id keeps that from taking effect twice.
-            my $give_up = sub ($err) {
-                $log->warn("BoardStreams: cannot handle $name on $channel now, closing the connection: $err");
-                $conns{$id}{tx}->finish(1013) if $conns{$id};
-                return;
-            };
-            my $stored_now = async sub {
-                my $stored;
-                return (1, $stored) if eval { $stored = await $self->_stored($msg_id); 1 };
-                $give_up->($@);
-                return 0;
-            };
+        # When the database cannot be reached there is no telling the
+        # browser anything true: not that the message took effect, and
+        # not that it failed for good. So it gets no answer, and loses
+        # its connection instead, which makes it send the message
+        # again later; the id keeps that from taking effect twice.
+        my $give_up = sub ($err) {
+            $log->warn("BoardStreams: cannot handle $name on $channel now, closing the connection: $err");
+            $conns{$id}{tx}->finish(1013) if $conns{$id};
+            return;
+        };
+        my $stored_now = async sub {
+            my $stored;
+            return (1, $stored) if eval { $stored = await $self->_stored($msg_id); 1 };
+            $give_up->($@);
+            return 0;
+        };
 
-            if (defined $msg_id) {
-                my ($ok, $stored) = await $stored_now->();
-                return unless $ok;
-                return $reply->(@$stored) if $stored;
-            }
+        if (defined $msg_id) {
+            my ($ok, $stored) = await $stored_now->();
+            return unless $ok;
+            return $reply->(@$stored) if $stored;
+        }
 
-            my $conn = $conns{$id} or return;
-            my $ctx  = BoardStreams::Context->new(
-                hub => $self, c => $conn->{c}, channel => $channel, request_id => $msg_id,
-                connection => $id, user => $conn->{user});
-            my $res;
-            if (eval { $res = { ok => \1, payload => await Mojo::Promise->resolve($handler->($ctx, $msg->{payload})) }; 1 }) { }
-            elsif (blessed $@ and $@->isa('BoardStreams::Hub::Duplicate')) {
-                # Another copy of this message got there first.
-                my ($ok, $stored) = await $stored_now->();
-                return unless $ok;
-                return $reply->(@$stored) if $stored;
-                $res = $failure->('internal_error');
-            }
-            elsif (blessed $@ and $@->isa('BoardStreams::Hub::Unavailable')) { return $give_up->($@) }
-            elsif (_is_rejection($@)) { $res = $failure->($@->reason, $@->data) }
-            else {
-                $log->error("BoardStreams: $kind handler '$name' on $channel died: $@");
-                $res = $failure->('internal_error');
-            }
+        my $conn = $conns{$id} or return;
+        my $ctx  = BoardStreams::Context->new(
+            hub => $self, c => $conn->{c}, channel => $channel, request_id => $msg_id,
+            connection => $id, user => $conn->{user});
+        my $res;
+        if (eval { $res = { ok => \1, payload => await Mojo::Promise->resolve($handler->($ctx, $msg->{payload})) }; 1 }) { }
+        elsif (blessed $@ and $@->isa('BoardStreams::Hub::Duplicate')) {
+            # Another copy of this message got there first.
+            my ($ok, $stored) = await $stored_now->();
+            return unless $ok;
+            return $reply->(@$stored) if $stored;
+            $res = $failure->('internal_error');
+        }
+        elsif (blessed $@ and $@->isa('BoardStreams::Hub::Unavailable')) { return $give_up->($@) }
+        elsif (_is_rejection($@)) { $res = $failure->($@->reason, $@->data) }
+        else {
+            $log->error("BoardStreams: $kind handler '$name' on $channel died: $@");
+            $res = $failure->('internal_error');
+        }
 
-            my $seq = $ctx->seq;
-            if (defined $msg_id) {
-                eval {
-                    $seq = await $self->_with_db(async sub ($db) {
-                        my $row = (await $db->query_p(
-                            'insert into bs_request (id, channel, seq, response) values (?, ?, ?, ?)
-                             on conflict (id) do update set response = excluded.response returning seq',
-                            $msg_id, $channel, $seq, { json => $res }))->hash;
-                        return $row->{seq} + 0;
-                    }, first => 1);
-                    1;
-                } or $log->warn("BoardStreams: cannot record outcome of $msg_id: $@");
-            }
-            $reply->($res, $seq);
-        })->();
+        my $seq = $ctx->seq;
+        if (defined $msg_id) {
+            eval {
+                $seq = await $self->_with_db(async sub ($db) {
+                    my $row = (await $db->query_p(
+                        'insert into bs_request (id, channel, seq, response) values (?, ?, ?, ?)
+                         on conflict (id) do update set response = excluded.response returning seq',
+                        $msg_id, $channel, $seq, { json => $res }))->hash;
+                    return $row->{seq} + 0;
+                }, first => 1);
+                1;
+            } or $log->warn("BoardStreams: cannot record outcome of $msg_id: $@");
+        }
+        $reply->($res, $seq);
     }
 
     # The recorded outcome of an already handled message, as [$response, $seq];
@@ -901,24 +916,30 @@ class BoardStreams::Hub {
     # for the outcome to appear. If it never does (the process handling
     # the first copy died in between), the best that can be said is that
     # the message succeeded.
-    method _stored ($msg_id) {
-        return (async sub {
-            my $row;
-            for my $pause (0, OUTCOME_WAITS) {
-                await Mojo::Promise->timer($pause) if $pause;
-                $row = await $self->_with_db(async sub ($db) {
-                    return (await $db->query_p('select seq, response::text as response from bs_request where id = ?', $msg_id))->hash;
-                });
-                return undef unless $row;
-                return [from_json($row->{response}), $row->{seq} + 0] if defined $row->{response};
-            }
-            return [{ ok => \1, payload => undef }, $row->{seq} + 0];
-        })->();
+    async method _stored ($msg_id) {
+        my $row;
+        for my $pause (0, OUTCOME_WAITS) {
+            await Mojo::Promise->timer($pause) if $pause;
+            $row = await $self->_with_db(async sub ($db) {
+                return (await $db->query_p('select seq, response::text as response from bs_request where id = ?', $msg_id))->hash;
+            });
+            return undef unless $row;
+            return [from_json($row->{response}), $row->{seq} + 0] if defined $row->{response};
+        }
+        return [{ ok => \1, payload => undef }, $row->{seq} + 0];
     }
 
     sub _is_rejection ($err) { blessed $err and $err->isa('BoardStreams::Rejection') }
 }
 
 class BoardStreams::Hub::Duplicate { }
+
+# What a promise of the hub rejects with when the work failed because the
+# database could not be reached, as opposed to failing in itself. In a
+# string it reads as the original error message.
+class BoardStreams::Hub::Unavailable {
+    field $error :param :reader;
+    use overload q("") => sub { $_[0]->error }, fallback => 1;
+}
 
 1;

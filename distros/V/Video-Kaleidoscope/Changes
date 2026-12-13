@@ -1,4 +1,16 @@
 Revision history for Video-Kaleidoscope
 
+0.02    2026-12-13
+        - A solid kaleidoscope: mirrors in space, in twelve rooms
+        - The mirrors by name, flat and solid
+        - A seed of a chain as a hash, with seconds, solid and mirrors of its own
+        - The program takes --solid, --3d, --mirrors, --depth and --threads
+        - A kaleidoscope that zooms in through realms inside realms: zoom, --zoom, realms, ratio
+        - A kaleidoscope seen down a tube of its mirrors: tube, --tube, length
+        - shapes, solids, motion, eye and lens may be said in the seed's place
+        - A frame is drawn on every core, to the same bytes
+        - still and tile write a frame, or the piece of it that repeats, as a picture
+        - Members named far renamed, a word the Windows headers take
+
 0.01    2026-12-06
         - First version

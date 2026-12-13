@@ -26,5 +26,27 @@ $nagi->transform($hono);
 is $nagi->name, 'キュアブラック';
 is $hono->name, 'キュアホワイト';
 
+# ShinyLuminous transforms after the pair, on her own (#75).
+($nagi, $hono, $hikari) = Acme::PrettyCure->girls('MaxHeart');
+is_output sub { $nagi->transform($hono, $hikari) }, <<EOS, 'ふたりのあと、ひかりも変身';
+光の使者、キュアブラック!
+光の使者、キュアホワイト!
+ふたりはプリキュア!
+闇の力の僕たちよ!
+とっととおうちに帰りなさい!
+輝く命、シャイニールミナス!
+光の心と光の意思
+全てをひとつにするために
+EOS
+is [ map { $_->name } $nagi, $hono, $hikari ],
+    [qw(キュアブラック キュアホワイト シャイニー・ルミナス)], '全員が変身している';
+
+# Transformed already, she is passed over.
+($nagi, $hono, $hikari) = Acme::PrettyCure->girls('MaxHeart');
+quietly { $hikari->transform };
+ok lives {
+    quietly { $nagi->transform($hono, $hikari) }
+}, '変身済みのひかりは飛ばす' or note $@;
+
 done_testing;
 

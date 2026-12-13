@@ -5,6 +5,7 @@ gsl_spline *            T_PTR
 gsl_interp_accel *      T_PTR
 gsl_rng *		ANY_OBJ
 gsl_ran_discrete_t *	T_PTROBJ
+GslBsplineWorkspace *   T_PTROBJ
 
 OUTPUT
 ANY_OBJ

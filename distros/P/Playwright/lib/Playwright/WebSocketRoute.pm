@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::WebSocketRoute;
-$Playwright::WebSocketRoute::VERSION = '1.641';
+$Playwright::WebSocketRoute::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -22,41 +22,21 @@ sub spec {
     return $Playwright::spec->{'WebSocketRoute'}{members};
 }
 
+sub close {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'close',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
 sub onClose {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
         command => 'onClose',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub protocols {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'protocols',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub send {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'send',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub onMessage {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'onMessage',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -72,11 +52,31 @@ sub url {
     );
 }
 
-sub close {
+sub protocols {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'close',
+        command => 'protocols',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub onMessage {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'onMessage',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub send {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'send',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -136,7 +136,7 @@ Playwright::WebSocketRoute - Automatically generated class for Playwright::WebSo
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -147,29 +147,17 @@ Instead it should be returned to you as the result of calls on Playwright object
 
 =head1 METHODS
 
+=head2 close(@args)
+
+Execute the WebSocketRoute::close playwright routine.
+
+See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-close> for more information.
+
 =head2 onClose(@args)
 
 Execute the WebSocketRoute::onClose playwright routine.
 
 See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-onClose> for more information.
-
-=head2 protocols(@args)
-
-Execute the WebSocketRoute::protocols playwright routine.
-
-See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-protocols> for more information.
-
-=head2 send(@args)
-
-Execute the WebSocketRoute::send playwright routine.
-
-See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-send> for more information.
-
-=head2 onMessage(@args)
-
-Execute the WebSocketRoute::onMessage playwright routine.
-
-See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-onMessage> for more information.
 
 =head2 url(@args)
 
@@ -177,11 +165,23 @@ Execute the WebSocketRoute::url playwright routine.
 
 See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-url> for more information.
 
-=head2 close(@args)
+=head2 protocols(@args)
 
-Execute the WebSocketRoute::close playwright routine.
+Execute the WebSocketRoute::protocols playwright routine.
 
-See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-close> for more information.
+See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-protocols> for more information.
+
+=head2 onMessage(@args)
+
+Execute the WebSocketRoute::onMessage playwright routine.
+
+See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-onMessage> for more information.
+
+=head2 send(@args)
+
+Execute the WebSocketRoute::send playwright routine.
+
+See L<https://playwright.dev/docs/api/class-WebSocketRoute#WebSocketRoute-send> for more information.
 
 =head2 connectToServer(@args)
 

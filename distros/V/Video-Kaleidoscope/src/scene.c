@@ -116,14 +116,61 @@ static unsigned dealt(dealer *d)
     return d->order[d->at++];
 }
 
+/* The ranges each kind of flat shape takes its two sizes from, whether a
+ * kind can be a band along its own edge, and whether its second size is a
+ * part of its first. The flat scene has the same tables in its own
+ * drawing, which is not touched: its bytes are promised. */
+static const int flat_size[KALEID_SHAPES]    = { R_DISC, R_RING, R_BAR, R_POLYGON, R_PETAL, R_CRESCENT, R_CROSS, R_STAR, R_FLOWER, R_RHOMBUS, R_DROP, R_ARC, R_PIE };
+static const int flat_other[KALEID_SHAPES]   = { R_DISC, R_RING_WIDTH, R_BAR_WIDTH, R_POLYGON, R_PETAL_APART, R_CRESCENT_BITE, R_CROSS_WIDTH,
+                                                 R_STAR_INNER, R_FLOWER_LOBE, R_RHOMBUS_ACROSS, R_DROP_LONG, R_ARC_WIDTH, R_PIE_OPEN };
+static const int flat_hollows[KALEID_SHAPES] = { 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1 };
+static const int flat_shares[KALEID_SHAPES]  = { 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1 };
+
+int kaleid_flat_hollows(int kind)
+{
+    return kind >= 0 && kind < KALEID_SHAPES ? flat_hollows[kind] : 0;
+}
+
+void kaleid_flat_drawn(kaleid_shape *s, kaleid_stream *stream, uint32_t tenths)
+{
+    const kaleid_range *sizes, *others;
+    int32_t size, other;
+
+    memset(s, 0, sizeof *s);
+    s->kind  = (int)kaleid_stream_below(stream, KALEID_SHAPES);
+    s->sides = 3 + kaleid_stream_below(stream, 6);
+    size     = (int32_t)kaleid_stream_below(stream, 65536);
+    other    = (int32_t)kaleid_stream_below(stream, 65536);
+    sizes    = &kaleid_ranges[flat_size[s->kind]];
+    others   = &kaleid_ranges[flat_other[s->kind]];
+    s->size  = (int32_t)((int64_t)(sizes->least + kaleid_mul(size, sizes->most - sizes->least)) * tenths / 10);
+    s->other = others->least + kaleid_mul(other, others->most - others->least);
+    s->other = flat_shares[s->kind] ? kaleid_mul(s->size, s->other) : (int32_t)((int64_t)s->other * tenths / 10);
+    s->how_far = 256;
+    s->solid   = 256;
+}
+
 int kaleid_scene_make_with(kaleid_scene *scene, const uint8_t *seed, size_t len, uint32_t colours, uint32_t extra)
+{
+    return kaleid_scene_make_named(scene, seed, len, colours, extra, 0, 0);
+}
+
+int kaleid_scene_make_named(kaleid_scene *scene, const uint8_t *seed, size_t len, uint32_t colours, uint32_t extra, uint32_t named, uint32_t copies)
+{
+    return kaleid_scene_make_said(scene, seed, len, colours, extra, named, copies, 0);
+}
+
+int kaleid_scene_make_said(kaleid_scene *scene, const uint8_t *seed, size_t len, uint32_t colours, uint32_t extra, uint32_t named, uint32_t copies,
+                           uint32_t said)
 {
     kaleid_stream arrangement, ground, shape, motion, slide;
     kaleid_choice *c;
     dealer deal;
     uint32_t i, ring;
 
-    if (!scene || (!seed && len) || colours < KALEID_COLOURS_LEAST || colours > KALEID_COLOURS_MOST)
+    if (!scene || (!seed && len) || colours < KALEID_COLOURS_LEAST || colours > KALEID_COLOURS_MOST || named > KALEID_KINDS
+        || (copies && (named != KALEID_ROSETTE + 1 || copies < 2 || copies > 12))
+        || (said && (said < KALEID_SHAPES_SAID_LEAST || said > KALEID_SHAPES_HELD)))
         return KALEID_E_ARGUMENT;
     memset(scene, 0, sizeof *scene);
     scene->colours = colours;
@@ -140,8 +187,15 @@ int kaleid_scene_make_with(kaleid_scene *scene, const uint8_t *seed, size_t len,
     c = &scene->choice;
     i = kaleid_stream_below(&arrangement, 8);
     c->kind = i < 4 ? KALEID_ROSETTE : (int)(i - 3);
+    /* Mirrors that are named take the seed's place here, and the draws
+     * after this one are those of the kind named. No other stream is
+     * touched, so the shapes and how they move are the seed's own. */
+    if (named)
+        c->kind = (int)named - 1;
     if (c->kind == KALEID_ROSETTE) {
         c->copies = 4 + kaleid_stream_below(&arrangement, 9);
+        if (copies)
+            c->copies = copies;
         ring = c->copies % 4 == 0 ? c->copies : c->copies % 2 == 0 ? 2 * c->copies : 4 * c->copies;
         c->turn = kaleid_stream_below(&arrangement, ring);
     } else {
@@ -186,6 +240,10 @@ int kaleid_scene_make_with(kaleid_scene *scene, const uint8_t *seed, size_t len,
      * colours are dealt, two to a shape, so that every colour is used
      * before any is used twice. */
     scene->shapes = (uint32_t)drawn(&shape, R_SHAPES);
+    /* How many that are said take the seed's place. Each shape takes its
+     * draws in turn, so the first of them are the seed's own. */
+    if (said)
+        scene->shapes = said;
     for (i = 0; i < scene->shapes; i++) {
         static const int size_of[KALEID_SHAPES]  = { R_DISC, R_RING, R_BAR, R_POLYGON, R_PETAL, R_CRESCENT, R_CROSS, R_STAR, R_FLOWER,
                                                      R_RHOMBUS, R_DROP, R_ARC, R_PIE };
@@ -243,7 +301,7 @@ int kaleid_scene_make_with(kaleid_scene *scene, const uint8_t *seed, size_t len,
          * to ink. 7: stripes across it. */
         s->first  = dealt(&deal);
         s->second = dealt(&deal);
-        s->far    = 256;
+        s->how_far    = 256;
         /* Those at the back are never plain: one that would be is rounded
          * or shaded, so that the mirrors have something to fold. */
         if (i < KALEID_SHAPES_LARGE && style < 2)
@@ -266,7 +324,7 @@ int kaleid_scene_make_with(kaleid_scene *scene, const uint8_t *seed, size_t len,
         } else if (style >= 4) {
             s->to     = KALEID_TO_INK;
             s->across = style > 4;
-            s->far    = shade;
+            s->how_far    = shade;
         }
         /* Those at the back hide what is behind them, and so do three in
          * four of the rest. */

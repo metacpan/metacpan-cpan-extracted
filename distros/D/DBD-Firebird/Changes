@@ -1,4 +1,55 @@
 Revision history for Perl extension DBD::Firebird.
+1.62 [2026-12-12]
+ * Column, alias and table names of more than 31 bytes (Firebird 4.0+) are
+   no longer cut: in NAME, fb_table and so the keys of fetchrow_hashref.
+   Two long names with the same beginning no longer become one key.
+   Code that used the cut names has to be changed
+ * Fixed for such names: last_insert_id, fb_auto_returning and the declared
+   PRECISION with fb_dbi_metadata
+ * get_info: the maximum length of column, table, procedure and other names
+   is 63, or 31 before Firebird 4.0; it was always 32
+ * New test t/dbi-long-names.t
+
+1.61 [2026-12-12]
+ * Services API: trace sessions. $service->trace passes the output to a
+   callback until the session is stopped; trace_list, trace_stop,
+   trace_suspend and trace_resume manage sessions.
+   See DBD::Firebird::Service
+ * Fixed: while a service action was running without output, Perl's signal
+   handlers had to wait for its next line: the server ignored the timeout
+   sent with each query
+ * Fixed: an exception thrown by a signal handler during a service action
+   had " at FILE line N" appended
+ * New test t/services-trace.t
+
+1.60 [2026-12-12]
+ * Services API: new methods of the service object. statistics returns the
+   report of gstat, validate that of an online validation; sweep, shutdown
+   and online do what gfix does. See DBD::Firebird::Service
+ * New test t/services-maintenance.t
+
+1.59 [2026-12-12]
+ * Services API: DBD::Firebird->service({ host, user, password }) connects
+   to the services manager; $service->backup and $service->restore run
+   gbak in the server, with the backup file on the server or streamed
+   through a local file handle, progress messages (verbose), and gbak's
+   options including zip (Firebird 4.0+) and parallel_workers (5.0+).
+   See DBD::Firebird::Service
+ * New test t/services-backup.t
+
+1.58 [2026-12-12]
+ * New statement attributes fb_table and fb_schema: the table and, on
+   Firebird 6, the SQL schema each column comes from
+ * Firebird 6: PRECISION (with fb_dbi_metadata) and last_insert_id use the
+   right table when its name exists in several schemas; automatic domain
+   names (RDB$1) are also unique within a schema only, so the declared
+   precision could be missing
+ * last_insert_id takes a schema; fb_auto_returning also works with
+   INSERT INTO schema.table, and finds an unqualified table through the
+   search path
+ * get_info: SQL_MAX_SCHEMA_NAME_LEN is 56 on Firebird 6 (1.57 said 63)
+ * New test t/dbi-statement-schema.t
+
 1.57 [2026-12-11]
  * Firebird 6 SQL schemas in the catalog methods: table_info,
    primary_key_info, column_info, foreign_key_info and statistics_info

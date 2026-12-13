@@ -23,7 +23,7 @@ use DynaLoader;
 
 
 
-#line 6 "lib/PDL/GSL/INTERP.pd"
+#line 10 "lib/PDL/GSL/INTERP.pd"
 
 use strict;
 use warnings;
@@ -402,7 +402,7 @@ sub integ {
 
 
 
-#line 45 "lib/PDL/GSL/INTERP.pd"
+#line 49 "lib/PDL/GSL/INTERP.pd"
 
 =head1 BUGS
 

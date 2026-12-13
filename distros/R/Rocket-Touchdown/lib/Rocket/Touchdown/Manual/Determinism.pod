@@ -1,0 +1,77 @@
+=head1 NAME
+
+Rocket::Touchdown::Manual::Determinism - why a flight is the same flight anywhere
+
+=head1 DESCRIPTION
+
+A flight is a seed, what was given of the start, and what was put in along the way.
+The same three are the same flight to the last bit, from any compiler, on any machine.
+That is not care; there is nothing in the engine that could differ.
+
+=head2 The arithmetic
+
+Every quantity is Q31.32, a signed 64 bit integer that holds the value times 2**32:
+metres, metres a second, newtons, kilograms, radians. All of them are below 2**31, and
+the resolution is 2.3e-10 of any of them. One format, and so nothing to rescale and
+nothing to rescale wrongly.
+
+A product is four products of 32 bit halves and a quotient is long division, which every
+C compiler computes the same way. Where there is a 128 bit type they are one product and
+one quotient, to the same bits: C<-DRT_PORTABLE> is without, and F<xt/engine.t> compares
+the two. The root is Newton's method on integers and exact. Sine,
+cosine, the exponential and the angle of a vector are polynomials with integer
+coefficients.
+
+There is no C<float> or C<double> in F<include/rt>, and the engine calls no library
+function but C<memcpy> and C<memset>; what keeps a flight calls those of text and files. F<t/02-no-floating-point.t> looks.
+
+A shift to the right of a negative number is the one thing C leaves to the compiler that
+the engine needs; it is spelled so that it does not.
+
+=head2 What fits
+
+A product that does not fit in 64 bits wraps, the same way everywhere, and the flight
+would be the same wrong flight. A build with C<-DRT_CHECKED> checks every product and
+quotient against a 128 bit one and stops at the first that does not fit.
+F<xt/engine.t> flies seeds and nonsense under it, with the address and undefined
+behaviour sanitizers, and compares the flights of gcc and clang from C<-O0> to C<-O3>.
+
+=head2 The solver
+
+Stops on work and not on time. L<Rocket::Touchdown::Manual::Guidance/The budget>.
+
+=head2 The fingerprint
+
+After every frame, everything that decides the next one is folded into a 64 bit FNV-1a
+hash, low byte first on every machine: the vehicle, the wind and its generator, the
+plan, its multipliers, what was commanded. Two flights with the same hash at a frame have
+been the same at every frame before it.
+
+=head2 Numbers from outside
+
+Come in as decimal text and are read as integers, six places after the point. An
+ordinary perl number does, as what it prints as; an exponent does not. Numbers go out as
+perl's own, to be looked at, and nothing reckoned from them goes back in.
+
+=head2 What it rests on
+
+Two's complement, an arithmetic conversion between C<int64_t> and C<uint64_t>, both of
+which every compiler has and C23 requires; a perl with 64 bit integers.
+
+=head1 SEE ALSO
+
+L<Rocket::Touchdown::Record>, L<Rocket::Touchdown::Fixed>.
+
+=head1 AUTHOR
+
+LNATION, C<< <email at lnation.org> >>
+
+=head1 LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)
+
+=cut

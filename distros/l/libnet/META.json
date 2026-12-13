@@ -154,6 +154,6 @@
          "web" : "https://github.com/steve-m-hay/perl-libnet"
       }
    },
-   "version" : "3.17",
+   "version" : "3.18",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

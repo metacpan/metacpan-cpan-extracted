@@ -1,5 +1,8 @@
 Revision history for Perl extension Date::Holidays::US.
 
+0.10 2026-12-12
+  - Added Day before Christmas Day 2026 - Impacts 2026
+
 0.09 2025-12-18
   - Added Day before and following Christmas Day 2025 - Impacts 2025
   - Added Day before Christmas Day 2019 and 2020 - Impacts 2019-2020

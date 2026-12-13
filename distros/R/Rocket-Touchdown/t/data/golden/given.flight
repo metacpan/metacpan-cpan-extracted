@@ -1,0 +1,12 @@
+rocket-touchdown 1
+engine 1
+seed 7
+start downrange -412.5
+start drift 12
+start fuel 7600
+start height 3200
+start lean -9
+start speed 180
+check 320 eb7e4ef223effdfe
+check 640 834a4f0d83a238bd
+end 936 landed d44b20073c5f8eeb

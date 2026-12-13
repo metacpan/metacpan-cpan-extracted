@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Credentials;
-$Playwright::Credentials::VERSION = '1.641';
+$Playwright::Credentials::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -32,11 +32,11 @@ sub install {
     );
 }
 
-sub create {
+sub get {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'create',
+        command => 'get',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -52,11 +52,11 @@ sub delete {
     );
 }
 
-sub get {
+sub create {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'get',
+        command => 'create',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -106,7 +106,7 @@ Playwright::Credentials - Automatically generated class for Playwright::Credenti
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -123,11 +123,11 @@ Execute the Credentials::install playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Credentials#Credentials-install> for more information.
 
-=head2 create(@args)
+=head2 get(@args)
 
-Execute the Credentials::create playwright routine.
+Execute the Credentials::get playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Credentials#Credentials-create> for more information.
+See L<https://playwright.dev/docs/api/class-Credentials#Credentials-get> for more information.
 
 =head2 delete(@args)
 
@@ -135,11 +135,11 @@ Execute the Credentials::delete playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Credentials#Credentials-delete> for more information.
 
-=head2 get(@args)
+=head2 create(@args)
 
-Execute the Credentials::get playwright routine.
+Execute the Credentials::create playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Credentials#Credentials-get> for more information.
+See L<https://playwright.dev/docs/api/class-Credentials#Credentials-create> for more information.
 
 =head2 on(@args)
 

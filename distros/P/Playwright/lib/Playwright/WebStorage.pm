@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::WebStorage;
-$Playwright::WebStorage::VERSION = '1.641';
+$Playwright::WebStorage::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -20,6 +20,36 @@ sub new {
 
 sub spec {
     return $Playwright::spec->{'WebStorage'}{members};
+}
+
+sub getItem {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'getItem',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub setItem {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'setItem',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub items {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'items',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
 }
 
 sub removeItem {
@@ -37,36 +67,6 @@ sub clear {
     return $self->_api_request(
         args    => [@_],
         command => 'clear',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub setItem {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'setItem',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub getItem {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'getItem',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub items {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'items',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -116,7 +116,7 @@ Playwright::WebStorage - Automatically generated class for Playwright::WebStorag
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -126,6 +126,24 @@ You shouldn't have to call this directly.
 Instead it should be returned to you as the result of calls on Playwright objects, or objects it returns.
 
 =head1 METHODS
+
+=head2 getItem(@args)
+
+Execute the WebStorage::getItem playwright routine.
+
+See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-getItem> for more information.
+
+=head2 setItem(@args)
+
+Execute the WebStorage::setItem playwright routine.
+
+See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-setItem> for more information.
+
+=head2 items(@args)
+
+Execute the WebStorage::items playwright routine.
+
+See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-items> for more information.
 
 =head2 removeItem(@args)
 
@@ -138,24 +156,6 @@ See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-removeItem> fo
 Execute the WebStorage::clear playwright routine.
 
 See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-clear> for more information.
-
-=head2 setItem(@args)
-
-Execute the WebStorage::setItem playwright routine.
-
-See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-setItem> for more information.
-
-=head2 getItem(@args)
-
-Execute the WebStorage::getItem playwright routine.
-
-See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-getItem> for more information.
-
-=head2 items(@args)
-
-Execute the WebStorage::items playwright routine.
-
-See L<https://playwright.dev/docs/api/class-WebStorage#WebStorage-items> for more information.
 
 =head2 on(@args)
 

@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 use Carp ();
 
@@ -11,6 +11,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(
     check_options
     is_base64string
+    trim_wsp
 );
 
 # check_options($what, \%opts, @known): croak on an option not in @known.
@@ -33,6 +34,21 @@ sub is_base64string {
     my ($s) = @_;
     return defined $s && length $s && length($s) % 4 == 0
         && $s =~ m{\A[A-Za-z0-9+/]+={0,2}\z};
+}
+
+# $s without leading or trailing WSP (space, tab, CR, LF), in linear time.
+# A trailing-WSP match tried at every position of a long inner run of WSP
+# is quadratic in the run; the lookbehind starts it only where a run
+# begins. Never trim with a lazy capture followed by WSP ("(.*?)\s*\z"),
+# nor with one alternation ("s/\A\s+|\s+\z//g"): both are quadratic, and
+# the inputs (header fields, TXT records) are the sender's to choose
+# (CVE-2026-129848, CVE-2026-130878, CVE-2026-130879).
+sub trim_wsp {
+    my ($s) = @_;
+    return $s unless defined $s;
+    $s =~ s/\A[ \t\r\n]+//;
+    $s =~ s/(?<![ \t\r\n])[ \t\r\n]+\z//;
+    return $s;
 }
 
 1;
@@ -71,6 +87,11 @@ is an error and not a silently ignored setting.
 
 True if C<$string> is a base64string (-09 section 2.14) with its FWS
 already removed: base64 characters padded with C<=> to a multiple of four.
+
+=head2 trim_wsp($string)
+
+C<$string> without leading or trailing space, tab, CR or LF, in time
+linear in its length however long its runs of white space. New in 0.37.
 
 =head1 AUTHOR
 

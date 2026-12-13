@@ -950,21 +950,17 @@ SKIP: {
     my ($least_deep, $next_deepest, $deepest) =
         create_3_level_subdirs( qw| Dvys8XIayhWF euFzmVgTd6ga WLJCOECVVI6U | );
     my (@created, $error);
-    my @gids = getgrgid( $( );
-    my $numeric_gid;
-    for my $id (@gids) {
-        if ($id !~ m/\D/) {
-            $numeric_gid = $id;
-            last;
-        }
-    }
+    # Don't use the first field with no non-digit in it. On Solaris ('') and
+    # Android (undef), that is the password field.
+    my $numeric_gid = (getgrgid( $( ))[2];
     SKIP: {
-        skip "Could not find a numeric GID", 1
-            unless $numeric_gid =~ m/^\d+$/;
+        skip "Could not find a numeric GID", 3
+            unless defined $numeric_gid and $numeric_gid =~ m/^\d+$/;
         @created = mkpath($deepest, { mode => 0711, group => $numeric_gid, error => \$error });
-        is(scalar(@created), 3, "Provide valid numeric 'group' argument: 3 subdirectories created");    }
+        is(scalar(@created), 3, "Provide valid numeric 'group' argument: 3 subdirectories created");
 
-    cleanup_3_level_subdirs($least_deep);
+        cleanup_3_level_subdirs($least_deep);
+    }
 }
 
 SKIP: {

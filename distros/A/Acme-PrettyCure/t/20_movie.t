@@ -98,6 +98,8 @@ subtest 'the girls of a movie transform' => sub {
             },
             $name
         ) or note $@;
+        is([ map { ref } grep { !$_->is_precure } $leader, @buddies ],
+            [], "$name: every girl is transformed");
     }
 
     my ($flora, @buddies) = Acme::PrettyCure->girls('DreamStars');
@@ -113,14 +115,6 @@ subtest 'the girls of a movie transform' => sub {
         qr/^Go! プリンセスプリキュア!\n.*^魔法つかいプリキュア!\n.*^キラキラ☆プリキュアアラモード!\n\z/ms,
         'DreamStars: each series after the other, with its finale'
     );
-
-  # Every girl but CureFelice: the third girl of a pair does not transform with it, in the TV series
-  # either (MaxHeart and ShinyLuminous, as t/data/golden.json records).
-    for my $girl ($flora, @buddies) {
-        my $name = ref($girl) =~ s/.*:://r;
-        next if $name eq 'CureFelice';
-        ok($girl->is_precure, "$name is transformed");
-    }
 
     # A girl of another series who has transformed already is passed over.
     my ($miracle, $magical) = Acme::PrettyCure->girls('MahoGirls');

@@ -3,7 +3,7 @@ package PDL::GSL;
 use strict;
 use warnings;
 
-our $VERSION = '2.103';
+our $VERSION = '2.104';
 
 =head1 NAME
 
@@ -15,6 +15,8 @@ This is an interface to the GNU Scientific Library. It contains the
 following packages:
 
 =over
+
+=item L<PDL::GSL::Bspline>
 
 =item L<PDL::GSL::CDF>
 

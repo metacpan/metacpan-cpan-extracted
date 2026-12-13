@@ -41,9 +41,9 @@ plain SQL and already work. This list is about what the *driver* has to do.
 - [x] `column_info`, `foreign_key_info`, `statistics_info`, 1.47
 - [x] `last_insert_id` for identity columns *(FB3)*, from `INSERT ... RETURNING`;
       opt-in `fb_auto_returning` adds the `RETURNING` to plain INSERTs, 1.48
-- [ ] Column and alias names longer than 31 bytes *(FB4: 63 characters)*:
-      the legacy XSQLDA API truncates them. Needs the OO API
-      (`IMessageMetadata`), see section 6.
+- [x] Column, alias and table names longer than 31 bytes *(FB4: 63
+      characters)*: the XSQLDA truncates them, so the server is asked with
+      `isc_dsql_sql_info`, 1.62
 
 ## 3. Connection options (DPB)
 
@@ -89,20 +89,24 @@ DSN parameters or `connect` attributes passed on in the DPB, 1.49:
       `primary_key_info`, `column_info`, `foreign_key_info` and
       `statistics_info` report `TABLE_SCHEM` (`RDB$SCHEMA_NAME`) and take
       a schema; `tables` returns schema-qualified, quoted names, 1.57
-- [ ] SQL schemas in statement metadata: the schema of each result column
-      via `isc_info_sql_relation_schema`, used by `last_insert_id` and the
-      declared-precision lookup when a table name exists in several schemas
+- [x] SQL schemas in statement metadata: `$sth->{fb_schema}` and
+      `$sth->{fb_table}` (`isc_info_sql_relation_schema`), used by
+      `last_insert_id`, `fb_auto_returning` and the declared-precision lookup
+      when a table name exists in several schemas, 1.58
 - [x] Search path connection option (section 3), 1.49
 
 ## 6. Services API (backup, restore, users, statistics)
 
-Not supported today (`BUGS/LIMITATIONS` in the POD). Add a
-`DBD::Firebird::Services` (or `$dbh->func(..)`) wrapper for:
+`DBD::Firebird->service({ ... })` returns a `DBD::Firebird::Service`
+connection, with:
 
-- [ ] backup / restore, including parallel workers *(FB5)*
+- [x] backup / restore, with files on the server or streamed through a local
+      file handle, including parallel workers *(FB5)*, 1.59
 - [ ] user management (`CREATE USER` in SQL already works on FB3+)
-- [ ] database statistics (`gstat`), validation, sweep, shutdown / online
-- [ ] trace sessions
+- [x] database statistics (`gstat`), online validation, sweep, shutdown /
+      online, 1.60
+- [ ] repair (`gfix -mend`) and limbo transactions
+- [x] trace sessions, 1.61
 
 ## 7. Modern client API
 

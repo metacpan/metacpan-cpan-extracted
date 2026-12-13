@@ -5,9 +5,12 @@ kaleidoscope(...)
   PREINIT:
     static const named known[] = {
         { "colours", 0 }, { "seed", 0 }, { "size", 0 }, { "rate", 0 }, { "seconds", 0 }, { "quality", 0 },
-        { "seeds", 0 }, { "blend", 0 }, { "width", 0 }, { "height", 0 }, { "mirrors", 0 }
+        { "seeds", 0 }, { "blend", 0 }, { "width", 0 }, { "height", 0 }, { "mirrors", 0 }, { "solid", 0 }, { "depth", 0 },
+        { "threads", 0 }, { "tube", 0 }, { "length", 0 }, { "shapes", 0 }, { "solids", 0 }, { "motion", 0 }, { "eye", 0 }, { "lens", 0 },
+        { "zoom", 0 }, { "ratio", 0 }, { "realms", 0 }
     };
-    SV *slot[11], *seed[KALEID_LINKS_MOST];
+    SV *slot[24], *seed[KALEID_LINKS_MOST], *mirrors[KALEID_LINKS_MOST], *own_said[KALEID_LINKS_MOST][SETTINGS];
+    unsigned which;
     kaleid_link link[KALEID_LINKS_MOST];
     kaleid_colours colours;
     kaleid_how how;
@@ -15,11 +18,9 @@ kaleidoscope(...)
     kaleid *made = NULL;
     uint32_t count = 1, blend, shortest = 3600, i;
     STRLEN len;
-    int code;
+    int code, choose;
   PPCODE:
-    named_arguments(aTHX_ "kaleidoscope", &ST(0), items, known, ix ? 11 : 10, slot);
-    if (!ix)
-        slot[10] = NULL;
+    named_arguments(aTHX_ "kaleidoscope", &ST(0), items, known, 24, slot);
     if (!slot[0])
         croak("kaleidoscope needs colours");
     if (!slot[1] && !slot[6])
@@ -31,8 +32,7 @@ kaleidoscope(...)
     how.size = (uint32_t)sizeof how;
     /* A frame is square, of size, unless width or height says otherwise:
      * each of the two is the size where it is not given. */
-    if (slot[2])
-        how.side = side_given(aTHX_ "kaleidoscope", slot[2]);
+    how.side = side_said(aTHX_ slot[2]);
     if (slot[8])
         how.wide = length_given(aTHX_ "kaleidoscope", "width", slot[8]);
     if (slot[9])
@@ -43,9 +43,50 @@ kaleidoscope(...)
         how.seconds = number_between(aTHX_ "kaleidoscope", "seconds", slot[4], 1, 3600);
     if (slot[5])
         how.quality = number_between(aTHX_ "kaleidoscope", "quality", slot[5], 1, 100);
+    if (slot[12])
+        how.depth = number_between(aTHX_ "kaleidoscope", "depth", slot[12], 1, KALEID_DEPTH_MOST);
+    if (slot[13])
+        how.threads = number_between(aTHX_ "kaleidoscope", "threads", slot[13], 1, KALEID_THREADS_MOST);
+    /* Zooming in: each realm is 4 times the one inside it where it is not
+     * said, and one seed gives 4 realms where it is not said how many. */
+    if (slot[21] && SvTRUE(slot[21])) {
+        uint32_t ratio = slot[22] ? number_between(aTHX_ "kaleidoscope", "ratio", slot[22], 2, 8) : 4;
+
+        if (ratio != 2 && ratio != 4 && ratio != 8)
+            croak("kaleidoscope: ratio is 2, 4 or 8");
+        how.zoom = ratio;
+        if (slot[7])
+            croak("kaleidoscope: a kaleidoscope that zooms in has no blend: each realm is inside the one before it");
+        if (slot[23] && !slot[1])
+            croak("kaleidoscope: realms is how many are made from one seed, and seeds are each a realm already");
+    } else if (slot[22] || slot[23]) {
+        croak("kaleidoscope: %s is of a kaleidoscope that zooms in, and this is not one", slot[22] ? "ratio" : "realms");
+    }
     memset(link, 0, sizeof link);
+    memset(own_said, 0, sizeof own_said);
+    /* Solid, and mirrors that are named, are of every seed unless a seed
+     * says otherwise for itself. Nine numbers are the door of the tests. */
+    choose = ix && slot[10] && SvROK(slot[10]);
+    for (i = 0; i < KALEID_LINKS_MOST; i++) {
+        link[i].solid = slot[11] && SvTRUE(slot[11]);
+        link[i].tube  = slot[14] && SvTRUE(slot[14]);
+        mirrors[i]    = choose ? NULL : slot[10];
+    }
     if (slot[1]) {
         seed[0] = seed_for(aTHX_ "kaleidoscope", slot[1]);
+        if (how.zoom) {
+            /* The realms of one seed: its own, and then for each after it
+             * the seed's bytes, a zero byte and the realm's number. */
+            STRLEN own_len;
+            const char *own = (const char *)bytes_at(aTHX_ seed[0], &own_len);
+
+            count = slot[23] ? number_between(aTHX_ "kaleidoscope", "realms", slot[23], 1, KALEID_LINKS_MOST) : 4;
+            for (i = 1; i < count; i++) {
+                seed[i] = sv_2mortal(newSVpvn(own, own_len));
+                sv_catpvn(seed[i], "\0", 1);
+                sv_catpvf(seed[i], "%lu", (unsigned long)(i + 1));
+            }
+        }
     } else {
         /* A chain: each of its seeds, or a seed and how many seconds it
          * plays as a list of the two. */
@@ -66,6 +107,39 @@ kaleidoscope(...)
                     croak("kaleidoscope: a seed with its seconds is a list of the two");
                 link[i].seconds = number_between(aTHX_ "kaleidoscope", "seconds", *second, 1, 3600);
                 entry = settled(aTHX_ *first);
+            } else if (SvROK(entry) && !SvAMAGIC(entry) && SvTYPE(SvRV(entry)) == SVt_PVHV) {
+                /* A seed with what is its own: its seconds, whether it is
+                 * solid and its mirrors. */
+                HV *own = (HV *)SvRV(entry);
+                SV **said;
+                HE *each;
+
+                hv_iterinit(own);
+                while ((each = hv_iternext(own)) != NULL) {
+                    const char *name = SvPV_nolen(hv_iterkeysv(each));
+
+                    for (which = 0; which < SETTINGS && !strEQ(name, settings[which].name); which++)
+                        ;
+                    if (which == SETTINGS && !strEQ(name, "seed") && !strEQ(name, "seconds") && !strEQ(name, "solid") && !strEQ(name, "mirrors") && !strEQ(name, "tube"))
+                        croak("kaleidoscope: a seed has seed, seconds, solid, tube, mirrors, length, shapes, solids, motion, eye and lens, and not %s", name);
+                }
+                for (which = 0; which < SETTINGS; which++) {
+                    SV **value = hv_fetch(own, settings[which].name, (I32)strlen(settings[which].name), 0);
+
+                    if (value && SvOK(settled(aTHX_ *value)))
+                        own_said[i][which] = *value;
+                }
+                /* As with any argument, undef is as good as not said. */
+                if ((said = hv_fetchs(own, "seconds", 0)) != NULL && SvOK(settled(aTHX_ *said)))
+                    link[i].seconds = number_between(aTHX_ "kaleidoscope", "seconds", *said, 1, 3600);
+                if ((said = hv_fetchs(own, "solid", 0)) != NULL && SvOK(settled(aTHX_ *said)))
+                    link[i].solid = SvTRUE(*said);
+                if ((said = hv_fetchs(own, "tube", 0)) != NULL && SvOK(settled(aTHX_ *said)))
+                    link[i].tube = SvTRUE(*said);
+                if ((said = hv_fetchs(own, "mirrors", 0)) != NULL && SvOK(settled(aTHX_ *said)))
+                    mirrors[i] = *said;
+                said  = hv_fetchs(own, "seed", 0);
+                entry = settled(aTHX_ said ? *said : &PL_sv_undef);
             }
             if (!SvOK(entry))
                 croak("kaleidoscope: a seed is bytes, and undef was given");
@@ -83,7 +157,37 @@ kaleidoscope(...)
     blend = slot[7] ? number_between(aTHX_ "kaleidoscope", "blend", slot[7], 0, 3600) : 1;
     if (count > 1 && blend > shortest)
         croak("kaleidoscope: blend is no longer than the shortest seed plays, which is %lu seconds", (unsigned long)shortest);
-    if (slot[10]) {
+    /* A seed is flat, solid or seen down a tube. */
+    for (i = 0; i < count; i++) {
+        if (link[i].solid && link[i].tube)
+            croak("kaleidoscope: a seed is solid or is seen down a tube, and not both");
+        if (how.zoom && (link[i].solid || link[i].tube))
+            croak("kaleidoscope: every seed of a kaleidoscope that zooms in is a realm, and none is solid or seen down a tube");
+    }
+    /* What is said in a seed's place: by the seed for itself, or of the
+     * whole for every seed of the kind it is of. A thing said that is of
+     * no seed here is a mistake, and is not passed over. */
+    for (which = 0; which < SETTINGS; which++) {
+        SV *whole = slot[15 + which];
+        int any = 0;
+
+        for (i = 0; i < count; i++) {
+            int fits = setting_fits(&link[i], which);
+
+            if (own_said[i][which] && !fits)
+                croak("kaleidoscope: %s is of %s, and the seed that says it is not one", settings[which].name, settings[which].of);
+            if (own_said[i][which] || (whole && fits)) {
+                setting_said(aTHX_ &link[i], which, own_said[i][which] ? own_said[i][which] : whole);
+                any = 1;
+            }
+        }
+        if (whole && !any)
+            croak("kaleidoscope: %s is of %s, and no seed here is one", settings[which].name, settings[which].of);
+    }
+    for (i = 0; i < count; i++)
+        if (mirrors[i])
+            mirrors_named(aTHX_ "kaleidoscope", mirrors[i], (int)link[i].solid, &link[i].named, &link[i].copies);
+    if (choose) {
         /* For the tests: the mirrors named, as nine numbers. */
         AV *list = SvROK(slot[10]) && SvTYPE(SvRV(slot[10])) == SVt_PVAV ? (AV *)SvRV(slot[10]) : NULL;
         uint32_t value[9];
@@ -107,7 +211,7 @@ kaleidoscope(...)
         link[i].seed = bytes_at(aTHX_ seed[i], &len);
         link[i].len  = len;
     }
-    code = kaleid_make_chain(&made, &colours, link, count, blend, &how, slot[10] ? &choice : NULL);
+    code = kaleid_make_chain(&made, &colours, link, count, blend, &how, choose ? &choice : NULL);
     if (code == KALEID_E_ARGUMENT)
         croak("kaleidoscope: a video of that rate and that many seconds has no frames, or more than a file can say");
     if (code != KALEID_OK)
@@ -149,6 +253,73 @@ frame(k, number, ...)
     SvCUR_set(made, (STRLEN)wide * high * 4);
     *SvEND(made) = 0;
     PUSHs(made);
+    XSRETURN(1);
+
+void
+still(k, path, ...)
+    SV *k
+    SV *path
+  ALIAS:
+    tile = 1
+  PREINIT:
+    static const named known[] = { { "frame", 0 }, { "size", 0 } };
+    const char *door = ix ? "tile" : "still";
+    const imgpix_abi *pixels;
+    imgpix_abi_how how;
+    SV *slot[2], *made;
+    kaleid *mine;
+    const char *where;
+    uint8_t *rgba;
+    HV *about;
+    int64_t which = 0;
+    uint32_t side, wide, high, across, down, frames, j;
+    int code, why = 0;
+  PPCODE:
+    /* One frame written as a picture, or the piece of it that repeats
+     * with no seam. The kind of file is the ending of the path. */
+    mine   = handle_of(aTHX_ door, k);
+    frames = kaleid_frames_of(mine);
+    path   = bytes_for(aTHX_ door, "a path", path);
+    named_arguments(aTHX_ door, &ST(2), items - 2, known, 2, slot);
+    if (slot[0] && (!whole_number(aTHX_ slot[0], &which) || which < 0 || which >= (int64_t)frames))
+        croak("%s: there are %lu frames, numbered from 0", door, (unsigned long)frames);
+    side  = slot[1] ? side_given(aTHX_ door, slot[1]) : 0;
+    where = path_for(aTHX_ door, path);
+    if (!picture_ending(where))
+        croak("%s: %s does not end as a picture's file does: .png, .jpg, .jpeg, .gif, .bmp or .webp", door, where);
+    frame_sized(aTHX_ door, mine, side, &wide, &high);
+    across = wide;
+    down   = high;
+    if (ix) {
+        code = kaleid_tile_of(mine, side, &across, &down);
+        if (code == KALEID_E_ARGUMENT)
+            croak("tile: only a kaleidoscope of one flat seed, whose mirrors are a rectangle or a 45-45-90 triangle, has a tile");
+        if (code != KALEID_OK)
+            refused(aTHX_ door, code);
+    }
+    pixels = pictures(aTHX_ door);
+    made   = sv_2mortal(newSV((STRLEN)wide * high * 4 + 1));
+    rgba   = (uint8_t *)SvPVX(made);
+    code   = kaleid_frame(mine, (uint32_t)which, side, rgba);
+    if (code != KALEID_OK)
+        refused(aTHX_ door, code);
+    /* A tile is the top left of the frame, each of its rows brought up
+     * to follow the one before. */
+    for (j = 1; j < down && across < wide; j++)
+        memmove(rgba + (size_t)j * across * 4, rgba + (size_t)j * wide * 4, (size_t)across * 4);
+    memset(&how, 0, sizeof how);
+    how.size = (uint32_t)sizeof how;
+    code = (pixels->encode_file)(where, rgba, across, down, &how, &why);
+    if (code == IMGPIX_ABI_E_WRITE)
+        croak("%s: %s could not be written: %s", door, where, Strerror(why));
+    if (code != IMGPIX_ABI_OK)
+        croak("%s: Image::Pixels refused: %s", door, (pixels->error_message)(code));
+    about = newHV();
+    (void)hv_stores(about, "path", newSVpvn(where, strlen(where)));
+    (void)hv_stores(about, "width", newSVuv(across));
+    (void)hv_stores(about, "height", newSVuv(down));
+    (void)hv_stores(about, "frame", newSVuv((UV)which));
+    mXPUSHs(newRV_noinc((SV *)about));
     XSRETURN(1);
 
 void
@@ -318,8 +489,34 @@ _pixel(k, what, number, i, j, size = 0)
         if (code != KALEID_OK)
             XSRETURN_EMPTY;
         /* One for each colour given, then ink's and light's. */
-        for (n = 0; n < kaleid_scene_of(mine)->colours + 2; n++)
+        for (n = 0; n < kaleid_colours_of(mine)->count + 2; n++)
             mXPUSHu(w.of[n]);
+    } else if (strEQ(name, "ring")) {
+        /* Zooming in: the ring the pixel is in, the seed that is its
+         * realm, its place in that realm and how much of it is the ink
+         * line between rings. */
+        uint32_t ring = 0, realm = 0, inked = 0;
+        int32_t x = 0, y = 0;
+
+        code = kaleid_ring_at(mine, (uint32_t)number, (uint32_t)size, (uint32_t)i, (uint32_t)j, &ring, &realm, &x, &y, &inked);
+        if (code != KALEID_OK)
+            XSRETURN_EMPTY;
+        mXPUSHu(ring);
+        mXPUSHu(realm);
+        mXPUSHi(x);
+        mXPUSHi(y);
+        mXPUSHu(inked);
+    } else if (strEQ(name, "tube")) {
+        /* Down a tube: how the pixel's ray ended, how many walls it
+         * passed and how much ink they leave on it, of 256. */
+        kaleid_arrived arrived;
+
+        code = kaleid_arrived_at(mine, (uint32_t)number, (uint32_t)size, (uint32_t)i, (uint32_t)j, &arrived);
+        if (code != KALEID_OK)
+            XSRETURN_EMPTY;
+        mXPUSHi(arrived.ended);
+        mXPUSHu(arrived.walls);
+        mXPUSHu(arrived.dark);
     } else if (strEQ(name, "fold")) {
         code = kaleid_fold_of(mine, (uint32_t)size, (uint32_t)i, (uint32_t)j, &u, &v);
         if (code != KALEID_OK)
@@ -361,10 +558,15 @@ _seen(k)
     SV *k
   PREINIT:
     kaleid *mine;
+    const kaleid_scene3 *space = NULL;
   PPCODE:
-    /* What the seed chose, as _scene gives it. */
+    /* What the seed chose, as _scene gives it, or as _scene3 does where
+     * the seed is a solid one. */
     mine = handle_of(aTHX_ "_seen", k);
-    PUSHs(scene_made(aTHX_ kaleid_scene_of(mine)));
+    if (kaleid_part_solid(mine, 0, &space, NULL))
+        PUSHs(scene3_made(aTHX_ space));
+    else
+        PUSHs(scene_made(aTHX_ kaleid_scene_of(mine)));
     XSRETURN(1);
 
 void

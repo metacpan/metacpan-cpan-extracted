@@ -1,5 +1,5 @@
 package Playwright;
-$Playwright::VERSION = '1.641';
+$Playwright::VERSION = '1.660';
 use strict;
 use warnings;
 
@@ -36,8 +36,7 @@ sub _check_node {
 
     # Check that node is installed
     $node_bin = File::Which::which('node');
-    confess("node must exist, be in your PATH and executable")
-      unless $node_bin && -x $node_bin;
+    confess("node must exist, be in your PATH and executable") unless $node_bin && -x $node_bin;
 
     # Make sure it's possible to start the server
     $server_bin = File::Which::which('playwright_server');
@@ -59,8 +58,7 @@ sub _check_node {
         $output = 'OK';
     }
     else {
-        ($output) =
-          capture_merged { system( $node_bin, $server_bin, '--check' ) };
+        ($output) = capture_merged { system( $node_bin, $server_bin, '--check' ) };
     }
     return if $output =~ m/OK/;
 
@@ -115,9 +113,8 @@ sub new ( $class, %options ) {
     my $cdp_uri = $options{cdp_uri} // '';
     my $timeout = $options{timeout} // 30;
     $options{maxrequest} //= '100kb';
-    my $cleanup =
-      ( $options{cleanup} // !( $options{port} || $options{host} ) ) ? 1 : 0;
-    my $self = bless(
+    my $cleanup = ( $options{cleanup} // !( $options{port} || $options{host} ) ) ? 1 : 0;
+    my $self    = bless(
         {
             ua      => $options{ua}   // LWP::UserAgent->new(),
             host    => $options{host} // 'localhost',
@@ -125,10 +122,8 @@ sub new ( $class, %options ) {
             cdp_uri => $cdp_uri,
             debug   => $options{debug},
             cleanup => $cleanup,
-            pid     => $options{host} ? "REUSE" : _start_server(
-                $port, $cdp_uri, $timeout, $options{debug}, $cleanup
-            ),
-            parent  => $$ // 'bogus',    # Oh lawds, this can be undef sometimes
+            pid     => $options{host} ? "REUSE" : _start_server( $port, $cdp_uri, $timeout, $options{debug}, $cleanup ),
+            parent  => $$ // 'bogus',                                                                                      # Oh lawds, this can be undef sometimes
             timeout => $timeout,
         },
         $class,
@@ -146,13 +141,11 @@ sub new ( $class, %options ) {
 sub _check_and_build_spec ($self) {
     return $spec if ref $spec eq 'HASH';
 
-    $spec =
-      Playwright::Util::request( 'GET', 'spec', $self->{host}, $self->{port},
-        $self->{ua}, );
+    $spec = Playwright::Util::request(
+        'GET', 'spec', $self->{host}, $self->{port}, $self->{ua},
+    );
 
-    confess(
-        "Could not retrieve Playwright specification.  Check that your playwright installation is correct and complete."
-    ) unless ref $spec eq 'HASH';
+    confess("Could not retrieve Playwright specification.  Check that your playwright installation is correct and complete.") unless ref $spec eq 'HASH';
     return $spec;
 }
 
@@ -234,8 +227,7 @@ sub quit ($self) {
 
     # Prevent destructor from firing in child processes so we can do things like async()
     # This should also prevent the waitpid below from deadlocking due to two processes waiting on the same pid.
-    my $ppid = $$ // 'hokum'
-      ;    # If $$ is undef both here and in the parent, let's just keep going
+    my $ppid = $$ // 'hokum';    # If $$ is undef both here and in the parent, let's just keep going
     return unless $ppid == $self->{parent};
 
     # Prevent destructor from firing in the event the caller instructs it to not fire
@@ -249,10 +241,7 @@ sub quit ($self) {
 
     # Best effort to whack this, we can't make guarantees during global destruction
     eval {
-        capture_merged {
-            Playwright::Util::request( 'GET', 'shutdown', $self->{host},
-                $self->{port}, $self->{ua} )
-        };
+        capture_merged { Playwright::Util::request( 'GET', 'shutdown', $self->{host}, $self->{port}, $self->{ua} ) };
     } if $self->{ua};
 
     return $self->_kill_playwright_server_windows() if IS_WIN;
@@ -325,13 +314,11 @@ sub _start_server ( $port, $cdp_uri, $timeout, $debug, $cleanup ) {
     push( @args, "--cdp", $cdp_uri ) if $cdp_uri;
     push( @args, $debug ) if $debug;
 
-    $ENV{DEBUG} = 'pw:api' if $debug;
-    return _start_server_windows( $port, $timeout, $debug, $cleanup, @args )
-      if IS_WIN;
+    $ENV{DEBUG} = 'pw:api'                                                   if $debug;
+    return _start_server_windows( $port, $timeout, $debug, $cleanup, @args ) if IS_WIN;
     my $pid = fork // confess("Could not fork");
     if ($pid) {
-        print "Waiting for playwright server on port $port to come up...\n"
-          if $debug;
+        print "Waiting for playwright server on port $port to come up...\n" if $debug;
         Net::EmptyPort::wait_port( $port, $timeout )
           or confess( "Server never came up after " . $timeout . "s!" );
         print "done\n" if $debug;
@@ -344,8 +331,7 @@ sub _start_server ( $port, $cdp_uri, $timeout, $debug, $cleanup ) {
         print "Detaching child process...\n";
         chdir File::Temp::tempdir( CLEANUP => 1 );
         require POSIX;
-        die "Cannot detach playwright_server process for persistence"
-          if POSIX::setsid() < 0;
+        die "Cannot detach playwright_server process for persistence" if POSIX::setsid() < 0;
         require Capture::Tiny;
         capture_merged { exec(@args) };
         die("Could not exec!");
@@ -385,7 +371,7 @@ Playwright - Perl client for Playwright
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 SYNOPSIS
 
@@ -558,24 +544,35 @@ Don't worry though, you can access the parent attribute on most Playwright::* ob
     # Assuming $element is a Playwright::ElementHandle
     my $page = $element->{parent};
 
-=head2 Chrome Specific features
+=head2 Connect to a running Chrome browser
 
-You can pass the parameter 'cdp_uri' to the constructor to connect to a running browser with a ChromeDevTools server running.
-Example:
+Set C<cdp_uri> on the Playwright handle and call C<launch(type =E<gt> 'chrome')> to attach to a browser the caller already runs.
+Node.js and the Playwright package are required on the machine running the Perl bridge.
+An attached session does not need a local Chromium download.
 
-    ws://wegotussomebrowsers.test:666?user=fred&token=Y4BBAD4B3AD00
+Use a CDP discovery URL such as C<http://127.0.0.1:9222> or the complete browser-level WebSocket URL from your provider,
+including its path and query string.
+Both HTTP(S) and WS(S) URIs are supported.
 
-This appears to be what the large scale playwright-as-a-service shops are using to expose browsers to their customers.
+    use Playwright;
 
-For the curious as to how this actually works:
+    my $endpoint = $ENV{BROWSER_CDP_URL} or die "Set BROWSER_CDP_URL";
+    my $handle = Playwright->new( cdp_uri => $endpoint );
+    my $browser = $handle->launch( type => 'chrome' );
+    my $page = $browser->newPage();
+    $page->setContent('<title>Remote fixture</title>');
+    print $page->title(), "\n";
+    $page->close();
+    $browser->close();
+    $handle->quit();
 
-Similar to the playwright_server binary this module ships, they use some kind of web service to wrap browser.newBrowserCDPSession().
-Alternatively, they wrap running `chromium-browser --remote-debugging-port=7779311` instead of touching pw, because complexity demon BAD.
-See the CDP: block in example.pl with this distribution (read: in the TLD of its repo) for how to do precisely that.
+C<browser-E<gt>close()> disconnects the attached client.
+The caller or hosting service still manages the Chrome process, so teardown is omitted in those cases.
+Be aware that C<server()> methods may be of limited availability depending on the CDP provider.
 
-It's nothing all that complicated, other than the hulking swarm of services which integrate that into a userland that can charge your credit card!
-Oh, and monitoring/balancing/scaling it all so that it doesn't fall over because you crammed 10 billion clients onto one box.
-Gotta stay right on the edge of utilization madness, that's the sweet spot as far as margin is concerned.
+Treat an authenticated CDP URL as a secret.
+The bridge receives C<cdp_uri> as a process argument,
+so use a trusted runner and avoid collecting its command line or enabling debug output when using real credentials.
 
 =head2 Firefox Specific concerns
 
@@ -867,7 +864,7 @@ George S. Baugh <teodesian@gmail.com>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Keith Carangelo reneeb Sherrard Burton Yanick Champoux
+=for stopwords Keith Carangelo reneeb Sherrard Burton troglodyne-robot Yanick Champoux Zuch Huang
 
 =over 4
 
@@ -885,7 +882,15 @@ Sherrard Burton <sburton@allafrica.com>
 
 =item *
 
+troglodyne-robot <trogbot@troglodyne.net>
+
+=item *
+
 Yanick Champoux <yanick.champoux@iinteractive.com>
+
+=item *
+
+Zuch Huang <21292149+laotoutou@users.noreply.github.com>
 
 =back
 

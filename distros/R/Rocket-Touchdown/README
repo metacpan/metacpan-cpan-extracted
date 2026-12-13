@@ -1,0 +1,91 @@
+Rocket-Touchdown
+
+Rockets that come down under power onto a pad, flown by their own guidance:
+several types of vehicle, in the plane or in space. It is something to stop and watch: the wind can be turned up, it can
+be gusted at, broken and taken by hand, and the guidance can be seen changing
+its mind about it.
+
+It is C with no library behind it, and XS that shows it to Perl; what is Perl is
+the terminal. A rigid vehicle with attitude, a gimbal and slew limits; GFOLD, fuel optimal powered descent, solved again in
+every frame at a horizon of 60 nodes; an attitude controller. All of it is 64
+bit integer arithmetic, so a flight is a seed and a log of inputs, and can be
+saved, shared and replayed exactly on any machine.
+
+    touchdown                         in a terminal, on Game::Terminal::Kit
+    touchdown --seed 42 --wind 18
+    touchdown --vehicle lander --3d
+
+In a browser it is a distribution of its own, Rocket-Touchdown-Web.
+
+INSTALLATION
+
+To install this module, run the following commands:
+
+	perl Makefile.PL
+	make
+	make test
+	make install
+
+It needs a C compiler and a perl of 5.14 or later with 64 bit integers.
+
+The C is headers, in include/: rt is the engine and what keeps a flight, view is
+what there is to see of one, term the picture for a terminal, perl the glue. See
+Rocket::Touchdown::Manual::C.
+
+WHAT IT IS HELD TO, AND HOW TO SEE IT
+
+    how the seeds come out, any of them, any way
+        perl -Mblib bench/seeds.pl --help
+        perl -Mblib bench/seeds.pl --count 1000 --vehicle heavy --3d
+        perl -Mblib bench/seeds.pl --all --count 1000
+
+    a frame in under 6 ms, at 60 nodes
+        perl -Mblib bench/solver.pl --flights 200
+        prove -b t/23-solver-time.t
+
+    fuel within 1% of an offline reference, on 99% of 1000 seeds, in the plane
+    and in space
+        prove -bv t/22-solver-reference.t
+        (the reference is xt/reference/gfold_ref.c, made again as
+        xt/reference/problems.pl says)
+
+    within 2% of the bang-bang optimum, straight down
+        prove -bv t/21-solver-vertical.t
+
+    95% of 1000 seeded flights within 5 m of the centre of the pad
+        EXTENDED_TESTING=1 prove -bv t/31-flight-seeds.t       some minutes
+
+    how it fares in more wind, or with an engine out
+        perl -Mblib bench/wind.pl --jobs 4
+
+    a picture of a terminal in well under the 31 ms it has
+        perl -Mblib bench/terminal.pl --columns 200 --rows 60
+
+    the same flight anywhere
+        prove -b t/41-golden.t xt/engine.t
+
+    every line, branch, condition and subroutine
+        xs_cover
+
+Devel::XSCover 0.11 or later is wanted for gcc 12 and 13; clang, and gcc from 14, do
+with any.
+
+SUPPORT AND DOCUMENTATION
+
+After installing, you can find documentation for this module with the
+perldoc command.
+
+    perldoc touchdown
+    perldoc Rocket::Touchdown
+    perldoc Rocket::Touchdown::Manual::Guidance
+    perldoc Rocket::Touchdown::Manual::Physics
+    perldoc Rocket::Touchdown::Manual::Determinism
+    perldoc Rocket::Touchdown::Manual::Format
+
+LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)

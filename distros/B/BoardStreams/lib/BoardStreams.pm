@@ -1,7 +1,7 @@
 package BoardStreams;
 use v5.44;
 
-our $VERSION = "v0.0.62";
+our $VERSION = "v0.0.63";
 
 # The version of the protocol spoken between server and client: the
 # messages that travel over the WebSocket and what they mean. A server and
@@ -140,6 +140,14 @@ through during an outage, from asking PostgreSQL for more connections than
 it allows. Connections that your handlers open themselves are not counted.
 A C<Mojo::Pg> object keeps only one idle connection open by default; set its
 C<max_connections> to the same number to have them reused.
+
+Work that waits longer than 30 seconds for its turn is given up and its
+connection closed, so that the browser sends the message again. To keep the
+wait short, the hub handles at most four messages of one WebSocket
+connection at a time, in the order they came, and reads no more from that
+connection meanwhile. The number of messages waiting in a process therefore
+depends on how many connections it has, and not on how many messages each
+of them has to send.
 
 =item lazy_migrate
 

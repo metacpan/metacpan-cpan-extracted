@@ -1,0 +1,6 @@
+Changes to the generated sources, to apply again after updating them.
+
+src/parser.c, lexer state 189 (after `::` in a bareword): the next
+character may be a digit, as perl reads Encode::KR::2022_KR. It took
+aux_sym__bareword_token1_character_set_1, the characters a name may start
+with; it takes character_set_2, those it may go on with.

@@ -2,7 +2,7 @@ package Mail::DKIM2::Signer;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 use base 'Mail::DKIM2::HeaderParser';
 use MIME::Base64 qw(encode_base64);
@@ -10,7 +10,7 @@ use Carp;
 use Scalar::Util ();
 
 use Mail::DKIM2::Address ();
-use Mail::DKIM2::Common qw(chain_length_error);
+use Mail::DKIM2::Common qw(chain_length_error MAX_FIELD_LENGTH MAX_RECIPIENTS);
 use Mail::DKIM2::Canon qw(build_signing_input);
 use Mail::DKIM2::Key qw(load_private_key signature_algorithm signature_algorithm_for_key);
 use Mail::DKIM2::Chain;
@@ -69,6 +69,8 @@ sub finish_header {
     # instances against the content -- is Mail::DKIM2::Gate's to decide.
     # A line that is not a field is in no header hash (HeaderParser).
     my $error = ($self->malformed_header ? 'malformed header field' : undef)
+        // ($self->long_header ? 'header field too long' : undef)
+        // _too_many_recipients($self->{RcptTo})
         // $chain->numbering_error
         // chain_length_error({ 'dkim2-signature' => $next_i });
     # A signature names the Message-Instance it covers in m=, and a verifier
@@ -194,7 +196,30 @@ sub _from_must_match {
 sub finish_body {
     my $self = shift;
     $self->_compute_signature;
+    if (my $error = $self->_signature_too_long) {
+        delete $self->{_signature};
+        $self->{result}  = 'fail';
+        $self->{details} = $error;
+        return;
+    }
     $self->{result} = 'signed';
+}
+
+# Every verifier refuses an rt= of more than MAX_RECIPIENTS addresses. The
+# reason, or undef.
+sub _too_many_recipients {
+    my ($rcpt) = @_;
+    my $n = ref $rcpt eq 'ARRAY' ? @$rcpt : defined $rcpt ? 1 : 0;
+    return $n > MAX_RECIPIENTS ? 'more than ' . MAX_RECIPIENTS . ' recipients' : undef;
+}
+
+# No field may be longer than MAX_FIELD_LENGTH octets, the one we send
+# included (every verifier refuses the message): rt= grows with each
+# recipient. The reason, or undef.
+sub _signature_too_long {
+    my ($self) = @_;
+    return if length($self->{_signature}->as_folded_string =~ s/\r?\n\z//r) <= MAX_FIELD_LENGTH;
+    return 'DKIM2-Signature would be longer than ' . MAX_FIELD_LENGTH . ' octets';
 }
 
 # Re-sign the same message for a different envelope recipient, returning the
@@ -224,8 +249,14 @@ sub sign_for_recipient {
         if $self->{NextDomain};
     my @list = ref $rcpt eq 'ARRAY' ? @$rcpt : ($rcpt);
     croak "rcpt_to requires at least one recipient" unless @list;
+    if (my $error = _too_many_recipients(\@list)) {
+        croak "sign_for_recipient: $error";
+    }
     $self->{_signature} = $self->_new_signature(\@list);
     $self->_compute_signature;
+    if (my $error = $self->_signature_too_long) {
+        croak "sign_for_recipient: $error";
+    }
     $self->{result} = 'signed';
     return $self->as_string;
 }
@@ -396,7 +427,13 @@ bracketed; C<< '<>' >> or undef records the null sender.
 
 =item RcptTo
 
-An arrayref of this hop's envelope recipients, recorded in C<rt=>.
+An arrayref of this hop's envelope recipients, recorded in C<rt=>. At most
+C<MAX_RECIPIENTS> (100, L<Mail::DKIM2::Common>): with more, CLOSE refuses
+("more than 100 recipients") and C<sign_for_recipient> croaks, since every
+verifier would refuse the signature. A DKIM2-Signature that would be
+longer than C<MAX_FIELD_LENGTH> (65536) octets is refused the same way
+("DKIM2-Signature would be longer than 65536 octets"), and so is a message
+with a header field that long ("header field too long").
 
 =item NextDomain
 

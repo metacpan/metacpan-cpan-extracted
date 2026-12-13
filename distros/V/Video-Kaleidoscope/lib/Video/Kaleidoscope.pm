@@ -7,7 +7,7 @@ use warnings;
 use Ex::Op;
 use Video::Frames ();
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 
@@ -29,7 +29,7 @@ Video::Kaleidoscope - colours and a seed made into a looping kaleidoscope video
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 SYNOPSIS
 
@@ -52,10 +52,22 @@ Version 0.01
 
     $k->play;
 
+    $k->still('tulip.png', frame => 40);
+
     my $held = $k->mirrors_hold(0);
     my $read = $k->decodes('tulip.mp4');
     print "the mirrors hold\n" if $held->{ok};
     print "the decoder gives back every frame\n" if $read->{ok};
+
+    my $room = kaleidoscope(
+        colours => [ '#ff0044', '#ffd400', '#0b3d91' ],
+        seed    => 'tulip',
+        solid   => 1,
+        mirrors => 'jewel icosahedron',
+        size    => 240,
+        seconds => 2,
+    );
+    $room->write('tulip-solid.mp4');
 
 =head1 DESCRIPTION
 
@@ -74,6 +86,20 @@ With no settings the video is 1080 pixels a side, 30 frames a second and
 10 seconds long, which is 300 frames. It is H.264 in an MP4 file, written
 through L<Video::Frames>, and opens in a browser, on a phone and in a video
 player.
+
+With C<solid> the mirrors are in space and not on a plane. Solid shapes in
+the colours given turn between them, an eye moves among them or round
+them, and what it sees is the shapes and their images in the mirrors, each
+image a little darker than the one before. See L</A SOLID KALEIDOSCOPE>.
+
+With C<tube> the flat picture is seen as it is in a kaleidoscope held to
+the eye: close, down a tube whose walls are the mirrors, by an eye that
+moves round and goes down the tube and back. See L</DOWN A TUBE>.
+
+With C<zoom> the picture goes in for ever. Each seed is a realm, a flat
+kaleidoscope with the next one inside it at its middle, and as the frame
+goes in each realm grows out of the middle of the one before. See
+L</ZOOMING IN>.
 
 A kaleidoscope also gives any of its frames as pixels, plays itself in a
 terminal, and checks itself in two ways: that every mirror really is a
@@ -114,9 +140,104 @@ Any bytes. See L</THE SEED>.
 
 A list of 1 to 64 seeds in place of C<seed>, for a kaleidoscope that plays
 each in turn and blends each into the next. An entry is a seed, or a list
-of a seed and how many seconds it plays. See L</A CHAIN OF SEEDS>.
+of a seed and how many seconds it plays, or a hash of C<seed> and any of
+C<seconds>, C<solid>, C<tube> and C<mirrors> for that seed alone. See
+L</A CHAIN OF SEEDS>.
 
-    seeds => [ 'tulip', [ 'amber', 4 ], 'glass' ],
+    seeds => [ 'tulip', [ 'amber', 4 ], { seed => 'glass', solid => 1, mirrors => 'box' } ],
+
+=item mirrors
+
+The mirrors by name, in place of those the seed would choose. The seed
+still chooses everything else, and the shapes are the ones it has with its
+own mirrors.
+
+For a flat kaleidoscope it is C<rosette>, C<rectangle>, C<45-45-90>,
+C<60-60-60> or C<30-60-90>, or C<rosette> and an n from 2 to 12, as
+C<rosette 7> is. See L</THE MIRRORS>. For a solid one it is the name of a
+room. See L</A SOLID KALEIDOSCOPE>.
+
+The mirrors a seed would choose, given by name, make the video the seed
+makes alone.
+
+=item solid
+
+True for mirrors in space. See L</A SOLID KALEIDOSCOPE>.
+
+=item tube
+
+True for the flat picture seen down a tube of its mirrors. See
+L</DOWN A TUBE>. Not with C<solid>.
+
+=item length
+
+For a tube: how long it is, in hundredths of the length of the cell
+between its mirrors, from 100 to 800. The seed chooses from 250 to 430
+where it is not given.
+
+=item zoom
+
+True for a kaleidoscope that zooms in through one realm after another.
+See L</ZOOMING IN>. Not with C<solid>, C<tube> or C<blend>.
+
+=item realms
+
+For C<zoom> with one C<seed>: how many realms are made from it, from 1 to
+64. 4 where it is not given. With C<seeds> each seed is a realm, and this
+is not said.
+
+=item ratio
+
+For C<zoom>: how many times the size of the realm inside it a realm is.
+2, 4 or 8, and 4 where it is not given.
+
+=item depth
+
+For a solid kaleidoscope: through how many mirrors a ray is followed in a
+room that closes, from 1 to 32. 8 where it is not given. Down a tube it is
+over how many walls the picture darkens to half its light.
+
+=item shapes, solids
+
+How many shapes a flat kaleidoscope or a tube has, from 6 to 40, and how
+many solids a solid one has, from 1 to 16, in place of what the seed would
+choose, which is from 14 to 24 shapes and from 5 to 10 solids. The first
+of them are the ones the seed has.
+
+=item motion
+
+How many times the shapes or the solids go through their motions in the
+loop: 0 for none at all, 1 as the seed has it, 2 or 3 for twice or three
+times. Only a whole number, so that the loop still closes. A flat
+kaleidoscope with a motion of 2 shows in its frame n what it shows in
+frame 2n with a motion of 1. An eye goes round once whatever the motion
+is.
+
+=item eye
+
+For a solid kaleidoscope or a tube: C<still> for an eye that stays where
+it is in the first frame and looks where it looks there, or C<round> for
+one that goes round, which is how it is where nothing is said.
+
+=item lens
+
+For a solid kaleidoscope or a tube: how long the eye's lens is, in
+hundredths of the frame's shorter side, from 30 to 400. A short lens sees
+wide and a long one sees close. The seed chooses from 65 to 105 for a
+solid kaleidoscope, and for a tube the lens that shows as much of its end
+as the seed chose.
+
+Each of these is of every seed of a chain that it can be of, and a seed
+of a chain may say any of them for itself. One that is of no seed here is
+a mistake and is said to be. The value the seed would choose, which
+L</about> gives, makes the video the seed makes alone.
+
+=item threads
+
+On how many threads a frame is drawn, from 1 to 64. Where it is not given
+it is as many as the machine runs at once, to 16 at the most. The rows of
+a frame are shared out among them. A frame is the same bytes whatever the
+number, and so is a file.
 
 =item blend
 
@@ -127,7 +248,7 @@ given. With 0 each seed is cut to the next.
 =item size
 
 How many pixels a side the video is: an even whole number from 16 to 4096.
-1080 where it is not given.
+Where it is not given it is 1080, or 720 where any seed is solid.
 
 =item width, height
 
@@ -178,18 +299,43 @@ Gives what the seed chose and the settings, as a hash.
 
 =item look
 
-The number of the look. It is 1. See L</THE SEED>.
+The number of the look. It is 1, for a flat kaleidoscope and for a solid
+one. See L</THE SEED>.
 
 =item mirrors
 
 C<rosette>, C<rectangle>, C<45-45-90>, C<60-60-60> or C<30-60-90>. See
-L</THE MIRRORS>.
+L</THE MIRRORS>. For a solid kaleidoscope it is the name of its room, with
+C<rosette> or C<rosette floor> for a rosette of any n.
 
 =item angle, copies
 
 For a rosette. C<angle> is a list of two numbers, 180 and n, for two
 mirrors that meet at 180 / n degrees. C<copies> is how many times the
-picture between them is seen round the middle, which is 2n.
+picture between them is seen round the middle, which is 2n. A solid
+rosette says the same, and on a floor its copies are 4n.
+
+=item tube, length
+
+For a kaleidoscope seen down a tube. C<tube> is 1 and C<length> is how
+long the tube is, in hundredths of the length of its cell. It says its
+C<mirrors>, its C<shapes> and for a rosette its C<angle> and C<copies>, as
+the flat kaleidoscope does, and its C<depth>.
+
+=item zoom, realms, ratio
+
+For a kaleidoscope that zooms in. C<zoom> is 1, C<realms> is how many
+realms it goes through and C<ratio> how many times the one inside it each
+is. C<parts> has a hash for each realm, with its C<mirrors> and C<shapes>,
+its C<angle> and C<copies> where it is a rosette, the C<frames> it takes
+and the frame it C<begins> at. It says no C<seeds> and no C<blend>.
+
+=item solid, solids, depth
+
+For a solid kaleidoscope. C<solid> is 1, C<solids> is how many solid shapes
+are in the room, and C<depth> is through how many mirrors a ray is
+followed. A solid kaleidoscope says no C<cell>, C<corner>, C<turn> or
+C<shapes>.
 
 =item cell, corner
 
@@ -211,6 +357,16 @@ were given.
 How many pixels wide and high a frame is, and C<size>, which is the shorter
 of the two.
 
+=item threads
+
+On how many threads a frame is drawn.
+
+=item motion, eye, lens
+
+How many times the shapes or solids go through their motions in the loop.
+For a solid kaleidoscope and a tube, C<eye> is C<still> or C<round>, and
+C<lens> is how long the lens is in hundredths of the frame's shorter side.
+
 =item rate, seconds, quality, frames
 
 The settings as they are used. C<rate> is a list of two numbers. C<frames>
@@ -222,9 +378,10 @@ C<frames> are of the whole chain.
 For a chain of more than one seed. C<seeds> is how many there are and
 C<blend> the seconds each takes to blend into the next. C<parts> is a list
 of a hash for each seed in turn, with C<mirrors>, C<turn>, C<shapes> and
-C<angle> and C<copies> or C<cell> and C<corner> as above, the C<frames> the
-seed plays for and the frame it C<begins> at. The same names at the top of
-the hash are of the first seed.
+C<angle> and C<copies> or C<cell> and C<corner> as above, or C<solid> and
+C<solids> for a solid seed, the C<frames> the seed plays for and the frame
+it C<begins> at. The same names at the top of the hash are of the first
+seed.
 
 =back
 
@@ -248,6 +405,11 @@ shorter side, and its longer side is in the same part to it, brought to
 the nearest even number: a kaleidoscope of 1920 by 1080 asked for size 540
 gives a frame of 960 by 540.
 
+A frame of a solid kaleidoscope is worked out a ray at a time, and nothing
+is kept between frames or between sizes. At 720 a side it takes about half
+a second of one core on the machine this was written on, and a twelfth of
+a second on its ten.
+
 =head2 write
 
     my $made = $k->write('tulip.mp4');
@@ -270,6 +432,39 @@ how many there are to write. Where it gives back false the writing stops,
 nothing is left at the path or beside it, and C<write> gives C<undef>.
 Where it dies the same is done, and then it dies with the same words.
 
+=head2 still
+
+    my $made = $k->still('tulip.png');
+    my $made = $k->still('tulip.jpg', frame => 40, size => 540);
+
+Writes one frame as a picture, through L<Image::Pixels>. The ending of the
+path says what kind of file it is: C<.png>, C<.jpg>, C<.jpeg>, C<.gif>,
+C<.bmp> or C<.webp>, in letters of either size. A PNG, a BMP and a WebP
+keep every pixel as L</frame> gives it. A JPEG and a GIF do not.
+
+C<frame> is which frame, the first where it is not given. C<size> is as
+L</frame> takes it. It gives a hash of C<path>, C<width>, C<height> and
+C<frame>. A file at the path is replaced once the new one is whole.
+
+Image::Pixels is asked for when the first picture is written. Where it
+cannot be had, C<still> says so and everything else works as it did.
+
+=head2 tile
+
+    my $made = $k->tile('tile.png');
+    my $made = $k->tile('tile.png', frame => 40, size => 540);
+
+Writes the piece of a frame that repeats with no seam: laid beside itself
+and under itself, as the background of a page is, it is the picture
+going on for ever. It takes what L</still> takes and gives what it gives.
+
+A tile is twice the cell between the mirrors each way, and is the top
+left of the frame. Only a kaleidoscope of one flat seed whose mirrors are
+a rectangle or a 45-45-90 triangle has one. Those are the two whose cells
+are whole pixels both ways, which C<mirrors> can ask for by name. The
+triangles with a corner of 60 degrees repeat at a length that is no whole
+number of pixels, and a rosette does not repeat.
+
 =head2 play
 
     my $key = $k->play;
@@ -287,6 +482,10 @@ playing. It gives the code of the key that ended
 it, or 0 where the loops played to their end. C<q>, Escape and Control-C
 are keys like any other here, and it is for the caller to stop on them.
 
+A solid kaleidoscope cannot be drawn as fast as it is shown, and is played
+rough: at no more than 128 pixels a side, with each ray followed through
+no more than 3 mirrors. It shows how the video moves and not how it looks.
+
 Where standard output is not a terminal it gives C<undef> and writes not
 one byte.
 
@@ -300,6 +499,11 @@ frame, it works out where the mirror sends that pixel and asks for the
 picture there. A mirror that is a mirror gives the colour of the pixel
 itself. All four bytes are compared and nothing is allowed for rounding.
 
+For a solid kaleidoscope a pixel is what is seen along a ray, and a mirror
+sends the ray to another ray. For each mirror of the room and for every
+pixel, the pixel's ray is replaced by its image in that mirror and
+followed again. A mirror that is a mirror gives the same four bytes.
+
 It gives a hash.
 
 =over 4
@@ -312,7 +516,9 @@ True where no pixel differs.
 
 How many mirrors there are. A frame in which one seed blends into the next
 is checked as two pictures, each in its own mirrors, and this is the
-mirrors of both.
+mirrors of both. For a kaleidoscope that zooms in it is the most that any
+realm on the frame has, and a pixel of a realm with fewer is held to
+itself for the rest.
 
 =item compared
 
@@ -446,6 +652,154 @@ checks work on it as on any other, and the same colours, seeds and
 settings give the same bytes. It holds what each seed worked out when it
 was made, which is eight bytes for every pixel of a frame for each seed.
 
+=head1 A SOLID KALEIDOSCOPE
+
+    my $k = kaleidoscope(colours => \@colours, seed => 'tulip', solid => 1);
+    my $k = kaleidoscope(colours => \@colours, seed => 'tulip', solid => 1, mirrors => 'rosette 7 floor');
+
+With C<solid> the kaleidoscope is a room of mirrors with from 5 to 10 solid
+shapes in it. Each is a ball, or one of the thirteen flat shapes given a
+thickness, or one of them turned about a line as on a lathe. Each has one
+of the colours given, moves a little on a closed path, turns and rolls.
+The colours are dealt as they are to flat shapes.
+
+A solid has three tones: its colour, its colour with light where it faces
+the light, and its colour with ink where it faces away. It has an outline
+of ink. What is seen in a mirror is a little darker than what is seen
+before it, and what is seen in nothing at all is ink. A pixel is still a
+mix of the colours given, ink and light, in parts that sum to one.
+
+A seed chooses one of twelve rooms, each as likely as the others, and
+C<mirrors> names one.
+
+=over 4
+
+=item box
+
+Six mirrors that close a box. Its three sizes are the seed's.
+
+=item prism 45-45-90, prism 60-60-60 and prism 30-60-90
+
+A triangle of three mirrors with those angles, on a mirror floor and under
+a mirror ceiling.
+
+=item tetrahedron 1, tetrahedron 2 and tetrahedron 3
+
+Four mirrors that close a room of four corners. These are the three such
+rooms cut from a cube whose images in their own mirrors fill space.
+
+=item jewel tetrahedron, jewel octahedron and jewel icosahedron
+
+Three mirrors that meet at one point, at the angles between the mirrors of
+that solid. They close nothing. The shapes between them are seen 24, 48 or
+120 times round the point, as one jewel.
+
+=item rosette and rosette floor
+
+Two upright mirrors that meet in a line, 180 / n degrees apart, with a
+mirror floor or without. The shapes between them are seen 2n times round
+the line, and 4n on a floor. The seed chooses an n from 3 to 10.
+C<rosette 7> and C<rosette 7 floor> name any n from 2 to 12.
+
+=back
+
+In the eight rooms that close, the eye is inside. It goes round a closed
+way near the middle of the room and looks round as it goes, and every way
+it looks it sees the room again in its mirrors. C<depth> is through how
+many mirrors it sees. Round a jewel or a rosette the eye is outside, goes
+once round it in the loop, rising and falling, and looks at its middle. A
+ray there meets each mirror once at most and then leaves, so a jewel and a
+rosette are seen whole whatever C<depth> is.
+
+The eye never passes through a mirror or into a solid.
+
+A solid kaleidoscope is 720 pixels a side where no size is given. The
+video with no settings, 300 frames of that size, is written in about 25
+seconds on the ten cores of the machine this was written on, and in about
+three minutes on one. A flat seed and a solid seed may be in one chain, and blend
+into each other as any two seeds do.
+
+=head1 DOWN A TUBE
+
+    my $k = kaleidoscope(colours => \@colours, seed => 'tulip', tube => 1);
+    my $k = kaleidoscope(colours => \@colours, seed => 'tulip', tube => 1, mirrors => '60-60-60', length => 450);
+
+With C<tube> the mirrors of the flat kaleidoscope are the walls of a tube,
+the flat picture is on its far end, and the eye is at its near end, as
+with a kaleidoscope that is held in the hand. The seed chooses the same
+mirrors, the same shapes and the same motion as it does flat, so a tube
+of a seed shows that seed's own picture.
+
+The eye is close to the picture and never still. It goes once round a
+circle about the middle of the cell, looks round a circle on the end of
+the tube the other way about, and once in the loop goes down the tube
+toward the picture and comes back. So the picture is seen close, grows
+and shrinks, and slides across the frame, and its reflections slide over
+one another as the eye moves.
+
+What is seen directly is as it is. Each wall a reflection has passed
+takes the same part of its light, until half is left after C<depth>
+walls, and no more is taken after that. So a reflection is told from
+what it reflects, and nothing down a tube is dark: every pixel of every
+frame is the picture, and there is no border.
+
+The seed chooses how long the tube is, how much of its end is seen and
+how the eye moves, from a stream of its own that moves nothing of the
+picture.
+
+A tube of a rosette is a tube of two mirrors, whose picture darkens over
+every plane those mirrors lie in, whatever C<depth> is.
+
+A frame down a tube is quick to draw, about as quick as a flat one, and
+no table of where each pixel goes is kept for it. It is played in a
+terminal as it is. A seed seen down a tube may be in a chain with flat
+seeds and solid ones.
+
+=head1 ZOOMING IN
+
+    my $k = kaleidoscope(colours => \@colours, seed => 'tulip', zoom => 1);
+    my $k = kaleidoscope(colours => \@colours, seeds => [ 'tulip', 'amber', 'glass' ], zoom => 1, ratio => 2);
+
+With C<zoom> the frame goes into the picture at a steady rate and never
+comes to the end of it. A realm is one seed's flat kaleidoscope. The first
+fills the frame. At its middle, inside a line of ink, is the second, a
+quarter the size, and at the middle of that the third. As the frame goes
+in, every ring grows. When a realm's time is up the realm that was inside
+it is where it was, and has the next inside it. After the last realm
+comes the first again, so when every realm has had its time the picture
+is where it began, and the video loops with no join.
+
+With C<seeds> each seed is a realm, in the order given, and each takes the
+seconds it would play for in a chain to grow to the size of the realm
+outside it. With one C<seed> the realms are made from it: the first is
+the seed's own, and the one numbered n is the realm of the seed's bytes, a
+zero byte and n. So one seed is always the same journey. C<realms> says
+how many there are, and C<ratio> how many times the one inside it each
+is: with 2 there are many thin rings on the frame at once, and with 8 a
+realm fills most of the frame before the next is large.
+
+Each realm has the mirrors its seed chooses, or those C<mirrors> names for
+all of them. A rosette's two mirrors meet at the middle of the frame. A
+tiling of rectangles or triangles has a corner of its cell there, where
+its mirrors meet, so the middle of every ring is a star of that realm's
+own. C<shapes> and C<motion> are of every realm. Each realm's shapes go
+through their motions once in the whole video.
+
+The line between two rings is ink, as wide everywhere, with an edge a
+pixel soft. Nothing is blurred and nothing is blended: a pixel is in one
+realm.
+
+A frame is quick to draw, about as quick as a flat one. No table of where
+each pixel goes is kept for it.
+
+For the first check, see L</mirrors_hold>: in a zoom it holds each pixel
+to its image in every mirror of the realm it is in. Every mirror of a
+rosette passes through the middle of the frame, so a pixel's image is in
+the same ring and the check is of the picture as it is seen. Most mirrors
+of a tiling do not, and a ring cuts across its cells. There the check
+holds a pixel to its image in its realm's own picture, as if that realm
+had no ring round it.
+
 =head1 THE MIRRORS
 
 A seed chooses one of five arrangements of mirrors.
@@ -456,7 +810,8 @@ A seed chooses one of five arrangements of mirrors.
 
 Two mirrors that meet at the middle of the frame, 180 / n degrees apart,
 for an n from 4 to 12. The picture between them is seen 2n times round the
-middle. Half of all seeds choose a rosette.
+middle. Half of all seeds choose a rosette. By name an n may be 2 or 3 as
+well.
 
 =item rectangle
 
@@ -551,6 +906,53 @@ in it.
 Said of an entry of C<seeds> that is a list of one thing, or of more than
 two.
 
+=item C<kaleidoscope: a seed has seed, seconds, solid, tube, mirrors, length, shapes, solids, motion, eye and lens, and not NAME>
+
+Said of an entry of C<seeds> that is a hash with another name in it.
+
+=item C<kaleidoscope: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90>
+
+=item C<kaleidoscope: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, ...>
+
+With every name of a room. Each of the two is said of the mirrors of the
+other kind as well.
+
+=item C<kaleidoscope: depth is a whole number from 1 to 32>
+
+=item C<kaleidoscope: ratio is 2, 4 or 8>
+
+=item C<kaleidoscope: ratio is of a kaleidoscope that zooms in, and this is not one>
+
+C<realms> says the same.
+
+=item C<kaleidoscope: realms is how many are made from one seed, and seeds are each a realm already>
+
+=item C<kaleidoscope: a kaleidoscope that zooms in has no blend: each realm is inside the one before it>
+
+=item C<kaleidoscope: every seed of a kaleidoscope that zooms in is a realm, and none is solid or seen down a tube>
+
+=item C<kaleidoscope: a seed is solid or is seen down a tube, and not both>
+
+=item C<kaleidoscope: length is a whole number from 100 to 800>
+
+=item C<kaleidoscope: shapes is a whole number from 6 to 40>
+
+And of C<solids> from 1 to 16, of C<motion> from 0 to 3 and of C<lens>
+from 30 to 400.
+
+=item C<kaleidoscope: eye is still or round>
+
+=item C<kaleidoscope: length is of a seed seen down a tube, and no seed here is one>
+
+Said of C<shapes>, C<solids>, C<eye> and C<lens> as well, each with the
+kinds of seed it is of.
+
+=item C<kaleidoscope: eye is of a solid seed or one seen down a tube, and the seed that says it is not one>
+
+Said of any of them that a seed of a chain says for itself.
+
+=item C<kaleidoscope: threads is a whole number from 1 to 64>
+
 =item C<kaleidoscope: blend is a whole number from 0 to 3600>
 
 =item C<kaleidoscope: blend is no longer than the shortest seed plays, which is N seconds>
@@ -612,6 +1014,17 @@ in it. C<decodes> says all three of its own path.
 =item C<write: each is code>
 
 C<decodes> says the same.
+
+=item C<still: PATH does not end as a picture's file does: .png, .jpg, .jpeg, .gif, .bmp or .webp>
+
+C<tile> says the same, and both say what C<write> says of a path that
+could not be written, and what C<frame> says of a frame and of a size.
+
+=item C<tile: only a kaleidoscope of one flat seed, whose mirrors are a rectangle or a 45-45-90 triangle, has a tile>
+
+=item C<still: a picture is written by Image::Pixels, which could not be had: REASON>
+
+=item C<still: Image::Pixels refused: REASON>
 
 =item C<decodes: PATH could not be read: REASON>
 
@@ -733,13 +1146,58 @@ two and the parts are mixed by how far the blend has come. That is the
 smooth step 3t squared less 2t cubed of the time gone, so a blend neither
 begins nor ends with a jolt. The mixed parts sum to the whole as well.
 
+=head2 In space
+
+A pixel of a solid kaleidoscope is what is seen along one ray from the
+eye. The ray is followed through the room. Where it meets a mirror it is
+replaced by its image in that mirror and goes on, so the solids never
+move and only the ray does. The first solid it meets is what the pixel
+shows.
+
+Which mirror a ray meets first is a comparison of fractions of whole
+numbers, and is never rounded. The image of a ray is exact as well. In a
+box, in the 45-45-90 prism, in the three tetrahedral rooms and in the
+jewels of the tetrahedron and the octahedron, every mirror lies across x,
+y and z so that its image swaps two of them, changes a sign or adds a
+whole number. On the floor of the other two prisms a place is held as
+three whole numbers that sum to nought, and there a mirror does the same
+to those.
+
+The mirrors of an icosahedron and of a rosette are at angles that no such
+numbers hold. There the room keeps every image of its cell, 120 of them
+for the icosahedron, each as the turn that brings it back to the cell,
+with the plane each of its mirrors lies in. A ray crosses each plane once
+at most, and where is worked out once. In each image of the cell it
+passes through, the solids see it as that image's turn makes it. Which
+image a place is in is decided by the side of each plane it is on, and a
+place on a plane is on one side by rule, so a ray and its image in a
+mirror are always followed alike. That is why the first check can compare
+four bytes with four bytes in these rooms too.
+
+How far a place is from a solid is worked out from the same distances the
+flat shapes have. A ray is stepped toward a solid by that distance, which
+is never more than the truth, so it never passes through one. The outline
+is drawn where a ray passes a solid closer than the outline is wide.
+
+A room keeps no table of where each pixel goes, as a flat kaleidoscope
+does, so a solid kaleidoscope takes little memory and its frames take
+longer.
+
+A tube is such a room with no floor and no ceiling. A ray is followed
+past its walls, as exactly, until it is as far along the tube as the tube
+is long, and the pixel is the flat picture at the place in the cell where
+it arrives. A ray and its image in a wall arrive at the same place, to
+the number, which is the first check for a tube.
+
 =head2 The same bytes
 
 Nothing in a frame is a floating point number. Sines come from a table,
 and every product and quotient is rounded in one stated way. The seed is
 hashed with FNV-1a and feeds xoshiro256**, with a stream of its own for the
 mirrors, the colours, the ground, the shapes, their motion and the slide
-of the plane, so that what one of them draws moves none of the others.
+of the plane, so that what one of them draws moves none of the others. A
+solid seed has streams of its own for its room, its solids, their paths,
+the eye, the light and the colours of the solids.
 
 A point of the ground is where the two waves leave it on the ring: each
 wave is a sine of how far the point lies along the wave's way, and the two
@@ -750,6 +1208,8 @@ heights are added.
 L<kaleidoscope>, the program.
 
 L<Video::Frames>, which writes the video, reads it back and plays it.
+
+L<Image::Pixels>, which writes a still picture.
 
 =head1 AUTHOR
 

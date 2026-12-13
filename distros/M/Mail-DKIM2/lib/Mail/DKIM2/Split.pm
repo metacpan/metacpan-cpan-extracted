@@ -2,7 +2,7 @@ package Mail::DKIM2::Split;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 use Email::MIME;
 use Mail::DKIM2::Common qw(parse_mime);
@@ -50,7 +50,8 @@ sub disclosed_addresses {
             while ($val =~ /<([^>]+)>/g) { $seen{ _addr_key($1) } = 1; }
             # bare addr-specs (comma-separated tokens with @ and no <>)
             for my $tok (split /,/, $val) {
-                $tok =~ s/^\s+|\s+$//g;
+                $tok =~ s/\A\s+//;
+                $tok =~ s/\s+\z//;
                 next if $tok =~ /</;
                 $seen{ _addr_key($1) } = 1 if $tok =~ /([^\s<>,]+\@[^\s<>,]+)/;
             }

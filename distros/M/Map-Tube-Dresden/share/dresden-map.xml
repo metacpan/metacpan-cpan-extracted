@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<tube name="Dresden area S-Bahn and Tram">
+  <lines>
+    <line id="DD_1" name="1" color="#E4002C"/>
+    <line id="DD_10" name="10" color="#F7AE00"/>
+    <line id="DD_11" name="11" color="#C2DDAF"/>
+    <line id="DD_12" name="12" color="#006B42"/>
+    <line id="DD_13" name="13" color="#FBC100"/>
+    <line id="DD_2" name="2" color="#EB5B2D"/>
+    <line id="DD_3" name="3" color="#E5005A"/>
+    <line id="DD_4" name="4" color="#93C355"/>
+    <line id="DD_6" name="6" color="#FDDB00"/>
+    <line id="DD_7" name="7" color="#9E0234"/>
+    <line id="DD_8" name="8" color="#219031"/>
+    <line id="DD_9" name="9" color="#C9061A"/>
+    <line id="DD_KIRNIT" name="Kirnitzschtalbahn" color="#808080"/>
+    <!-- S-Bahn -->
+    <line id="DD_S1" name="S1" color="#4D924F"/>
+    <line id="DD_S2" name="S2" color="#F18327"/>
+    <line id="DD_S3" name="S3" color="#19A4DB"/>
+    <line id="DD_S6" name="S6" color="#63B145"/>
+    <line id="DD_S8" name="S8" color="#3291A6"/>
+  </lines>
+  <stations>
+    <!-- 1 -->
+    <station id="dd_101" name="Waltherstr." line="DD_1:1" link="dd_102"/>
+    <station id="dd_102" name="Manitiusstr." line="DD_1:2" link="dd_101,dd_103"/>
+    <station id="dd_103" name="Koreanischer Platz" line="DD_1:3,DD_2:14,DD_6:8" link="dd_102,dd_213,dd_s114"/>
+    <station id="dd_s114" name="Bf Mitte" line="DD_1:4,DD_10:8,DD_2:15,DD_6:9,DD_S1:14,DD_S2:6,DD_S8:12" link="dd_1007,dd_103,dd_105,dd_216,dd_610,dd_s113,dd_s115"/>
+    <station id="dd_105" name="Schweriner Str." line="DD_1:5" link="dd_106,dd_s114"/>
+    <station id="dd_106" name="Postplatz" line="DD_1:6,DD_11:21,DD_12:15,DD_2:17,DD_3:14,DD_4:42,DD_7:20,DD_9:19" link="dd_105,dd_107,dd_1120,dd_216,dd_313,dd_315,dd_719,dd_721" other_link="postplatz:dd_727"/>
+    <station id="dd_107" name="Altmarkt" line="DD_1:7,DD_2:18,DD_9:20" link="dd_106,dd_108"/>
+    <station id="dd_108" name="Pirnaischer Platz" line="DD_1:8,DD_12:17,DD_2:19,DD_9:21" link="dd_107,dd_109,dd_315"/>
+    <station id="dd_109" name="Dt. Hygiene-Museum" line="DD_1:9,DD_12:18,DD_2:20,DD_9:22" link="dd_108,dd_110,dd_826"/>
+    <station id="dd_110" name="Comeniusplatz" line="DD_1:10,DD_2:21" link="dd_109,dd_111"/>
+    <station id="dd_111" name="Lipsiusstraße" line="DD_1:11,DD_2:22" link="dd_110,dd_112"/>
+    <station id="dd_112" name="Karcherallee" line="DD_1:12,DD_2:23" link="dd_111,dd_113"/>
+    <station id="dd_113" name="Zwinglistraße" line="DD_1:13,DD_2:24" link="dd_112,dd_114"/>
+    <station id="dd_114" name="Liebstädter Straße" line="DD_1:14,DD_2:25" link="dd_113,dd_115"/>
+    <station id="dd_115" name="Rauensteinstraße" line="DD_1:15,DD_2:26" link="dd_114,dd_116"/>
+    <station id="dd_116" name="Rennplatzstraße" line="DD_1:16,DD_2:27" link="dd_115,dd_117"/>
+    <station id="dd_117" name="Marienberger Straße" line="DD_1:17,DD_2:28" link="dd_116,dd_118"/>
+    <station id="dd_118" name="Prof.-Ricker-Straße" line="DD_1:18,DD_2:29" link="dd_117,dd_119"/>
+    <station id="dd_119" name="Lassallestraße" line="DD_1:19,DD_2:30" link="dd_118,dd_120"/>
+    <station id="dd_120" name="Abzweig nach Reick" line="DD_1:20,DD_2:31" link="dd_119,dd_121,dd_232"/>
+    <station id="dd_121" name="Breitscheidstraße" line="DD_1:21" link="dd_120,dd_s119"/>
+    <station id="dd_s119" name="Dobritz" line="DD_1:22,DD_S1:19,DD_S2:11" link="dd_121,dd_123,dd_s118,dd_s120"/>
+    <station id="dd_123" name="Albert-Wolf-Platz" line="DD_1:23,DD_13:40,DD_4:63" link="dd_124,dd_462,dd_s119"/>
+    <station id="dd_124" name="Jacob-Winter-Platz" line="DD_1:24,DD_13:41,DD_4:64" link="dd_123,dd_125"/>
+    <station id="dd_125" name="Georg-Palitzsch-Straße" line="DD_1:25,DD_13:42,DD_4:65" link="dd_124,dd_126"/>
+    <station id="dd_126" name="Prohlis, Gleisschleife" line="DD_1:26,DD_13:43,DD_4:66" link="dd_125"/>
+    <!-- 10 -->
+    <station id="dd_1001" name="Messe, Gleisschleife" line="DD_10:1" link="dd_1002"/>
+    <station id="dd_1002" name="Messe" line="DD_10:2" link="dd_1001,dd_1003"/>
+    <station id="dd_1003" name="Messering (Halle 1)" line="DD_10:3" link="dd_1002,dd_1004"/>
+    <station id="dd_1004" name="Alberthafen" line="DD_10:4" link="dd_1003,dd_1005"/>
+    <station id="dd_1005" name="Vorwerkstraße" line="DD_10:5" link="dd_1004,dd_1006"/>
+    <station id="dd_1006" name="Krankenhaus Friedrichstadt" line="DD_10:6" link="dd_1005,dd_1007"/>
+    <station id="dd_1007" name="Weißeritzstraße" line="DD_10:7" link="dd_1006,dd_s114"/>
+    <station id="dd_s115" name="Freiberger Straße" line="DD_10:9,DD_12:13,DD_7:17,DD_S1:15,DD_S2:7,DD_S8:13" link="dd_716,dd_718,dd_719,dd_722,dd_s114,dd_s116"/>
+    <station id="dd_722" name="Budapester Straße" line="DD_10:10,DD_7:22" link="dd_721,dd_s115,dd_s116"/>
+    <station id="dd_s116" name="Dresden Hbf" line="DD_10:11,DD_3:18,DD_7:23,DD_8:30,DD_S1:16,DD_S2:8,DD_S3:12,DD_S6:18,DD_S8:14" link="dd_317,dd_319,dd_446,dd_722,dd_s115,dd_s117,dd_s311,dd_s617"/>
+    <station id="dd_446" name="Gret-Palucca-Straße" line="DD_10:12,DD_11:25,DD_4:46,DD_8:29" link="dd_317,dd_447,dd_s116"/>
+    <station id="dd_447" name="Lennéplatz" line="DD_10:13,DD_11:26,DD_4:47,DD_8:28" link="dd_446,dd_448,dd_827"/>
+    <station id="dd_827" name="Georg-Arnhold-Bad" line="DD_10:14,DD_13:24,DD_8:27" link="dd_447,dd_448,dd_826"/>
+    <station id="dd_826" name="Straßburger Platz" line="DD_10:15,DD_12:19,DD_13:23,DD_8:26,DD_9:23" link="dd_109,dd_629,dd_825,dd_827,dd_924"/>
+    <station id="dd_629" name="Ludwig-Hartmann-Straße" line="DD_10:16,DD_12:32,DD_6:29,DD_9:32" link="dd_628,dd_630,dd_826,dd_924,dd_931"/>
+    <station id="dd_924" name="Krankenhaus St.-Joseph-Stift" line="DD_10:17,DD_12:20,DD_9:24" link="dd_629,dd_826,dd_925"/>
+    <station id="dd_925" name="Fetscherplatz" line="DD_10:18,DD_12:21,DD_9:25" link="dd_1222,dd_924,dd_926"/>
+    <station id="dd_926" name="Mosenstraße" line="DD_10:19,DD_9:26" link="dd_925,dd_927"/>
+    <station id="dd_927" name="Spenerstraße" line="DD_10:20,DD_9:27" link="dd_926,dd_928"/>
+    <station id="dd_928" name="Bergmannstraße" line="DD_10:21,DD_9:28" link="dd_927,dd_929"/>
+    <station id="dd_929" name="Pohlandplatz" line="DD_10:22,DD_9:29" link="dd_928,dd_930"/>
+    <station id="dd_930" name="Gottleubaer Straße" line="DD_10:23,DD_9:30" link="dd_929,dd_931"/>
+    <station id="dd_931" name="Emanuel-Goldberg-Platz" line="DD_10:24,DD_9:31" link="dd_629,dd_930"/>
+    <!-- 11 -->
+    <station id="dd_1101" name="Ullersdorfer Platz" line="DD_11:1" link="dd_1102"/>
+    <station id="dd_1102" name="Grundstraße" line="DD_11:2" link="dd_1101,dd_1103"/>
+    <station id="dd_1103" name="Hegereiterstraße" line="DD_11:3" link="dd_1102,dd_1104"/>
+    <station id="dd_1104" name="Schwimmhalle Bühlau" line="DD_11:4" link="dd_1103,dd_1105"/>
+    <station id="dd_1105" name="Am Weißen Adler" line="DD_11:5" link="dd_1104,dd_1106"/>
+    <station id="dd_1106" name="Plattleite" line="DD_11:6" link="dd_1105,dd_1107"/>
+    <station id="dd_1107" name="Mordgrundbrücke" line="DD_11:7" link="dd_1106,dd_1108"/>
+    <station id="dd_1108" name="Elbschlösser" line="DD_11:8" link="dd_1107,dd_1109"/>
+    <station id="dd_1109" name="Wilhelminenstraße" line="DD_11:9" link="dd_1108,dd_1110"/>
+    <station id="dd_1110" name="Angelikastraße" line="DD_11:10" link="dd_1109,dd_1111"/>
+    <station id="dd_1111" name="Waldschlößchen" line="DD_11:11" link="dd_1110,dd_1112"/>
+    <station id="dd_1112" name="Nordstraße" line="DD_11:12" link="dd_1111,dd_1113"/>
+    <station id="dd_1113" name="Diakonissenkrankenhaus" line="DD_11:13" link="dd_1112,dd_1114"/>
+    <station id="dd_1114" name="Pulsnitzer Straße" line="DD_11:14" link="dd_1113,dd_615"/>
+    <station id="dd_615" name="Bautzner/Rothenburger Straße" line="DD_11:15,DD_13:18,DD_6:15,DD_8:21" link="dd_1114,dd_1317,dd_310,dd_616"/>
+    <station id="dd_310" name="Albertplatz" line="DD_11:16,DD_3:10,DD_6:14,DD_7:31,DD_8:20" link="dd_311,dd_615,dd_s113"/>
+    <station id="dd_s113" name="Bf Neustadt" line="DD_11:17,DD_3:9,DD_6:13,DD_7:32,DD_8:19,DD_S1:13,DD_S2:5,DD_S8:11" link="dd_308,dd_310,dd_437,dd_s112,dd_s114,dd_s204"/>
+    <station id="dd_437" name="Anton-/Leipziger Straße" line="DD_11:18,DD_4:37,DD_6:12,DD_9:14" link="dd_436,dd_438,dd_611,dd_s113"/>
+    <station id="dd_611" name="Kongresszentrum" line="DD_11:19,DD_6:11" link="dd_1120,dd_437,dd_610"/>
+    <station id="dd_1120" name="Am Zwingerteich" line="DD_11:20" link="dd_106,dd_611"/>
+    <station id="dd_315" name="Prager Straße" line="DD_11:22,DD_12:16,DD_3:15,DD_4:43,DD_7:26" link="dd_106,dd_108,dd_316,dd_727"/>
+    <station id="dd_316" name="Walpurgisstraße" line="DD_11:23,DD_3:16,DD_4:44,DD_7:25" link="dd_315,dd_317"/>
+    <station id="dd_317" name="Dresden Hbf Nord" line="DD_11:24,DD_3:17,DD_4:45,DD_7:24" link="dd_316,dd_446,dd_s116"/>
+    <station id="dd_448" name="Lennéplatz A" line="DD_11:27,DD_13:25,DD_4:48" link="dd_1128,dd_447,dd_449,dd_827"/>
+    <station id="dd_1128" name="Strehlener Platz" line="DD_11:28" link="dd_1129,dd_448"/>
+    <station id="dd_1129" name="Zellescher Weg" line="DD_11:29" link="dd_1128,dd_1130"/>
+    <station id="dd_1130" name="Räcknitzhöhe" line="DD_11:30" link="dd_1129,dd_1131"/>
+    <station id="dd_1131" name="Münzmeisterstraße" line="DD_11:31" link="dd_1130"/>
+    <!-- 12 -->
+    <station id="dd_1201" name="Leutewitz" line="DD_12:1" link="dd_1202"/>
+    <station id="dd_1202" name="Gottfried-Keller-Straße" line="DD_12:2" link="dd_1201,dd_1203"/>
+    <station id="dd_1203" name="Cossebauder Straße" line="DD_12:3" link="dd_1202,dd_1204"/>
+    <station id="dd_1204" name="Ockerwitzer Straße" line="DD_12:4" link="dd_1203,dd_1205"/>
+    <station id="dd_1205" name="Altcotta" line="DD_12:5" link="dd_1204,dd_1206"/>
+    <station id="dd_1206" name="Birkenhainer Straße" line="DD_12:6" link="dd_1205,dd_210"/>
+    <station id="dd_210" name="Pennricher Straße" line="DD_12:7,DD_2:10" link="dd_1206,dd_1208,dd_209,dd_211"/>
+    <station id="dd_1208" name="Conertplatz" line="DD_12:8" link="dd_210,dd_604"/>
+    <station id="dd_604" name="Bünaustraße" line="DD_12:9,DD_6:4,DD_7:13" link="dd_1208,dd_603,dd_605"/>
+    <station id="dd_605" name="Tharandter Straße" line="DD_12:10,DD_6:5,DD_7:14" link="dd_604,dd_606,dd_715"/>
+    <station id="dd_715" name="Oederaner Straße" line="DD_12:11,DD_7:15" link="dd_605,dd_716"/>
+    <station id="dd_716" name="Florastraße" line="DD_12:12,DD_7:16" link="dd_715,dd_s115"/>
+    <station id="dd_719" name="Schwimmhalle Freiberger Platz" line="DD_12:14,DD_7:19" link="dd_106,dd_718,dd_s115"/>
+    <station id="dd_1222" name="Gabelsbergerstraße" line="DD_12:22" link="dd_620,dd_925"/>
+    <station id="dd_620" name="Blasewitzer/Fetscherstraße" line="DD_12:23,DD_6:20" link="dd_1222,dd_619,dd_621"/>
+    <station id="dd_621" name="Augsburger Straße" line="DD_12:24,DD_6:21" link="dd_620,dd_622"/>
+    <station id="dd_622" name="Königsheimplatz" line="DD_12:25,DD_6:22" link="dd_621,dd_623"/>
+    <station id="dd_623" name="Lene-Glatzer-Straße" line="DD_12:26,DD_6:23" link="dd_622,dd_624"/>
+    <station id="dd_624" name="Prellerstraße" line="DD_12:27,DD_6:24" link="dd_623,dd_625"/>
+    <station id="dd_625" name="Schillerplatz" line="DD_12:28,DD_6:25" link="dd_624,dd_626"/>
+    <station id="dd_626" name="Jüngststraße" line="DD_12:29,DD_6:26" link="dd_625,dd_627"/>
+    <station id="dd_627" name="Heinrich-Schütz-Straße" line="DD_12:30,DD_6:27" link="dd_626,dd_628"/>
+    <station id="dd_628" name="Gustav-Freytag-Straße" line="DD_12:31,DD_6:28" link="dd_627,dd_629"/>
+    <station id="dd_630" name="Johannisfriedhof" line="DD_12:33,DD_6:30,DD_9:33" link="dd_629,dd_631"/>
+    <station id="dd_631" name="Tolkewitz, Schulcampus" line="DD_12:34,DD_6:31,DD_9:34" link="dd_630,dd_632"/>
+    <!-- 13 -->
+    <station id="dd_901" name="Riegelplatz" line="DD_13:1,DD_9:1" link="dd_902"/>
+    <station id="dd_902" name="Washingtonstraße" line="DD_13:2,DD_9:2" link="dd_901,dd_903"/>
+    <station id="dd_903" name="ElbePark" line="DD_13:3,DD_9:3" link="dd_902,dd_904"/>
+    <station id="dd_904" name="Sörnewitzer Straße" line="DD_13:4,DD_9:4" link="dd_903,dd_905"/>
+    <station id="dd_905" name="An der Flutrinne" line="DD_13:5,DD_9:5" link="dd_904,dd_906"/>
+    <station id="dd_906" name="Brockwitzer Straße" line="DD_13:6,DD_9:6" link="dd_905,dd_907"/>
+    <station id="dd_907" name="Trachauer Straße" line="DD_13:7,DD_9:7" link="dd_432,dd_906,dd_908"/>
+    <station id="dd_432" name="Mickten" line="DD_13:8,DD_4:32,DD_9:9" link="dd_431,dd_433,dd_907,dd_908"/>
+    <station id="dd_433" name="Altpieschen" line="DD_13:9,DD_4:33,DD_9:10" link="dd_1310,dd_432,dd_434"/>
+    <station id="dd_1310" name="Rathaus Pieschen" line="DD_13:10" link="dd_1311,dd_433"/>
+    <station id="dd_1311" name="Bürgerstraße" line="DD_13:11" link="dd_1310,dd_305"/>
+    <station id="dd_305" name="Liststraße" line="DD_13:12,DD_3:5" link="dd_1311,dd_304,dd_306,dd_736"/>
+    <station id="dd_736" name="Friedensstraße" line="DD_13:13,DD_7:36,DD_8:15" link="dd_305,dd_306,dd_s112"/>
+    <station id="dd_s112" name="Bischofsplatz" line="DD_13:14,DD_7:37,DD_8:14,DD_S1:12" link="dd_736,dd_738,dd_s111,dd_s113"/>
+    <station id="dd_738" name="Bischofsweg" line="DD_13:15,DD_7:38,DD_8:13" link="dd_1316,dd_739,dd_s112"/>
+    <station id="dd_1316" name="Alaunplatz" line="DD_13:16" link="dd_1317,dd_738"/>
+    <station id="dd_1317" name="Görlitzer Straße" line="DD_13:17" link="dd_1316,dd_615"/>
+    <station id="dd_616" name="Rosa-Luxemburg-Platz" line="DD_13:19,DD_6:16,DD_8:22" link="dd_615,dd_617"/>
+    <station id="dd_617" name="Sachsenallee" line="DD_13:20,DD_6:17,DD_8:23" link="dd_616,dd_618,dd_824"/>
+    <station id="dd_824" name="Dürerstraße" line="DD_13:21,DD_8:24" link="dd_617,dd_825"/>
+    <station id="dd_825" name="St.-Benno-Gymnasium" line="DD_13:22,DD_8:25" link="dd_824,dd_826"/>
+    <station id="dd_449" name="Zoo" line="DD_13:26,DD_4:49" link="dd_448,dd_450"/>
+    <station id="dd_450" name="Querallee" line="DD_13:27,DD_4:50" link="dd_449,dd_s117"/>
+    <station id="dd_s117" name="Strehlen" line="DD_13:28,DD_4:51,DD_S1:17,DD_S2:9" link="dd_450,dd_452,dd_s116,dd_s118"/>
+    <station id="dd_452" name="Wasaplatz" line="DD_13:29,DD_4:52" link="dd_453,dd_s117"/>
+    <station id="dd_453" name="Mockritzer Straße" line="DD_13:30,DD_4:53" link="dd_452,dd_454"/>
+    <station id="dd_454" name="Hugo-Bürkner-Straße" line="DD_13:31,DD_4:54" link="dd_453,dd_455"/>
+    <station id="dd_455" name="Cäcilienstraße" line="DD_13:32,DD_4:55" link="dd_454,dd_456"/>
+    <station id="dd_456" name="Eugen-Bracht-Straße" line="DD_13:33,DD_4:56" link="dd_455,dd_457"/>
+    <station id="dd_457" name="Otto-Dix-Ring" line="DD_13:34,DD_4:57" link="dd_456,dd_458"/>
+    <station id="dd_458" name="Wieckestraße" line="DD_13:35,DD_4:58" link="dd_457,dd_459"/>
+    <station id="dd_459" name="Lohrmannstraße" line="DD_13:36,DD_4:59" link="dd_458,dd_460"/>
+    <station id="dd_460" name="Hülßestraße" line="DD_13:37,DD_4:60" link="dd_459,dd_461"/>
+    <station id="dd_461" name="Altreick" line="DD_13:38,DD_4:61" link="dd_460,dd_462"/>
+    <station id="dd_462" name="Trattendorfer Straße" line="DD_13:39,DD_4:62" link="dd_123,dd_461"/>
+    <!-- 2 -->
+    <station id="dd_201" name="Betriebshof Gorbitz" line="DD_2:1,DD_7:5" link="dd_202,dd_704"/>
+    <station id="dd_202" name="Schlehenstraße" line="DD_2:2,DD_7:6" link="dd_201,dd_203"/>
+    <station id="dd_203" name="Kirschenstraße" line="DD_2:3,DD_7:7" link="dd_202,dd_204"/>
+    <station id="dd_204" name="Merianplatz" line="DD_2:4,DD_7:8" link="dd_203,dd_205"/>
+    <station id="dd_205" name="Amalie-Dietrich-Platz" line="DD_2:5,DD_7:9" link="dd_204,dd_206,dd_710"/>
+    <station id="dd_206" name="Dahlienweg" line="DD_2:6" link="dd_205,dd_207"/>
+    <station id="dd_207" name="Coventrystraße" line="DD_2:7" link="dd_206,dd_208"/>
+    <station id="dd_208" name="Hebbelplatz" line="DD_2:8" link="dd_207,dd_209"/>
+    <station id="dd_209" name="Chamissostraße" line="DD_2:9" link="dd_208,dd_210"/>
+    <station id="dd_211" name="Burgkstraße" line="DD_2:11" link="dd_210,dd_212"/>
+    <station id="dd_212" name="Semmelweisstraße" line="DD_2:12" link="dd_211,dd_213"/>
+    <station id="dd_213" name="Cottaer Straße" line="DD_2:13,DD_6:7" link="dd_103,dd_212,dd_606"/>
+    <station id="dd_216" name="Schweriner Straße" line="DD_2:16" link="dd_106,dd_s114"/>
+    <station id="dd_232" name="Rottwerndorfer Straße" line="DD_2:32" link="dd_120,dd_233"/>
+    <station id="dd_233" name="Altleuben" line="DD_2:33,DD_6:39" link="dd_232,dd_234,dd_638"/>
+    <station id="dd_234" name="Berthold-Haupt-Straße" line="DD_2:34,DD_6:40" link="dd_233,dd_235,dd_641"/>
+    <station id="dd_235" name="Heckenweg" line="DD_2:35" link="dd_234,dd_236"/>
+    <station id="dd_236" name="Meußlitzer Straße" line="DD_2:36" link="dd_235,dd_237"/>
+    <station id="dd_237" name="Freystraße" line="DD_2:37" link="dd_236"/>
+    <!-- 3 -->
+    <station id="dd_301" name="Wilder Mann" line="DD_3:1" link="dd_302"/>
+    <station id="dd_302" name="Dorothea-Erxleben-Straße" line="DD_3:2" link="dd_301,dd_303"/>
+    <station id="dd_303" name="Hubertusplatz" line="DD_3:3" link="dd_302,dd_304"/>
+    <station id="dd_304" name="Trachenberger Platz" line="DD_3:4" link="dd_303,dd_305"/>
+    <station id="dd_306" name="Großenhainer Platz" line="DD_3:6,DD_7:35,DD_8:16" link="dd_305,dd_307,dd_736"/>
+    <station id="dd_307" name="Lößnitzstraße" line="DD_3:7,DD_7:34,DD_8:17" link="dd_306,dd_308"/>
+    <station id="dd_308" name="Bf Neustadt (Hansastraße)" line="DD_3:8,DD_7:33,DD_8:18" link="dd_307,dd_s113"/>
+    <station id="dd_311" name="Carolaplatz" line="DD_3:11,DD_7:30" link="dd_310,dd_312"/>
+    <station id="dd_312" name="Neustädter Markt" line="DD_3:12,DD_4:39,DD_7:29,DD_9:16" link="dd_311,dd_313,dd_438,dd_440"/>
+    <station id="dd_313" name="Theaterplatz" line="DD_3:13,DD_4:41,DD_7:28,DD_9:18" link="dd_106,dd_312,dd_440,dd_727"/>
+    <station id="dd_319" name="Reichenbachstraße" line="DD_3:19,DD_8:31" link="dd_320,dd_s116"/>
+    <station id="dd_320" name="Nürnberger Platz" line="DD_3:20,DD_8:32" link="dd_319,dd_321"/>
+    <station id="dd_321" name="Münchner Platz" line="DD_3:21,DD_8:33" link="dd_320,dd_322"/>
+    <station id="dd_322" name="Plauen, Nöthnitzer Straße" line="DD_3:22,DD_8:34" link="dd_321,dd_323"/>
+    <station id="dd_323" name="Cämmerswalder Straße" line="DD_3:23" link="dd_322,dd_324"/>
+    <station id="dd_324" name="Kotteweg" line="DD_3:24" link="dd_323,dd_325"/>
+    <station id="dd_325" name="Saarstraße" line="DD_3:25" link="dd_324,dd_326"/>
+    <station id="dd_326" name="Achtbeeteweg" line="DD_3:26" link="dd_325,dd_327"/>
+    <station id="dd_327" name="Coschütz" line="DD_3:27" link="dd_326"/>
+    <!-- 4 -->
+    <station id="dd_401" name="Weinböhla, Rathausstraße" line="DD_4:1" link="dd_402"/>
+    <station id="dd_402" name="Gellertstraße" line="DD_4:2" link="dd_401,dd_403"/>
+    <station id="dd_403" name="Köhlerstraße" line="DD_4:3" link="dd_402,dd_404"/>
+    <station id="dd_404" name="Steinbacher Weg" line="DD_4:4" link="dd_403,dd_405"/>
+    <station id="dd_405" name="Auerstraße" line="DD_4:5" link="dd_404,dd_406"/>
+    <station id="dd_406" name="Salzstraße" line="DD_4:6" link="dd_405,dd_407"/>
+    <station id="dd_407" name="Rathaus Coswig" line="DD_4:7" link="dd_406,dd_408"/>
+    <station id="dd_408" name="Coswig Zentrum/Börse" line="DD_4:8" link="dd_407,dd_409"/>
+    <station id="dd_409" name="Radebeuler Straße" line="DD_4:9" link="dd_408,dd_410"/>
+    <station id="dd_410" name="Eisenbahnbrücke" line="DD_4:10" link="dd_409,dd_411"/>
+    <station id="dd_411" name="Gerhard-Hauptmann-Straße" line="DD_4:11" link="dd_410,dd_412"/>
+    <station id="dd_412" name="Johannisbergstraße" line="DD_4:12" link="dd_411,dd_413"/>
+    <station id="dd_413" name="Schloss Wackerbarth" line="DD_4:13" link="dd_412,dd_414"/>
+    <station id="dd_414" name="Radebeul West Flemmingstraße" line="DD_4:14" link="dd_413,dd_415"/>
+    <station id="dd_415" name="Moritzburger Straße" line="DD_4:15" link="dd_414,dd_416"/>
+    <station id="dd_416" name="Gradsteg" line="DD_4:16" link="dd_415,dd_417"/>
+    <station id="dd_417" name="Borstraße" line="DD_4:17" link="dd_416,dd_418"/>
+    <station id="dd_418" name="Dr.-Külz-Straße" line="DD_4:18" link="dd_417,dd_419"/>
+    <station id="dd_419" name="Zillerstraße" line="DD_4:19" link="dd_418,dd_420"/>
+    <station id="dd_420" name="Landesbühnen Sachsen" line="DD_4:20" link="dd_419,dd_421"/>
+    <station id="dd_421" name="Wasastraße" line="DD_4:21" link="dd_420,dd_422"/>
+    <station id="dd_422" name="Schildenstraße" line="DD_4:22" link="dd_421,dd_423"/>
+    <station id="dd_423" name="Hauptstraße" line="DD_4:23" link="dd_422,dd_424"/>
+    <station id="dd_424" name="Zinzendorfstraße" line="DD_4:24" link="dd_423,dd_s109"/>
+    <station id="dd_s109" name="Radebeul Ost" line="DD_4:25,DD_S1:9" link="dd_424,dd_426,dd_s108,dd_s110"/>
+    <station id="dd_426" name="Forststraße" line="DD_4:26" link="dd_427,dd_s109"/>
+    <station id="dd_427" name="Kleestraße" line="DD_4:27" link="dd_426,dd_s110"/>
+    <station id="dd_s110" name="Trachau" line="DD_4:28,DD_S1:10" link="dd_427,dd_429,dd_s109,dd_s111"/>
+    <station id="dd_429" name="Peschelstraße" line="DD_4:29" link="dd_430,dd_s110"/>
+    <station id="dd_430" name="Rankestraße" line="DD_4:30" link="dd_429,dd_431"/>
+    <station id="dd_431" name="Alttrachau" line="DD_4:31" link="dd_430,dd_432"/>
+    <station id="dd_434" name="Oschatzer Straße" line="DD_4:34,DD_9:11" link="dd_433,dd_435"/>
+    <station id="dd_435" name="Alexander-Puschkin-Platz" line="DD_4:35,DD_9:12" link="dd_434,dd_436"/>
+    <station id="dd_436" name="Alter Schlachthof" line="DD_4:36,DD_9:13" link="dd_435,dd_437"/>
+    <station id="dd_438" name="Palaisplatz" line="DD_4:38,DD_9:15" link="dd_312,dd_437"/>
+    <station id="dd_440" name="Neustädter Markt A" line="DD_4:40,DD_9:17" link="dd_312,dd_313"/>
+    <!-- 6 -->
+    <station id="dd_601" name="Wölfnitz" line="DD_6:1" link="dd_602"/>
+    <station id="dd_602" name="Koblenzer Straße" line="DD_6:2,DD_7:11" link="dd_601,dd_603,dd_710"/>
+    <station id="dd_603" name="Malterstraße" line="DD_6:3,DD_7:12" link="dd_602,dd_604"/>
+    <station id="dd_606" name="Wernerstraße" line="DD_6:6" link="dd_213,dd_605"/>
+    <station id="dd_610" name="Bf Mitte A" line="DD_6:10" link="dd_611,dd_s114"/>
+    <station id="dd_618" name="Permoserstraße" line="DD_6:18" link="dd_617,dd_619"/>
+    <station id="dd_619" name="Trinitatisplatz" line="DD_6:19" link="dd_618,dd_620"/>
+    <station id="dd_632" name="Wasserwerk Tolkewitz" line="DD_6:32,DD_9:35" link="dd_631,dd_633"/>
+    <station id="dd_633" name="Alttolkewitz" line="DD_6:33,DD_9:36" link="dd_632,dd_634"/>
+    <station id="dd_634" name="Hermann-Seidel-Straße" line="DD_6:34,DD_9:37" link="dd_633,dd_635"/>
+    <station id="dd_635" name="Leubener Straße" line="DD_6:35,DD_9:38" link="dd_634,dd_636,dd_939"/>
+    <station id="dd_636" name="Laibacher Straße" line="DD_6:36" link="dd_635,dd_637"/>
+    <station id="dd_637" name="Großglocknerstraße" line="DD_6:37" link="dd_636,dd_638"/>
+    <station id="dd_638" name="Friedhof Leuben" line="DD_6:38" link="dd_233,dd_637"/>
+    <station id="dd_641" name="Guerickestraße" line="DD_6:41" link="dd_234,dd_642"/>
+    <station id="dd_642" name="Straße des 17. Juni" line="DD_6:42" link="dd_641,dd_643"/>
+    <station id="dd_643" name="Försterlingstraße" line="DD_6:43" link="dd_642,dd_s120"/>
+    <station id="dd_s120" name="Niedersedlitz" line="DD_6:44,DD_S1:20,DD_S2:12" link="dd_643,dd_s119,dd_s121"/>
+    <!-- 7 -->
+    <station id="dd_701" name="Pennrich, Gleisschleife" line="DD_7:1" link="dd_702"/>
+    <station id="dd_702" name="Gompitz, Gompitzer Höhe" line="DD_7:2" link="dd_701,dd_703"/>
+    <station id="dd_703" name="Rudolf-Walther-Straße" line="DD_7:3" link="dd_702,dd_704"/>
+    <station id="dd_704" name="Altnossener Straße" line="DD_7:4" link="dd_201,dd_703"/>
+    <station id="dd_710" name="Julius-Vahlteich-Straße" line="DD_7:10" link="dd_205,dd_602"/>
+    <station id="dd_718" name="Freiberger Straße A" line="DD_7:18" link="dd_719,dd_s115"/>
+    <station id="dd_721" name="Webergasse" line="DD_7:21" link="dd_106,dd_722"/>
+    <station id="dd_727" name="Postplatz A" line="DD_7:27" link="dd_313,dd_315" other_link="postplatz:dd_106"/>
+    <station id="dd_739" name="Tannenstraße" line="DD_7:39,DD_8:12" link="dd_738,dd_740"/>
+    <station id="dd_740" name="Stauffenbergallee" line="DD_7:40,DD_8:11" link="dd_739,dd_741"/>
+    <station id="dd_741" name="Heeresbäckerei" line="DD_7:41,DD_8:10" link="dd_740,dd_s204"/>
+    <station id="dd_s204" name="Industriegelände" line="DD_7:42,DD_8:9,DD_S2:4,DD_S8:10" link="dd_741,dd_743,dd_s113,dd_s203"/>
+    <station id="dd_743" name="Hellersiedlung" line="DD_7:43,DD_8:8" link="dd_744,dd_s204"/>
+    <station id="dd_744" name="Moritzburger Weg" line="DD_7:44,DD_8:7" link="dd_743,dd_745"/>
+    <station id="dd_745" name="Infineon Süd" line="DD_7:45,DD_8:6" link="dd_744,dd_746,dd_805"/>
+    <station id="dd_746" name="Infineon Nord" line="DD_7:46" link="dd_745,dd_747"/>
+    <station id="dd_747" name="Karl-Marx-Straße" line="DD_7:47" link="dd_746,dd_748"/>
+    <station id="dd_748" name="Zur Neuen Brücke" line="DD_7:48" link="dd_747,dd_749"/>
+    <station id="dd_749" name="Käthe-Kollwitz-Platz" line="DD_7:49" link="dd_748,dd_750"/>
+    <station id="dd_750" name="Arkonastraße" line="DD_7:50" link="dd_749,dd_751"/>
+    <station id="dd_751" name="Industriepark Klotzsche" line="DD_7:51" link="dd_750,dd_752"/>
+    <station id="dd_752" name="Fuchsberg" line="DD_7:52" link="dd_751,dd_753"/>
+    <station id="dd_753" name="Hp Weixdorf Bad" line="DD_7:53" link="dd_752,dd_754"/>
+    <station id="dd_754" name="Weixdorf" line="DD_7:54" link="dd_753"/>
+    <!-- 8 -->
+    <station id="dd_801" name="Kiefernweg" line="DD_8:1" link="dd_802"/>
+    <station id="dd_802" name="Brunnenweg" line="DD_8:2" link="dd_801,dd_803"/>
+    <station id="dd_803" name="Festspielhaus Hellerau" line="DD_8:3" link="dd_802,dd_804"/>
+    <station id="dd_804" name="Heinrich-Tessenow-Weg" line="DD_8:4" link="dd_803,dd_805"/>
+    <station id="dd_805" name="Am Hellerrand" line="DD_8:5" link="dd_745,dd_804"/>
+    <!-- 9 -->
+    <station id="dd_908" name="Mickten A" line="DD_9:8" link="dd_432,dd_907"/>
+    <station id="dd_939" name="Kronstädter Platz" line="DD_9:39" link="dd_635"/>
+    <!-- Kirnitzschtalbahn -->
+    <station id="dd_kirnit01" name="Bad Schandau Kurpark" line="DD_KIRNIT:1" link="dd_kirnit02"/>
+    <station id="dd_kirnit02" name="Bad Schandau Botanischer Garten" line="DD_KIRNIT:2" link="dd_kirnit01,dd_kirnit03"/>
+    <station id="dd_kirnit03" name="Bad Schandau Waldhäus'l" line="DD_KIRNIT:3" link="dd_kirnit02,dd_kirnit04"/>
+    <station id="dd_kirnit04" name="Ostrauer Mühle Zeltplatz" line="DD_KIRNIT:4" link="dd_kirnit03,dd_kirnit05"/>
+    <station id="dd_kirnit05" name="Mittelndorfer Mühle" line="DD_KIRNIT:5" link="dd_kirnit04,dd_kirnit06"/>
+    <station id="dd_kirnit06" name="Kirnitzschtal Forsthaus" line="DD_KIRNIT:6" link="dd_kirnit05,dd_kirnit07"/>
+    <station id="dd_kirnit07" name="Kirnitzschtal Nasser Grund" line="DD_KIRNIT:7" link="dd_kirnit06,dd_kirnit08"/>
+    <station id="dd_kirnit08" name="Kirnitzschtal Beuthenfall" line="DD_KIRNIT:8" link="dd_kirnit07,dd_kirnit09"/>
+    <station id="dd_kirnit09" name="Lichtenhainer Wasserfall" line="DD_KIRNIT:9" link="dd_kirnit08"/>
+    <!-- S1 -->
+    <station id="dd_s101" name="Meißen Triebischtal" line="DD_S1:1" link="dd_s102"/>
+    <station id="dd_s102" name="Meißen Altstadt" line="DD_S1:2" link="dd_s101,dd_s103"/>
+    <station id="dd_s103" name="Meißen" line="DD_S1:3" link="dd_s102,dd_s104"/>
+    <station id="dd_s104" name="Neusörnewitz" line="DD_S1:4" link="dd_s103,dd_s105"/>
+    <station id="dd_s105" name="Coswig" line="DD_S1:5,DD_S6:10" link="dd_s104,dd_s106,dd_s609,dd_s611"/>
+    <station id="dd_s106" name="Radebeul-Zitzschewig" line="DD_S1:6" link="dd_s105,dd_s107"/>
+    <station id="dd_s107" name="Radebeul-Kötzschenbroda" line="DD_S1:7" link="dd_s106,dd_s108"/>
+    <station id="dd_s108" name="Radebeul-Weintraube" line="DD_S1:8" link="dd_s107,dd_s109"/>
+    <station id="dd_s111" name="Pieschen" line="DD_S1:11" link="dd_s110,dd_s112"/>
+    <station id="dd_s118" name="Reick" line="DD_S1:18,DD_S2:10" link="dd_s117,dd_s119"/>
+    <station id="dd_s121" name="Zschachwitz" line="DD_S1:21,DD_S2:13" link="dd_s120,dd_s122"/>
+    <station id="dd_s122" name="Heidenau" line="DD_S1:22,DD_S2:14" link="dd_s121,dd_s123"/>
+    <station id="dd_s123" name="Heidenau Süd" line="DD_S1:23,DD_S2:15" link="dd_s122,dd_s124"/>
+    <station id="dd_s124" name="Heidenau-Großsedlitz" line="DD_S1:24,DD_S2:16" link="dd_s123,dd_s125"/>
+    <station id="dd_s125" name="Pirna" line="DD_S1:25,DD_S2:17" link="dd_s124,dd_s126"/>
+    <station id="dd_s126" name="Obervogelgesang" line="DD_S1:26" link="dd_s125,dd_s127"/>
+    <station id="dd_s127" name="Stadt Wehlen" line="DD_S1:27" link="dd_s126,dd_s128"/>
+    <station id="dd_s128" name="Kurort Rathen" line="DD_S1:28" link="dd_s127,dd_s129"/>
+    <station id="dd_s129" name="Königstein" line="DD_S1:29" link="dd_s128,dd_s130"/>
+    <station id="dd_s130" name="Bad Schandau" line="DD_S1:30" link="dd_s129,dd_s131"/>
+    <station id="dd_s131" name="Krippen" line="DD_S1:31" link="dd_s130,dd_s132"/>
+    <station id="dd_s132" name="Schmilka-Hirschmühle" line="DD_S1:32" link="dd_s131,dd_s133"/>
+    <station id="dd_s133" name="Schöna" line="DD_S1:33" link="dd_s132"/>
+    <!-- S2 -->
+    <station id="dd_s201" name="Flughafen" line="DD_S2:1" link="dd_s202"/>
+    <station id="dd_s202" name="Grenzstraße" line="DD_S2:2" link="dd_s201,dd_s203"/>
+    <station id="dd_s203" name="Klotzsche" line="DD_S2:3,DD_S8:9" link="dd_s202,dd_s204,dd_s808"/>
+    <!-- S3 -->
+    <station id="dd_s301" name="Freiberg" line="DD_S3:1" link="dd_s302"/>
+    <station id="dd_s302" name="Muldenhütten" line="DD_S3:2" link="dd_s301,dd_s303"/>
+    <station id="dd_s303" name="Niederbobritzsch" line="DD_S3:3" link="dd_s302,dd_s304"/>
+    <station id="dd_s304" name="Klingenberg-Colmnitz" line="DD_S3:4" link="dd_s303,dd_s305"/>
+    <station id="dd_s305" name="Edle Krone" line="DD_S3:5" link="dd_s304,dd_s306"/>
+    <station id="dd_s306" name="Tharandt" line="DD_S3:6" link="dd_s305,dd_s307"/>
+    <station id="dd_s307" name="Freital-Hainsberg West" line="DD_S3:7" link="dd_s306,dd_s308"/>
+    <station id="dd_s308" name="Freital-Hainsberg" line="DD_S3:8" link="dd_s307,dd_s309"/>
+    <station id="dd_s309" name="Freital-Deuben" line="DD_S3:9" link="dd_s308,dd_s310"/>
+    <station id="dd_s310" name="Freital-Potschappel" line="DD_S3:10" link="dd_s309,dd_s311"/>
+    <station id="dd_s311" name="Plauen" line="DD_S3:11" link="dd_s116,dd_s310"/>
+    <!-- S6 -->
+    <station id="dd_s601" name="Elsterwerda-Biehla" line="DD_S6:1" link="dd_s602"/>
+    <station id="dd_s602" name="Elsterwerda" line="DD_S6:2" link="dd_s601,dd_s603"/>
+    <station id="dd_s603" name="Prösen Ost" line="DD_S6:3" link="dd_s602,dd_s604"/>
+    <station id="dd_s604" name="Frauenhain" line="DD_S6:4" link="dd_s603,dd_s605"/>
+    <station id="dd_s605" name="Zabeltitz" line="DD_S6:5" link="dd_s604,dd_s606"/>
+    <station id="dd_s606" name="Großenhain Cottbusser Bf" line="DD_S6:6" link="dd_s605,dd_s607"/>
+    <station id="dd_s607" name="Priesewitz" line="DD_S6:7" link="dd_s606,dd_s608"/>
+    <station id="dd_s608" name="Niederau" line="DD_S6:8" link="dd_s607,dd_s609"/>
+    <station id="dd_s609" name="Weinböhla Hp" line="DD_S6:9" link="dd_s105,dd_s608"/>
+    <station id="dd_s611" name="Radebeul-Naundorf" line="DD_S6:11" link="dd_s105,dd_s612"/>
+    <station id="dd_s612" name="Niderwartha" line="DD_S6:12" link="dd_s611,dd_s613"/>
+    <station id="dd_s613" name="Cossebaude" line="DD_S6:13" link="dd_s612,dd_s614"/>
+    <station id="dd_s614" name="Stetzsch" line="DD_S6:14" link="dd_s613,dd_s615"/>
+    <station id="dd_s615" name="Kemnitz" line="DD_S6:15" link="dd_s614,dd_s616"/>
+    <station id="dd_s616" name="Cotta" line="DD_S6:16" link="dd_s615,dd_s617"/>
+    <station id="dd_s617" name="Friedrichstadt" line="DD_S6:17" link="dd_s116,dd_s616"/>
+    <!-- S8 -->
+    <station id="dd_s801" name="Kamenz" line="DD_S8:1" link="dd_s802"/>
+    <station id="dd_s802" name="Bischheim-Gersdorf" line="DD_S8:2" link="dd_s801,dd_s803"/>
+    <station id="dd_s803" name="Pulsnitz" line="DD_S8:3" link="dd_s802,dd_s804"/>
+    <station id="dd_s804" name="Pulsnitz Süd" line="DD_S8:4" link="dd_s803,dd_s805"/>
+    <station id="dd_s805" name="Großröhrsdorf" line="DD_S8:5" link="dd_s804,dd_s806"/>
+    <station id="dd_s806" name="Kleinröhrsdorf" line="DD_S8:6" link="dd_s805,dd_s807"/>
+    <station id="dd_s807" name="Radeberg" line="DD_S8:7" link="dd_s806,dd_s808"/>
+    <station id="dd_s808" name="Langebrück" line="DD_S8:8" link="dd_s203,dd_s807"/>
+  </stations>
+</tube>

@@ -1,5 +1,5 @@
 package Mail::DMARC::Report::Store::SQL::Grammars::PostgreSQL;
-our $VERSION = '2.20261110';
+our $VERSION = '2.20261212';
 use strict;
 use warnings;
 use feature 'signatures';
@@ -27,6 +27,10 @@ sub and_arg( $self, $column, $operator = undef ) {
     $column =~ s/(\w+)\.(\w+)/"$1"."$2"/ if $column =~ /\./;
 
     return " AND $column $operator ?";
+}
+
+sub and_ip_arg( $self, $column ) {
+    return $self->and_arg($column);
 }
 
 sub report_record_id {
@@ -481,7 +485,7 @@ Mail::DMARC::Report::Store::SQL::Grammars::PostgreSQL - Grammar for working with
 
 =head1 VERSION
 
-version 2.20261110
+version 2.20261212
 
 =head1 SYPNOSIS
 

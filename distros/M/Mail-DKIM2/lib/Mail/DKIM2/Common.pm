@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 use Email::MIME;
 use Email::MIME::ContentType ();
@@ -99,6 +99,8 @@ our @EXPORT_OK = qw(
     MAX_CHAIN_LENGTH
     MAX_CHAIN_NUMBER
     MAX_SIGNATURE_ITEMS
+    MAX_FIELD_LENGTH
+    MAX_RECIPIENTS
     FUTURE_LIMIT
     EXPIRY
     chain_length_error
@@ -149,6 +151,24 @@ use constant MAX_CHAIN_NUMBER => 99;
 # thousands of each (the -08 contract, D3). The same limit as the key
 # prefetch's; refused before any key is fetched.
 use constant MAX_SIGNATURE_ITEMS => 8;
+
+# Local policy, not the draft's (2026-12-11): the most octets one header
+# field may take, from the start of its name to the end of its last line,
+# its folds included and the final line break not. A message with a DKIM2
+# field and a longer field is a PERMERROR ("header field too long"), the
+# Signer refuses one, and a Message-Instance that would be longer takes
+# the null body Recipe. Every field is parsed and hashed, and nothing
+# longer is real mail.
+use constant MAX_FIELD_LENGTH => 65536;
+
+# Local policy, not the draft's (2026-12-11): the most addresses one
+# DKIM2-Signature's rt= may carry. A verifier refuses a field with more
+# ("has more than 100 recipients"), after every syntax error, the tag
+# checks and the exploded flag, before the duplicate Selector, the item
+# limit and any key fetch; the Signer refuses to sign for more. Nothing
+# real sends one copy to more than this: a list host delivers one
+# recipient per transaction so that rt= names one.
+use constant MAX_RECIPIENTS => 100;
 
 # The PERMERROR for a message over MAX_CHAIN_LENGTH, or undef. Takes an
 # Email::MIME, or a hashref of field counts keyed by lower-cased name for a
@@ -463,6 +483,24 @@ two digits). See L</chain_number_error($field, $tag, $n)>.
 -08 sets no limit, and each item may cost a key lookup and a signature
 check. The Verifier refuses a field with more, before fetching any key,
 as "has more than 8 signatures". New in 0.28.
+
+=head2 MAX_FIELD_LENGTH
+
+65536: the most octets one header field may take, from the start of its
+name to the end of its last line, folds included, the final line break
+not. Local policy. The Verifier gives C<PERMERROR: header field too long>
+for a message with a DKIM2 field and a longer one; the Signer refuses to
+sign one, or to emit a DKIM2-Signature longer; and
+C<< MessageInstance->calculate >> gives a Message-Instance that would be
+longer the null body Recipe, or dies if it is still too long. New in 0.37.
+
+=head2 MAX_RECIPIENTS
+
+100: the most addresses one DKIM2-Signature's C<rt=> may carry. Local
+policy. The Verifier refuses a field with more, as "has more than 100
+recipients", after its syntax errors, missing tags and exploded flag and
+before the duplicate Selector, the item limit and any key fetch; the Signer
+refuses to sign for more. New in 0.37.
 
 =head1 CHAIN NUMBERS
 

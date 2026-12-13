@@ -14,6 +14,13 @@
 #include "kaleid/shape.h"
 #include "kaleid/scene.h"
 #include "kaleid/kaleidoscope.h"
+#include "kaleid/space.h"
+#include "kaleid/room.h"
+#include "kaleid/solid.h"
+#include "kaleid/light.h"
+#include "kaleid/scene3.h"
+#include "kaleid/threads.h"
+#include "kaleid/tube.h"
 
 #ifdef KALEID_WITH_FRAMES
 #include "vidfrm/vidfrm.h"
@@ -564,7 +571,7 @@ static void shape_checks(void)
         s.sides = 5;
         s.second = 1;
         s.solid = 256;
-        s.far   = 256;
+        s.how_far   = 256;
         at.x = at.y = 30000;
         at.turn  = 0x12345678u;
         at.swell = 0;
@@ -629,7 +636,7 @@ static void shape_checks(void)
         s.kind   = KALEID_DISC;
         s.second = 1;
         s.third  = 2;
-        s.far    = 256;
+        s.how_far    = 256;
         s.rim    = 2000;
         kaleid_shape_ready(&ready, &s, &at, 0);
         kaleid_ready_weights(&w, &ready, -1000, 30000 + 11000, 30000, 0, 3);
@@ -667,7 +674,7 @@ static void shape_checks(void)
     s.second = 1;
     s.third  = 2;
     s.solid  = 256;
-    s.far    = 256;
+    s.how_far    = 256;
     s.across = 1;
     at.x = at.y = 30000;
     at.turn  = 0;
@@ -685,12 +692,12 @@ static void shape_checks(void)
     kaleid_ready_weights(&w, &ready, 9000, 9000, 30000, 0, 4);
     wrong += w.of[0] != KALEID_WEIGHTS_SUM;
     check(wrong == 0, "a shape whose colours run from side to side is its first at one side, half of each at its middle and its second at the other");
-    s.far = 128;
+    s.how_far = 128;
     s.to  = KALEID_TO_INK;
     kaleid_shape_ready(&ready, &s, &at, 0);
     kaleid_ready_weights(&w, &ready, 0, 42000, 30000, 0, 4);
     wrong += w.of[0] != KALEID_WEIGHTS_SUM / 2 || w.of[2] != KALEID_WEIGHTS_SUM / 2;
-    s.far    = 999;
+    s.how_far    = 999;
     s.across = 0;
     s.to     = KALEID_TO_LIGHT;
     kaleid_shape_ready(&ready, &s, &at, 0);
@@ -707,7 +714,7 @@ static void shape_checks(void)
     wrong += w.of[2] != 0;
     s.rim    = 0;
     s.to     = KALEID_TO_SECOND;
-    s.far    = 256;
+    s.how_far    = 256;
     s.hollow = 4000;
     kaleid_shape_ready(&ready, &s, &at, 0);
     wrong += ready.deep != 2000 || kaleid_ready_distance(&ready, 40000, 30000) != -2000 || kaleid_ready_distance(&ready, 30000, 30000) != 8000;
@@ -832,7 +839,7 @@ static void scene_checks(void)
 
             if ((!p->times_x && !p->times_y) || scene.shape[s].first >= colours || scene.shape[s].second >= colours
                 || scene.shape[s].kind < 0 || scene.shape[s].kind >= KALEID_SHAPES || scene.shape[s].solid < 170 || scene.shape[s].solid > 256 || scene.shape[s].third != colours
-                || scene.shape[s].to > KALEID_TO_INK || scene.shape[s].far > 256)
+                || scene.shape[s].to > KALEID_TO_INK || scene.shape[s].how_far > 256)
                 wrong++;
             /* A whole loop on, every shape is where it began, and so is
              * the plane they lie on. */
@@ -1299,6 +1306,389 @@ static void chain_checks(void)
     free(two);
 }
 
+/* ---- space: rays, mirrors and the box room --------------------------------------- */
+
+/* Whether a over b is under c over d, for b and d over nought, with the
+ * two products worked out in 128 bits from halves of 32: another way to
+ * the answer the engine reaches in 64. */
+static int under(int64_t a, int64_t b, int64_t c, int64_t d)
+{
+    uint64_t left[2], right[2], x, y, low, mid_one, mid_two, high;
+    int n;
+
+    for (n = 0; n < 2; n++) {
+        x = (uint64_t)(n ? c : a);
+        y = (uint64_t)(n ? b : d);
+        low     = (x & 0xFFFFFFFFu) * (y & 0xFFFFFFFFu);
+        mid_one = (x >> 32) * (y & 0xFFFFFFFFu);
+        mid_two = (x & 0xFFFFFFFFu) * (y >> 32);
+        high    = (x >> 32) * (y >> 32);
+        mid_one += low >> 32;
+        mid_two += mid_one & 0xFFFFFFFFu;
+        (n ? right : left)[0] = (mid_two << 32) | (low & 0xFFFFFFFFu);
+        (n ? right : left)[1] = high + (mid_one >> 32) + (mid_two >> 32);
+    }
+    return left[1] < right[1] || (left[1] == right[1] && left[0] < right[0]);
+}
+
+static void space_checks(void)
+{
+    kaleid_room room;
+    kaleid_ray ray, back;
+    kaleid_solid ball[KALEID_SOLIDS_MOST + 1];
+    kaleid_met met;
+    kaleid_sight sight = { 4, 800, 85 };
+    kaleid_eye eye;
+    kaleid_light light;
+    kaleid_colours given, palette;
+    kaleid_weights w;
+    int32_t at[3], way[3], toward[3];
+    int64_t upper = 0, lower = 0;
+    uint8_t *frame = malloc(64 * 48 * 4);
+    unsigned long wrong = 0;
+    uint32_t n, images = 0, sum, i;
+    int k, first;
+
+    check(kaleid_near(7, 2) == 4 && kaleid_near(-7, 2) == -4 && kaleid_near(5, 3) == 2 && kaleid_near(0, 9) == 0 && kaleid_near(INT64_C(-4611686018427387904), 3) < 0,
+          "the nearest whole number to a fraction, a half going away from nought either side of it");
+    check(kaleid_room_box(NULL, 1, 1, 1) == KALEID_E_ARGUMENT && kaleid_room_box(&room, 0, 1, 1) == KALEID_E_ARGUMENT && kaleid_room_box(&room, 1, -1, 1) == KALEID_E_ARGUMENT
+          && kaleid_room_box(&room, 1, 1, KALEID_ROOM_MOST + 1) == KALEID_E_ARGUMENT && kaleid_room_box(&room, 70000, 90000, KALEID_ROOM_MOST) == KALEID_OK
+          && room.mirrors == 6 && room.dims == 3, "a box has three sizes over nought and no more than a room may be, and six mirrors");
+    /* A million rays: the mirror met first is the one a making in 128
+     * bits gives, and the image of an image is the ray. */
+    kaleid_room_box(&room, 70000, 90000, 110000);
+    for (n = 0; n < 1000000; n++) {
+        int64_t best_upper = 0, best_lower = 0, this_upper, this_lower;
+        int want = -1;
+        unsigned m;
+
+        for (k = 0; k < 3; k++) {
+            at[k]  = (int32_t)drawn(k == 0 ? 70001 : k == 1 ? 90001 : 110001);
+            way[k] = (int32_t)drawn(1u << 28) - (1 << 27);
+        }
+        if (kaleid_room_ray(&ray, &room, at, way) != KALEID_OK)
+            continue;
+        for (m = 0; m < 6; m++)
+            if (kaleid_ray_meets(&ray, &room.mirror[m], 3, &this_upper, &this_lower) && (want < 0 || under(this_upper, this_lower, best_upper, best_lower))) {
+                want       = (int)m;
+                best_upper = this_upper;
+                best_lower = this_lower;
+            }
+        first = kaleid_first_of(&ray, room.mirror, 6, 3, &upper, &lower);
+        if (first != want || upper != best_upper || lower != best_lower)
+            wrong++;
+        back = ray;
+        kaleid_ray_image(&back, &room.mirror[n % 6], 3);
+        kaleid_ray_image(&back, &room.mirror[n % 6], 3);
+        if (memcmp(&back, &ray, sizeof ray) != 0)
+            wrong++;
+    }
+    check(wrong == 0, "a million rays in a box: the mirror met first is the one a making in 128 bits gives, and the image of an image is the ray");
+    at[0] = at[1] = at[2] = 1000;
+    way[0] = way[1] = way[2] = 0;
+    check(kaleid_room_ray(&ray, &room, at, way) == KALEID_E_ARGUMENT && kaleid_room_ray(NULL, &room, at, way) == KALEID_E_ARGUMENT
+          && kaleid_room_ray(&ray, NULL, at, way) == KALEID_E_ARGUMENT && kaleid_room_ray(&ray, &room, NULL, way) == KALEID_E_ARGUMENT
+          && kaleid_room_ray(&ray, &room, at, NULL) == KALEID_E_ARGUMENT, "a ray is not made of nothing, nor of a way of no length");
+    way[0] = KALEID_WAY_MOST;
+    wrong = kaleid_room_ray(&ray, &room, at, way) != KALEID_E_ARGUMENT;
+    way[0] = -KALEID_WAY_MOST;
+    wrong += kaleid_room_ray(&ray, &room, at, way) != KALEID_E_ARGUMENT;
+    way[0] = 5;
+    at[2] = KALEID_EYE_MOST;
+    wrong += kaleid_room_ray(&ray, &room, at, way) != KALEID_E_ARGUMENT;
+    at[2] = -KALEID_EYE_MOST;
+    wrong += kaleid_room_ray(&ray, &room, at, way) != KALEID_E_ARGUMENT;
+    check(wrong == 0, "nor of a place or a way further from nought than it may be");
+
+    /* An eye outside the box is brought into it, and one too far outside
+     * is refused. */
+    at[0] = 70000 + 3000;
+    at[1] = -2000;
+    at[2] = 1000;
+    kaleid_room_ray(&ray, &room, at, way);
+    check(kaleid_room_within(&room, &ray, &images) == KALEID_OK && images == 2 && ray.eye.at[0] == 70000 - 3000 && ray.eye.at[1] == 2000 && ray.way.at[0] == -5
+          && kaleid_room_within(&room, &ray, NULL) == KALEID_OK && kaleid_room_within(NULL, &ray, &images) == KALEID_E_ARGUMENT
+          && kaleid_room_within(&room, NULL, &images) == KALEID_E_ARGUMENT, "an eye past two mirrors of a box is brought into it by two images");
+    at[0] = 70000 * 70;
+    kaleid_room_ray(&ray, &room, at, way);
+    back = ray;
+    check(kaleid_room_within(&room, &back, &images) == KALEID_E_FOLD && kaleid_ray_followed(&room, NULL, 0, &ray, &sight, &met) == KALEID_E_FOLD,
+          "and one seventy boxes away is refused, since a ray takes no more than 64 images");
+
+    /* Balls, and what is no following. */
+    memset(ball, 0, sizeof ball);
+    for (n = 0; n <= KALEID_SOLIDS_MOST; n++) {
+        ball[n].making = KALEID_BALL;
+        ball[n].at[0]  = 10000 + (int32_t)(n % 4) * 15000;
+        ball[n].at[1]  = 12000 + (int32_t)(n / 4 % 4) * 20000;
+        ball[n].at[2]  = 14000 + (int32_t)(n / 16) * 30000;
+        ball[n].reach  = 5000;
+        ball[n].colour = n % 3;
+    }
+    at[0] = 35000;
+    at[1] = 45000;
+    at[2] = 55000;
+    way[0] = 3;
+    way[1] = 1;
+    way[2] = -2;
+    kaleid_room_ray(&ray, &room, at, way);
+    wrong = kaleid_ray_followed(NULL, ball, 6, &ray, &sight, &met) != KALEID_E_ARGUMENT || kaleid_ray_followed(&room, ball, 6, NULL, &sight, &met) != KALEID_E_ARGUMENT
+         || kaleid_ray_followed(&room, ball, 6, &ray, &sight, NULL) != KALEID_E_ARGUMENT || kaleid_ray_followed(&room, NULL, 6, &ray, &sight, &met) != KALEID_E_ARGUMENT
+         || kaleid_ray_followed(&room, ball, 6, &ray, NULL, &met) != KALEID_E_ARGUMENT
+         || kaleid_ray_followed(&room, ball, KALEID_SOLIDS_MOST + 1, &ray, &sight, &met) != KALEID_E_ARGUMENT;
+    sight.depth = KALEID_DEPTH_MOST + 1;
+    wrong += kaleid_ray_followed(&room, ball, 6, &ray, &sight, &met) != KALEID_E_ARGUMENT;
+    sight.depth = KALEID_DEPTH_MOST;
+    wrong += kaleid_ray_followed(&room, ball, KALEID_SOLIDS_MOST, &ray, &sight, &met) != KALEID_OK;
+    sight.depth = 4;
+    check(wrong == 0, "a ray is followed in a room, to somewhere, among no more solids and through no more mirrors than may be");
+    memset(&back, 0, sizeof back);
+    back.eye = ray.eye;
+    check(kaleid_ray_followed(&room, ball, 6, &back, &sight, &met) == KALEID_E_ARGUMENT, "and a ray with a way of no length is followed nowhere");
+    /* A room with no mirror in a ray's way lets it leave. */
+    room.mirrors = 0;
+    check(kaleid_ray_followed(&room, NULL, 0, &ray, &sight, &met) == KALEID_OK && met.ended == KALEID_MET_LEFT && met.solid == -1 && met.mirrors == 0,
+          "a ray that meets no mirror and no solid leaves");
+    room.mirrors = 6;
+
+    /* The eye. */
+    toward[0] = 30000;
+    toward[1] = 80000;
+    toward[2] = 50000;
+    check(kaleid_eye_looking(NULL, at, toward, 52000) == KALEID_E_ARGUMENT && kaleid_eye_looking(&eye, NULL, toward, 52000) == KALEID_E_ARGUMENT
+          && kaleid_eye_looking(&eye, at, NULL, 52000) == KALEID_E_ARGUMENT && kaleid_eye_looking(&eye, at, toward, 0) == KALEID_E_ARGUMENT
+          && kaleid_eye_looking(&eye, at, at, 52000) == KALEID_E_ARGUMENT, "an eye is somewhere, looks somewhere else and has a lens");
+    toward[0] = at[0];
+    toward[1] = at[1];
+    toward[2] = at[2] + 500;
+    wrong = kaleid_eye_looking(&eye, at, toward, 52000) != KALEID_E_ARGUMENT;
+    toward[0] = 30000;
+    toward[1] = 80000;
+    toward[2] = 50000;
+    wrong += kaleid_eye_looking(&eye, at, toward, 52000) != KALEID_OK;
+    {
+        /* Its three ways are each of length one and square to each other. */
+        int64_t one = (int64_t)KALEID_SINE_ONE * KALEID_SINE_ONE, across = 0, along[3] = { 0, 0, 0 };
+
+        for (k = 0; k < 3; k++) {
+            along[0] += (int64_t)eye.ahead[k] * eye.ahead[k];
+            along[1] += (int64_t)eye.right[k] * eye.right[k];
+            along[2] += (int64_t)eye.up[k] * eye.up[k];
+            across   += llabs((int64_t)eye.ahead[k] * eye.right[k]) > 0 ? (int64_t)eye.ahead[k] * eye.right[k] : 0;
+        }
+        for (k = 0; k < 3; k++)
+            wrong += llabs(along[k] - one) > one / 100000;
+        wrong += llabs(across) > one / 100000 || eye.up[2] <= 0;
+    }
+    kaleid_eye_way(way, &eye, 64, 48, 0, 0);
+    wrong += kaleid_room_ray(&ray, &room, eye.at, way) != KALEID_OK;
+    kaleid_eye_way(way, &eye, 4096, 4096, 4095, 4095);
+    wrong += kaleid_room_ray(&ray, &room, eye.at, way) != KALEID_OK;
+    eye.lens = 4 * KALEID_ONE;
+    kaleid_eye_way(way, &eye, 4096, 4096, 0, 4095);
+    wrong += kaleid_room_ray(&ray, &room, eye.at, way) != KALEID_OK || kaleid_eye_grain(&eye, 4096, 16) != 1024;
+    eye.lens = 52000;
+    check(wrong == 0, "an eye's three ways are of length one and square to each other, and its way through any pixel of any frame is a way a ray may have");
+
+    /* The look, and a frame. */
+    memset(&given, 0, sizeof given);
+    given.count = 3;
+    for (i = 0; i < 3; i++)
+        given.rgb[i][i] = 200;
+    kaleid_palette(&palette, &given);
+    memset(&light, 0, sizeof light);
+    light.from[2] = KALEID_SINE_ONE;
+    light.lit     = 96;
+    light.shade   = 120;
+    light.outline = 800;
+    light.dim     = 22;
+    wrong = 0;
+    for (n = 0; n < 20000; n++) {
+        for (k = 0; k < 3; k++)
+            way[k] = (int32_t)drawn(1u << 20) - (1 << 19);
+        sight.depth = n % 9;
+        if (kaleid_room_ray(&ray, &room, at, way) != KALEID_OK || kaleid_ray_followed(&room, ball, 20, &ray, &sight, &met) != KALEID_OK)
+            continue;
+        kaleid_lit(&w, &light, ball, &met, palette.count, 85);
+        for (i = 0, sum = 0; i < palette.count; i++)
+            sum += w.of[i];
+        if (sum != KALEID_WEIGHTS_SUM || (met.ended != KALEID_MET_SOLID && met.nearest == KALEID_FAR_OFF && w.of[3] != KALEID_WEIGHTS_SUM))
+            wrong++;
+    }
+    check(wrong == 0, "what 20,000 rays met, as weights: they sum to 65,536, and a ray that met nothing and passed nothing is all ink");
+    check(kaleid_space_frame(frame, &room, ball, 20, &eye, &light, &palette, 6, 64, 48) == KALEID_OK
+          && kaleid_space_frame(NULL, &room, ball, 20, &eye, &light, &palette, 6, 64, 48) == KALEID_E_ARGUMENT
+          && kaleid_space_frame(frame, NULL, ball, 20, &eye, &light, &palette, 6, 64, 48) == KALEID_E_ARGUMENT
+          && kaleid_space_frame(frame, &room, ball, 20, NULL, &light, &palette, 6, 64, 48) == KALEID_E_ARGUMENT
+          && kaleid_space_frame(frame, &room, ball, 20, &eye, NULL, &palette, 6, 64, 48) == KALEID_E_ARGUMENT
+          && kaleid_space_frame(frame, &room, ball, 20, &eye, &light, NULL, 6, 64, 48) == KALEID_E_ARGUMENT
+          && kaleid_space_frame(frame, &room, ball, 20, &eye, &light, &given, 6, 0, 48) == KALEID_E_ARGUMENT
+          && kaleid_space_frame(frame, &room, ball, 20, &eye, &light, &palette, 6, 64, 0) == KALEID_E_ARGUMENT
+          && kaleid_space_frame(frame, &room, ball, 20, &eye, &light, &palette, KALEID_DEPTH_MOST + 1, 64, 48) == KALEID_E_ARGUMENT,
+          "a frame of a room is drawn somewhere, of a room, from an eye, in a light and a palette, and to no more depth than may be");
+    /* An eye further off than an eye may be has no ray to follow. */
+    eye.at[1] = KALEID_EYE_MOST;
+    check(kaleid_space_frame(frame, &room, ball, 20, &eye, &light, &palette, 6, 64, 48) == KALEID_E_ARGUMENT, "nor from an eye further off than an eye may be");
+    eye.at[1] = at[1];
+    given.count = 2;
+    check(kaleid_space_frame(frame, &room, ball, 20, &eye, &light, &given, 6, 64, 48) == KALEID_E_ARGUMENT && kaleid_solid_look() == KALEID_SOLID_LOOK,
+          "and a palette has ink and light beside one colour at the least");
+    free(frame);
+}
+
+/* ---- solids ----------------------------------------------------------------------- */
+
+static void solid_checks(void)
+{
+    kaleid_body body;
+    kaleid_solid solid;
+    kaleid_room room;
+    kaleid_ray ray;
+    kaleid_met met;
+    kaleid_sight sight = { 6, 655, 90 };
+    int32_t at[3] = { 30000, 30000, 30000 }, from[3], way[3], place[3], facing[3];
+    int64_t how_far = 0, nearest = 0, nearest_far = 0;
+    unsigned long wrong = 0;
+    int making, kind, k;
+    uint32_t n;
+
+    /* Every making of every flat shape, at the extremes of 32 bits, for
+     * the arithmetic alone, and then at sizes it may have. */
+    for (making = 0; making < KALEID_MAKINGS; making++)
+        for (kind = 0; kind < KALEID_SHAPES; kind++) {
+            memset(&body, 0, sizeof body);
+            body.making       = making;
+            body.flat.kind    = kind;
+            body.flat.size    = INT32_MAX;
+            body.flat.other   = INT32_MAX;
+            body.flat.sides   = 5;
+            body.flat.how_far = 256;
+            body.flat.hollow  = kind % 2 ? INT32_MAX : 0;
+            body.size  = INT32_MAX;
+            body.thick = INT32_MAX;
+            body.round = INT32_MAX;
+            for (k = 0; k < 3; k++) {
+                place[k] = k == 1 ? INT32_MIN : INT32_MAX;
+                way[k]   = k == 2 ? -KALEID_SINE_ONE : 0;
+            }
+            kaleid_solid_ready(&solid, &body, place, 0xFFFFFFFFu, 0x80000000u, 12345u);
+            for (k = 0; k < 3; k++)
+                from[k] = k == 1 ? INT32_MAX : INT32_MIN;
+            (void)kaleid_solid_distance(&solid, from);
+            (void)kaleid_solid_met(&solid, from, way, INT64_C(1) << 40, INT32_MAX, 8, &how_far, &nearest, &nearest_far);
+            kaleid_solid_faces(facing, &solid, from);
+            body.flat.size = body.flat.other = body.size = body.thick = body.round = INT32_MIN;
+            body.flat.hollow = INT32_MIN;
+            kaleid_solid_ready(&solid, &body, at, 0, 0, 0);
+            if (solid.reach < 0 || solid.thick != 0 || solid.round != 0)
+                wrong++;
+            (void)kaleid_solid_distance(&solid, from);
+            /* A solid 9,000 across at the middle of a box: under nought
+             * at a place inside it and over it far away. */
+            body.flat.size   = 9000;
+            body.flat.other  = kind == KALEID_DROP ? 20000 : 4000;
+            body.flat.hollow = 0;
+            body.size  = 9000;
+            body.thick = 3000;
+            body.round = making == KALEID_TURNED ? 9000 : 0;
+            kaleid_solid_ready(&solid, &body, at, 0x20000000u, 0x10000000u, 0x30000000u);
+            from[0] = 200000;
+            from[1] = -90000;
+            from[2] = 70000;
+            if (kaleid_solid_distance(&solid, from) < 100000 || solid.reach < 9000)
+                wrong++;
+        }
+    check(wrong == 0, "every making of every flat shape: far from a place far away, with nothing left undefined at the extremes of 32 bits");
+
+    /* A coin 12,000 across and 4,000 thick, and rays at it. */
+    memset(&body, 0, sizeof body);
+    body.making       = KALEID_SLAB;
+    body.flat.kind    = KALEID_DISC;
+    body.flat.size    = 12000;
+    body.flat.how_far = 256;
+    body.thick        = 2000;
+    kaleid_solid_ready(&solid, &body, at, 0, 0, 0);
+    way[0] = way[1] = 0;
+    way[2] = KALEID_SINE_ONE;
+    from[0] = from[1] = 30000;
+    from[2] = 8000;
+    wrong = kaleid_solid_met(&solid, from, way, 60000, 500, 8, &how_far, &nearest, &nearest_far) != 1 || how_far < 20000 - 9 || how_far > 20000;
+    /* Stopped short of it by what bounds this part of the ray. */
+    wrong += kaleid_solid_met(&solid, from, way, 15000, 500, 8, &how_far, &nearest, &nearest_far) != 0;
+    /* Begun inside the ball that bounds it, and inside it. */
+    from[2] = 25000;
+    wrong += kaleid_solid_met(&solid, from, way, 60000, 500, 8, &how_far, &nearest, &nearest_far) != 1 || how_far < 3000 - 9 || how_far > 3000;
+    from[2] = 30000;
+    wrong += kaleid_solid_met(&solid, from, way, 60000, 500, 8, &how_far, &nearest, &nearest_far) != 1 || how_far != 0;
+    /* Passing its ball by, with a margin under nought. */
+    from[0] = 60000;
+    from[2] = 8000;
+    wrong += kaleid_solid_met(&solid, from, way, 60000, -5, 8, &how_far, &nearest, &nearest_far) != 0 || nearest < (INT64_C(1) << 61);
+    /* Passing within the margin of its rim, and noted. */
+    from[0] = 30000 + 12000 + 300;
+    wrong += kaleid_solid_met(&solid, from, way, 60000, 500, 8, &how_far, &nearest, &nearest_far) != 0 || nearest < 290 || nearest > 300 || nearest_far < 19000
+          || nearest_far > 26000;
+    /* Through its ball and no nearer than the margin: nothing is noted. */
+    from[0] = 30000 + 12000 + 900;
+    wrong += kaleid_solid_met(&solid, from, way, 60000, 500, 8, &how_far, &nearest, &nearest_far) != 0 || nearest < (INT64_C(1) << 61);
+    kaleid_solid_faces(facing, &solid, from);
+    check(wrong == 0, "a ray at a coin meets its face, or stops short of it, begins inside it, passes it by, or passes within the margin of its rim and is noted");
+    /* A ray that creeps along a face a hair above it takes every step it
+     * may and is said to have missed. */
+    from[0] = 18500;
+    from[1] = 30000;
+    from[2] = 32000 + 9;
+    way[0] = KALEID_SINE_ONE;
+    way[2] = 0;
+    check(kaleid_solid_met(&solid, from, way, 60000, 500, 8, &how_far, &nearest, &nearest_far) == 0 && nearest == 9,
+          "a ray that runs a hair above a face for longer than its steps reach has missed it, and came that near");
+
+    /* A million places and a thousand rays among six solids of every
+     * making in a box: a ray and its image in a mirror meet the same. */
+    kaleid_room_box(&room, 65536, 65536, 65536);
+    {
+        kaleid_solid six[6];
+        static const int makings[6] = { 1, 2, 1, 2, 0, 1 }, kinds[6] = { 7, 0, 8, 4, 0, 1 };
+
+        for (n = 0; n < 6; n++) {
+            memset(&body, 0, sizeof body);
+            body.making       = makings[n];
+            body.flat.kind    = kinds[n];
+            body.flat.size    = 7000 + 500 * (int32_t)n;
+            body.flat.other   = 3500;
+            body.flat.sides   = 5;
+            body.flat.how_far = 256;
+            body.size  = 6000;
+            body.thick = 2000;
+            body.round = makings[n] == KALEID_TURNED ? 5000 : 0;
+            place[0] = 14000 + (int32_t)(n % 3) * 18000;
+            place[1] = 16000 + (int32_t)(n / 3) * 30000;
+            place[2] = 20000 + (int32_t)(n * 7 % 4) * 9000;
+            kaleid_solid_ready(&six[n], &body, place, n * 0x1F000000u, n * 0x0B000000u, n * 0x25000000u);
+        }
+        wrong = 0;
+        for (n = 0; n < 3000; n++) {
+            kaleid_met other;
+            kaleid_ray image;
+
+            from[0] = 33000;
+            from[1] = 5000;
+            from[2] = 36000;
+            for (k = 0; k < 3; k++)
+                way[k] = (int32_t)drawn(1u << 20) - (1 << 19);
+            if (kaleid_room_ray(&ray, &room, from, way) != KALEID_OK)
+                continue;
+            if (kaleid_ray_followed(&room, six, 6, &ray, &sight, &met) != KALEID_OK)
+                wrong++;
+            image = ray;
+            kaleid_ray_image(&image, &room.mirror[n % 6], 3);
+            if (kaleid_ray_followed(&room, six, 6, &image, &sight, &other) != KALEID_OK || memcmp(&met, &other, sizeof met) != 0)
+                wrong++;
+        }
+        check(wrong == 0, "3,000 rays among six solids of every making: each meets what its image in a mirror meets, to the last number");
+    }
+}
+
 /* ---- phase 24: the video and check two --------------------------------------------------- */
 
 static int stop_at = 0, called = 0;
@@ -1309,6 +1699,604 @@ static int each_counts(void *with, uint32_t done, uint32_t of)
     (void)of;
     called++;
     return stop_at && done >= (uint32_t)stop_at;
+}
+
+/* Rows shared among threads. */
+static uint8_t rows_done[1000];
+
+static int rows_marked(void *with, uint32_t from, uint32_t to)
+{
+    const uint32_t *fails_at = with;
+    uint32_t row;
+    int code = KALEID_OK;
+
+    for (row = from; row < to; row++) {
+        rows_done[row]++;
+        /* Two rows cannot be done, each for another reason. */
+        if (fails_at && (row == *fails_at || row == *fails_at + 300))
+            code = row == *fails_at ? KALEID_E_FOLD : KALEID_E_MEMORY;
+    }
+    return code;
+}
+
+static void thread_checks(void)
+{
+    static const unsigned counts[7] = { 0, 1, 2, 3, 7, 64, 1000 };
+    unsigned long wrong = 0;
+    uint32_t fails_at = 400, row, rows;
+    unsigned n;
+    int code;
+
+    check(kaleid_threads_here() >= 1, "a machine runs one thread at once at the least");
+    for (n = 0; n < 7; n++)
+        for (rows = 0; rows <= 1000; rows += rows < 3 ? 1 : 331) {
+            memset(rows_done, 0, sizeof rows_done);
+            if (kaleid_rows_shared(counts[n], rows, rows_marked, NULL) != KALEID_OK || kaleid_threads_started() >= KALEID_THREADS_MOST)
+                wrong++;
+            for (row = 0; row < 1000; row++)
+                if (rows_done[row] != (row < rows))
+                    wrong++;
+        }
+    check(wrong == 0, "on any number of threads every row is done once and no other, whether there are no rows, fewer rows than threads or a thousand");
+    wrong = 0;
+    for (n = 0; n < 7; n++) {
+        memset(rows_done, 0, sizeof rows_done);
+        code = kaleid_rows_shared(counts[n], 1000, rows_marked, &fails_at);
+        if (code != KALEID_E_FOLD)
+            wrong++;
+        for (row = 0; row < 1000; row++)
+            if (rows_done[row] != 1)
+                wrong++;
+    }
+    check(wrong == 0, "where rows cannot be done, every row is tried all the same, and the answer is that of the lowest of them");
+    check(kaleid_rows_shared(4, 10, NULL, NULL) == KALEID_E_ARGUMENT, "and no work is no work");
+    kaleid_threads_refused(0);
+    memset(rows_done, 0, sizeof rows_done);
+    code = kaleid_rows_shared(8, 1000, rows_marked, NULL);
+    for (wrong = 0, row = 0; row < 1000; row++)
+        wrong += rows_done[row] != 1;
+    check(code == KALEID_OK && wrong == 0 && kaleid_threads_started() == 0, "with no thread to be had the caller's own does every row");
+    kaleid_threads_refused(3);
+    memset(rows_done, 0, sizeof rows_done);
+    code = kaleid_rows_shared(8, 1000, rows_marked, NULL);
+    for (wrong = 0, row = 0; row < 1000; row++)
+        wrong += rows_done[row] != 1;
+    check(code == KALEID_OK && wrong == 0 && kaleid_threads_started() <= 3, "and with three to be had, three and the caller's own");
+    kaleid_threads_refused(UINT_MAX);
+}
+
+/* Realms inside realms. */
+static void zoom_checks(void)
+{
+    kaleid_zoomed z, next;
+    kaleid_colours colours;
+    kaleid_how how;
+    kaleid_link links[3];
+    kaleid *k = NULL;
+    const kaleid_scene *scene = NULL;
+    uint8_t *one = malloc(48 * 48 * 4);
+    uint32_t ring = 0, realm = 0, inked = 0, n;
+    unsigned long wrong = 0;
+    unsigned bits, r;
+    int32_t x = 0, y = 0;
+    int code;
+
+    check(kaleid_power(0) == UINT32_C(1) << 30 && kaleid_power(65536) == UINT32_C(1) << 31 && kaleid_power(UINT32_MAX) == UINT32_C(1) << 31
+          && kaleid_power(32768) == 1518500250u && kaleid_power(1) > kaleid_power(0), "2 to the power of a part of one runs from one to two, and no further");
+    /* Every ratio, at the corners of what a frame may be, at every sixth
+     * of a realm's time: a place anywhere in the frame is in a ring. */
+    for (bits = 1; bits <= 3; bits++)
+        for (n = 0; n < 6; n++) {
+            uint32_t wide = n % 2 ? 4096 : 16, high = n % 3 ? 4096 : 16, part = n * 13107;
+
+            if (kaleid_zoom_at(&z, wide, high, bits, part) != KALEID_OK || z.rings < 1 || z.rings > KALEID_RINGS_MOST) {
+                wrong++;
+                continue;
+            }
+            for (r = 0; r < 400; r++) {
+                int32_t across = (int32_t)drawn(2 * wide) - (int32_t)wide, up = (int32_t)drawn(2 * high) - (int32_t)high;
+
+                ring = kaleid_zoom_ring(&z, across, up, &x, &y, &inked);
+                if (ring >= z.rings || inked > 256)
+                    wrong++;
+            }
+            ring = kaleid_zoom_ring(&z, 0, 0, &x, &y, &inked);
+            if (ring != z.rings - 1 || x || y)
+                wrong++;
+        }
+    check(wrong == 0, "at every ratio, in the smallest frame and the largest, a place is in a ring of those told apart, and the middle is in the last of them");
+    kaleid_zoom_at(&z, 1080, 1080, 2, 65535);
+    kaleid_zoom_at(&next, 1080, 1080, 2, 0);
+    for (wrong = 0, r = 0; r + 1 < KALEID_RINGS_MOST; r++)
+        wrong += z.out[r + 1] > next.out[r] || next.out[r] - z.out[r + 1] > next.out[r] / 10000 + 1;
+    check(wrong == 0 && next.within[0] == UINT64_MAX, "when a realm's time is up each ring is where the ring outside it was, and the first has no edge in the frame");
+    check(kaleid_zoom_at(NULL, 48, 48, 2, 0) == KALEID_E_ARGUMENT && kaleid_zoom_at(&z, 0, 48, 2, 0) == KALEID_E_ARGUMENT && kaleid_zoom_at(&z, 48, 0, 2, 0) == KALEID_E_ARGUMENT
+          && kaleid_zoom_at(&z, 4097, 48, 2, 0) == KALEID_E_ARGUMENT && kaleid_zoom_at(&z, 48, 4097, 2, 0) == KALEID_E_ARGUMENT && kaleid_zoom_at(&z, 48, 48, 0, 0) == KALEID_E_ARGUMENT
+          && kaleid_zoom_at(&z, 48, 48, 4, 0) == KALEID_E_ARGUMENT && kaleid_zoom_at(&z, 48, 48, 2, 65536) == KALEID_E_ARGUMENT, "there are no rings of nothing, of no frame, at no ratio or past a realm's time");
+    /* A kaleidoscope that zooms in. */
+    colours_given(&colours);
+    how_given(&how, 48, 1);
+    how.zoom = 4;
+    memset(links, 0, sizeof links);
+    links[0].seed = (const uint8_t *)"tulip";
+    links[1].seed = (const uint8_t *)"amber";
+    links[2].seed = (const uint8_t *)"glass";
+    links[0].len  = links[1].len = links[2].len = 5;
+    code = kaleid_make_chain(&k, &colours, links, 3, 1, &how, NULL);
+    check(code == KALEID_OK && kaleid_part_realm(k, 2, &scene) && scene && kaleid_part_realm(k, 0, NULL) && !kaleid_part_realm(k, 3, NULL) && !kaleid_part_realm(NULL, 0, NULL)
+          && !kaleid_part_tube(k, 0, NULL, NULL, NULL) && !kaleid_part_solid(k, 0, NULL, NULL) && kaleid_blend_seconds_of(k) == 0,
+          "a kaleidoscope that zooms in has a realm for each seed, and no blend");
+    check(kaleid_frame(k, 7, 0, one) == KALEID_OK && kaleid_ring_at(k, 7, 0, 24, 24, &ring, &realm, &x, &y, &inked) == KALEID_OK && ring > 0 && realm < 3
+          && kaleid_ring_at(k, 7, 0, 0, 0, &ring, &realm, &x, &y, &inked) == KALEID_OK && ring == 0 && realm == 0
+          && kaleid_ring_at(NULL, 7, 0, 0, 0, &ring, &realm, &x, &y, &inked) == KALEID_E_ARGUMENT && kaleid_ring_at(k, 7, 0, 0, 0, NULL, &realm, &x, &y, &inked) == KALEID_E_ARGUMENT
+          && kaleid_ring_at(k, 7, 0, 0, 0, &ring, NULL, &x, &y, &inked) == KALEID_E_ARGUMENT && kaleid_ring_at(k, 7, 0, 0, 0, &ring, &realm, NULL, &y, &inked) == KALEID_E_ARGUMENT
+          && kaleid_ring_at(k, 7, 0, 0, 0, &ring, &realm, &x, NULL, &inked) == KALEID_E_ARGUMENT && kaleid_ring_at(k, 7, 0, 0, 0, &ring, &realm, &x, &y, NULL) == KALEID_E_ARGUMENT
+          && kaleid_ring_at(k, 7, 0, 48, 0, &ring, &realm, &x, &y, &inked) == KALEID_E_ARGUMENT && kaleid_ring_at(k, 7, 0, 0, 48, &ring, &realm, &x, &y, &inked) == KALEID_E_ARGUMENT
+          && kaleid_ring_at(k, 7, 17, 0, 0, &ring, &realm, &x, &y, &inked) == KALEID_E_ARGUMENT,
+          "a frame of it is drawn, its corner is in the realm whose time it is and its middle in a ring inside, and nothing is in no ring");
+    kaleid_free(k);
+    k = NULL;
+    how.zoom = 3;
+    code = kaleid_make_chain(&k, &colours, links, 3, 1, &how, NULL);
+    how.zoom = 4;
+    links[1].solid = 1;
+    check(code == KALEID_E_ARGUMENT && kaleid_make_chain(&k, &colours, links, 3, 1, &how, NULL) == KALEID_E_ARGUMENT && k == NULL, "there is no zoom at a ratio of 3, and none with a solid seed in it");
+    links[1].solid = 0;
+    links[2].tube  = 1;
+    check(kaleid_make_chain(&k, &colours, links, 3, 1, &how, NULL) == KALEID_E_ARGUMENT && k == NULL, "nor with a seed seen down a tube");
+    how.zoom = 0;
+    code = kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL);
+    check(code == KALEID_OK && kaleid_ring_at(k, 0, 0, 1, 1, &ring, &realm, &x, &y, &inked) == KALEID_E_ARGUMENT && !kaleid_part_realm(k, 0, NULL),
+          "and a kaleidoscope that does not zoom has no rings and no realms");
+    kaleid_free(k);
+    free(one);
+}
+
+/* A tube of mirrors seen down its length. */
+static void tube_checks(void)
+{
+    static const int kinds[5] = { KALEID_ROSETTE, KALEID_RECTANGLE, KALEID_TRIANGLE_45, KALEID_TRIANGLE_60, KALEID_TRIANGLE_30 };
+    kaleid_arrangement a;
+    kaleid_tube tube;
+    kaleid_tube_choice choice;
+    kaleid_arrived arrived;
+    kaleid_reached reached;
+    kaleid_eye eye;
+    kaleid_colours colours;
+    kaleid_how how;
+    kaleid_link links[2];
+    kaleid *k = NULL;
+    const kaleid_scene *scene = NULL;
+    const kaleid_tube *had = NULL;
+    uint32_t length = 0, n, phase;
+    unsigned long wrong = 0, outside = 0;
+    int32_t at[3], way[3];
+    int kind, code, i;
+
+    /* A tube of each kind of flat mirrors, as long as one may be: rays
+     * of any way from inside it and from far outside, and their images
+     * in walls moved as far as a number goes. */
+    for (kind = 0; kind < 5; kind++) {
+        memset(&a, 0, sizeof a);
+        a.kind       = kinds[kind];
+        a.copies     = 2 * (2 + 5 * (unsigned)kind % 11);
+        a.box_along  = 92682;
+        a.box_across = 40000 + 6000 * kind;
+        if (kaleid_tube_made(&tube, &a, KALEID_TUBE_MOST * (KALEID_ONE / 100)) != KALEID_OK) {
+            wrong++;
+            continue;
+        }
+        for (n = 0; n < 3000; n++) {
+            for (i = 0; i < 3; i++) {
+                at[i]  = (int32_t)drawn(n % 2 ? 2 * KALEID_ROOM_MOST : KALEID_ONE / 2) - (n % 2 ? KALEID_ROOM_MOST : 0);
+                way[i] = (int32_t)drawn(2 * KALEID_WAY_MOST - 1) - (KALEID_WAY_MOST - 1);
+            }
+            way[0] |= 1;
+            code = kaleid_tube_seen(&tube, at, way, n % 3 ? -1 : (int)(n % tube.room.mirrors), n % 5 ? 0 : (int32_t)n - 1500, n % 33, 90, &arrived);
+            if (code != KALEID_OK || arrived.dark > 128)
+                wrong++;
+            code = kaleid_tube_seen(&tube, at, way, (int)(n % tube.room.mirrors), n % 2 ? INT32_MAX : INT32_MIN, 8, 90, &arrived);
+            if (code != KALEID_OK && code != KALEID_E_FOLD)
+                wrong++;
+        }
+        /* Its eye is in the tube all the way round the loop, and looks
+         * down it. */
+        kaleid_tube_chosen(&choice, (const uint8_t *)"tulip", 5);
+        for (phase = 0; phase < 16; phase++) {
+            kaleid_tube_eye(&eye, &tube, &choice, phase << 28);
+            if (eye.at[2] < 0 || eye.at[2] > tube.length || eye.ahead[2] < KALEID_SINE_ONE / 2)
+                outside++;
+        }
+    }
+    check(wrong == 0, "down a tube of each kind of flat mirrors, a ray of any way from inside it or out arrives or does not, and nothing worse");
+    check(outside == 0, "and its eye is within its length all round the loop, looking down it");
+    memset(&a, 0, sizeof a);
+    a.kind       = KALEID_RECTANGLE;
+    a.box_across = 50000;
+    check(kaleid_tube_made(NULL, &a, KALEID_ONE) == KALEID_E_ARGUMENT && kaleid_tube_made(&tube, NULL, KALEID_ONE) == KALEID_E_ARGUMENT
+          && kaleid_tube_made(&tube, &a, 0) == KALEID_E_ARGUMENT && kaleid_tube_made(&tube, &a, 9 * KALEID_ONE) == KALEID_E_ARGUMENT
+          && kaleid_tube_made(&tube, &a, 3 * KALEID_ONE) == KALEID_OK && tube.room.mirrors == 4,
+          "a tube is made of mirrors, from one to eight lengths long, and of a rectangle it has four walls");
+    a.box_across = 0;
+    check(kaleid_tube_made(&tube, &a, 3 * KALEID_ONE) == KALEID_E_ARGUMENT, "and not of a cell that is no way across");
+    a.box_across = 50000;
+    kaleid_tube_made(&tube, &a, 3 * KALEID_ONE);
+    at[0] = at[1] = 20000;
+    at[2] = 0;
+    way[0] = way[1] = 0;
+    way[2] = 1;
+    check(kaleid_tube_seen(NULL, at, way, -1, 0, 8, 90, &arrived) == KALEID_E_ARGUMENT && kaleid_tube_seen(&tube, at, way, -1, 0, 8, 90, NULL) == KALEID_E_ARGUMENT
+          && kaleid_room_reached(&tube.room, at, way, -1, 0, 8, KALEID_ONE, NULL) == KALEID_E_ARGUMENT
+          && kaleid_tube_seen(&tube, at, way, -1, 0, 8, 90, &arrived) == KALEID_OK && arrived.ended == KALEID_MET_SOLID && arrived.u == 20000 && arrived.v == 20000
+          && arrived.walls == 0 && arrived.dark == 0
+          && kaleid_room_reached(&tube.room, at, way, -1, 0, 8, KALEID_ONE, &reached) == KALEID_OK && reached.how_far == KALEID_ONE,
+          "a ray straight down a tube arrives where it set out from, through no wall, and nothing arrives nowhere");
+    /* A kaleidoscope seen down a tube. */
+    colours_given(&colours);
+    how_given(&how, 48, 1);
+    memset(links, 0, sizeof links);
+    links[0].seed = links[1].seed = (const uint8_t *)"tulip";
+    links[0].len  = links[1].len  = 5;
+    links[0].tube = 1;
+    code = kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL);
+    check(code == KALEID_OK && kaleid_part_tube(k, 0, &scene, &had, &length) && scene && had && length >= 250 && length <= 430
+          && kaleid_part_tube(k, 0, NULL, NULL, NULL) && !kaleid_part_tube(k, 1, NULL, NULL, NULL) && !kaleid_part_tube(NULL, 0, NULL, NULL, NULL)
+          && !kaleid_part_solid(k, 0, NULL, NULL), "a kaleidoscope seen down a tube has a flat scene and a tube from two and a half to four and three tenths cells long, and is not solid");
+    {
+        kaleid_arrived at_pixel;
+
+        check(kaleid_arrived_at(k, 0, 0, 24, 24, &at_pixel) == KALEID_OK && at_pixel.ended == KALEID_MET_SOLID && kaleid_arrived_at(NULL, 0, 0, 1, 1, &at_pixel) == KALEID_E_ARGUMENT
+              && kaleid_arrived_at(k, 0, 0, 1, 1, NULL) == KALEID_E_ARGUMENT && kaleid_arrived_at(k, 0, 0, 48, 1, &at_pixel) == KALEID_E_ARGUMENT
+              && kaleid_arrived_at(k, 0, 0, 1, 48, &at_pixel) == KALEID_E_ARGUMENT && kaleid_arrived_at(k, 0, 17, 1, 1, &at_pixel) == KALEID_E_ARGUMENT,
+              "the ray of a pixel of it arrives at the end of the tube, and there is no such ray of nothing or of a pixel the frame has not got");
+    }
+    kaleid_free(k);
+    k = NULL;
+    links[0].solid = 1;
+    code = kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL);
+    links[0].solid  = 0;
+    links[0].length = KALEID_TUBE_MOST + 1;
+    check(code == KALEID_E_ARGUMENT && kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL) == KALEID_E_ARGUMENT && k == NULL,
+          "a seed both solid and down a tube is refused, and so is a tube longer than one may be");
+    /* What a caller says in a seed's place, out of its range. */
+    {
+        kaleid_scene flat;
+        kaleid_scene3 space;
+        uint32_t motion = 9, still = 9, lens = 9;
+        kaleid *said = NULL;
+        kaleid_link one;
+        unsigned long refused = 0;
+
+        check(kaleid_scene_make_said(&flat, (const uint8_t *)"x", 1, 3, 0, 0, 0, KALEID_SHAPES_SAID_LEAST - 1) == KALEID_E_ARGUMENT
+              && kaleid_scene_make_said(&flat, (const uint8_t *)"x", 1, 3, 0, 0, 0, KALEID_SHAPES_HELD + 1) == KALEID_E_ARGUMENT
+              && kaleid_scene_make_said(&flat, (const uint8_t *)"x", 1, 3, 0, 0, 0, KALEID_SHAPES_HELD) == KALEID_OK && flat.shapes == KALEID_SHAPES_HELD
+              && kaleid_scene_make_said(&flat, (const uint8_t *)"x", 1, 3, 0, 0, 0, KALEID_SHAPES_SAID_LEAST) == KALEID_OK && flat.shapes == KALEID_SHAPES_SAID_LEAST,
+              "a flat scene is made with from 6 to 40 shapes said, and no fewer or more");
+        check(kaleid_scene3_make_said(&space, (const uint8_t *)"x", 1, 3, -1, 0, 0, KALEID_BODIES_HELD + 1, 0) == KALEID_E_ARGUMENT
+              && kaleid_scene3_make_said(&space, (const uint8_t *)"x", 1, 3, -1, 0, 0, 0, KALEID_LENS_LEAST - 1) == KALEID_E_ARGUMENT
+              && kaleid_scene3_make_said(&space, (const uint8_t *)"x", 1, 3, -1, 0, 0, 0, KALEID_LENS_MOST + 1) == KALEID_E_ARGUMENT
+              && kaleid_scene3_make_said(&space, (const uint8_t *)"x", 1, 3, -1, 0, 0, KALEID_BODIES_HELD, KALEID_LENS_MOST) == KALEID_OK
+              && space.solids == KALEID_BODIES_HELD && space.lens_said == KALEID_LENS_MOST && space.lens == 4 * 65536
+              && kaleid_scene3_make_said(&space, (const uint8_t *)"x", 1, 3, -1, 0, 0, 1, KALEID_LENS_LEAST) == KALEID_OK && space.solids == 1,
+              "a scene in space is made with from 1 to 16 solids said and a lens from 30 to 400, and no other");
+        for (n = 0; n < 6; n++) {
+            memset(&one, 0, sizeof one);
+            one.seed = (const uint8_t *)"tulip";
+            one.len  = 5;
+            one.tube = n >= 4;
+            if (n == 0)
+                one.motion = KALEID_MOTION_MOST + 2;
+            if (n == 1)
+                one.eye = KALEID_EYE_ROUND + 1;
+            if (n == 2)
+                one.shapes = KALEID_SHAPES_HELD + 1;
+            if (n == 3) {
+                one.solid  = 1;
+                one.solids = KALEID_BODIES_HELD + 1;
+            }
+            if (n == 4)
+                one.lens = KALEID_LENS_MOST + 1;
+            if (n == 5)
+                one.lens = KALEID_LENS_LEAST - 1;
+            refused += kaleid_make_chain(&said, &colours, &one, 1, 1, &how, NULL) == KALEID_E_ARGUMENT && said == NULL;
+        }
+        check(refused == 6, "and a kaleidoscope is not made with motion, an eye, shapes, solids or a lens out of its range");
+        memset(&one, 0, sizeof one);
+        one.seed   = (const uint8_t *)"tulip";
+        one.len    = 5;
+        one.tube   = 1;
+        one.motion = 1;
+        one.eye    = KALEID_EYE_STILL;
+        one.lens   = 123;
+        code = kaleid_make_chain(&said, &colours, &one, 1, 1, &how, NULL);
+        check(code == KALEID_OK && kaleid_part_moves(said, 0, &motion, &still, &lens) && motion == 0 && still == 1 && lens == 123
+              && !kaleid_part_moves(said, 1, &motion, &still, &lens) && !kaleid_part_moves(NULL, 0, &motion, &still, &lens)
+              && !kaleid_part_moves(said, 0, NULL, &still, &lens) && !kaleid_part_moves(said, 0, &motion, NULL, &lens) && !kaleid_part_moves(said, 0, &motion, &still, NULL),
+              "what is said in a seed's place is what the seed then has: no motion, an eye that stays and a lens of 123");
+        kaleid_free(said);
+    }
+    links[0].length = KALEID_TUBE_LEAST - 1;
+    code = kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL);
+    links[0].length = KALEID_TUBE_LEAST;
+    check(code == KALEID_E_ARGUMENT && kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL) == KALEID_OK && kaleid_part_tube(k, 0, NULL, NULL, &length) && length == KALEID_TUBE_LEAST,
+          "and one shorter, while one of the least length is made");
+    kaleid_free(k);
+}
+
+/* What a seed chooses in space, and a kaleidoscope that is solid. */
+static void room_checks(void)
+{
+    static const char *const seeds[4] = { "tulip", "amber", "glass", "" };
+    kaleid_colours colours;
+    kaleid_how how;
+    kaleid_held held;
+    kaleid_link links[3];
+    kaleid_scene3 scene, again;
+    kaleid_room room;
+    kaleid_solid solid[KALEID_BODIES_MOST];
+    kaleid_eye eye, eye_again;
+    kaleid_light light;
+    kaleid_weights w;
+    kaleid_point p;
+    const kaleid_scene3 *seen = NULL;
+    const kaleid_room *in = NULL;
+    const kaleid_scene *flat = NULL;
+    const kaleid_arrangement *a = NULL;
+    kaleid *k = NULL, *alone = NULL;
+    uint8_t *one = malloc(48 * 48 * 4), *two = malloc(48 * 48 * 4), rgba[4];
+    unsigned long wrong = 0, inside = 0, moved = 0;
+    int32_t u = 0, v = 0;
+    uint32_t i, n, sum;
+    int kind, code;
+
+    /* Every room for four seeds at 16 places of the loop: the scene is
+     * made, the eye is outside every solid, and one turn of the loop on
+     * it is where it was. */
+    for (kind = -1; kind < KALEID_ROOMS; kind++)
+        for (n = 0; n < 4; n++) {
+            uint32_t colours_given_it = 2 + (uint32_t)(kind + 1 + (int)n * 5) % 15;
+
+            if (kaleid_scene3_make(&scene, (const uint8_t *)seeds[n], strlen(seeds[n]), colours_given_it, kind, kind >= KALEID_ROOM_ROSETTE ? 2 + 10 * (n % 2) : 0, 0) != KALEID_OK
+                || kaleid_scene3_room(&room, &scene) != KALEID_OK || (kind >= 0 && scene.room != kind)
+                || scene.solids < KALEID_BODIES_LEAST || scene.solids > KALEID_BODIES_MOST) {
+                wrong++;
+                continue;
+            }
+            for (i = 0; i < 16; i++) {
+                uint32_t phase = kaleid_phase(i, 16), s;
+
+                if (kaleid_scene3_at(&scene, &room, phase, solid, &eye, &light) != KALEID_OK) {
+                    wrong++;
+                    continue;
+                }
+                for (s = 0; s < scene.solids; s++)
+                    if (kaleid_solid_distance(&solid[s], eye.at) <= 0)
+                        inside++;
+                (void)kaleid_scene3_at(&scene, &room, kaleid_phase(i + 16, 16), solid, &eye_again, &light);
+                if (memcmp(&eye, &eye_again, sizeof eye))
+                    moved++;
+            }
+        }
+    check(wrong == 0, "a scene in space is made in each of the rooms and stands at every place of its loop");
+    check(inside == 0, "its eye is inside no solid");
+    check(moved == 0, "and a turn of the loop on, the eye is where it was");
+    memset(&scene, 1, sizeof scene);
+    memset(&again, 2, sizeof again);
+    kaleid_scene3_make(&scene, (const uint8_t *)"tulip", 5, 3, -1, 0, 0);
+    kaleid_scene3_make(&again, (const uint8_t *)"tulip", 5, 3, -1, 0, 0);
+    check(memcmp(&scene, &again, sizeof scene) == 0, "one seed gives one scene in space, to the last byte of it");
+    check(kaleid_scene3_make(NULL, (const uint8_t *)"x", 1, 3, -1, 0, 0) == KALEID_E_ARGUMENT && kaleid_scene3_make(&again, NULL, 1, 3, -1, 0, 0) == KALEID_E_ARGUMENT
+          && kaleid_scene3_make(&again, (const uint8_t *)"x", 1, 1, -1, 0, 0) == KALEID_E_ARGUMENT && kaleid_scene3_make(&again, (const uint8_t *)"x", 1, 17, -1, 0, 0) == KALEID_E_ARGUMENT
+          && kaleid_scene3_make(&again, (const uint8_t *)"x", 1, 3, KALEID_ROOMS, 0, 0) == KALEID_E_ARGUMENT
+          && kaleid_scene3_make(&again, (const uint8_t *)"x", 1, 3, KALEID_ROOM_BOX, 5, 0) == KALEID_E_ARGUMENT
+          && kaleid_scene3_make(&again, (const uint8_t *)"x", 1, 3, KALEID_ROOM_ROSETTE, 1, 0) == KALEID_E_ARGUMENT
+          && kaleid_scene3_make(&again, (const uint8_t *)"x", 1, 3, KALEID_ROOM_ROSETTE_FLOOR, 13, 0) == KALEID_E_ARGUMENT && kaleid_scene3_room(NULL, &scene) == KALEID_E_ARGUMENT
+          && kaleid_scene3_room(&room, NULL) == KALEID_E_ARGUMENT,
+          "what is no scene in space is refused");
+    kaleid_scene3_room(&room, &scene);
+    check(kaleid_scene3_at(NULL, &room, 0, solid, &eye, &light) == KALEID_E_ARGUMENT && kaleid_scene3_at(&scene, NULL, 0, solid, &eye, &light) == KALEID_E_ARGUMENT
+          && kaleid_scene3_at(&scene, &room, 0, NULL, &eye, &light) == KALEID_E_ARGUMENT && kaleid_scene3_at(&scene, &room, 0, solid, NULL, &light) == KALEID_E_ARGUMENT
+          && kaleid_scene3_at(&scene, &room, 0, solid, &eye, NULL) == KALEID_E_ARGUMENT,
+          "and so is a scene asked to stand nowhere");
+    check(kaleid_solid_look() == KALEID_SOLID_LOOK && kaleid_ranges3_count == 26, "the look of a solid kaleidoscope is 1, and its ranges are 26");
+
+    /* Each room at the largest it may be: a ray from each corner's
+     * neighbourhood, and from outside, is brought in and followed. */
+    wrong = 0;
+    for (kind = 0; kind < KALEID_ROOMS + 2; kind++) {
+        kaleid_sight sight = { KALEID_DEPTH_MOST, 655, 90 };
+        kaleid_met met;
+        int32_t at[3], way[3];
+
+        /* A rosette of two and of twelve, each on a floor and not. */
+        code = kind < KALEID_ROOM_ROSETTE ? kaleid_room_made(&room, kind, KALEID_ROOM_MOST, KALEID_ROOM_MOST)
+                                          : kaleid_room_rosette(&room, kind < KALEID_ROOMS ? 2 : 12, kind % 2, KALEID_ROOM_MOST, KALEID_ROOM_MOST);
+        if (code != KALEID_OK || strcmp(kaleid_room_name(room.kind), "unknown") == 0) {
+            wrong++;
+            continue;
+        }
+        for (n = 0; n < 2000; n++) {
+            for (i = 0; i < 3; i++) {
+                at[i]  = (int32_t)(drawn(n % 2 ? 2 * KALEID_ROOM_MOST : KALEID_ROOM_MOST / 4)) - (n % 2 ? KALEID_ROOM_MOST : 0);
+                way[i] = (int32_t)drawn(2 * KALEID_WAY_MOST - 1) - (KALEID_WAY_MOST - 1);
+            }
+            way[0] |= 1;
+            code = kaleid_room_seen(&room, NULL, 0, at, way, n % 3 ? -1 : (int)(n % room.mirrors), n % 5 ? 0 : (int32_t)n - 1000, &sight, &met);
+            if (code != KALEID_OK || (room.closed && met.ended != KALEID_MET_DEPTH) || (!room.closed && met.ended != KALEID_MET_LEFT))
+                wrong++;
+            /* A mirror moved as far as a number goes is a refusal, or a
+             * ray followed all the same, and nothing worse. */
+            code = kaleid_room_seen(&room, NULL, 0, at, way, (int)(n % room.mirrors), n % 2 ? INT32_MAX : INT32_MIN, &sight, &met);
+            if (code != KALEID_OK && code != KALEID_E_FOLD)
+                wrong++;
+        }
+    }
+    check(wrong == 0, "in each room at the largest a room may be, a ray of any way from inside or out is followed to its depth, or out where the room does not close");
+    {
+        kaleid_met met;
+        kaleid_sight sight = { 4, 655, 90 };
+        int32_t at[3] = { 1, 1, 1 }, none[3] = { 0, 0, 0 }, way[3] = { 1, 2, 3 };
+
+        kaleid_room_made(&room, KALEID_ROOM_TETRAHEDRON_1, 65536, 0);
+        memset(&met, 9, sizeof met);
+        code = kaleid_room_seen(&room, NULL, 0, at, none, -1, 0, &sight, &met);
+        check(code == KALEID_E_ARGUMENT && met.ended == KALEID_MET_LEFT && met.solid == -1 && kaleid_room_seen(&room, NULL, 0, at, way, -1, 0, &sight, &met) == KALEID_OK,
+              "a way of no length is no ray: it is refused, and has met nothing");
+        check(kaleid_room_made(NULL, KALEID_ROOM_TETRAHEDRON_1, 65536, 0) == KALEID_E_ARGUMENT && kaleid_room_made(&room, -1, 65536, 0) == KALEID_E_ARGUMENT
+              && kaleid_room_made(&room, KALEID_ROOMS, 65536, 0) == KALEID_E_ARGUMENT && kaleid_room_made(&room, KALEID_ROOM_ROSETTE, 65536, 65536) == KALEID_E_ARGUMENT
+              && kaleid_room_made(&room, KALEID_ROOM_PRISM_60, 65536, 0) == KALEID_E_ARGUMENT && kaleid_room_made(&room, KALEID_ROOM_PRISM_30, 65536, KALEID_ROOM_MOST + 1) == KALEID_E_ARGUMENT
+              && kaleid_room_rosette(NULL, 5, 0, 65536, 65536) == KALEID_E_ARGUMENT && kaleid_room_rosette(&room, 1, 0, 65536, 65536) == KALEID_E_ARGUMENT
+              && kaleid_room_rosette(&room, 13, 1, 65536, 65536) == KALEID_E_ARGUMENT && kaleid_room_rosette(&room, 5, 0, 0, 65536) == KALEID_E_ARGUMENT
+              && kaleid_room_rosette(&room, 5, 0, KALEID_ROOM_MOST + 1, 65536) == KALEID_E_ARGUMENT && kaleid_room_rosette(&room, 5, 1, 65536, 0) == KALEID_E_ARGUMENT
+              && kaleid_room_rosette(&room, 5, 1, 65536, KALEID_ROOM_MOST + 1) == KALEID_E_ARGUMENT && kaleid_room_made(&room, KALEID_ROOM_JEWEL_8, 0, 0) == KALEID_E_ARGUMENT
+              && kaleid_room_made(&room, KALEID_ROOM_JEWEL_4, KALEID_ROOM_MOST + 1, 0) == KALEID_E_ARGUMENT && kaleid_room_made(&room, KALEID_ROOM_PRISM_45, 65536, 0) == KALEID_E_ARGUMENT
+              && kaleid_room_made(&room, KALEID_ROOM_PRISM_45, 65536, KALEID_ROOM_MOST + 1) == KALEID_E_ARGUMENT && kaleid_room_made(&room, KALEID_ROOM_BOX, 65536, 0) == KALEID_OK
+              && room.mirrors == 6 && strcmp(kaleid_room_name(-1), "unknown") == 0 && strcmp(kaleid_room_name(KALEID_ROOMS), "unknown") == 0,
+              "a room of no kind, of no length or of too much, a prism of no height and a rosette of one or of thirteen are refused, and kind 0 is a box");
+    }
+    {
+        int32_t at[3] = { 3, 2, 1 }, in[3];
+        uint32_t images = 0;
+
+        kaleid_room_made(&room, KALEID_ROOM_JEWEL_20, 65536, 0);
+        check(kaleid_room_brought(&room, at, NULL, &images) == KALEID_E_ARGUMENT && kaleid_room_brought(&room, at, in, NULL) == KALEID_E_ARGUMENT
+              && kaleid_room_brought(NULL, at, in, &images) == KALEID_E_ARGUMENT && kaleid_room_brought(&room, at, in, &images) == KALEID_OK && room.turns == 120 && room.planes == 15,
+              "a place is brought into a room that is one, and the mirrors of an icosahedron have 120 images of their cell in 15 planes");
+    }
+
+    /* A solid kaleidoscope in each room: a frame of it, the weights of a
+     * pixel, and check one, which a moved mirror fails. */
+    colours_given(&colours);
+    how_given(&how, 48, 1);
+    wrong = 0;
+    for (kind = 0; kind < KALEID_ROOMS; kind++) {
+        memset(links, 0, sizeof links);
+        links[0].seed  = (const uint8_t *)"tulip";
+        links[0].len   = 5;
+        links[0].solid = 1;
+        links[0].named = (uint32_t)kind + 1;
+        links[0].copies = kind == KALEID_ROOM_ROSETTE ? 7 : 0;
+        if (kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL) != KALEID_OK) {
+            wrong++;
+            continue;
+        }
+        if (!kaleid_part_solid(k, 0, &seen, &in) || seen->room != kind || in->kind != kind || kaleid_part_solid(k, 1, NULL, NULL))
+            wrong++;
+        if (kaleid_frame(k, 5, 0, one) != KALEID_OK || kaleid_frame(k, 5, 0, two) != KALEID_OK || memcmp(one, two, 48 * 48 * 4))
+            wrong++;
+        if (kaleid_weights_at(k, 5, 0, 20, 30, &w) != KALEID_OK)
+            wrong++;
+        for (sum = 0, i = 0; i < colours.count + 2; i++)
+            sum += w.of[i];
+        if (sum != 65536)
+            wrong++;
+        if (kaleid_mirrors_hold(k, 5, 0, &held) != KALEID_OK || held.differ || held.walls != in->mirrors || held.compared != (uint64_t)in->mirrors * 48 * 48)
+            wrong++;
+        if (kaleid_mirrors_hold(k, 5, 32, &held) != KALEID_OK || held.differ)
+            wrong++;
+        kaleid_check_wall_moved(k, 0, 9000);
+        if (kaleid_mirrors_hold(k, 5, 0, &held) != KALEID_OK || !held.differ || held.first_wall != 0)
+            wrong++;
+        kaleid_check_wall_moved(k, 0, 0);
+        /* Nothing of a plane is to be had of it. */
+        memset(&p, 0, sizeof p);
+        if (kaleid_colour_at(k, 5, 0, &p, rgba) != KALEID_E_ARGUMENT || kaleid_fold_of(k, 0, 1, 1, &u, &v) != KALEID_E_ARGUMENT
+            || kaleid_arrangement_of(k, 0, &a) != KALEID_E_ARGUMENT || kaleid_part_of(k, 0, 0, &flat, &a, NULL, NULL) != KALEID_OK || flat || a)
+            wrong++;
+        kaleid_free(k);
+        k = NULL;
+    }
+    check(wrong == 0, "a solid kaleidoscope in each room draws a frame, has weights that sum to the whole, holds check one and fails it with a mirror moved");
+    check(kaleid_part_solid(NULL, 0, NULL, NULL) == 0, "and nothing is no solid seed");
+    memset(links, 0, sizeof links);
+    links[0].seed  = (const uint8_t *)"tulip";
+    links[0].len   = 5;
+    links[0].solid = 1;
+    links[0].named = KALEID_ROOMS + 1;
+    code = kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL);
+    links[0].solid = 0;
+    links[0].named = KALEID_KINDS + 1;
+    check(code == KALEID_E_ARGUMENT && kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL) == KALEID_E_ARGUMENT && k == NULL, "a room or mirrors named past the last are refused");
+    links[0].named  = KALEID_ROSETTE + 1;
+    links[0].copies = 13;
+    code = kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL);
+    links[0].named  = KALEID_RECTANGLE + 1;
+    links[0].copies = 4;
+    check(code == KALEID_E_ARGUMENT && kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL) == KALEID_E_ARGUMENT && k == NULL, "and so is a rosette of thirteen, or an n for a chamber");
+    how.depth = KALEID_DEPTH_MOST + 1;
+    links[0].copies = 0;
+    check(kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL) == KALEID_E_ARGUMENT && k == NULL, "and a depth past the deepest");
+
+    /* A flat seed, a solid one and a flat one in a chain, at a rate that
+     * puts a frame in each blend. */
+    how_given(&how, 48, 2);
+    how.rate_upper = 10;
+    how.rate_lower = 1;
+    memset(links, 0, sizeof links);
+    for (i = 0; i < 3; i++) {
+        links[i].seed = (const uint8_t *)seeds[i];
+        links[i].len  = 5;
+    }
+    links[1].solid = 1;
+    wrong = 0;
+    if (kaleid_make_chain(&k, &colours, links, 3, 1, &how, NULL) == KALEID_OK && kaleid_make_chain(&alone, &colours, &links[1], 1, 1, &how, NULL) == KALEID_OK) {
+        if (kaleid_how_of(k)->depth != KALEID_DEPTH_DEFAULT || kaleid_how_of(k)->side != 48)
+            wrong++;
+        if (kaleid_frame(k, 24, 0, one) != KALEID_OK || kaleid_frame(alone, 4, 0, two) != KALEID_OK || memcmp(one, two, 48 * 48 * 4))
+            wrong++;
+        for (n = 0; n < 60; n += 5) {
+            if (kaleid_frame(k, n, 0, one) != KALEID_OK || kaleid_mirrors_hold(k, n, 0, &held) != KALEID_OK || held.differ)
+                wrong++;
+            if (kaleid_weights_at(k, n, 0, 7, 9, &w) != KALEID_OK)
+                wrong++;
+            for (sum = 0, i = 0; i < colours.count + 2; i++)
+                sum += w.of[i];
+            if (sum != 65536)
+                wrong++;
+        }
+        if (kaleid_frame(k, 15, 32, one) != KALEID_OK || kaleid_mirrors_hold(k, 15, 32, &held) != KALEID_OK || held.differ)
+            wrong++;
+    } else {
+        wrong++;
+    }
+    kaleid_free(k);
+    kaleid_free(alone);
+    check(wrong == 0, "a chain of a flat seed, a solid one and a flat one draws every frame, the solid seed's own outside a blend, and holds check one throughout");
+    /* A frame drawn rough: less deep where that is asked, and never
+     * deeper than the kaleidoscope's own. */
+    how_given(&how, 48, 1);
+    how.depth = 6;
+    memset(links, 0, sizeof links);
+    links[0].seed  = (const uint8_t *)"tulip";
+    links[0].len   = 5;
+    links[0].solid = 1;
+    links[0].named = KALEID_ROOM_BOX + 1;
+    k = NULL;
+    code = kaleid_make_chain(&k, &colours, links, 1, 1, &how, NULL);
+    check(code == KALEID_OK && kaleid_frame(k, 3, 0, one) == KALEID_OK && kaleid_frame_rough(k, 3, 0, 0, two) == KALEID_OK && memcmp(one, two, 48 * 48 * 4) == 0
+          && kaleid_frame_rough(k, 3, 0, 9, two) == KALEID_OK && memcmp(one, two, 48 * 48 * 4) == 0 && kaleid_frame_rough(k, 3, 0, 6, two) == KALEID_OK
+          && memcmp(one, two, 48 * 48 * 4) == 0,
+          "a frame drawn rough at no depth, at the kaleidoscope's own or at one deeper is the frame itself");
+    /* What has no tile. */
+    {
+        uint32_t wide = 9, high = 9;
+
+        check(kaleid_tile_of(NULL, 0, &wide, &high) == KALEID_E_ARGUMENT && wide == 0 && high == 0 && kaleid_tile_of(k, 0, NULL, &high) == KALEID_E_ARGUMENT
+              && kaleid_tile_of(k, 0, &wide, NULL) == KALEID_E_ARGUMENT && kaleid_tile_of(k, 0, &wide, &high) == KALEID_E_ARGUMENT,
+              "there is no tile of nothing, none with nowhere to say its size, and none of a solid kaleidoscope");
+    }
+    check(kaleid_frame_rough(k, 3, 0, 1, two) == KALEID_OK && memcmp(one, two, 48 * 48 * 4) != 0 && kaleid_how_of(k)->depth == 6
+          && kaleid_frame(k, 3, 0, two) == KALEID_OK && memcmp(one, two, 48 * 48 * 4) == 0 && kaleid_frame_rough(NULL, 3, 0, 1, two) == KALEID_E_ARGUMENT
+          && kaleid_frame_rough(k, 3, 0, 1, NULL) == KALEID_E_ARGUMENT && kaleid_how_of(k)->depth == 6,
+          "at a depth of one it is another picture, and the kaleidoscope is left as deep as it was");
+    kaleid_free(k);
+    how_given(&how, 0, 1);
+    k = NULL;
+    code = kaleid_make_chain(&k, &colours, links, 3, 1, &how, NULL);
+    check(code == KALEID_OK && kaleid_how_of(k)->side == KALEID_SOLID_SIDE_DEFAULT, "with no size given, a chain with a solid seed in it is 720 a side");
+    kaleid_free(k);
+    free(one);
+    free(two);
 }
 
 #ifdef KALEID_WITH_FRAMES
@@ -1542,6 +2530,12 @@ int main(void)
     scene_checks();
     frame_checks();
     chain_checks();
+    space_checks();
+    solid_checks();
+    thread_checks();
+    zoom_checks();
+    tube_checks();
+    room_checks();
     video_checks();
     printf("1..%d\n", checks);
     if (failed)

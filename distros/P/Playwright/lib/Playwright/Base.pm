@@ -1,5 +1,5 @@
 package Playwright::Base;
-$Playwright::Base::VERSION = '1.641';
+$Playwright::Base::VERSION = '1.660';
 use strict;
 use warnings;
 
@@ -38,7 +38,7 @@ sub _coerce ( $spec, %args ) {
     my @argspec = values( %{ $spec->{ $args{command} }{args} } );
     @argspec = sort { $a->{order} <=> $b->{order} } @argspec;
 
-    for ( my $i = 0 ; $i < scalar(@argspec) ; $i++ ) {
+    for ( my $i = 0; $i < scalar(@argspec); $i++ ) {
         next unless $i < @{ $args{args} };
         my $arg  = $args{args}[$i];
         my $type = $argspec[$i]->{type};
@@ -47,9 +47,7 @@ sub _coerce ( $spec, %args ) {
             $args{args}[$i] = $truthy ? JSON::true : JSON::false;
         }
         elsif ( $type->{name} eq 'Object' ) {
-            $type->{properties} =
-              Playwright::Util::arr2hash( $type->{properties}, 'name' )
-              if ref $type->{properties} eq 'ARRAY';
+            $type->{properties} = Playwright::Util::arr2hash( $type->{properties}, 'name' ) if ref $type->{properties} eq 'ARRAY';
             foreach my $prop ( keys( %{ $type->{properties} } ) ) {
                 next unless exists $arg->{$prop};
                 my $truthy = int( !!$arg->{$prop} );
@@ -66,8 +64,7 @@ sub _api_request ( $self, %args ) {
 
     %args = Playwright::Base::_coerce( $self->spec(), %args );
 
-    return Playwright::Util::async(
-        sub { &Playwright::Base::_do( $self, %args ) } )
+    return Playwright::Util::async( sub { &Playwright::Base::_do( $self, %args ) } )
       if $args{command} =~ m/^waitFor/;
 
     my $msg = Playwright::Base::_do->( $self, %args );
@@ -90,8 +87,10 @@ sub _api_request ( $self, %args ) {
 }
 
 sub _do ( $self, %args ) {
-    return Playwright::Util::request( 'POST', 'command', $self->{host},
-        $self->{port}, $self->{ua}, %args );
+    return Playwright::Util::request(
+        'POST',      'command', $self->{host}, $self->{port},
+        $self->{ua}, %args
+    );
 }
 
 sub spec {
@@ -112,7 +111,7 @@ Playwright::Base - Object representing Playwright pages
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head2 DESCRIPTION
 

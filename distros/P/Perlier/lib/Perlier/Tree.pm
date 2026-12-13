@@ -4,7 +4,7 @@ use warnings;
 use feature qw(signatures);
 no warnings qw(experimental::signatures);
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 
 use XSLoader;
 XSLoader::load(__PACKAGE__, $VERSION);
@@ -37,7 +37,8 @@ Parses Perl with the tree-sitter runtime and the tree-sitter-perl grammar,
 both built into this module. C<parse> takes characters; positions are in
 characters, rows and columns count from 0.
 
-Node methods: C<type>, C<is_named>, C<is_missing>, C<child_count>,
+Node methods: C<type>, C<is_named>, C<is_missing>, C<has_error> (it or a
+node below is an error or missing), C<child_count>,
 C<child_nodes>, C<parent> (undef for the root), C<tree>, C<text>,
 C<start_char>, C<end_char>, C<start_row>, C<end_row>, C<start_column>,
 C<end_column>.

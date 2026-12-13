@@ -3,7 +3,7 @@ use experimental 'class';
 
 # What join, action and request handlers receive as their first argument.
 class BoardStreams::Context {
-    our $VERSION = "v0.0.62";
+    our $VERSION = "v0.0.63";
 
     use BoardStreams::Rejection;
 

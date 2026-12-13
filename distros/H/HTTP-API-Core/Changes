@@ -1,5 +1,11 @@
 Revision history for HTTP-API-Core
 
+1.17  2026-12-13
+    - Add safe error diagnostics, opt-in bounded URL/body/request ID output,
+      retry attempt history and pagination failure context (#299).
+    - Reject an explicitly undefined pagination start_page with the
+      existing validation error and no uninitialized-value warning.
+
 1.16  2026-11-24
     - Add an informational Devel::Cover CI workflow with recorded
       measurement environment and separate library and example reports.

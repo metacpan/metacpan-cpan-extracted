@@ -1,5 +1,5 @@
 package Mail::DMARC::Report::Store::SQL::Grammars::MySQL;
-our $VERSION = '2.20261110';
+our $VERSION = '2.20261212';
 use strict;
 use warnings;
 use feature 'signatures';
@@ -25,6 +25,10 @@ sub select_index_names {
 sub and_arg( $self, $column, $operator = undef ) {
     $operator //= '=';
     return " AND $column $operator ?";
+}
+
+sub and_ip_arg( $self, $column ) {
+    return $self->and_arg($column);
 }
 
 sub report_record_id {
@@ -458,7 +462,7 @@ Mail::DMARC::Report::Store::SQL::Grammars::MySQL - Grammar for working with mysq
 
 =head1 VERSION
 
-version 2.20261110
+version 2.20261212
 
 =head1 SYPNOSIS
 

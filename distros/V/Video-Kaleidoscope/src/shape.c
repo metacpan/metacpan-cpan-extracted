@@ -154,7 +154,7 @@ void kaleid_shape_ready(kaleid_ready *ready, const kaleid_shape *s, const kaleid
     ready->sides  = sides_held(s->sides);
     ready->hollow = s->hollow > 0 ? s->hollow : 0;
     ready->across = s->across;
-    ready->far    = s->far > 256 ? 256 : s->far;
+    ready->how_far    = s->how_far > 256 ? 256 : s->how_far;
     ready->first  = s->first;
     ready->second = s->to == KALEID_TO_LIGHT ? s->third + 1 : s->to == KALEID_TO_INK ? s->third : s->second;
     ready->third  = s->third;
@@ -467,7 +467,7 @@ uint32_t kaleid_rim_part(int32_t distance, int32_t depth)
 
 void kaleid_shape_weights(kaleid_weights *w, const kaleid_shape *s, int32_t distance, uint32_t count)
 {
-    kaleid_weights_between(w, count, s->first, s->second, kaleid_rim_part(distance, kaleid_shape_depth(s)) * (s->far > 256 ? 256 : s->far) >> 8);
+    kaleid_weights_between(w, count, s->first, s->second, kaleid_rim_part(distance, kaleid_shape_depth(s)) * (s->how_far > 256 ? 256 : s->how_far) >> 8);
 }
 
 void kaleid_ready_weights(kaleid_weights *w, const kaleid_ready *r, int32_t distance, int32_t u, int32_t v, int32_t edge, uint32_t count)
@@ -507,7 +507,7 @@ void kaleid_ready_weights(kaleid_weights *w, const kaleid_ready *r, int32_t dist
     } else {
         part = kaleid_rim_part(distance, r->deep);
     }
-    kaleid_weights_between(w, count, r->first, r->second, part * r->far >> 8);
+    kaleid_weights_between(w, count, r->first, r->second, part * r->how_far >> 8);
     if (r->rim) {
         kaleid_weights rim;
 

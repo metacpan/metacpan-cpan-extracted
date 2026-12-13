@@ -1,0 +1,7 @@
+rocket-touchdown 1
+engine 1
+seed 2
+vehicle hopper
+input 90 kick 15
+check 320 966d759b674e9281
+end 587 landed 6618c2ee1dabecfd

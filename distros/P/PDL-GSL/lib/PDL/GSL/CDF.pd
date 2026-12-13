@@ -1,6 +1,10 @@
 use strict;
 use warnings;
 
+{ no warnings 'once'; # pass info back to Makefile.PL
+$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= " gslerr\$(OBJ_EXT)";
+}
+
 our $VERSION = '2.096';
 
 pp_addpm({At=>'Top'},<<'EOD');
@@ -57,15 +61,7 @@ EOD
 pp_addhdr('
 #include <gsl/gsl_cdf.h>
 #include <gsl/gsl_errno.h>
-
-static char *funcname;
-
-static void cdf_error_handler(const char *reason, const char *file, int line, int status) {
-  char buf[200];
-  sprintf(buf,"Error in %s: %s", funcname, gsl_strerror(status));
-  barf(buf);
-}
-
+#include "gslerr.h"
 ');
 
 use Text::ParseWords qw(shellwords);
@@ -150,17 +146,13 @@ sub print_ppdef {
   @pars = map $_->[0] eq 'double' ? [$_->[1]] : $_, @pars;
   my $pars = join ' ', map "@$_();", @pars, ['[o]out'];
   my $code = pp_line_numbers(__LINE__, <<EOF);
-gsl_error_handler_t *current_handler;
-funcname = "$function";
-current_handler = gsl_set_error_handler(cdf_error_handler);
-\$out() = $function(@{[join ', ', map "\$$_->[-1]()", @pars]});
-gsl_set_error_handler(current_handler);
+GSLERR2(\$out(), $function, (@{[join ', ', map "\$$_->[-1]()", @pars]}));
 EOF
   $code =
     "PDL_IF_BAD(if ( !(" . join(' && ', map { "\$ISGOOD($_->[-1]())" } @pars ) . ") ) {" .
     "\$SETBAD(out()); }" .
     'else,) {' . $code . "}\n";
-  return ($pars, $code);
+  ($pars, $code);
 }
 
 pp_addpm({At=>'Bot'},<<'EOD');
@@ -177,5 +169,6 @@ All rights reserved. There is no warranty. You are allowed to redistribute this 
 
 EOD
 
-pp_done();
+pp_add_boot("gsl_set_error_handler(pdl_gsl_handler);\n");
 
+pp_done();

@@ -27,7 +27,7 @@ no_index:
 provides:
   Acme::PrettyCure:
     file: lib/Acme/PrettyCure.pm
-    version: v3.0.0
+    version: v3.0.1
   Acme::PrettyCure::CLI:
     file: lib/Acme/PrettyCure/CLI.pm
   Acme::PrettyCure::Data:
@@ -339,7 +339,7 @@ resources:
   bugtracker: https://github.com/kan/p5-acme-prettycure/issues
   homepage: https://github.com/kan/p5-acme-prettycure
   repository: https://github.com/kan/p5-acme-prettycure.git
-version: 3.0.0
+version: 3.0.1
 x_contributors:
   - 'Claude <noreply@anthropic.com>'
   - 'Kan Fushihara <kan.fushihara@gmail.com>'

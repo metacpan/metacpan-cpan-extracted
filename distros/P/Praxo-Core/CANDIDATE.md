@@ -34,6 +34,9 @@ limit. `all_registered_tools` snapshots registry names at assembly.
 
 ## Execution Semantics
 
+- `Praxo::Candidate::Runner` freezes Policy, opt-out, require flags and scope
+  names at construction. Later mutation of the source options cannot remove a
+  retained Policy, disable a require flag or widen the retained scope.
 - Effective configuration is copied and validated at every run entry.
 - Final authorized call ids, names and arguments rewrite the recorded assistant
   tool-call history; results pair by the effective id and the original proposal

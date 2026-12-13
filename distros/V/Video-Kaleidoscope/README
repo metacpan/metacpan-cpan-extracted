@@ -29,6 +29,36 @@ and blends into the next, and the last blends into the first:
     my $k = kaleidoscope(colours => \@colours, blend => 2,
                          seeds   => [ [ 'tulip', 8 ], [ 'amber', 5 ], [ 'glass', 10 ] ]);
 
+With solid the mirrors are in space: a room of mirrors with solid shapes
+turning in it, or a jewel or a rosette of them seen from outside. There
+are twelve such rooms, and the mirrors of either kind can be named:
+
+    kaleidoscope --solid --mirrors 'jewel icosahedron' --seed tulip \
+                 --out jewel.mp4 ff0044 ffd400 0b3d91
+
+    my $k = kaleidoscope(colours => \@colours, seed => 'tulip',
+                         solid   => 1, mirrors => 'rosette 7 floor');
+
+With tube the flat picture is seen down a tube of its mirrors, as in a
+kaleidoscope held to the eye, each reflection a little darker than the
+one before:
+
+    kaleidoscope --tube --seed tulip --out tube.mp4 ff0044 ffd400 0b3d91
+
+With zoom the video goes into the picture for ever: each seed is a realm
+with the next one inside it, and each grows out of the middle of the one
+before. One seed gives a run of realms made from it:
+
+    kaleidoscope --zoom --seed tulip --out zoom.mp4 ff0044 ffd400 0b3d91
+    kaleidoscope --zoom --seed tulip --seed amber --seed glass --out zoom.mp4 ff0044 ffd400 0b3d91
+
+A frame can be written as a still picture, and for mirrors that are a
+rectangle or a 45-45-90 triangle so can the piece of it that repeats with
+no seam:
+
+    kaleidoscope --seed tulip --still tulip.png --frame 40 ff0044 ffd400 0b3d91
+    kaleidoscope --seed tulip --mirrors rectangle --tile tile.png ff0044 ffd400 0b3d91
+
 The seed chooses how the mirrors are arranged, how many shapes there are,
 what each is and how it moves. The same colours, the same seed and the same
 settings give the same video, byte for byte, on every machine and on every
@@ -48,8 +78,8 @@ To install this module, run the following commands:
 	make test
 	make install
 
-It needs Video::Frames and Ex::Op to run, and ExtUtils::Configure to
-configure.
+It needs Video::Frames, Image::Pixels and Ex::Op to run, and
+ExtUtils::Configure to configure.
 
 SUPPORT AND DOCUMENTATION
 

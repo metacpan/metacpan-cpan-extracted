@@ -118,6 +118,14 @@ See `examples/counter.pl` for a complete application.
     A `Mojo::Pg` object keeps only one idle connection open by default; set its
     `max_connections` to the same number to have them reused.
 
+    Work that waits longer than 30 seconds for its turn is given up and its
+    connection closed, so that the browser sends the message again. To keep the
+    wait short, the hub handles at most four messages of one WebSocket
+    connection at a time, in the order they came, and reads no more from that
+    connection meanwhile. The number of messages waiting in a process therefore
+    depends on how many connections it has, and not on how many messages each
+    of them has to send.
+
 - lazy\_migrate
 
     By default the plugin creates its tables (`bs_channel`, `bs_event`,

@@ -1,12 +1,12 @@
 package Data::Frame::Partial::Sugar;
-$Data::Frame::Partial::Sugar::VERSION = '0.006005';
+$Data::Frame::Partial::Sugar::VERSION = '0.006006';
 # ABSTRACT: Partial class for data frame syntax sugar
 
 use Data::Frame::Role;
 use namespace::autoclean;
 
 package Tie::Data::Frame {
-$Tie::Data::Frame::VERSION = '0.006005';
+$Tie::Data::Frame::VERSION = '0.006006';
 
     use Scalar::Util qw(weaken);
     use Types::PDL qw(Piddle);
@@ -111,7 +111,7 @@ Data::Frame::Partial::Sugar - Partial class for data frame syntax sugar
 
 =head1 VERSION
 
-version 0.006005
+version 0.006006
 
 =head1 SYNOPSIS
 

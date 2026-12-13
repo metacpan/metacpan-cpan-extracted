@@ -5,7 +5,7 @@ use ExtUtils::MakeMaker;
 WriteMakefile(
     NAME             => 'Praxo::Core',
     DISTNAME         => 'Praxo-Core',
-    VERSION          => '0.11.2',
+    VERSION          => '0.12.3',
     ABSTRACT         => 'PRAXO-CORE (praxocore): Embeddable AI agent framework with tool calling and policy hooks for Perl',
     AUTHOR           => 'AxisVela <releases@axisvela.com>',
     LICENSE          => 'mit',
@@ -17,11 +17,11 @@ WriteMakefile(
         'Cwd'       => 0,
     },
     META_MERGE => {
-        keywords => [qw(praxo-core praxocore perl ai-agents agent-framework llm tool-calling human-in-the-loop checkpoints)],
+        keywords => [qw(praxo-core praxocore perl ai-agents agent-framework llm tool-calling agent-governance ai-governance policy-engine human-in-the-loop checkpoints)],
         provides => {
             'Praxo::Core' => {
                 file    => 'lib/Praxo/Core.pm',
-                version => '0.11.2',
+                version => '0.12.3',
             },
         },
         resources => {

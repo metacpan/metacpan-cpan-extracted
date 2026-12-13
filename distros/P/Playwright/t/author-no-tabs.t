@@ -54,6 +54,7 @@ my @files = (
     'lib/Playwright/Mouse.pm',
     'lib/Playwright/Page.pm',
     'lib/Playwright/PageAssertions.pm',
+    'lib/Playwright/PlaywrightAssertionException.pm',
     'lib/Playwright/PlaywrightAssertions.pm',
     'lib/Playwright/PlaywrightException.pm',
     'lib/Playwright/Request.pm',

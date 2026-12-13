@@ -20,6 +20,14 @@
 #include "kaleid/shape.h"
 #include "kaleid/scene.h"
 #include "kaleid/kaleidoscope.h"
+#include "kaleid/space.h"
+#include "kaleid/room.h"
+#include "kaleid/solid.h"
+#include "kaleid/light.h"
+#include "kaleid/scene3.h"
+#include "kaleid/threads.h"
+#include "kaleid/zoom.h"
+#include "imgpix_abi.h"
 
 #include <errno.h>
 #include <stdint.h>
@@ -429,11 +437,105 @@ static SV *refusal_of(pTHX_ const char *door, kaleid *k, int code, const char *w
     return sv_2mortal(Perl_newSVpvf(aTHX_ "%s: Video::Frames refused: %s", door, (kaleid_frames()->error_message)(answer)));
 }
 
-/* What one seed chose, put into a hash: its mirrors, and what is said of
- * each kind of them, how they are turned and how many shapes lie between. */
-static void part_said(pTHX_ HV *made, const kaleid_scene *scene, const kaleid_arrangement *a)
+/* The table of Image::Pixels, which writes a still picture. It is asked
+ * for when the first picture is written, and each time one is until it
+ * is had, so that a kaleidoscope is made, drawn and written as a video
+ * where Image::Pixels is not. */
+static const imgpix_abi *pictures_table = NULL;
+
+static const imgpix_abi *pictures(pTHX_ const char *door)
 {
-    const char *kind = kaleid_kind_name(scene->choice.kind);
+    SV *at;
+
+    if (pictures_table)
+        return pictures_table;
+    /* What is asked for is the first version of its table, as far as the
+     * last member of that version, and not whatever the header here has
+     * grown to: a picture is written with nothing later, so an Image::Pixels
+     * older than the header this was built with still serves. */
+    at = eval_pv(Perl_form(aTHX_ "require Image::Pixels; Image::Pixels::_abi_ptr(%lu, %lu)", 1UL,
+                           (unsigned long)(offsetof(imgpix_abi, free_bytes) + sizeof(((imgpix_abi *)0)->free_bytes))), FALSE);
+    if (SvTRUE(ERRSV) || !SvOK(at) || !SvUV(at))
+        croak("%s: a picture is written by Image::Pixels, which could not be had: %" SVf, door, SVfARG(ERRSV));
+    pictures_table = INT2PTR(const imgpix_abi *, SvUV(at));
+    return pictures_table;
+}
+
+/* Whether a path ends as the file of a picture does. */
+static int picture_ending(const char *path)
+{
+    static const char *const endings[6] = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp" };
+    size_t len = strlen(path), n, at;
+
+    for (n = 0; n < 6; n++) {
+        size_t ending = strlen(endings[n]);
+
+        /* In letters of either size. */
+        for (at = 0; at < ending && len > ending && toLOWER(path[len - ending + at]) == endings[n][at]; at++)
+            ;
+        if (at == ending)
+            return 1;
+    }
+    return 0;
+}
+
+/* What one seed chose, put into a hash: its mirrors, and what is said of
+ * each kind of them, how they are turned and how many shapes lie between.
+ * Of a solid seed: that it is one, its room and how many solids are in it. */
+static void part_said(pTHX_ HV *made, kaleid *mine, uint32_t which, const kaleid_scene *scene, const kaleid_arrangement *a)
+{
+    const kaleid_scene3 *space = NULL;
+    const kaleid_room *room = NULL;
+    const char *kind;
+    uint32_t length = 0, motion = 0, still = 0, lens = 0;
+
+    /* How many times it goes through its motions in the loop, and for a
+     * seed with an eye whether that stays and how long its lens is. */
+    (void)kaleid_part_moves(mine, which, &motion, &still, &lens);
+    (void)hv_stores(made, "motion", newSVuv(motion));
+    if (lens) {
+        (void)hv_stores(made, "eye", newSVpvn(still ? "still" : "round", 5));
+        (void)hv_stores(made, "lens", newSVuv(lens));
+    }
+    /* A seed seen down a tube says so, how long the tube is, and then
+     * what its flat mirrors are and how many shapes it has. A realm of a
+     * zoom says its mirrors and its shapes. */
+    if (kaleid_part_tube(mine, which, &scene, NULL, &length) || kaleid_part_realm(mine, which, &scene)) {
+        if (length) {
+            (void)hv_stores(made, "tube", newSVuv(1));
+            (void)hv_stores(made, "length", newSVuv(length));
+        }
+        kind = kaleid_kind_name(scene->choice.kind);
+        (void)hv_stores(made, "mirrors", newSVpvn(kind, strlen(kind)));
+        (void)hv_stores(made, "shapes", newSVuv(scene->shapes));
+        if (scene->choice.kind == KALEID_ROSETTE) {
+            AV *angle = newAV();
+
+            av_push(angle, newSVuv(180));
+            av_push(angle, newSVuv(scene->choice.copies));
+            (void)hv_stores(made, "angle", newRV_noinc((SV *)angle));
+            (void)hv_stores(made, "copies", newSVuv(2 * scene->choice.copies));
+        }
+        return;
+    }
+    if (kaleid_part_solid(mine, which, &space, &room)) {
+        kind = kaleid_room_name(room->kind);
+        (void)hv_stores(made, "mirrors", newSVpvn(kind, strlen(kind)));
+        (void)hv_stores(made, "solid", newSVuv(1));
+        (void)hv_stores(made, "solids", newSVuv(space->solids));
+        if (room->copies) {
+            /* Two mirrors at 180 / n degrees, and 2n copies of the cell,
+             * or 4n on a floor. */
+            AV *angle = newAV();
+
+            av_push(angle, newSVuv(180));
+            av_push(angle, newSVuv(room->copies));
+            (void)hv_stores(made, "angle", newRV_noinc((SV *)angle));
+            (void)hv_stores(made, "copies", newSVuv(room->turns));
+        }
+        return;
+    }
+    kind = kaleid_kind_name(scene->choice.kind);
 
     (void)hv_stores(made, "mirrors", newSVpvn(kind, strlen(kind)));
     if (scene->choice.kind == KALEID_ROSETTE) {
@@ -473,15 +575,27 @@ static HV *about_made(pTHX_ kaleid *mine)
     kaleid_part_of(mine, 0, 0, &scene, &a, NULL, NULL);
     av_push(rate, newSVuv(how->rate_upper));
     av_push(rate, newSVuv(how->rate_lower));
-    (void)hv_stores(made, "look", newSVuv(KALEID_LOOK));
-    part_said(aTHX_ made, scene, a);
-    (void)hv_stores(made, "colours", newSVuv(scene->colours));
+    (void)hv_stores(made, "look", newSVuv(kaleid_part_solid(mine, 0, NULL, NULL) ? kaleid_solid_look() : KALEID_LOOK));
+    part_said(aTHX_ made, mine, 0, scene, a);
+    (void)hv_stores(made, "colours", newSVuv(kaleid_colours_of(mine)->count));
+    /* How many mirrors deep a solid seed is seen, where there is one. */
+    for (i = 0; i < parts; i++)
+        if (kaleid_part_solid(mine, i, NULL, NULL) || kaleid_part_tube(mine, i, NULL, NULL, NULL)) {
+            (void)hv_stores(made, "depth", newSVuv(how->depth));
+            break;
+        }
     (void)hv_stores(made, "size", newSVuv(how->side));
     (void)hv_stores(made, "width", newSVuv(how->wide));
     (void)hv_stores(made, "height", newSVuv(how->tall));
     (void)hv_stores(made, "rate", newRV_noinc((SV *)rate));
     (void)hv_stores(made, "seconds", newSVuv(kaleid_seconds_of(mine)));
     (void)hv_stores(made, "quality", newSVuv(how->quality));
+    (void)hv_stores(made, "threads", newSVuv(how->threads));
+    if (how->zoom) {
+        (void)hv_stores(made, "zoom", newSVuv(1));
+        (void)hv_stores(made, "ratio", newSVuv(how->zoom));
+        (void)hv_stores(made, "realms", newSVuv(parts));
+    }
     (void)hv_stores(made, "frames", newSVuv(kaleid_frames_of(mine)));
     if (parts > 1) {
         AV *list = newAV();
@@ -490,16 +604,123 @@ static HV *about_made(pTHX_ kaleid *mine)
             HV *one = newHV();
 
             kaleid_part_of(mine, i, 0, &scene, &a, &frames, &begins);
-            part_said(aTHX_ one, scene, a);
+            part_said(aTHX_ one, mine, i, scene, a);
             (void)hv_stores(one, "frames", newSVuv(frames));
             (void)hv_stores(one, "begins", newSVuv(begins));
             av_push(list, newRV_noinc((SV *)one));
         }
-        (void)hv_stores(made, "seeds", newSVuv(parts));
-        (void)hv_stores(made, "blend", newSVuv(kaleid_blend_seconds_of(mine)));
+        /* A zoom has realms, which it has said, and nothing is blended. */
+        if (!how->zoom) {
+            (void)hv_stores(made, "seeds", newSVuv(parts));
+            (void)hv_stores(made, "blend", newSVuv(kaleid_blend_seconds_of(mine)));
+        }
         (void)hv_stores(made, "parts", newRV_noinc((SV *)list));
     }
     return made;
+}
+
+/* Mirrors by name. For a flat kaleidoscope: rosette, rosette and an n
+ * from 2 to 12, rectangle, 45-45-90, 60-60-60 or 30-60-90. For a solid
+ * one: the name of a room. named is the kind and one more. */
+static void mirrors_named(pTHX_ const char *door, SV *sv, int solid, uint32_t *named, uint32_t *copies)
+{
+    const char *name = "";
+    int kind;
+
+    *named  = 0;
+    *copies = 0;
+    /* A reference is no name at all, and so no name of the list. */
+    sv = settled(aTHX_ sv);
+    if (!SvROK(sv) || SvAMAGIC(sv))
+        name = SvPV_nolen(bytes_of(aTHX_ sv));
+    if (solid) {
+        const char *rest;
+        int n = 0;
+
+        for (kind = 0; kind < KALEID_ROOMS; kind++)
+            if (strEQ(name, kaleid_room_name(kind))) {
+                *named = (uint32_t)kind + 1;
+                return;
+            }
+        /* A rosette and its n, one digit or two from 2 to 12, with floor
+         * after it or without. */
+        if (strnEQ(name, "rosette ", 8) && isDIGIT(name[8]) && name[8] != '0') {
+            for (rest = name + 8; isDIGIT(*rest) && n < 100; rest++)
+                n = 10 * n + (*rest - '0');
+            if (n >= 2 && n <= 12 && (!*rest || strEQ(rest, " floor"))) {
+                *named  = (uint32_t)(*rest ? KALEID_ROOM_ROSETTE_FLOOR : KALEID_ROOM_ROSETTE) + 1;
+                *copies = (uint32_t)n;
+                return;
+            }
+        }
+        croak("%s: the mirrors of a solid kaleidoscope are one of box, prism 45-45-90, prism 60-60-60, prism 30-60-90, tetrahedron 1, tetrahedron 2, tetrahedron 3, jewel tetrahedron, jewel octahedron, jewel icosahedron, rosette, rosette N from 2 to 12, and either rosette with floor after it", door);
+    }
+    for (kind = 0; kind < KALEID_KINDS; kind++)
+        if (strEQ(name, kaleid_kind_name(kind))) {
+            *named = (uint32_t)kind + 1;
+            return;
+        }
+    /* A rosette and its n: one digit or two, from 2 to 12. */
+    if (strnEQ(name, "rosette ", 8) && isDIGIT(name[8]) && name[8] != '0' && (!name[9] || (isDIGIT(name[9]) && !name[10]))) {
+        int n = name[9] ? 10 * (name[8] - '0') + (name[9] - '0') : name[8] - '0';
+
+        if (n >= 2 && n <= 12) {
+            *named  = KALEID_ROSETTE + 1;
+            *copies = (uint32_t)n;
+            return;
+        }
+    }
+    croak("%s: mirrors is one of rosette, rosette N from 2 to 12, rectangle, 45-45-90, 60-60-60, 30-60-90", door);
+}
+
+/* What a caller may say in a seed's place: its name, the least and the
+ * most it may be, and which kinds of seed it is of. */
+typedef struct {
+    const char *name;
+    uint32_t least, most;
+    int flat, tube, solid;
+    const char *of;
+} setting;
+
+#define SETTINGS 6
+static const setting settings[SETTINGS] = {
+    { "length", KALEID_TUBE_LEAST, KALEID_TUBE_MOST, 0, 1, 0, "a seed seen down a tube" },
+    { "shapes", KALEID_SHAPES_SAID_LEAST, KALEID_SHAPES_HELD, 1, 1, 0, "a flat seed or one seen down a tube" },
+    { "solids", 1, KALEID_BODIES_HELD, 0, 0, 1, "a solid seed" },
+    { "motion", 0, KALEID_MOTION_MOST, 1, 1, 1, "any seed" },
+    { "eye", 0, 0, 0, 1, 1, "a solid seed or one seen down a tube" },
+    { "lens", KALEID_LENS_LEAST, KALEID_LENS_MOST, 0, 1, 1, "a solid seed or one seen down a tube" }
+};
+
+/* Whether a setting is of the kind of seed a link is. */
+static int setting_fits(const kaleid_link *link, unsigned which)
+{
+    return link->solid ? settings[which].solid : link->tube ? settings[which].tube : settings[which].flat;
+}
+
+/* A setting read into a link. */
+static void setting_said(pTHX_ kaleid_link *link, unsigned which, SV *value)
+{
+    uint32_t *into[SETTINGS];
+
+    into[0] = &link->length;
+    into[1] = &link->shapes;
+    into[2] = &link->solids;
+    into[3] = &link->motion;
+    into[4] = &link->eye;
+    into[5] = &link->lens;
+    if (which == 4) {
+        /* An eye stays where it begins, or goes round. */
+        SV *word = settled(aTHX_ value);
+        const char *text = SvROK(word) ? "" : SvPV_nolen(word);
+
+        if (!strEQ(text, "still") && !strEQ(text, "round"))
+            croak("kaleidoscope: eye is still or round");
+        link->eye = strEQ(text, "still") ? KALEID_EYE_STILL : KALEID_EYE_ROUND;
+        return;
+    }
+    /* Motion is kept as one more, so that none at all is not unsaid. */
+    *into[which] = number_between(aTHX_ "kaleidoscope", settings[which].name, value, settings[which].least, settings[which].most) + (which == 3);
 }
 
 /* A rate: a whole number of frames a second, or a list of two. */
@@ -543,6 +764,16 @@ static uint32_t length_given(pTHX_ const char *door, const char *name, SV *sv)
 static uint32_t side_given(pTHX_ const char *door, SV *sv)
 {
     return length_given(aTHX_ door, "size", sv);
+}
+
+/* The size a kaleidoscope is given, or nought where none is. It is asked
+ * here and not where a kaleidoscope is made: a count of coverage works
+ * out how often a branch was not taken from how often the function round
+ * it was left, and a function that is left by croaking, as that one is
+ * for every mistake, is counted wrongly there. */
+static uint32_t side_said(pTHX_ SV *size)
+{
+    return size ? side_given(aTHX_ "kaleidoscope", size) : 0;
 }
 
 /* How wide and how high a frame is whose shorter side is so long, which
@@ -624,14 +855,16 @@ static int each_called(void *with, uint32_t done, uint32_t of)
 /* The loop played in the terminal through Video::Frames' player, drawn at
  * the size the player asks for, which is never over 1080. Answers 1 where
  * there is no terminal, with not a byte written. key is what ended the
- * playing, or 0. */
+ * playing, or 0. A kaleidoscope with a solid seed in it cannot be drawn
+ * as fast as it is shown, and is played rough: no more than 128 a side,
+ * and each ray followed through no more than 3 mirrors. */
 static int played(kaleid *k, uint32_t loops, int32_t out, int32_t in, int *key, volatile sig_atomic_t *interrupted)
 {
     const vidfrm_abi *V = kaleid_frames();
     const kaleid_how *how = kaleid_how_of(k);
     vidfrm_abi_show show;
     vidfrm_abi_player *screen = NULL;
-    uint32_t wide = 0, high = 0, side, frames = kaleid_frames_of(k), due;
+    uint32_t wide = 0, high = 0, side, frames = kaleid_frames_of(k), due, part, rough = 0;
     uint64_t all = (uint64_t)loops * frames;
     uint8_t *frame;
     int code, answer, tries;
@@ -655,6 +888,11 @@ static int played(kaleid *k, uint32_t loops, int32_t out, int32_t in, int *key, 
     side = (uint32_t)((uint64_t)side * how->side / (how->wide > how->tall ? how->wide : how->tall)) & ~(uint32_t)1;
     if (side < 16)
         side = 16;
+    for (part = 0; part < kaleid_parts_of(k); part++)
+        if (kaleid_part_solid(k, part, NULL, NULL))
+            rough = KALEID_ROUGH_DEPTH;
+    if (rough && side > KALEID_ROUGH_SIDE)
+        side = KALEID_ROUGH_SIDE;
     /* Room for the largest frame tried, which is the first. */
     (void)kaleid_size_of(k, side, &wide, &high);
     frame = kaleid_take((size_t)wide * high * 4);
@@ -663,10 +901,10 @@ static int played(kaleid *k, uint32_t loops, int32_t out, int32_t in, int *key, 
         return -1;
     }
     /* A size the fold refuses is tried again two pixels smaller. */
-    code = kaleid_frame(k, 0, side, frame);
+    code = kaleid_frame_rough(k, 0, side, rough, frame);
     for (tries = 0; code == KALEID_E_FOLD && tries < 8 && side > 18; tries++) {
         side -= 2;
-        code = kaleid_frame(k, 0, side, frame);
+        code = kaleid_frame_rough(k, 0, side, rough, frame);
     }
     (void)kaleid_size_of(k, side, &wide, &high);
     /* Once a frame of a side is drawn, every frame of that side is. The
@@ -681,7 +919,7 @@ static int played(kaleid *k, uint32_t loops, int32_t out, int32_t in, int *key, 
             *key = 3;
             break;
         }
-        (void)kaleid_frame(k, due % frames, side, frame);
+        (void)kaleid_frame_rough(k, due % frames, side, rough, frame);
         if ((V->player_frame)(screen, frame, wide, high, key) != VIDFRM_ABI_OK)
             code = KALEID_E_FRAMES;
     }
@@ -703,6 +941,10 @@ static void cli_on_interrupt(int number)
 static const char cli_usage[] =
     "usage: kaleidoscope [--seed TEXT] [--out FILE] [--size N or WxH] [--width N] [--height N]\n"
     "                    [--rate N] [--seconds N] [--quality N] [--no-play] [--check] [--about]\n"
+    "                    [--solid] [--mirrors NAME] [--depth N] [--threads N]\n"
+    "                    [--still FILE] [--tile FILE] [--frame N] [--tube] [--length N]\n"
+    "                    [--shapes N] [--solids N] [--motion N] [--eye still or round] [--lens N]\n"
+    "                    [--zoom] [--ratio 2, 4 or 8] [--realms N]\n"
     "                    COLOUR COLOUR ...\n"
     "       kaleidoscope --seed TEXT --seed TEXT ... [--seconds N,N,...] [--blend N] ...\n"
     "       kaleidoscope --help\n"
@@ -713,9 +955,9 @@ static const char cli_usage[] =
 
 /* What the program was asked for. */
 typedef struct {
-    SV *out, *size, *width, *height, *rate_upper, *rate_lower, *seconds, *quality, *blend;
+    SV *out, *size, *width, *height, *rate_upper, *rate_lower, *seconds, *quality, *blend, *mirrors, *depth, *threads, *still, *tile, *frame, *length, *shapes, *solids, *motion, *eye, *lens, *ratio, *realms;
     AV *seeds;
-    int no_play, check, about, help, version;
+    int no_play, check, about, help, version, solid, tube, zoom;
     AV *colours;
 } cli_asked;
 
@@ -792,30 +1034,68 @@ static void cli_chosen(pTHX_ kaleid *k, AV *seeds)
 {
     const kaleid_how *how = kaleid_how_of(k);
     const kaleid_scene *scene = NULL;
+    const kaleid_scene3 *space = NULL;
+    const kaleid_room *room = NULL;
     const kaleid_arrangement *a = NULL;
     PerlIO *out = PerlIO_stdout();
-    uint32_t parts = kaleid_parts_of(k), i, frames = 0;
+    uint32_t parts = kaleid_parts_of(k), colours = kaleid_colours_of(k)->count, i, frames = 0, things;
+    const char *what;
 
     for (i = 0; i < parts; i++) {
         kaleid_part_of(k, i, 0, &scene, &a, &frames, NULL);
-        PerlIO_printf(out, "seed %" SVf ": ", SVfARG(*av_fetch(seeds, (SSize_t)i, 0)));
-        if (scene->choice.kind == KALEID_ROSETTE)
-            PerlIO_printf(out, "two mirrors at 180/%lu degrees, %lu copies", (unsigned long)scene->choice.copies, (unsigned long)(2 * scene->choice.copies));
-        else
-            PerlIO_printf(out, "a %s chamber, its cell %lu by %lu pixels", kaleid_kind_name(scene->choice.kind),
-                          (unsigned long)(a->wide / KALEID_UNITS), (unsigned long)(a->high / KALEID_UNITS));
+        /* One seed that zooms in has a realm for each part, all of that
+         * seed. */
+        PerlIO_printf(out, "seed %" SVf ": ", SVfARG(*av_fetch(seeds, av_len(seeds) ? (SSize_t)i : 0, 0)));
+        if (kaleid_part_realm(k, i, &scene)) {
+            /* A realm of a zoom: its number, and its flat mirrors. */
+            PerlIO_printf(out, "realm %lu, ", (unsigned long)(i + 1));
+            if (scene->choice.kind == KALEID_ROSETTE)
+                PerlIO_printf(out, "two mirrors at 180/%lu degrees", (unsigned long)scene->choice.copies);
+            else
+                PerlIO_printf(out, "a %s tiling", kaleid_kind_name(scene->choice.kind));
+            things = scene->shapes;
+            what   = "shapes";
+        } else if (kaleid_part_tube(k, i, &scene, NULL, &things)) {
+            /* A seed seen down a tube: how long, and its flat mirrors. */
+            PerlIO_printf(out, "down a tube %lu.%02lu cells long, ", (unsigned long)(things / 100), (unsigned long)(things % 100));
+            if (scene->choice.kind == KALEID_ROSETTE)
+                PerlIO_printf(out, "two mirrors at 180/%lu degrees", (unsigned long)scene->choice.copies);
+            else
+                PerlIO_printf(out, "its walls a %s chamber", kaleid_kind_name(scene->choice.kind));
+            things = scene->shapes;
+            what   = "shapes";
+        } else if (kaleid_part_solid(k, i, &space, &room)) {
+            /* A solid seed: its room, and how many solids are in it. */
+            if (room->copies)
+                PerlIO_printf(out, "two upright mirrors at 180/%lu degrees%s, %lu copies", (unsigned long)room->copies,
+                              room->mirrors > 2 ? " on a mirror floor" : "", (unsigned long)room->turns);
+            else
+                PerlIO_printf(out, "a room of mirrors, the %s", kaleid_room_name(room->kind));
+            things = space->solids;
+            what   = "solids";
+        } else {
+            if (scene->choice.kind == KALEID_ROSETTE)
+                PerlIO_printf(out, "two mirrors at 180/%lu degrees, %lu copies", (unsigned long)scene->choice.copies, (unsigned long)(2 * scene->choice.copies));
+            else
+                PerlIO_printf(out, "a %s chamber, its cell %lu by %lu pixels", kaleid_kind_name(scene->choice.kind),
+                              (unsigned long)(a->wide / KALEID_UNITS), (unsigned long)(a->high / KALEID_UNITS));
+            things = scene->shapes;
+            what   = "shapes";
+        }
         if (parts == 1)
-            PerlIO_printf(out, ", %lu shapes, %lu colours, %lu frames of %lu by %lu\n", (unsigned long)scene->shapes, (unsigned long)scene->colours,
+            PerlIO_printf(out, ", %lu %s, %lu colours, %lu frames of %lu by %lu\n", (unsigned long)things, what, (unsigned long)colours,
                           (unsigned long)kaleid_frames_of(k), (unsigned long)how->wide, (unsigned long)how->tall);
         else
-            PerlIO_printf(out, ", %lu shapes, %lu frames\n", (unsigned long)scene->shapes, (unsigned long)frames);
+            PerlIO_printf(out, ", %lu %s, %lu frames\n", (unsigned long)things, what, (unsigned long)frames);
     }
     if (parts > 1) {
         uint32_t blend = kaleid_blend_seconds_of(k);
 
-        PerlIO_printf(out, "%lu seeds, %lu colours, %lu frames of %lu by %lu, ", (unsigned long)parts, (unsigned long)scene->colours,
+        PerlIO_printf(out, "%lu %s, %lu colours, %lu frames of %lu by %lu, ", (unsigned long)parts, how->zoom ? "realms" : "seeds", (unsigned long)colours,
                       (unsigned long)kaleid_frames_of(k), (unsigned long)how->wide, (unsigned long)how->tall);
-        if (blend)
+        if (how->zoom)
+            PerlIO_printf(out, "each realm %lu times the one inside it\n", (unsigned long)how->zoom);
+        else if (blend)
             PerlIO_printf(out, "each seed blended into the next over %lu second%s\n", (unsigned long)blend, &"s"[blend == 1]);
         else
             PerlIO_printf(out, "each seed cut to the next\n");
@@ -861,6 +1141,170 @@ static void cli_about(pTHX_ HV *about, const char *before)
         cli_value(aTHX_ value);
         PerlIO_printf(PerlIO_stdout(), "\n");
     }
+}
+
+/* Everything a seed chose in space, as a hash. */
+static SV *scene3_made(pTHX_ const kaleid_scene3 *scene)
+{
+    static const char *const makings[KALEID_MAKINGS] = { "ball", "slab", "turned" };
+    static const char *const kinds[KALEID_SHAPES] = { "disc", "ring", "bar", "polygon", "petal", "crescent", "cross", "star", "flower",
+                                                      "rhombus", "drop", "arc", "pie" };
+    HV *made = newHV(), *eye = newHV();
+    AV *solids = newAV(), *size = newAV();
+    SV *answer = sv_2mortal(newRV_noinc((SV *)made));
+    const char *room = kaleid_room_name(scene->room);
+    uint32_t i, k;
+
+    for (k = 0; k < 3; k++)
+        av_push(size, newSViv(scene->size[k]));
+    for (i = 0; i < scene->solids; i++) {
+        const kaleid_body *b = &scene->body[i];
+        const kaleid_course *c = &scene->course[i];
+        HV *one = newHV();
+        AV *share = newAV(), *reach = newAV(), *times = newAV(), *begin = newAV();
+
+        for (k = 0; k < KALEID_CORNERS_MOST; k++)
+            av_push(share, newSVuv(c->share[k]));
+        for (k = 0; k < 3; k++) {
+            av_push(reach, newSViv(c->reach[k]));
+            av_push(times, newSViv(c->times[k]));
+            av_push(begin, newSVuv(c->begin[k]));
+        }
+        (void)hv_stores(one, "making", newSVpvn(makings[b->making], strlen(makings[b->making])));
+        (void)hv_stores(one, "kind", newSVpvn(kinds[b->flat.kind], strlen(kinds[b->flat.kind])));
+        (void)hv_stores(one, "sides", newSVuv(b->flat.sides));
+        (void)hv_stores(one, "flat_size", newSViv(b->flat.size));
+        (void)hv_stores(one, "flat_other", newSViv(b->flat.other));
+        (void)hv_stores(one, "hollow", newSViv(b->flat.hollow));
+        (void)hv_stores(one, "size", newSViv(b->size));
+        (void)hv_stores(one, "thick", newSViv(b->thick));
+        (void)hv_stores(one, "round", newSViv(b->round));
+        (void)hv_stores(one, "colour", newSVuv(b->colour));
+        (void)hv_stores(one, "share", newRV_noinc((SV *)share));
+        (void)hv_stores(one, "reach", newRV_noinc((SV *)reach));
+        (void)hv_stores(one, "times", newRV_noinc((SV *)times));
+        (void)hv_stores(one, "begin", newRV_noinc((SV *)begin));
+        (void)hv_stores(one, "turns", newSViv(c->turns));
+        (void)hv_stores(one, "rolls", newSViv(c->rolls));
+        (void)hv_stores(one, "begin_turn", newSVuv(c->begin_turn));
+        (void)hv_stores(one, "begin_roll", newSVuv(c->begin_roll));
+        (void)hv_stores(one, "lean", newSVuv(c->lean));
+        (void)hv_stores(one, "sway", newSVuv(c->sway));
+        (void)hv_stores(one, "begin_sway", newSVuv(c->begin_sway));
+        av_push(solids, newRV_noinc((SV *)one));
+    }
+    {
+        AV *reach = newAV(), *begin = newAV();
+
+        for (k = 0; k < 3; k++) {
+            av_push(reach, newSViv(scene->eye_reach[k]));
+            av_push(begin, newSVuv(scene->eye_begin[k]));
+        }
+        (void)hv_stores(eye, "reach", newRV_noinc((SV *)reach));
+        (void)hv_stores(eye, "begin", newRV_noinc((SV *)begin));
+    }
+    (void)hv_stores(eye, "look_turns", newSViv(scene->look_turns));
+    (void)hv_stores(eye, "look_begin", newSVuv(scene->look_begin));
+    (void)hv_stores(eye, "look_sway", newSVuv(scene->look_sway));
+    (void)hv_stores(eye, "look_sway_begin", newSVuv(scene->look_sway_begin));
+    (void)hv_stores(eye, "look_tilt", newSVuv(scene->look_tilt));
+    (void)hv_stores(eye, "look_tilt_begin", newSVuv(scene->look_tilt_begin));
+    (void)hv_stores(eye, "orbit", newSViv(scene->orbit));
+    (void)hv_stores(eye, "orbit_turns", newSViv(scene->orbit_turns));
+    (void)hv_stores(eye, "orbit_begin", newSVuv(scene->orbit_begin));
+    (void)hv_stores(eye, "orbit_tilt", newSVuv(scene->orbit_tilt));
+    (void)hv_stores(eye, "orbit_tilt_begin", newSVuv(scene->orbit_tilt_begin));
+    (void)hv_stores(eye, "lens", newSViv(scene->lens));
+    (void)hv_stores(made, "look", newSVuv(kaleid_solid_look()));
+    (void)hv_stores(made, "colours", newSVuv(scene->colours));
+    (void)hv_stores(made, "room", newSVpvn(room, strlen(room)));
+    (void)hv_stores(made, "size", newRV_noinc((SV *)size));
+    (void)hv_stores(made, "solids", newRV_noinc((SV *)solids));
+    (void)hv_stores(made, "eye", newRV_noinc((SV *)eye));
+    (void)hv_stores(made, "light_turn", newSVuv(scene->light_turn));
+    (void)hv_stores(made, "light_lean", newSVuv(scene->light_lean));
+    return answer;
+}
+
+/* ---- the doors of space ------------------------------------------------------ */
+
+/* So many whole numbers from a list, for a door of the tests. */
+static void numbers_of(pTHX_ const char *door, SV *sv, int32_t *out, SSize_t count)
+{
+    AV *list = SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVAV ? (AV *)SvRV(sv) : NULL;
+    SSize_t i;
+
+    if (!list || av_len(list) + 1 != count)
+        croak("%s: a list of %ld numbers", door, (long)count);
+    for (i = 0; i < count; i++)
+        out[i] = (int32_t)SvIV(*av_fetch(list, i, 0));
+}
+
+/* A solid for a door of the tests, from a list. Five numbers are a ball:
+ * its middle, its radius and its colour. Fourteen are any solid: its
+ * middle, its making, its flat shape's kind, size, other and sides, half
+ * its thickness or how far from the axis it is turned, how wide a band of
+ * its flat shape is drawn, the three parts of a turn it stands at, and
+ * its colour. */
+static void solid_given(pTHX_ const char *door, SV *sv, kaleid_solid *solid)
+{
+    AV *list = SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVAV ? (AV *)SvRV(sv) : NULL;
+    kaleid_body body;
+    int32_t n[14];
+
+    memset(&body, 0, sizeof body);
+    memset(n, 0, sizeof n);
+    if (list && av_len(list) == 4) {
+        numbers_of(aTHX_ door, sv, n, 5);
+        body.making = KALEID_BALL;
+        body.size   = n[3];
+        body.colour = (unsigned)n[4];
+        kaleid_solid_ready(solid, &body, n, 0, 0, 0);
+        return;
+    }
+    numbers_of(aTHX_ door, sv, n, 14);
+    if (n[3] < 0 || n[3] >= KALEID_MAKINGS || n[4] < 0 || n[4] >= KALEID_SHAPES)
+        croak("%s: a solid has a making and a flat shape", door);
+    body.making       = n[3];
+    body.flat.kind    = n[4];
+    body.flat.size    = n[5];
+    body.flat.other   = n[6];
+    body.flat.sides   = (uint32_t)n[7];
+    body.flat.how_far = 256;
+    body.flat.solid   = 256;
+    body.flat.hollow  = n[9];
+    body.size         = n[5];
+    body.thick        = n[8];
+    body.round        = n[8];
+    body.colour       = (unsigned)n[13];
+    kaleid_solid_ready(solid, &body, n, (uint32_t)n[10], (uint32_t)n[11], (uint32_t)n[12]);
+}
+
+/* A box and the solids in it, for a door of the tests. */
+static unsigned room_given(pTHX_ const char *door, SV *box, SV *solids, kaleid_room *room, kaleid_solid *solid)
+{
+    AV *list = SvROK(solids) && SvTYPE(SvRV(solids)) == SVt_PVAV ? (AV *)SvRV(solids) : NULL;
+    int32_t size[3];
+    SSize_t i;
+
+    /* Three sizes are a box. A first number under nought is a room by its
+     * kind: the kind and one more, taken from nought, then that room's
+     * length and its height. A hundred under nought, less twice its n and
+     * one more for a floor, is a rosette. */
+    numbers_of(aTHX_ door, box, size, 3);
+    if (size[0] <= -100) {
+        if (kaleid_room_rosette(room, (uint32_t)(-(size[0] + 100) / 2), -(size[0] + 100) % 2, size[1], size[2]) != KALEID_OK)
+            croak("%s: a rosette has an n from 2 to 12, a length and a height over nought", door);
+    } else if (size[0] < 0 && size[0] >= -KALEID_ROOMS) {
+        if (kaleid_room_made(room, -size[0] - 1, size[1], size[2]) != KALEID_OK)
+            croak("%s: a room has a length over nought, and a height where it is a prism", door);
+    } else if (kaleid_room_box(room, size[0], size[1], size[2]) != KALEID_OK)
+        croak("%s: a box has three sizes over nought", door);
+    if (!list || av_len(list) >= KALEID_SOLIDS_MOST)
+        croak("%s: a list of no more than %d solids", door, KALEID_SOLIDS_MOST);
+    for (i = 0; i <= av_len(list); i++)
+        solid_given(aTHX_ door, *av_fetch(list, i, 0), &solid[i]);
+    return (unsigned)(av_len(list) + 1);
 }
 
 /* ---- what the doors of the tests share ------------------------------------- */
@@ -944,7 +1388,7 @@ static SV *scene_made(pTHX_ const kaleid_scene *scene)
         (void)hv_stores(one, "inset", newSViv(s->inset));
         (void)hv_stores(one, "hollow", newSViv(s->hollow));
         (void)hv_stores(one, "across", newSVuv(s->across));
-        (void)hv_stores(one, "far", newSVuv(s->far));
+        (void)hv_stores(one, "far", newSVuv(s->how_far));
         (void)hv_stores(one, "to", newSVuv(s->to));
         (void)hv_stores(one, "middle_x", newSViv(p->middle_x));
         (void)hv_stores(one, "middle_y", newSViv(p->middle_y));

@@ -33,6 +33,7 @@ Makefile\.old
 \.tar\.gz$
 \b_eumm/
 
+^lib/PDL/GSL/Bspline(\.(pm|xs|c)$|-pp-)
 ^lib/PDL/GSL/CDF(\.(pm|xs|c)$|-pp-)
 ^lib/PDL/GSL/DIFF(\.(pm|xs|c)$|-pp-)
 ^lib/PDL/GSL/INTEG(\.(pm|xs|c)$|-pp-)

@@ -1,5 +1,109 @@
 Revision history for Perlier
 
+1.2.0 2026-12-13T07:46:50Z
+
+    [Incompatible changes]
+    - .prettierrc and .perlierrc are no longer read. The line width is the
+      one setting left: --print-width, else PERLIER_PRINT_WIDTH, else
+      max_line_length in .editorconfig, else 80. A width is a whole number
+      from 1 to 10000. --no-config is gone; YAML::PP is no longer needed.
+    - tabWidth, useTabs, trailingComma, bracketSpacing and endOfLine are
+      gone, with their command line options; Perlier->new dies on them.
+      Indentation is two spaces, a broken list ends with a comma, braces
+      are padded, and lines end as the file's first line does: a file
+      with \r\n line endings keeps them instead of getting \n.
+    - A wrong command line, such as an unknown option, says what is wrong
+      and points to --help instead of printing the whole help, exit 2.
+
+    [New]
+    - A statement whose change perlier cannot prove stays as written,
+      with a warning `[warn] FILE:LINE: left as written: REASON`, and the
+      rest of the file is formatted; before, the whole file was refused.
+      A statement the parser cannot fully read, as one with a keyword a
+      module adds, stays as written from the start.
+    - Statements with heredocs are formatted like any other; the bodies
+      stay byte for byte, a `<<~` body keeps its indentation relative to
+      its line.
+    - Files are formatted in parallel, one process per CPU core
+      (-j/--jobs to choose).
+    - A cache of formatted contents, by digest, on by default: unchanged
+      files cost next to nothing, also after a clone or branch switch.
+      --no-cache, --cache-location.
+    - Faster verification: a change of whitespace only where perl does
+      not read it passes without compiling. Such files need no installed
+      modules. Long files with non-ASCII text format many times faster.
+    - --range-start and --range-end, as in Prettier, for editors: only the
+      statements a range touches are formatted, at their indentation as
+      written. Also the range option of format_source and format_text.
+    - -c for --check, -l/--list-different, and --stdin-filepath, as in
+      Prettier.
+    - --write writes nothing until every file is formatted and verified,
+      then overwrites each in place: hardlinks, owner and ACLs stay, and
+      ^C stops it only between files.
+    - Files using __LINE__ are formatted like any other (refused since
+      1.0.2).
+    - Verification puts the directory a module's package name points to
+      on the path, so a project without lib/ loads its own modules.
+
+    [Layout]
+    - Lists of numbers and qw(...) fill their lines when they break,
+      instead of one item per line; qw keeps its delimiter.
+    - The list of a for loop breaks one item per line when it does not
+      fit, and hugs a last `qw(` or `[`.
+    - A hash written broken after its opening brace or parenthesis stays
+      so, one pair per line, as Prettier keeps objects; one without pairs,
+      as `{ %defaults }`, is still joined where it fits.
+    - `bless {...}, $class` that does not fit expands the hash, the class
+      after the closing brace, also for `ref($self) || $self`.
+    - An operator chain after return that does not fit goes into
+      `return (`, one operand per line; when only an operand breaks, no
+      parentheses are added.
+    - An assigned ternary keeps a simple condition beside the `=`, `?` and
+      `:` below it; a value after `=>` that does not fit breaks after the
+      `=>` first.
+    - An assigned `map { short } LIST` that does not fit goes below the
+      `=` instead of breaking its block.
+    - Named operators such as lc(...) and dereferences such as
+      `@{ $x || [] }` break inside their delimiters, like a call.
+    - A short right operand stays on the line where a broken left one
+      closes: `}) // {};`.
+    - The parenthesized condition of a statement modifier or of
+      `do {...} while (...)` breaks like that of `if (...)`; `while` stays
+      on the closing line of the do block. A modifier after a list or
+      block that breaks goes after its closing line, `} if COND`.
+    - A string, qw() or regex over several lines stays beside its `=` or
+      `=~`.
+    - Comments: a comment before an if/unless/for modifier stays on the
+      expression's line, so `## no critic` still applies; comments among
+      the items of a list, a call or a method chain stay where they are
+      and keep the indentation; comments on lines of their own are never
+      joined to the line above.
+    - A double-quoted string that interpolates and escapes nothing gets
+      single quotes, as Perl::Critic asks. A hash key that is a plain ASCII
+      name loses its quotes before `=>` in hashes and lists; number keys
+      keep them.
+    - A named sub's signature or prototype follows its name,
+      `sub add($x, $y)`; an anonymous sub keeps the space, `sub ($x)`.
+    - A filetest drops the parentheses around a plain operand, `-f $x`.
+    - Several layouts that changed again on a second run are now stable.
+
+    [Safety and fixes]
+    - --write replaced a symbolic link with a formatted copy and reset
+      permissions such as a script's executable bit.
+    - ^C stops perlier; it reached only the perl that verifies, so files
+      were refused and perlier went on. A perl that crashes while
+      verifying refuses the file instead of stopping perlier.
+    - Files no longer refused: v-strings such as 1.0.0, `print $fh -1`,
+      `print OUT ("x")`, a name part starting with a digit as in
+      Encode::KR::2022_KR, a `# line 42 "file"` comment (it keeps its
+      column, where perl reads it), blanks at line ends in a data section
+      or format, POD without =cut at the end, blanks after a comment (they
+      go), and modules using charnames, autodie or Object::Pad.
+    - `{ -abc => 1 }` no longer becomes `{ - abc => 1 }`, `print $x % 2`
+      no longer `print $x %2`, `return -1` no longer `return - 1`.
+    - A refusal names the compile error in full, not the deprecation
+      warnings of loaded modules.
+
 1.1.0 2026-12-12T09:46:02Z
 
     - A comment after { stays on that line, so `## no critic` keeps

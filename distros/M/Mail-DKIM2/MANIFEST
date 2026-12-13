@@ -116,6 +116,7 @@ t/lib/DKIM2TestKeys.pm
 t/lib/MockAuthMilter.pm
 t/lib/Spec07Fixture.pm
 t/lib/UndoWalkVerifier.pm
+t/limits.t
 t/load-private-key-data.t
 t/malformed-content-type.t
 t/mf-rt-brackets.t
@@ -142,6 +143,7 @@ t/reflector-cli.t
 t/reflector-dkim1.t
 t/reflector.t
 t/security-0.35.t
+t/security-0.37.t
 t/sign-cli.t
 t/sign-per-recipient.t
 t/signature-accessors.t

@@ -30,6 +30,28 @@ sub of {
     return join '', map { "$_\n" } @lines;
 }
 
+# A scene in space as text, the same way.
+sub of3 {
+    my ($scene) = @_;
+    my @lines = ("look $scene->{look}", "colours $scene->{colours}", "room $scene->{room}", "size @{ $scene->{size} }",
+        "light_lean $scene->{light_lean}", "light_turn $scene->{light_turn}");
+    for my $name (sort keys %{ $scene->{eye} }) {
+        my $value = $scene->{eye}{$name};
+        push @lines, "eye $name " . (ref $value ? "@$value" : $value);
+    }
+    my $n = 0;
+    for my $solid (@{ $scene->{solids} }) {
+        push @lines, map { "solid $n $_ " . (ref $solid->{$_} ? "@{ $solid->{$_} }" : $solid->{$_}) } sort keys %$solid;
+        $n++;
+    }
+    return join '', map { "$_\n" } @lines;
+}
+
+sub file3 {
+    my ($dir, $n) = @_;
+    return File::Spec->catfile($dir, "scene-$n.txt");
+}
+
 sub file {
     my ($dir, $n) = @_;
     return File::Spec->catfile($dir, "scene-$n.txt");

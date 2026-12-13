@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Debugger;
-$Playwright::Debugger::VERSION = '1.641';
+$Playwright::Debugger::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -22,16 +22,6 @@ sub spec {
     return $Playwright::spec->{'Debugger'}{members};
 }
 
-sub pausedStateChanged {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'pausedStateChanged',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
 sub requestPause {
     my $self = shift;
     return $self->_api_request(
@@ -42,21 +32,21 @@ sub requestPause {
     );
 }
 
-sub pausedDetails {
+sub pausedStateChanged {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'pausedDetails',
+        command => 'pausedStateChanged',
         object  => $self->{guid},
         type    => $self->{type}
     );
 }
 
-sub next {
+sub resume {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'next',
+        command => 'resume',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -72,11 +62,21 @@ sub runTo {
     );
 }
 
-sub resume {
+sub next {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'resume',
+        command => 'next',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub pausedDetails {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'pausedDetails',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -126,7 +126,7 @@ Playwright::Debugger - Automatically generated class for Playwright::Debugger
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -137,29 +137,23 @@ Instead it should be returned to you as the result of calls on Playwright object
 
 =head1 METHODS
 
-=head2 pausedStateChanged(@args)
-
-Execute the Debugger::pausedStateChanged playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Debugger#Debugger-pausedStateChanged> for more information.
-
 =head2 requestPause(@args)
 
 Execute the Debugger::requestPause playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Debugger#Debugger-requestPause> for more information.
 
-=head2 pausedDetails(@args)
+=head2 pausedStateChanged(@args)
 
-Execute the Debugger::pausedDetails playwright routine.
+Execute the Debugger::pausedStateChanged playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Debugger#Debugger-pausedDetails> for more information.
+See L<https://playwright.dev/docs/api/class-Debugger#Debugger-pausedStateChanged> for more information.
 
-=head2 next(@args)
+=head2 resume(@args)
 
-Execute the Debugger::next playwright routine.
+Execute the Debugger::resume playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Debugger#Debugger-next> for more information.
+See L<https://playwright.dev/docs/api/class-Debugger#Debugger-resume> for more information.
 
 =head2 runTo(@args)
 
@@ -167,11 +161,17 @@ Execute the Debugger::runTo playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Debugger#Debugger-runTo> for more information.
 
-=head2 resume(@args)
+=head2 next(@args)
 
-Execute the Debugger::resume playwright routine.
+Execute the Debugger::next playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Debugger#Debugger-resume> for more information.
+See L<https://playwright.dev/docs/api/class-Debugger#Debugger-next> for more information.
+
+=head2 pausedDetails(@args)
+
+Execute the Debugger::pausedDetails playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Debugger#Debugger-pausedDetails> for more information.
 
 =head2 on(@args)
 

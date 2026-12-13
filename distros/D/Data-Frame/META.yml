@@ -32,6 +32,7 @@ requires:
   Function::Parameters: '2.001003'
   Hash::Ordered: '0'
   Import::Into: '0'
+  JSON::PP: '0'
   List::AllUtils: '0.19'
   Module::Load: '0'
   Module::Runtime: '0'
@@ -80,7 +81,7 @@ resources:
   IRC: irc://irc.perl.org/#pdl
   homepage: https://github.com/EntropyOrg/p5-Data-Frame
   repository: https://github.com/EntropyOrg/p5-Data-Frame.git
-version: '0.006005'
+version: '0.006006'
 x_contributors:
   - 'Andreas Marienborg (omega)'
   - 'Mohammad S Anwar <manwar@cpan.org>'

@@ -1,0 +1,194 @@
+#!/usr/bin/env perl
+use 5.014;
+use strict;
+use warnings;
+
+use Rocket::Touchdown::CLI;
+
+exit(Rocket::Touchdown::CLI->run(@ARGV));
+
+__END__
+
+=head1 NAME
+
+touchdown - watch a rocket land itself, in a terminal
+
+=head1 SYNOPSIS
+
+    touchdown
+    touchdown --seed 42 --wind 18 --height 2500
+    touchdown --vehicle lander --3d
+    touchdown --start
+    touchdown --replay gusty.flight
+    touchdown --headless --seed 7
+
+=head1 DESCRIPTION
+
+A rocket booster comes down under power onto a pad, flown by its own guidance. On
+the left is the whole descent: the vehicle and its exhaust, and ahead of it the
+plan, blue where the engines are to idle and red where they are to work, with a
+mark for every second. Along the plan stands the vehicle as it will lean there; an
+orange mark is where the engines open up; the light at the ground is where it will
+touch, with how far that is from the centre. Dots are where it has been, the plans
+it has given up, and the glide slope it keeps above. Under it is how hard the
+engines have worked and, past the white line, how hard the plan has them work.
+
+In space it is looked at from a little above and to one side, with rings on the ground
+about the pad, shadows, and a view from the top in the corner.
+
+On the right are the gauges, how each has been if there is room, and the vehicle
+close up with arrows for its speed, its thrust and the wind.
+
+It needs 64 columns by 20 lines and looks best with more, and with every colour
+(C<COLORTERM=truecolor>). With 256 it is coarser; with none (C<NO_COLOR>) it is
+dots.
+
+=head1 KEYS
+
+=over 4
+
+=item left, right
+
+Turn the wind, 2 m/s at a time. By hand, lean. C<[> and C<]> are always the wind.
+
+=item g, h
+
+A gust, from the right and from the left.
+
+=item b
+
+How gusty it is.
+
+=item 1 to 9, 0
+
+Put an engine out; have them all back.
+
+=item j, v
+
+Jam the gimbal, stick the throttle, or free them.
+
+=item m
+
+Take the stick, or hand it back. Left and right lean the vehicle, up and down are the
+throttle. The plan goes on as advice.
+
+=item x, d
+
+Another type of vehicle; the other number of dimensions. The seed is the same.
+
+=item up, down, y, u, <, >
+
+In space: the wind the other way, a gust that way and back, and look at it from further
+round. By hand, up and down lean it that way, and C<a> and C<z> are the throttle.
+
+=item space, .
+
+Pause and go on; one frame.
+
+=item +, -
+
+Faster and slower, from a quarter to eight times.
+
+=item r, n, f
+
+Again; the next seed; set the start on a form.
+
+=item s
+
+Save the flight so far.
+
+=item t
+
+Take over a replay: from here it is another flight.
+
+=item q
+
+Stop.
+
+=back
+
+=head1 OPTIONS
+
+=over 4
+
+=item --seed=N
+
+Which flight. It picks the gusts and whatever is not given of the start.
+
+=item --vehicle=NAME
+
+What flies: booster, hopper, heavy or lander.
+
+=item --3d
+
+In three dimensions.
+
+=item --height=N, --speed=N, --downrange=N, --drift=N, --lean=N, --fuel=N, --wind=N, --gusts=N, --crossrange=N, --crossdrift=N, --crosslean=N, --crosswind=N
+
+The start, the last four of it in space. C<--help> says what each is and may be.
+
+=item --start
+
+Set the start on a form first.
+
+=item --chaos
+
+Lose an engine on the way; the seed says which and when.
+
+=item --rate=N
+
+Times the speed of life.
+
+=item --save=FILE
+
+Save the flight there when it is over, and with C<s>.
+
+=item --replay=FILE, --link=LINK
+
+Watch a saved flight or a shared one again.
+
+=item --verify=FILE
+
+Fly a saved flight again without showing it and say whether it is the same.
+
+=item --headless
+
+Fly it without showing it and say how it went.
+
+=item --ascii, --no-ascii
+
+No characters beyond ASCII, or all of them; the locale decides when neither is given.
+
+=item --fine, --no-fine
+
+Blocks of a sixth of a character, or none finer than a quarter; what the terminal
+says it is decides when neither is given. The sixths came late to Unicode and a font
+may not have them: kitty, WezTerm, Alacritty, Ghostty, foot, Windows Terminal and
+those on VTE draw them for themselves.
+
+=item --help, --version
+
+=back
+
+=head1 EXIT STATUS
+
+0 when the booster landed, or the record was verified; 1 when not; 2 when what was asked
+was wrong.
+
+=head1 SEE ALSO
+
+L<Rocket::Touchdown>.
+
+=head1 AUTHOR
+
+LNATION, C<< <email at lnation.org> >>
+
+=head1 LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)
+
+=cut

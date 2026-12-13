@@ -4,6 +4,7 @@ use Test::More;
 use utf8;
 
 use HTTP::API::Core;
+use HTTP::API::Core::Auth qw(api_key_auth);
 
 my @seen;
 my $api = HTTP::API::Core->new(
@@ -67,5 +68,43 @@ my $hook_api = HTTP::API::Core->new(
 );
 $hook_api->get('/hook', query => { q => 'a b' });
 is $hook_url, 'https://api.example.test/hook?q=a%20b', 'before_request sees encoded URL';
+
+# Exercise the same URL through a direct call and through a paginator.
+# The auth hook recognizes an existing key by its decoded name. Ordinary
+# query parameters, including duplicates of existing ones, are appended.
+{
+    my @urls;
+    my $client = HTTP::API::Core->new(
+        base_url => 'https://api.example.test',
+        hooks => {
+            before_request => api_key_auth(
+                in => 'query', name => 'api/key', value => 'a +b',
+            ),
+        },
+        transport => sub {
+            push @urls, $_[1];
+            return { status => 200, content => '{"items":[1]}' };
+        },
+    );
+    my $path = '/search?tag=first&api%2fkey=explicit#frag?tag=ignored';
+    my $query = {
+        tag => ['a b', undef, '0', '', '+/%~'],
+        skip => [undef], '名' => '東京',
+    };
+    my $expected = 'https://api.example.test/search?tag=first&api%2fkey=explicit'
+        . '&tag=a%20b&tag=0&tag=&tag=%2B%2F%25~&%E5%90%8D=%E6%9D%B1%E4%BA%AC'
+        . '#frag?tag=ignored';
+    $client->get($path, query => $query);
+    is_deeply scalar($client->paginate($path, query => $query)->all), [1],
+        'paginated request with encoded parameters succeeds';
+    is_deeply \@urls, [$expected, $expected],
+        'both request paths preserve duplicates, UTF-8, escapes, credentials and fragments';
+
+    $client->paginate('/search#frag?x=1',
+        query => { tag => 'start' }, request => { query => { tag => 'later' } },
+    )->all;
+    is $urls[-1], 'https://api.example.test/search?tag=start&tag=later&api%2Fkey=a%20%2Bb#frag?x=1',
+        'pagination and request parameters precede the auth key and fragment';
+}
 
 done_testing;

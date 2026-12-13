@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 use Encode ();
 
@@ -58,7 +58,8 @@ sub domain_of {
     return if $at < 0;
     my $dom = substr($addr, $at + 1);
     $dom =~ s/>.*\z//s;
-    $dom =~ s/\A\s+|\s+\z//g;
+    $dom =~ s/\A\s+//;
+    $dom =~ s/\s+\z//;
     $dom =~ tr/A-Z/a-z/;    # ASCII only: the octets may be UTF-8
     $dom =~ s/\.\z//;
     return unless length $dom;
@@ -171,7 +172,8 @@ sub from_mailbox {
                           && substr($out, $gt[0] + 1) !~ /\S/;
         $addr = substr($out, $lt[0] + 1, $gt[0] - $lt[0] - 1);
     }
-    $addr =~ s/\A\s+|\s+\z//g;
+    $addr =~ s/\A\s+//;
+    $addr =~ s/\s+\z//;
     # White space (or a comment) between two parts of the address: "Name
     # a@b", display text with no angle brackets, is not one mailbox.
     return 'none' if ($addr =~ s/"(?:[^"\\]|\\.)*"/""/gr) =~ /\s/;
@@ -202,7 +204,8 @@ sub from_refusal_note {
     unless (defined $from) {
         if (@values == 1 && defined $values[0]) {
             (my $text = $values[0]) =~ s/[\r\n]+/ /g;
-            $text =~ s/\A\s+|\s+\z//g;
+            $text =~ s/\A\s+//;
+            $text =~ s/\s+\z//;
             $from = '(not one mailbox: ' . substr($text, 0, 100) . ')';
         } else {
             $from = '(' . scalar(@values) . ' From fields)';

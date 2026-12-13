@@ -3,63 +3,64 @@
 # You should not use this directly; use Playwright instead.
 
 package Playwright::ModuleList;
-$Playwright::ModuleList::VERSION = '1.641';
+$Playwright::ModuleList::VERSION = '1.660';
 use strict;
 use warnings;
 
-use Playwright::Debugger;
-use Playwright::Mouse;
-use Playwright::WebStorage;
-use Playwright::Logger;
-use Playwright::WebSocket;
-use Playwright::Browser;
-use Playwright::BrowserServer;
-use Playwright::Dialog;
-use Playwright::FileChooser;
-use Playwright::Tracing;
-use Playwright::SnapshotAssertions;
-use Playwright::Page;
-use Playwright::Locator;
-use Playwright::APIResponse;
-use Playwright::RequestOptions;
+use Playwright::CDPSessionEvent;
 use Playwright::BrowserContext;
-use Playwright::Route;
-use Playwright::ElementHandle;
-use Playwright::Keyboard;
-use Playwright::WebMCP;
-use Playwright::APIResponseAssertions;
-use Playwright::Clock;
-use Playwright::Frame;
-use Playwright::Disposable;
-use Playwright::FormData;
-use Playwright::Credentials;
 use Playwright::APIRequestContext;
+use Playwright::Keyboard;
+use Playwright::Frame;
+use Playwright::ConsoleMessage;
+use Playwright::Credentials;
+use Playwright::Locator;
+use Playwright::PageAssertions;
+use Playwright::Worker;
+use Playwright::TimeoutError;
+use Playwright::APIRequest;
+use Playwright::Selectors;
+use Playwright::FormData;
+use Playwright::PlaywrightAssertionException;
+use Playwright::Tracing;
+use Playwright::Touchscreen;
+use Playwright::Dialog;
+use Playwright::Coverage;
+use Playwright::RequestOptions;
+use Playwright::Download;
+use Playwright::Logger;
+use Playwright::Page;
+use Playwright::SnapshotAssertions;
+use Playwright::ElementHandle;
+use Playwright::WebMCP;
+use Playwright::Video;
+use Playwright::Clock;
+use Playwright::Mouse;
+use Playwright::LocatorAssertions;
+use Playwright::Browser;
+use Playwright::CDPSession;
+use Playwright::Error;
+use Playwright::Response;
+use Playwright::WebStorage;
+use Playwright::Debugger;
+use Playwright::WebSocketFrame;
+use Playwright::WebSocket;
+use Playwright::APIResponse;
+use Playwright::JSHandle;
+use Playwright::Screencast;
+use Playwright::WebSocketRoute;
+use Playwright::APIResponseAssertions;
 use Playwright::FrameLocator;
 use Playwright::GenericAssertions;
-use Playwright::Coverage;
-use Playwright::WebSocketRoute;
-use Playwright::Error;
-use Playwright::CDPSession;
-use Playwright::CDPSessionEvent;
-use Playwright::WebError;
-use Playwright::PlaywrightAssertions;
-use Playwright::Download;
-use Playwright::PageAssertions;
-use Playwright::Video;
-use Playwright::APIRequest;
-use Playwright::Touchscreen;
-use Playwright::WebSocketFrame;
-use Playwright::JSHandle;
-use Playwright::Selectors;
-use Playwright::LocatorAssertions;
-use Playwright::TimeoutError;
-use Playwright::PlaywrightException;
-use Playwright::ConsoleMessage;
-use Playwright::Response;
-use Playwright::Screencast;
-use Playwright::Worker;
-use Playwright::Request;
 use Playwright::BrowserType;
+use Playwright::Request;
+use Playwright::BrowserServer;
+use Playwright::WebError;
+use Playwright::FileChooser;
+use Playwright::Route;
+use Playwright::PlaywrightException;
+use Playwright::PlaywrightAssertions;
+use Playwright::Disposable;
 use Playwright::Mouse;
 use Playwright::Keyboard;
 
@@ -77,7 +78,7 @@ Playwright::ModuleList - Playwright sub classes.
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 SEE ALSO
 

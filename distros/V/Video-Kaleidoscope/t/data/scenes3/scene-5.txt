@@ -1,0 +1,209 @@
+look 1
+colours 8
+room prism 60-60-60
+size 86210 76158 0
+light_lean 1227425828
+light_turn 3956974378
+eye begin 3677466469 2569888558 4205288894
+eye lens 44564
+eye look_begin 3311757900
+eye look_sway 207243176
+eye look_sway_begin 1753903338
+eye look_tilt 252541714
+eye look_tilt_begin 2281922452
+eye look_turns -1
+eye orbit 124807
+eye orbit_begin 3766637477
+eye orbit_tilt 324115394
+eye orbit_tilt_begin 965120810
+eye orbit_turns 1
+eye reach 2089 5866 5592
+solid 0 begin 2371879130 3389446616 3102694083
+solid 0 begin_roll 2985153937
+solid 0 begin_sway 4217230444
+solid 0 begin_turn 1802200980
+solid 0 colour 0
+solid 0 flat_other 4767
+solid 0 flat_size 8590
+solid 0 hollow 0
+solid 0 kind star
+solid 0 lean 391188442
+solid 0 making turned
+solid 0 reach 4691 3750 2292
+solid 0 rolls 1
+solid 0 round 6974
+solid 0 share 25102 5018 1297 27261 5450 1408 0 0
+solid 0 sides 6
+solid 0 size 3993
+solid 0 sway 376071712
+solid 0 thick 2632
+solid 0 times 1 0 0
+solid 0 turns 1
+solid 1 begin 1327879106 1070762657 4056540018
+solid 1 begin_roll 2263923784
+solid 1 begin_sway 2352538509
+solid 1 begin_turn 2071907713
+solid 1 colour 3
+solid 1 flat_other 1752
+solid 1 flat_size 11604
+solid 1 hollow 0
+solid 1 kind bar
+solid 1 lean 341943862
+solid 1 making slab
+solid 1 reach 3566 4072 1451
+solid 1 rolls 0
+solid 1 round 18448
+solid 1 share 7304 32169 17943 1032 4550 2538 0 0
+solid 1 sides 4
+solid 1 size 2374
+solid 1 sway 528010766
+solid 1 thick 5643
+solid 1 times 0 -1 -1
+solid 1 turns 0
+solid 2 begin 1861328499 2702658079 3043896764
+solid 2 begin_roll 442529053
+solid 2 begin_sway 2136953588
+solid 2 begin_turn 1725279056
+solid 2 colour 1
+solid 2 flat_other 5003
+solid 2 flat_size 10632
+solid 2 hollow 0
+solid 2 kind rhombus
+solid 2 lean 225183100
+solid 2 making turned
+solid 2 reach 4777 1343 5163
+solid 2 rolls -1
+solid 2 round 0
+solid 2 share 44463 5272 13477 1636 193 495 0 0
+solid 2 sides 3
+solid 2 size 8062
+solid 2 sway 352713126
+solid 2 thick 3979
+solid 2 times -1 1 -1
+solid 2 turns -1
+solid 3 begin 2667888064 4071334912 653609133
+solid 3 begin_roll 274755682
+solid 3 begin_sway 588116210
+solid 3 begin_turn 3129136871
+solid 3 colour 7
+solid 3 flat_other 7057
+solid 3 flat_size 14674
+solid 3 hollow 3188
+solid 3 kind star
+solid 3 lean 411561024
+solid 3 making slab
+solid 3 reach 2802 2465 3150
+solid 3 rolls 1
+solid 3 round 0
+solid 3 share 2869 18866 62 5752 37863 124 0 0
+solid 3 sides 3
+solid 3 size 4787
+solid 3 sway 80456278
+solid 3 thick 5692
+solid 3 times -1 1 -1
+solid 3 turns -1
+solid 4 begin 3017471470 3311364372 1636466836
+solid 4 begin_roll 552991921
+solid 4 begin_sway 3760634991
+solid 4 begin_turn 1325925656
+solid 4 colour 5
+solid 4 flat_other 10719
+solid 4 flat_size 8295
+solid 4 hollow 2895
+solid 4 kind disc
+solid 4 lean 1131130284
+solid 4 making slab
+solid 4 reach 3269 3726 3923
+solid 4 rolls -1
+solid 4 round 11816
+solid 4 share 1574 25003 27150 345 5496 5968 0 0
+solid 4 sides 6
+solid 4 size 6271
+solid 4 sway 702271428
+solid 4 thick 1798
+solid 4 times 0 1 0
+solid 4 turns 0
+solid 5 begin 2899478944 1362208538 2231293286
+solid 5 begin_roll 1610441415
+solid 5 begin_sway 3452097343
+solid 5 begin_turn 3047494399
+solid 5 colour 6
+solid 5 flat_other 20120
+solid 5 flat_size 7354
+solid 5 hollow 0
+solid 5 kind drop
+solid 5 lean 743714878
+solid 5 making ball
+solid 5 reach 3052 2502 3147
+solid 5 rolls 0
+solid 5 round 0
+solid 5 share 246 13934 6353 534 30544 13925 0 0
+solid 5 sides 4
+solid 5 size 5758
+solid 5 sway 390475516
+solid 5 thick 2789
+solid 5 times -1 1 1
+solid 5 turns -1
+solid 6 begin 3281951934 3042007476 2020745884
+solid 6 begin_roll 1765482354
+solid 6 begin_sway 4286827489
+solid 6 begin_turn 3586890166
+solid 6 colour 4
+solid 6 flat_other 7023
+solid 6 flat_size 6955
+solid 6 hollow 0
+solid 6 kind polygon
+solid 6 lean 2065804802
+solid 6 making ball
+solid 6 reach 5222 2740 1888
+solid 6 rolls 0
+solid 6 round 6572
+solid 6 share 5736 1447 4269 27080 6838 20166 0 0
+solid 6 sides 7
+solid 6 size 8390
+solid 6 sway 566300832
+solid 6 thick 3495
+solid 6 times -1 1 0
+solid 6 turns -1
+solid 7 begin 1601875526 3264072093 4145283063
+solid 7 begin_roll 4040710058
+solid 7 begin_sway 457698484
+solid 7 begin_turn 2756269726
+solid 7 colour 2
+solid 7 flat_other 7676
+solid 7 flat_size 11544
+solid 7 hollow 0
+solid 7 kind crescent
+solid 7 lean 85030644
+solid 7 making ball
+solid 7 reach 2649 3548 2831
+solid 7 rolls 0
+solid 7 round 15089
+solid 7 share 7788 5454 2141 25387 17784 6982 0 0
+solid 7 sides 8
+solid 7 size 8723
+solid 7 sway 211597612
+solid 7 thick 4529
+solid 7 times 0 -1 1
+solid 7 turns 1
+solid 8 begin 4058700275 3408750087 2351789859
+solid 8 begin_roll 33642059
+solid 8 begin_sway 921468551
+solid 8 begin_turn 3345613129
+solid 8 colour 1
+solid 8 flat_other 10842
+solid 8 flat_size 4586
+solid 8 hollow 0
+solid 8 kind drop
+solid 8 lean 216771252
+solid 8 making turned
+solid 8 reach 2192 2699 2020
+solid 8 rolls 0
+solid 8 round 0
+solid 8 share 3344 2446 12365 8722 6384 32275 0 0
+solid 8 sides 6
+solid 8 size 5934
+solid 8 sway 706554786
+solid 8 thick 2385
+solid 8 times -1 0 1
+solid 8 turns -1

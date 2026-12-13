@@ -1,6 +1,10 @@
 use strict;
 use warnings;
 
+{ no warnings 'once'; # pass info back to Makefile.PL
+$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= " gslerr\$(OBJ_EXT)";
+}
+
 pp_addpm({At=>'Top'},<<'EOD');
 use strict;
 use warnings;
@@ -16,8 +20,6 @@ This is an interface to the Special Function package present in the GNU Scientif
 =cut
 
 EOD
-
-pp_add_boot("gsl_set_error_handler_off();\n");
 
 pp_addhdr('
 #include <gsl/gsl_sf.h>
@@ -2008,5 +2010,7 @@ $e() = r.err;
 ',
        Doc =>'Eta Function eta(s) = (1-2^(1-s)) zeta(s)'
       );
+
+pp_add_boot("gsl_set_error_handler(pdl_gsl_handler);\n");
 
 pp_done();

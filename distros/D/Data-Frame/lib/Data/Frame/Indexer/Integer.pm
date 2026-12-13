@@ -1,5 +1,5 @@
 package Data::Frame::Indexer::Integer;
-$Data::Frame::Indexer::Integer::VERSION = '0.006005';
+$Data::Frame::Indexer::Integer::VERSION = '0.006006';
 # ABSTRACT: Data::Frame indexer by integer indices
 
 use Data::Frame::Class;
@@ -20,7 +20,7 @@ Data::Frame::Indexer::Integer - Data::Frame indexer by integer indices
 
 =head1 VERSION
 
-version 0.006005
+version 0.006006
 
 =head1 AUTHORS
 

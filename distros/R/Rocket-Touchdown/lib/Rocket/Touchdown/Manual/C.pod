@@ -1,0 +1,117 @@
+=head1 NAME
+
+Rocket::Touchdown::Manual::C - the library, from C
+
+=head1 SYNOPSIS
+
+    #include <stdio.h>
+    #include "rt/rt_record.h"
+
+    int main(void) {
+        rt_why why;
+        rt_setting wind = { { "wind", 4 }, { "12.5", 4 } };
+        rt_run *run = rt_run_new(rt_model_named("lander", 6), 3, 42, &wind, 1, &why);
+        rt_record *record;
+        if (!run) return puts(why.text), 1;
+        rt_run_frames(run, 200);
+        rt_run_input(run, rt_word_of("kick"), rt_word_of("25"), &why);
+        rt_run_fly(run);
+        record = rt_record_of(run);
+        rt_record_save(record, "gusty.flight", &why);
+        rt_record_free(record);
+        rt_run_drop(run);
+        return 0;
+    }
+
+    cc -O2 -Iinclude lands.c
+
+=head1 DESCRIPTION
+
+The library is headers and nothing to link with. Perl is one of its users: what a class
+here does, a header does, and the binding in F<xs> and F<include/perl> turns the one into
+the other.
+
+=head2 The engine
+
+=over 4
+
+=item F<rt/rt_fixed.h>
+
+The arithmetic, C<rt_fx>: Q31.32. C<RT_I(3)>, C<RT_Q(1, 3)> and C<RT_DEG(5)> are
+constants of it. The root, sine, exponential, and the generator of chance.
+
+=item F<rt/rt_model.h>
+
+The types of vehicle: C<rt_models>, C<RT_MODELS> of them, and C<rt_model_named>.
+
+=item F<rt/rt_vehicle.h>, F<rt/rt_wind.h>, F<rt/rt_attitude.h>
+
+The body and a step of it in the plane or in space; the wind; from a thrust that is wanted
+to a throttle and a gimbal.
+
+=item F<rt/rt_gfold.h>
+
+The solver: a C<rt_problem> and the C<rt_plan> it comes to, C<rt_gfold_cold>,
+C<rt_gfold_shift> and C<rt_gfold_solve>.
+
+=item F<rt/rt_flight.h>
+
+C<rt_flight>: C<rt_start_of> a seed, C<rt_flight_begin>, C<rt_flight_input>,
+C<rt_flight_frame>. A struct with no pointers in it but to its type, so it may be copied.
+It asks for no memory. It is some 60 kB.
+
+=back
+
+=head2 What keeps a flight
+
+=over 4
+
+=item F<rt/rt_text.h>, F<rt/rt_names.h>
+
+Text, memory and what went wrong; what may be set and put in, by name.
+
+=item F<rt/rt_run.h>
+
+C<rt_run>: a flight, what was given of its start, its log and its checks. Counted:
+C<rt_run_hold> and C<rt_run_drop>.
+
+=item F<rt/rt_record.h>
+
+C<rt_record>: C<rt_record_of> a run, as text, as a link, in a file and back, replayed,
+compared and verified.
+
+=item F<rt/rt_session.h>
+
+C<rt_session>: a run being watched, live or a record again.
+
+=back
+
+=head2 What there is to see
+
+F<view/rv_view.h>, C<rv_view>: the plan, the plans before it, the gauges, the sentence.
+It has floating point in it, and so does F<term/term_raster.h>, the picture for a
+terminal, which knows nothing of the rest.
+
+=head2 Errors and memory
+
+What can fail takes a C<rt_why> and returns 0, or a null pointer, with a sentence in
+C<why.text>. Memory is C<calloc>, C<realloc> and C<free> unless C<RT_ALLOC>, C<RT_AGAIN>
+and C<RT_FREE> are defined before the first header.
+
+=head1 SEE ALSO
+
+L<Rocket::Touchdown>, L<Rocket::Touchdown::Manual::Determinism>.
+
+=head1 AUTHOR
+
+LNATION, C<< <email at lnation.org> >>
+
+=head1 LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)
+
+=cut

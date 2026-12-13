@@ -1,0 +1,17 @@
+Changes
+cpanfile
+lib/P2P/qBittorrent.pm
+lib/P2P/qBittorrent/Client.pm
+lib/P2P/qBittorrent/File.pm
+lib/P2P/qBittorrent/Torrent.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+README.md
+t/00-compile.t
+t/01-client.t
+t/02-qbittorrent.t
+t/lib/TestMockUA.pm
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

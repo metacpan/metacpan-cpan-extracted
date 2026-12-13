@@ -23,7 +23,7 @@ use DynaLoader;
 
 
 
-#line 9 "lib/PDL/GSL/RNG.pd"
+#line 13 "lib/PDL/GSL/RNG.pd"
 
 use strict;
 use warnings;
@@ -74,7 +74,7 @@ integration) as C<$la> and C<$lb>.
 
 
 
-#line 50 "lib/PDL/GSL/RNG.pd"
+#line 54 "lib/PDL/GSL/RNG.pd"
 
 =head2 new
 
@@ -5484,7 +5484,7 @@ sub ran_bivariate_gaussian {
 
 
 
-#line 968 "lib/PDL/GSL/RNG.pd"
+#line 986 "lib/PDL/GSL/RNG.pd"
 
        sub ran_dir {
 	 my ($obj,$ndim,$n) = @_;
@@ -5563,7 +5563,7 @@ else {
 
 
 
-#line 1024 "lib/PDL/GSL/RNG.pd"
+#line 1041 "lib/PDL/GSL/RNG.pd"
 
 sub ran_shuffle_vec {
 my ($obj,@in) = @_;
@@ -5571,7 +5571,7 @@ $obj->ran_shuffle(my $p = PDL->sequence(PDL::indx(), 0+@in));
 @in[$p->list];
 }
 
-#line 1032 "lib/PDL/GSL/RNG.pd"
+#line 1049 "lib/PDL/GSL/RNG.pd"
 sub ran_choose_vec {
 my ($obj,$nout,@in) = @_;
 $obj->ran_choose(PDL->sequence(PDL::indx(), 0+@in),my $pout = PDL->zeroes(PDL::indx(), $nout));
@@ -5681,7 +5681,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 
 
-#line 369 "lib/PDL/GSL/RNG.pd"
+#line 373 "lib/PDL/GSL/RNG.pd"
 
 =head1 BUGS
 

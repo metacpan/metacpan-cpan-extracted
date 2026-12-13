@@ -1085,4 +1085,6 @@ require "$FindBin::Bin/candidate.pl";
 candidate_tests();
 require "$FindBin::Bin/execution.pl";
 execution_tests();
+require "$FindBin::Bin/portable_config.pl";
+portable_config_tests();
 done_testing();

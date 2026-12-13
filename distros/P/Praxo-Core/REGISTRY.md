@@ -4,8 +4,8 @@
 
 PRAXO-CORE (also written praxocore) provides an embeddable, MIT-licensed agent framework for Perl, with tool calling, policy hooks, human-in-the-loop approval, checkpoints, and execution events. Use the language-specific scope and verification evidence below; a package listing does not establish Go feature parity or production readiness.
 
-**Status:** published 0.10.0 on CPAN; source tag perl/v0.11.2. Source version `0.11.2`, source
-tag `perl/v0.11.2`. Published registry version: `0.10.0`. Registry
+**Status:** published baseline 0.10.0 on CPAN; source tag perl/v0.12.3; portable configuration; 0.12.3 publication pending. Source version `0.12.3`, source
+tag `perl/v0.12.3`. Published registry version: `0.10.0`. Registry
 pages are release snapshots; verify the published version before relying on a feature.
 
 ## Package
@@ -14,11 +14,11 @@ pages are release snapshots; verify the published version before relying on a fe
 | --- | --- |
 | Package | `Praxo::Core` |
 | Registry | [CPAN (MetaCPAN index)](https://metacpan.org/dist/Praxo-Core) |
-| Source version | `0.11.2` |
+| Source version | `0.12.3` |
 | Published registry version | `0.10.0` |
 | Install (published) | `cpanm Praxo::Core@0.10.0` |
 | Install (source/release prepared) | `cpanm ./language/perl` |
-| Source tag | `perl/v0.11.2` |
+| Source tag | `perl/v0.12.3` |
 | Tier | Core |
 | Contract | `SPEC_VERSION` `0.3.0` |
 | Documentation | https://axisvela.github.io/praxo-core/languages/perl/ |
@@ -43,7 +43,8 @@ published installation from source builds; a pending registry is not available.
 
 ### Reference applications
 
-No accepted end-to-end reference application is recorded for this language yet.
+- [application](https://github.com/axisvela/praxo-core/tree/main/language/perl/application): PRAXO-CORE (praxo-core, praxocore) can embed a governed agent loop in an existing Perl host without owning its identity, data, or business effects.
+- [compliance-tracking-review](https://github.com/axisvela/praxo-core/tree/main/language/perl/application/compliance-tracking-review): A native Perl reference application that reads fixed compliance records and drafts a review-only action. It can be mounted in Mojolicious, Dancer2, or a Plack/PSGI host while the host owns records and evidence retention.
 
 Application source is not end-to-end portfolio acceptance; read each README for scope and evidence.
 
@@ -82,6 +83,7 @@ Application source is not end-to-end portfolio acceptance; read each README for 
 
 ## Community
 
+- Language repository (examples and targeted content): <https://github.com/axisvela/praxo-core-perl>
 - X: <https://x.com/axisvela>
 - Weibo: <https://weibo.com/u/1936025761>
 - LinkedIn: <https://www.linkedin.com/company/axisvela/>

@@ -6,7 +6,6 @@
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
-      "unknown",
       "perl_5"
    ],
    "meta-spec" : {
@@ -57,12 +56,15 @@
          "web" : "https://github.com/jkeenan/File-Path/issues"
       },
       "homepage" : "http://thenceforward.net/perl/modules/File-Path/",
+      "license" : [
+         "http://dev.perl.org/licenses/"
+      ],
       "repository" : {
          "type" : "git",
          "url" : "https://github.com/jkeenan/File-Path.git",
          "web" : "https://github.com/jkeenan/File-Path"
       }
    },
-   "version" : "2.21",
+   "version" : "2.23",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

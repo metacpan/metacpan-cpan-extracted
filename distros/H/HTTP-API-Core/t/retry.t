@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use Test::More;
+use Scalar::Util qw(refaddr);
 use HTTP::API::Core;
 
 my $calls = 0;
@@ -85,6 +86,59 @@ is $calls, 2, 'per-request policy can opt POST into retry';
 my $retry = $api->retry;
 is $retry->{attempts}, 3, 'retry accessor exposes attempts';
 is_deeply $retry->{methods}, [qw(GET HEAD PUT DELETE OPTIONS)], 'safe methods default';
+
+# The retry budget and original payload belong to the request, even when
+# callbacks change the context of a failed attempt.
+{
+    my (@sent, @attempts, @delays);
+    my $last_error;
+    my $client = HTTP::API::Core->new(
+        base_url => 'https://api.example.test',
+        retry => { methods => ['POST'], attempts => 2, base_delay => 1, jitter => 0 },
+        hooks => {
+            on_error => sub {
+                my ($error, $ctx) = @_;
+                $last_error = $error;
+                push @attempts, $ctx->{attempt};
+                $ctx->{attempt} = 99;
+                $ctx->{content} = 'changed';
+                $ctx->{headers}{'Idempotency-Key'} = 'changed';
+            },
+        },
+        transport => sub {
+            my ($method, $url, $opts) = @_;
+            push @sent, [$opts->{content}, $opts->{headers}{'Idempotency-Key'}];
+            return { status => 503, headers => { 'Retry-After' => '2' } };
+        },
+    );
+    no warnings 'redefine';
+    local *HTTP::API::Core::sleep = sub { push @delays, $_[0] };
+    my $caught;
+    eval {
+        $client->post('/orders', retry => 1, content => 'original',
+            idempotency => { header => 'Idempotency-Key', key => 'order-1' });
+        1;
+    } or $caught = $@;
+    is_deeply \@attempts, [1, 2], 'true switch uses the client policy and its attempt limit';
+    is_deeply \@sent, [['original', 'order-1'], ['original', 'order-1']],
+        'retries restore the original content and idempotency key';
+    is_deeply \@delays, [2], 'no sleep after the last failed attempt';
+    isa_ok $caught, 'HTTP::API::Core::Error';
+    is refaddr($caught), refaddr($last_error), 'the final on_error object is rethrown unchanged';
+}
+
+{
+    my $calls = 0;
+    my $client = HTTP::API::Core->new(
+        base_url => 'https://api.example.test',
+        retry => { attempts => 2, base_delay => 0 },
+        transport => sub { ++$calls; return { status => 503 } },
+    );
+    eval { $client->get('/once', retry => undef); 1 };
+    is $calls, 1, 'explicit undef disables retries just like a false switch';
+    eval { $client->get('/again'); 1 };
+    is $calls, 3, 'omitting retry still uses the original client policy';
+}
 
 
 # Observe the actual delay requested by the retry loop without sleeping.

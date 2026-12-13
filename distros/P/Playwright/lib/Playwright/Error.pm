@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Error;
-$Playwright::Error::VERSION = '1.641';
+$Playwright::Error::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -32,21 +32,21 @@ sub name {
     );
 }
 
-sub message {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'message',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
 sub stack {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
         command => 'stack',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub message {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'message',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -96,7 +96,7 @@ Playwright::Error - Automatically generated class for Playwright::Error
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -113,17 +113,17 @@ Execute the Error::name playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Error#Error-name> for more information.
 
-=head2 message(@args)
-
-Execute the Error::message playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Error#Error-message> for more information.
-
 =head2 stack(@args)
 
 Execute the Error::stack playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Error#Error-stack> for more information.
+
+=head2 message(@args)
+
+Execute the Error::message playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Error#Error-message> for more information.
 
 =head2 on(@args)
 

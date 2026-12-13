@@ -1,0 +1,56 @@
+---
+site:
+  hostname: example.com
+  id: test-site-id
+  indexnow: test-key-123
+  searchengines:
+    - api.indexnow.org
+    - www.bing.com
+
+timezone: America/Aruba
+
+builddir: public
+filemap: filemap
+
+defaults:
+  draft: false
+  announce: false
+
+validation:
+  warn-on:
+    - 14
+    - 7
+    - 3
+    - 2
+    - 1
+
+types:
+  article:
+    path: article
+    desc:
+      min: 100
+      max: 180
+  devnull:
+    path: dev/null
+    desc:
+      min: 30
+      max: 180
+  answerit:
+    path: answerit
+    desc:
+      min: 30
+      max: 180
+
+publish:
+  - name: test-article.md
+    type: article
+    date: 20260309
+  - name: test-devnull.md
+    type: devnull
+    date: 20260310
+
+announce:
+  - name: test-article.md
+    type: article
+    date: 20260315
+    announce: This is a test announcement

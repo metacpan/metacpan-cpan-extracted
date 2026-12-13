@@ -291,6 +291,8 @@ t/1102-mac-menu-interactivity.t
 t/1103-websocket-reap-stall.t
 t/1104-ps1-macmenu-platform.t
 t/1105-topbar-macmenu-rule.t
+t/1106-editor-workspace.t
+t/1107-editor-workspace-restyle.t
 t/111-file-coverage.t
 t/112-folder-coverage.t
 t/113-cli-ask-coverage.t

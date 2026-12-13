@@ -1,0 +1,11 @@
+rocket-touchdown 1
+engine 1
+seed 42
+start gusts 0.8
+start wind 17
+input 100 kick 25
+input 200 wind -12
+input 300 gusts 0
+check 320 f8857b6f604074b9
+check 640 f4c81a1ca0f1f2e8
+end 792 landed 8deba196892e9db6

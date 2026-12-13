@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::Browser;
-$Playwright::Browser::VERSION = '1.641';
+$Playwright::Browser::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -22,91 +22,11 @@ sub spec {
     return $Playwright::spec->{'Browser'}{members};
 }
 
-sub newPage {
+sub unbind {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'newPage',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub bind {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'bind',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub stopTracing {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'stopTracing',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub context {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'context',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub browserType {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'browserType',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub contexts {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'contexts',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub removeAllListeners {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'removeAllListeners',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub close {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'close',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub version {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'version',
+        command => 'unbind',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -122,21 +42,11 @@ sub newContext {
     );
 }
 
-sub newBrowserCDPSession {
+sub startTracing {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'newBrowserCDPSession',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub disconnected {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'disconnected',
+        command => 'startTracing',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -152,21 +62,111 @@ sub isConnected {
     );
 }
 
-sub startTracing {
+sub stopTracing {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'startTracing',
+        command => 'stopTracing',
         object  => $self->{guid},
         type    => $self->{type}
     );
 }
 
-sub unbind {
+sub contexts {
     my $self = shift;
     return $self->_api_request(
         args    => [@_],
-        command => 'unbind',
+        command => 'contexts',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub bind {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'bind',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub context {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'context',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub close {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'close',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub browserType {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'browserType',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub version {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'version',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub disconnected {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'disconnected',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub newBrowserCDPSession {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'newBrowserCDPSession',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub removeAllListeners {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'removeAllListeners',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub newPage {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'newPage',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -216,7 +216,7 @@ Playwright::Browser - Automatically generated class for Playwright::Browser
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -227,59 +227,11 @@ Instead it should be returned to you as the result of calls on Playwright object
 
 =head1 METHODS
 
-=head2 newPage(@args)
+=head2 unbind(@args)
 
-Execute the Browser::newPage playwright routine.
+Execute the Browser::unbind playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Browser#Browser-newPage> for more information.
-
-=head2 bind(@args)
-
-Execute the Browser::bind playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-bind> for more information.
-
-=head2 stopTracing(@args)
-
-Execute the Browser::stopTracing playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-stopTracing> for more information.
-
-=head2 context(@args)
-
-Execute the Browser::context playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-context> for more information.
-
-=head2 browserType(@args)
-
-Execute the Browser::browserType playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-browserType> for more information.
-
-=head2 contexts(@args)
-
-Execute the Browser::contexts playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-contexts> for more information.
-
-=head2 removeAllListeners(@args)
-
-Execute the Browser::removeAllListeners playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-removeAllListeners> for more information.
-
-=head2 close(@args)
-
-Execute the Browser::close playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-close> for more information.
-
-=head2 version(@args)
-
-Execute the Browser::version playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-version> for more information.
+See L<https://playwright.dev/docs/api/class-Browser#Browser-unbind> for more information.
 
 =head2 newContext(@args)
 
@@ -287,17 +239,11 @@ Execute the Browser::newContext playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Browser#Browser-newContext> for more information.
 
-=head2 newBrowserCDPSession(@args)
+=head2 startTracing(@args)
 
-Execute the Browser::newBrowserCDPSession playwright routine.
+Execute the Browser::startTracing playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Browser#Browser-newBrowserCDPSession> for more information.
-
-=head2 disconnected(@args)
-
-Execute the Browser::disconnected playwright routine.
-
-See L<https://playwright.dev/docs/api/class-Browser#Browser-disconnected> for more information.
+See L<https://playwright.dev/docs/api/class-Browser#Browser-startTracing> for more information.
 
 =head2 isConnected(@args)
 
@@ -305,17 +251,71 @@ Execute the Browser::isConnected playwright routine.
 
 See L<https://playwright.dev/docs/api/class-Browser#Browser-isConnected> for more information.
 
-=head2 startTracing(@args)
+=head2 stopTracing(@args)
 
-Execute the Browser::startTracing playwright routine.
+Execute the Browser::stopTracing playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Browser#Browser-startTracing> for more information.
+See L<https://playwright.dev/docs/api/class-Browser#Browser-stopTracing> for more information.
 
-=head2 unbind(@args)
+=head2 contexts(@args)
 
-Execute the Browser::unbind playwright routine.
+Execute the Browser::contexts playwright routine.
 
-See L<https://playwright.dev/docs/api/class-Browser#Browser-unbind> for more information.
+See L<https://playwright.dev/docs/api/class-Browser#Browser-contexts> for more information.
+
+=head2 bind(@args)
+
+Execute the Browser::bind playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-bind> for more information.
+
+=head2 context(@args)
+
+Execute the Browser::context playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-context> for more information.
+
+=head2 close(@args)
+
+Execute the Browser::close playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-close> for more information.
+
+=head2 browserType(@args)
+
+Execute the Browser::browserType playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-browserType> for more information.
+
+=head2 version(@args)
+
+Execute the Browser::version playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-version> for more information.
+
+=head2 disconnected(@args)
+
+Execute the Browser::disconnected playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-disconnected> for more information.
+
+=head2 newBrowserCDPSession(@args)
+
+Execute the Browser::newBrowserCDPSession playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-newBrowserCDPSession> for more information.
+
+=head2 removeAllListeners(@args)
+
+Execute the Browser::removeAllListeners playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-removeAllListeners> for more information.
+
+=head2 newPage(@args)
+
+Execute the Browser::newPage playwright routine.
+
+See L<https://playwright.dev/docs/api/class-Browser#Browser-newPage> for more information.
 
 =head2 on(@args)
 

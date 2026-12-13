@@ -2,7 +2,7 @@ package Mail::DKIM2::Signature;
 use strict;
 use warnings;
 
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 use MIME::Base64 qw(encode_base64 decode_base64);
 use Carp;
@@ -159,11 +159,18 @@ sub flags {
 # a selector or algorithm name makes the item malformed, never a different
 # name ("rsa- sha256" is not rsa-sha256; follow-up review F4). A Selector is
 # a Domain (§3.6) and a sig-name a textstring of letters, digits, "-" and "_".
-my $FWS = qr/[ \t\r\n]*/;
+#
+# Split on the first two colons and trimmed after, never matched with
+# /\A\s*([^:]*?)\s*:.../: a lazy capture followed by FWS retried every
+# length against the whole of a long run of FWS, quadratic in the run, and
+# in syntax_error, before any key is fetched (reported against 0.36,
+# CVE-2026-130878).
 sub _parse_sig_item {
     my ($part) = @_;
-    my ($sel, $alg, $val) = $part =~ /\A$FWS([^:]*?)$FWS:$FWS([^:]*?)$FWS:(.*)\z/s;
+    my ($sel, $alg, $val) = split /:/, $part, 3;
     return ([split(/:/, _strip_fws($part), 3)], 0) unless defined $val;
+    $sel = Mail::DKIM2::Util::trim_wsp($sel);
+    $alg = Mail::DKIM2::Util::trim_wsp($alg);
     my $ok = $sel =~ /\A[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z/
           && $alg =~ /\A[A-Za-z0-9_-]+\z/;
     return ([$sel, $alg, _strip_fws($val)], $ok);

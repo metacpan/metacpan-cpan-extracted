@@ -208,19 +208,135 @@ sub candidate_tests {
     is_deeply($assembled->{allowed_tools}, ['echo'], 'assembly snapshots registered names');
     is($snapshot_invocations, 0, 'late registration not permitted');
 
+    my $all_tools_late_calls = 0;
+    my $all_tools_registry = Praxo::Agent::ToolRegistry->new;
+    $all_tools_registry->register(Praxo::Agent::FuncTool->new('echo', 'Echo', sub {
+        return 'echo';
+    }));
+    my $all_tools_step = 0;
+    my $all_tools_model = CandidateModel->new(sub {
+        $all_tools_step++;
+        if ($all_tools_step == 1) {
+            return Praxo::Models::response(message => Praxo::Models::message_assistant(
+                '',
+                [Praxo::Models::tool_call(id => 'all-1', name => 'later', arguments => {})],
+            ));
+        }
+        return Praxo::Models::response(
+            message => Praxo::Models::message_assistant('done'),
+        );
+    });
+    my $all_tools = Praxo::Candidate::Options->new($all_tools_model);
+    $all_tools->{tools} = $all_tools_registry;
+    $all_tools->{policy} = _candidate_policy();
+    $all_tools->{allow_all_tools} = 1;
+    my $all_tools_runner = Praxo::Candidate::Runner->new($all_tools);
+    $all_tools_registry->register(Praxo::Agent::FuncTool->new('later', 'Later', sub {
+        $all_tools_late_calls++;
+        return 'late';
+    }));
+    _candidate_failure('AGENT_TOOL_NOT_ALLOWED', 'tool.authorize',
+        sub {
+            $all_tools_runner->run(Praxo::Models::session(id => 'all-tools'), 'go');
+        }, 'all-tools late registration');
+    is($all_tools_late_calls, 0, 'all-tools assembly snapshots names');
+    my $all_tools_fresh_step = 0;
+    my $all_tools_fresh_model = CandidateModel->new(sub {
+        $all_tools_fresh_step++;
+        if ($all_tools_fresh_step == 1) {
+            return Praxo::Models::response(message => Praxo::Models::message_assistant(
+                '',
+                [Praxo::Models::tool_call(id => 'all-2', name => 'later', arguments => {})],
+            ));
+        }
+        return Praxo::Models::response(
+            message => Praxo::Models::message_assistant('done'),
+        );
+    });
+    my $all_tools_fresh = Praxo::Candidate::Options->new($all_tools_fresh_model);
+    $all_tools_fresh->{tools} = $all_tools_registry;
+    $all_tools_fresh->{policy} = _candidate_policy();
+    $all_tools_fresh->{allow_all_tools} = 1;
+    my $all_tools_fresh_result = Praxo::Candidate::Runner->new($all_tools_fresh)->run(
+        Praxo::Models::session(id => 'all-tools-fresh'), 'go',
+    );
+    is($all_tools_fresh_result->{output}, 'done', 'new assembly sees later registration');
+    is($all_tools_late_calls, 1, 'new assembly invokes later tool');
+
+    my $retained_late_calls = 0;
+    my $retained_registry = Praxo::Agent::ToolRegistry->new;
+    $retained_registry->register(Praxo::Agent::FuncTool->new('echo', 'Echo', sub {
+        return 'echo';
+    }));
+    $retained_registry->register(Praxo::Agent::FuncTool->new('later', 'Later', sub {
+        $retained_late_calls++;
+        return 'later';
+    }));
+    my $retained_step = 0;
+    my $retained_model = CandidateModel->new(sub {
+        $retained_step++;
+        if ($retained_step == 1) {
+            return Praxo::Models::response(message => Praxo::Models::message_assistant(
+                '',
+                [Praxo::Models::tool_call(id => 'retained-1', name => 'later', arguments => {})],
+            ));
+        }
+        return Praxo::Models::response(
+            message => Praxo::Models::message_assistant('done'),
+        );
+    });
+    my $retained_options = Praxo::Candidate::Options->new($retained_model);
+    $retained_options->{tools} = $retained_registry;
+    $retained_options->{policy} = _candidate_policy();
+    $retained_options->{allowed_tools} = ['echo'];
+    my $retained_runner = Praxo::Candidate::Runner->new($retained_options);
+    $retained_options->{allowed_tools} = [qw(echo later)];
+    _candidate_failure('AGENT_TOOL_NOT_ALLOWED', 'tool.authorize',
+        sub {
+            $retained_runner->run(Praxo::Models::session(id => 'retained'), 'go');
+        }, 'retained scope cannot widen');
+    is($retained_late_calls, 0, 'retained scope blocks late tool');
+
+    my $retained_policy_options = Praxo::Candidate::Options->new($guarded);
+    $retained_policy_options->{policy} = sub {
+        return Praxo::Models::decision(allowed => 0);
+    };
+    $retained_policy_options->{allowed_tools} = [];
+    my $retained_policy_runner =
+        Praxo::Candidate::Runner->new($retained_policy_options);
+    $retained_policy_options->{policy} = _candidate_policy();
+    $retained_policy_options->{allow_no_policy} = 1;
+    _candidate_failure('AGENT_POLICY_DENIED', 'policy.authorize',
+        sub {
+            $retained_policy_runner->run(
+                Praxo::Models::session(id => 'retained-policy'), 'go',
+            );
+        }, 'retained policy cannot be removed');
+
     my $direct = Praxo::Candidate::Options->new($guarded);
     $direct->{policy} = _candidate_policy();
     $direct->{allowed_tools} = [];
     my $runner = Praxo::Candidate::Runner->new($direct);
     $direct->{policy} = undef;
-    _candidate_failure('AGENT_POLICY_REQUIRED', 'run.validate',
-        sub { $runner->run(Praxo::Models::session(id => 'direct'), 'go') },
-        'direct entry revalidation policy');
-    $direct->{policy} = _candidate_policy();
     $direct->{allowed_tools} = undef;
+    my $retained_direct = eval {
+        $runner->run(Praxo::Models::session(id => 'direct'), 'go');
+        1;
+    };
+    ok($retained_direct, 'retained entry keeps policy and scope');
+    _candidate_failure('AGENT_POLICY_REQUIRED', 'run.validate',
+        sub {
+            Praxo::Candidate::Runner->new($direct)->run(
+                Praxo::Models::session(id => 'direct'), 'go',
+            );
+        }, 'new entry revalidation policy');
+    $direct->{policy} = _candidate_policy();
     _candidate_failure('AGENT_TOOL_SCOPE_REQUIRED', 'run.validate',
-        sub { $runner->run(Praxo::Models::session(id => 'direct'), 'go') },
-        'direct entry revalidation scope');
+        sub {
+            Praxo::Candidate::Runner->new($direct)->run(
+                Praxo::Models::session(id => 'direct'), 'go',
+            );
+        }, 'new entry revalidation scope');
     _candidate_failure('AGENT_INVALID_OPTIONS', 'run.validate',
         sub { _candidate_run(Praxo::Agent::AgentOptions->new($guarded)) },
         'candidate requires candidate options');
@@ -431,9 +547,9 @@ sub candidate_tests {
     );
     is($legacy_result->{output}, 'legacy', 'legacy permissive path unchanged');
     is(Praxo::Core::spec_version(), '0.3.0', 'release binding is 0.3.0');
-    is(Praxo::Core::version(), '0.11.2', 'release version is 0.11.2');
+    is(Praxo::Core::version(), '0.12.3', 'release version is 0.12.3');
     is($Praxo::Candidate::TARGET_SPEC_VERSION, '0.3.0', 'candidate target is 0.3.0');
-    is($Praxo::Candidate::VERSION, '0.11.2', 'candidate version matches release');
+    is($Praxo::Candidate::VERSION, '0.12.3', 'candidate version matches release');
     my $candidate_version_path = File::Spec->catfile(
         $FindBin::Bin, '..', 'CANDIDATE_VERSION',
     );

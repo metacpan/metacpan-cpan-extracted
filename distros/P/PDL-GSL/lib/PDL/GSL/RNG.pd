@@ -1,6 +1,10 @@
 use strict;
 use warnings;
 
+{ no warnings 'once'; # pass info back to Makefile.PL
+$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= " gslerr\$(OBJ_EXT)";
+}
+
 use PDL::Types qw(types ppdefs_all);
 
 pp_bless('PDL::GSL::RNG'); # make the functions generated go into our namespace, and
@@ -435,6 +439,7 @@ pp_addhdr('
 
 #include "gsl/gsl_rng.h"
 #include "gsl/gsl_randist.h"
+#include "gslerr.h"
 ');
 
 use Config;
@@ -515,8 +520,8 @@ sub gen_def {
       "PDL_IF_BAD(if ( \$ISBAD($_->[1]())) anybad=1;,)",
       grep $_->[0] ne 'SIZE', @pars),
     "PDL_IF_BAD(if (anybad) { \$SETBAD(out()); continue; },)",
-    "\$out() = $function(@{[join ', ', @call_pars]});\n";
-  return ($pars, $code);
+    "GSLERR2(\$out(), $function, (@{[join ', ', @call_pars]}));\n";
+  ($pars, $code);
 }
 
 sub pp_defnd { # hide the docs
@@ -529,7 +534,9 @@ pp_def('ran_shuffle_1d',
        GenericTypes => [ppdefs_all()],
        OtherPars => 'gsl_rng *rng',
        Code => '
+GSLERR3_start
 gsl_ran_shuffle($COMP(rng), $P(a), $SIZE(n), sizeof($GENERIC()));
+GSLERR3_end(gsl_ran_shuffle)
 ',
        PMCode => <<'EOF',
 sub ran_shuffle_1d { _ran_shuffle_1d_int(@_[1,0]) }
@@ -553,7 +560,7 @@ pp_def('get_uniform',
        GenericTypes => ['F','D'],
        OtherPars => 'gsl_rng *rng',
        Code => '
-$a() = gsl_rng_uniform($COMP(rng));',
+GSLERR2($a(), gsl_rng_uniform, ($COMP(rng)));',
        PMCode => make_get_sub('get_uniform',''),
        Doc => <<'EOF',
 =for ref
@@ -581,8 +588,7 @@ pp_def('get_uniform_pos',
        Pars => '[o]a()',
        GenericTypes => ['F','D'],
        OtherPars => 'gsl_rng *rng',
-       Code => '
-$a() = gsl_rng_uniform_pos($COMP(rng));',
+       Code => 'GSLERR2($a(), gsl_rng_uniform_pos, ($COMP(rng)));',
        PMCode => make_get_sub('get_uniform_pos',''),
        Doc => <<'EOF',
 =for ref
@@ -610,8 +616,7 @@ pp_def('get',
        Pars => '[o]a()',
        GenericTypes => ['F','D'],
        OtherPars => 'gsl_rng *rng',
-       Code => '
-$a() = gsl_rng_get($COMP(rng));',
+       Code => 'GSLERR2($a(), gsl_rng_get, ($COMP(rng)));',
        PMCode => make_get_sub('get',''),
        Doc => <<'EOF',
 =for ref
@@ -640,8 +645,7 @@ pp_def('get_int',
        Pars => '[o]a()',
        GenericTypes => ['F','D'],
        OtherPars => 'IV n; gsl_rng *rng',
-       Code => '
-$a() = gsl_rng_uniform_int($COMP(rng),$COMP(n));',
+       Code => 'GSLERR2($a(), gsl_rng_uniform_int, ($COMP(rng),$COMP(n)));',
        PMCode => make_get_sub('get_int','$n,'),
        Doc => <<'EOF',
 =for ref
@@ -683,8 +687,7 @@ sub add_randist {
 	 Pars => '[o]output()',
 	 GenericTypes => ['F','D'],
 	 OtherPars => $pars1,
-	 Code =>'
-$output() = gsl_ran_' . $name . '($COMP(rng),' . $fcall1 . ');',
+	 Code =>'GSLERR2($output(), gsl_ran_' . $name . ', ($COMP(rng),' . $fcall1 . '));',
 	 PMCode =>'
 sub ran_' . $name . ' {
 my ($obj,' . $arglist . '@var) = @_;
@@ -726,8 +729,7 @@ EOF
 	 Pars => $pars2 . ';[o]output()',
 	 GenericTypes => ['F','D'],
 	 OtherPars => 'gsl_rng *rng',
-	 Code =>'
-$output() = gsl_ran_' . $name . '($COMP(rng),' . $fcall2 . ');',
+	 Code =>'GSLERR2($output(), gsl_ran_' . $name . ', ($COMP(rng),' . $fcall2 . '));',
 	 PMCode =>'
 sub ran_' . $name . '_var {
 my ($obj,@var) = @_;
@@ -797,7 +799,11 @@ pp_def('ran_additive_gaussian',
        Pars => '[o]x()',
        GenericTypes => ['F','D'],
        OtherPars => 'double sigma; gsl_rng *rng',
-       Code =>'$x() += gsl_ran_gaussian($COMP(rng), $COMP(sigma));',
+       Code => '
+         GSLERR3_start
+         $x() += gsl_ran_gaussian($COMP(rng), $COMP(sigma));
+         GSLERR3_end(gsl_ran_gaussian)
+       ',
        PMCode =>'
        sub ran_additive_gaussian {
 	 my ($obj,$sigma,$var) = @_;
@@ -830,7 +836,11 @@ pp_def('ran_additive_poisson',
        Pars => '[o]x()',
        GenericTypes => ['F','D'],
        OtherPars => 'double sigma; gsl_rng *rng',
-       Code =>'$x() += gsl_ran_poisson($COMP(rng), $COMP(sigma));',
+       Code => '
+         GSLERR3_start
+         $x() += gsl_ran_poisson($COMP(rng), $COMP(sigma));
+         GSLERR3_end(gsl_ran_gaussian)
+       ',
        PMCode =>'
        sub ran_additive_poisson {
 	 my ($obj,$sigma,$var) = @_;
@@ -863,7 +873,7 @@ pp_def('ran_feed_poisson',
        Pars => '[o]x()',
        GenericTypes => ['F','D'],
        OtherPars => 'gsl_rng *rng',
-       Code =>'$x() = gsl_ran_poisson($COMP(rng), $x());',
+       Code => 'GSLERR2($x(), gsl_ran_poisson, ($COMP(rng), $x()));',
        PMCode =>'
        sub ran_feed_poisson {
 	 my ($obj,$var) = @_;
@@ -899,7 +909,9 @@ pp_def('ran_bivariate_gaussian',
 	OtherPars => 'double sigma_x; double sigma_y; double rho; gsl_rng *rng',
         Code => <<'EOF',
 double xx,yy;
+GSLERR3_start
 gsl_ran_bivariate_gaussian($COMP(rng), $COMP(sigma_x), $COMP(sigma_y),$COMP(rho), &xx, &yy);
+GSLERR3_end(gsl_ran_bivariate_gaussian)
 $x(n=>0)=xx;
 $x(n=>1)=yy;
 EOF
@@ -937,7 +949,9 @@ pp_defnd('ran_dir_2d',
 	OtherPars => 'gsl_rng *rng',
         Code =>'
 double xx,yy;
+GSLERR3_start
 gsl_ran_dir_2d($COMP(rng), &xx, &yy);
+GSLERR3_end(gsl_ran_dir_2d)
 $x(n=>0)=xx;
 $x(n=>1)=yy;
 ');
@@ -948,7 +962,9 @@ pp_defnd('ran_dir_3d',
 	OtherPars => 'gsl_rng *rng',
         Code =>'
 double xx,yy,zz;
+GSLERR3_start
 gsl_ran_dir_3d($COMP(rng), &xx, &yy, &zz);
+GSLERR3_end(gsl_ran_dir_3d)
 $x(n=>0)=xx;
 $x(n=>1)=yy;
 $x(n=>2)=zz;
@@ -962,7 +978,9 @@ pp_defnd('ran_dir_nd',
 	OtherPars => 'IV ns => n; gsl_rng *rng',
         Code =>'
 double xxx[' . $MAX_DIMENSIONS .'];
+GSLERR3_start
 gsl_ran_dir_nd($COMP(rng), $COMP(ns), xxx);
+GSLERR3_end(gsl_ran_dir_nd)
 loop (n) %{ $x() = xxx[n]; %}');
 
 pp_addpm('
@@ -982,8 +1000,7 @@ pp_def('ran_discrete',
 	Pars => '[o]x()',
 	GenericTypes => ['F','D'],
 	OtherPars => 'gsl_ran_discrete_t *rng_discrete; gsl_rng *rng',
-        Code =>'
-$x()=gsl_ran_discrete($COMP(rng), $COMP(rng_discrete)); ',
+        Code => 'GSLERR2($x(), gsl_ran_discrete, ($COMP(rng), $COMP(rng_discrete)));',
         PMCode =>'
 sub ran_discrete {
 my ($obj, $rdt, @var) = @_;
@@ -1044,7 +1061,6 @@ pp_def('ran_ver',
 	OtherPars => 'double x0; double r;IV ns => n; gsl_rng *rng',
         Code =>'
 double xx=$COMP(x0);
-
 loop (n) %{ $x() = xx; xx = $COMP(r)*(1-xx)*xx; %}',
         PMCode =>'
        sub ran_ver {
@@ -1074,7 +1090,8 @@ pp_def('ran_caos',
 	GenericTypes => ['F','D'],
 	OtherPars => 'double m; IV ns => n; gsl_rng *rng',
         Code =>'
-double xx=gsl_ran_gaussian($COMP(rng),0.1)+0.5;
+double xx;
+GSLERR2(xx, gsl_ran_gaussian, ($COMP(rng),0.1)+0.5);
 
 loop (n) %{ $x() = (xx-0.5)*$COMP(m); xx = 4.0*(1-xx)*xx; %}',
         PMCode =>'
@@ -1276,7 +1293,6 @@ pp_core_importList(' qw/ zeroes long barf  /');  # import just a named list to o
 pp_export_nothing;  # set to not export anything. (This is a OO package, it doesn't need to export any methods.)
 pp_add_exported(@export_names); # ... except functions suitable for that
 
-pp_add_boot('gsl_set_error_handler_off();
-');
+pp_add_boot("gsl_set_error_handler(pdl_gsl_handler);\n");
 
 pp_done();

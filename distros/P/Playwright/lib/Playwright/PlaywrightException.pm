@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::PlaywrightException;
-$Playwright::PlaywrightException::VERSION = '1.641';
+$Playwright::PlaywrightException::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -66,7 +66,7 @@ Playwright::PlaywrightException - Automatically generated class for Playwright::
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 

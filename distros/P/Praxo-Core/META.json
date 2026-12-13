@@ -13,6 +13,9 @@
       "agent-framework",
       "llm",
       "tool-calling",
+      "agent-governance",
+      "ai-governance",
+      "policy-engine",
       "human-in-the-loop",
       "checkpoints"
    ],
@@ -54,7 +57,7 @@
    "provides" : {
       "Praxo::Core" : {
          "file" : "lib/Praxo/Core.pm",
-         "version" : "v0.11.2"
+         "version" : "v0.12.3"
       }
    },
    "release_status" : "stable",
@@ -67,6 +70,6 @@
          "url" : "https://github.com/axisvela/praxo-core"
       }
    },
-   "version" : "v0.11.2",
+   "version" : "v0.12.3",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

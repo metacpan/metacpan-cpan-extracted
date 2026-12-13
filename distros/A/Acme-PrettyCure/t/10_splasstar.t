@@ -40,5 +40,13 @@ isa_ok $mai,  'Acme::PrettyCure::Girl::CureEgret';
 is $saki->name, 'キュアブライト';
 is $mai->name,  'キュアウィンディ';
 
+# A third girl who needs a partner of her own is left as she is (#75).
+($saki, $mai) = Acme::PrettyCure->girls('SplashStar');
+my $bright = $saki->form('CureBright');
+ok lives {
+    quietly { $saki->transform($mai, $bright) }
+}, '相方の要る 3 人目がいても死なない' or note $@;
+ok !$bright->is_precure, '3 人目は変身しない';
+
 done_testing;
 

@@ -2,7 +2,7 @@ use strict;
 use warnings;
 
 { no warnings 'once'; # pass info back to Makefile.PL
-$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= join '', map " $::PDLBASE-$_\$(OBJ_EXT)", qw(FUNC);
+$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= join '', " gslerr\$(OBJ_EXT)", map " $::PDLBASE-$_\$(OBJ_EXT)", qw(FUNC);
 }
 
 pp_bless('PDL::GSL::MROOT');
@@ -15,6 +15,7 @@ pp_addhdr('
 #include <stdio.h>
 #include <gsl/gsl_vector.h>
 #include <gsl/gsl_multiroots.h>
+#include "gslerr.h"
 
 void set_funname(SV *fn, PDL_Indx n);
 int my_f (const gsl_vector * v, void * params, gsl_vector * df);
@@ -52,8 +53,7 @@ algorithm) and the default for Epsabs is 1e-3.
 EOF
         Code =>'
 set_funname($COMP(function1), $SIZE(n));
-if (fsolver($P(xfree), $SIZE(n),  $epsabs(), $method()) != GSL_SUCCESS)
-  $CROAK("Something is wrong: could not assign fsolver type...\n");
+GSLERR(fsolver,($P(xfree), $SIZE(n),  $epsabs(), $method()))
 ',
         PMCode => <<'EOF',
 sub gslmroot_fsolver {
@@ -137,7 +137,6 @@ PDL distribution, the copyright notice should be included in the file.
 
 EOD
 
-pp_add_boot('gsl_set_error_handler_off();
-');
+pp_add_boot("gsl_set_error_handler(pdl_gsl_handler);\n");
 
 pp_done();

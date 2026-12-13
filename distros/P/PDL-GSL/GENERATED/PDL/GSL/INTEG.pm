@@ -140,7 +140,7 @@ integration) as C<$la> and C<$lb>.
 
 =for sig
 
- Signature: (a(); b(); epsabs(); epsrel(); int gslwarn();
+ Signature: (a(); b(); epsabs(); epsrel();
                    [o] result(); [o] abserr(); int [o] neval(); int [o] ierr();; SV* function)
  Types: (double)
 
@@ -197,7 +197,8 @@ sub gslinteg_qng{
   my $warn = $$opt{Warn}=~/y/i ? 1 : 0;
   my ($f,$la,$lb,$epsabs,$epsrel) = @_;
   $_=PDL->null for my ($res,$abserr,$neval,$ierr);
-  _gslinteg_qng_int($la,$lb,$epsabs,$epsrel,$warn,$res,$abserr,$neval,$ierr,$f);
+  eval { _gslinteg_qng_int($la,$lb,$epsabs,$epsrel,$res,$abserr,$neval,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr,$neval);
 }
 
@@ -215,7 +216,7 @@ sub gslinteg_qng{
 =for sig
 
  Signature: (a(); b(); epsabs();epsrel();
-	           int limit(); int key(); int n(); int gslwarn();
+	           int limit(); int key(); int n();
                    [o] result(); [o] abserr(); int [o] ierr();; SV* function)
  Types: (double)
 
@@ -275,7 +276,8 @@ sub gslinteg_qag {
    barf 'Usage: gslinteg_qag($function_ref,$la,$lb,$epsabs,$epsrel,$limit,$key,[opt]) '
 	unless ($#_ == 6);
    $_ = PDL->null for my ($res,$abserr,$ierr);
-   _gslinteg_qag_int($la,$lb,$epsabs,$epsrel,$limit,$key,$limit,$warn,$res,$abserr,$ierr,$f);
+   eval { _gslinteg_qag_int($la,$lb,$epsabs,$epsrel,$limit,$key,$limit,$res,$abserr,$ierr,$f) };
+   $warn && $@ && print $@;
    return ($res,$abserr,$ierr);
 }
 
@@ -293,7 +295,7 @@ sub gslinteg_qag {
 =for sig
 
  Signature: (a(); b(); epsabs(); epsrel();
-                   int limit(); int n(); int gslwarn();
+                   int limit(); int n();
                    [o] result(); [o] abserr(); int [o] ierr();; SV* function)
  Types: (double)
 
@@ -351,7 +353,8 @@ sub gslinteg_qags{
   barf 'Usage: gslinteg_qags($function_ref,$la,$lb,$epsabs,$epsrel,$limit,[opt]) '
 	unless ($#_ == 5);
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qags_int($la,$lb,$epsabs,$epsrel,$limit,$limit,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qags_int($la,$lb,$epsabs,$epsrel,$limit,$limit,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -368,7 +371,7 @@ sub gslinteg_qags{
 
 =for sig
 
- Signature: (pts(l); epsabs(); epsrel();int limit();int n();int gslwarn();
+ Signature: (pts(l); epsabs(); epsrel();int limit();int n();
 		   [o] result(); [o] abserr();int [o] ierr();; SV* function)
  Types: (double)
 
@@ -432,7 +435,8 @@ sub gslinteg_qagp{
   barf 'Usage: gslinteg_qagp($function_ref,$points,$epsabs,$epsrel,$limit,[opt]) '
 	unless ($#_ == 4);
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qagp_int($points,$epsabs,$epsrel,$limit,$limit,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qagp_int($points,$epsabs,$epsrel,$limit,$limit,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -449,7 +453,7 @@ sub gslinteg_qagp{
 
 =for sig
 
- Signature: (epsabs(); epsrel(); int limit(); int n();int gslwarn();
+ Signature: (epsabs(); epsrel(); int limit(); int n();
 		   [o] result(); [o] abserr(); int [o] ierr();; SV* function)
  Types: (double)
 
@@ -506,7 +510,8 @@ sub gslinteg_qagi {
   barf 'Usage: gslinteg_qagi($function_ref,$epsabs,$epsrel,$limit,[opt])'
 	unless ($#_ == 3);
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qagi_int($epsabs,$epsrel,$limit,$limit,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qagi_int($epsabs,$epsrel,$limit,$limit,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -523,7 +528,7 @@ sub gslinteg_qagi {
 
 =for sig
 
- Signature: (a(); epsabs(); epsrel();int limit();int n();int gslwarn();
+ Signature: (a(); epsabs(); epsrel();int limit();int n();
 		   [o] result(); [o] abserr();int [o] ierr();; SV* function)
  Types: (double)
 
@@ -583,7 +588,8 @@ sub gslinteg_qagiu{
   barf 'Usage: gslinteg_qagiu($function_ref,$la,$epsabs,$epsrel,$limit,[opt])'
 	unless ($#_ == 4);
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qagiu_int($la,$epsabs,$epsrel,$limit,$limit,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qagiu_int($la,$epsabs,$epsrel,$limit,$limit,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -600,7 +606,7 @@ sub gslinteg_qagiu{
 
 =for sig
 
- Signature: (b(); epsabs(); epsrel();int limit();int n();int gslwarn();
+ Signature: (b(); epsabs(); epsrel();int limit();int n();
 		   [o] result(); [o] abserr();int [o] ierr();; SV* function)
  Types: (double)
 
@@ -657,7 +663,8 @@ sub gslinteg_qagil{
   barf 'Usage: gslinteg_qagil($function_ref,$lb,$epsabs,$epsrel,$limit,[opt])'
 	unless ($#_ == 4);
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qagil_int($lb,$epsabs,$epsrel,$limit,$limit,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qagil_int($lb,$epsabs,$epsrel,$limit,$limit,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -674,7 +681,7 @@ sub gslinteg_qagil{
 
 =for sig
 
- Signature: (a(); b(); c(); epsabs(); epsrel();int limit();int n();int gslwarn();
+ Signature: (a(); b(); c(); epsabs(); epsrel();int limit();int n();
 	           [o] result(); [o] abserr();int [o] ierr();; SV* function)
  Types: (double)
 
@@ -728,7 +735,8 @@ sub gslinteg_qawc{
   barf 'Usage: gslinteg_qawc($function_ref,$la,$lb,$c,$epsabs,$epsrel,$limit,[opt])'
 	unless ($#_ == 6);
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qawc_int($la,$lb,$c,$epsabs,$epsrel,$limit,$limit,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qawc_int($la,$lb,$c,$epsabs,$epsrel,$limit,$limit,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -746,7 +754,7 @@ sub gslinteg_qawc{
 =for sig
 
  Signature: (a(); b(); epsabs(); epsrel();int limit();
-		 int n(); alpha(); beta(); int mu(); int nu(); int gslwarn();
+		 int n(); alpha(); beta(); int mu(); int nu();
 	         [o] result(); [o] abserr(); int [o] ierr();; SV* function)
  Types: (double)
 
@@ -810,7 +818,8 @@ sub gslinteg_qaws{
   barf 'Usage: gslinteg_qaws($function_ref,$alpha,$beta,$mu,$nu,$la,$lb,$epsabs,$epsrel,$limit,[opt])'
 	unless ($#_ == 9);
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qaws_int($la,$lb,$epsabs,$epsrel,$limit,$limit,$alpha,$beta,$mu,$nu,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qaws_int($la,$lb,$epsabs,$epsrel,$limit,$limit,$alpha,$beta,$mu,$nu,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -828,7 +837,7 @@ sub gslinteg_qaws{
 =for sig
 
  Signature: (a(); b(); epsabs(); epsrel();int limit();int n();
-		 int sincosopt(); omega(); L(); int nlevels();int gslwarn();
+		 int sincosopt(); omega(); L(); int nlevels();
 	         [o] result(); [o] abserr();int [o] ierr();; SV* function)
  Types: (double)
 
@@ -894,7 +903,8 @@ sub gslinteg_qawo{
   my $L = $lb - $la;
   my $nlevels = $limit;
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qawo_int($la,$lb,$epsabs,$epsrel,$limit,$limit,$OPTION_SIN_COS,$omega,$L,$nlevels,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qawo_int($la,$lb,$epsabs,$epsrel,$limit,$limit,$OPTION_SIN_COS,$omega,$L,$nlevels,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -912,7 +922,7 @@ sub gslinteg_qawo{
 =for sig
 
  Signature: (a(); epsabs();int limit();int n();
-		 int sincosopt(); omega(); int nlevels();int gslwarn();
+		 int sincosopt(); omega(); int nlevels();
 		 [o] result(); [o] abserr();int [o] ierr();; SV* function)
  Types: (double)
 
@@ -976,7 +986,8 @@ sub gslinteg_qawf{
   else { barf("Error in argument 3 of function gslinteg_qawf: specify 'cos' or 'sin'\n");}
   my $nlevels = $limit;
   $_ = PDL->null for my ($res,$abserr,$ierr);
-  _gslinteg_qawf_int($la,$epsabs,$limit,$limit,$OPTION_SIN_COS,$omega,$nlevels,$warn,$res,$abserr,$ierr,$f);
+  eval { _gslinteg_qawf_int($la,$epsabs,$limit,$limit,$OPTION_SIN_COS,$omega,$nlevels,$res,$abserr,$ierr,$f) };
+  $warn && $@ && print $@;
   return ($res,$abserr,$ierr);
 }
 
@@ -1016,7 +1027,7 @@ The GSL integration routines were written by Brian Gough. QUADPACK
 was written by Piessens, Doncker-Kapenga, Uberhuber and Kahaner.
 
 =cut
-#line 1020 "lib/PDL/GSL/INTEG.pm"
+#line 1031 "lib/PDL/GSL/INTEG.pm"
 
 # Exit with OK status
 

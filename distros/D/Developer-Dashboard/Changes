@@ -1,3 +1,14 @@
+6.58  2026-12-12
+
+  - The browser dashboard editor gains the
+    Editor Workspace: a section rail, missing
+    sections that can be added, and a guidance
+    panel, in the chosen design.
+  - Housekeeping in the documentation: the
+    Collectors guide shows the Mac system menu
+    cropped to the menu area, including its
+    error state.
+
 6.57  2026-12-12
 
   - The browser top bar now follows the prompt

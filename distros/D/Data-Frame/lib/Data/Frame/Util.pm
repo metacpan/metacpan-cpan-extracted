@@ -1,5 +1,5 @@
 package Data::Frame::Util;
-$Data::Frame::Util::VERSION = '0.006005';
+$Data::Frame::Util::VERSION = '0.006006';
 # ABSTRACT: Utility functions
 
 use Data::Frame::Setup;
@@ -184,7 +184,7 @@ Data::Frame::Util - Utility functions
 
 =head1 VERSION
 
-version 0.006005
+version 0.006006
 
 =head1 DESCRIPTION
 

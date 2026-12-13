@@ -1,0 +1,218 @@
+{
+   "abstract" : "Release your blog with ease!",
+   "author" : [
+      "Wesley Schwengle <waterkip@cpan.org>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "agpl_3"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Blog-Release",
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0",
+            "perl" : "v5.40.0"
+         }
+      },
+      "develop" : {
+         "recommends" : {
+            "Dist::Zilla::PluginBundle::Git::VersionManager" : "0.007"
+         },
+         "requires" : {
+            "Dist::Zilla" : "5",
+            "Dist::Zilla::Plugin::Prereqs" : "0",
+            "Dist::Zilla::PluginBundle::Author::WATERKIP" : "0",
+            "Pod::Coverage::TrustPod" : "0",
+            "Software::License::AGPL_3" : "0",
+            "Test::CPAN::Changes" : "0.19",
+            "Test::CPAN::Meta" : "0",
+            "Test::CPAN::Meta::JSON" : "0.16",
+            "Test::DistManifest" : "0",
+            "Test::EOL" : "0",
+            "Test::Kwalitee" : "1.21",
+            "Test::MinimumVersion" : "0",
+            "Test::Mojibake" : "0",
+            "Test::More" : "0.96",
+            "Test::NoTabs" : "0",
+            "Test::Pod" : "1.41",
+            "Test::Pod::Coverage" : "1.08",
+            "Test::Pod::LinkCheck" : "0",
+            "Test::Synopsis" : "0",
+            "Test::Vars" : "0",
+            "Test::Version" : "1"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "DBD::SQLite" : "0",
+            "DBI" : "0",
+            "Date::Holidays" : "0",
+            "DateTime" : "0",
+            "DateTime::Format::Mail" : "0",
+            "DateTime::Format::Strptime" : "0",
+            "Digest::MD5" : "0",
+            "Digest::SHA" : "0",
+            "File::Basename" : "0",
+            "File::Copy" : "0",
+            "File::Find" : "0",
+            "File::Slurp" : "0",
+            "File::Spec::Functions" : "0",
+            "File::Temp" : "0",
+            "HTTP::Headers" : "0",
+            "HTTP::Request" : "0",
+            "JSON::XS" : "0",
+            "LWP::UserAgent" : "0",
+            "Lingua::EN::Tagger" : "0",
+            "Lingua::StopWords" : "0",
+            "Lingua::TermWeight" : "0",
+            "Lingua::TermWeight::WordSegmenter::SplitBySpace" : "0",
+            "List::Util" : "0",
+            "Moo" : "0",
+            "Moo::Role" : "0",
+            "Object::Pad" : "0",
+            "Try::Tiny" : "0",
+            "WebService::Netlify" : "0",
+            "XML::LibXML" : "0",
+            "XML::LibXML::XPathContext" : "0",
+            "YA::CLI" : "0",
+            "YA::CLI::ActionRole" : "0",
+            "YAML::XS" : "0",
+            "namespace::autoclean" : "0",
+            "perl" : "v5.40.0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Cwd" : "0",
+            "File::Path" : "0",
+            "File::Spec" : "0",
+            "FindBin" : "0",
+            "IO::Handle" : "0",
+            "IPC::Open3" : "0",
+            "Import::Into" : "1.002003",
+            "Sub::Override" : "0",
+            "Test::Lib" : "0",
+            "Test::More" : "0.96",
+            "Test::Most" : "0",
+            "perl" : "v5.40.0"
+         }
+      }
+   },
+   "provides" : {
+      "Blog::Release" : {
+         "file" : "lib/Blog/Release.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI" : {
+         "file" : "lib/Blog/Release/CLI.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::Init" : {
+         "file" : "lib/Blog/Release/CLI/Init.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::Lingua" : {
+         "file" : "lib/Blog/Release/CLI/Lingua.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::Main" : {
+         "file" : "lib/Blog/Release/CLI/Main.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::Publish" : {
+         "file" : "lib/Blog/Release/CLI/Publish.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::RSS" : {
+         "file" : "lib/Blog/Release/CLI/RSS.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::Role::Base" : {
+         "file" : "lib/Blog/Release/CLI/Role/Base.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::Schedule" : {
+         "file" : "lib/Blog/Release/CLI/Schedule.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::CLI::Validate" : {
+         "file" : "lib/Blog/Release/CLI/Validate.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Config" : {
+         "file" : "lib/Blog/Release/Config.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Database" : {
+         "file" : "lib/Blog/Release/Database.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::FileMap" : {
+         "file" : "lib/Blog/Release/FileMap.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Git" : {
+         "file" : "lib/Blog/Release/Git.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Notifier::SEO" : {
+         "file" : "lib/Blog/Release/Notifier/SEO.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Post" : {
+         "file" : "lib/Blog/Release/Post.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Post::Lingua" : {
+         "file" : "lib/Blog/Release/Post/Lingua.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Publisher" : {
+         "file" : "lib/Blog/Release/Publisher.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Publisher::CleanPublicationRSS" : {
+         "file" : "lib/Blog/Release/Publisher/CleanPublicationRSS.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Scheduler" : {
+         "file" : "lib/Blog/Release/Scheduler.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Shortcode::Color" : {
+         "file" : "lib/Blog/Release/Shortcode/Color.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Shortcode::Details" : {
+         "file" : "lib/Blog/Release/Shortcode/Details.pm",
+         "version" : "0.001"
+      },
+      "Blog::Release::Shortcode::Links" : {
+         "file" : "lib/Blog/Release/Shortcode/Links.pm",
+         "version" : "0.001"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "repository" : {
+         "type" : "git",
+         "url" : "ssh://git@codeberg.org/waterkip/blog-release.git",
+         "web" : "https://codeberg.org/waterkip/blog-release"
+      }
+   },
+   "version" : "0.001",
+   "x_contributors" : [
+      "Wesley Schwengle <waterkip@cpan.org>"
+   ],
+   "x_generated_by_perl" : "v5.44.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
+   "x_spdx_expression" : "AGPL-3.0"
+}
+

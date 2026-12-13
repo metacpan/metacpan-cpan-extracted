@@ -23,7 +23,7 @@ use DynaLoader;
 
 
 
-#line 4 "lib/PDL/GSL/SF.pd"
+#line 8 "lib/PDL/GSL/SF.pd"
 
 use strict;
 use warnings;
@@ -5071,8 +5071,6 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
  ($y, $e) = gsl_sf_legendre_H3d($l, $lambda, $eta);
  gsl_sf_legendre_H3d($y, $e, $l, $lambda, $eta);    # all arguments given
- ($y, $e) = $l->gsl_sf_legendre_H3d($lambda, $eta); # method call
- $y->gsl_sf_legendre_H3d($e, $l, $lambda, $eta);
 
 =for ref
 
@@ -5110,8 +5108,6 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
  $y = gsl_sf_legendre_H3d_array($l, $lambda, $eta);
  gsl_sf_legendre_H3d_array($y, $l, $lambda, $eta);  # all arguments given
- $y = $l->gsl_sf_legendre_H3d_array($lambda, $eta); # method call
- $y->gsl_sf_legendre_H3d_array($l, $lambda, $eta);
 
 =for ref
 
@@ -6046,7 +6042,6 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
  $y = gsl_sf_angle_restrict_symm();
  gsl_sf_angle_restrict_symm($y);    # all arguments given
- $y->gsl_sf_angle_restrict_symm;
 
 =for ref
 
@@ -6084,7 +6079,6 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
  $y = gsl_sf_angle_restrict_pos();
  gsl_sf_angle_restrict_pos($y);    # all arguments given
- $y->gsl_sf_angle_restrict_pos;
 
 =for ref
 
@@ -6307,7 +6301,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 
 
-#line 64 "lib/PDL/GSL/SF.pd"
+#line 66 "lib/PDL/GSL/SF.pd"
 
 =head1 AUTHOR
 
@@ -6321,7 +6315,7 @@ PDL distribution, the copyright notice should be included in the file.
 The GSL SF modules were written by G. Jungman.
 
 =cut
-#line 6325 "lib/PDL/GSL/SF.pm"
+#line 6319 "lib/PDL/GSL/SF.pm"
 
 # Exit with OK status
 

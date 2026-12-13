@@ -7,12 +7,12 @@ no warnings qw(experimental::signatures); # Test2::V0 turns all warnings on
 
 use Perlier::Tree;
 
-sub leaves ($node) {
+sub leaves($node) {
   my @kids = $node->child_nodes;
   return @kids ? map { leaves($_) } @kids : $node;
 }
 
-sub fields ($n) {
+sub fields($n) {
   return {
     type => $n->type,
     text => $n->text,

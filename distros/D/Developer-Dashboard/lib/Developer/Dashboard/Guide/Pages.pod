@@ -120,6 +120,51 @@ before either transient URL encoding or saved-file storage when C<data
 C<Ajax( code =E<gt> 'print [% args %];', data =E<gt> \{ args =E<gt> 123 \}, ... )>
 encodes or stores C<print 123;> for the Ajax worker to execute.
 
+=head1 The Editor Workspace
+
+The browser editor opens a page in a workspace: a section
+rail stands permanently on the left, the page's blocks stand
+in the centre, and a guidance panel explains how block
+editing works.
+
+=begin html
+
+<p><img src="https://raw.githubusercontent.com/manif3station/developer-dashboard/master/docs/images/editor-workspace.png" alt="The Editor Workspace on a first run: the section rail on the left lists TITLE present, ICON, HEAD, BOOKMARK and NOTE missing, STASH present and empty, HTML and CODE1 missing, each with its one-line purpose, and an Add HEAD button under HEAD; the centre shows the TITLE block with its value and the empty STASH block, then the HEAD, HTML and CODE1 sections offered as addable in place; the guidance panel on the right states how block editing works, with the Tab seeding sequence and that Tab never creates a HEAD block." /></p>
+
+=end html
+
+The rail lists the page's sections in the order they are
+emitted - TITLE, ICON, HEAD, BOOKMARK, NOTE, STASH, HTML,
+then CODE1 and upward - each with a one-line statement of
+its purpose and its true state on the page being edited:
+present, present and empty, or missing. The CODE entries run
+over the CODE sections the page carries; a CODE section the
+page does not have beyond those is not listed as missing.
+
+The centre shows the page's real blocks. On a first run,
+with no saved page, that is the TITLE block with its value
+and the empty STASH block; the missing sections HEAD, HTML
+and CODE1 are presented there as addable in place, never as
+existing empty blocks. ICON, BOOKMARK and NOTE appear in the
+rail only.
+
+HEAD is named in the rail, the rail states that pressing Tab
+never seeds it, and it can be added from the rail. The
+guidance panel states how block editing works: a block is
+labelled from the directive on its first line, pressing Tab
+seeds the next section in the sequence TITLE, BOOKMARK,
+NOTE, STASH, HTML, CODE1, CODE2, and Tab never creates a
+HEAD block.
+
+A saved page opens in the same workspace, with its own blocks
+in the centre and their true states in the rail. On narrow
+screens the rail and the guidance panel fold away rather
+than breaking the editor. The workspace is presentation
+only: the document model and the save behaviour are
+unchanged, nothing about the workspace is written into the
+saved page, and a page saved from the workspace reopens with
+the same blocks it had.
+
 =head1 SEE ALSO
 
 L<Developer::Dashboard>

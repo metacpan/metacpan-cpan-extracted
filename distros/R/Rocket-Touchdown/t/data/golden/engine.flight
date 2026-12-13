@@ -1,0 +1,7 @@
+rocket-touchdown 1
+engine 1
+seed 4
+input 120 engine 3
+check 320 144347b872077482
+check 640 4db0c7b6630f1571
+end 910 landed 675c0bca870dbac0

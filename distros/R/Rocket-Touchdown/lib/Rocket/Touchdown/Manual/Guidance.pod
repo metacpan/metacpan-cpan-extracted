@@ -1,0 +1,242 @@
+=head1 NAME
+
+Rocket::Touchdown::Manual::Guidance - how the landing is solved
+
+=head1 DESCRIPTION
+
+The guidance is GFOLD, fuel optimal powered descent: Acikmese and Ploen 2007,
+Blackmore, Acikmese and Scharf 2010, Acikmese, Carson and Blackmore 2013. This
+page is the problem, how it is solved here, what that costs and what it is
+worth. The code is F<include/rt/rt_gfold.h>.
+
+=head2 The problem
+
+A point mass over the pad, in the plane of the screen. C<r> and C<v> are its
+position and velocity from the point to arrive at, C<u> the acceleration the
+thrust gives it, C<sigma> a slack on its size, C<z> the log of the mass.
+
+    minimise    the integral of sigma
+    subject to  r' = v
+                v' = u + g + d(t)
+                z' = -sigma / ve
+                |u| <= sigma
+                rho1 e^-z <= sigma <= rho2 e^-z
+                u_z >= cos(theta(t)) sigma
+                r_z >= tan(gamma) |r_x| - slack
+                r = 0 and v = (0, vfz) at tf, and tf free
+
+The thrust of an engine that cannot be throttled to nothing is an annulus, which
+is not convex. Replacing C<|u|> by C<sigma> in its bounds, and letting C<|u|> be
+less, makes it convex; the result of the papers is that at the optimum it is not
+less, so that nothing is lost. In the log of the mass the dynamics are linear,
+and the bounds on C<sigma>, which are not, are linearised about a mass profile
+near the one that comes out.
+
+It is held on 60 intervals, C<u> and C<sigma> constant on each.
+
+=over 4
+
+=item *
+
+C<theta>, how far the thrust may point from straight up, is 18 degrees and
+narrows by 1.3 degrees a second to 1.5 at the end, so that the vehicle arrives
+upright.
+
+=item *
+
+C<d>, the drag, is that of the last plan, as the vehicle leans in it, in the wind
+the guidance believes in.
+
+=item *
+
+The plan is given 27% to 92% of full thrust. The engines have 25% to 100%, and
+the difference is what there is to follow the plan with.
+
+=item *
+
+The plan ends 2 m above the pad at 1.5 m/s, and in the last second on it at 1 m/s.
+
+=back
+
+=head2 In space
+
+The problem is the same with another component: C<r>, C<v> and C<u> have three, the
+pointing limit is a cone about the vertical and so is the glide slope. There are six
+multipliers on the terminal state and not four.
+
+The answer of a node is the one in the plane. What it depends on, the primer vector and
+the vertical, lie in a plane together, and the thrust lies in it too; so the direction is
+found there and turned back. Its derivative has one part more, for the primer vector
+swinging round the vertical: C<sigma sin(theta) / h>, with C<h> its length along the
+ground, where the cone holds it, and what it is anyway where the cone does not.
+
+The glide slope's cone is held by planes that touch it. A node that goes below has a row,
+as it has in the plane, for the plane that touches the cone on the side where it was; if
+it goes below on another side that is another row.
+
+A frame in space does about two thirds more work than one in the plane.
+
+=head2 The dual
+
+With C<tf> fixed, the terminal state is four sums over the nodes: the mean of C<u>
+and the mean of C<u> weighted by the time left, each of two components. Put a
+multiplier on each, four in all, and one on each glide slope node that touches,
+and what remains is a problem for each node by itself:
+
+    minimise over (u, sigma)    c sigma - p . u
+
+where the primer vector C<p> is the multipliers summed back to that node. Its
+answer is closed form. The thrust points along C<p>, clipped to the sector, and is
+the most there may be where C<p> along it is more than C<c>, and the least where
+it is less. A linear function over C<< |u| <= sigma >> has its least value where
+they are equal, which is losslessness seen from this side.
+
+So the unknowns are the multipliers: four, and at most eight more, where an
+interior point method would have several hundred, and no number among them is far
+from 1. That matters in fixed point, whose enemy is a matrix with entries from
+1e-8 to 1e8.
+
+The dual of a problem like that has corners. A proximal term, a small
+multiple of C<|u - u of the last plan|^2>, rounds them off, and vanishes where the
+plan stops changing. It is also what makes a warm start worth having: each pass
+begins from the last plan, and so does each frame, from the last frame's plan a
+frame on.
+
+The centre of that term is half way from the last plan to upright. At the least thrust
+leaning costs nothing, so that the optimum is free to flip from side to side, and in a
+gale of plans it would; this breaks the tie, as a cost of a 64th of the square of the
+sideways thrust. What it costs is in the figures below.
+
+A semismooth Newton method maximises it: the generalised Hessian is a sum over
+the nodes, at most 12 by 12, factored as LDL; a step that goes too far is judged
+by the slope where it ends and closed in on; and a step that stopped at a crease
+has the next one use the curvature of both its sides.
+
+=head2 Log-mass
+
+Each pass takes the thrust bounds from the mass profile of the last plan, and the
+price C<c> of thrust at each node from the adjoint of C<z>, carried back from the
+end where it is 1:
+
+    c' = sigma (p . u/|u| - c) / ve
+
+Where the passes stop changing, both are right, and what is solved is the problem
+with the mass in it and not one with the mass frozen.
+
+=head2 Time of flight
+
+The cost as a function of C<tf> falls gently, at about C<g> for each second, until
+C<tf> is nearly too short for any plan to land, and then rises like a wall. The
+optimum is at the foot of the wall, so the slope says much about where it is by its
+sign and nothing by its size. The slope is the Hamiltonian at the end of the plan,
+which costs nothing; C<tf> moves against its sign by a step that grows while the
+sign holds and halves when it turns.
+
+A pass beyond the wall leaves wild multipliers behind, so the last plan that landed
+is kept and gone back to. What is returned lands if any pass did.
+
+=head2 When it cannot be done
+
+Every multiplier is in a box. A multiplier in a box is an exact penalty on its
+constraint, and the size of the box is the price of breaking it, so a problem that has
+no solution still has an answer, which breaks what is cheapest. In the last seconds
+that is the distance from the pad; the height and the speed it arrives with are the
+dearest. That is the papers' minimum landing error problem without another solver, and
+it is what is shown when the plan falls short of the pad.
+
+Thrust above 92% is allowed at four times the price, so that a vehicle that has
+been blown a little too low is not a problem without a solution.
+
+=head2 The budget
+
+A solver that stops on the clock gives another answer on another machine. This one
+stops on work: so many passes, and so many evaluations of the dual, whichever is
+first.
+
+                       passes   evaluations
+    the first frame        24           400
+    a frame                 4            80
+    a frame after one
+    that did not land      10           160
+
+An evaluation takes 7 microseconds on one 2.6 GHz core; one with glide slope nodes
+held takes more, and counts for more. A frame takes 0.24 ms on the average, 0.7 ms in
+the worst one in a hundred, and 2.8 ms at the worst, which is the first.
+F<bench/solver.pl> measures every frame of many flights.
+
+=head2 What it is worth
+
+Two judges, one of them itself judged:
+
+=over 4
+
+=item *
+
+F<xt/reference/gfold_ref.c> is the same problem given to a textbook interior point
+method in double precision, with all 181 variables, and a scan over C<tf>. It was
+run once over the starts of 1000 seeds, for half an hour, and its answers are in
+F<t/data/reference.txt>. The solver is within 0.4% of every one of them, and 0.02%
+on the average. The reference itself was checked on a sample against a linear
+program with the cone in 360 facets, solved by HiGHS: they agree to 0.004%.
+
+=item *
+
+A descent straight down, with thrust only up, has a closed form: least thrust, and
+then most. The solver is within 0.15% of it on every one of 138 starts.
+
+=back
+
+Both are of problems in a vacuum. A plan that does not land does not count, however
+little it burns.
+
+=head2 Where it is not lossless
+
+The papers' result has conditions, and a pointing limit together with an engine
+that cannot be throttled low enough breaks them: on about a tenth of the starts,
+high and slow ones, the optimum would have the least thrust be less. In the plane
+the convex problem may then use a C<u> shorter than C<sigma>, by as much as
+C<1 - cos(theta)>, 5%, at up to a dozen nodes near the start. It is not a plan with
+the engines at their least, but half way between two that lean left and right.
+
+It costs 3 m/s of 330 at the most, and it is flown: the plan's least is 27% and the
+engines' is 25%, so a plan that asks for 95% of its least is asking for what there
+is. The fuel a plan says is that of C<sigma>, which is the more of the two.
+
+=head2 What flies the plan
+
+F<include/rt/rt_flight.h> and F<include/rt/rt_attitude.h>. The plan's thrust is
+read a little ahead of now, by what the throttle and the body take to answer. The
+direction is the lean the body is to have; how it changes is fed forward. The
+attitude error asks for a rate, never more than can be stopped from in the angle
+left; the rate error asks for a torque; and that is a gimbal angle through the
+thrust there is.
+
+The wind is not known to the guidance. It is felt: what the accelerometers say the
+air did to the side of the vehicle is read as a side wind, with a lag of half a
+second, and the next plan is made for that. So a gust moves the vehicle, and then
+the plan, and that is what there is to see.
+
+When the plan falls short of the pad the lean it may use is widened, by up to six
+degrees, and narrowed again when it does not.
+
+In the last second and the last two metres the plan goes on being solved, but it is
+not what is flown: a fuel optimal plan of two metres is to fall and then to stop. It
+is flown straight down and upright, leaning on whatever wind there is.
+
+=head1 SEE ALSO
+
+L<Rocket::Touchdown::Solver>, L<Rocket::Touchdown::Manual::Physics>.
+
+=head1 AUTHOR
+
+LNATION, C<< <email at lnation.org> >>
+
+=head1 LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)
+
+=cut

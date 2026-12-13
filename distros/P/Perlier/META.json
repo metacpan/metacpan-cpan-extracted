@@ -48,14 +48,13 @@
       "runtime" : {
          "requires" : {
             "IPC::Run3" : "0",
-            "JSON::PP" : "0",
-            "YAML::PP" : "0.039",
             "perl" : "v5.26.0",
             "version" : "0.9909"
          }
       },
       "test" : {
          "requires" : {
+            "JSON::PP" : "0",
             "Test2::V0" : "0"
          }
       }
@@ -63,13 +62,46 @@
    "provides" : {
       "Perlier" : {
          "file" : "lib/Perlier.pm",
-         "version" : "v1.1.0"
+         "version" : "v1.2.0"
+      },
+      "Perlier::Cache" : {
+         "file" : "lib/Perlier/Cache.pm"
       },
       "Perlier::Config" : {
          "file" : "lib/Perlier/Config.pm"
       },
       "Perlier::Doc" : {
          "file" : "lib/Perlier/Doc.pm"
+      },
+      "Perlier::Format::BareList" : {
+         "file" : "lib/Perlier/Format/BareList.pm"
+      },
+      "Perlier::Format::Binary" : {
+         "file" : "lib/Perlier/Format/Binary.pm"
+      },
+      "Perlier::Format::Call" : {
+         "file" : "lib/Perlier/Format/Call.pm"
+      },
+      "Perlier::Format::Control" : {
+         "file" : "lib/Perlier/Format/Control.pm"
+      },
+      "Perlier::Format::Generic" : {
+         "file" : "lib/Perlier/Format/Generic.pm"
+      },
+      "Perlier::Format::List" : {
+         "file" : "lib/Perlier/Format/List.pm"
+      },
+      "Perlier::Format::Literal" : {
+         "file" : "lib/Perlier/Format/Literal.pm"
+      },
+      "Perlier::Format::Node" : {
+         "file" : "lib/Perlier/Format/Node.pm"
+      },
+      "Perlier::Format::Postfix" : {
+         "file" : "lib/Perlier/Format/Postfix.pm"
+      },
+      "Perlier::Format::Statements" : {
+         "file" : "lib/Perlier/Format/Statements.pm"
       },
       "Perlier::Formatter" : {
          "file" : "lib/Perlier/Formatter.pm"
@@ -88,7 +120,7 @@
       },
       "Perlier::Tree" : {
          "file" : "lib/Perlier/Tree.pm",
-         "version" : "v1.1.0"
+         "version" : "v1.2.0"
       },
       "Perlier::Verify" : {
          "file" : "lib/Perlier/Verify.pm"
@@ -106,7 +138,7 @@
          "web" : "https://github.com/pmb0/perlier"
       }
    },
-   "version" : "1.1.0",
+   "version" : "1.2.0",
    "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 0
 }

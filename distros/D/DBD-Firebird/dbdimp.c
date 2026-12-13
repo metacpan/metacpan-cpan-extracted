@@ -392,6 +392,193 @@ static void ib_sv_cat_literal(SV *sql, const char *s, int len)
     sv_catpvs(sql, "'");
 }
 
+#ifndef isc_info_sql_sqlda_start
+#define isc_info_sql_sqlda_start 20
+#endif
+#ifndef isc_info_sql_relation_schema
+#define isc_info_sql_relation_schema 33     /* Firebird 6.0 */
+#endif
+
+/* major ODS version of the database: 12 is Firebird 3.0, 13 is 4.0 and 5.0,
+   14 is 6.0; 0 when unknown */
+static int ib_ods(imp_dbh_t *imp_dbh)
+{
+    if (!imp_dbh->ods && imp_dbh->db)
+    {
+        ISC_STATUS status[ISC_STATUS_LENGTH];
+        char req[] = { isc_info_ods_version, isc_info_end };
+        char buf[32];
+
+        if (isc_database_info(status, &(imp_dbh->db), sizeof(req), req,
+                              sizeof(buf), buf) == 0
+            && buf[0] == isc_info_ods_version)
+            imp_dbh->ods = (int) isc_vax_integer(buf + 3,
+                                (short) isc_vax_integer(buf + 1, 2));
+    }
+    return imp_dbh->ods;
+}
+
+/* does the database have SQL schemas (Firebird 6.0+)? */
+static int ib_has_schemas(imp_dbh_t *imp_dbh)
+{
+    return ib_ods(imp_dbh) >= 14;
+}
+
+/* the names of a select-list item, as indexes in imp_sth->out_names */
+enum { IB_NAME_ALIAS, IB_NAME_COLUMN, IB_NAME_TABLE, IB_NAME_SCHEMA, IB_NAMES };
+
+/* the longest name an XSQLVAR has room for; the client library cuts longer
+   ones (Firebird 4.0+: up to 63 characters) there */
+#define IB_XSQLVAR_NAME_MAX 31
+
+/*
+ * Ask the server for the full names of all select-list items, once per
+ * statement; they go to imp_sth->out_names. Errors are not reported.
+ */
+static void ib_st_load_names(imp_dbh_t *imp_dbh, imp_sth_t *imp_sth)
+{
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    int  count = imp_sth->out_sqlda->sqld;
+    int  seen = 0;                  /* last item fully described */
+    const int size = 32000;
+    char *buf;
+
+    imp_sth->out_names = newAV();
+    Newx(buf, size, char);
+
+    /* a reply that does not fit is continued from the next item */
+    while (seen < count)
+    {
+        char req[] = { isc_info_sql_sqlda_start, 2,
+                       (char) ((seen + 1) & 0xff), (char) ((seen + 1) >> 8),
+                       isc_info_sql_select, isc_info_sql_describe_vars,
+                       isc_info_sql_sqlda_seq, isc_info_sql_alias,
+                       isc_info_sql_field, isc_info_sql_relation,
+                       isc_info_sql_describe_end,
+                       isc_info_sql_describe_end };
+        const char *p = buf, *end = buf + size;
+        const char *name[IB_NAMES];
+        int  name_len[IB_NAMES];
+        int  k, seq = 0, before = seen;
+
+        /* a server without schemas does not know this item */
+        if (ib_has_schemas(imp_dbh))
+            req[sizeof(req) - 2] = isc_info_sql_relation_schema;
+
+        for (k = 0; k < IB_NAMES; k++)
+            name_len[k] = 0;
+
+        if (isc_dsql_sql_info(status, &(imp_sth->stmt), sizeof(req), req,
+                              (short) size, buf))
+            break;
+
+        while (p < end)
+        {
+            char item = *p++;
+            int  len;
+
+            if (item == isc_info_sql_select)
+                continue;
+            if (item == isc_info_sql_describe_end)
+            {
+                if (seq > 0 && seq <= count)
+                {
+                    for (k = 0; k < IB_NAMES; k++)
+                        if (name_len[k] > 0)
+                            av_store(imp_sth->out_names,
+                                     (seq - 1) * IB_NAMES + k,
+                                     newSVpvn(name[k], name_len[k]));
+                    seen = seq;
+                }
+                for (k = 0; k < IB_NAMES; k++)
+                    name_len[k] = 0;
+                seq = 0;
+                continue;
+            }
+
+            k = -1;
+            if (item == isc_info_sql_alias)
+                k = IB_NAME_ALIAS;
+            else if (item == isc_info_sql_field)
+                k = IB_NAME_COLUMN;
+            else if (item == isc_info_sql_relation)
+                k = IB_NAME_TABLE;
+            else if (item == isc_info_sql_relation_schema)
+                k = IB_NAME_SCHEMA;
+            else if (item != isc_info_sql_describe_vars
+                     && item != isc_info_sql_sqlda_seq)
+                break;              /* end, truncated or error */
+
+            if (end - p < 2)
+                break;
+            len = (int) isc_vax_integer((char *) p, 2);
+            p += 2;
+            if (len < 0 || len > end - p)
+                break;
+            if (item == isc_info_sql_sqlda_seq)
+                seq = (int) isc_vax_integer((char *) p, (short) len);
+            else if (k >= 0)
+            {
+                name[k] = p;
+                name_len[k] = len;
+            }
+            p += len;
+        }
+
+        if (seen == before)         /* no progress */
+            break;
+    }
+    Safefree(buf);
+}
+
+/*
+ * A name (IB_NAME_...) of select-list item i as a new SV, or NULL when there
+ * is none: the table, column and schema of an expression, and the schema
+ * before Firebird 6.0. The server is asked only for what the XSQLDA does not
+ * tell: the schema, and a name as long as fits, which may have been cut.
+ */
+static SV *ib_st_name(imp_dbh_t *imp_dbh, imp_sth_t *imp_sth, int i, int which)
+{
+    const XSQLVAR *d;
+    const char *name = NULL;
+    int len = 0;
+
+    if (!imp_sth->out_sqlda || !imp_sth->out_desc)
+        return NULL;
+    d = OUT_DESC_P(imp_sth, i);
+
+    switch (which)
+    {
+        case IB_NAME_ALIAS:
+            name = d->aliasname;
+            len  = d->aliasname_length;
+            break;
+        case IB_NAME_COLUMN:
+            name = d->sqlname;
+            len  = d->sqlname_length;
+            break;
+        case IB_NAME_TABLE:
+            name = d->relname;
+            len  = d->relname_length;
+            break;
+    }
+
+    if (imp_sth->stmt
+        && (which == IB_NAME_SCHEMA ? ib_has_schemas(imp_dbh)
+            : len >= IB_XSQLVAR_NAME_MAX && ib_ods(imp_dbh) >= 13))
+    {
+        SV **svp;
+
+        if (!imp_sth->out_names)
+            ib_st_load_names(imp_dbh, imp_sth);
+        svp = av_fetch(imp_sth->out_names, i * IB_NAMES + which, 0);
+        if (svp && SvOK(*svp))
+            return newSVsv(*svp);
+    }
+
+    return len > 0 ? newSVpvn(name, len) : NULL;
+}
+
 /*
  * Declared precision of a NUMERIC/DECIMAL select-list item that comes
  * straight from a table, view or selectable procedure column, read from
@@ -401,8 +588,11 @@ static void ib_sv_cat_literal(SV *sql, const char *s, int len)
  * DBI layer: AutoCommit and open cursors are not affected.
  * Returns -1 when unknown (expression, no match, more than one different
  * match, any error); errors are not reported.
+ * table, column and schema are the item's names or NULL. In Firebird 6.0+ table and domain
+ * names (also the automatic RDB$n ones) are unique within a schema only.
  */
-static int ib_declared_precision(imp_dbh_t *imp_dbh, const XSQLVAR *var)
+static int ib_declared_precision(imp_dbh_t *imp_dbh, SV *table, SV *column,
+                                 SV *schema)
 {
     static char tpb[] = { isc_tpb_version3, isc_tpb_read,
                           isc_tpb_read_committed, isc_tpb_rec_version,
@@ -417,23 +607,40 @@ static int ib_declared_precision(imp_dbh_t *imp_dbh, const XSQLVAR *var)
     XSQLDA out_da;                  /* room for one XSQLVAR */
     XSQLDA *out = &out_da;
     SV *sql;
+    int schemas;
 
-    if (var->relname_length <= 0 || var->sqlname_length <= 0 || !imp_dbh->db)
+    if (!table || !column || !imp_dbh->db)
         return -1;
 
+    schemas = ib_has_schemas(imp_dbh);
+
     sql = newSVpvs("SELECT F.RDB$FIELD_PRECISION FROM RDB$RELATION_FIELDS RF"
-                   " JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = RF.RDB$FIELD_SOURCE"
-                   " WHERE RF.RDB$RELATION_NAME = ");
-    ib_sv_cat_literal(sql, var->relname, var->relname_length);
+                   " JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = RF.RDB$FIELD_SOURCE");
+    if (schemas)
+        sv_catpvs(sql, " AND F.RDB$SCHEMA_NAME = RF.RDB$FIELD_SOURCE_SCHEMA_NAME");
+    sv_catpvs(sql, " WHERE RF.RDB$RELATION_NAME = ");
+    ib_sv_cat_literal(sql, SvPVX(table), (int) SvCUR(table));
     sv_catpvs(sql, " AND RF.RDB$FIELD_NAME = ");
-    ib_sv_cat_literal(sql, var->sqlname, var->sqlname_length);
+    ib_sv_cat_literal(sql, SvPVX(column), (int) SvCUR(column));
+    if (schemas && schema)
+    {
+        sv_catpvs(sql, " AND RF.RDB$SCHEMA_NAME = ");
+        ib_sv_cat_literal(sql, SvPVX(schema), (int) SvCUR(schema));
+    }
     sv_catpvs(sql, " UNION ALL SELECT F.RDB$FIELD_PRECISION"
                    " FROM RDB$PROCEDURE_PARAMETERS PP"
-                   " JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = PP.RDB$FIELD_SOURCE"
-                   " WHERE PP.RDB$PARAMETER_TYPE = 1 AND PP.RDB$PROCEDURE_NAME = ");
-    ib_sv_cat_literal(sql, var->relname, var->relname_length);
+                   " JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = PP.RDB$FIELD_SOURCE");
+    if (schemas)
+        sv_catpvs(sql, " AND F.RDB$SCHEMA_NAME = PP.RDB$FIELD_SOURCE_SCHEMA_NAME");
+    sv_catpvs(sql, " WHERE PP.RDB$PARAMETER_TYPE = 1 AND PP.RDB$PROCEDURE_NAME = ");
+    ib_sv_cat_literal(sql, SvPVX(table), (int) SvCUR(table));
     sv_catpvs(sql, " AND PP.RDB$PARAMETER_NAME = ");
-    ib_sv_cat_literal(sql, var->sqlname, var->sqlname_length);
+    ib_sv_cat_literal(sql, SvPVX(column), (int) SvCUR(column));
+    if (schemas && schema)
+    {
+        sv_catpvs(sql, " AND PP.RDB$SCHEMA_NAME = ");
+        ib_sv_cat_literal(sql, SvPVX(schema), (int) SvCUR(schema));
+    }
 
     memset(&out_da, 0, sizeof(out_da));
     out->version = SQLDA_OK_VERSION;
@@ -491,8 +698,12 @@ done:
  * Same transaction handling as ib_declared_precision: nothing is committed
  * and open cursors are not affected. Errors (e.g. Firebird 2.5, which has
  * no RDB$IDENTITY_TYPE) give undef and are not reported.
+ * Firebird 6.0+: without a schema (schema_len 0) the table is the one an
+ * unqualified name refers to, in the first schema of the search path that
+ * has it.
  */
-SV *dbd_db_identity_column(imp_dbh_t *imp_dbh, const char *table, STRLEN len)
+SV *dbd_db_identity_column(imp_dbh_t *imp_dbh, const char *table, STRLEN len,
+                           const char *schema, STRLEN schema_len)
 {
     static char tpb[] = { isc_tpb_version3, isc_tpb_read,
                           isc_tpb_read_committed, isc_tpb_rec_version,
@@ -515,6 +726,22 @@ SV *dbd_db_identity_column(imp_dbh_t *imp_dbh, const char *table, STRLEN len)
                    " WHERE RDB$IDENTITY_TYPE IS NOT NULL"
                    " AND RDB$RELATION_NAME = ");
     ib_sv_cat_literal(sql, table, (int) len);
+    if (ib_has_schemas(imp_dbh))
+    {
+        sv_catpvs(sql, " AND RDB$SCHEMA_NAME = ");
+        if (schema_len > 0)
+            ib_sv_cat_literal(sql, schema, (int) schema_len);
+        else
+        {
+#define FB_PATH_POS "POSITION('\"' || REPLACE(TRIM(R.RDB$SCHEMA_NAME), '\"', '\"\"')" \
+                    " || '\"' IN RDB$GET_CONTEXT('SYSTEM', 'SEARCH_PATH'))"
+            sv_catpvs(sql, "(SELECT FIRST 1 R.RDB$SCHEMA_NAME FROM RDB$RELATIONS R"
+                           " WHERE " FB_PATH_POS " > 0 AND R.RDB$RELATION_NAME = ");
+            ib_sv_cat_literal(sql, table, (int) len);
+            sv_catpvs(sql, " ORDER BY " FB_PATH_POS ")");
+#undef FB_PATH_POS
+        }
+    }
 
     memset(&out_da, 0, sizeof(out_da));
     out->version = SQLDA_OK_VERSION;
@@ -585,7 +812,8 @@ static int ib_is_dml_text(const char *s)
 
 /*
  * After an INSERT/UPDATE/DELETE/MERGE ... RETURNING: remember the integer
- * columns of the returned row as [table, column, value] for last_insert_id.
+ * columns of the returned row as [table, column, value, schema] for
+ * last_insert_id (schema: undef before Firebird 6.0).
  */
 static void ib_keep_returning(imp_dbh_t *imp_dbh, imp_sth_t *imp_sth)
 {
@@ -598,7 +826,9 @@ static void ib_keep_returning(imp_dbh_t *imp_dbh, imp_sth_t *imp_sth)
         const XSQLVAR *v = &imp_sth->out_sqlda->sqlvar[i];
         int t = d->sqltype & ~1;
         SV *value;
+        SV *name;
         AV *row;
+        int k;
 
         if (d->sqlscale != 0 || d->relname_length <= 0 || d->sqlname_length <= 0)
             continue;
@@ -623,9 +853,14 @@ static void ib_keep_returning(imp_dbh_t *imp_dbh, imp_sth_t *imp_sth)
             continue;
 
         row = newAV();
-        av_push(row, newSVpvn(d->relname, d->relname_length));
-        av_push(row, newSVpvn(d->sqlname, d->sqlname_length));
-        av_push(row, value);
+        for (k = 0; k < 4; k++)
+        {
+            static const int which[] = { IB_NAME_TABLE, IB_NAME_COLUMN, -1,
+                                         IB_NAME_SCHEMA };
+            name = which[k] < 0 ? value
+                                : ib_st_name(imp_dbh, imp_sth, i, which[k]);
+            av_push(row, name ? name : newSV(0));
+        }
         av_push(rows, newRV_noinc((SV *) row));
     }
 
@@ -848,6 +1083,7 @@ int dbd_db_login6(SV *dbh, imp_dbh_t *imp_dbh, char *dbname, char *uid,
     imp_dbh->timeout = 0;
     imp_dbh->timeout_set = FALSE;
     imp_dbh->last_returning = NULL;
+    imp_dbh->ods = 0;
     imp_dbh->tr_serial = 0;
     imp_dbh->open_blobs = 0;
     imp_dbh->blob_tr_serial = 0;
@@ -1512,6 +1748,7 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
     imp_sth->in_sqlda    = NULL;
     imp_sth->out_sqlda   = NULL;
     imp_sth->out_desc    = NULL;
+    imp_sth->out_names   = NULL;
     imp_sth->in_desc     = NULL;
     imp_sth->cursor_name = NULL;
     imp_sth->dml_returning  = FALSE;
@@ -2951,6 +3188,11 @@ void dbd_st_destroy(SV *sth, imp_sth_t *imp_sth)
     }
     FREE_SETNULL(imp_sth->out_desc);
     FREE_SETNULL(imp_sth->in_desc);
+    if (imp_sth->out_names)
+    {
+        SvREFCNT_dec((SV *) imp_sth->out_names);
+        imp_sth->out_names   = NULL;
+    }
 
     /* free all other resources */
     FREE_SETNULL(imp_sth->dateformat);
@@ -3078,7 +3320,14 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
 #endif
                     || t == SQL_INT128 || t == SQL_DOUBLE))
                 {
-                    int declared = ib_declared_precision(imp_dbh, d);
+                    SV *table  = ib_st_name(imp_dbh, imp_sth, i, IB_NAME_TABLE);
+                    SV *column = ib_st_name(imp_dbh, imp_sth, i, IB_NAME_COLUMN);
+                    SV *schema = ib_st_name(imp_dbh, imp_sth, i, IB_NAME_SCHEMA);
+                    int declared = ib_declared_precision(imp_dbh, table, column,
+                                                         schema);
+                    SvREFCNT_dec(table);
+                    SvREFCNT_dec(column);
+                    SvREFCNT_dec(schema);
                     if (declared > 0)
                         p = declared;
                 }
@@ -3100,12 +3349,9 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
         result = newRV_inc(sv_2mortal((SV*)av));
         while(--i >= 0)
         {
-            if (imp_sth->out_sqlda->sqlvar[i].aliasname_length > 0)
-            {
-                av_store(av, i,
-                         newSVpvn(imp_sth->out_sqlda->sqlvar[i].aliasname,
-                         imp_sth->out_sqlda->sqlvar[i].aliasname_length));
-            }
+            SV *name = ib_st_name(imp_dbh, imp_sth, i, IB_NAME_ALIAS);
+            if (name)
+                av_store(av, i, name);
             else
             {
                 char s[20];
@@ -3126,6 +3372,38 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
         result = newRV_inc(sv_2mortal((SV*)av));
         while(--i >= 0)
             av_store(av, i, boolSV((imp_sth->out_sqlda->sqlvar[i].sqltype & 1) != 0));
+    }
+    /**************************************************************************/
+    /* table and schema each column comes from, undef for an expression */
+    else if (kl==8 && (strEQ(key, "fb_table") || strEQ(key, "ib_table")))
+    {
+        AV *av;
+
+        if (!imp_sth->in_sqlda || !imp_sth->out_sqlda)
+            return Nullsv;
+
+        av = newAV();
+        result = newRV_inc(sv_2mortal((SV*)av));
+        while(--i >= 0)
+        {
+            SV *name = ib_st_name(imp_dbh, imp_sth, i, IB_NAME_TABLE);
+            av_store(av, i, name ? name : newSV(0));
+        }
+    }
+    else if (kl==9 && (strEQ(key, "fb_schema") || strEQ(key, "ib_schema")))
+    {
+        AV *av;
+
+        if (!imp_sth->in_sqlda || !imp_sth->out_sqlda)
+            return Nullsv;
+
+        av = newAV();
+        result = newRV_inc(sv_2mortal((SV*)av));
+        while(--i >= 0)
+        {
+            SV *name = ib_st_name(imp_dbh, imp_sth, i, IB_NAME_SCHEMA);
+            av_store(av, i, name ? name : newSV(0));
+        }
     }
     /**************************************************************************/
     else if (kl==10 && strEQ(key, "CursorName"))

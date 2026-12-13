@@ -9,7 +9,7 @@ use strict;
 use warnings;
 
 package Playwright::ConsoleMessage;
-$Playwright::ConsoleMessage::VERSION = '1.641';
+$Playwright::ConsoleMessage::VERSION = '1.660';
 use parent 'Playwright::Base';
 
 sub new {
@@ -20,6 +20,46 @@ sub new {
 
 sub spec {
     return $Playwright::spec->{'ConsoleMessage'}{members};
+}
+
+sub text {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'text',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub type {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'type',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub timestamp {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'timestamp',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
+}
+
+sub page {
+    my $self = shift;
+    return $self->_api_request(
+        args    => [@_],
+        command => 'page',
+        object  => $self->{guid},
+        type    => $self->{type}
+    );
 }
 
 sub args {
@@ -47,46 +87,6 @@ sub location {
     return $self->_api_request(
         args    => [@_],
         command => 'location',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub timestamp {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'timestamp',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub type {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'type',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub text {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'text',
-        object  => $self->{guid},
-        type    => $self->{type}
-    );
-}
-
-sub page {
-    my $self = shift;
-    return $self->_api_request(
-        args    => [@_],
-        command => 'page',
         object  => $self->{guid},
         type    => $self->{type}
     );
@@ -136,7 +136,7 @@ Playwright::ConsoleMessage - Automatically generated class for Playwright::Conso
 
 =head1 VERSION
 
-version 1.641
+version 1.660
 
 =head1 CONSTRUCTOR
 
@@ -146,6 +146,30 @@ You shouldn't have to call this directly.
 Instead it should be returned to you as the result of calls on Playwright objects, or objects it returns.
 
 =head1 METHODS
+
+=head2 text(@args)
+
+Execute the ConsoleMessage::text playwright routine.
+
+See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-text> for more information.
+
+=head2 type(@args)
+
+Execute the ConsoleMessage::type playwright routine.
+
+See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-type> for more information.
+
+=head2 timestamp(@args)
+
+Execute the ConsoleMessage::timestamp playwright routine.
+
+See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-timestamp> for more information.
+
+=head2 page(@args)
+
+Execute the ConsoleMessage::page playwright routine.
+
+See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-page> for more information.
 
 =head2 args(@args)
 
@@ -164,30 +188,6 @@ See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-worker
 Execute the ConsoleMessage::location playwright routine.
 
 See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-location> for more information.
-
-=head2 timestamp(@args)
-
-Execute the ConsoleMessage::timestamp playwright routine.
-
-See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-timestamp> for more information.
-
-=head2 type(@args)
-
-Execute the ConsoleMessage::type playwright routine.
-
-See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-type> for more information.
-
-=head2 text(@args)
-
-Execute the ConsoleMessage::text playwright routine.
-
-See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-text> for more information.
-
-=head2 page(@args)
-
-Execute the ConsoleMessage::page playwright routine.
-
-See L<https://playwright.dev/docs/api/class-ConsoleMessage#ConsoleMessage-page> for more information.
 
 =head2 on(@args)
 

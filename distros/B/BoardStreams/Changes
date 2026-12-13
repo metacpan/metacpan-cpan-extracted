@@ -1,5 +1,23 @@
 Revision history for Perl extension BoardStreams
 
+v0.0.63 2026-12-12T11:21:57Z
+
+    - The server handles at most four messages of one connection at a
+      time, and reads no more from that connection meanwhile. Until now
+      it started on every message as it arrived, so browsers that sent
+      very many at once (all they had not got through, after an outage)
+      could keep so much work waiting for a database connection that
+      some of it waited for more than 30 seconds, had its connection
+      closed and was sent again, which kept the server busy for minutes.
+    - Internal: the hub's asynchronous methods are written as "async
+      method", which needs Future::AsyncAwait 0.72.
+
+    - A browser that rejoined a busy channel could, rarely, be sent the
+      whole state flagged as a gap although the updates it had missed
+      were all still stored: when its join completed while updates were
+      being read for members that were further ahead. It now gets those
+      updates. No event was lost to a client that handles gaps.
+
 v0.0.62 2026-12-07T08:35:20Z
 
     - The callback given to update may be async, or return a promise.

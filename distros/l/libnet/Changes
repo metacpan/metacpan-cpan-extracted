@@ -1,5 +1,9 @@
 Revision history for Perl distribution libnet
 
+3.18 2026-12-12
+
+    - Validate Net::FTP data-connection peer.  [Todd Rinaldo, CVE-2026-140091]
+
 3.17 2026-11-21
 
     - Fix Net::FTP::pasv() to ignore the IP address in the server's 227 reply

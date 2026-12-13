@@ -33,7 +33,8 @@ refused('a pixel with a byte missing', sub { Video::Kaleidoscope::_weights('pixe
 refused('a thing _weights has not got', sub { Video::Kaleidoscope::_weights('sum', 2, 1, 2) }, qr/\A_weights: no such thing as sum\z/);
 refused('a thing _shape has not got', sub { Video::Kaleidoscope::_shape('area', 0, 100, 0, 0, 0, 0, 0, 0, 0, 0) }, qr/\A_shape: no such thing as area\z/);
 refused('mirrors of two numbers', sub { Video::Kaleidoscope::_kaleidoscope(colours => [ '#fff', '#000' ], seed => 1, mirrors => [ 0, 5 ]) }, qr/\A_kaleidoscope: mirrors are nine numbers\z/);
-refused('mirrors that are no list', sub { Video::Kaleidoscope::_kaleidoscope(colours => [ '#fff', '#000' ], seed => 1, mirrors => 5) }, qr/\A_kaleidoscope: mirrors are nine numbers\z/);
+refused('mirrors that are a hash', sub { Video::Kaleidoscope::_kaleidoscope(colours => [ '#fff', '#000' ], seed => 1, mirrors => {}) }, qr/\A_kaleidoscope: mirrors are nine numbers\z/);
+refused('mirrors that are no list and no name', sub { Video::Kaleidoscope::_kaleidoscope(colours => [ '#fff', '#000' ], seed => 1, mirrors => 5) }, qr/\Akaleidoscope: mirrors is one of rosette, /);
 refused('a name that is a reference', sub { Video::Kaleidoscope::_stream([], 'seed', 1) }, qr/\Aa reference is not bytes\z/);
 refused('a colour that is a reference', sub { Video::Kaleidoscope::_colour({}) }, qr/\Aa reference is not bytes\z/);
 

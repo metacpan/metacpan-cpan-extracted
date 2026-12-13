@@ -12,6 +12,7 @@ requires "File::ShareDir" => "0";
 requires "Function::Parameters" => "2.001003";
 requires "Hash::Ordered" => "0";
 requires "Import::Into" => "0";
+requires "JSON::PP" => "0";
 requires "List::AllUtils" => "0.19";
 requires "Module::Load" => "0";
 requires "Module::Runtime" => "0";
@@ -56,6 +57,8 @@ requires "perl" => "5.016";
 requires "strict" => "0";
 requires "utf8" => "0";
 requires "warnings" => "0";
+suggests "PDL::IO::Arrow" => "0";
+suggests "PDL::IO::DuckDB" => "0";
 
 on 'test' => sub {
   requires "FindBin" => "0";

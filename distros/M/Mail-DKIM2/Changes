@@ -1,5 +1,48 @@
 Revision history for Mail::DKIM2
 
+0.37    2026-12-12
+        Security: two faults reported against 0.36 (CPAN, 2026-12-10),
+        siblings of the split_tag_list trim fixed in 0.35.
+        - CVE-2026-130878: Signature's s= item parse matched with lazy
+          captures followed by FWS, quadratic in one run of FWS (16000
+          folds: ~2 s), in syntax_error, before any key was fetched.
+          Split on the first two colons and trimmed now.
+        - CVE-2026-130879: Key::_leading_v read a TXT record's v= the same
+          way, quadratic in a run of WSP in a record any signer's zone can
+          serve (20000 spaces: ~3 s), outside the lookup budget. Read to
+          the first ";" and trimmed now.
+        Same class, found in the sweep after: trims written as one
+        alternation (s/\A\s+|\s+\z//g) are quadratic in an inner run of
+        white space; split into two everywhere (Address::domain_of,
+        from_mailbox, from_refusal_note, the Verifier's envelope compare,
+        Split's To/Cc tokens, the Reflector, dkim2-milter's header strip).
+        Reflector's _addr_domain is linear too.
+        These change nothing accepted or rejected: t/security-0.37.t holds
+        each new parse to the old regex over every short input.
+        - New Util::trim_wsp, the linear trim (was Key::_trim_wsp).
+        And two local limits (not the draft's), in Mail::DKIM2::Common:
+        - MAX_FIELD_LENGTH (65536): no header field may be longer, counted
+          from its name to the end of its last line, folds included. The
+          Verifier gives "PERMERROR: header field too long" for a message
+          with a DKIM2 field (checked after "malformed header field"; a
+          message with no DKIM2 field is still none); the Signer refuses
+          ("header field too long"), and refuses to emit a DKIM2-Signature
+          that long. MessageInstance->calculate gives a Message-Instance
+          that would be longer the null body Recipe, as over
+          MaxRecipeLiterals, and dies if header Recipes alone make it too
+          long ("Message-Instance would be longer than 65536 octets").
+          New HeaderParser::long_header.
+        - MAX_RECIPIENTS (100): no DKIM2-Signature rt= may carry more. The
+          Verifier gives "PERMERROR: DKIM2-Signature i=N has more than 100
+          recipients", after the signature's syntax errors, missing tags
+          and exploded flag, before the duplicate Selector, the 8-item
+          limit and any key fetch;
+          the Signer refuses ("more than 100 recipients") and
+          sign_for_recipient croaks. dkim2-milter signs every RCPT of a
+          transaction into one rt=, so a host sending more than 100 per
+          transaction gets no signature: list hosts should send one
+          (Mailman max_recipients: 1, Sympa nrcpt 1), as the guides say.
+
 0.36    2026-11-28
         dkim2-milter, from an originating host's report (thanks, Al
         Iverson):

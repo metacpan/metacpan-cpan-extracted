@@ -1,0 +1,10 @@
+rocket-touchdown 1
+engine 1
+seed 13
+vehicle heavy
+dimensions 3
+input 100 engine 4
+input 180 crosskick -20
+check 320 19d0e1932642ca5d
+check 640 a1d76c45326c20df
+end 953 landed 3b322468aeee9e69

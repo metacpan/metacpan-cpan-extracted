@@ -1,0 +1,11 @@
+rocket-touchdown 1
+engine 1
+seed 3
+input 40 manual 1
+input 41 stick -6.5
+input 60 thrust 0.8
+input 120 stick 3
+input 200 manual 0
+check 320 fe83ab57b3c391c0
+check 640 02fd70469e1ffe81
+end 747 landed e8a6da55a96d5a75

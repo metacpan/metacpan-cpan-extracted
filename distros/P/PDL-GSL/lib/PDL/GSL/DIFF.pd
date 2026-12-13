@@ -2,7 +2,7 @@ use strict;
 use warnings;
 
 { no warnings 'once'; # pass info back to Makefile.PL
-$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= join '', map " $::PDLBASE-$_\$(OBJ_EXT)", qw(FUNC);
+$PDL::Core::Dev::EXTRAS{$::PDLMOD}{OBJECT} .= join '', " gslerr\$(OBJ_EXT)", map " $::PDLBASE-$_\$(OBJ_EXT)", qw(FUNC);
 }
 
 pp_addpm({At=>'Top'},<<'EOD');
@@ -116,7 +116,7 @@ pp_addhdr('
 #include<stdio.h>
 #include<gsl/gsl_math.h>
 #include<gsl/gsl_diff.h>
-#include <gsl/gsl_errno.h>
+#include "gslerr.h"
 
 double FUNC(double x,void * p);
 void set_funname(SV *fn);
@@ -161,14 +161,12 @@ sub diff_func {
   gsl_function F;
   F.function = &FUNC;
   F.params = 0;
-  gsl_diff_$which (&F, \$x(), \$P(res), \$P(abserr));
+  GSLERR(gsl_diff_$which,(&F, \$x(), \$P(res), \$P(abserr)));
 EOF
   );
 }
 diff_func($_) for qw(central backward forward);
 
-pp_add_boot('gsl_set_error_handler_off();
-');
+pp_add_boot("gsl_set_error_handler(pdl_gsl_handler);\n");
 
 pp_done();  
-
