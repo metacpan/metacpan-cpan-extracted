@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Lkt - Package for language Lakota
 
 package Locale::CLDR::Locales::Lkt;
 # This file auto generated from Data\common\main\lkt.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -231,6 +231,27 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['A', 'B', 'Č', 'E', 'G', 'Ǧ', 'H', 'Ȟ', 'I', 'K', 'L', 'M', 'N', 'Ŋ', 'O', 'P', 'S', 'Š', 'T', 'U', 'W', 'Y', 'Z', 'Ž'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<c d f j q r s v x { } š ȟ ʼ>],
+			index => ['A', 'B', 'Č', 'E', 'G', 'Ǧ', 'H', 'Ȟ', 'I', 'K', 'L', 'M', 'N', 'Ŋ', 'O', 'P', 'S', 'Š', 'T', 'U', 'W', 'Y', 'Z', 'Ž'],
+			main => [qw<a b e g h i k l m n o p s t u w y z { } á é í ó ú č ŋ š ž ǧ ȟ ʼ>],
+			punctuation => [qw<! " > , '#' , qw< & ( ) * > , ',' , qw< - . / : ; ? @ [ ] ‐ ‑ – — “ ”>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['A', 'B', 'Č', 'E', 'G', 'Ǧ', 'H', 'Ȟ', 'I', 'K', 'L', 'M', 'N', 'Ŋ', 'O', 'P', 'S', 'Š', 'T', 'U', 'W', 'Y', 'Z', 'Ž'] };
 },
 );
 

@@ -69,7 +69,6 @@ $fixture = fork;
 defined $fixture or die "$!";
 unless ($fixture) {
    close $ready;
-   $signal->autoflush (1);
    my $bus = Net::DBus::Binding::Bus->new (address => $ENV{DBUS_SESSION_BUS_ADDRESS}, private => 1);
    my $app = Net::DBus::Binding::Bus->new (address => $ENV{DBUS_SESSION_BUS_ADDRESS}, private => 1);
    $bus->request_name ("org.a11y.Bus");
@@ -258,6 +257,8 @@ success $c,"keyboard",{keys=>["Ctrl+a"]};
 success $c,"mouse",{x=>30,y=>30};
 ok +(tool ($c,"keyboard",{keys=>["exec"]}))->{isError}, "reject xdotool command";
 ok +(tool ($c,"mouse",{x=>"--help",y=>0}))->{isError}, "reject non-numeric coordinate";
+ok +(tool ($c,"set-value",{object=>$e,value=>$_}))->{isError}, "reject non-finite value $_"
+   for "NaN", "Inf", "-Inf", "1e10000";
 ok +(tool ($c,"tree",{object=>$id,limit=>1001}))->{isError}, "reject excessive limit";
 ok +(tool ($c,"accessibility",{enabled=>"false"}))->{isError}, "reject string boolean";
 $r = success $c,"accessibility",{enabled=>Types::Serialiser::false()};

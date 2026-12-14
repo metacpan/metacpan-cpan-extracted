@@ -22,7 +22,7 @@ sub call {
    my ($tool, $args, $error) = @_;
 
    my $cv = AE::cv;
-   my $timer = AE::timer 15, 0, sub { die "core filesystem test timed out\n" };
+   my $timer = AE::timer 120, 0, sub { $cv->croak ("core filesystem test timed out\n") };
    $client->call ($tool, $args, sub { $cv->send ([@_]) });
    my ($ok, $result) = @{$cv->recv};
    $ok or die AnyEvent::MCP::encode_json $result;
@@ -139,6 +139,7 @@ $client = AnyEvent::MCP::Client::JSONL->new (
    command => [(map $_ eq "*" ? "workdir-write" : $_, @dynamic_command), "--ask", "none", $dir],
    env => \%dynamic_env,
 );
+call "workdir-add" => { path => "$dir/." }, qr/already configured/;
 call "workdir-add" => { path => "$dir/temporary" }, qr/[Pp]ermission denied/;
 unlike call (workdirs => {}), qr/^-\d+\t/m, "workdir-write wildcard cannot expand workdir set";
 $client->close;

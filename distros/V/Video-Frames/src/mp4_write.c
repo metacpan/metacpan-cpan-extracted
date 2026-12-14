@@ -124,8 +124,8 @@ void vidfrm_set_filing(const vidfrm_filing *calls)
 
 /* The longest ending a new file's name is given: ".writing.99". */
 /* The most bytes of a file that come before the lengths of its frames. */
-#define HEAD_MOST 800
-#define ENDING_ROOM 12
+#define HEAD_MOST 1200
+#define ENDING_ROOM VIDFRM_ENDING_ROOM
 
 struct vidfrm_file {
     vidfrm_how how;
@@ -141,27 +141,12 @@ struct vidfrm_file {
     uint32_t level_at[2];   /* the two places the level's byte is */
 };
 
-/* A write to a file may take part of what it was given. */
+/* A write to a file may take part of what it was given. A write that a
+ * signal cut short took nothing, and is tried again: the file is not given
+ * up for it. */
 static int put_all(vidfrm_file *file, const void *bytes, size_t count)
 {
-    const uint8_t *at = bytes;
-
-    while (count) {
-        long took = filing.put(file->handle, at, count);
-
-        if (took <= 0) {
-            /* A write that a signal cut short took nothing, and is tried
-             * again: the file is not given up for it. */
-            if (took < 0 && errno == EINTR)
-                continue;
-            if (took == 0)
-                errno = EIO;
-            return -1;
-        }
-        at    += took;
-        count -= (size_t)took;
-    }
-    return 0;
+    return vidfrm_file_put(file->handle, bytes, count);
 }
 
 /* Where anything stops the writing: the new file is closed and removed,
@@ -215,54 +200,162 @@ static void ftyp(vidfrm_bytes *b)
     vidfrm_bytes_put(b, "isomiso2avc1mp41", 16);
 }
 
-#define MVHD 108
-static void mvhd(vidfrm_bytes *b, const vidfrm_how *how)
+/* What the header's own boxes say beside the settings: nothing, unless a
+ * list said it. */
+typedef struct {
+    uint64_t made, changed;     /* seconds from the start of 1904 */
+    int wide;                   /* a time needs 64 bits, and the three boxes are version 1 */
+    uint32_t language;          /* as mdhd packs it */
+    const uint8_t *name;        /* of the track */
+    size_t name_len;
+    unsigned rotation;
+} heading;
+
+#define LANGUAGE_UND 0x55C4
+
+static void heading_of(heading *h, const vidfrm_item *const *ordered, size_t count)
 {
-    box(b, "mvhd", MVHD);
-    noughts(b, 12);                             /* version, flags, made, changed */
+    size_t n;
+
+    memset(h, 0, sizeof *h);
+    h->language = LANGUAGE_UND;
+    for (n = 0; n < count; n++) {
+        const vidfrm_item *item = ordered[n];
+
+        if (item->kind != VIDFRM_ITEM_HEAD)
+            continue;
+        switch (vidfrm_head_named(item->name)) {
+        case 0:
+            h->made = item->number;
+            break;
+        case 1:
+            h->changed = item->number;
+            break;
+        case 2:
+            h->language = ((uint32_t)(item->bytes[0] - 0x60) << 10) | ((uint32_t)(item->bytes[1] - 0x60) << 5)
+                        | (uint32_t)(item->bytes[2] - 0x60);
+            break;
+        case 3:
+            h->name     = item->bytes;
+            h->name_len = item->len;
+            break;
+        default:
+            h->rotation = (unsigned)item->number;
+        }
+    }
+    h->wide = h->made > 0xFFFFFFFFu || h->changed > 0xFFFFFFFFu;
+}
+
+/* The bytes the three boxes of times are longer by at version 1, each. */
+#define WIDE_MORE 12
+
+/* A number of 32 bits, or of 64 where the box is version 1. */
+static void sized(vidfrm_bytes *b, const heading *h, uint64_t number)
+{
+    if (h->wide)
+        vidfrm_bytes_32(b, (uint32_t)(number >> 32));
+    vidfrm_bytes_32(b, (uint32_t)number);
+}
+
+/* The version and flags of a box of times, and its two times. */
+static void times(vidfrm_bytes *b, const heading *h, uint32_t flags)
+{
+    vidfrm_bytes_32(b, (h->wide ? 0x01000000u : 0) | flags);
+    sized(b, h, h->made);
+    sized(b, h, h->changed);
+}
+
+void vidfrm_matrix_turned(uint8_t matrix[36], unsigned rotation, uint32_t width, uint32_t height)
+{
+    const uint32_t one = 0x10000, less = 0xFFFF0000u;
+    uint32_t m[9] = { 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000 };
+    int i;
+
+    if (rotation == 90) {
+        m[0] = 0;
+        m[1] = one;
+        m[3] = less;
+        m[4] = 0;
+        m[6] = height;
+    } else if (rotation == 180) {
+        m[0] = less;
+        m[4] = less;
+        m[6] = width;
+        m[7] = height;
+    } else if (rotation == 270) {
+        m[0] = 0;
+        m[1] = less;
+        m[3] = one;
+        m[4] = 0;
+        m[7] = width;
+    }
+    for (i = 0; i < 9; i++) {
+        matrix[4 * i]     = (uint8_t)(m[i] >> 24);
+        matrix[4 * i + 1] = (uint8_t)(m[i] >> 16);
+        matrix[4 * i + 2] = (uint8_t)(m[i] >> 8);
+        matrix[4 * i + 3] = (uint8_t)m[i];
+    }
+}
+
+/* The matrix of a picture turned by a rotation and brought back into
+ * view, for one shown at a width and a height. */
+static void turned(vidfrm_bytes *b, unsigned rotation, uint32_t width, uint32_t height)
+{
+    uint8_t m[36];
+
+    vidfrm_matrix_turned(m, rotation, width << 16, height << 16);
+    vidfrm_bytes_put(b, m, sizeof m);
+}
+
+#define MVHD 108
+static void mvhd(vidfrm_bytes *b, const vidfrm_how *how, const heading *h, uint32_t next)
+{
+    box(b, "mvhd", MVHD + (h->wide ? WIDE_MORE : 0));
+    times(b, h, 0);
     vidfrm_bytes_32(b, how->rate_upper);        /* timescale */
-    vidfrm_bytes_32(b, how->frames * how->rate_lower);
+    sized(b, h, (uint64_t)how->frames * how->rate_lower);
     vidfrm_bytes_32(b, 0x10000);                /* rate 1.0 */
     vidfrm_bytes_16(b, 0x100);                  /* volume 1.0 */
     noughts(b, 10);
     matrix(b);
     noughts(b, 24);
-    vidfrm_bytes_32(b, 2);                      /* next track */
+    vidfrm_bytes_32(b, next);                   /* next track */
 }
 
 #define TKHD 92
-static void tkhd(vidfrm_bytes *b, const vidfrm_how *how)
+static void tkhd(vidfrm_bytes *b, const vidfrm_how *how, const heading *h)
 {
-    box(b, "tkhd", TKHD);
-    vidfrm_bytes_32(b, 3);                      /* version 0, flags: enabled and in the movie */
-    noughts(b, 8);
+    box(b, "tkhd", TKHD + (h->wide ? WIDE_MORE : 0));
+    times(b, h, 3);                             /* flags: enabled and in the movie */
     vidfrm_bytes_32(b, 1);                      /* track */
     noughts(b, 4);
-    vidfrm_bytes_32(b, how->frames * how->rate_lower);
+    sized(b, h, (uint64_t)how->frames * how->rate_lower);
     noughts(b, 16);                             /* reserved, layer, group, volume */
-    matrix(b);
+    turned(b, h->rotation, how->width, how->height);
     vidfrm_bytes_32(b, how->width << 16);
     vidfrm_bytes_32(b, how->height << 16);
 }
 
 #define MDHD 32
-static void mdhd(vidfrm_bytes *b, const vidfrm_how *how)
+static void mdhd(vidfrm_bytes *b, const vidfrm_how *how, const heading *h)
 {
-    box(b, "mdhd", MDHD);
-    noughts(b, 12);
+    box(b, "mdhd", MDHD + (h->wide ? WIDE_MORE : 0));
+    times(b, h, 0);
     vidfrm_bytes_32(b, how->rate_upper);
-    vidfrm_bytes_32(b, how->frames * how->rate_lower);
-    vidfrm_bytes_16(b, 0x55C4);                 /* und */
+    sized(b, h, (uint64_t)how->frames * how->rate_lower);
+    vidfrm_bytes_16(b, h->language);
     vidfrm_bytes_16(b, 0);
 }
 
 #define HDLR 33
-static void hdlr(vidfrm_bytes *b)
+static void hdlr(vidfrm_bytes *b, const heading *h)
 {
-    box(b, "hdlr", HDLR);
+    box(b, "hdlr", (uint32_t)(HDLR + h->name_len));
     noughts(b, 8);
     vidfrm_bytes_put(b, "vide", 4);
-    noughts(b, 13);                             /* reserved, and a name of one zero byte */
+    noughts(b, 12);
+    vidfrm_bytes_put(b, h->name, h->name_len);  /* the track's name, and a zero byte */
+    noughts(b, 1);
 }
 
 #define VMHD 20
@@ -367,16 +460,78 @@ static void stco(vidfrm_bytes *b, uint32_t first)
     vidfrm_bytes_32(b, first);
 }
 
+/* What a list adds: the boxes of moov that follow the video track, and
+ * the boxes between moov and the frames. */
+typedef struct {
+    const vidfrm_item *const *ordered;
+    size_t count;
+    const vidfrm_item *const *chapters;     /* the last of them */
+    size_t chapter_count;
+    vidfrm_chapter_track titles;            /* the track of the chapters, but for its starts */
+    heading head;
+    size_t udta;        /* udta, whole */
+    size_t before;      /* in the boxes that come before the lengths */
+    size_t tail;        /* in moov, after stco */
+    size_t between;     /* after moov, before mdat */
+} added;
+
+/* The number of the track of chapters: the video is track 1. */
+#define CHAPTER_TRACK 2
+
+static void measured(added *more, const vidfrm_how *how, const vidfrm_item *const *ordered, size_t count)
+{
+    size_t first, inside;
+
+    more->ordered = ordered;
+    more->count   = count;
+    for (first = 0; first < count && ordered[first]->kind != VIDFRM_ITEM_CHAPTER; first++)
+        ;
+    more->chapters      = ordered + first;
+    more->chapter_count = count - first;
+    heading_of(&more->head, ordered, count);
+    memset(&more->titles, 0, sizeof more->titles);
+    more->titles.track          = CHAPTER_TRACK;
+    more->titles.timescale      = how->rate_upper;
+    more->titles.duration       = (uint64_t)how->frames * how->rate_lower;
+    more->titles.movie_duration = more->titles.duration;
+    more->titles.made           = more->head.made;
+    more->titles.changed        = more->head.changed;
+    more->titles.wide           = more->head.wide;
+    inside        = vidfrm_tags_length(ordered, count) + vidfrm_chpl_length(more->chapters, more->chapter_count);
+    more->udta    = inside ? 8 + inside : 0;
+    more->before  = (more->head.wide ? 3 * WIDE_MORE : 0) + more->head.name_len + (more->chapter_count ? VIDFRM_TREF_LENGTH : 0);
+    more->tail    = vidfrm_chapter_track_length(more->chapter_count, &more->titles) + vidfrm_keys_length(ordered, count) + more->udta;
+    more->between = vidfrm_xmp_length(ordered, count) + vidfrm_chapter_text_length(more->chapters, more->chapter_count);
+}
+
+uint64_t vidfrm_file_added(const vidfrm_how *how, const vidfrm_item *const *ordered, size_t count)
+{
+    added more;
+
+    measured(&more, how, ordered, count);
+    return (uint64_t)more.before + more.tail + more.between;
+}
+
+/* The bytes of `after` that are there whatever a list adds: the box of the
+ * one chunk's place, and the head of mdat. */
+#define AFTER_LEAST 28
+
 /* Everything before the first frame but the lengths of the frames, which
  * lie between the two parts made here: all that comes before them, and
- * the box of the one chunk's place with the head of mdat after it. */
-static void head(vidfrm_file *file, vidfrm_bytes *before, vidfrm_bytes *after)
+ * the box of the one chunk's place, what a list adds, and the head of
+ * mdat after it. */
+static void head(vidfrm_file *file, vidfrm_bytes *before, vidfrm_bytes *after, const added *more)
 {
     const vidfrm_how *how = &file->how;
     uint8_t sps_room[VIDFRM_SETS_ROOM], pps_room[VIDFRM_SETS_ROOM];
     vidfrm_bytes sps, pps;
     uint32_t across = VIDFRM_SIDE_CODED(how->width) / 16, down = VIDFRM_SIDE_CODED(how->height) / 16;
     uint64_t lengths = (uint64_t)how->frames * 4;
+    const heading *h = &more->head;
+    uint64_t starts[VIDFRM_CHAPTERS_MOST];
+    vidfrm_chapter_track titles;
+    size_t n;
+    uint64_t wider = h->wide ? WIDE_MORE : 0;
     uint64_t stsd, stbl, minf, mdia, trak, moov;
 
     vidfrm_bytes_begin(&sps, sps_room, sizeof sps_room);
@@ -388,17 +543,19 @@ static void head(vidfrm_file *file, vidfrm_bytes *before, vidfrm_bytes *after)
     stsd = 16 + 86 + 19 + sps.len + pps.len + COLR + PASP;
     stbl = 8 + stsd + 24 + 28 + 20 + lengths + 20;
     minf = 8 + VMHD + DINF + stbl;
-    mdia = 8 + MDHD + HDLR + minf;
-    trak = 8 + TKHD + mdia;
-    moov = 8 + MVHD + trak;
+    mdia = 8 + MDHD + wider + HDLR + h->name_len + minf;
+    trak = 8 + TKHD + wider + (more->chapter_count ? VIDFRM_TREF_LENGTH : 0) + mdia;
+    moov = 8 + MVHD + wider + trak + more->tail;
     ftyp(before);
     box(before, "moov", (uint32_t)moov);
-    mvhd(before, how);
+    mvhd(before, how, h, more->chapter_count ? CHAPTER_TRACK + 1 : CHAPTER_TRACK);
     box(before, "trak", (uint32_t)trak);
-    tkhd(before, how);
+    tkhd(before, how, h);
+    if (more->chapter_count)
+        vidfrm_tref_build(before, CHAPTER_TRACK);
     box(before, "mdia", (uint32_t)mdia);
-    mdhd(before, how);
-    hdlr(before);
+    mdhd(before, how, h);
+    hdlr(before, h);
     box(before, "minf", (uint32_t)minf);
     vmhd(before);
     dinf(before);
@@ -414,19 +571,103 @@ static void head(vidfrm_file *file, vidfrm_bytes *before, vidfrm_bytes *after)
     vidfrm_bytes_32(before, 0);                 /* no one size for all */
     vidfrm_bytes_32(before, how->frames);
     file->lengths_at = (uint32_t)before->len;
-    file->mdat_at    = (uint32_t)(FTYP + moov);
+    file->mdat_at    = (uint32_t)(FTYP + moov + more->between);
     stco(after, file->mdat_at + 8);
+    /* The chapters: each begins at its frame, in the ticks of the rate. The
+     * titles lie in an mdat of their own, the last thing before the frames. */
+    for (n = 0; n < more->chapter_count; n++)
+        starts[n] = more->chapters[n]->number * how->rate_lower;
+    titles         = more->titles;
+    titles.starts  = starts;
+    titles.text_at = (uint64_t)file->mdat_at - vidfrm_chapter_text_length(more->chapters, more->chapter_count) + 8;
+    vidfrm_chapter_track_build(after, more->chapters, more->chapter_count, &titles);
+    vidfrm_keys_build(after, more->ordered, more->count);
+    if (more->udta)
+        box(after, "udta", (uint32_t)more->udta);
+    vidfrm_tags_build(after, more->ordered, more->count);
+    vidfrm_chpl_build(after, more->chapters, more->chapter_count, starts, how->rate_upper);
+    vidfrm_xmp_build(after, more->ordered, more->count);
+    vidfrm_chapter_text_build(after, more->chapters, more->chapter_count);
     box(after, "mdat", 0);
+}
+
+int vidfrm_file_beside(const char *path, char *writing)
+{
+    size_t path_len = strlen(path);
+    unsigned attempt;
+    int handle = -1;
+
+    /* PATH.writing, and where that name is taken PATH.writing.1 to .99. A
+     * name is never taken from a file that is there. */
+    for (attempt = 0; attempt < 100 && handle < 0; attempt++) {
+        vidfrm_bytes name;
+
+        vidfrm_bytes_begin(&name, (uint8_t *)writing, path_len + ENDING_ROOM + 1);
+        vidfrm_bytes_put(&name, path, path_len);
+        vidfrm_bytes_text(&name, ".writing");
+        if (attempt) {
+            vidfrm_bytes_text(&name, ".");
+            vidfrm_bytes_number(&name, attempt);
+        }
+        vidfrm_bytes_put(&name, "", 1);
+        errno = 0;
+        handle = filing.begun(writing);
+        if (handle < 0 && errno != EEXIST)
+            break;
+    }
+    return handle;
+}
+
+int vidfrm_file_put(int handle, const void *bytes, size_t count)
+{
+    const uint8_t *at = bytes;
+
+    while (count) {
+        long took = filing.put(handle, at, count);
+
+        if (took <= 0) {
+            if (took < 0 && errno == EINTR)
+                continue;
+            if (took == 0)
+                errno = EIO;
+            return -1;
+        }
+        at    += took;
+        count -= (size_t)took;
+    }
+    return 0;
+}
+
+const vidfrm_filing *vidfrm_filing_now(void)
+{
+    return &filing;
 }
 
 int vidfrm_file_begin(vidfrm_file **out, const char *path, const vidfrm_how *given, int *why)
 {
+    return vidfrm_file_begin_with(out, path, given, NULL, 0, why);
+}
+
+/* What begin holds only until it returns. */
+static int begun(int code, vidfrm_file *file, const vidfrm_item **ordered, uint8_t *after_room)
+{
+    vidfrm_give(ordered);
+    vidfrm_give(after_room);
+    if (code != VIDFRM_OK)
+        vidfrm_give(file);
+    return code;
+}
+
+int vidfrm_file_begin_with(vidfrm_file **out, const char *path, const vidfrm_how *given,
+                           const vidfrm_item *items, size_t count, int *why)
+{
     vidfrm_file *file;
     vidfrm_how how;
-    uint8_t before_room[HEAD_MOST], after_room[28];
+    uint8_t before_room[HEAD_MOST], after_least[AFTER_LEAST], *after_room = NULL;
+    const vidfrm_item **ordered = NULL;
     vidfrm_bytes before, after;
+    added more;
     size_t path_len, lengths;
-    unsigned attempt;
     int code;
 
     if (why)
@@ -439,15 +680,27 @@ int vidfrm_file_begin(vidfrm_file **out, const char *path, const vidfrm_how *giv
     code = vidfrm_how_settled(&how);
     if (code != VIDFRM_OK)
         return code;
-    path_len = strlen(path);
-    /* Four bytes a frame, which a file under 4 GiB must have room for, and
-     * this machine's memory a number for. */
-    if ((uint64_t)how.frames * 4 + HEAD_MOST > VIDFRM_FILE_MOST || (uint64_t)how.frames * 4 > (uint64_t)((size_t)-1) / 2)
+    if (vidfrm_items_held(items, count, how.frames, 0, NULL) != VIDFRM_OK)
         return VIDFRM_E_ARGUMENT;
+    if (count) {
+        ordered = vidfrm_take(count * sizeof *ordered);
+        if (!ordered)
+            return VIDFRM_E_MEMORY;
+        vidfrm_items_ordered(items, count, ordered);
+    }
+    measured(&more, &how, ordered, count);
+    path_len = strlen(path);
+    /* What a list adds is held to its own bound. Then four bytes a frame,
+     * which a file under 4 GiB must have room for, and this machine's
+     * memory a number for. */
+    if ((uint64_t)more.before + more.tail + more.between > VIDFRM_BEFORE_MOST
+        || (uint64_t)how.frames * 4 + HEAD_MOST + more.tail + more.between > VIDFRM_FILE_MOST
+        || (uint64_t)how.frames * 4 > (uint64_t)((size_t)-1) / 2)
+        return begun(VIDFRM_E_ARGUMENT, NULL, ordered, NULL);
     lengths = (size_t)how.frames * 4;
     file = vidfrm_take(sizeof *file + 2 * path_len + ENDING_ROOM + 2 + lengths);
     if (!file)
-        return VIDFRM_E_MEMORY;
+        return begun(VIDFRM_E_MEMORY, NULL, ordered, NULL);
     memset(file, 0, sizeof *file);
     file->how     = how;
     file->handle  = -1;
@@ -458,41 +711,28 @@ int vidfrm_file_begin(vidfrm_file **out, const char *path, const vidfrm_how *giv
     memset(file->lengths, 0, lengths);
 
     vidfrm_bytes_begin(&before, before_room, sizeof before_room);
-    vidfrm_bytes_begin(&after, after_room, sizeof after_room);
-    head(file, &before, &after);
-    /* PATH.writing, and where that name is taken PATH.writing.1 to .99. A
-     * name is never taken from a file that is there. */
-    for (attempt = 0; attempt < 100 && file->handle < 0; attempt++) {
-        vidfrm_bytes name;
-
-        vidfrm_bytes_begin(&name, (uint8_t *)file->writing, path_len + ENDING_ROOM + 1);
-        vidfrm_bytes_put(&name, path, path_len);
-        vidfrm_bytes_text(&name, ".writing");
-        if (attempt) {
-            vidfrm_bytes_text(&name, ".");
-            vidfrm_bytes_number(&name, attempt);
-        }
-        vidfrm_bytes_put(&name, "", 1);
-        errno = 0;
-        file->handle = filing.begun(file->writing);
-        if (file->handle < 0 && errno != EEXIST)
-            break;
+    vidfrm_bytes_begin(&after, after_least, sizeof after_least);
+    /* What a list adds does not fit beside the rest: it is built in room
+     * asked for here, written, and given back before this returns. */
+    if (more.tail + more.between) {
+        after_room = vidfrm_take(AFTER_LEAST + more.tail + more.between);
+        if (!after_room)
+            return begun(VIDFRM_E_MEMORY, file, ordered, NULL);
+        vidfrm_bytes_begin(&after, after_room, AFTER_LEAST + more.tail + more.between);
     }
+    head(file, &before, &after, &more);
+    file->handle = vidfrm_file_beside(path, file->writing);
     if (file->handle < 0) {
         if (why)
             *why = errno;
-        vidfrm_give(file);
-        return VIDFRM_E_WRITE;
+        return begun(VIDFRM_E_WRITE, file, ordered, after_room);
     }
     if (put_all(file, before.at, before.len) < 0 || put_all(file, file->lengths, lengths) < 0
-        || put_all(file, after.at, after.len) < 0) {
-        code = stopped(file, VIDFRM_E_WRITE, why);
-        vidfrm_give(file);
-        return code;
-    }
+        || put_all(file, after.at, after.len) < 0)
+        return begun(stopped(file, VIDFRM_E_WRITE, why), file, ordered, after_room);
     file->written = (uint64_t)file->mdat_at + 8;
     *out = file;
-    return VIDFRM_OK;
+    return begun(VIDFRM_OK, file, ordered, after_room);
 }
 
 uint32_t vidfrm_file_frames(const vidfrm_file *file)
@@ -500,34 +740,54 @@ uint32_t vidfrm_file_frames(const vidfrm_file *file)
     return file ? file->taken : 0;
 }
 
-int vidfrm_file_frame(vidfrm_file *file, const uint8_t *nal, size_t len, int *why)
+/* One unit behind the four bytes of its length. */
+static int unit_put(vidfrm_file *file, const uint8_t *unit, size_t len)
 {
     uint8_t length[4];
 
-    if (why)
-        *why = 0;
-    if (!file || !nal || !len || file->spent)
-        return VIDFRM_E_ARGUMENT;
-    if (file->taken >= file->how.frames)
-        return stopped(file, VIDFRM_E_ARGUMENT, why);
-    if ((uint64_t)len + 4 > VIDFRM_FILE_MOST - file->written) {
-        errno = EFBIG;
-        return stopped(file, VIDFRM_E_WRITE, why);
-    }
     length[0] = (uint8_t)(len >> 24);
     length[1] = (uint8_t)(len >> 16);
     length[2] = (uint8_t)(len >> 8);
     length[3] = (uint8_t)len;
-    if (put_all(file, length, 4) < 0 || put_all(file, nal, len) < 0)
+    return put_all(file, length, 4) < 0 || put_all(file, unit, len) < 0 ? -1 : 0;
+}
+
+int vidfrm_file_frame(vidfrm_file *file, const uint8_t *nal, size_t len, int *why)
+{
+    return vidfrm_file_frame_with(file, NULL, 0, nal, len, why);
+}
+
+int vidfrm_file_frame_with(vidfrm_file *file, const uint8_t *first, size_t first_len, const uint8_t *nal, size_t len, int *why)
+{
+    uint64_t whole;
+
+    if (why)
+        *why = 0;
+    if (!file || !nal || !len || file->spent || (first_len && !first))
+        return VIDFRM_E_ARGUMENT;
+    if (file->taken >= file->how.frames)
+        return stopped(file, VIDFRM_E_ARGUMENT, why);
+    whole = (uint64_t)len + 4 + (first_len ? (uint64_t)first_len + 4 : 0);
+    if (whole > VIDFRM_FILE_MOST - file->written) {
+        errno = EFBIG;
         return stopped(file, VIDFRM_E_WRITE, why);
-    len += 4;
-    file->lengths[4 * (size_t)file->taken]     = (uint8_t)(len >> 24);
-    file->lengths[4 * (size_t)file->taken + 1] = (uint8_t)(len >> 16);
-    file->lengths[4 * (size_t)file->taken + 2] = (uint8_t)(len >> 8);
-    file->lengths[4 * (size_t)file->taken + 3] = (uint8_t)len;
+    }
+    if ((first_len && unit_put(file, first, first_len) < 0) || unit_put(file, nal, len) < 0)
+        return stopped(file, VIDFRM_E_WRITE, why);
+    file->lengths[4 * (size_t)file->taken]     = (uint8_t)(whole >> 24);
+    file->lengths[4 * (size_t)file->taken + 1] = (uint8_t)(whole >> 16);
+    file->lengths[4 * (size_t)file->taken + 2] = (uint8_t)(whole >> 8);
+    file->lengths[4 * (size_t)file->taken + 3] = (uint8_t)whole;
     file->taken++;
-    file->written += len;
+    file->written += whole;
     return VIDFRM_OK;
+}
+
+int vidfrm_file_stop(vidfrm_file *file, int *why)
+{
+    if (why)
+        *why = 0;
+    return file ? stopped(file, VIDFRM_E_ARGUMENT, why) : VIDFRM_E_ARGUMENT;
 }
 
 static uint32_t length_of(const vidfrm_file *file, uint32_t frame)

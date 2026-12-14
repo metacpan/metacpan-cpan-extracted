@@ -4,10 +4,19 @@ use strict;
 use warnings;
 
 use File::Temp qw/tempfile/;
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 use Test::Needs 'CHI', 'IP::Country', 'Test::LWP::UserAgent', 'JSON::Parse';	# JSON::Parse: time_zone() reads ip-api.com
 use Test::Without::Module qw(Geo::IP);
+
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
 
 BEGIN { use_ok('CGI::Lingua') }
 
@@ -26,7 +35,7 @@ my $cache = CHI->new(driver => 'Memory', global => 1);
 
 # Mock IP geolocation responses
 Test::Mockingbird::mock('IP::Country::Fast', 'inet_atocc', sub { 'US' });
-{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { '{ "timezone": "America/New_York" }' }) }
+Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(200, 'OK', [], '{ "timezone": "America/New_York" }') });
 
 # Basic language detection
 subtest 'Language Detection' => sub {
@@ -64,7 +73,10 @@ subtest 'No Language Header' => sub {
 		cache => $cache,
 	);
 
-	is($lingua->language(), 'English', 'Language resolved via IP country (US)');
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_DB;
+		is($lingua->language(), 'English', 'Language resolved via IP country (US)');
+	}
 };
 
 # Edge case - Loopback IP
@@ -89,6 +101,7 @@ subtest 'Time Zone' => sub {
 	my $lingua = CGI::Lingua->new(
 		supported => ['en'],
 		cache => $cache,
+		timezone_providers => ['ip-api.com'],
 	);
 
 	is($lingua->time_zone(), 'America/New_York', 'Time zone from ip-api.com');
@@ -104,7 +117,10 @@ subtest 'Unsupported Language' => sub {
 	);
 
 	is($lingua->language(), 'Unknown', 'No supported languages match request');
-	like($lingua->requested_language(), qr/English/, 'Shows requested language');
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_DB;
+		like($lingua->requested_language(), qr/English/, 'Shows requested language');
+	}
 };
 
 subtest 'Locale Detection' => sub {
@@ -120,8 +136,11 @@ subtest 'Locale Detection' => sub {
 
 		my $lingua = CGI::Lingua->new(supported => ['en']);
 		my $locale = $lingua->locale();
-		isa_ok($locale, 'Locale::Object::Country', 'Locale object');
-		is($locale->code_alpha2(), 'MC', 'Correct country from Locale::Object::Country');
+		SKIP: {
+			skip 'Locale::Object database absent', 2 unless $HAS_DB;
+			isa_ok($locale, 'Locale::Object::Country', 'Locale object');
+			is($locale->code_alpha2(), 'MC', 'Correct country from Locale::Object::Country');
+		}
 	};
 
 	# Invalid country code

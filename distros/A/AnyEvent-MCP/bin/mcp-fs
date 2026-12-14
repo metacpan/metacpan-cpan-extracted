@@ -138,7 +138,25 @@ Read LF-delimited lines with selectable UTF-8, Latin-1 or Base64 representation.
 
 =item C<grep>
 
-Search files using a literal pattern or PCRE.
+Search files using a literal pattern or PCRE. Reports filenames and line
+numbers. C<context> adds surrounding lines (GNU grep -C); C<limit> counts
+output lines, including context and separators.
+
+=item C<search>
+
+Rank text passages by relevance (BM25). Returns original text with
+workdir-relative paths (absolute outside the workdir), inclusive line ranges
+and Markdown heading context. Ordinary query words are ORed, not interpreted
+as FTS5 syntax. Filenames and headings receive extra weight. Adjacent short
+blocks are combined; long blocks, including single long lines, are split.
+Requires DBI and DBD::SQLite with FTS5 in the local worker; not available for
+remote workdirs. Builds a fresh in-memory index per request, up to 64 MiB
+of UTF-8 input. Skips binary and non-UTF-8 files.
+
+Both tools take a search root C<path> (default C<.>), optional C<include>
+and C<exclude> arrays of basename glob patterns (not regular expressions).
+Includes select files; excludes also prune matching directories.
+Both skip symlinks, C<.git> and files larger than 1 MiB.
 
 =item C<file-write>
 
@@ -310,10 +328,18 @@ These tools run fixed VCS operations, not arbitrary client commands:
 
 =item C<vcs-read>
 
-Inspect working-copy C<status>, C<diff> or revision C<log> for Git, SVN,
-CVS and Mercurial. Git diff shows unstaged changes; other backends compare
-the working copy with its base. CVS log reports revisions separately
-per file (including commit IDs).
+Inspect working-copy C<status>, C<diff>, revision C<log>, C<cat> or
+C<annotate> for Git, SVN, CVS and Mercurial. Without revisions, Git diff
+shows unstaged changes; other backends compare the working copy with its
+base. Supply C<revision> to compare that revision with the working copy,
+or also C<revision2> to compare two revisions. C<log> optionally selects
+a revision (or native revision range); Git uses C<--no-walk> with an
+explicit revision. CVS log reports revisions separately per file
+(including commit IDs).
+C<cat> requires a revision and exactly one file; C<annotate> takes one
+file and optionally a revision. Both use native revision and path
+resolution and return text through the ordinary bounded output mechanism.
+Git and SVN annotate include uncommitted lines by default.
 
 =item C<vcs-write>
 
@@ -323,7 +349,9 @@ Modify working copies or publish changes. The supported operations are:
 
 =item Git
 
-C<add>, C<commit>, C<fetch>, C<pull>, C<checkout>, C<branch>, C<push>.
+C<add>, C<remove>, C<commit>, C<fetch>, C<pull>, C<checkout>, C<branch>,
+C<tag>, C<push>. Tag creates a local tag named C<tag>, optionally at
+C<revision> and annotated with C<message>.
 Checkout switches to the named C<revision> (branch or commit), not a file.
 Branch creates C<branch>, optionally at C<revision>, without switching to it.
 Fetch, pull and push use the configured default remote or a named C<remote>.
@@ -332,7 +360,8 @@ to the same branch name on the remote.
 
 =item SVN
 
-C<add>, C<commit>, C<update>, C<switch>, C<branch>.
+C<add>, C<remove>, C<commit>, C<update>, C<switch>, C<branch>, C<tag>.
+Tag is a repository copy like branch, also accepting an optional revision.
 Update optionally takes C<revision>. Switch takes C<destination> and optionally
 C<revision>. Branch copies C<source> to C<destination> on the repository and
 requires C<message>. Source and destination are repository-relative URLs
@@ -340,13 +369,18 @@ such as C<^/trunk> and C<^/branches/topic>.
 
 =item CVS
 
-C<add>, C<commit>, C<update>, C<branch>.
+C<add>, C<remove>, C<commit>, C<update>, C<branch>, C<tag>.
+Tag uses C<cvs tag> with C<tag>, optional C<revision> and files.
+Remove schedules already deleted files for removal; delete them separately
+first (C<-f> is not used).
 Update includes new directories and optionally selects a C<revision> (tag or
 branch). Branch uses C<cvs tag -b> with C<branch> and optional files.
 
 =item Mercurial
 
-C<add>, C<commit>, C<pull>, C<update>, C<branch>, C<push>.
+C<add>, C<remove>, C<commit>, C<pull>, C<update>, C<branch>, C<tag>, C<push>.
+Tag creates a local commit in the repository recording C<tag>, optionally
+at C<revision> and with C<message>.
 Pull downloads changes without updating the working copy; update optionally
 takes C<revision>. Branch names the working directory's next commit.
 Pull and push accept an optional named C<remote>; push optionally selects
@@ -354,8 +388,9 @@ C<branch> and permits creating that named branch on the remote.
 
 =back
 
-Add and commit require a nonempty C<files> list; use C<.> explicitly for the
-whole current directory. Commit requires C<message>. The clients' normal
+Add, remove and commit require a nonempty C<files> list; use C<.> explicitly
+for the whole current directory where supported. Remove uses the client's
+ordinary non-forced removal semantics. Commit requires C<message>. The clients' normal
 commit semantics apply (Git commits the specified paths, not the entire
 staged index). Forced operations, branch deletion, arbitrary refspecs and
 initial checkout/clone are not offered. A failure or timeout may leave
@@ -374,15 +409,16 @@ constraints. Use output limits to bound potentially long histories.
 There are three permission actions: C<vcs-read> for inspection,
 C<vcs-write> for local changes (including Git/Hg commits, fetch, pull,
 update and switching branches), and C<vcs-publish> for push, CVS/SVN commit,
-and CVS/SVN branch creation. CVS add counts as a write even though it
+and CVS/SVN branch and tag creation. CVS add counts as a write even though it
 creates directories in the repository immediately. Saved approvals can
 cover an action for a workdir (where the grants depend on it) and backend,
 or all supported backends.
 
 Read operations request read grants for C<cwd> and the file operands;
 write and publish operations request write grants for those paths.
-CVS operations, SVN log/update/switch/commit/branch
-and Git/Hg fetch/pull/push where supported additionally request
+CVS operations, SVN log/cat/annotate/update/switch/commit/branch/tag and
+SVN diff with an explicit revision, and Git/Hg fetch/pull/push where
+supported additionally request
 C<ssh-agent>, which includes network access. Other operations run without
 network or general home access.
 
@@ -945,7 +981,7 @@ C<stat>, C<list>, C<find>.
 
 =item C<read>
 
-C<file-read>, C<read-lines>, C<grep>.
+C<file-read>, C<read-lines>, C<grep>, C<search>.
 
 =item C<write>
 
@@ -1660,7 +1696,7 @@ mcp_permissions $permissions;
 # permissions group tools by their kind of access, not by MCP tool name.
 my %tool_action = (
    stat => "inspect", list => "inspect", find => "inspect",
-   "file-read" => "read", "read-lines" => "read", grep => "read",
+   "file-read" => "read", "read-lines" => "read", grep => "read", search => "read",
    "file-write" => "write", "file-patch" => "write", "import-file" => "write",
    "path-op" => "manage", exec => "exec",
    "host-process-report" => "read",
@@ -2142,11 +2178,22 @@ my $probe = q{#perl
       $path ||= "";
       print "$path\0";
    }
+
+   # Test the actual worker Perl, not the broker's module installation.
+   print +(eval {
+      require DBI;
+      require DBD::SQLite;
+      my $db = DBI->connect ("dbi:SQLite:dbname=:memory:", "", "", { RaiseError => 1, PrintError => 0 });
+      $db->do ("create virtual table probe using fts5(body)");
+      $db->selectrow_array ("select bm25(probe) from probe where probe match 'test'");
+      1
+   } ? "1\0" : "0\0");
 };
 
 my @names = qw(perl find grep patch sed git svn cvs hg curl);
 my $perl_name = $executable{perl} || "perl";
 my %program = %remote_program;
+my $fts5;
 unless ($remote) {
    my @command = (@exec_prefix, $bwrap ? (fs_sandbox ($workdir[0] // "/", [])) : (),
       $perl_name, "-e", $probe,
@@ -2164,8 +2211,10 @@ unless ($remote) {
    my $output = do { local $/; <$fh> };
    close $fh or die "Perl '$perl_name' cannot run in the worker environment\n";
    my @paths = split /\0/, $output, -1;
-   @paths == @names + 1 && pop @paths eq ""
+   @paths == @names + 2 && pop @paths eq ""
       or die "invalid Perl executable probe response\n";
+   $fts5 = pop @paths;
+   $fts5 eq "0" || $fts5 eq "1" or die "invalid FTS5 probe response\n";
    @program{@names} = @paths;
 }
 $program{perl} or die "Perl interpreter not found inside the sandbox\n";
@@ -3824,6 +3873,13 @@ mcp_tool "workdir-add" =>
       $identity =~ m{\A/} && $identity !~ /\0/
          or die "workdir must be an absolute path without NUL\n";
 
+      my $logical = File::Spec::Unix->rel2abs ($identity);
+      my $configured = sub {
+         grep File::Spec::Unix->rel2abs ($_->[1]) eq $logical, values %workdirs
+      };
+      return $req->error ("Workdir '$identity' is already configured\n")
+         if $configured->();
+
       my $granted = fs_require_permission ($req, undef, {
          tool => $req->{tool}, action => "admin",
          critical => 1,
@@ -3841,11 +3897,9 @@ mcp_tool "workdir-add" =>
       my $add = sub {
          my ($path, $markers) = @_;
 
-         my $logical = File::Spec::Unix->rel2abs ($identity);
-         for my $entry (values %workdirs) {
-            return $req->error ("Workdir '$identity' is already configured\n")
-               if File::Spec::Unix->rel2abs ($entry->[1]) eq $logical;
-         }
+         # recheck after permission and remote path resolution
+         return $req->error ("Workdir '$identity' is already configured\n")
+            if $configured->();
 
          return $req->error ("No temporary workdir IDs available\n")
             if 99999 == grep $_ < 0, keys %workdirs;
@@ -5029,17 +5083,65 @@ $perl && $patch && mcp_tool file_patch =>
    }
 ;
 
+# Common traversal policy: GNU find matches basename globs, with no shell.
+my %search_schema = (
+   path => {
+      type        => "string",
+      description => "Search root; omitted/empty = .",
+   },
+   include => {
+      type        => "array",
+      items       => { type => "string", minLength => 1 },
+      maxItems    => 64,
+      description => "Include files matching any basename glob.",
+   },
+   exclude => {
+      type        => "array",
+      items       => { type => "string", minLength => 1 },
+      maxItems    => 64,
+      description => "Exclude files and prune directories matching any basename glob.",
+   },
+   workdir => $workdir_schema,
+   reason => {
+      type        => "string",
+      description => "Why access needed.",
+   },
+);
+
+sub fs_search_files {
+   my ($path, $args) = @_;
+
+   for my $key (qw(exclude include)) {
+      next unless exists $args->{$key};
+      ref $args->{$key} eq "ARRAY" && @{$args->{$key}} <= 64
+         or die "invalid $key patterns\n";
+      for (@{$args->{$key}}) {
+         !ref && length && !/\0/ or die "invalid $key pattern\n";
+      }
+   }
+
+   my @command = ($find, (AnyEvent::MCP::utf8enc $path), "(");
+   push @command, "-name", ".git",
+      map { ("-o", "-name", (AnyEvent::MCP::utf8enc $_)) } @{$args->{exclude} || []};
+   push @command, ")", "-prune", "-o", "-type", "f", "-size", "-1048577c";
+
+   if (@{$args->{include} || []}) {
+      my @patterns = map { ("-o", "-name", (AnyEvent::MCP::utf8enc $_)) } @{$args->{include}};
+      shift @patterns;
+      push @command, "(", @patterns, ")";
+   }
+
+   @command
+}
+
 $find && $grep && mcp_tool grep =>
    "Search regular files up to 1 MiB recursively; skip symlinks and .git. "
    . "Literal match default; mode=pcre uses GNU grep -P. "
-   . "Stop at limit; report truncation and timeout separately.",
+   . "Filenames/line numbers; optional context and basename globs. Stop at limit; report truncation and timeout.",
    {
       type                 => "object",
       properties           => {
-         path    => {
-            type        => "string",
-            description => "Search root; omitted/empty = .",
-         },
+         %search_schema,
          pattern => {
             type      => "string",
             minLength => 1,
@@ -5049,17 +5151,19 @@ $find && $grep && mcp_tool grep =>
             enum    => ["fixed", "pcre"],
             default => "fixed",
          },
+         context => {
+            type    => "integer",
+            minimum => 0,
+            maximum => 100,
+            default => 0,
+            description => "Surrounding lines (GNU grep -C).",
+         },
          limit   => {
             type        => "integer",
             minimum     => 1,
             maximum     => 1000,
             default     => 200,
-            description => "Max matching lines.",
-         },
-         workdir => $workdir_schema,
-         reason  => {
-            type        => "string",
-            description => "Why access needed.",
+            description => "Max output lines, including context and separators.",
          },
       },
       required             => ["pattern"],
@@ -5075,27 +5179,28 @@ $find && $grep && mcp_tool grep =>
       $mode eq "fixed" or $mode eq "pcre"
          or die "invalid grep mode\n";
       my $limit = $args->{limit} // 200;
-      $limit <= 1000
+      $limit =~ /\A[0-9]+\z/ && $limit >= 1 && $limit <= 1000
          or die "invalid limit\n";
+      my $context = $args->{context} // 0;
+      $context =~ /\A[0-9]+\z/ && $context <= 100
+         or die "invalid context\n";
+      my @files = fs_search_files $path, $args;
       my $granted = fs_require_paths ($req, $workdir, $identity, [$path], "read",
          $args->{reason} // "grep $path");
 
       AE::log debug => join " ", "fs grep", $path, $mode, (substr $args->{pattern}, 0, 40);
 
-      my $find_path = AnyEvent::MCP::utf8enc $path;
       my $pattern = AnyEvent::MCP::utf8enc $args->{pattern};
       my @command = (
          (fs_sandbox $workdir, $granted),
-         $find, $find_path,
-         "-name", ".git", "-prune", "-o",
-         "-type", "f",
-         "-size", "-1048577c",
+         @files,
          "-exec",
          # GNU find treats any nonzero -exec ... + batch as failure.
          # grep uses 1 for no matches, which is a successful empty search;
          # preserve all other errors (including find traversal failures).
          "/bin/sh", "-c", q{"$@" || [ "$?" -eq 1 ]}, "sh",
          $grep, ($mode eq "pcre" ? "-P" : "-F"),
+         ($context ? ("-C", $context) : ()),
          "-I", "-H", "-n", "--color=never", "-e", $pattern,
          "{}", "+",
       );
@@ -5108,8 +5213,8 @@ $find && $grep && mcp_tool grep =>
 
          my $response;
          my $ok = eval {
-            my $stdout = AnyEvent::MCP::utf8dec $result->{stdout};
-            my $stderr = AnyEvent::MCP::utf8dec $result->{stderr};
+            my $stdout = fs_output_text $result->{stdout}, $result->{truncated};
+            my $stderr = fs_output_text $result->{stderr}, $result->{truncated};
 
             if (($result->{exit} or $result->{signal})
                 and !$result->{truncated} and !$result->{timed_out}) {
@@ -5128,6 +5233,162 @@ $find && $grep && mcp_tool grep =>
             unless $ok;
 
          $req->reply (fs_result $response);
+      };
+   }
+;
+
+my $search_worker = q{#perl
+   require DBI;
+   require DBD::SQLite;
+   my ($workdir, $query, $limit, @find) = @ARGV;
+   utf8::decode $query or die "invalid UTF-8 query\n";
+   my $prefix = $workdir eq "/" ? "/" : "$workdir/";
+
+   my $db = DBI->connect ("dbi:SQLite:dbname=:memory:", "", "",
+      { RaiseError => 1, PrintError => 0, sqlite_unicode => 1 });
+   $db->do ("create virtual table passages using fts5(path, heading, body, first unindexed, last unindexed)");
+   my $insert = $db->prepare ("insert into passages values (?, ?, ?, ?, ?)");
+   $db->begin_work;
+
+   my ($files, $passages, $skipped, $bytes) = (0, 0, 0, 0);
+   open my $list, "-|", @find, "-print0" or die "find: $!\n";
+   local $/ = "\0";
+
+   while (defined (my $path = <$list>)) {
+      chomp $path;
+      open my $fh, "<:raw", $path or die "open $path: $!\n";
+      defined read $fh, my $text, (1 << 20) + 1 or die "read $path: $!\n";
+      close $fh;
+
+      my $name = index ($path, $prefix) == 0 ? substr ($path, length $prefix) : $path;
+      if (length $text > 1 << 20 || $text =~ /\0/ || !utf8::decode $name) {
+         ++$skipped;
+         next;
+      }
+      my $size = length $text;
+      unless (utf8::decode $text) {
+         ++$skipped;
+         next;
+      }
+      ($bytes += $size) <= 64 << 20
+         or die "search input exceeds 64 MiB; narrow path or include patterns\n";
+      ++$files;
+
+      my $markdown = $name =~ /\.(?:md|markdown)\z/i;
+      my (@heading, $fence, $first, $last);
+      my ($line_no, $body, $heading) = (0, "", "");
+      my $emit = sub {
+         if ($body =~ /\S/) {
+            $insert->execute ($name, $heading, $body, $first, $last);
+            ++$passages;
+         }
+         $body = "";
+      };
+
+      for my $line (split /(?<=\n)/, $text) {
+         ++$line_no;
+
+         if ($markdown && $line =~ /\A {0,3}(\x60{3,}|~{3,})([^\n]*)/) {
+            if (!$fence) {
+               $fence = $1;
+            } elsif (index ($1, $fence) == 0 && $2 =~ /\A\s*\z/) {
+               undef $fence;
+            }
+         } elsif ($markdown && !$fence && $line =~ /\A {0,3}(#{1,6})[ \t]+([^\r\n]+)/) {
+            $emit->();
+            $#heading = length ($1) - 1;
+            $heading[-1] = substr ($2, 0, 256);
+            $heading = substr (join (" > ", grep defined, @heading), 0, 512);
+         }
+
+         # Keep short neighboring blocks together; prefer blank-line breaks.
+         for my $part ($line =~ /.{1,2400}/gs) {
+            $emit->() if length $body && length ($body) + length ($part) > 2400;
+            $first = $line_no unless length $body;
+            $last = $line_no;
+            $body .= $part;
+         }
+         $emit->() if length ($body) >= 1000 && $line =~ /\A\s*\z/;
+      }
+      $emit->();
+   }
+   close $list or die "find failed (status $?)\n";
+   $db->commit;
+
+   my @rows = @{$db->selectall_arrayref (
+      "select path, first, last, heading, body from passages where passages match ? "
+      . "order by bm25(passages, 2, 2, 1), path, first+0, rowid limit ?",
+      undef, $query, $limit + 1)};
+   my $more = @rows > $limit;
+   pop @rows if $more;
+
+   ($files, $passages, $skipped, $more ? 1 : 0,
+      map { map { utf8::encode $_; $_ } @$_ } @rows)
+};
+
+$find && $fts5 && mcp_tool search =>
+   "BM25 ranked text passages; plain query words ORed, filename/Markdown heading boosts. "
+   . "Fresh in-memory index of selected UTF-8 files up to 1 MiB each, 64 MiB total; skip symlinks and .git. "
+   . "Returns original passages with paths, line ranges and headings.",
+   {
+      type                 => "object",
+      properties           => {
+         %search_schema,
+         query => {
+            type      => "string",
+            minLength => 1,
+            maxLength => 4096,
+            description => "Keywords or natural-language query.",
+         },
+         limit => {
+            type    => "integer",
+            minimum => 1,
+            maximum => 50,
+            default => 10,
+            description => "Max passages.",
+         },
+      },
+      required             => ["query"],
+      additionalProperties => \0,
+   },
+   readonly => 1, closedworld => 1,
+   sub {
+      my ($req, $args) = @_;
+
+      my ($workdir, $identity) = fs_workdir $args->{workdir};
+      my $path = fs_path $workdir, length $args->{path} ? $args->{path} : ".";
+      my $limit = $args->{limit} // 10;
+      $limit =~ /\A[0-9]+\z/ && $limit >= 1 && $limit <= 50
+         or die "invalid limit\n";
+      length ($args->{query}) <= 4096 or die "search query too long\n";
+      my %seen;
+      my @words = grep !$seen{lc $_}++, $args->{query} =~ /[[:alnum:]]+/g;
+      @words or die "search query needs words\n";
+      my $query = join " OR ", map qq{"$_"}, @words;
+      my @find = fs_search_files $path, $args;
+      my $granted = fs_require_paths ($req, $workdir, $identity, [$path], "read",
+         $args->{reason} // "search $path");
+
+      AE::log debug => join " ", "fs search", $path;
+      perl_eval $req, $workdir, $granted, $search_worker,
+         [(AnyEvent::MCP::utf8enc $workdir), (AnyEvent::MCP::utf8enc $query), $limit, @find], 30, sub {
+         my ($success, $result) = @_;
+         return $req->error ($result) unless $success;
+
+         @$result >= 4 && (@$result - 4) % 5 == 0
+            or return $req->error ("invalid search response\n");
+         my ($files, $passages, $skipped, $more, @rows) = @$result;
+         my @content = ({ type => "text",
+            text => "[files=$files passages=$passages skipped=$skipped" . ($more ? " more=1]" : "]") });
+         my $json = AnyEvent::MCP::json->allow_nonref;
+
+         while (@rows) {
+            my ($path, $first, $last, $heading, $text) = map AnyEvent::MCP::utf8dec $_, splice @rows, 0, 5;
+            my $header = "[path=" . $json->encode ($path) . " lines=$first-$last";
+            $header .= " heading=" . $json->encode ($heading) if length $heading;
+            push @content, { type => "text", text => "$header]" }, { type => "text", text => $text };
+         }
+         $req->reply ({ content => \@content });
       };
    }
 ;
@@ -5373,14 +5634,24 @@ mcp_tool exec =>
 my %vcs_commands = (
    git => {
       status   => [read    => 0, [], [qw(files)], [qw(status --short --untracked-files=normal --ignore-submodules --)]],
-      diff     => [read    => 0, [], [qw(files)], [qw(diff --no-ext-diff --no-textconv --no-color --ignore-submodules --)]],
-      log      => [read    => 0, [], [qw(files)], [qw(log --no-decorate --)]],
+      diff     => [read    => 0, [], [qw(files revision revision2)], sub {
+         (qw(diff --no-ext-diff --no-textconv --no-color --ignore-submodules), (grep defined, @{$_[0]}{qw(revision revision2)}), "--")
+      }],
+      log      => [read    => 0, [], [qw(files revision)], sub {
+         (qw(log --no-decorate), (defined $_[0]{revision} ? ("--no-walk", $_[0]{revision}) : ()), "--")
+      }],
+      cat      => [read    => 0, [qw(files revision)], [], [qw(cat-file blob --)]],
+      annotate => [read    => 0, [qw(files)], [qw(revision)], sub { (qw(blame --no-textconv), (grep defined, $_[0]{revision}), "--") }],
       add      => [write   => 0, [qw(files)], [], [qw(add --)]],
+      remove   => [write   => 0, [qw(files)], [], [qw(rm --)]],
       commit   => [write   => 0, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
       fetch    => [write   => 1, [], [qw(remote)], sub { ("fetch", "--", grep defined, $_[0]{remote}) }],
       pull     => [write   => 1, [], [qw(remote)], sub { ("pull", "--no-edit", "--", grep defined, $_[0]{remote}) }],
       checkout => [write   => 0, [qw(revision)], [], sub { (qw(checkout --no-guess --no-overwrite-ignore), $_[0]{revision}, "--") }],
       branch   => [write   => 0, [qw(branch)], [qw(revision)], sub { ("branch", "--", grep defined, @{$_[0]}{qw(branch revision)}) }],
+      tag      => [write   => 0, [qw(tag)], [qw(revision message)], sub {
+         (qw(tag --no-sign), (defined $_[0]{message} ? ("-m", $_[0]{message}) : ()), "--", grep defined, @{$_[0]}{qw(tag revision)})
+      }],
       push     => [publish => 1, [], [qw(remote branch)], sub {
          my ($args) = @_;
          die "git push with branch requires remote\n" if defined $args->{branch} && !defined $args->{remote};
@@ -5389,35 +5660,62 @@ my %vcs_commands = (
       }],
    },
    svn => {
-      status => [read    => 0, [], [qw(files)], [qw(status --)]],
-      diff   => [read    => 0, [], [qw(files)], [qw(diff --internal-diff --)]],
-      log    => [read    => 1, [], [qw(files)], [qw(log --)]],
-      add    => [write   => 0, [qw(files)], [], [qw(add --)]],
+      status   => [read    => 0, [], [qw(files)], [qw(status --)]],
+      diff     => [read    => 0, [], [qw(files revision revision2)], sub {
+         (qw(diff --internal-diff), (defined $_[0]{revision} ? ("-r", join (":", grep defined, @{$_[0]}{qw(revision revision2)})) : ()), "--")
+      }],
+      log      => [read    => 1, [], [qw(files revision)], sub { ("log", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
+      cat      => [read    => 1, [qw(files revision)], [], sub { ("cat", "-r", $_[0]{revision}, "--") }],
+      annotate => [read    => 1, [qw(files)], [qw(revision)], sub { ("blame", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
+      add      => [write   => 0, [qw(files)], [], [qw(add --)]],
+      remove   => [write   => 0, [qw(files)], [], [qw(delete --)]],
       commit => [publish => 1, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
       update => [write   => 1, [], [qw(files revision)], sub { ("update", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
       switch => [write   => 1, [qw(destination)], [qw(revision)], sub {
          ("switch", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--", $_[0]{destination}, ".")
       }],
       branch => [publish => 1, [qw(source destination message)], [], sub { ("copy", "-m", $_[0]{message}, "--", @{$_[0]}{qw(source destination)}) }],
+      tag    => [publish => 1, [qw(source destination message)], [qw(revision)], sub {
+         ("copy", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "-m", $_[0]{message}, "--", @{$_[0]}{qw(source destination)})
+      }],
    },
    cvs => {
-      status => [read    => 1, [], [qw(files)], [qw(status --)]],
-      diff   => [read    => 1, [], [qw(files)], [qw(diff -u --)]],
-      log    => [read    => 1, [], [qw(files)], [qw(log -N --)]],
-      add    => [write   => 1, [qw(files)], [], [qw(add --)]],
+      status   => [read    => 1, [], [qw(files)], [qw(status --)]],
+      diff     => [read    => 1, [], [qw(files revision revision2)], sub {
+         (qw(diff -u), (map { ("-r", $_) } grep defined, @{$_[0]}{qw(revision revision2)}), "--")
+      }],
+      log      => [read    => 1, [], [qw(files revision)], sub { (qw(log -N), (defined $_[0]{revision} ? "-r$_[0]{revision}" : ()), "--") }],
+      cat      => [read    => 1, [qw(files revision)], [], sub { (qw(update -p -r), $_[0]{revision}, "--") }],
+      annotate => [read    => 1, [qw(files)], [qw(revision)], sub { ("annotate", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
+      add      => [write   => 1, [qw(files)], [], [qw(add --)]],
+      remove   => [write   => 1, [qw(files)], [], [qw(remove --)]],
       commit => [publish => 1, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
       update => [write   => 1, [], [qw(files revision)], sub { ("update", "-d", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
       branch => [publish => 1, [qw(branch)], [qw(files)], sub { ("tag", "-b", "--", $_[0]{branch}) }],
+      tag    => [publish => 1, [qw(tag)], [qw(files revision)], sub {
+         ("tag", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--", $_[0]{tag})
+      }],
    },
    hg => {
-      status => [read    => 0, [], [qw(files)], [qw(status --)]],
-      diff   => [read    => 0, [], [qw(files)], [qw(diff --)]],
-      log    => [read    => 0, [], [qw(files)], [qw(log --)]],
-      add    => [write   => 0, [qw(files)], [], [qw(add --)]],
+      status   => [read    => 0, [], [qw(files)], [qw(status --)]],
+      diff     => [read    => 0, [], [qw(files revision revision2)], sub {
+         ("diff", (map { ("-r", $_) } grep defined, @{$_[0]}{qw(revision revision2)}), "--")
+      }],
+      log      => [read    => 0, [], [qw(files revision)], sub { ("log", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
+      cat      => [read    => 0, [qw(files revision)], [], sub { ("cat", "-r", $_[0]{revision}, "--") }],
+      annotate => [read    => 0, [qw(files)], [qw(revision)], sub {
+         (qw(annotate -u -n -d), (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--")
+      }],
+      add      => [write   => 0, [qw(files)], [], [qw(add --)]],
+      remove   => [write   => 0, [qw(files)], [], [qw(remove --)]],
       commit => [write   => 0, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
       pull   => [write   => 1, [], [qw(remote)], sub { ("pull", "--", grep defined, $_[0]{remote}) }],
       update => [write   => 0, [], [qw(revision)], sub { ("update", defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()) }],
       branch => [write   => 0, [qw(branch)], [], sub { ("branch", "--", $_[0]{branch}) }],
+      tag    => [write   => 0, [qw(tag)], [qw(revision message)], sub {
+         ("tag", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()),
+            (defined $_[0]{message} ? ("-m", $_[0]{message}) : ()), "--", $_[0]{tag})
+      }],
       push   => [publish => 1, [], [qw(remote branch)], sub {
          ("push", (defined $_[0]{branch} ? ("--new-branch", "-b", $_[0]{branch}) : ()), "--", grep defined, $_[0]{remote})
       }],
@@ -5433,13 +5731,15 @@ my %vcs_prefix = (
 
 my %vcs_operand = (
    files       => { type => "array", items => { type => "string" }, default => [],
-      description => "Paths relative to cwd or absolute. Required nonempty list for add/commit; use . explicitly for a directory." },
-   message     => { type => "string", description => "Commit message; required for commit and SVN branch." },
-   revision    => { type => "string", description => "Revision, branch or tag for Git checkout/branch or SVN/CVS/Hg update (SVN switch also accepts revision)." },
+      description => "Paths relative to cwd or absolute. Nonempty for add/remove/commit; one for cat/annotate; use . explicitly for a directory." },
+   message     => { type => "string", description => "Required for commit and SVN branch/tag; optional for Git/Hg tag." },
+   revision    => { type => "string", description => "Native revision, branch or tag. Required for cat; optional for log/diff/annotate/tag and supported checkout/branch/update/switch." },
+   revision2   => { type => "string", description => "Second revision for diff; requires revision." },
+   tag         => { type => "string", description => "Tag name for Git/CVS/Hg tag." },
    branch      => { type => "string", description => "Branch name for Git/CVS/Hg branch creation or Git/Hg push. Git push with branch requires remote." },
    remote      => { type => "string", description => "Configured Git/Hg remote name for fetch/pull/push; omit for client default." },
-   source      => { type => "string", description => "SVN branch source repository-relative URL (^/path)." },
-   destination => { type => "string", description => "SVN branch or switch destination repository-relative URL (^/path)." },
+   source      => { type => "string", description => "SVN branch/tag source repository-relative URL (^/path)." },
+   destination => { type => "string", description => "SVN branch/tag/switch destination repository-relative URL (^/path)." },
 );
 
 for my $group (qw(read write)) {
@@ -5458,9 +5758,10 @@ for my $group (qw(read write)) {
    }
 
    mcp_tool "vcs-$group" =>
-      ($group eq "read" ? "Inspect working copies and history. CVS and SVN log need ssh-agent."
-                        : "Modify working copies or publish changes. Add/commit need explicit files; commit needs message. "
-                          . "Git/Hg commit is local; push and CVS/SVN commit/branch publish. Network operations need ssh-agent.")
+      ($group eq "read" ? "Inspect working copies and history. Cat reads a historical file; annotate shows line revisions. "
+                          . "Log selects revision; diff compares revision to working copy or revision2. CVS and SVN history reads need ssh-agent."
+                        : "Modify working copies or publish changes. Remove is non-forced; CVS files must be deleted first. "
+                          . "Git/Hg commit/tag is local; push and CVS/SVN commit/branch/tag publish. Network operations need ssh-agent.")
       . " Supported operations: " . join ("; ", @supported) . ". "
       . "Fixed argv, no arbitrary options. Grants inferred from cwd and files. "
       . "Returns exit/signal, bounded stdout/stderr, truncation flags. grep filters stdout after capture. "
@@ -5504,6 +5805,7 @@ for my $group (qw(read write)) {
          my $files = $args->{files} // [];
          ref $files eq "ARRAY" or die "files must be an array of filenames\n";
          die "$backend $operation does not accept files\n" if @$files && !$allowed{files};
+         die "$operation needs exactly one file\n" if ($operation eq "annotate" || $operation eq "cat") && @$files != 1;
          die "$backend $operation needs explicit files\n" if (grep $_ eq "files", @$required) && !@$files;
          for my $key (grep $_ ne "files", keys %vcs_operand) {
             if (exists $args->{$key}) {
@@ -5516,6 +5818,11 @@ for my $group (qw(read write)) {
                die "$backend $operation needs $key\n";
             }
          }
+         die "revision2 requires revision\n" if defined $args->{revision2} && !defined $args->{revision};
+         die "git cat needs a tree revision, not an object:path expression\n"
+            if $backend eq "git" && $operation eq "cat" && $args->{revision} =~ /:/;
+         $network ||= $backend eq "svn" && $operation eq "diff" && defined $args->{revision};
+
          die "remote must be a configured remote name\n"
             if defined $args->{remote} && $args->{remote} !~ /\A[A-Za-z0-9_][A-Za-z0-9_.-]*\z/;
          die "branch must be a branch name, not a refspec\n"
@@ -5541,14 +5848,15 @@ for my $group (qw(read write)) {
          my @command = (ref $build eq "CODE" ? $build->($args) : @$build);
          my @argv = ($program, @{$vcs_prefix{$backend}},
             ($backend eq "git" && $action eq "read" ? "--no-optional-locks" : ()),
-            map AnyEvent::MCP::utf8enc ($_), @command, @files);
+            map AnyEvent::MCP::utf8enc ($_), @command,
+               ($backend eq "git" && $operation eq "cat" ? "$args->{revision}:$files[0]" : @files));
 
          my %need = map { (fs_path_capability $workdir, $_, $action eq "read" ? "read" : "write") => 1 } @paths;
          $need{"ssh-agent"} = 1 if $network;
          my @need = fs_effective_grants sort keys %need;
          my $reason = "$backend $operation in $cwd (workdir $identity)"
             . (@files ? ": " . join (", ", @$files) : "");
-         for my $key (qw(revision branch remote source destination message)) {
+         for my $key (qw(revision revision2 branch tag remote source destination message)) {
             $reason .= "\n$key: $args->{$key}" if defined $args->{$key};
          }
          my $granted = fs_require_permission ($req, $identity, {
@@ -5631,6 +5939,7 @@ mcp_config
       . "Prefer vcs-read/vcs-write for working copies: explicit backend and operation, fixed argv, automatic grants. "
       . "exec/VCS: grep filters stdout via PCRE after capture; max_lines/max_bytes bound output; stderr unfiltered. "
       . "capture_truncated means possible unseen matches.\n"
+      . ($fts5 && $find ? "Use search for relevance-ranked text passages; grep for exact/regex matches. Both accept path and basename globs.\n" : "")
       . ($process ? "Host diagnostics: use host-process-list/sample to find the process, inspect for metadata, profile/trace/backtrace/probe for diagnosis, and report to poll or retrieve a collection. No workdir needed.\n" : "");
 
 mcp_start %$server_options, (stdio => $stdio);

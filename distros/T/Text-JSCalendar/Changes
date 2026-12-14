@@ -1,5 +1,12 @@
 Revision history for Perl extension Text::JSCalendar
 
+0.13  2026-12-14
+	- security: a recurrence period's candidates count towards
+	  $MaxExpandWork before they are built.  A yearly rule listing every
+	  day, hour, minute and second built 32 million timestamps in one
+	  period (24s and 5GB) before the bound ended it.  Reported by
+	  OssamaStar53.
+
 0.12  2026-12-06
 	- security: the nesting limit is enforced by Text::VCardFast's parser
 	  itself (0.13 is now required), as max_depth => $MAX_NESTING.  The

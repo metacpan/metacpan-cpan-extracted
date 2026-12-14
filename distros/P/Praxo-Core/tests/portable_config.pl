@@ -3,6 +3,7 @@ use warnings;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use File::Spec ();
+use File::Temp qw(tempfile);
 use Praxo::Agent ();
 use Praxo::Candidate::Runner ();
 use Praxo::Errors ();
@@ -186,6 +187,40 @@ sub portable_config_tests {
         'portable config resolved extension skips none');
     $check->($resolved->{report}{extensions}[1] eq 'memory.vector.v1',
         'portable config resolved extension present');
+
+    my $too_large = Praxo::Experimental::PortableConfig::validate(' ' x ((1 << 20) + 1));
+    $check->((grep { $_->{code} eq 'CONFIG_JSON_TOO_LARGE' } @$too_large),
+        'portable config input limit');
+    my ($oversized_handle, $oversized_path) = tempfile();
+    print {$oversized_handle} ' ' x ((1 << 20) + 1);
+    close $oversized_handle;
+    my $oversized_file = Praxo::Experimental::PortableConfig::validate_file($oversized_path);
+    unlink $oversized_path;
+    $check->((grep { $_->{code} eq 'CONFIG_JSON_TOO_LARGE' } @$oversized_file),
+        'portable config file limit');
+    my $deep = '{"agent":' . ('[' x 65) . (']' x 65) . '}';
+    my $too_deep = Praxo::Experimental::PortableConfig::validate($deep);
+    $check->((grep { $_->{code} eq 'CONFIG_JSON_TOO_DEEP' } @$too_deep),
+        'portable config depth limit');
+    my $no_limits = '{"apiVersion":"praxo.config/v1","contractVersion":"0.3.0",'
+        . '"agent":{"model":{"adapter":"reference","model":"fixture"},'
+        . '"governance":{"policy":{"mode":"none"},"toolScope":{"mode":"none"}}}}';
+    my $ceiling_rejected = 0;
+    eval {
+        Praxo::Experimental::PortableConfig::load(
+            $no_limits, \%bindings,
+            { allow_no_policy => 1, max_steps_ceiling => 4 },
+        );
+        1;
+    } or do {
+        my $error = $@;
+        if (ref($error) eq 'HASH') {
+            for my $item (@{ $error->{diagnostics} // [] }) {
+                $ceiling_rejected = 1 if $item->{code} eq 'CONFIG_LIMIT_EXCEEDS_CEILING';
+            }
+        }
+    };
+    $check->($ceiling_rejected, 'portable config default maxSteps ceiling');
 }
 
 1;

@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Fo - Package for language Faroese
 
 package Locale::CLDR::Locales::Fo;
 # This file auto generated from Data\common\main\fo.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -1757,6 +1757,28 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['AÁ', 'B', 'C', 'DÐ', 'E', 'F', 'G', 'H', 'IÍ', 'J', 'K', 'L', 'M', 'N', 'OÓ', 'P', 'Q', 'R', 'S', 'T', 'UÚ', 'V', 'W', 'X', 'YÝ', 'Z', 'Æ', 'Ø'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<c q w x z>],
+			index => ['AÁ', 'B', 'C', 'DÐ', 'E', 'F', 'G', 'H', 'IÍ', 'J', 'K', 'L', 'M', 'N', 'OÓ', 'P', 'Q', 'R', 'S', 'T', 'UÚ', 'V', 'W', 'X', 'YÝ', 'Z', 'Æ', 'Ø'],
+			main => [qw<a b d e f g h i j k l m n o p r s t u v y á æ í ð ó ø ú ý>],
+			numbers => [qw<% + > , ',' , qw< . 0 1 2 3 4 5 6 7 8 9 ‰ −>],
+			punctuation => [qw<! " > , '#' , qw< & ' ( ) * > , ',' , qw< - . / : ; ? @ [ ] § ‐ ‑ – ‘ ’ “ ” † … ′ ″>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['AÁ', 'B', 'C', 'DÐ', 'E', 'F', 'G', 'H', 'IÍ', 'J', 'K', 'L', 'M', 'N', 'OÓ', 'P', 'Q', 'R', 'S', 'T', 'UÚ', 'V', 'W', 'X', 'YÝ', 'Z', 'Æ', 'Ø'] };
 },
 );
 

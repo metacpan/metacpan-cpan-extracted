@@ -1,12 +1,12 @@
 package Locale::CLDR::Locales::Skr;
 # This file auto generated from Data\common\main\skr.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -83,6 +83,26 @@ has 'characters' => (
 			main => qr{[ء آ ؤ ئ ا ب ٻ پ ت ث ٹ ج ڄ چ ح خ د ذ ڈ ڊ ݙ ر ز ڑ ژ س ش ص ض ط ظ ع غ ف ق ک گ ڳ ل م ن ں ݨ ھ ہ ۃ و ی ے]},
 			numbers => qr{[\- ‑ , ٫ ٬ . % ٪ ‰ ؉ + 0٠ 1١ 2٢ 3٣ 4٤ 5٥ 6٦ 7٧ 8٨ 9٩]},
 			punctuation => qr{[\- ‐‑ – — ، ؛ \: ! ؟ . … ' " « » ( ) \[ \] / ؎ ؏]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			main => [qw<ء آ ؤ ئ ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ل م ن و ٹ ٻ پ ڄ چ ڈ ڊ ڑ ژ ک گ ڳ ں ھ ہ ۃ ی ے ݙ ݨ>],
+			numbers => [qw<% + > , ',' , qw< - . 0 1 2 3 4 5 6 7 8 9 ؉ ٠ ١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩ ٪ ٫ ٬ ‑ ‰>],
+			punctuation => [qw<! " ' ( ) - . / : [ ] « » ، ؎ ؏ ؛ ؟ ‐ ‑ – — …>],
 		};
 	},
 EOT

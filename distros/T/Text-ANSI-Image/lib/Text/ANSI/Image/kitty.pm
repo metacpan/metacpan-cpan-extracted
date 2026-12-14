@@ -7,7 +7,9 @@ package Text::ANSI::Image::kitty;
 #     a cell, with the number of the row and the column as combining
 #     characters and the id of the image as the foreground color;
 #   - its data, sent once to the terminal itself by flush, as an APC
-#     sequence which makes a "virtual placement" of the image (U=1).
+#     sequence which makes a "virtual placement" of the image (U=1);
+#     or, with inline, put in the rows, so that it is sent again
+#     whenever they are shown.
 #
 # The rows are plain text with a color, so they are laid out as any
 # text; less shows them with LESSUTFCHARDEF=10EEEE:p.
@@ -16,7 +18,12 @@ use v5.16;
 use warnings;
 use parent 'Text::ANSI::Image';
 use MIME::Base64 qw(encode_base64);
+use Compress::Zlib qw(compress crc32);
+use File::Temp ();
+use POSIX qw(ceil);
+use List::Util qw(max);
 use File::Spec;
+use Digest::MD5 qw(md5_hex);
 
 # The combining characters for the row and column numbers, from 0, as
 # the kitty protocol defines them: those of UnicodeData.txt 6.0.0 with
@@ -89,16 +96,177 @@ sub render {
     my $cw = ($self->terminal)[2] || $Text::ANSI::Image::CELL[0];
     my($sw) = $self->screen_cell;
     $cw = $sw if $sw and $sw > $cw;
-    my $png = $self->png($file, $w, $type, $cols * $cw * 2) // return;
-    # an id of 24 bits that another program is not likely to use
-    my $id = ((($$ & 0xffff) << 8) | (++$serial & 0xff)) | 0x010000;
-    push @{$self->{_queue}}, [ $id, $cols, $rows, $png ];
-    my $color = sprintf "\e[38;2;%d;%d;%dm", ($id >> 16) & 255, ($id >> 8) & 255, $id & 255;
+    my $inline = $self->{inline} // '';
+    # rows: the pixels of the cells, no more, as they are sent on every
+    # row whenever it is shown
+    return $self->render_rows($file, $w, $type, $cols, $rows, $cols * $cw) if $inline eq 'rows';
+    # file: the PNG itself, which the terminal reduces, by its path, or
+    # one made of another type, kept in cache
+    # data: the pixels of the cells, no more, as all of it is sent again
+    # whenever it is shown
+    my $by_path = $inline eq 'file' && ($type eq 'png' || $self->{cache});
+    my $max = $cols * $cw * ($inline eq 'data' ? 1 : 2);
+    my $png = $by_path && $type eq 'png' ? $file
+	    : $by_path ? $self->cached_png($file, $w, $type, $max)
+	    : $self->png($file, $w, $type, $max);
+    defined $png or return;
+    my $id = new_id();
+    my $send = '';
+    if ($by_path) {
+	my $path = path64($png);
+	$send = "\e_Ga=T,U=1,i=$id,f=100,t=f,q=2,c=$cols,r=$rows;$path\e\\";
+    } elsif ($inline) {
+	$send = apc("a=T,U=1,i=$id,f=100,q=2,c=$cols,r=$rows", Text::ANSI::Image::slurp($png) // return);
+    } else {
+	push @{$self->{_queue}}, [ $id, $cols, $rows, $png ];
+    }
     my $osc = $self->{osc} ? osc($id, $cols, $rows, $file) : '';
     map {
-	my $r = $_;
-	$osc . $color . join('', map { $PLACEHOLDER . $DIACRITICS[$r] . $DIACRITICS[$_] } 0 .. $cols - 1) . "\e[39m";
+	($_ == 0 ? $send : '') . $osc . placeholders($id, $_, $cols);
     } 0 .. $rows - 1;
+}
+
+# rows: each row is an image of its own, of the pixels of a slice of
+# the image, sent at the beginning of the row, so that a row shows its
+# slice whenever it is shown, without the others.  The terminal fits an
+# image in its cells keeping its shape, so that every slice has the
+# shape of a row of the cells, of the screen or as taken for the
+# layout: M lines of TW pixels, the image padded with transparent
+# pixels to the right and the bottom.
+sub render_rows {
+    my($self, $file, $w, $type, $cols, $rows, $max) = @_;
+    my($cw, $chh) = $self->screen_cell;
+    ($cw, $chh) = ($self->terminal)[2, 3] unless $cw;
+    ($cw, $chh) = @Text::ANSI::Image::CELL unless $cw && $chh;
+    # with cache, a PNG for each slice, named by the image and the cells
+    my @path;
+    if ($self->{cache}) {
+	my $key = $self->cache_key($file, rows => $cols, $rows, $cw, $chh, $max) // return;
+	@path = map { File::Spec->catfile($self->{cache}, "$key-$_.png") } 0 .. $rows - 1;
+	return map { by_path($path[$_], $cols) } 0 .. $rows - 1
+	    unless grep { not -s } @path;
+    }
+    my($pw, $ph, $data, $ch) = @{ $self->pixels($file, $max) // return };
+    my $up = sub { ceil($_[0] - 1e-9) };
+    my $m = max($up->($pw * $chh / ($cols * $cw)), $up->($ph / $rows), 1);
+    my $tw = max($up->($m * $cols * $cw / $chh), $pw);
+    my $pad = ($tw > $pw || $m * $rows > $ph) && $ch == 3;
+    my $clear = "\0" x (4 * $tw);
+    map {
+	my $r = $_;
+	my $slice = join '', map {
+	    my $y = $r * $m + $_;
+	    if ($y >= $ph) {
+		$clear;
+	    } else {
+		my $line = substr $data, $y * $pw * $ch, $pw * $ch;
+		$line = join '', map { "$_\xff" } unpack '(a3)*', $line if $pad;
+		$line . substr $clear, 0, 4 * ($tw - $pw);
+	    }
+	} 0 .. $m - 1;
+	my $pix = Text::ANSI::Image::opaque([ $tw, $m, $slice, $pad ? 4 : $ch ]);
+	# the data itself, when the slice can not be kept in cache
+	if (@path and write_file($path[$r], png_data(@$pix))) {
+	    by_path($path[$r], $cols);
+	} else {
+	    my $id = new_id(1);
+	    my $keys = sprintf 'a=T,U=1,i=%d,f=%d,o=z,s=%d,v=%d,q=2,c=%d,r=1', $id, $pix->[3] * 8, $tw, $m, $cols;
+	    apc($keys, compress($pix->[2])) . placeholders($id, 0, $cols);
+	}
+    } 0 .. $rows - 1;
+}
+
+# A row of a slice in the PNG of PATH, which the terminal reads
+sub by_path {
+    my($path, $cols) = @_;
+    my $id = new_id(1);
+    my $b64 = path64($path);
+    "\e_Ga=T,U=1,i=$id,f=100,t=f,q=2,c=$cols,r=1;$b64\e\\" . placeholders($id, 0, $cols);
+}
+
+# A path as bytes, UTF-8 when it is a string of characters, as a path
+# given decoded is, and in base64 as the terminal takes it
+sub bytes_of {
+    my $s = shift;
+    utf8::encode($s) if utf8::is_utf8($s);
+    $s;
+}
+sub path64 { encode_base64(bytes_of(File::Spec->rel2abs(shift)), '') }
+
+# The name of the files made of FILE in cache, for the KEYS: of the
+# path, the size and the time of the file and the keys, so that
+# another image or another size is another name.  undef when the file
+# is not there.
+sub cache_key {
+    my($self, $file, @keys) = @_;
+    my @st = stat $file or return undef;
+    md5_hex(join "\0", bytes_of(File::Spec->rel2abs($file)), @st[7, 9], @keys);
+}
+
+# A PNG of FILE, of another type, not wider than MAX, kept in cache
+sub cached_png {
+    my($self, $file, $w, $type, $max) = @_;
+    my $key = $self->cache_key($file, png => $max) // return undef;
+    my $path = File::Spec->catfile($self->{cache}, "$key.png");
+    return $path if -s $path;
+    my $png = $self->png($file, $w, $type, $max) // return undef;
+    my $data = Text::ANSI::Image::slurp($png) // return undef;
+    write_file($path, $data) ? $path : undef;
+}
+
+# Write DATA to PATH by a file renamed to it, so that a program which
+# reads it at the same time never sees a part of it
+sub write_file {
+    my($path, $data) = @_;
+    my($vol, $dir) = File::Spec->splitpath($path);
+    my $tmp = eval { File::Temp->new(DIR => File::Spec->catpath($vol, $dir, ''), UNLINK => 0) } or return;
+    binmode $tmp;
+    print $tmp $data and close $tmp or do { unlink $tmp->filename; return };
+    rename $tmp->filename, $path or do { unlink $tmp->filename; return };
+    1;
+}
+
+# A PNG of W x H pixels of CH bytes, RGB (3) or RGBA (4), of 8 bits,
+# with no filter
+sub png_data {
+    my($w, $h, $data, $ch) = @_;
+    my $chunk = sub {
+	my($type, $body) = @_;
+	pack('N', length $body) . $type . $body . pack('N', crc32($type . $body));
+    };
+    my $n = $w * $ch;
+    "\x89PNG\r\n\x1a\n"
+	. $chunk->(IHDR => pack 'NNCCCCC', $w, $h, 8, $ch == 4 ? 6 : 2, 0, 0, 0)
+	. $chunk->(IDAT => compress(join '', map { "\0" . substr $data, $_ * $n, $n } 0 .. $h - 1))
+	. $chunk->(IEND => '');
+}
+
+# An id of 24 bits that another program is not likely to use: of the
+# process and of a serial number; for rows, which takes many, of fewer
+# bits of the process and more of the serial number
+sub new_id {
+    my $many = shift;
+    ++$serial;
+    return 0x800000 | (($$ & 0x7f) << 16) | ($serial & 0xffff) if $many;
+    ((($$ & 0xffff) << 8) | ($serial & 0xff)) | 0x010000;
+}
+
+# The cells of the row R of the image ID, in its color
+sub placeholders {
+    my($id, $r, $cols) = @_;
+    sprintf("\e[38;2;%d;%d;%dm", ($id >> 16) & 255, ($id >> 8) & 255, $id & 255)
+	. join('', map { $PLACEHOLDER . $DIACRITICS[$r] . $DIACRITICS[$_] } 0 .. $cols - 1)
+	. "\e[39m";
+}
+
+# The APC which sends DATA with KEYS, in chunks of 4096 bytes of base64
+sub apc {
+    my($keys, $data) = @_;
+    my @chunk = unpack '(A4096)*', encode_base64($data, '');
+    join '', map {
+	my $more = $_ < $#chunk ? 1 : 0;
+	"\e_G" . ($_ == 0 ? "$keys,m=$more" : "q=2,m=$more") . ";$chunk[$_]\e\\";
+    } 0 .. $#chunk;
 }
 
 # A private OSC, which terminals ignore, with the id, the size in cells
@@ -121,20 +289,16 @@ sub osc {
 # are appended to that file.
 sub flush {
     my $self = shift;
-    my @q = @{delete $self->{_queue} // []} or return;
+    my @q = @{delete $self->{_queue} // []} or do {
+	# the images in the rows (inline) need no file made by png
+	$self->temp_done;
+	return;
+    };
     if (open my $tty, '>>:raw', $self->{tty}) {
 	for my $q (@q) {
 	    my($id, $cols, $rows, $png) = @$q;
-	    open my $fh, '<:raw', $png or next;
-	    my $b64 = encode_base64(do { local $/; <$fh> }, '');
-	    my @chunk = unpack '(A4096)*', $b64;
-	    my $out = '';
-	    for my $i (0 .. $#chunk) {
-		my $more = $i < $#chunk ? 1 : 0;
-		my $key = $i == 0 ? "a=T,U=1,i=$id,f=100,q=2,c=$cols,r=$rows,m=$more" : "q=2,m=$more";
-		$out .= "\e_G$key;$chunk[$i]\e\\";
-	    }
-	    print $tty $out;
+	    my $data = Text::ANSI::Image::slurp($png) // next;
+	    print $tty apc("a=T,U=1,i=$id,f=100,q=2,c=$cols,r=$rows", $data);
 	}
 	close $tty;
     }
@@ -147,7 +311,7 @@ sub flush {
 		$tmp->unlink_on_destroy(0);
 		$t = 't';
 	    }
-	    my $path = encode_base64(File::Spec->rel2abs($png), '');
+	    my $path = path64($png);
 	    print $re "\e_Ga=T,U=1,i=$id,f=100,t=$t,q=2,c=$cols,r=$rows;$path\e\\";
 	}
 	close $re;
@@ -176,19 +340,30 @@ The method C<kitty> of L<Text::ANSI::Image>.  Each cell of an image is
 the placeholder character U+10EEEE, with its row and column as
 combining characters and the id of the image as the 24-bit foreground
 color.  B<flush> sends the images to the terminal, which draws each
-in the cells of its id.
+in the cells of its id; with B<inline>, the rows have them.
 
 The terminal is supported when C<TERM_PROGRAM> is C<ghostty>, or
 C<iTerm.app> with C<TERM_PROGRAM_VERSION> 3.7.3 or later, or when
 C<TERM> is C<xterm-kitty>.  A terminal started from another may
 inherit its C<TERM_PROGRAM>, which is then wrong.
 
+herdr (0.8.0), a multiplexer of terminals, supports the protocol when
+C<kitty_graphics = true> is in C<[experimental]> of its configuration,
+but does not read the files of the images (C<t=f>, C<t=t>).  It leaves
+C<TERM_PROGRAM> as it is: herdr started from iTerm2 is taken for
+iTerm2, whether its C<kitty_graphics> is on or not.
+
+With B<inline> of L<Text::ANSI::Image>, the rows have the sequences
+which send the images, so that a pager sends them again whenever it
+shows the rows.
+
 An image is at most 297 columns wide and 297 rows high, the number of
 the combining characters.  A pager has to take U+10EEEE as a printable
 character: C<less> 632 or later does with C<LESSUTFCHARDEF=10EEEE:p>,
-and with C<-R> for the colors.  Ghostty keeps an image on the screen
-it is sent to: a pager which goes to the alternate screen after the
-images are sent, as C<less> without C<-X>, does not show them there.
+and with C<-R> for the colors.  Ghostty, iTerm2 3.7.10 or later and
+herdr keep an image on the screen it is sent to: a pager which goes to
+the alternate screen after the images are sent, as C<less> without
+C<-X>, does not show them there.
 The cells that a search of C<less> highlights are drawn in its color
 instead of the image.
 

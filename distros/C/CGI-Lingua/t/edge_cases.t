@@ -13,6 +13,9 @@ use warnings;
 use CHI;
 use Readonly;
 use Scalar::Util qw(blessed weaken);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
+use JSON::PP ();
 use Test::Most;
 use Test::Mockingbird;
 use Test::Returns qw(returns_ok);
@@ -52,6 +55,7 @@ sub _block_network {
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef })
 		if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 sub _obj {
@@ -663,7 +667,7 @@ subtest 'geo: IP::Country returns "HK" - remapped to "cn"' => sub {
 	_block_network();
 };
 
-subtest 'geo: geoplugin returns empty JSON object - country() returns undef' => sub {
+subtest 'geo: country.is returns empty JSON object - country() returns undef' => sub {
 	SKIP: {
 		skip 'LWP::Simple::WithCache or JSON::Parse not installed', 1
 			unless $HAS_LWP && $HAS_JSON;
@@ -678,15 +682,15 @@ subtest 'geo: geoplugin returns empty JSON object - country() returns undef' => 
 		$l->{_have_mmdb} = 0;
 
 		my $cc = $l->country();
-		# {} has no geoplugin_countryCode key - Whois (no-op mock) is tried next.
-		ok(!defined $cc, 'Empty JSON from geoplugin results in undef country');
+		# {} has no country key - Whois (no-op mock) is tried next.
+		ok(!defined $cc, 'Empty JSON from country.is results in undef country');
 
 		{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 		_block_network();
 	}
 };
 
-subtest 'geo: geoplugin returns malformed JSON - country() survives' => sub {
+subtest 'geo: country.is returns malformed JSON - country() survives' => sub {
 	SKIP: {
 		skip 'LWP::Simple::WithCache or JSON::Parse not installed', 1
 			unless $HAS_LWP && $HAS_JSON;
@@ -705,21 +709,21 @@ subtest 'geo: geoplugin returns malformed JSON - country() survives' => sub {
 
 		my $cc;
 		lives_ok { $cc = $l->country() }
-			'Malformed geoplugin JSON does not crash country()';
+			'Malformed country.is JSON does not crash country()';
 
 		{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 		_block_network();
 	}
 };
 
-subtest 'geo: geoplugin returns numeric country code - discarded with warning' => sub {
+subtest 'geo: country.is returns numeric country code - discarded with warning' => sub {
 	SKIP: {
 		skip 'LWP::Simple::WithCache or JSON::Parse not installed', 1
 			unless $HAS_LWP && $HAS_JSON;
 
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-			sub { '{"geoplugin_countryCode":"42"}' });
+			sub { '{"country":"42"}' });
 
 		my @warnings;
 		Test::Mockingbird::mock('CGI::Lingua', '_warn',
@@ -733,7 +737,7 @@ subtest 'geo: geoplugin returns numeric country code - discarded with warning' =
 		$l->country();
 
 		ok((grep { ref($_) ? $_->{warning} =~ /numeric/i : /numeric/i } @warnings),
-			'Numeric geoplugin country code triggers warning');
+			'Numeric country.is country code triggers warning');
 
 		{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 		_block_network();
@@ -1423,6 +1427,20 @@ subtest 'upstream: HTTP 500 bodies and dropped connections' => sub {
 		ok(!defined($cc) && !defined($tz), "$why: both undef");
 		_restore();
 	}
+};
+
+subtest 'anchors: a browser country ending in a newline is not a code' => sub {
+	plan(skip_all => 'HTTP::BrowserDetect not installed') unless eval { require HTTP::BrowserDetect; 1 };
+	local %ENV = (HTTP_USER_AGENT => 'x (y; z)');
+	my $l = CGI::Lingua->new(supported => ['en']);
+	my @asked;
+	Test::Mockingbird::mock('HTTP::BrowserDetect', 'country', sub { "IT\n" });
+	Test::Mockingbird::mock('CGI::Lingua', 'country', sub { return });
+	Test::Mockingbird::mock('CGI::Lingua', '_code2country', sub { push @asked, $_[1]; return 'object' });
+	my $got = $l->locale();
+	Test::Mockingbird::restore_all();
+	ok(!defined($got), 'no locale');
+	is_deeply(\@asked, [], 'never looked up');
 };
 
 done_testing();

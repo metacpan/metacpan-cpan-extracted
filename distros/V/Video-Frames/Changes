@@ -1,5 +1,11 @@
 Revision history for Video-Frames
 
+0.06    2026-12-13
+        - Tests take the reason Windows gives for a directory that is opened
+
+0.05    2026-12-13
+        - Add support for writing and reading metadata from any MP4
+
 0.04    2026-12-06
         - A test lets its reader go before it removes the file, which Windows asks for
 

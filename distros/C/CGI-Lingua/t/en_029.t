@@ -2,7 +2,7 @@
 
 use strict;
 use warnings;
-use Test::More tests => 10;
+use Test::More tests => 13;
 
 BEGIN {
 	require_ok('CGI::Lingua');
@@ -35,9 +35,11 @@ EN_029: {
 		ok($l->language() eq 'English');
 	}
 	ok(defined($l->requested_language()));
-	TODO: {
-		local $TODO = "sublanguage doesn't handle 3 characters";
+	# The site has no Caribbean English, so no variant is chosen, but the
+	# region the visitor asked for is named
+	is($l->requested_language(), 'English (Caribbean)');
+	ok(!defined($l->sublanguage()));
 
-		ok(defined($l->sublanguage()));
-	}
+	$l = new_ok('CGI::Lingua' => [ supported => ['en', 'en-029'] ]);
+	is($l->sublanguage(), 'Caribbean');
 }

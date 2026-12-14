@@ -20,6 +20,10 @@
 #include "vidfrm/cavlc.h"
 #include "vidfrm/filter.h"
 #include "vidfrm/read.h"
+#include "vidfrm/boxes.h"
+#include "vidfrm/tables.h"
+#include "vidfrm/meta.h"
+#include "vidfrm/amend.h"
 #include "vidfrm/decode.h"
 #include "vidfrm/show.h"
 #include "vidfrm/abi.h"
@@ -456,10 +460,13 @@ static const char *path_at(pTHX_ SV *sv)
  * The last two are for the tests' doors alone. */
 static const named how_names[] = {
     { "width", 0 }, { "height", 0 }, { "frames", 0 }, { "rate", 0 }, { "quality", 0 }, { "coding", 0 },
+    { "frame_data", 0 }, { "data_id", 1 }, { "meta", 0 },
     { "plain", 0 }, { "unfiltered", 0 }
 };
-#define HOW_NAMES  6
-#define HOW_DOORS  8
+#define HOW_CODED  6
+#define HOW_META   8
+#define HOW_NAMES  9
+#define HOW_DOORS  11
 
 /* A rate is a whole number of frames a second, or a list of two whose
  * first over its second is the rate. Each is fetched once. */
@@ -524,10 +531,22 @@ static unsigned how_given(pTHX_ const char *door, SV **slot, uint32_t frames, vi
         how->quality = number_between(aTHX_ door, "quality", slot[4], 1, 100);
     if (slot[5] && number_between(aTHX_ door, "coding", slot[5], 0, 0xFFFFFFFFUL) != VIDFRM_CODING)
         croak("%s: coding is %d", door, VIDFRM_CODING);
-    if (slot[6] && SvTRUE(slot[6]))
+    if (slot[6])
+        how->frame_data = number_between(aTHX_ door, "frame_data", slot[6], 0, VIDFRM_FRAME_DATA_MOST);
+    if (slot[9] && SvTRUE(slot[9]))
         flags |= VIDFRM_ENCODE_PLAIN;
-    if (slot[7] && SvTRUE(slot[7]))
+    if (slot[10] && SvTRUE(slot[10]))
         flags |= VIDFRM_ENCODE_UNFILTERED;
+    /* The id last: every number has been read, and nothing runs from
+     * here to the copying of its bytes. */
+    if (slot[7]) {
+        STRLEN len;
+        const uint8_t *id = bytes_at(aTHX_ slot[7], &len);
+
+        if (len != 16)
+            croak("%s: data_id is 16 bytes", door);
+        memcpy(how->data_id, id, 16);
+    }
     if (vidfrm_how_settled(how) != VIDFRM_OK)
         croak("%s: a video of %lu frames at that rate is longer than a file can say", door, (unsigned long)how->frames);
     return flags;
@@ -538,6 +557,7 @@ static unsigned how_given(pTHX_ const char *door, SV **slot, uint32_t frames, vi
 static AV *frames_given(pTHX_ const char *door, SV *sv)
 {
     AV *list, *mine;
+    SV *one;
     SSize_t i, count;
 
     sv = settled(aTHX_ sv);
@@ -551,7 +571,10 @@ static AV *frames_given(pTHX_ const char *door, SV *sv)
 
         if (!held)
             croak("%s: frame %ld is not there", door, (long)i);
-        av_push(mine, SvREFCNT_inc_simple_NN(bytes_of(aTHX_ *held)));
+        /* Made bytes once: the macro that counts a reference reads its
+         * argument twice. */
+        one = bytes_of(aTHX_ *held);
+        av_push(mine, SvREFCNT_inc_simple_NN(one));
     }
     return mine;
 }
@@ -778,6 +801,720 @@ static void handle_let_go(handle *h)
         vidfrm_player_end((vidfrm_player *)engine);
 }
 
+/* ---- items ------------------------------------------------------------------ */
+
+/* A number that may be wider than this perl's whole numbers. */
+static SV *number_made(pTHX_ uint64_t value)
+{
+    return value <= (uint64_t)UV_MAX ? newSVuv((UV)value) : newSVnv((NV)value);
+}
+
+static const char *const item_fields[8] = { "kind", "type", "from", "number", "second", "name", "space", "bytes" };
+
+/* A list of items as the engine holds them, from a list of hashes with
+ * the members of the structure for names. The first half reads every
+ * value, numbers at once and strings into scalars of this call's own. The
+ * second half points at them. What is not given is nought or NULL. */
+static vidfrm_item *items_given(pTHX_ const char *door, SV *sv, size_t *count)
+{
+    AV *list, *mine;
+    vidfrm_item *items;
+    SSize_t i, n;
+
+    sv = settled(aTHX_ sv);
+    if (!SvROK(sv) || SvTYPE(SvRV(sv)) != SVt_PVAV)
+        croak("%s: items are a list", door);
+    list = (AV *)SvRV(sv);
+    n    = av_len(list) + 1;
+    mine = (AV *)sv_2mortal((SV *)newAV());
+    Newxz(items, n + 1, vidfrm_item);
+    SAVEFREEPV(items);
+    for (i = 0; i < n; i++) {
+        SV **held = av_fetch(list, i, 0);
+        SV *one = held ? settled(aTHX_ *held) : NULL;
+        HV *hash;
+        int field;
+
+        if (!one || !SvROK(one) || SvTYPE(SvRV(one)) != SVt_PVHV)
+            croak("%s: item %ld is not a hash", door, (long)i);
+        hash = (HV *)SvRV(one);
+        for (field = 0; field < 8; field++) {
+            SV **found = hv_fetch(hash, item_fields[field], (I32)strlen(item_fields[field]), 0);
+            SV *value = found ? settled(aTHX_ *found) : NULL;
+            int64_t number = 0;
+
+            if (field >= 5) {
+                SV *bytes = value && SvOK(value) ? bytes_of(aTHX_ value) : NULL;
+
+                av_push(mine, bytes ? SvREFCNT_inc_simple_NN(bytes) : newSV(0));
+                continue;
+            }
+            if (value && SvOK(value) && (!whole_number(aTHX_ value, &number) || number < 0))
+                croak("%s: %s of item %ld is a whole number", door, item_fields[field], (long)i);
+            if (field == 0)
+                items[i].kind = (uint32_t)number;
+            else if (field == 1)
+                items[i].type = (uint32_t)number;
+            else if (field == 2)
+                items[i].from = (uint32_t)number;
+            else if (field == 3)
+                items[i].number = (uint64_t)number;
+            else
+                items[i].second = (uint64_t)number;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        SV *name = *av_fetch(mine, 3 * i, 0), *space = *av_fetch(mine, 3 * i + 1, 0), *bytes = *av_fetch(mine, 3 * i + 2, 0);
+        STRLEN len;
+
+        if (SvOK(name))
+            items[i].name = (const char *)bytes_at(aTHX_ name, &len);
+        if (SvOK(space))
+            items[i].space = (const char *)bytes_at(aTHX_ space, &len);
+        if (SvOK(bytes)) {
+            items[i].bytes = bytes_at(aTHX_ bytes, &len);
+            items[i].len   = len;
+        }
+    }
+    *count = (size_t)n;
+    return items;
+}
+
+/* An item as a hash of the same names. */
+static SV *item_made(pTHX_ const vidfrm_item *item)
+{
+    HV *made = newHV();
+
+    (void)hv_stores(made, "kind", newSVuv(item->kind));
+    (void)hv_stores(made, "type", newSVuv(item->type));
+    (void)hv_stores(made, "from", newSVuv(item->from));
+    (void)hv_stores(made, "number", number_made(aTHX_ item->number));
+    (void)hv_stores(made, "second", number_made(aTHX_ item->second));
+    if (item->name)
+        (void)hv_stores(made, "name", item->kind == VIDFRM_ITEM_CODE ? newSVpvn(item->name, 4) : newSVpv(item->name, 0));
+    if (item->space)
+        (void)hv_stores(made, "space", newSVpv(item->space, 0));
+    if (item->bytes)
+        (void)hv_stores(made, "bytes", newSVpvn((const char *)item->bytes, item->len));
+    return newRV_noinc((SV *)made);
+}
+
+/* ---- metadata: a hash to items ------------------------------------------------ *
+ *
+ * The same two halves as every door. In the first, every value of the hash
+ * is read: a number at once, and text or bytes into a scalar of this call's
+ * own, kept beside the item it is for. In the second, the items are
+ * pointed at those scalars, and from there to the engine no Perl code
+ * runs. */
+
+/* The seconds between the start of 1904 and the epoch. */
+#define TO_1904 (INT64_C(24107) * 86400)
+
+typedef struct {
+    const char *door;
+    int amending;               /* undef removes, and a chapter may have a time alone */
+    uint32_t rate_upper;        /* of the video being written, to place a chapter by its time */
+    uint32_t rate_lower;
+    vidfrm_item *items;
+    SV **names, **spaces, **values;
+    size_t count;
+} gathering;
+
+static void gathering_begun(pTHX_ gathering *g, const char *door, int amending)
+{
+    memset(g, 0, sizeof *g);
+    g->door     = door;
+    g->amending = amending;
+    Newxz(g->items, VIDFRM_ITEMS_MOST + 1, vidfrm_item);
+    SAVEFREEPV(g->items);
+    Newxz(g->names, VIDFRM_ITEMS_MOST + 1, SV *);
+    SAVEFREEPV(g->names);
+    Newxz(g->spaces, VIDFRM_ITEMS_MOST + 1, SV *);
+    SAVEFREEPV(g->spaces);
+    Newxz(g->values, VIDFRM_ITEMS_MOST + 1, SV *);
+    SAVEFREEPV(g->values);
+}
+
+/* The next item, of a kind and a type. A name that is one of the engine's
+ * own words is pointed at now. One that is a caller's is a scalar, and is
+ * pointed at in the second half. */
+static vidfrm_item *gathered(pTHX_ gathering *g, uint32_t kind, uint32_t type, const char *word, SV *name, SV *value)
+{
+    vidfrm_item *item;
+
+    if (g->count == VIDFRM_ITEMS_MOST)
+        croak("%s: metadata is at most %lu things", g->door, (unsigned long)VIDFRM_ITEMS_MOST);
+    item = &g->items[g->count];
+    item->kind = kind;
+    item->type = type;
+    item->name = word;
+    g->names[g->count]  = name;
+    g->values[g->count] = value;
+    g->count++;
+    return item;
+}
+
+/* Text of a caller's as UTF-8 in a scalar of this call's own that is plain
+ * bytes. NULL for undef. `most` is how many bytes it may be. */
+static SV *text_for(pTHX_ const char *door, const char *what, SV *sv, STRLEN most)
+{
+    STRLEN len;
+    const char *at;
+
+    sv = settled(aTHX_ sv);
+    if (!SvOK(sv))
+        return NULL;
+    if (SvROK(sv) && !SvAMAGIC(sv))
+        croak("%s: %s is text, and a reference was given", door, what);
+    sv = unmarked(aTHX_ sv_mortalcopy(text_of(aTHX_ sv)));
+    at = SvPVutf8_force(sv, len);
+    SvUTF8_off(sv);
+    if (len > most)
+        croak("%s: %s is text of at most %lu bytes", door, what, (unsigned long)most);
+    if (memchr(at, 0, len))
+        croak("%s: %s is text, and text holds no zero byte", door, what);
+    if (!vidfrm_text_held((const uint8_t *)at, len))
+        croak("%s: %s is text, and this holds what is no character of Unicode", door, what);
+    return sv;
+}
+
+/* A name of a caller's own: of a space, of an own name, of a key. */
+static SV *name_for(pTHX_ const char *door, const char *what, SV *sv)
+{
+    STRLEN len;
+    const char *at;
+
+    sv = unmarked(aTHX_ sv_mortalcopy(settled(aTHX_ sv)));
+    at = SvPVutf8_force(sv, len);
+    SvUTF8_off(sv);
+    if (len < 1 || len > VIDFRM_NAME_MOST || memchr(at, 0, len))
+        croak("%s: %s is 1 to %lu bytes, and none of them a zero byte", door, what, (unsigned long)VIDFRM_NAME_MOST);
+    return sv;
+}
+
+/* A hash of a caller's, or NULL. */
+static HV *hash_of(pTHX_ SV *sv)
+{
+    sv = settled(aTHX_ sv);
+    return SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVHV ? (HV *)SvRV(sv) : NULL;
+}
+
+static AV *list_of(pTHX_ SV *sv)
+{
+    sv = settled(aTHX_ sv);
+    return SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVAV ? (AV *)SvRV(sv) : NULL;
+}
+
+/* A member of a hash, or NULL where it is not there or is undef. */
+static SV *member(pTHX_ HV *hash, const char *name)
+{
+    SV **found = hv_fetch(hash, name, (I32)strlen(name), 0);
+    SV *value = found ? settled(aTHX_ *found) : NULL;
+
+    return value && SvOK(value) ? value : NULL;
+}
+
+/* A value that is text, or a hash of a type and bytes: of a key, and of an
+ * unknown code. Answers 0 for undef. */
+static int typed_value(pTHX_ gathering *g, const char *what, SV *sv, uint32_t *type, SV **value)
+{
+    HV *hash;
+    SV *given;
+
+    sv = settled(aTHX_ sv);
+    if (!SvOK(sv))
+        return 0;
+    hash = hash_of(aTHX_ sv);
+    if (!hash) {
+        *type  = VIDFRM_TYPE_TEXT;
+        *value = text_for(aTHX_ g->door, what, sv, VIDFRM_TEXT_MOST);
+        return 1;
+    }
+    given = member(aTHX_ hash, "type");
+    *type = given ? number_between(aTHX_ g->door, "a type", given, 0, 0xFFFFFFUL) : 0;
+    given = member(aTHX_ hash, "value");
+    if (!given)
+        return 0;
+    /* Text that is said to be text is held as text is. */
+    *value = *type == VIDFRM_TYPE_TEXT ? text_for(aTHX_ g->door, what, given, VIDFRM_TEXT_MOST) : bytes_for(aTHX_ g->door, what, given);
+    return 1;
+}
+
+static void covers_given(pTHX_ gathering *g, SV *value)
+{
+    AV *list = list_of(aTHX_ value);
+    SSize_t n, count = list ? av_len(list) + 1 : 1;
+
+    if (count < 1 || count > (SSize_t)VIDFRM_COVERS_MOST)
+        croak("%s: cover is a JPEG or a PNG picture, or a list of up to %lu", g->door, (unsigned long)VIDFRM_COVERS_MOST);
+    for (n = 0; n < count; n++) {
+        SV **held = list ? av_fetch(list, n, 0) : &value;
+        SV *one = held ? settled(aTHX_ *held) : NULL;
+        STRLEN len;
+        const uint8_t *at;
+
+        if (!one || !SvOK(one) || (SvROK(one) && !SvAMAGIC(one)))
+            croak("%s: cover is a JPEG or a PNG picture, or a list of up to %lu", g->door, (unsigned long)VIDFRM_COVERS_MOST);
+        one = bytes_for(aTHX_ g->door, "cover", one);
+        at  = bytes_at(aTHX_ one, &len);
+        if (!vidfrm_picture_kind(at, len))
+            croak("%s: cover is a JPEG or a PNG picture, or a list of up to %lu", g->door, (unsigned long)VIDFRM_COVERS_MOST);
+        gathered(aTHX_ g, VIDFRM_ITEM_TAG, VIDFRM_TYPE_BYTES, "cover", NULL, one);
+    }
+}
+
+static void own_given(pTHX_ gathering *g, SV *value)
+{
+    static const char *const words = "%s: own is a hash of spaces, each a hash of names and their text";
+    HV *spaces = hash_of(aTHX_ value), *names;
+    HE *space, *name;
+
+    if (!spaces)
+        croak(words, g->door);
+    hv_iterinit(spaces);
+    while ((space = hv_iternext(spaces)) != NULL) {
+        SV *space_name = name_for(aTHX_ g->door, "a space of own", hv_iterkeysv(space));
+
+        names = hash_of(aTHX_ hv_iterval(spaces, space));
+        if (!names)
+            croak(words, g->door);
+        hv_iterinit(names);
+        while ((name = hv_iternext(names)) != NULL) {
+            SV *own_name = name_for(aTHX_ g->door, "a name of own", hv_iterkeysv(name));
+            SV *text = text_for(aTHX_ g->door, "a value of own", hv_iterval(names, name), VIDFRM_TEXT_MOST);
+
+            if (!text && !g->amending)
+                continue;
+            gathered(aTHX_ g, VIDFRM_ITEM_OWN, text ? VIDFRM_TYPE_TEXT : VIDFRM_TYPE_NONE, NULL, own_name, text);
+            g->spaces[g->count - 1] = space_name;
+        }
+    }
+}
+
+static void keys_given(pTHX_ gathering *g, SV *value)
+{
+    HV *keys = hash_of(aTHX_ value);
+    HE *key;
+
+    if (!keys)
+        croak("%s: keys is a hash of names, each with text or a hash of type and value", g->door);
+    hv_iterinit(keys);
+    while ((key = hv_iternext(keys)) != NULL) {
+        SV *name = name_for(aTHX_ g->door, "a name of keys", hv_iterkeysv(key)), *held = NULL;
+        uint32_t type = VIDFRM_TYPE_NONE;
+
+        if (!typed_value(aTHX_ g, "a value of keys", hv_iterval(keys, key), &type, &held)) {
+            if (!g->amending)
+                continue;
+            type = VIDFRM_TYPE_NONE;
+        }
+        gathered(aTHX_ g, VIDFRM_ITEM_KEY, type, NULL, name, held);
+    }
+}
+
+static void unknown_given(pTHX_ gathering *g, SV *value)
+{
+    static const char *const words = "%s: unknown is a list of hashes of code, type and value, and a code is four bytes";
+    AV *list = list_of(aTHX_ value);
+    SSize_t n, count;
+
+    if (!list)
+        croak(words, g->door);
+    count = av_len(list) + 1;
+    for (n = 0; n < count; n++) {
+        SV **held = av_fetch(list, n, 0);
+        HV *one = held ? hash_of(aTHX_ *held) : NULL;
+        SV *code = one ? member(aTHX_ one, "code") : NULL, *bytes = NULL;
+        uint32_t type = VIDFRM_TYPE_NONE;
+        STRLEN len;
+        const uint8_t *at;
+
+        if (!code)
+            croak(words, g->door);
+        code = bytes_for(aTHX_ g->door, "a code of unknown", code);
+        at   = bytes_at(aTHX_ code, &len);
+        if (len != 4 || memEQ(at, "----", 4))
+            croak(words, g->door);
+        if (!typed_value(aTHX_ g, "a value of unknown", sv_2mortal(newRV_inc((SV *)one)), &type, &bytes)) {
+            if (!g->amending)
+                croak(words, g->door);
+            type = VIDFRM_TYPE_NONE;
+        }
+        gathered(aTHX_ g, VIDFRM_ITEM_CODE, type, NULL, code, bytes);
+    }
+}
+
+static void chapters_given(pTHX_ gathering *g, SV *value)
+{
+    static const char *const words = "%s: chapters is a list of hashes of frame and title";
+    AV *list = list_of(aTHX_ value), *at;
+    SSize_t n, count;
+
+    if (!list)
+        croak(words, g->door);
+    count = av_len(list) + 1;
+    if (count > (SSize_t)VIDFRM_CHAPTERS_MOST)
+        croak("%s: chapters are at most %lu", g->door, (unsigned long)VIDFRM_CHAPTERS_MOST);
+    for (n = 0; n < count; n++) {
+        SV **held = av_fetch(list, n, 0);
+        HV *one = held ? hash_of(aTHX_ *held) : NULL;
+        SV *frame = one ? member(aTHX_ one, "frame") : NULL, *time = one ? member(aTHX_ one, "at") : NULL, *title;
+        vidfrm_item *item;
+        int64_t number = 0, second = 0;
+
+        if (!one || (!frame && !time))
+            croak(words, g->door);
+        title = member(aTHX_ one, "title");
+        title = title ? text_for(aTHX_ g->door, "a chapter's title", title, VIDFRM_NAME_MOST) : sv_2mortal(newSVpvn("", 0));
+        if (frame) {
+            if (!whole_number(aTHX_ frame, &number) || number < 0 || number > INT64_C(0xFFFFFFFF))
+                croak("%s: a chapter's frame is a whole number from 0", g->door);
+        } else {
+            SV **upper, **lower;
+
+            at = list_of(aTHX_ time);
+            upper = at && av_len(at) == 1 ? av_fetch(at, 0, 0) : NULL;
+            lower = upper ? av_fetch(at, 1, 0) : NULL;
+            if (!upper || !lower || !whole_number(aTHX_ *upper, &number) || !whole_number(aTHX_ *lower, &second) || number < 0
+                || second < 1 || second > INT64_C(0xFFFFFFFF))
+                croak("%s: a chapter's time is a list of two whole numbers, the second from 1 to 4294967295", g->door);
+            /* To a writer a time is the time of one of its frames. */
+            if (!g->amending) {
+                uint64_t ticks = vidfrm_place_ticks((uint64_t)number, (uint64_t)second, g->rate_upper);
+
+                if (vidfrm_place_before(ticks, g->rate_upper, (uint64_t)number, (uint64_t)second)
+                    || vidfrm_place_before((uint64_t)number, (uint64_t)second, ticks, g->rate_upper) || ticks % g->rate_lower)
+                    croak("%s: a chapter's time is the time of one of the video's frames", g->door);
+                number = (int64_t)(ticks / g->rate_lower);
+                second = 0;
+            }
+        }
+        item = gathered(aTHX_ g, VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, NULL, title);
+        item->number = (uint64_t)number;
+        item->second = (uint64_t)second;
+    }
+}
+
+/* One name of the hash and its value. */
+static void meta_pair(pTHX_ gathering *g, SV *name_sv, SV *value)
+{
+    SV *plain = bytes_of(aTHX_ name_sv);
+    STRLEN name_len;
+    const char *spelt = (const char *)bytes_at(aTHX_ plain, &name_len);
+    /* A name with a zero byte in it is no name of metadata. */
+    const char *name = strlen(spelt) == name_len ? spelt : "";
+    const vidfrm_tag *tag = vidfrm_tag_named(name);
+    int head = vidfrm_head_named(name);
+    vidfrm_item *item;
+    int64_t number;
+
+    value = settled(aTHX_ value);
+    if (tag || head >= 0 || strEQ(name, "xmp") || strEQ(name, "chapters")) {
+        uint32_t kind = tag ? VIDFRM_ITEM_TAG : head >= 0 ? VIDFRM_ITEM_HEAD : strEQ(name, "xmp") ? VIDFRM_ITEM_XMP : VIDFRM_ITEM_CHAPTER;
+        const char *word = tag ? tag->name : head >= 0 ? vidfrm_head_at((size_t)head) : NULL;
+
+        /* undef: to a writer the name was not given, and to the amender it
+         * is to be removed. */
+        if (!SvOK(value)) {
+            if (g->amending)
+                gathered(aTHX_ g, kind, VIDFRM_TYPE_NONE, word, NULL, NULL);
+            return;
+        }
+    }
+    if (tag && tag->form == VIDFRM_FORM_TEXT) {
+        gathered(aTHX_ g, VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, tag->name, NULL, text_for(aTHX_ g->door, tag->name, value, VIDFRM_TEXT_MOST));
+    } else if (tag && tag->form == VIDFRM_FORM_NUMBER) {
+        unsigned long most = tag->width == 4 ? 0xFFFFFFFFUL : tag->width == 2 ? 0xFFFFUL : strEQ(tag->name, "compilation") ? 1UL : 0xFFUL;
+
+        item = gathered(aTHX_ g, VIDFRM_ITEM_TAG, VIDFRM_TYPE_NUMBER, tag->name, NULL, NULL);
+        item->number = number_between(aTHX_ g->door, tag->name, value, 0, most);
+    } else if (tag && tag->form == VIDFRM_FORM_PAIR) {
+        AV *pair = list_of(aTHX_ value);
+        SV **first = pair && av_len(pair) == 1 ? av_fetch(pair, 0, 0) : NULL, **last = first ? av_fetch(pair, 1, 0) : NULL;
+        int64_t n = 0, of = 0;
+
+        if (!first || !last || !whole_number(aTHX_ *first, &n) || !whole_number(aTHX_ *last, &of) || n < 0 || n > 0xFFFF || of < 0 || of > 0xFFFF)
+            croak("%s: %s is a list of two whole numbers from 0 to 65535", g->door, tag->name);
+        item = gathered(aTHX_ g, VIDFRM_ITEM_TAG, VIDFRM_TYPE_PAIR, tag->name, NULL, NULL);
+        item->number = (uint64_t)n;
+        item->second = (uint64_t)of;
+    } else if (tag) {
+        covers_given(aTHX_ g, value);
+    } else if (head == 0 || head == 1) {
+        if (!whole_number(aTHX_ value, &number) || number <= -TO_1904)
+            croak("%s: %s is a whole number of seconds, no earlier than 1904", g->door, vidfrm_head_at((size_t)head));
+        item = gathered(aTHX_ g, VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NUMBER, vidfrm_head_at((size_t)head), NULL, NULL);
+        item->number = (uint64_t)(number + TO_1904);
+    } else if (head == 2) {
+        SV *text = text_for(aTHX_ g->door, "language", value, VIDFRM_TEXT_MOST);
+        STRLEN len;
+        const uint8_t *at = bytes_at(aTHX_ text, &len);
+
+        if (len != 3 || at[0] < 'a' || at[0] > 'z' || at[1] < 'a' || at[1] > 'z' || at[2] < 'a' || at[2] > 'z')
+            croak("%s: language is three letters from a to z", g->door);
+        gathered(aTHX_ g, VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "language", NULL, text);
+    } else if (head == 3) {
+        gathered(aTHX_ g, VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "track_name", NULL, text_for(aTHX_ g->door, "track_name", value, VIDFRM_NAME_MOST));
+    } else if (head == 4) {
+        if (!whole_number(aTHX_ value, &number) || (number != 0 && number != 90 && number != 180 && number != 270))
+            croak("%s: rotation is 0, 90, 180 or 270", g->door);
+        item = gathered(aTHX_ g, VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NUMBER, "rotation", NULL, NULL);
+        item->number = (uint64_t)number;
+    } else if (strEQ(name, "xmp")) {
+        SV *bytes = bytes_for(aTHX_ g->door, "xmp", value);
+
+        if (!SvCUR(bytes))
+            croak("%s: xmp is at least one byte", g->door);
+        gathered(aTHX_ g, VIDFRM_ITEM_XMP, VIDFRM_TYPE_BYTES, NULL, NULL, bytes);
+    } else if (strEQ(name, "chapters")) {
+        chapters_given(aTHX_ g, value);
+    } else if (strEQ(name, "own")) {
+        own_given(aTHX_ g, value);
+    } else if (strEQ(name, "keys")) {
+        keys_given(aTHX_ g, value);
+    } else if (strEQ(name, "unknown")) {
+        unknown_given(aTHX_ g, value);
+    } else {
+        croak("%s: no metadata is called %s", g->door, spelt);
+    }
+}
+
+/* A whole hash, as a writer is given one. */
+static void meta_hash(pTHX_ gathering *g, SV *sv)
+{
+    HV *hash = hash_of(aTHX_ sv);
+    HE *each;
+
+    if (!hash)
+        croak("%s: meta is a hash", g->door);
+    hv_iterinit(hash);
+    while ((each = hv_iternext(hash)) != NULL)
+        meta_pair(aTHX_ g, hv_iterkeysv(each), hv_iterval(hash, each));
+}
+
+/* The second half: each item pointed at what was kept for it, and the
+ * list held as the engine holds one. frames is the count of the video
+ * being written, and is not looked at for the amender. */
+static const vidfrm_item *meta_items(pTHX_ gathering *g, uint32_t frames, size_t *count)
+{
+    size_t n, which = 0;
+    STRLEN len;
+
+    for (n = 0; n < g->count; n++) {
+        vidfrm_item *item = &g->items[n];
+
+        if (g->names[n])
+            item->name = (const char *)bytes_at(aTHX_ g->names[n], &len);
+        if (g->spaces[n])
+            item->space = (const char *)bytes_at(aTHX_ g->spaces[n], &len);
+        if (g->values[n]) {
+            item->bytes = bytes_at(aTHX_ g->values[n], &len);
+            item->len   = len;
+        }
+    }
+    if (vidfrm_items_held(g->items, g->count, frames, g->amending ? VIDFRM_ITEMS_AMENDING : 0, &which) != VIDFRM_OK) {
+        if (g->items[which].kind == VIDFRM_ITEM_CHAPTER && g->amending)
+            croak("%s: chapters begin where the video does, and no two begin together", g->door);
+        if (g->items[which].kind == VIDFRM_ITEM_CHAPTER)
+            croak("%s: chapters begin at frame 0 and rise, each below the %lu frames", g->door, (unsigned long)frames);
+        croak("%s: the values of the metadata are at most %lu bytes together", g->door, (unsigned long)VIDFRM_BEFORE_MOST);
+    }
+    *count = g->count;
+    return g->items;
+}
+
+/* ---- metadata: items to a hash ------------------------------------------------- */
+
+/* Text read from a file: characters where it is UTF-8, and its bytes where
+ * the engine found it was not. */
+static SV *text_made(pTHX_ const vidfrm_item *item)
+{
+    SV *made = newSVpvn((const char *)item->bytes, item->len);
+
+    if (item->type == VIDFRM_TYPE_TEXT)
+        SvUTF8_on(made);
+    return made;
+}
+
+/* A value that is not text, into a hash: its type, its bytes, and where the
+ * type is a number, the number. */
+static void typed_into(pTHX_ HV *made, const vidfrm_item *item)
+{
+    const uint8_t *at = item->bytes;
+    size_t len = item->len, n;
+
+    (void)hv_stores(made, "type", newSVuv(item->type));
+    (void)hv_stores(made, "value", newSVpvn((const char *)at, len));
+    if ((item->type == VIDFRM_TYPE_NUMBER || item->type == VIDFRM_TYPE_UNSIGNED) && len >= 1 && (len <= 4 || len == 8)) {
+        uint64_t bits = 0;
+
+        for (n = 0; n < len; n++)
+            bits = (bits << 8) | at[n];
+        if (item->type == VIDFRM_TYPE_UNSIGNED) {
+            (void)hv_stores(made, "number", number_made(aTHX_ bits));
+        } else {
+            /* A number with a sign, in as many bytes as it was given. */
+            int64_t value = len == 8 ? (int64_t)bits : (int64_t)bits - ((bits >> (8 * len - 1)) ? (INT64_C(1) << (8 * len)) : 0);
+
+            (void)hv_stores(made, "number", value >= (int64_t)IV_MIN && value <= (int64_t)IV_MAX ? newSViv((IV)value) : newSVnv((NV)value));
+        }
+    } else if (item->type == 23 && len == 4) {
+        uint32_t bits = ((uint32_t)at[0] << 24) | ((uint32_t)at[1] << 16) | ((uint32_t)at[2] << 8) | at[3];
+        float value;
+
+        memcpy(&value, &bits, sizeof value);
+        (void)hv_stores(made, "number", newSVnv((NV)value));
+    } else if (item->type == 24 && len == 8) {
+        uint64_t bits = 0;
+        double value;
+
+        for (n = 0; n < 8; n++)
+            bits = (bits << 8) | at[n];
+        memcpy(&value, &bits, sizeof value);
+        (void)hv_stores(made, "number", newSVnv((NV)value));
+    }
+}
+
+static SV *typed_made(pTHX_ const vidfrm_item *item)
+{
+    HV *made = newHV();
+
+    typed_into(aTHX_ made, item);
+    return newRV_noinc((SV *)made);
+}
+
+/* A hash within a hash, made where it is not there. */
+static HV *inner(pTHX_ HV *hash, const char *name, STRLEN len)
+{
+    SV **found = hv_fetch(hash, name, (I32)len, 1);
+
+    if (!SvROK(*found))
+        sv_setsv(*found, sv_2mortal(newRV_noinc((SV *)newHV())));
+    return (HV *)SvRV(*found);
+}
+
+static AV *inner_list(pTHX_ HV *hash, const char *name)
+{
+    SV **found = hv_fetch(hash, name, (I32)strlen(name), 1);
+
+    if (!SvROK(*found))
+        sv_setsv(*found, sv_2mortal(newRV_noinc((SV *)newAV())));
+    return (AV *)SvRV(*found);
+}
+
+/* Everything a file says, as the hash a writer takes. A name that a file
+ * says more than once is given as it says it first. */
+static SV *meta_made(pTHX_ const vidfrm_meta *meta)
+{
+    static const char *const from[3] = { "ilst", "udta", "3gpp" };
+    HV *made = newHV();
+    SV *answer = sv_2mortal(newRV_noinc((SV *)made));
+    size_t n, count = vidfrm_meta_count(meta);
+    uint32_t scale, step;
+    vidfrm_item item;
+
+    vidfrm_meta_video(meta, &scale, &step);
+    for (n = 0; n < count; n++) {
+        const vidfrm_tag *tag;
+        STRLEN name_len;
+
+        vidfrm_meta_item(meta, n, &item);
+        name_len = item.name && item.kind != VIDFRM_ITEM_CODE ? strlen(item.name) : 0;
+        switch (item.kind) {
+        case VIDFRM_ITEM_TAG:
+            tag = vidfrm_tag_named(item.name);
+            if (tag->form == VIDFRM_FORM_COVER) {
+                /* One cover is itself, and more are a list. */
+                SV **found = hv_fetchs(made, "cover", 1);
+
+                if (!SvOK(*found)) {
+                    sv_setpvn(*found, (const char *)item.bytes, item.len);
+                } else {
+                    if (!SvROK(*found)) {
+                        AV *list = newAV();
+
+                        av_push(list, newSVsv(*found));
+                        sv_setsv(*found, sv_2mortal(newRV_noinc((SV *)list)));
+                    }
+                    av_push((AV *)SvRV(*found), newSVpvn((const char *)item.bytes, item.len));
+                }
+            } else if (!hv_exists(made, item.name, (I32)name_len)) {
+                if (tag->form == VIDFRM_FORM_NUMBER) {
+                    (void)hv_store(made, item.name, (I32)name_len, number_made(aTHX_ item.number), 0);
+                } else if (tag->form == VIDFRM_FORM_PAIR) {
+                    AV *pair = newAV();
+
+                    av_push(pair, newSVuv((UV)item.number));
+                    av_push(pair, newSVuv((UV)item.second));
+                    (void)hv_store(made, item.name, (I32)name_len, newRV_noinc((SV *)pair), 0);
+                } else {
+                    (void)hv_store(made, item.name, (I32)name_len, text_made(aTHX_ &item), 0);
+                }
+            }
+            break;
+        case VIDFRM_ITEM_CODE: {
+            HV *one = newHV();
+
+            typed_into(aTHX_ one, &item);
+            (void)hv_stores(one, "code", newSVpvn(item.name, 4));
+            (void)hv_stores(one, "in", newSVpv(from[item.from < 3 ? item.from : 0], 0));
+            av_push(inner_list(aTHX_ made, "unknown"), newRV_noinc((SV *)one));
+            break;
+        }
+        case VIDFRM_ITEM_OWN:
+        case VIDFRM_ITEM_KEY: {
+            HV *in = item.kind == VIDFRM_ITEM_OWN ? inner(aTHX_ inner(aTHX_ made, "own", 3), item.space, strlen(item.space)) : inner(aTHX_ made, "keys", 4);
+            SV *value = item.type == VIDFRM_TYPE_TEXT ? text_made(aTHX_ &item) : typed_made(aTHX_ &item);
+            SV *name = sv_2mortal(newSVpvn(item.name, name_len));
+
+            /* A name is text too, where it is UTF-8. */
+            if (vidfrm_text_held((const uint8_t *)item.name, name_len))
+                SvUTF8_on(name);
+            if (hv_exists_ent(in, name, 0))
+                SvREFCNT_dec(value);
+            else
+                (void)hv_store_ent(in, name, value, 0);
+            break;
+        }
+        case VIDFRM_ITEM_HEAD:
+            if (item.type == VIDFRM_TYPE_NUMBER && vidfrm_head_named(item.name) < 2) {
+                /* A time is given from the epoch, which may be under nought. */
+                NV seconds = (NV)item.number - (NV)TO_1904;
+
+                (void)hv_store(made, item.name, (I32)name_len, seconds >= (NV)IV_MIN && seconds <= (NV)IV_MAX ? newSViv((IV)((int64_t)item.number - TO_1904)) : newSVnv(seconds), 0);
+            } else if (item.type == VIDFRM_TYPE_NUMBER) {
+                (void)hv_store(made, item.name, (I32)name_len, newSVuv((UV)item.number), 0);
+            } else {
+                (void)hv_store(made, item.name, (I32)name_len, text_made(aTHX_ &item), 0);
+            }
+            break;
+        case VIDFRM_ITEM_XMP:
+            (void)hv_stores(made, "xmp", newSVpvn((const char *)item.bytes, item.len));
+            break;
+        default: {
+            HV *one = newHV();
+            AV *at = newAV();
+
+            av_push(at, number_made(aTHX_ item.number));
+            av_push(at, number_made(aTHX_ item.second));
+            (void)hv_stores(one, "at", newRV_noinc((SV *)at));
+            (void)hv_stores(one, "title", text_made(aTHX_ &item));
+            /* The frame it begins on, where the video's frames all last the
+             * same and its time is the time of one. */
+            if (scale && step) {
+                uint64_t ticks = vidfrm_place_ticks(item.number, item.second, scale);
+
+                if (!vidfrm_place_before(ticks, scale, item.number, item.second) && !vidfrm_place_before(item.number, item.second, ticks, scale)
+                    && ticks % step == 0)
+                    (void)hv_stores(one, "frame", number_made(aTHX_ ticks / step));
+            }
+            av_push(inner_list(aTHX_ made, "chapters"), newRV_noinc((SV *)one));
+        }
+        }
+    }
+    return answer;
+}
+
 MODULE = Video::Frames  PACKAGE = Video::Frames
 
 PROTOTYPES: DISABLE
@@ -796,7 +1533,11 @@ INCLUDE: xs/read.xs
 
 INCLUDE: xs/doors.xs
 
+INCLUDE: xs/meta_doors.xs
+
 INCLUDE: xs/surface.xs
+
+INCLUDE: xs/meta.xs
 
 MODULE = Video::Frames  PACKAGE = Video::Frames::Writer
 

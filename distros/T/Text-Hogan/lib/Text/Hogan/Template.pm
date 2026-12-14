@@ -1,5 +1,5 @@
 package Text::Hogan::Template;
-$Text::Hogan::Template::VERSION = '2.06';
+$Text::Hogan::Template::VERSION = '2.07';
 use strict;
 use warnings;
 
@@ -355,7 +355,7 @@ Text::Hogan::Template - represent and render compiled templates
 
 =head1 VERSION
 
-version 2.06
+version 2.07
 
 =head1 SYNOPSIS
 

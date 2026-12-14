@@ -33,6 +33,12 @@ static int refused(kaleid *k, int answer, int reason, int *why)
 
 int kaleid_write(kaleid *k, const char *path, kaleid_each each, void *with, kaleid_written *about, int *why)
 {
+    return kaleid_write_with(k, path, NULL, 0, each, with, about, why);
+}
+
+int kaleid_write_with(kaleid *k, const char *path, const vidfrm_abi_item *items, size_t count, kaleid_each each, void *with,
+                      kaleid_written *about, int *why)
+{
     const vidfrm_abi *V = kaleid_frames();
     vidfrm_abi_how how;
     vidfrm_abi_writer *video = NULL;
@@ -49,7 +55,14 @@ int kaleid_write(kaleid *k, const char *path, kaleid_each each, void *with, kale
     kaleid_frames_answered(k, VIDFRM_ABI_OK);
     how_of(&how, k);
     frames = how.frames;
-    answer = (V->writer_begin)(path, &how, &video, &reason);
+    /* A file that says nothing of itself is begun as it always was. One
+     * that does is begun with its list, by a table that has lists. */
+    if (!count)
+        answer = (V->writer_begin)(path, &how, &video, &reason);
+    else if (items && VIDFRM_ABI_HAS(V, writer_begin_with))
+        answer = (V->writer_begin_with)(path, &how, items, count, &video, &reason);
+    else
+        answer = VIDFRM_ABI_E_ARGUMENT;
     if (answer != VIDFRM_ABI_OK)
         return refused(k, answer, reason, why);
     for (n = 0; n < frames; n++) {

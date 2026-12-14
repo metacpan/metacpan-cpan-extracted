@@ -49,6 +49,8 @@ my $jscal = Text::JSCalendar->new;
     [ { frequency => 'minutely', bySetPosition => [2] }, {}, 'MINUTELY;BYSETPOS=2, unbounded' ],
     [ { frequency => 'secondly', count => 1e12 }, { after => '2026-01-01T00:00:00' }, 'SECONDLY with a huge count' ],
     [ { frequency => 'secondly', bySecond => [60] }, { after => '2026-01-01T00:00:00', before => '2026-02-01T00:00:00' }, 'SECONDLY;BYSECOND=60 over a month' ],
+    [ { frequency => 'yearly', byYearDay => [1 .. 366], byHour => [0 .. 23], byMinute => [0 .. 59], bySecond => [0 .. 60] },
+      { after => '2026-06-01T00:00:00', before => '2026-06-02T00:00:00' }, 'YEARLY with every day, hour, minute and second' ],
   );
   for my $c (@cases) {
     my ($rule, $win, $desc) = @$c;

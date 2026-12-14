@@ -122,6 +122,15 @@ is_deeply $answer, {decision => "allow-once"}, "explicit one-time approval";
 ($answer, $seen) = run (["deny-once", {message => "Not this file"}]);
 is_deeply $answer, {decision => "deny-once", message => "Not this file"}, "denial with message";
 
+{
+   my $space = "\x{a0}";
+   for (0, 1) {
+      utf8::upgrade $space if $_;
+      ($answer, $seen) = run (["deny-once", {message => $space}]);
+      is_deeply $answer, {decision => "deny-once"}, "blank explicit denial message ignored (UTF-8 flag $_)";
+   }
+}
+
 ($answer, $seen) = run (
    ["allow-always", {message => ""}],
    ["allow-always", {dim_subject => "exact", grant_read => 0, grant_write => 1, lifetime => "900"}],

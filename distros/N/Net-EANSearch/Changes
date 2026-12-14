@@ -1,5 +1,22 @@
 Revision history for Perl extension Net::EANSearch.
 
+1.25  Sun Dec 13 18:00:00 2026
+	- fix isbnLookup() for ISBN-10 with a lowercase 'x' check digit
+	- documentation: SEE ALSO section
+	- offline unit tests for request URLs and error handling
+	- Test::NoWarnings is a test-only dependency now
+
+1.24  Sun Dec 13 12:00:00 2026
+	- documentation: add homepage, document creditsRemaining(), more links
+	- return undef / empty list instead of dying when an API call fails
+	- URL-encode ASIN and LCCN parameters
+	- fix spelling of language constants: $FINNISH, $PORTUGUESE, $CZECH, $ROMANIAN
+	  (the misspelled names $FINISH, $PORTGUESE, $CHECH, $ROMAINAN are removed)
+	- include LICENSE in the distribution
+
+1.23  Fri Sep 19 19:00:00 2026
+	- bugfix release
+
 1.21  Fri Sep 18 08:30:00 2026
 	- add lookup for ASINs and LCCNs
 

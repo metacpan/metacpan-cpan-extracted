@@ -4,6 +4,8 @@ author:
   - 'Jan Willamowius <jan@willamowius.de>'
 build_requires:
   ExtUtils::MakeMaker: '0'
+  Test::More: '0'
+  Test::NoWarnings: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
@@ -21,11 +23,11 @@ requires:
   JSON: '0'
   LWP: '0'
   MIME::Base64: '0'
-  Test::NoWarnings: '0'
   URL::Encode: '0'
   perl: '5.008009'
 resources:
   bugtracker: https://github.com/eansearch/perl-ean-search/issues
+  homepage: https://www.ean-search.org/ean-api-intro.html
   repository: https://github.com/eansearch/perl-ean-search.git
-version: '1.23'
+version: '1.25'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -4,7 +4,17 @@ use strict;
 use warnings;
 use Test::Most;
 
-if(-e 't/online.enabled') {
+# Every test here is about locale(), which answers with a database object.
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
+if(!$HAS_DB) {
+	plan(skip_all => 'Locale::Object database absent');
+} elsif(-e 't/online.enabled') {
 	plan tests => 48;
 
 	use_ok('CGI::Lingua');

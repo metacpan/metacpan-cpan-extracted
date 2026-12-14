@@ -25,9 +25,16 @@ my $PI   = Math::BigInt->new('31415926535897932384626433832795028841971693993751
     ->bmul($ONE)->bdiv(Math::BigInt->new(10)->bpow(63));
 
 sub down {
-    my ($top, $bottom) = @_;
-    my ($quotient, $left) = Math::BigInt->new($top)->bdiv($bottom);
-    return $quotient;
+    my ($top, $bottom) = map { Math::BigInt->new($_) } @_;
+    # Rounded down, whichever way this Math::BigInt divides a number
+    # below nought: older ones round toward nought.
+    ($top, $bottom) = (-$top, -$bottom) if $bottom < 0;
+    if ($top >= 0) {
+        my ($quotient) = $top->copy->bdiv($bottom);
+        return $quotient;
+    }
+    my ($above) = (-$top + $bottom - 1)->bdiv($bottom);
+    return -$above;
 }
 
 # The sine of pi times upper over lower, times 2 to the 120th, by its

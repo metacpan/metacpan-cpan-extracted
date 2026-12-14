@@ -13,7 +13,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 # VERSION
 
-Version 0.06
+Version 0.07
 
 # DESCRIPTION
 
@@ -35,8 +35,9 @@ How the lines are made is the _method_.  Each method is a module
     of the image is the character U+10EEEE, with its row and column as
     combining characters and the id of the image as the foreground
     color.  The image itself is sent to the terminal once, by **flush**,
-    and the terminal draws it in the cells, in its full resolution.
-    kitty, Ghostty and iTerm2 3.7.3 or later support it.
+    or in the rows (see **inline**), and the terminal draws it in the cells, in its full resolution.
+    kitty, Ghostty and iTerm2 3.7.3 or later support it, and herdr with
+    its `kitty_graphics` on.
 
 PNG, JPEG and GIF files are shown.  The type is detected from the
 content, not the name of the file.  The `kitty` method sends PNG; a
@@ -98,8 +99,59 @@ them.
         reading it (`t=t`) (`kitty` only).  They are short, so that another
         program can send them later: as the initialization string of **less**
         (`LESS_TERMCAP_ti`), after it switches to the alternate screen, where
-        the images sent before are not seen in kitty and Ghostty, which keep
-        them for each screen.  The terminal must be on the same host.
+        the images sent before are not seen in kitty, Ghostty, iTerm2 3.7.10
+        or later and herdr, which keep them for each screen.  The terminal
+        must be on the same host, and read the files: herdr does not.
+
+    - **inline** => `file` | `data` | `rows`
+
+        Put in the rows the sequences which send the images, in place of
+        sending them by **flush** (`kitty` only), so that they are sent again
+        whenever the rows are shown: by a pager, after the terminal has let
+        the images go to make room for others, or on the alternate screen,
+        where kitty, Ghostty, iTerm2 3.7.10 or later and herdr do not show
+        the images sent before.
+        **flush** sends nothing then, and **resend** is not written.
+
+        - `file`
+
+            The path of the file, at the beginning of the first row: short, but
+            the file must be there when the rows are shown, on the host of the
+            terminal.  herdr does not read the files: `data` is the way there.  A PNG is sent as it is, however large; a JPEG or a GIF,
+            which is made PNG in a temporary file, is sent as `data`, or by the
+            path of the PNG in **cache**.
+
+        - `data`
+
+            The PNG itself, at the beginning of the first row, made no wider than
+            the pixels of its cells, as all of it is sent again whenever it is
+            shown.
+
+        - `rows`
+
+            Each row is an image of its own, the pixels of a slice of the image,
+            at its beginning, so that a row shows its part without the others.
+            Each slice has the shape of a row of the cells, of the screen when the
+            tty tells it, so that the terminal fills the row with it: the image is
+            padded with transparent pixels to the right and the bottom for it.
+            It is made no wider than the pixels of its cells, as all of it is
+            sent again whenever it is shown.
+            The pixels are made by `sips` or ImageMagick; the image is not shown
+            without them.  **osc** does not go with it.
+            With **cache**, each slice is a PNG file in it, and the row has its
+            path in place of the pixels, as with `file`: the rows are short.
+
+        A pager has to pass the sequences on: `less` does with
+        `LESSANSIOSCCHARS=]_*` and `LESSANSIOSCALLOW=8,0` (less 715 has
+        it): it takes them for OS commands of number 0.
+
+    - **cache** => _DIRECTORY_
+
+        A directory where the files made for **inline** are kept: the slices of
+        `rows`, and the PNG of a JPEG or a GIF, which `file` sends by its
+        path then.  Each is named by the path, the size and the time of the
+        image and by its cells, and is made only when it is not there.  They
+        are not removed; the terminal reads them whenever the rows are shown.
 
 - **rows**(_FILE_, _OPTIONS_)
 
@@ -121,6 +173,7 @@ them.
 
     Sends to the terminal what the rows given so far need: the images
     for `kitty`.  Call it before the rows are shown, or soon after.
+    With **inline**, it sends nothing, and no **resend** is written.
 
 - **method**
 
@@ -136,6 +189,21 @@ them.
     Columns, rows and the size of a cell in pixels of the terminal.  As a
     class method, it takes _term_ as the argument:
     `Text::ANSI::Image->terminal` reads the size of `/dev/tty`.
+
+- **probe**(_OPTIONS_)
+
+    A class method, which asks the terminal (`/dev/tty`, or **tty**) in
+    one round trip, and returns a hash reference:
+
+        { name => 'iTerm2', version => '3.7.10', graphics => 1, file => 1 }
+
+    _name_ and _version_ are those which the terminal tells (XTVERSION),
+    when it does; _graphics_ is 1 when it takes the images of the kitty
+    graphics protocol, and _file_ when it reads a file of this machine by
+    its path, which it does not on another one.  It is undef when there is
+    no terminal, or no reply in **timeout** seconds (default: 1).  That the
+    terminal takes the images does not tell that it draws the Unicode
+    placeholders, which _name_ may.
 
 - **info**(_FILE_)
 

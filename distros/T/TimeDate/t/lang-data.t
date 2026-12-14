@@ -67,7 +67,7 @@ for my $lang (sort keys %expected) {
     is(scalar @{"${pkg}::MoY"},  12, "$lang: 12 month names");
     is(scalar @{"${pkg}::MoYs"}, 12, "$lang: 12 short month names");
     is(scalar @{"${pkg}::AMPM"}, 2,  "$lang: 2 AM/PM entries");
-    cmp_ok(scalar @{"${pkg}::Dsuf"}, '>=', 31, "$lang: at least 31 day-suffix entries");
+    cmp_ok(scalar @{"${pkg}::Dsuf"}, '>=', 32, "$lang: at least 32 day-suffix entries (indices 0-31)");
 }
 
 # Regression: Austrian October abbreviation must be "Okt" (German), not "Oct" (English)
@@ -114,6 +114,93 @@ for my $lang (sort keys %expected) {
     is($ru->time2str('%A', $mon, 'GMT'),
        "\xf0\xcf\xce\xc5\xc4\xc5\xcc\xd8\xce\xc9\xcb",
        "Russian: Monday formats as Понедельник");
+}
+
+# Regression: %o indexes @Dsuf by the day number (1-31), so slot 0 is unused and
+# every list needs 32 entries. A 31-entry list dropped the suffix for day 31, and
+# a list starting at slot 0 (Spanish, Occitan) shifted every suffix by one day.
+{
+    # Jan 1, 2, 3 and 31 2025, 00:00:00 UTC
+    my @days = (1735689600, 1735776000, 1735862400, 1738281600);
+    my %ordinal = (
+        Afar               => [" 1st", " 2nd", " 3rd", "31st"],
+        Arabic             => [" 1", " 2", " 3", "31"],
+        Amharic            => [" 1\x{129b}", " 2\x{129b}", " 3\x{129b}", "31\x{129b}"],
+        Austrian           => [" 1st", " 2nd", " 3rd", "31st"],
+        Brazilian          => [" 1ro", " 2do", " 3ro", "31ro"],
+        Bulgarian          => [" 1\x{432}\x{438}", " 2\x{440}\x{438}", " 3\x{442}\x{438}", "31\x{432}\x{438}"],
+        Chinese            => [" 1\x{65e5}", " 2\x{65e5}", " 3\x{65e5}", "31\x{65e5}"],
+        Chinese_GB         => [" 1\x{c8}\x{d5}", " 2\x{c8}\x{d5}", " 3\x{c8}\x{d5}", "31\x{c8}\x{d5}"],
+        Czech              => ["1.", "2.", "3.", "31."],
+        Danish             => [" 1st", " 2nd", " 3rd", "31st"],
+        Dutch              => [" 1e", " 2e", " 3e", "31e"],
+        English            => [" 1st", " 2nd", " 3rd", "31st"],
+        Finnish            => [" 1.", " 2.", " 3.", "31."],
+        French             => [" 1er", " 2e", " 3e", "31e"],
+        Gedeo              => [" 1st", " 2nd", " 3rd", "31st"],
+        German             => [" 1.", " 2.", " 3.", "31."],
+        Greek              => [" 1\x{3b7}", " 2\x{3b7}", " 3\x{3b7}", "31\x{3b7}"],
+        Hungarian          => ["1.", "2.", "3.", "31."],
+        Icelandic          => [" 1st", " 2nd", " 3rd", "31st"],
+        Italian            => [" 1st", " 2nd", " 3rd", "31st"],
+        Norwegian          => [" 1st", " 2nd", " 3rd", "31st"],
+        Occitan            => [" 1er", " 2e", " 3e", "31e"],
+        Oromo              => [" 1st", " 2nd", " 3rd", "31st"],
+        Portuguese         => [" 1\x{ba}", " 2\x{ba}", " 3\x{ba}", "31\x{ba}"],
+        Romanian           => [" 1", " 2", " 3", "31"],
+        Russian            => ["1.", "2.", "3.", "31."],
+        Russian_cp1251     => [" 1e", " 2e", " 3e", "31e"],
+        Russian_koi8r      => [" 1e", " 2e", " 3e", "31e"],
+        Sidama             => [" 1st", " 2nd", " 3rd", "31st"],
+        Somali             => [" 1st", " 2nd", " 3rd", "31st"],
+        Spanish            => [" 1ro", " 2do", " 3ro", "31ro"],
+        Swedish            => [" 1:a", " 2:a", " 3:e", "31:a"],
+        Tigrinya           => [" 1\x{12ed}", " 2\x{12ed}", " 3\x{12ed}", "31\x{12ed}"],
+        TigrinyaEritrean   => [" 1\x{12ed}", " 2\x{12ed}", " 3\x{12ed}", "31\x{12ed}"],
+        TigrinyaEthiopian  => [" 1\x{12ed}", " 2\x{12ed}", " 3\x{12ed}", "31\x{12ed}"],
+        Turkish            => [" 1inci", " 2nci", " 3\x{fc}nc\x{fc}", "31inci"],
+    );
+
+    for my $lang (sort keys %ordinal) {
+        my $obj = Date::Language->new($lang);
+        for my $i (0 .. $#days) {
+            my $day = (1, 2, 3, 31)[$i];
+            local $SIG{__WARN__} = sub { fail("$lang: %o day $day warns: $_[0]") };
+            is($obj->time2str('%o', $days[$i], 'GMT'), $ordinal{$lang}[$i],
+               "$lang: %o day $day");
+        }
+    }
+}
+
+# Regression: Swedish %o is ":a" for days ending in 1 or 2 (except 11 and 12), ":e" otherwise
+{
+    my $sv = Date::Language->new('Swedish');
+    my %want = (11 => "11:e", 12 => "12:e", 13 => "13:e", 21 => "21:a", 22 => "22:a", 23 => "23:e");
+    for my $day (sort { $a <=> $b } keys %want) {
+        # Jan <day> 2025, 00:00:00 UTC
+        is($sv->time2str('%o', 1735689600 + ($day - 1) * 86400, 'GMT'), $want{$day},
+           "Swedish: %o day $day");
+    }
+}
+
+# Regression: Arabic March is maris, not masira (procession); no ordinal suffix
+{
+    my $ar = Date::Language->new('Arabic');
+    # Mon Mar  1 12:00:00 1999 UTC -- mon=2 (March)
+    my $mar_time = 920289600;
+    is($ar->time2str('%B', $mar_time, 'GMT'), "\x{645}\x{627}\x{631}\x{633}",
+       "Arabic: March is maris, not masira");
+    is($ar->time2str('%b', $mar_time, 'GMT'), "\x{645}\x{627}\x{631}",
+       "Arabic: short March is mar");
+    is($ar->time2str('%o', $mar_time, 'GMT'), ' 1',
+       "Arabic: day 1 has no ordinal suffix");
+
+    # Wed Mar 31 12:00:00 1999 UTC
+    my @warnings;
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    is($ar->time2str('%o', $mar_time + 30 * 86400, 'GMT'), '31',
+       "Arabic: day 31 has no ordinal suffix");
+    is_deeply(\@warnings, [], "Arabic: day 31 formats without a warning");
 }
 
 done_testing;

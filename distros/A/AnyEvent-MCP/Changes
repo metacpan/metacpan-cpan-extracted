@@ -1,5 +1,38 @@
 Revision history for AnyEvent::MCP
 
+1.1  Sun 13 Dec 2026 11:27:05 CET
+	- add optional mcp-fs search: sandboxed, in-memory SQLite FTS5
+	  BM25 passage ranking with paths, line ranges and Markdown headings.
+	  grep and search share include/exclude basename globs; grep supports
+	  context lines. Search is local-only and omitted without worker FTS5.
+	- optional multibroker --audit-log FILE records upstream JSON-RPC
+	  activity, completion status, elapsed time and serialized sizes as
+	  JSONL; --audit-log-full includes complete decoded messages.
+	  SIGHUP reopens the log for external rotation.
+	- add vcs-read annotate for Git, SVN, CVS and Mercurial, reporting
+	  native line attribution for one file; cat for historical contents;
+	  revision selection for log, diff and annotate, with revision2 for diff.
+	- add vcs-write tag and non-forced remove for all four backends.
+	  CVS remove requires working files to be deleted separately.
+	- mcp-imap part and raw accept byte offsets for partial BODY.PEEK,
+	  allowing retrieval of large MIME parts and raw messages in chunks.
+	  Text decoding remains limited to complete MIME parts.
+	- reject duplicate workdir-add requests before asking for admin
+	  permission, since workdirs already exposes the configured paths.
+	- use the existing MCP JSON implementation for IMAP worker RPC,
+	  avoiding the additional dependency on JSON.pm.
+	- avoid POSIX::isfinite on older perls in mcp-atspi and remove
+	  unnecessary FileHandle autoflush in its test fixture.
+	- use explicit Unicode whitespace properties for permission messages,
+	  independent of the UTF-8 flag on older perls.
+	- log unexpected non-tool RPC exceptions in CLI servers.
+	- name independently installable CPAN prerequisites in test skip
+	  diagnostics; distinguish missing Net::SSLeay from unavailable
+	  AnyEvent TLS. Complete optional dependency recommendations.
+	- relax subprocess test deadlines for slow CPAN test hosts; report
+	  filesystem test timeouts through the condvar instead of dying in
+	  an event callback.
+
 1.0  Fri 11 Dec 2026 07:04:49 CET
 	- add user= and user!= selectors to automatic permission rules, matching
 	  the authenticated or trusted delegated principal. Unqualified names

@@ -15,22 +15,22 @@ use lib 't/lib';
 use Helper;
 use JSON::Schema::Modern::Document::OpenAPI;
 use JSON::Schema::Modern::Utilities 'load_cached_document';
+use List::Util 'uniq';
 
 my $oad_schema = {
   openapi => OAD_VERSION,
   info => { title => 'my api', version => '1.0' },
-  components => {},
+  paths => {},
 };
 
 subtest 'OAS metaschemas sanity check for version '.$_ => sub {
   my $version = $_;
-  skip_all('we don\'t support parsing an OAD of version ', $version) if $version eq '3.0';
 
   my $evaluator = JSON::Schema::Modern->new(validate_formats => 1);
-  foreach my $metaschema_uri (
+  foreach my $metaschema_uri (uniq
       DEFAULT_METASCHEMA->{$version},
       DEFAULT_BASE_METASCHEMA->{$version},
-      STRICT_METASCHEMA->{$version},
+      STRICT_METASCHEMA->{$version} // (),
     ) {
     my $result = JSON::Schema::Modern::Document::OpenAPI->validate(
       schema => { %$oad_schema, openapi => $version.'.0' },
@@ -46,22 +46,26 @@ subtest 'OAS metaschemas sanity check for version '.$_ => sub {
 
   is(
     $evaluator->get_document($_)->get('/$schema'),
-    JSON::Schema::Modern::METASCHEMA_URIS->{'draft2020-12'},
+    (/3\.0/
+      ? JSON::Schema::Modern::METASCHEMA_URIS->{'draft4'}.'#'
+      : JSON::Schema::Modern::METASCHEMA_URIS->{'draft2020-12'}),
     $_.' uses the correct JSON Schema specification metaschema',
   )
-  foreach (DEFAULT_METASCHEMA->{$version}, DEFAULT_BASE_METASCHEMA->{$version});
+  foreach (uniq DEFAULT_METASCHEMA->{$version}, DEFAULT_BASE_METASCHEMA->{$version});
 
-  is(
-    $evaluator->get_document(DEFAULT_METASCHEMA->{$version})->get('/properties/jsonSchemaDialect/default'),
-    DEFAULT_DIALECT->{$version},
-    DEFAULT_METASCHEMA->{$version}.' uses the correct jsonSchemaDialect default',
-  );
+  if (DEFAULT_METASCHEMA->{$version} !~ /3\.0/) {
+    is(
+      $evaluator->get_document(DEFAULT_METASCHEMA->{$version})->get('/properties/jsonSchemaDialect/default'),
+      DEFAULT_DIALECT->{$version},
+      DEFAULT_METASCHEMA->{$version}.' uses the correct jsonSchemaDialect default',
+    );
 
-  is(
-    $evaluator->get_document(DEFAULT_BASE_METASCHEMA->{$version})->get($_),
-    DEFAULT_DIALECT->{$version},
-    DEFAULT_BASE_METASCHEMA->{$version}.' forces the use of the correct jsonSchemaDialect in '.$_,
-  ) foreach ('/$defs/dialect/const', '/$defs/schema/$ref');
+    is(
+      $evaluator->get_document(DEFAULT_BASE_METASCHEMA->{$version})->get($_),
+      DEFAULT_DIALECT->{$version},
+      DEFAULT_BASE_METASCHEMA->{$version}.' forces the use of the correct jsonSchemaDialect in '.$_,
+    ) foreach ('/$defs/dialect/const', '/$defs/schema/$ref');
+  }
 }
 foreach OAS_VERSIONS->@*;
 

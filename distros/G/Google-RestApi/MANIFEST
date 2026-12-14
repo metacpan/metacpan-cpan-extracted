@@ -1,5 +1,6 @@
 bin/google_restapi_oauth_token_creator
 Changes
+CONTRIBUTING.md
 cpanfile
 lib/Google/RestApi.pm
 lib/Google/RestApi/Auth.pm
@@ -62,6 +63,7 @@ MANIFEST.SKIP
 README.dist.txt
 README.install.txt
 README.md
+SECURITY.md
 t/99_changes.t
 t/bin/fix_drive_exchanges.pl
 t/bin/regenerate_exchanges.sh
@@ -72,6 +74,7 @@ t/etc/log4perl_quiet.conf
 t/etc/perlcriticrc
 t/etc/rest_config.token
 t/etc/rest_config.yaml
+t/http_request.t
 t/lib/Test/Unit/Setup.pm
 t/lib/Test/Unit/TestBase.pm
 t/lib/Test/Unit/Utils.pm
@@ -135,6 +138,8 @@ t/unit/Test/Google/RestApi/SheetsApi4.pm
 t/unit/Test/Google/RestApi/SheetsApi4.pm.exchanges
 t/unit/Test/Google/RestApi/SheetsApi4/Range.pm
 t/unit/Test/Google/RestApi/SheetsApi4/Range.pm.exchanges
+t/unit/Test/Google/RestApi/SheetsApi4/Range/All.pm
+t/unit/Test/Google/RestApi/SheetsApi4/Range/All.pm.exchanges
 t/unit/Test/Google/RestApi/SheetsApi4/Range/Base.pm
 t/unit/Test/Google/RestApi/SheetsApi4/Range/Cell.pm
 t/unit/Test/Google/RestApi/SheetsApi4/Range/Cell.pm.exchanges

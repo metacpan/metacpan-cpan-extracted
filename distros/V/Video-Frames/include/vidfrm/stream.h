@@ -16,7 +16,11 @@ typedef struct {
     uint32_t frames;                /* how many there will be */
     uint32_t quality;               /* 1 to 100 */
     uint32_t coding;                /* 1 */
+    uint32_t frame_data;            /* the most bytes of data a frame may be given: 0 to 65536 */
+    uint8_t data_id[16];            /* what a frame's data lies behind: noughts for this module's own */
 } vidfrm_how;
+
+#define VIDFRM_FRAME_DATA_MOST 65536u
 
 #define VIDFRM_RATE_DEFAULT    30
 #define VIDFRM_QUALITY_DEFAULT 70
@@ -32,6 +36,7 @@ int vidfrm_put_se(vidfrm_bits *bits, int32_t number);
 
 /* The kinds of NAL unit written here. */
 #define VIDFRM_NAL_IDR 5
+#define VIDFRM_NAL_SEI 6
 #define VIDFRM_NAL_SPS 7
 #define VIDFRM_NAL_PPS 8
 
@@ -40,6 +45,25 @@ int vidfrm_put_se(vidfrm_bits *bits, int32_t number);
  * the noughts that bring it to a whole byte. */
 int vidfrm_nal_begin(vidfrm_bits *bits, vidfrm_bytes *out, unsigned kind);
 int vidfrm_nal_end(vidfrm_bits *bits);
+
+/* ---- a frame's data ------------------------------------------------------------
+ *
+ * Bytes of a caller's own that travel with one frame, in a unit of user
+ * data that every decoder steps over. */
+
+/* The id a file's data lies behind: the one given, or this module's own
+ * where that is NULL or sixteen noughts. */
+const uint8_t *vidfrm_sei_id(const uint8_t given[16]);
+/* The room the unit of a frame's data takes at the most. */
+size_t vidfrm_sei_room(uint32_t frame_data);
+/* The unit, whole, with no start code in it. */
+int vidfrm_sei_write(vidfrm_bytes *out, const uint8_t id[16], const uint8_t *data, size_t len);
+/* Unit number `which`, from 0, of the units of user data in a frame as a
+ * file holds it. Answers 1 where there is one, with its id, and its data
+ * moved to the start of room with *found bytes of it. Answers 0 where
+ * there is none, or one that lies about its size comes first. */
+int vidfrm_sei_find(const uint8_t *sample, size_t len, unsigned length_bytes, unsigned which,
+                    uint8_t *room, size_t room_len, uint8_t id[16], size_t *found);
 
 /* The two parameter sets, each a whole NAL unit. The level is the fourth
  * byte of the first, whatever its value. */

@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<tube name="Magdeburg area S-Bahn and Tram">
+  <lines>
+    <!-- Tram -->
+    <line id="MD_1" name="1" color="#C72067"/>
+    <line id="MD_10" name="10" color="#0086BF"/>
+    <line id="MD_2" name="2" color="#2A5CAA"/>
+    <line id="MD_3" name="3" color="#FECA07"/>
+    <line id="MD_4" name="4" color="#72BF44"/>
+    <line id="MD_5" name="5" color="#B66811"/>
+    <line id="MD_6" name="6" color="#482F92"/>
+    <line id="MD_8" name="8" color="#F99D1D"/>
+    <line id="MD_9" name="9" color="#016F5A"/>
+    <!-- S-Bahn -->
+    <line id="MD_S1" name="S1" color="#D62912"/>
+  </lines>
+  <stations>
+    <!-- 1 -->
+    <station id="md_101" name="Kannenstieg" line="MD_1:1" link="md_102"/>
+    <station id="md_102" name="Pablo-Picasso-Straße" line="MD_1:2" link="md_101,md_103"/>
+    <station id="md_103" name="Hanns-Eisler-Platz" line="MD_1:3" link="md_102,md_104"/>
+    <station id="md_104" name="Milchweg" line="MD_1:4" link="md_103,md_105"/>
+    <station id="md_105" name="Klosterwuhne" line="MD_1:5,MD_8:4,MD_9:4" link="md_104,md_106,md_803"/>
+    <station id="md_106" name="Bebertaler Straße" line="MD_1:6,MD_8:5,MD_9:5" link="md_105,md_107"/>
+    <station id="md_107" name="Kastanienstraße" line="MD_1:7,MD_10:13,MD_8:6,MD_9:6" link="md_1012,md_106,md_108"/>
+    <station id="md_108" name="Nicolaiplatz" line="MD_1:8,MD_10:14,MD_8:7,MD_9:7" link="md_107,md_109"/>
+    <station id="md_109" name="Mittagstraße" line="MD_1:9,MD_10:15,MD_8:8,MD_9:8" link="md_108,md_110"/>
+    <station id="md_110" name="Neustädter Friedhof" line="MD_1:10,MD_10:16,MD_8:9,MD_9:9" link="md_109,md_s120"/>
+    <station id="md_s120" name="Neustadt" line="MD_1:11,MD_10:17,MD_8:10,MD_9:10,MD_S1:20" link="md_110,md_112,md_s119,md_s121"/>
+    <station id="md_112" name="AOK" line="MD_1:12,MD_10:18,MD_8:11,MD_9:11" link="md_113,md_s120"/>
+    <station id="md_113" name="Universität" line="MD_1:13,MD_10:19,MD_8:12,MD_9:12" link="md_112,md_114"/>
+    <station id="md_114" name="Opernhaus" line="MD_1:14,MD_10:20,MD_2:8,MD_5:29,MD_8:13,MD_9:13" link="md_113,md_115,md_207"/>
+    <station id="md_115" name="Am Katharinenturm" line="MD_1:15,MD_10:21,MD_2:9,MD_5:28,MD_8:14,MD_9:14" link="md_114,md_116"/>
+    <station id="md_116" name="Alter Markt" line="MD_1:16,MD_10:22,MD_2:10,MD_5:27,MD_8:15,MD_9:15" link="md_115,md_117,md_212" other_link="alleemarkt:md_414"/>
+    <station id="md_117" name="City Carré" line="MD_1:17,MD_6:12,MD_8:16,MD_9:16" link="md_116,md_118,md_314,md_414"/>
+    <station id="md_118" name="Magdeburg Hbf/Kölner Platz" line="MD_1:18,MD_3:13,MD_4:13,MD_6:11" link="md_117,md_119,md_312,md_314,md_414" other_link="hbfk:md_s121"/>
+    <station id="md_119" name="ZOB/Adelheidring" line="MD_1:19,MD_6:10" link="md_118,md_120"/>
+    <station id="md_120" name="Gerhart-Hauptmann-Straße" line="MD_1:20,MD_6:9" link="md_119,md_121"/>
+    <station id="md_121" name="Arndtstraße" line="MD_1:21,MD_6:8" link="md_120,md_122"/>
+    <station id="md_122" name="Westring" line="MD_1:22,MD_5:11,MD_6:7" link="md_121,md_123,md_510,md_606"/>
+    <station id="md_123" name="Spielhagenstraße" line="MD_1:23,MD_5:12" link="md_122,md_124"/>
+    <station id="md_124" name="Liebknechtstraße" line="MD_1:24,MD_5:13" link="md_123,md_125"/>
+    <station id="md_125" name="Westringbrücke" line="MD_1:25,MD_5:14" link="md_124,md_126"/>
+    <station id="md_126" name="Südring" line="MD_1:26,MD_10:29,MD_5:15" link="md_1028,md_125,md_127,md_516"/>
+    <station id="md_127" name="Eiskellerplatz" line="MD_1:27,MD_10:30" link="md_126,md_128"/>
+    <station id="md_128" name="Ambrosiusplatz" line="MD_1:28,MD_10:31" link="md_127,md_129"/>
+    <station id="md_129" name="Sudenburg, Braunlager Straße" line="MD_1:29,MD_10:32" link="md_128,md_130"/>
+    <station id="md_130" name="Sudenburg, Kroatenweg" line="MD_1:30,MD_10:33" link="md_129"/>
+    <!-- 10 -->
+    <station id="md_s117" name="Barleber See" line="MD_10:1,MD_S1:17" link="md_1002,md_s116,md_s118"/>
+    <station id="md_1002" name="Industrie- und Logistik-Centrum" line="MD_10:2" link="md_1003,md_s117"/>
+    <station id="md_1003" name="ENERCON" line="MD_10:3" link="md_1002,md_s118"/>
+    <station id="md_s118" name="Rothensee" line="MD_10:4,MD_S1:18" link="md_1003,md_1005,md_s117,md_s119"/>
+    <station id="md_1005" name="Betriebshof Nord/AMROC" line="MD_10:5" link="md_1006,md_s118"/>
+    <station id="md_1006" name="Hohenwarther Straße" line="MD_10:6" link="md_1005,md_1007"/>
+    <station id="md_1007" name="Schule Rothensee" line="MD_10:7" link="md_1006,md_1008"/>
+    <station id="md_1008" name="Havelstraße" line="MD_10:8" link="md_1007,md_s119"/>
+    <station id="md_s119" name="Eichenweiler" line="MD_10:9,MD_S1:19" link="md_1008,md_1010,md_s118,md_s120"/>
+    <station id="md_1010" name="Pettenkoferstraße" line="MD_10:10" link="md_1011,md_s119"/>
+    <station id="md_1011" name="Zoo" line="MD_10:11" link="md_1010,md_1012"/>
+    <station id="md_1012" name="Rostocker Straße" line="MD_10:12" link="md_1011,md_107"/>
+    <station id="md_211" name="Goldschmiedebrücke" line="MD_10:23,MD_2:11,MD_5:26" link="md_116"/>
+    <station id="md_212" name="Leiterstraße" line="MD_10:24,MD_2:12,MD_5:25" link="md_211,md_213"/>
+    <station id="md_213" name="Domplatz" line="MD_10:25,MD_2:13,MD_5:24" link="md_212,md_s122"/>
+    <station id="md_s122" name="Hasselbachplatz" line="MD_10:26,MD_2:14,MD_3:17,MD_5:23,MD_8:20,MD_9:20,MD_S1:22" link="md_213,md_215,md_316,md_318,md_s121,md_s123"/>
+    <station id="md_318" name="Landgericht" line="MD_10:27,MD_3:18,MD_9:21" link="md_1028,md_319,md_s122"/>
+    <station id="md_1028" name="Jordanstraße" line="MD_10:28" link="md_126,md_318"/>
+    <!-- 2 -->
+    <station id="md_201" name="Alte Neustadt, Lostauer Straße" line="MD_2:1" link="md_202"/>
+    <station id="md_202" name="Stendaler Straße" line="MD_2:2" link="md_201,md_203"/>
+    <station id="md_203" name="Sieverstorstraße" line="MD_2:3" link="md_202,md_204"/>
+    <station id="md_204" name="Agnetenstraße" line="MD_2:4" link="md_203,md_205"/>
+    <station id="md_205" name="Am Nordpark" line="MD_2:5" link="md_204,md_206"/>
+    <station id="md_206" name="Universitätsbibliothek" line="MD_2:6" link="md_205,md_207"/>
+    <station id="md_207" name="Listemannstraße" line="MD_2:7,MD_5:30" link="md_114,md_206,md_531"/>
+    <station id="md_215" name="Planckstraße" line="MD_2:15,MD_5:22,MD_8:21" link="md_216,md_s122"/>
+    <station id="md_216" name="AMO/Gruson-Gewächshäuser" line="MD_2:16,MD_5:21,MD_8:22" link="md_215,md_217"/>
+    <station id="md_217" name="Benediktinerstraße/Gesellschaftshaus" line="MD_2:17,MD_5:20,MD_8:23" link="md_216,md_218,md_s123"/>
+    <station id="md_218" name="Budenbergstraße" line="MD_2:18,MD_8:24" link="md_217,md_219"/>
+    <station id="md_219" name="Thiemstraße" line="MD_2:19,MD_8:25" link="md_218,md_220"/>
+    <station id="md_220" name="Neue Straße/Zirkusmuseum" line="MD_2:20,MD_8:26" link="md_219,md_221"/>
+    <station id="md_221" name="Buckau Wasserwerk" line="MD_2:21,MD_8:27" link="md_220,md_222"/>
+    <station id="md_222" name="Zinckestraße" line="MD_2:22,MD_8:28" link="md_221,md_223"/>
+    <station id="md_223" name="Friedrich-List-Straße" line="MD_2:23,MD_8:29" link="md_222,md_224"/>
+    <station id="md_224" name="Mariannenstraße" line="MD_2:24,MD_8:30" link="md_223,md_225"/>
+    <station id="md_225" name="SKL" line="MD_2:25,MD_8:31" link="md_224,md_226"/>
+    <station id="md_226" name="Turmpark" line="MD_2:26,MD_8:32" link="md_225,md_227"/>
+    <station id="md_227" name="Salbker Platz" line="MD_2:27,MD_8:33" link="md_226,md_228"/>
+    <station id="md_228" name="Blumenberger Straße" line="MD_2:28,MD_8:34" link="md_227,md_s126"/>
+    <station id="md_s126" name="Magdeburg Südost" line="MD_2:29,MD_8:35,MD_S1:26" link="md_228,md_230,md_s125,md_s127"/>
+    <station id="md_230" name="Husumer Straße" line="MD_2:30,MD_8:36" link="md_231,md_s126"/>
+    <station id="md_231" name="Schleswiger Straße" line="MD_2:31,MD_8:37" link="md_230,md_232"/>
+    <station id="md_232" name="Westerhüsen" line="MD_2:32,MD_8:38" link="md_231"/>
+    <!-- 3 -->
+    <station id="md_301" name="Klinikum Olvenstedt" line="MD_3:1,MD_4:1,MD_5:1" link="md_302"/>
+    <station id="md_302" name="Brunnenstieg" line="MD_3:2,MD_4:2,MD_5:2" link="md_301,md_303"/>
+    <station id="md_303" name="Am Stern" line="MD_3:3,MD_4:3,MD_5:3" link="md_302,md_304"/>
+    <station id="md_304" name="Sternbogen/Bürgerbüro" line="MD_3:4,MD_4:4,MD_5:4" link="md_303,md_305"/>
+    <station id="md_305" name="Drosselsteig" line="MD_3:5,MD_4:5,MD_5:5" link="md_304,md_306"/>
+    <station id="md_306" name="Eisvogelstraße" line="MD_3:6,MD_4:6,MD_5:6" link="md_305,md_307"/>
+    <station id="md_307" name="Rennetal" line="MD_3:7,MD_4:7,MD_5:7" link="md_306,md_308"/>
+    <station id="md_308" name="Albert-Vater-Straße" line="MD_3:8,MD_4:8,MD_5:8" link="md_307,md_309,md_509"/>
+    <station id="md_309" name="Olvenstedter Platz" line="MD_3:9,MD_4:9" link="md_308,md_310"/>
+    <station id="md_310" name="Friesenstraße" line="MD_3:10,MD_4:10" link="md_309,md_311"/>
+    <station id="md_311" name="Wilhelmstädter Platz" line="MD_3:11,MD_4:11" link="md_310,md_312"/>
+    <station id="md_312" name="Goethestraße" line="MD_3:12,MD_4:12" link="md_118,md_311"/>
+    <station id="md_314" name="Magdeburg Hbf/Willy-Brandt-Platz" line="MD_3:14,MD_8:17,MD_9:17" link="md_117,md_118,md_315" other_link="hbfw:md_s121"/>
+    <station id="md_315" name="Verkehrsbetriebe" line="MD_3:15,MD_8:18,MD_9:18" link="md_314,md_316"/>
+    <station id="md_316" name="Haeckelstraße/Museum" line="MD_3:16,MD_8:19,MD_9:19" link="md_315,md_s122"/>
+    <station id="md_319" name="Am Fuchsberg" line="MD_3:19,MD_9:22" link="md_318,md_320"/>
+    <station id="md_320" name="Raiffeisenstraße" line="MD_3:20,MD_5:17,MD_9:23" link="md_319,md_321,md_516,md_518"/>
+    <station id="md_321" name="Südfriedhof" line="MD_3:21,MD_9:24" link="md_320,md_322"/>
+    <station id="md_322" name="Fermersleber Weg" line="MD_3:22,MD_9:25" link="md_321,md_323"/>
+    <station id="md_323" name="Universitätsklinikum" line="MD_3:23,MD_9:26" link="md_322,md_324"/>
+    <station id="md_324" name="Brenneckestraße" line="MD_3:24,MD_9:27" link="md_323,md_325"/>
+    <station id="md_325" name="Freibad Süd" line="MD_3:25,MD_9:28" link="md_324,md_326"/>
+    <station id="md_326" name="Leipziger Chaussee" line="MD_3:26,MD_9:29" link="md_325,md_930"/>
+    <!-- 4 -->
+    <station id="md_414" name="Allee-Center" line="MD_4:14,MD_6:13" link="md_117,md_118,md_415" other_link="alleemarkt:md_116"/>
+    <station id="md_415" name="Zollbrücke" line="MD_4:15,MD_6:14" link="md_414,md_416"/>
+    <station id="md_416" name="Heumarkt" line="MD_4:16,MD_6:15" link="md_415,md_417,md_616"/>
+    <station id="md_417" name="Am Cracauer Tor" line="MD_4:17" link="md_416,md_418"/>
+    <station id="md_418" name="Mehringstraße" line="MD_4:18" link="md_417,md_419"/>
+    <station id="md_419" name="Simonstraße" line="MD_4:19" link="md_418,md_420"/>
+    <station id="md_420" name="Pfeiffersche Stiftungen" line="MD_4:20" link="md_419,md_421"/>
+    <station id="md_421" name="Cracau, Pechauer Platz" line="MD_4:21" link="md_420"/>
+    <!-- 5 -->
+    <station id="md_509" name="Harsdorfer Straße" line="MD_5:9" link="md_308,md_510"/>
+    <station id="md_510" name="Alexander-Puschkin-Straße" line="MD_5:10" link="md_122,md_509"/>
+    <station id="md_516" name="Hertzstraße" line="MD_5:16" link="md_126,md_320"/>
+    <station id="md_518" name="Dodendorfer Straße" line="MD_5:18" link="md_320,md_s123"/>
+    <station id="md_s123" name="Buckau" line="MD_5:19,MD_S1:23" link="md_217,md_518,md_s122,md_s124"/>
+    <station id="md_531" name="Askanischer Platz" line="MD_5:31" link="md_207,md_532"/>
+    <station id="md_532" name="Gartenstraße" line="MD_5:32" link="md_531,md_533"/>
+    <station id="md_533" name="Turmschanzenstraße/Friedensbrücke" line="MD_5:33" link="md_532,md_534"/>
+    <station id="md_534" name="Jerichower Platz" line="MD_5:34,MD_6:17" link="md_533,md_535,md_616"/>
+    <station id="md_535" name="Messegelände Elbauenpark" line="MD_5:35,MD_6:18" link="md_534,md_619"/>
+    <!-- 6 -->
+    <station id="md_601" name="Diesdorf" line="MD_6:1" link="md_602"/>
+    <station id="md_602" name="Hannoversche Straße" line="MD_6:2" link="md_601,md_603"/>
+    <station id="md_603" name="Schmeilstraße" line="MD_6:3" link="md_602,md_604"/>
+    <station id="md_604" name="Westfriedhof" line="MD_6:4" link="md_603,md_605"/>
+    <station id="md_605" name="Flechtinger Straße" line="MD_6:5" link="md_604,md_606"/>
+    <station id="md_606" name="Eisnerstraße" line="MD_6:6" link="md_122,md_605"/>
+    <station id="md_616" name="Arenen" line="MD_6:16" link="md_416,md_534"/>
+    <station id="md_619" name="Hochschule Magdeburg-Stendal" line="MD_6:19" link="md_535,md_620"/>
+    <station id="md_620" name="Bf Herrenkrug" line="MD_6:20" link="md_619,md_621"/>
+    <station id="md_621" name="Herrenkrug" line="MD_6:21" link="md_620"/>
+    <!-- 8 -->
+    <station id="md_801" name="Neustädter See" line="MD_8:1,MD_9:1" link="md_802"/>
+    <station id="md_802" name="Krähenstieg" line="MD_8:2,MD_9:2" link="md_801,md_803"/>
+    <station id="md_803" name="Neustädter Platz" line="MD_8:3,MD_9:3" link="md_105,md_802"/>
+    <!-- 9 -->
+    <station id="md_930" name="Weinbrennerallee" line="MD_9:30" link="md_326,md_931"/>
+    <station id="md_931" name="Am Hopfengarten" line="MD_9:31" link="md_930,md_932"/>
+    <station id="md_932" name="Lindenhof/Flugplatz" line="MD_9:32" link="md_931,md_933"/>
+    <station id="md_933" name="Merkurweg" line="MD_9:33" link="md_932,md_934"/>
+    <station id="md_934" name="Pallasweg" line="MD_9:34" link="md_933,md_935"/>
+    <station id="md_935" name="Bördepark Ost" line="MD_9:35" link="md_934,md_936"/>
+    <station id="md_936" name="Reform" line="MD_9:36" link="md_935"/>
+    <!-- S1 -->
+    <station id="md_s101" name="Wittenberge" line="MD_S1:1" link="md_s102"/>
+    <station id="md_s102" name="Geestgottberg" line="MD_S1:2" link="md_s101,md_s103"/>
+    <station id="md_s103" name="Seehausen" line="MD_S1:3" link="md_s102,md_s104"/>
+    <station id="md_s104" name="Osterburg" line="MD_S1:4" link="md_s103,md_s105"/>
+    <station id="md_s105" name="Goldbeck" line="MD_S1:5" link="md_s104,md_s106"/>
+    <station id="md_s106" name="Eichstedt" line="MD_S1:6" link="md_s105,md_s107"/>
+    <station id="md_s107" name="Stendal Hochschule" line="MD_S1:7" link="md_s106,md_s108"/>
+    <station id="md_s108" name="Stendal Stadtsee" line="MD_S1:8" link="md_s107,md_s109"/>
+    <station id="md_s109" name="Stendal Hbf" line="MD_S1:9" link="md_s108,md_s110"/>
+    <station id="md_s110" name="Demker" line="MD_S1:10" link="md_s109,md_s111"/>
+    <station id="md_s111" name="Tangerhütte" line="MD_S1:11" link="md_s110,md_s112"/>
+    <station id="md_s112" name="Mahlwinkel" line="MD_S1:12" link="md_s111,md_s113"/>
+    <station id="md_s113" name="Angern-Rogätz" line="MD_S1:13" link="md_s112,md_s114"/>
+    <station id="md_s114" name="Zielitz" line="MD_S1:14" link="md_s113,md_s115"/>
+    <station id="md_s115" name="Zielitz Ort" line="MD_S1:15" link="md_s114,md_s116"/>
+    <station id="md_s116" name="Wolmirstedt" line="MD_S1:16" link="md_s115,md_s117"/>
+    <station id="md_s121" name="Magdeburg Hbf" line="MD_S1:21" link="md_s120,md_s122" other_link="hbfk:md_118,hbfw:md_314"/>
+    <station id="md_s124" name="SKET Industriepark" line="MD_S1:24" link="md_s123,md_s125"/>
+    <station id="md_s125" name="Salbke" line="MD_S1:25" link="md_s124,md_s126"/>
+    <station id="md_s127" name="Frohse" line="MD_S1:27" link="md_s126,md_s128"/>
+    <station id="md_s128" name="Schönebeck" line="MD_S1:28" link="md_s127,md_s129"/>
+    <station id="md_s129" name="Schönebeck Süd" line="MD_S1:29" link="md_s128,md_s130"/>
+    <station id="md_s130" name="Bad Salzelmen" line="MD_S1:30" link="md_s129"/>
+  </stations>
+</tube>

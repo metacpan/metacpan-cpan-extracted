@@ -1,5 +1,111 @@
 Revision history for CGI-Lingua
 
+0.89	Sun Dec 13 09:59:25 PM EST 2026
+	[ Incompatible changes ]
+	- Perl 5.26 or later is now required (was 5.10.1): current releases of
+	  prerequisites such as Object::Configure and Log::Abstraction need it
+	- country() no longer asks geoplugin.net, which has no free tier any
+	  more; it asks https://country.is/ instead, so that service is now sent
+	  the visitor's IP address.  Pass geo_providers => [] to ask no web
+	  service
+	- Web services are given 10 seconds to answer, not LWP's 180; see the
+	  timeout argument to new()
+	- time_zone() asks its web service with LWP::UserAgent::Throttled, now a
+	  prerequisite, instead of LWP::Simple::WithCache or LWP::Simple, so
+	  answers are no longer cached on disc; give new() a cache
+	- is_rtl() and text_direction() go by the script, so the visitor's region
+	  or script counts: Kurdish from Turkey or Syria, or ku-Latn, is now left
+	  to right, and az-IR, az-Arab and pa-PK are right to left.  Both also
+	  accept a language tag
+	- time_zone() now asks https://country.is/ by default, over HTTPS, instead
+	  of ip-api.com over plain HTTP, so that service is now sent the visitor's
+	  IP address.  This needs LWP::Protocol::https (see the web_lookups
+	  feature); without it time_zone() returns undef unless a local database
+	  answers.  Pass timezone_providers => ['ip-api.com'] for the old
+	  behaviour; giving ip_api_key still selects ip-api.com
+	- perl Makefile.PL no longer asks a question or looks for a network; use
+	  --online-tests to run the tests that need one
+	[ Documentation ]
+	- The POD of each public method now lists its valid and invalid input
+	  domains, with their limits
+	- The STATE DIAGRAM now matches what the module does
+	- New SECURITY.md: how to report a vulnerability
+	[ Enhancement ]
+	- A request answered from the cache does less work: the entry is
+	  decoded once, not twice, and by JSON::MaybeXS, now a prerequisite, which
+	  uses an XS library where there is one
+	- New geo_providers argument to new(): choose the web services that
+	  country() asks, including your own
+	- New timeout argument to new()
+	- New script() method: Latn, Cyrl, Arab, Hans, Hant and so on
+	- New sublanguage_code() method: the region of the chosen variant,
+	  including UN M.49 areas such as 419
+	- New from_env() constructor for PSGI / Plack: the request comes from a
+	  hash instead of %ENV
+	- New lookup() and lookup_chain() methods: RFC 4647 "lookup" fallback.
+	  lookup_chain() returns an array reference
+	- New content_language() and language_headers() methods, for the
+	  Content-Language and Vary: Accept-Language response headers.
+	  language_headers() returns an array reference of names and values
+	- New timezone_providers argument to new(), and ip_api_key to use
+	  ip-api.com over HTTPS
+	- time_zone() keeps within the service's request limit, backs off when
+	  it is reached, and saves answers in the cache
+	[ Security ]
+	- A REMOTE_ADDR that is not an IP address is escaped in the warning from
+	  country() and time_zone(), so a newline in it cannot forge a log line
+	- Arguments whose names start "_" are ignored: they are the object's own
+	  state, and could be used to set answers that were never checked, from a
+	  configuration file or an environment variable too
+	- A cache entry whose fields contradict each other is discarded
+	[ Bug Fixes ]
+	- "q=" is now read one way everywhere: lookup() and lookup_chain() were
+	  empty for headers that language() accepted, such as "fr;Q=0.5" and
+	  "fr;q=1.".  A tag with anything but a valid number after "q=" is ignored
+	- Regular expressions that ended with "$" now end with "\z", so that a
+	  value ending in a newline is not accepted
+	- A copy made with $obj->new(logger => ...) treats the logger as new()
+	  does; an array reference, say, no longer dies when first used
+	- A cache entry holding only some of the language answers could leave
+	  language() returning undef
+	- Without Locale::Object's modules or DBD::SQLite, do not try again, and
+	  warn again, on every request
+	- An HTTP_USER_AGENT ending in a newline is ignored with a warning
+	- plural_category(0) is 'one' in Portuguese, not 'other', except in
+	  European Portuguese (pt-PT)
+	- A cache without get() and set() methods is ignored with a warning;
+	  with Object::Configure 0.27, new() died
+	- A regional entry with a UN M.49 area, such as es-419 or en-029, in the
+	  supported list is now matched; language() was 'Unknown'.
+	  requested_language() names these regions, and three-letter country
+	  codes such as es-ARG
+	- An object destroyed with few or no answers (never used, or only asked
+	  for the country) saved an entry to the cache that stopped later objects
+	  for the same visitor from saving the rest for a month.  Later objects
+	  now add what the entry does not have
+	- A copy made with $object->new() checks its supported list as new()
+	  does; a string such as 'en' made language() die
+	- With en-uk in the supported list, the cache was written under one key
+	  and read under another, so it never hit
+	- A supported entry whose base code names no language, such as qq-gb,
+	  made language() return undef with warnings, not 'Unknown'
+	- A supported entry with a script, such as sr-Latn-RS, made language()
+	  return undef when matched; it now names the language
+	- The debug message listing the supported languages gave their number
+	- A country code from a local database ending in a newline is discarded
+	- A visitor asking only for a language you do not have, as in "de", is
+	  now offered the language of their country, as "de;q=0.9" already was
+	- $object->new() without arguments returns a copy; it croaked
+	- A copy made with $object->new() now takes cache, info, syslog, debug,
+	  dont_use_ip and supported_languages; they were ignored
+	- A REMOTE_ADDR such as "999.999.999.999" is no longer used as a cache
+	  key, nor sent to the time zone services
+	[ Tests ]
+	- New t/domain.t: partitions and boundary values of every input
+	- New t/transition.t: the transitions in the STATE DIAGRAM
+	- New t/logic.t: the invariants and conditions, case by case
+	- New t/path.t: every path through every routine
+
 0.88	Sun Nov  8 10:34:04 AM EST 2026
 	[ Incompatible changes ]
 	- The locale is read as POSIX does: LC_ALL, then LC_MESSAGES, then LANG,

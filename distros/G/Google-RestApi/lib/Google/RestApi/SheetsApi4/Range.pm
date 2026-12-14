@@ -79,7 +79,7 @@ package Google::RestApi::SheetsApi4::Range;
 # too complex, and the simple workaround is to just A1:B2.
 # [A1, B2]
 
-our $VERSION = '2.2.5';
+our $VERSION = '2.2.7';
 
 use Google::RestApi::Setup;
 
@@ -349,7 +349,7 @@ sub _cache_range_values {
       bless => !!0,
       named => [
         majorDimension => DimColRow,
-        range          => StrMatch[qr/.+!/],
+        range          => Str,   # 'Sheet1'!A1:B2, or just 'Sheet1' for the whole worksheet.
         values         => ArrayRef, { optional => 1 }  # will not exist if values aren't set in the ss.
       ],
     );
@@ -360,7 +360,7 @@ sub _cache_range_values {
     $self_range =~ s/'//g;
     my $range = $p->{range};
     $range =~ s/'//g;
-    my ($worksheet_name) = $range =~ /^(.+)!/;
+    my ($worksheet_name) = $range =~ /^(.+)!/ ? $1 : $range;
 
     LOGDIE "Setting range data to worksheet name '$worksheet_name' that doesn't belong to this range: " . $self->worksheet_name()
       if $worksheet_name ne $self->worksheet_name();

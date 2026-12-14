@@ -34,7 +34,7 @@
       "runtime" : {
          "requires" : {
             "DateTime" : "0.72",
-            "Locale::CLDR" : "v0.46.0",
+            "Locale::CLDR" : "v0.46.1",
             "Moo" : "2",
             "MooX::ClassAttribute" : "0.011",
             "Type::Tiny" : "0",
@@ -46,23 +46,23 @@
    "provides" : {
       "Locale::CLDR::Locales::Kaa" : {
          "file" : "lib/Locale/CLDR/Locales/Kaa.pm",
-         "version" : "v0.46.0"
+         "version" : "v0.46.1"
       },
       "Locale::CLDR::Locales::Kaa::Cyrl" : {
          "file" : "lib/Locale/CLDR/Locales/Kaa/Cyrl.pm",
-         "version" : "v0.46.0"
+         "version" : "v0.46.1"
       },
       "Locale::CLDR::Locales::Kaa::Cyrl::Uz" : {
          "file" : "lib/Locale/CLDR/Locales/Kaa/Cyrl/Uz.pm",
-         "version" : "v0.46.0"
+         "version" : "v0.46.1"
       },
       "Locale::CLDR::Locales::Kaa::Latn" : {
          "file" : "lib/Locale/CLDR/Locales/Kaa/Latn.pm",
-         "version" : "v0.46.0"
+         "version" : "v0.46.1"
       },
       "Locale::CLDR::Locales::Kaa::Latn::Uz" : {
          "file" : "lib/Locale/CLDR/Locales/Kaa/Latn/Uz.pm",
-         "version" : "v0.46.0"
+         "version" : "v0.46.1"
       }
    },
    "release_status" : "stable",
@@ -75,6 +75,6 @@
          "url" : "https://github.com/ThePilgrim/perlcldr.git"
       }
    },
-   "version" : "v0.46.0",
+   "version" : "v0.46.1",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

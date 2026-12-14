@@ -29,6 +29,7 @@ local $| = 1; # do not buffer stdout
 my ($opt, $usage) = Getopt::Long::Descriptive::describe_options(
   "$0 %o [filename] [filename] ...",
   ['help|usage|?|h', 'print usage information and exit', { shortcircuit => 1 } ],
+  ['version|v', 'print version information and exit', { shortcircuit => 1 } ],
   [],
   ['output-format=s', 'output format (flag, basic, terse)'],
   ['strict', 'disallow unknown keywords in embedded JSON Schemas'],
@@ -39,7 +40,8 @@ my ($opt, $usage) = Getopt::Long::Descriptive::describe_options(
   [],
 );
 
-print($usage->text), exit if $opt->help;
+print($usage->text, 'For more information, see `perldoc '.__FILE__, "`\n"), exit if $opt->help;
+print('openapi-validate version ', OpenAPI::Modern::Utilities->VERSION, ' - https://github.com/karenetheridge/OpenAPI-Modern', "\n"), exit if $opt->version;
 
 JSON::Schema::Modern->VERSION('0.630') if $opt->with_defaults;
 my $js = JSON::Schema::Modern->new(%$opt);
@@ -162,7 +164,7 @@ openapi-validate - A command-line interface to OpenAPI document validation
 
 =head1 VERSION
 
-version 0.153
+version 0.155
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

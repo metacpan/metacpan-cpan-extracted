@@ -60,7 +60,9 @@ CLOUDFLARE: {
 		delete local $ENV{'HTTP_CF_IPCOUNTRY'};
 
 		$l = new_ok('CGI::Lingua' => [
-			supported => ['en-gb', 'da', 'fr', 'nl', 'de', 'it', 'cy', 'pt', 'pl', 'ja']
+			supported => ['en-gb', 'da', 'fr', 'nl', 'de', 'it', 'cy', 'pt', 'pl', 'ja'],
+			# Ask Whois alone: web services place this anycast address elsewhere
+			geo_providers => []
 		]);
 		ok(defined($l));
 		ok($l->isa('CGI::Lingua'));

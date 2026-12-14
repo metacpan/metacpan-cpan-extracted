@@ -35,7 +35,7 @@ for my $case ([ 64, 48, 12, 30, 70 ], [ 16, 16, 3, [ 30000, 1001 ], 100 ], [ 304
     my $back = reader($path);
     isa_ok($back, 'Video::Frames::Reader', 'what reader gives');
     my ($upper, $lower) = ref $rate ? @$rate : ($rate, 1);
-    is_deeply($back->info, { width => $width, height => $height, rate => [ $upper, $lower ], frames => $count }, 'info is what was asked');
+    is_deeply($back->info, { width => $width, height => $height, rate => [ $upper, $lower ], frames => $count, rotation => 0 }, 'info is what was asked');
     my ($wrong_planes, $wrong_frames, $near) = (0, 0, 0);
     for my $n (0 .. $count - 1) {
         my $want = coded($frames[$n], width => $width, height => $height, quality => $quality);

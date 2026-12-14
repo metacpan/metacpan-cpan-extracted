@@ -26,7 +26,7 @@ use strict;
 use vars qw(@ISA $VERSION @EXPORT);
 use Math::BigInt;
 
-$VERSION = '3.61';
+$VERSION = '3.62';
 
 require Exporter;
 @ISA = qw(Exporter);
@@ -103,13 +103,20 @@ sub open {
   my ($class, $db_file) = @_;
   my $handle;
   my $obj;
-  unless (CORE::open $handle, "$db_file") {
+ 	unless (CORE::open $handle, '<', $db_file) {
   	$getLastErrorMessage = "Geo::IP2Proxy::open() error in opening $db_file" . ".";
   	die "Geo::IP2Proxy::open() error in opening $db_file";
   }
 	binmode($handle);
 	$obj = bless {filehandle => $handle}, $class;
 	$obj->initialize();
+	# reject a ZIP archive (for example the downloaded LITE package) that was not extracted
+	if (($obj->{"databasetype"} == 80) && ($obj->{"databasecolumn"} == 75)) {
+		$obj->close();
+		undef $obj;
+		$getLastErrorMessage = INVALID_BIN_DATABASE;
+		die INVALID_BIN_DATABASE;
+	}	
 	if ($obj->{"productcode"} == 2) {
 	} else {
 		if (($obj->{"databaseyear"} <= 20) && ($obj->{"productcode"} == 0)) {
@@ -1254,8 +1261,7 @@ Meanwhile, sample BIN databases are available at L<IP2Proxy development librarie
 
 The IP2Proxy database is being updated in daily basis for greater accuracy.
 
-Free creative-common monthly database with open proxies data only is available at L<IP2Proxy LITE|https://lite.ip2location.com>
-
+Free IP2Proxy LITE databases with open proxies ("PUB"), web proxies ("WEB") and Tor networks ("TOR") are available for sign up at  L<IP2Proxy LITE|https://www.ip2location.com/register?id=lite> with attribution required. The IP2Proxy LITE databases are updated daily.
 
 =head1 CLASS METHODS
 
@@ -1350,8 +1356,9 @@ Returns the last seen days ago value of proxy's IP address or domain name. Retur
 Returns the threat types reported to proxy's IP address or domain name. Returns "-" if no threat reported.
 
   SPAM       Spammer
-  SCANNER    Security Scanner or Attack
-  BOTNET     Spyware or Malware
+  SCANNER    Security scanner or attack
+  BOTNET     Spyware or malware
+  BOGON      Unassigned or illegitimate IP addresses announced via BGP
 
 =item $provider = $obj->getProvider( $ip );
 
@@ -1389,7 +1396,7 @@ L<IP2Proxy Product|https://www.ip2location.com/database/ip2proxy>
 
 =head1 VERSION
 
-3.61
+3.62
 
 =head1 AUTHOR
 

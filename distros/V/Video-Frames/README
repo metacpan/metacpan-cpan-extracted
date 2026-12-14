@@ -15,14 +15,26 @@ terminal.
     my $back  = reader('loop.mp4');
     my $first = $back->frame(0);
 
+    use Video::Frames qw(meta amend);
+
+    my $said = meta('loop.mp4');
+    amend('loop.mp4', title => 'Loop', comment => 'three hundred frames');
+
 A frame is a string of bytes: four for each pixel, red, green, blue and one
 more that is not read, a row at a time from the top.
 
 Each frame is coded and written as it is handed over, so a video of an hour
 needs no more memory than a video of a second. The index of the file is at
 its front, so it begins to play before a download of it has finished. The
-same frames and the same settings give the same file, byte for byte, on
-every machine and on every day.
+same frames, the same settings and the same metadata give the same file,
+byte for byte, on every machine and on every day.
+
+A video can say things of itself beside its frames: a title and other tags,
+a cover picture, when it was made, the language and the name of its track,
+which way up it is shown, keys of any name, a packet of XMP, chapters, and
+bytes of the caller's own with each frame. writer takes them as one hash,
+meta gives that hash back from any MP4, and amend changes them in a file
+that is already written, with no frame coded again.
 
 Another extension can write, read and play video through one installed
 header, vidfrm_abi.h, with no Perl call between.

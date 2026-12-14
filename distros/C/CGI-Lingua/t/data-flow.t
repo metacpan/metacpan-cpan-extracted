@@ -17,6 +17,8 @@ use CHI;
 use JSON::PP ();
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
 use Test::Without::Module qw(IP::Country);
@@ -64,6 +66,7 @@ sub _block_network {
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef })
 		if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 sub _obj {

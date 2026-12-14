@@ -1,5 +1,8 @@
 Revision history for Perl module Geo::Address::Formatter.
 
+1.9995 2026-12-13
+      - Text::Hogan 2.07
+
 1.9994 2026-07-19
       - Text::Hogan 2.05
       - Clone no longer a runtime prereq

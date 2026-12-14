@@ -8,7 +8,7 @@ use Object::Configure 0.25;
 use Params::Get 0.17;	# 0.15 fast-path: unblessed hashref returned directly
 use Readonly;
 use Scalar::Util ();	# fully qualified, so $obj->blessed() is not a method
-use JSON::PP ();
+use JSON::MaybeXS ();	# the fastest JSON library installed
 use Class::Autouse qw{
 	Locale::Language
 	Locale::Object::Country
@@ -16,35 +16,17 @@ use Class::Autouse qw{
 	I18N::AcceptLanguage
 };
 
-our $VERSION = '0.88';
+our $VERSION = '0.89';
 
 # Post-release roadmap (from the 0.87 gap analysis).
 #
 # Upstream services
-# TODO: geoplugin.net has no free tier any more, so that look-up is dead code
-#	for nearly everyone.  Make the web providers configurable
-#	(geo_providers => [...]) with a built-in client for a free HTTPS
-#	service, or drop geoplugin.
-# TODO: ip-api.com is plain HTTP and limited to 45 requests a minute; answers
-#	are validated but can be read and altered in transit.  Allow an API key
-#	/ HTTPS provider and add rate limiting or back-off.
-# TODO: Add a timeout option: a slow upstream holds the request for LWP's
-#	default of 180 seconds.
 #
 # Features
 # TODO: native_name() ("Francais" for French, in that language's script),
 #	plus bcp47() / lang_attribute() for the HTML lang attribute.
 # TODO: Number, currency and date formatting helpers from the negotiated
 #	locale (CLDR via Locale::CLDR, optional).
-# TODO: Script detection (zh-Hant / zh-Hans, sr-Latn) and RTL by script
-#	rather than by language.
-# TODO: Proper 3-letter and UN M.49 regions (es-419, en-029); these are the
-#	remaining TODO tests (t/es_419.t, t/en_029.t).
-# TODO: A Content-Language / Vary: Accept-Language header helper, and RFC
-#	4647 "lookup" fallback chains.
-# TODO: PSGI / Plack: middleware or a from_env(\%env) constructor that does
-#	not depend on %ENV, removing the "country() reads REMOTE_ADDR when
-#	called" pitfall.
 #
 # Technical debt
 # TODO: Split this file into ::Negotiate, ::Geo (one class per provider) and
@@ -85,6 +67,52 @@ Readonly my $NAME_CODE_RE => qr/^[A-Za-z][A-Za-z0-9 ,.'()\[\]\-]{0,99}=[a-z]{2,3
 Readonly my $LANG_CODE_RE => qr/^[a-z]{2,3}\z/a;
 Readonly my $COUNTRY_RE   => qr/^(?:[a-z]{2}|Unknown)\z/a;
 
+# The answer when a language or country cannot be worked out
+Readonly my $UNKNOWN => 'Unknown';
+
+# A country code as mod_geoip and Cloudflare send it.  Captures it.
+Readonly my $HEADER_COUNTRY_RE => qr/^([A-Z]{2})\z/a;
+
+# The region of a language tag: ISO 3166-1 alpha-2 ("gb"), a UN M.49 area
+# ("419"), or an alpha-3 country code ("arg", which BCP 47 does not use but
+# some programs send)
+Readonly my $REGION_CODE_RE => qr/^(?:[a-z]{2,3}|[0-9]{3})\z/a;
+
+# The UN M.49 areas that the IANA language subtag registry lists as regions
+Readonly my %M49_REGIONS => (
+	'001' => 'World',
+	'002' => 'Africa',
+	'003' => 'North America',
+	'005' => 'South America',
+	'009' => 'Oceania',
+	'011' => 'Western Africa',
+	'013' => 'Central America',
+	'014' => 'Eastern Africa',
+	'015' => 'Northern Africa',
+	'017' => 'Middle Africa',
+	'018' => 'Southern Africa',
+	'019' => 'Americas',
+	'021' => 'Northern America',
+	'029' => 'Caribbean',
+	'030' => 'Eastern Asia',
+	'034' => 'Southern Asia',
+	'035' => 'South-eastern Asia',
+	'039' => 'Southern Europe',
+	'053' => 'Australia and New Zealand',
+	'054' => 'Melanesia',
+	'057' => 'Micronesia',
+	'061' => 'Polynesia',
+	'142' => 'Asia',
+	'143' => 'Central Asia',
+	'145' => 'Western Asia',
+	'150' => 'Europe',
+	'151' => 'Eastern Europe',
+	'154' => 'Northern Europe',
+	'155' => 'Western Europe',
+	'202' => 'Sub-Saharan Africa',
+	'419' => 'Latin America and the Caribbean',
+);
+
 # A language list from HTTP_ACCEPT_LANGUAGE or a lang= parameter: the RFC 7231
 # characters plus "*", spaces and tabs (never CR or LF), at most
 # $ACCEPT_LANG_MAX bytes.  Captures the untainted value.
@@ -98,7 +126,14 @@ Readonly my $LOCALE_RE => qr/^([A-Za-z0-9_.\-@]{1,$ACCEPT_LANG_MAX})\z/a;
 # The language tag a locale stands for: its language, and its territory if it
 # has one ("en_US.UTF-8" is en-US).  A hyphen is taken too, for "LANG=en-US".
 # "C", "POSIX" and other names that are not a language do not match.
-Readonly my $LOCALE_TAG_RE => qr/^([A-Za-z]{2,3})(?:[_-]([A-Za-z]{2}|[0-9]{3}))?(?:\.[A-Za-z0-9_\-]+)?(?:\@[A-Za-z0-9_\-]+)?\z/a;
+Readonly my $LOCALE_TAG_RE => qr{
+	\A
+	([A-Za-z]{2,3})				# 1: the language
+	(?: [_-] ([A-Za-z]{2} | [0-9]{3}) )?	# 2: the territory
+	(?: \. [A-Za-z0-9_\-]++ )?		# a codeset: ".UTF-8"
+	(?: \@ [A-Za-z0-9_\-]++ )?		# a modifier, such as "euro"
+	\z
+}ax;
 
 # The locale variables, in the order POSIX consults them for the language of
 # messages: the first that is set and not empty decides.
@@ -106,11 +141,47 @@ Readonly my @LOCALE_VARS => qw(LC_ALL LC_MESSAGES LANG);
 
 # A supported-list entry: a language tag such as "en", "en-gb", "es-419" or
 # "zh-Hant" (an underscore is accepted for "en_gb").  "english" is not one.
-Readonly my $SUPPORTED_RE => qr/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*\z/a;
+Readonly my $SUPPORTED_RE => qr{
+	\A
+	[A-Za-z]{2,3}+				# the language
+	# Subtags.  Each starts with its separator, so there is only one way to
+	# divide a string and nothing to backtrack over: possessive is safe
+	(?: [-_] [A-Za-z0-9]{2,8}+ )*+
+	\z
+}ax;
 
 # An IP address as accepted from REMOTE_ADDR, before Data::Validate::IP checks
 # it properly: dotted quad, or IPv6 including ::ffff:a.b.c.d.  Captures it.
-Readonly my $IP_SHAPE_RE => qr/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-fA-F:]{2,39}|[0-9a-fA-F:]{2,30}:(?:\d{1,3}\.){3}\d{1,3})\z/a;
+Readonly my $IP_SHAPE_RE => qr{
+	\A
+	(					# 1: the whole address
+		\d{1,3} \. \d{1,3} \. \d{1,3} \. \d{1,3}	# IPv4
+	|
+		[0-9a-fA-F:]{2,39}			# IPv6, in groups only
+	|
+		# IPv6 ending in a dotted quad.  Not possessive: the first part
+		# must give back the ":" that comes before the quad
+		[0-9a-fA-F:]{2,30} : (?: \d{1,3} \. ){3} \d{1,3}
+	)
+	\z
+}ax;
+
+# The weight of an Accept-Language entry: where it starts, and what RFC 7231
+# allows after it (0 to 1, at most three decimals).  Both are read only by
+# _parse_weight(), except that $WEIGHT_RE also says whether there is one.
+Readonly my $WEIGHT_RE => qr/;\s*+q\s*+=/i;
+Readonly my $QVALUE_RE => qr{
+	\A
+	(?:
+		0 (?: \. [0-9]{0,3}+ )?+	# 0 to 0.999
+	|
+		1 (?: \. 0{0,3}+ )?+		# 1
+	)
+	\z
+}x;
+
+# A dotted quad, its four numbers captured; their range is checked by the caller
+Readonly my $QUAD_RE => qr/\A(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a;
 
 # An IPv6 address has eight 16-bit groups of one to four hex digits (_is_ipv6)
 Readonly my $IPV6_GROUPS => 8;
@@ -151,20 +222,114 @@ our @GEOIP2_MMDB = map {
 # is the pure-Perl reader that GeoIP2::Database::Reader is built on.
 Readonly my @MMDB_READERS => ('IP::Geolocation::MMDB', 'MaxMind::DB::Reader');
 
+# The web services country() can ask, by the name given in geo_providers.  Each
+# answers {ip} with a JSON object holding the country code in "field".
+Readonly my %GEO_PROVIDERS => (
+	'country.is' => { url => 'https://api.country.is/{ip}', field => 'country' },
+);
+Readonly my @DEFAULT_GEO_PROVIDERS => ('country.is');
+
+# The same for time_zone().  "throttle" is the fewest seconds between two
+# requests from one process: ip-api.com's free service allows 45 a minute and
+# country.is 10 a second.  A dot in "field" steps into a nested object.
+Readonly my %TZ_PROVIDERS => (
+	'ip-api.com' => { url => 'http://ip-api.com/json/{ip}', field => 'timezone', throttle => 60 / 45 },
+	'country.is' => { url => 'https://api.country.is/{ip}?fields=location', field => 'location.time_zone', throttle => 0.1 },
+);
+# HTTPS by default: ip-api.com's free service is plain HTTP only, so it is asked
+# only when named, or with ip_api_key (which makes it HTTPS)
+Readonly my @DEFAULT_TZ_PROVIDERS => ('country.is');
+Readonly my @KEYED_TZ_PROVIDERS   => ('ip-api.com');
+
+# What ip_api_key turns 'ip-api.com' into: HTTPS, and no request limit
+Readonly my $IP_API_PRO_URL => 'https://pro.ip-api.com/json/{ip}?key=';
+Readonly my $PRO_KEY_RE     => qr/^[A-Za-z0-9_\-]{1,128}\z/a;
+
+# A caller's own provider: an http(s) URL with {ip} after the host.  Captures
+# the host, which names the provider in messages (the rest may hold an API key).
+Readonly my $PROVIDER_URL_RE   => qr{
+	\A
+	https?+ ://
+	([A-Za-z0-9.\-\[\]:]++)		# 1: the host, with any port
+	/
+	[^\s\{\}]*+				# no brace here, so this stops at the placeholder
+	\{ip\}
+	[^\s\{\}]*+
+	\z
+}ax;
+Readonly my $PROVIDER_FIELD_RE => qr/\A[A-Za-z0-9_\-]{1,64}+(?:\.[A-Za-z0-9_\-]{1,64}+){0,3}+\z/a;
+
+# A language range that lookup can truncate ("zh-Hant-CN-x-private"), a
+# Content-Language value, and the field names a Vary header may hold
+Readonly my $RANGE_RE            => qr/\A[A-Za-z]{1,8}+(?:[-_][A-Za-z0-9]{1,8}+)*+\z/a;
+Readonly my $HEADER_TAG_RE       => qr/[A-Za-z]{1,8}+(?:-[A-Za-z0-9]{1,8}+)*+/a;
+Readonly my $CONTENT_LANGUAGE_RE => qr{
+	\A
+	$HEADER_TAG_RE					# the first tag
+	(?: [ \t]*+ , [ \t]*+ $HEADER_TAG_RE )*+	# then any more, after commas
+	\z
+}ax;
+Readonly my $VARY_RE             => qr/^[A-Za-z0-9\-_*, \t]{0,1024}\z/a;
+Readonly my $VARY_FIELD          => 'Accept-Language';
+
+# Everything about the request that CGI::Lingua reads from the environment.
+# from_env() copies these, and only these, so add any new one here.
+Readonly my @REQUEST_KEYS => (
+	qw(GEOIP_COUNTRY_CODE HTTP_ACCEPT_LANGUAGE HTTP_CF_IPCOUNTRY HTTP_USER_AGENT REMOTE_ADDR),
+	@LOCALE_VARS,
+);
+
+# Seconds a web service may keep us waiting; LWP's own default is 180
+Readonly my $DEFAULT_TIMEOUT => 10;
+Readonly my $TIMEOUT_RE      => qr/^(\d{1,5}(?:\.\d{1,3})?|\.\d{1,3})\z/a;
+
+# Back-off after a service says we have asked too often: how long to stay away
+# when it does not say, and the longest we ever will (a hostile header or cache
+# entry must not switch look-ups off for good)
+Readonly my $HTTP_TOO_MANY   => 429;
+Readonly my $HTTP_NOT_FOUND  => 404;
+Readonly my $BACKOFF_DEFAULT => 60;
+Readonly my $BACKOFF_MAX     => 3600;
+Readonly my $SECONDS_RE      => qr/^(\d{1,12})\z/a;
+
+# When each service may be asked again, by host.  A package variable so that
+# tests can "local" it.
+our %BACKOFF_UNTIL;
+
+# The one user agent for time_zone(): LWP::UserAgent::Throttled remembers when
+# it last asked each host, so it must outlive the CGI::Lingua objects
+my $_throttled_ua;
+
+Readonly my $BAD_CACHE_MSG => 'Ignoring cache: it must be an object with get() and set() methods';
+
 Readonly my %RESTORABLE => (
 	_slanguage               => $NAME_RE,
 	_rlanguage               => $NAME_RE,
 	_sublanguage             => $NAME_RE,
 	_slanguage_code_alpha2   => $LANG_CODE_RE,
 	_sublanguage_code_alpha2 => $LANG_CODE_RE,
+	_sublanguage_code        => $REGION_CODE_RE,
 	_country                 => $COUNTRY_RE,
 );
+
+# The %RESTORABLE fields that are worked out together: DESTROY adds a group to a
+# cache entry as a whole, so that an entry never mixes two negotiations.  The
+# first field of each says whether the group has been worked out.
+Readonly my @LANGUAGE_FIELDS => qw(
+	_slanguage _rlanguage _sublanguage
+	_slanguage_code_alpha2 _sublanguage_code_alpha2 _sublanguage_code
+);
+Readonly my @COUNTRY_FIELDS => qw(_country);
 
 # Package-level sentinel for Locale::Object's SQLite database.  undef = not yet
 # probed; 0 = database absent (Windows installers often omit it); 1 = available.
 # Package-level (not per-object) because the database either exists on the
 # filesystem or it doesn't -- there is no per-request variability.
 my $_locale_object_db_ok;
+
+# An error that will not go away: the database file, or a module needed to read
+# it (Locale::Object, DBD::SQLite), is not installed
+Readonly my $NO_DATABASE_RE => qr/database was not in|Can't locate /;
 
 # Package-level sentinel for Data::Validate::IP / NetAddr::IP availability.
 # NetAddr::IP::UtilPP fails to build on Windows (mask4to6 bad-argument error),
@@ -196,8 +361,41 @@ my %COUNTRY_SHORT_NAMES = (
 	ve => 'Venezuela',
 );
 
-Readonly my %RTL_LANGS           => (map { $_ => 1 }  # ISO 639-1 codes whose primary script is RTL
-	qw(ar dv fa he ku ps sd ug ur yi));
+# Scripts written from right to left (ISO 15924)
+Readonly my %RTL_SCRIPTS => map { $_ => 1 } qw(Adlm Arab Hebr Mand Nkoo Rohg Samr Syrc Thaa Yezi);
+
+# The script a language is usually written in, after CLDR's "likely subtags".
+# Languages not listed use Latn.  Kurdish (ku) is Arab here although much of it
+# is written in Latn, as is_rtl() has always said it is right to left.
+Readonly my %LANGUAGE_SCRIPTS => (
+	(map { $_ => 'Arab' } qw(ar ckb fa ks ku prs ps sd ug ur)),
+	(map { $_ => 'Cyrl' } qw(ba be bg ce cv kk ky mk mn os ru sr tg tt uk)),
+	(map { $_ => 'Deva' } qw(hi kok mai mr ne sa)),
+	(map { $_ => 'Ethi' } qw(am ti)),
+	(map { $_ => 'Beng' } qw(as bn)),
+	(map { $_ => 'Tibt' } qw(bo dz)),
+	(map { $_ => 'Hebr' } qw(he iw ji yi)),
+	dv => 'Thaa', el => 'Grek', gu => 'Gujr', hy => 'Armn', ja => 'Jpan',
+	ka => 'Geor', km => 'Khmr', kn => 'Knda', ko => 'Kore', lo => 'Laoo',
+	ml => 'Mlym', my => 'Mymr', nqo => 'Nkoo', or => 'Orya', pa => 'Guru',
+	si => 'Sinh', syr => 'Syrc', ta => 'Taml', te => 'Telu', th => 'Thai',
+	yue => 'Hant', zh => 'Hans',
+);
+
+# Where a language is usually written in another script
+Readonly my %REGION_SCRIPTS => (
+	'az-IR' => 'Arab', 'az-RU' => 'Cyrl', 'ha-SD' => 'Arab', 'kk-CN' => 'Arab',
+	'ku-SY' => 'Latn', 'ku-TR' => 'Latn', 'ky-CN' => 'Arab', 'mn-CN' => 'Mong',
+	'pa-PK' => 'Arab', 'sd-IN' => 'Deva', 'sr-ME' => 'Latn', 'sr-RO' => 'Latn',
+	'sr-TR' => 'Latn', 'tg-PK' => 'Arab', 'ug-KZ' => 'Cyrl', 'ug-MN' => 'Cyrl',
+	'uz-AF' => 'Arab', 'yue-CN' => 'Hans', 'zh-HK' => 'Hant', 'zh-MO' => 'Hant',
+	'zh-TW' => 'Hant',
+);
+
+# The script named by a POSIX locale's modifier, as in "sr_RS@latin"
+Readonly my %LOCALE_MODIFIER_SCRIPTS => (
+	cyrillic => 'Cyrl', devanagari => 'Deva', latin => 'Latn',
+);
 
 =head1 NAME
 
@@ -205,7 +403,7 @@ CGI::Lingua - Create a multilingual web page
 
 =head1 VERSION
 
-Version 0.88
+Version 0.89
 
 =cut
 
@@ -341,6 +539,9 @@ The web server sets this from the browser's C<Accept-Language> header,
 for example C<fr-CA,fr;q=0.9,en;q=0.8>.
 Languages with a higher C<q> value are tried first.
 A language with C<q=0> means "not acceptable" (RFC 7231) and is never chosen.
+Nor is one whose C<q> is not a number from 0 to 1 with at most three decimal
+places, as RFC 7231 requires (C<q=2>, C<q=.5>, or anything after the number,
+such as a second C<q>). The C<q> itself may be in either case.
 Some browsers still send the old tag C<en-uk>; it is treated as C<en-gb>
 (the code for the United Kingdom is C<gb>), with a warning.
 
@@ -380,7 +581,8 @@ L</country> tries these sources in order, and stops at the first answer:
 L</@CGI::Lingua::GEOIP2_MMDB>), then L<IP::Country>, then L<Geo::IP>, then
 L<Geo::IPfree>, if they are installed.
 
-=item 4. The geoplugin.net web service.
+=item 4. The web services in C<geo_providers> (by default L<https://country.is/>);
+see L</new>.
 
 =item 5. A Whois look-up (L<Net::Whois::IP>, then L<Net::Whois::IANA>).
 
@@ -396,6 +598,8 @@ Each object remembers its answers, so a second call to the same method is fast.
 If you give a C<cache> to L</new>, answers are also stored in the cache when the
 object is destroyed. The next object created for the same IP address, the same
 requested language and the same C<supported> list starts with those answers.
+An object adds the answers that the cache does not have yet (for example the
+language, where only the country was saved) and does not change the others.
 
 =head1 SUBROUTINES/METHODS
 
@@ -447,7 +651,8 @@ cache can be shared with, or written by, other programs. A value that does not
 have the shape CGI::Lingua stores (for example C<< gb<script> >> as a country, or
 a hash where a language name should be) is removed and warned about with
 C<"Discarding malformed cache entry for ...">, and the answer is worked out
-again.
+again. So is an entry whose language fields contradict each other, such as a
+language code with the language C<'Unknown'>.
 
 =item * C<config_file> (optional)
 
@@ -476,6 +681,80 @@ the warning C<"lang parameter contains invalid characters; ignoring">.
 When true, CGI::Lingua never guesses the language from the visitor's
 IP address.
 
+=item * C<geo_providers> (optional)
+
+The web services that L</country> asks, in order, when no local database
+answers. Each entry is one of:
+
+=over 4
+
+=item * C<'country.is'>, the built-in client for the service at
+L<https://country.is/>, which is
+free, over HTTPS, with no API key and no quota, but limited to 10 requests
+a second from your server.
+
+=item * A hash reference C<< { url => ..., field => ... } >> for any other
+service that answers with a JSON object. C<url> is an C<http> or C<https> URL
+in which C<{ip}>, somewhere after the host name, stands for the visitor's
+address. C<field> is the name of the member holding the two-letter
+country code; use dots to reach into nested objects (C<'location.country'>).
+
+=back
+
+The default is C<['country.is']>. A single name may be given without the
+array. An empty list means that no web service is asked; a Whois look-up is
+still made. An entry that is neither of the above is dropped with a warning.
+
+B<Privacy:> each service in the list is sent the visitor's IP address.
+
+    CGI::Lingua->new(supported => ['en'], geo_providers => []);	# none
+    CGI::Lingua->new(supported => ['en'], geo_providers => [
+        { url => 'http://localhost:8080/{ip}', field => 'country' },	# self-hosted
+        'country.is',
+    ]);
+
+=item * C<timezone_providers> (optional)
+
+The web services that L</time_zone> asks, in order, when no local database
+answers. The entries are as for C<geo_providers>, with C<field> naming the
+member that holds the IANA time zone name. The built-in names are:
+
+=over 4
+
+=item * C<'country.is'> (the default): free, over HTTPS, at most 10 requests a
+second.
+
+=item * C<'ip-api.com'>: free for non-commercial use, plain HTTP, at most 45
+requests a minute. It is asked only if you name it, or give C<ip_api_key>,
+which makes it HTTPS.
+
+=back
+
+An empty list means that no web service is asked.
+B<Privacy:> each service in the list is sent the visitor's IP address.
+
+=item * C<ip_api_key> (optional)
+
+Your key for the paid service of L<https://ip-api.com/>. C<'ip-api.com'> in
+C<timezone_providers> is then asked over HTTPS (at C<pro.ip-api.com>), with
+no request limit. It may hold letters, digits, C<-> and C<_>. When you give a
+key and no C<timezone_providers>, the list is C<['ip-api.com']>.
+
+=item * C<timeout> (optional, default 10)
+
+The number of seconds, which may be a fraction, that a web service in
+C<geo_providers> or C<timezone_providers> may keep CGI::Lingua waiting before
+it gives up and tries the next source. It is the time without any answer, as
+for L<LWP::UserAgent/timeout>, not a limit on the whole request.
+
+Like the other arguments it can be set by L<Object::Configure>, which
+B<replaces> the value given to C<new()>: with a config file, or with the
+environment variable C<CGI__Lingua__timeout>. A value that is not a positive
+number is ignored with a warning.
+
+It does not apply to Whois look-ups: L<Net::Whois::IP> and
+L<Net::Whois::IANA> use their own timeouts.
+
 =item * C<syslog> (optional)
 
 Passed on to the logging configuration.
@@ -487,7 +766,20 @@ When true, L<I18N::AcceptLanguage> prints debug information.
 =back
 
 If you call C<new()> on an existing object, you get a copy of that object.
-The arguments you give replace the values in the copy.
+The arguments you give, if any, replace the values in the copy. A bad C<info>
+or C<cache> is treated as it is for a new object, except that a copy given a bad
+C<cache> keeps the original's.
+
+Arguments whose names start C<_> are ignored, wherever they come from: they
+are the object's own state.
+
+A C<supported> list or a C<logger> given to a copy is treated exactly as one
+given to a new object, with the same messages. For the list:
+
+    Premise 1:  the object relies on C<supported> being a list of language tags.
+    Premise 2:  a copy is an object.
+    Conclusion: a copy's list must be checked too.
+
 The copy also keeps any answers that the original has already worked out
 (see L</COMMON PITFALLS>).
 
@@ -503,6 +795,10 @@ The copy also keeps any answers that the original has already worked out
         logger              => { type => 'object|arrayref|hashref|string', optional => 1 },
         info                => { type => 'object', can => 'lang', optional => 1 },
         dont_use_ip         => { type => 'boolean', optional => 1 },
+        geo_providers       => { type => 'string|arrayref', optional => 1 },
+        timezone_providers  => { type => 'string|arrayref', optional => 1 },
+        ip_api_key          => { type => 'string', optional => 1 },
+        timeout             => { type => 'number', optional => 1 },
         syslog              => { type => 'boolean|hashref', optional => 1 },
         debug               => { type => 'boolean', optional => 1 },
     }
@@ -516,6 +812,34 @@ A string must be 2 to 5 characters long.
         type => 'object',
         isa  => 'CGI::Lingua',
     }
+
+=head4 Domains
+
+The limits of each argument. Text outside ASCII is never a valid language
+tag, number or key.
+
+    Input               Valid                         Invalid and the result
+    ------------------  ----------------------------  --------------------------------------
+    supported (string)  2 to 5 characters             undef, "", 0: croak "You must give..."
+                                                      1 or 6+: croak "...short code"
+    supported (array)   any number of entries,        other references: croak
+                        including none
+    each entry          2 or 3 letters, then subtags  dropped with a warning
+                        of 2 to 8 letters or digits,
+                        joined by - or _
+    timeout             above 0; at most 5 digits     0, negative, 100000, .0001,
+                        and 3 decimals                1e3: warning, 10 is used
+                        (.001 to 99999.999)
+    ip_api_key          undef, "", or 1 to 128 of     129 or more, anything else:
+                        A-Z a-z 0-9 _ -               croak
+    provider url        http or https, {ip} after     entry dropped with a warning
+                        the host
+    provider field      1 to 4 parts joined by ".",   entry dropped with a warning
+                        each 1 to 64 of A-Z a-z
+                        0-9 _ -
+    info                object with lang() or         croak
+                        AUTOLOAD
+    cache               object with get() and set()   ignored with a warning
 
 =head3 EXAMPLE
 
@@ -551,20 +875,36 @@ C<new()> dies (with L<Carp/croak>) with one of these messages:
         - new() was called as a function, with arguments
     "info must be an object with a lang() method"
         - info is not an object, or has neither lang() nor AUTOLOAD
+    "geo_providers must be an array ref or a provider name"
+        - geo_providers is a reference, but not to an array
+    "timezone_providers must be an array ref or a provider name"
+        - timezone_providers is a reference, but not to an array
+    "ip_api_key contains invalid characters"
+        - ip_api_key is not a string of letters, digits, - and _
 
 It warns, and carries on, with:
 
+    "Ignoring cache: it must be an object with get() and set() methods"
+        - cache is not an object, or is missing one of them
     "Ignoring '...' in the supported list: not a language code"
         - an entry of the supported list is not a language tag
     "Cache get failed: ..."
         - the cache died while looking up saved answers
     "Discarding malformed cache entry for ..."
-        - the saved answers were not in the shape CGI::Lingua writes
+        - the saved answers were not in the shape CGI::Lingua writes, or
+          contradicted each other
+    "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"
+        - an entry of geo_providers cannot be used
+    "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"
+        - an entry of timezone_providers cannot be used
+    "Ignoring timeout '...': not a positive number of seconds; using 10"
+        - timeout, from new() or Object::Configure, is not usable
 
 =head3 PSEUDOCODE
 
     1. Read the arguments with Params::Get
-    2. If called on an object, return a copy with the new arguments on top
+    2. If called on an object, return a copy with the new arguments on top,
+       checking any logger as in step 3 and any supported list as in step 5
     3. If logger is an object, check that it has warn, info and error
     4. Merge in config_file and environment settings with Object::Configure
     5. Check supported (required; string of 2-5 characters, or an arrayref)
@@ -574,108 +914,171 @@ It warns, and carries on, with:
 
 =cut
 
+# Major premise: A cache is used only through get() and set().
+# Minor premise: Anything a caller passed as cache.
+# Impossible: True for an object lacking either.
+sub _is_cache
+{
+	my $cache = shift;
+
+	return Scalar::Util::blessed($cache) && $cache->can('get') && $cache->can('set');
+}
+
+# info is asked for lang() on every request.  CGI::Info provides lang() through
+# AUTOLOAD, so can('lang') alone is not enough of a test.
+# Major premise: A usable info object answers lang().
+# Minor premise: None, or anything a caller passed as info.
+# Impossible: Returning for a defined value that cannot be asked.
+sub _check_info
+{
+	my $info = shift;
+
+	return unless(defined($info));
+	return if(Scalar::Util::blessed($info) && ($info->can('lang') || $info->can('AUTOLOAD')));
+	Carp::croak('info must be an object with a lang() method');
+}
+
+# Major premise: An object always holds a checked list of supported
+#	languages.
+# Minor premise: Arguments from the caller, a config file or the
+#	environment; a class or an object.
+# Impossible: An object with no list, a logger without warn/info/error, an
+#	info object that cannot be asked for lang().
 sub new
 {
 	my $class = shift;
-	my $params = Params::Get::get_params('supported', @_);
+	# A copy needs no arguments; get_params() would croak without any
+	my $params = (ref($class) && !@_) ? {} : Params::Get::get_params('supported', @_);
 
 	# Handle ::new() misuse
 	if(!defined($class)) {
-		if($params) {
-			# Object::Configure has not run yet, so the logger may still be in
-			# one of its raw forms (arrayref, hashref, file name)
-			my $logger = $params->{'logger'};
-			if(Scalar::Util::blessed($logger) && $logger->can('error')) {
-				$logger->error(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
-			}
-			Carp::croak(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
+		# get_params() has croaked or returned a hash reference.
+		# Object::Configure has not run yet, so the logger may still be in
+		# one of its raw forms (arrayref, hashref, file name)
+		my $logger = $params->{'logger'};
+		if(Scalar::Util::blessed($logger) && $logger->can('error')) {
+			$logger->error(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
 		}
-		$class = __PACKAGE__;
+		Carp::croak(__PACKAGE__ . ' use ->new() not ::new() to instantiate');
 	} elsif(ref($class)) {
 		# Clone: overlay new params onto existing object state
-		$params->{_supported} ||= $params->{supported} if defined $params->{'supported'};
+		# Premise: keys starting "_" are the object's state.  Conclusion:
+		# a caller may not set them.
+		$params = { map { $_ => $params->{$_} } grep { !/\A_/ } keys %{$params} };
+
+		# A copy's logger is checked, and built from its raw forms, as a
+		# new object's is; first, so that it hears of the other arguments
+		if(defined(my $logger = $params->{'logger'})) {
+			_check_logger($logger);
+			if(!Scalar::Util::blessed($logger)) {
+				local ($@, $!);
+				my $built = Object::Configure::configure(ref($class), { logger => $logger });
+				$params = { %{$params}, logger => $built->{'logger'} };	# the hash may be the caller's
+			}
+		}
+
+		# A copy's list obeys the same invariant as a new object's
+		$params->{'supported'} ||= $params->{'supported_languages'} if($params->{'supported_languages'});
+		if(defined($params->{'supported'})) {
+			$params->{_supported} = _check_supported($params->{'supported'}, $params->{'logger'} || $class->{'logger'});
+		}
+		if(defined($params->{'geo_providers'})) {
+			$params->{_geo_providers} = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'} || $class->{'logger'});
+		}
+		if(defined($params->{'timezone_providers'})) {
+			$params->{_timezone_providers} = _check_timezone_providers($params->{'timezone_providers'}, $params->{'logger'} || $class->{'logger'});
+		}
+		_check_ip_api_key($params->{'ip_api_key'});
+		# A key given to a copy that named no services selects ip-api.com
+		if($params->{'ip_api_key'} && !defined($params->{'timezone_providers'}) && !defined($class->{'timezone_providers'})) {
+			$params->{_timezone_providers} = _check_timezone_providers(_keyed_tz_providers($params->{'ip_api_key'}));
+		}
+		if(defined($params->{'timeout'})) {
+			$params->{'timeout'} = _check_timeout($params->{'timeout'}, $params->{'logger'} || $class->{'logger'});
+		}
+		_check_info($params->{'info'});
+		if(defined($params->{'cache'}) && !_is_cache($params->{'cache'})) {
+			_notify($params->{'logger'} || $class->{'logger'}, $BAD_CACHE_MSG);
+			delete $params->{'cache'};	# keep the original's
+		}
+		# Premise: some arguments are held under a private name.
+		# Conclusion: a copy must store them there, or they do nothing.
+		foreach my $name (qw(cache info syslog)) {
+			$params->{"_$name"} = $params->{$name} if(defined($params->{$name}));
+		}
+		foreach my $name (qw(dont_use_ip debug)) {
+			$params->{"_$name"} = $params->{$name} || 0 if(exists($params->{$name}));
+		}
 		return bless { %{$class}, %{$params} }, ref($class);
 	}
 
 	# Validate blessed logger objects before Object::Configure runs.
 	# Non-blessed values (arrayrefs, hashrefs) are valid config forms that
 	# Object::Configure knows how to convert into a Log::Abstraction instance.
-	if(defined $params->{'logger'} && Scalar::Util::blessed($params->{'logger'})) {
-		unless(
-			$params->{'logger'}->can('warn')
-			&& $params->{'logger'}->can('info')
-			&& $params->{'logger'}->can('error')
-		) {
-			Carp::croak('Logger must be a blessed object with warn/info/error methods');
-		}
+	_check_logger($params->{'logger'});
+
+	# from_env()'s environment is not configuration: keep it away from
+	# Object::Configure
+	my $env;
+	if(exists($params->{'_env'})) {
+		$params = { %{$params} };
+		$env = delete $params->{'_env'};
+	}
+
+	# A cache without get() and set() is no use.  Drop it here: Object::Configure
+	# 0.27 croaks on one, and a caller's mistake must not take down the request.
+	my $bad_cache = defined($params->{'cache'}) && !_is_cache($params->{'cache'});
+	if($bad_cache) {
+		$params = { %{$params} };	# the hash may be the caller's
+		delete $params->{'cache'};
 	}
 
 	# Object::Configure runs evals and file tests; keep them off the caller's $@ and $!
 	$params = do { local ($@, $!); Object::Configure::configure($class, $params) };
 
+	# Said only now, so that it goes to the logger Object::Configure built
+	if($bad_cache) {
+		_notify($params->{'logger'}, $BAD_CACHE_MSG);
+	}
+
 	# Normalise supported / supported_languages alias
 	$params->{'supported'} ||= $params->{'supported_languages'};
-	if(defined($params->{supported})) {
-		# Validate supported type/length
-		if(ref($params->{supported})) {
-			if(ref($params->{supported}) ne 'ARRAY') {
-				Carp::croak('List of supported languages must be an array ref');
-			}
-		} elsif((length($params->{supported}) < 2) || (length($params->{supported}) > 5)) {
-			Carp::croak('Supported languages must be the short code');
-		}
-	} else {
+	unless(defined($params->{supported})) {
 		if(my $logger = $params->{'logger'}) {
 			$logger->error('You must give a list of supported languages');
 		}
 		Carp::croak('You must give a list of supported languages');
 	}
+	my $supported = _check_supported($params->{'supported'}, $params->{'logger'});
 
 	my $cache = $params->{cache};
 	my $info  = $params->{info};
 
-	# info is asked for lang() on every request.  CGI::Info provides lang()
-	# through AUTOLOAD, so can('lang') alone is not enough of a test.
-	if(defined($info) && !(Scalar::Util::blessed($info) && ($info->can('lang') || $info->can('AUTOLOAD')))) {
-		Carp::croak('info must be an object with a lang() method');
-	}
+	_check_info($info);
 
-	# Keep only entries that are language tags ("en", "en-gb", "es-419").
-	# undef, references (including a list that contains itself), '' and words
-	# such as "english" could never match and would make I18N::AcceptLanguage
-	# warn; say so rather than drop them silently.
-	my @supported;
-	for my $item (ref($params->{supported}) ? @{$params->{supported}} : ($params->{'supported'})) {
-		my $entry = $item;	# a copy: the loop variable aliases the caller's array
-		if(defined($entry) && !ref($entry) && ($entry =~ $SUPPORTED_RE)) {
-			if(lc($entry) eq $DEPRECATED_EN_UK) {
-				# Same rule as the header: en-uk is en-gb
-				my $msg = "Resetting country code to GB for $entry";
-				if(Scalar::Util::blessed($params->{'logger'}) && $params->{'logger'}->can('warn')) {
-					$params->{'logger'}->warn($msg);
-				} else {
-					Carp::carp($msg);
-				}
-				$entry = $CANONICAL_EN_GB;
-			}
-			push @supported, $entry;
-			next;
-		}
-		my $msg = q{Ignoring '} . _printable($entry) . q{' in the supported list: not a language code};
-		if(Scalar::Util::blessed($params->{'logger'}) && $params->{'logger'}->can('warn')) {
-			$params->{'logger'}->warn($msg);
-		} else {
-			Carp::carp($msg);
-		}
-	}
+	my $geo_providers = _check_geo_providers($params->{'geo_providers'}, $params->{'logger'});
+	my $tz_providers = _check_timezone_providers($params->{'timezone_providers'} // _keyed_tz_providers($params->{'ip_api_key'}), $params->{'logger'});
+	_check_ip_api_key($params->{'ip_api_key'});
+	# After Object::Configure, which may have set it from a file or the
+	# environment (as a string)
+	my $timeout = _check_timeout($params->{'timeout'}, $params->{'logger'});
+
+	# Keys starting "_" are the object's state, which no argument, file or
+	# environment variable may set: it would skip every check.  The ones
+	# Object::Configure adds for reloading its files stay.
+	delete @{$params}{grep { /\A_/ && !/\A_config_(?:file|files|sections)\z/ } keys %{$params}};
 
 	my $self = bless {
 		%{$params},
-		_supported       => \@supported,
+		_supported       => $supported,
 		_cache           => $cache,
 		_info            => $info,
 		_syslog          => $params->{syslog},
 		_dont_use_ip     => $params->{dont_use_ip} || 0,
+		_geo_providers   => $geo_providers,
+		_timezone_providers => $tz_providers,
+		timeout          => $timeout,
+		($env ? (_env => $env) : ()),
 		_have_mmdb       => $GEO_UNKNOWN,
 		_have_ipcountry  => $GEO_UNKNOWN,
 		_have_geoip      => $GEO_UNKNOWN,
@@ -688,34 +1091,31 @@ sub new
 	# its pattern: the cache can be written by others (world-writable /tmp,
 	# unauthenticated Redis), so a hostile entry must not set the logger,
 	# the supported list, dont_use_ip, or an HTML/path payload as a language.
-	if($cache && $ENV{'REMOTE_ADDR'}) {
-		my $key = _build_cache_key($ENV{'REMOTE_ADDR'}, $params, $class, $info);
+	my $request = $self->_env();
+	if($cache && $request->{'REMOTE_ADDR'}) {
+		# Premise: DESTROY builds its key from the checked list.
+		# Conclusion: so must this look-up, or "en-uk" reads one key and
+		# writes another and the cache never hits.
+		my $key = _build_cache_key($request->{'REMOTE_ADDR'}, { supported => $supported }, $class, $info, $request);
 		# No key means REMOTE_ADDR is not a valid address: do not cache
 		if(defined($key) && (my $frozen = _cache_call($params, $cache, 'get', $key))) {
-			# JSON::PP rather than Storable::thaw: Storable can run code via
+			# JSON rather than Storable::thaw: Storable can run code via
 			# STORABLE_thaw hooks in a crafted blob; JSON cannot.  A blob that
 			# is not JSON (e.g. a legacy Storable entry) is quietly rebuilt.
-			my $rc = do { local $@; eval { local $SIG{__DIE__}; JSON::PP::decode_json($frozen) } };
-			if(ref($rc) eq 'HASH') {
-				my @bad = grep {
-					defined($rc->{$_}) && (ref($rc->{$_}) || ($rc->{$_} !~ $RESTORABLE{$_}))
-				} sort keys %RESTORABLE;
-				if(@bad) {
+			if(my $rc = _thaw_state($frozen)) {
+				if(_malformed_fields($rc)) {
 					my $msg = "Discarding malformed cache entry for $key";
-					if(Scalar::Util::blessed($params->{'logger'}) && $params->{'logger'}->can('warn')) {
-						$params->{'logger'}->warn($msg);
-					} else {
-						Carp::carp($msg);
-					}
+					_notify($params->{'logger'}, $msg);
 					_cache_call($params, $cache, 'remove', $key);
 				} else {
 					$self->{$_} = $rc->{$_} for grep { defined $rc->{$_} } keys %RESTORABLE;
+					# DESTROY need not decode these bytes a second time
+					$self->{_read} = [ $frozen, $rc ];
 
 					# A lang= CGI parameter overrides the browser, so the
 					# cached language choice may be stale: work it out again
 					if(_info_lang($info)) {
-						delete @{$self}{qw(_slanguage _rlanguage _sublanguage
-							_slanguage_code_alpha2 _sublanguage_code_alpha2)};
+						delete @{$self}{@LANGUAGE_FIELDS};
 					}
 				}
 			}
@@ -724,6 +1124,309 @@ sub new
 
 	return $self;
 }
+
+=head2 from_env($env)
+
+A constructor for L<PSGI> and L<Plack> applications, where the request is in
+a hash (C<$env>) passed to your program instead of in C<%ENV>. The other arguments are
+those of L</new>.
+
+    sub app {
+        my $env = shift;
+        my $l = CGI::Lingua->from_env($env, supported => ['en', 'fr']);
+        return [ 200,
+            [ 'Content-Type' => 'text/plain', @{$l->language_headers()} ],
+            [ $l->language() ] ];
+    }
+
+The object takes its own copy of these values, and never reads them from
+C<%ENV>: C<REMOTE_ADDR>, C<HTTP_ACCEPT_LANGUAGE>, C<HTTP_USER_AGENT>,
+C<HTTP_CF_IPCOUNTRY>, C<GEOIP_COUNTRY_CODE>, C<LC_ALL>, C<LC_MESSAGES> and
+C<LANG>. So objects for different requests can be used side by side, and
+changing C<%env> afterwards makes no difference to them. Create one object
+for each request.
+
+Settings of the whole program, such as C<CGI__Lingua__timeout> or
+C<http_proxy>, still come from C<%ENV>.
+
+A L<CGI::Info> object given as C<info> reads C<%ENV> itself. Under PSGI, pass
+instead any object whose C<lang()> method returns the C<lang> parameter.
+
+If there is no C<REMOTE_ADDR> in C<%env>, L</time_zone> gives the time zone of
+the server, as on the command line.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        env       => { type => 'hashref', position => 0 },
+        supported => { type => 'string|arrayref', optional => 0 },
+    }
+
+The other arguments of L</new> may be given too.
+
+=head4 Output
+
+    {
+        type => 'object',
+        isa  => 'CGI::Lingua',
+    }
+
+=head4 Domains
+
+    Input          Valid                         Invalid and the result
+    -------------  ----------------------------  ---------------------------------
+    env            a hash reference, even empty  anything else: croak
+    values in env  plain strings                 references and undef are left out
+
+=head3 EXAMPLE
+
+    my $l = CGI::Lingua->from_env(
+        { HTTP_ACCEPT_LANGUAGE => 'fr', REMOTE_ADDR => '8.8.8.8' },
+        supported => ['en', 'fr'],
+    );
+    print $l->language(), "\n";	# French
+
+=head3 MESSAGES
+
+C<from_env()> dies with the messages of L</new>, and:
+
+    "from_env: env must be a hash reference"
+        - the first argument is not a hash reference
+
+=cut
+
+# Major premise: Only @REQUEST_KEYS describe a request.
+# Minor premise: Any hash, which may hold references or other keys.
+# Impossible: A reference as a request value; an answer carried over from
+#	another object.
+sub from_env
+{
+	my ($class, $env, @args) = @_;
+
+	Carp::croak('from_env: env must be a hash reference') unless(ref($env) eq 'HASH');
+
+	# A new object even when called on one: a copy would keep the answers
+	# worked out for another request
+	$class = ref($class) if(ref($class));
+
+	my $params = Params::Get::get_params('supported', @args);
+	my %request = map { $_ => $env->{$_} } grep { defined($env->{$_}) && !ref($env->{$_}) } @REQUEST_KEYS;
+
+	return $class->new({ %{$params || {}}, _env => \%request });
+}
+
+# -- _env ------------------------------------------------------------------
+# Purpose:      The request this object is about: from_env()'s copy, else %ENV
+#               as it is now.  Never read a request variable from %ENV directly.
+# Major premise: A request has one source of variables.
+# Minor premise: from_env() stored a copy, or it did not.
+# Impossible: A mixture of the copy and %ENV.
+sub _env
+{
+	my $self = shift;
+
+	return $self->{'_env'} || \%ENV;
+}
+
+# -- _notify ---------------------------------------------------------------
+# Purpose:      Warn where there may be no object yet to warn through.
+# Entry:        $logger -- anything; used only if it is an object with warn()
+#               $msg -- the message
+# Major premise: A warning is never lost.
+# Minor premise: The logger may be missing or not yet an object.
+# Impossible: Neither the logger nor carp being told.
+sub _notify
+{
+	my ($logger, $msg) = @_;
+
+	if(Scalar::Util::blessed($logger) && $logger->can('warn')) {
+		$logger->warn($msg);
+	} else {
+		Carp::carp($msg);
+	}
+	return;
+}
+
+# -- _check_logger ---------------------------------------------------------
+# Purpose:      Refuse an object that cannot be used as a logger.
+# Entry:        $logger -- the logger argument, in any form, or undef.
+# Exit:         Returns nothing; croaks on an object without warn/info/error.
+# Major premise: A logger object is told things with warn, info and error.
+# Minor premise: Anything that is not an object is a form that
+#	Object::Configure turns into a Log::Abstraction.
+# Impossible: a blessed logger that lacks one of the three.
+sub _check_logger
+{
+	my $logger = $_[0];
+
+	return unless(Scalar::Util::blessed($logger));
+	unless($logger->can('warn') && $logger->can('info') && $logger->can('error')) {
+		Carp::croak('Logger must be a blessed object with warn/info/error methods');
+	}
+	return;
+}
+
+# -- _check_supported -------------------------------------------------------
+# Major premise: everything that reads _supported treats it as an array
+#                reference of language tags, with no "en-uk".
+# Minor premise: a caller may give new(), or a copy, a string, a list with
+#                junk in it, or some other reference.
+# Conclusion:    every list passes through here before it is stored, so no
+#                reader needs to check it again.
+# Impossible afterwards: a string or hash in _supported; an entry that is
+#                undef, a reference, or not a tag.
+# Entry:         $given -- defined; $logger -- if any
+# Exit:          A new arrayref; the caller's array is not changed.
+# Side Effects:  Croaks for the wrong type; warns about each entry dropped
+#                or rewritten.
+sub _check_supported
+{
+	my ($given, $logger) = @_;
+
+	if(ref($given)) {
+		Carp::croak('List of supported languages must be an array ref') if(ref($given) ne 'ARRAY');
+	} elsif((length($given) < 2) || (length($given) > 5)) {
+		Carp::croak('Supported languages must be the short code');
+	}
+
+	# Keep only entries that are language tags ("en", "en-gb", "es-419").
+	# undef, references (including a list that contains itself), '' and words
+	# such as "english" could never match and would make I18N::AcceptLanguage
+	# warn; say so rather than drop them silently.
+	my @supported;
+	for my $item (ref($given) ? @{$given} : ($given)) {
+		my $entry = $item;	# a copy: the loop variable aliases the caller's array
+		unless(defined($entry) && !ref($entry) && ($entry =~ $SUPPORTED_RE)) {
+			_notify($logger, q{Ignoring '} . _printable($entry) . q{' in the supported list: not a language code});
+			next;
+		}
+		if(lc($entry) eq $DEPRECATED_EN_UK) {
+			# Same rule as the header: en-uk is en-gb
+			_notify($logger, "Resetting country code to GB for $entry");
+			$entry = $CANONICAL_EN_GB;
+		}
+		push @supported, $entry;
+	}
+	return \@supported;
+}
+
+# -- _check_providers ------------------------------------------------------
+# Purpose:      Turn a geo_providers or timezone_providers argument into the
+#               list that is walked.
+# Entry:        $arg -- the argument's name, for messages
+#               $wanted -- undef (use the default), a name, or an arrayref of
+#                          names and { url => ..., field => ... } hashes
+#               $builtins -- hashref of the known names
+#               $default -- arrayref of names
+#               $logger -- new()'s logger, if any
+# Exit:         Arrayref of { name, url, field, throttle }, possibly empty.
+# Side Effects: Croaks for another kind of value; warns about and drops an
+#               entry it cannot use, so a mistake never adds a look-up.
+# Major premise: Only known or well formed providers are ever asked.
+# Minor premise: undef, a name, or an array of names and hashes.
+# Impossible: A URL that is not http(s) with {ip} after the host; a key
+#	printed in a warning.
+sub _check_providers
+{
+	my ($arg, $wanted, $builtins, $default, $logger) = @_;
+
+	$wanted //= [ @{$default} ];
+	$wanted = [ $wanted ] unless ref($wanted);
+	Carp::croak("$arg must be an array ref or a provider name") unless(ref($wanted) eq 'ARRAY');
+
+	my @providers;
+	for my $entry (@{$wanted}) {
+		if(defined($entry) && !ref($entry) && exists($builtins->{$entry})) {
+			push @providers, { name => $entry, %{$builtins->{$entry}} };
+			next;
+		}
+		if(ref($entry) eq 'HASH') {
+			my ($url, $field) = @{$entry}{qw(url field)};
+			if(defined($url) && !ref($url) && ($url =~ $PROVIDER_URL_RE)) {
+				my $host = $1;
+				if(defined($field) && !ref($field) && ($field =~ $PROVIDER_FIELD_RE)) {
+					push @providers, { name => $host, url => $url, field => $field };
+					next;
+				}
+			}
+		}
+		# A hash is not printed: its URL may hold an API key
+		my $what = ref($entry) ? 'a ' . ref($entry) . ' reference' : q{'} . _printable($entry) . q{'};
+		my $msg = "Ignoring $what in $arg: not a known provider or a { url, field } hash";
+		_notify($logger, $msg);
+	}
+	return \@providers;
+}
+
+# Major premise: The two provider lists obey the same rules.
+# Minor premise: They differ only in the known names and the default.
+# Impossible: One list accepting what the other rejects for its form.
+sub _check_geo_providers
+{
+	my ($wanted, $logger) = @_;
+
+	return _check_providers('geo_providers', $wanted, \%GEO_PROVIDERS, \@DEFAULT_GEO_PROVIDERS, $logger);
+}
+
+# Major premise: The two provider lists obey the same rules.
+# Minor premise: They differ only in the known names and the default.
+# Impossible: One list accepting what the other rejects for its form.
+sub _check_timezone_providers
+{
+	my ($wanted, $logger) = @_;
+
+	return _check_providers('timezone_providers', $wanted, \%TZ_PROVIDERS, \@DEFAULT_TZ_PROVIDERS, $logger);
+}
+
+# Major premise: A caller who has a key for a service means to use it.
+# Minor premise: A key, or none, and no timezone_providers.
+# Impossible: A key that is never sent anywhere.
+sub _keyed_tz_providers
+{
+	my $key = shift;
+
+	return $key ? [ @KEYED_TZ_PROVIDERS ] : undef;
+}
+
+# Croak rather than ignore a bad key: ignoring it would send the visitor's
+# address over plain HTTP when the caller asked for HTTPS
+# Major premise: A caller who gives a key has asked for HTTPS.
+# Minor premise: No key, "", a good key or a bad one.
+# Impossible: Silently falling back to plain HTTP because the key is bad.
+sub _check_ip_api_key
+{
+	my $key = shift;
+
+	return if(!defined($key) || (!ref($key) && ($key eq '')));
+	Carp::croak('ip_api_key contains invalid characters') if(ref($key) || ($key !~ $PRO_KEY_RE));
+	return;
+}
+
+# -- _check_timeout --------------------------------------------------------
+# Purpose:      The number of seconds to wait for a web service.
+# Entry:        $value -- the timeout argument, which may come from a config
+#                         file or the environment; undef for the default
+#               $logger -- if any
+# Exit:         A positive number.
+# Side Effects: Warns about any other value and gives the default: a typo in a
+#               config file must not take down the request.
+# Major premise: Every web request has a positive time limit.
+# Minor premise: undef, a number, or a typo from a config file.
+# Impossible: A zero, negative or missing timeout; a die.
+sub _check_timeout
+{
+	my ($value, $logger) = @_;
+
+	return $DEFAULT_TIMEOUT unless(defined($value));
+	return $1 + 0 if(!ref($value) && ($value =~ $TIMEOUT_RE) && ($1 > 0));
+
+	my $msg = q{Ignoring timeout '} . _printable($value) . "': not a positive number of seconds; using $DEFAULT_TIMEOUT";
+	_notify($logger, $msg);
+	return $DEFAULT_TIMEOUT;
+}
+
 # -- _build_cache_key ----------------------------------------------------------
 # Purpose:      Produce a deterministic string key for the per-request cache
 #               entry stored in new() and DESTROY().
@@ -731,24 +1434,28 @@ sub new
 #               $params -- constructor params hashref
 #               $class  -- package name
 #               $info   -- optional CGI::Info object
+#               $env    -- the request's variables, default %ENV
 # Exit:         A plain string key of the form "ip/lang/lang1/lang2/..."
+# Major premise: A key holds only checked values.
+# Minor premise: The address, language and list all come from outside.
+# Impossible: A key without a valid address; CR or LF in a key.
 sub _build_cache_key
 {
-	my ($addr, $params, $class, $info) = @_;
+	my ($addr, $params, $class, $info, $env) = @_;
 
 	# Every part of the key comes from the visitor or the caller, and cache
 	# backends such as Memcached treat CR, LF and spaces in a key as protocol.
 	# So the key is built only from checked values, and there is no key (and
 	# so no caching) when the address is not a valid one.
 	my $ip = _untaint_ip($addr);
-	return undef unless defined($ip);
+	return undef unless(defined($ip) && _is_address($ip));
 	my $key = "$ip/";
 
 	# Include the requested language (if determinable) so different
 	# Accept-Language values get distinct cache slots for the same IP.
 	# Both sources are validated; spaces are not significant in the header.
 	my $l;
-	if(defined($l = _info_lang($info)) || defined($l = $class->_what_language())) {
+	if(defined($l = _info_lang($info)) || defined($l = $class->_what_language($env))) {
 		$l =~ s/[ \t]+//g;
 		$key .= "$l/" if length($l);
 	}
@@ -769,11 +1476,29 @@ sub _build_cache_key
 # Entry:        $raw -- any scalar.
 # Exit:         The address, or undef.  \z, not $, so "1.2.3.4\n" is refused.
 # Notes:        Shape only: country() then range-checks with is_ipv4/is_ipv6.
+# Major premise: REMOTE_ADDR is checked in this one place.
+# Minor premise: Any scalar.
+# Impossible: An answer holding anything but the shape of an address,
+#	including a trailing newline.
 sub _untaint_ip
 {
 	my $raw = shift;
 	return undef unless defined($raw) && !ref($raw);
 	return $raw =~ $IP_SHAPE_RE ? $1 : undef;
+}
+
+# -- _is_address ------------------------------------------------------------
+# Purpose:      Is this an address, not just something shaped like one?
+# Entry:        $ip -- from _untaint_ip().
+# Exit:         True for an IPv4 or IPv6 address.
+# Notes:        The pure-Perl checks, so that no optional module is needed.
+# Major premise: _untaint_ip() passes "bad" and "999.999.999.999".
+# Minor premise: _is_ipv4() and _is_ipv6() check ranges and groups.
+# Impossible: True for either of those.
+sub _is_address
+{
+	my $ip = shift;
+	return _is_ipv4($ip) || _is_ipv6($ip);
 }
 
 # -- _cache_call ----------------------------------------------------------
@@ -787,6 +1512,9 @@ sub _untaint_ip
 #               @args   -- passed to the method unchanged.
 # Exit:         The method's scalar result, or undef if it died.
 # Side Effects: Warns "Cache <method> failed: <error>" on failure.
+# Major premise: The cache only saves time.
+# Minor premise: A backend may die.
+# Impossible: A cache failure reaching the caller, or changing its $@.
 sub _cache_call
 {
 	my ($self, $cache, $method, @args) = @_;
@@ -800,10 +1528,8 @@ sub _cache_call
 	my $msg = "Cache $method failed: $err";
 	if(Scalar::Util::blessed($self)) {
 		$self->_warn({ warning => $msg });
-	} elsif((ref($self) eq 'HASH') && Scalar::Util::blessed($self->{'logger'}) && $self->{'logger'}->can('warn')) {
-		$self->{'logger'}->warn($msg);
 	} else {
-		Carp::carp($msg);
+		_notify((ref($self) eq 'HASH') ? $self->{'logger'} : undef, $msg);
 	}
 	return;
 }
@@ -815,6 +1541,9 @@ sub _cache_call
 #               $self -- optional object to warn through when the value is bad.
 # Exit:         The validated, untainted lang value, or undef if there is none,
 #               the call died, or the value is not a plausible language list.
+# Major premise: lang= is as hostile as any header.
+# Minor premise: No object, a dying one, or any value.
+# Impossible: An answer that does not match $ACCEPT_LANG_RE.
 sub _info_lang
 {
 	my ($info, $self) = @_;
@@ -842,6 +1571,9 @@ sub _info_lang
 # Side Effects: A malformed value is removed and "Discarding malformed cache
 #               entry for <key>" is warned (the value itself is not logged:
 #               it is attacker-controlled).
+# Major premise: The cache is writable by others.
+# Minor premise: A miss, a good value or a poisoned one.
+# Impossible: A value that does not match $re being returned or kept.
 sub _cache_get_valid
 {
 	my ($self, $key, $re) = @_;
@@ -854,41 +1586,113 @@ sub _cache_get_valid
 	return;
 }
 
+# -- _thaw_state -----------------------------------------------------------
+# Purpose:      Decode an object's cache entry, as saved by DESTROY.
+# Entry:        $frozen -- whatever the cache returned.
+# Exit:         A hashref, or undef if it is not a JSON object.
+# Major premise: Reading a cache entry never runs code.
+# Minor premise: Any scalar.
+# Impossible: Anything but a hash reference or undef.
+sub _thaw_state
+{
+	my $frozen = shift;
+
+	return undef unless defined($frozen);
+	local $@;
+	my $rc = eval { local $SIG{__DIE__}; JSON::MaybeXS::decode_json($frozen) };
+	return (ref($rc) eq 'HASH') ? $rc : undef;
+}
+
+# -- _malformed_fields -----------------------------------------------------
+# Purpose:      Name the fields of a decoded cache entry that do not have the
+#               shape CGI::Lingua stores.
+# Entry:        $state -- hashref from _thaw_state().
+# Exit:         The names, or the empty list if the entry may be used.
+# Major premise: Each restorable field has one shape.
+# Minor premise: A decoded entry from outside.
+# Impossible: A field outside %RESTORABLE being judged, or restored.
+sub _malformed_fields
+{
+	my $state = shift;
+
+	my @bad = grep {
+		defined($state->{$_}) && (ref($state->{$_}) || ($state->{$_} !~ $RESTORABLE{$_}))
+	} sort keys %RESTORABLE;
+	return @bad if(@bad);
+
+	# The language fields are worked out together, so they must agree: no
+	# code without a language that matched, and no region or match without
+	# a code
+	my @codes = grep { defined($state->{$_}) } qw(_slanguage_code_alpha2 _sublanguage_code_alpha2 _sublanguage_code);
+	my $language = $state->{_slanguage} // '';
+	return @codes if($language eq $UNKNOWN);
+	return if(defined($state->{_slanguage_code_alpha2}));
+	return (($language ne '') ? '_slanguage' : (), grep { $_ eq '_sublanguage_code_alpha2' } @codes);
+}
+
 # Some of the information takes a long time to work out, so cache what we can
+# Major premise: A cache entry only ever gains answers.
+# Minor premise: The object knows some, all or none of them.
+# Impossible: A write with nothing new; a mixture of two negotiations; a
+#	change to the caller's $@.
 sub DESTROY {
 	# Destructors run at arbitrary points, e.g. while the caller is examining $@
 	local ($@, $!);
 	if(defined($^V) && ($^V ge 'v5.14.0')) {
 		return if ${^GLOBAL_PHASE} eq 'DESTRUCT';
 	}
-	return unless $ENV{'REMOTE_ADDR'};
-
 	my $self = shift;
 	return unless ref($self);
+
+	my $request = $self->_env();
+	return unless $request->{'REMOTE_ADDR'};
 
 	my $cache = $self->{_cache};
 	return unless $cache;
 
 	my $key = _build_cache_key(
-		$ENV{'REMOTE_ADDR'},
+		$request->{'REMOTE_ADDR'},
 		{ supported => $self->{_supported} },
 		ref($self),
 		$self->{_info},
+		$request,
 	);
 	return unless defined($key);	# REMOTE_ADDR is not a valid address
-	return if $self->_cache_call($cache, 'get', $key);
+
+	# Add what this object worked out to what the entry already holds.  An
+	# earlier object may have saved only the country, say, or nothing at all,
+	# and that must not stop the rest from being saved.  What is there wins;
+	# an entry new() would not accept is replaced.
+	#
+	# Premise 1: the entry is still read, as it may have changed or gone.
+	# Premise 2: the same bytes decode to the same fields.
+	# Conclusion: what new() decoded and checked can stand for them.
+	my $frozen = $self->_cache_call($cache, 'get', $key);
+	my $old;
+	if($self->{_read} && defined($frozen) && ($frozen eq $self->{_read}[0])) {
+		$old = $self->{_read}[1];
+	} else {
+		$old = _thaw_state($frozen);
+		$old = {} if(!$old || _malformed_fields($old));
+	}
+
+	# Only the fields new() will accept back (see %RESTORABLE): not loggers,
+	# file handles or geo-module objects
+	my %state = map { $_ => $old->{$_} } keys %RESTORABLE;
+	my $added;
+	for my $group (\@LANGUAGE_FIELDS, \@COUNTRY_FIELDS) {
+		my $marker = $group->[0];
+		next if(defined($state{$marker}) || !defined($self->{$marker}));
+		$state{$_} = $self->{$_} for @{$group};
+		$added = 1;
+	}
+	return unless($added);
 
 	$self->_debug("Storing self in cache as $key");
 
-	# Serialise only the computed state -- not loggers, file handles, or
-	# geo-module objects (they are re-initialised on next construction).
-	# JSON::PP is used instead of Storable so that a compromised cache backend
+	# JSON is used instead of Storable so that a compromised cache backend
 	# cannot deliver a blob that executes code via STORABLE_thaw hooks.
-	# Only the fields new() will accept back (see %RESTORABLE).  _sublanguage
-	# used to be left out, so sublanguage() was undef after a restore.
-	my %state = map { $_ => $self->{$_} } keys %RESTORABLE;
-
-	$self->_cache_call($cache, 'set', $key, JSON::PP::encode_json(\%state), $CACHE_TTL_LONG);
+	$self->_cache_call($cache, 'set', $key, JSON::MaybeXS::encode_json(\%state), $CACHE_TTL_LONG);
 }
 
 =head2 language
@@ -919,6 +1723,22 @@ It never returns C<undef>.
         min  => 1,
     }
 
+=head4 Domains
+
+No arguments. The request is the input:
+
+    Input                 Valid                      Invalid and the result
+    --------------------  -------------------------  ------------------------------
+    HTTP_ACCEPT_LANGUAGE  1 to 256 of A-Z a-z 0-9    257 or more, other characters:
+                          - , ; = . * space tab      ignored with a warning
+    q value               0 (refused), or up to 1    above 1, negative, 4 decimals:
+                          with at most 3 decimals    the tag is dropped
+    lang parameter        as HTTP_ACCEPT_LANGUAGE;   ignored with a warning
+                          it is used first
+    LC_ALL, LC_MESSAGES,  1 to 256 of A-Z a-z 0-9    ignored with a warning, and no
+    LANG                  _ . - @; C and POSIX name  later variable is read
+                          no language
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'fr,en;q=0.9';
@@ -944,8 +1764,16 @@ It also warns when it changes the deprecated tag C<en-uk> into C<en-gb>:
 
     "Resetting country code to GB for ..."
 
+and when it cannot name the region of the tag that it matched, in which case
+L</sublanguage> is C<'Unknown'>:
+
+    "Can't determine values for ..."
+
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub language {
 	my $self = $_[0];
 
@@ -970,8 +1798,15 @@ Another name for L</language>. It takes no arguments and returns the same value.
         min  => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =cut
 
+# Major premise: An alias gives its method's answer.
+# Minor premise: It is called with the same object.
+# Impossible: An answer that differs from that method's.
 sub preferred_language
 {
 	my $self = shift;
@@ -996,8 +1831,15 @@ L<Locale::Object::Language> object is expected.
         min  => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =cut
 
+# Major premise: An alias gives its method's answer.
+# Minor premise: It is called with the same object.
+# Impossible: An answer that differs from that method's.
 sub name {
 	my $self = $_[0];
 	return $self->language();
@@ -1025,6 +1867,10 @@ language is just C<en>, or when no language was found.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'en-gb';
@@ -1033,6 +1879,9 @@ language is just C<en>, or when no language was found.
 
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub sublanguage {
 	my $self = $_[0];
 
@@ -1065,6 +1914,10 @@ C<supported> list (that is, when L</language> returns C<'Unknown'>).
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'en-gb';
@@ -1073,6 +1926,9 @@ C<supported> list (that is, when L</language> returns C<'Unknown'>).
 
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub language_code_alpha2 {
 	my $self = $_[0];
 
@@ -1101,8 +1957,15 @@ Another name for L</language_code_alpha2>, kept so that old programs still work.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =cut
 
+# Major premise: An alias gives its method's answer.
+# Minor premise: It is called with the same object.
+# Impossible: An answer that differs from that method's.
 sub code_alpha2 {
 	my $self = $_[0];
 	return $self->language_code_alpha2();
@@ -1130,6 +1993,10 @@ Returns C<undef> when there is no variant.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'en-gb';
@@ -1138,11 +2005,65 @@ Returns C<undef> when there is no variant.
 
 =cut
 
+# Major premise: The language is negotiated at most once, on first use.
+# Minor premise: _find_language() always leaves _slanguage true.
+# Impossible: A second negotiation on the same object.
 sub sublanguage_code_alpha2 {
 	my $self = $_[0];
 
 	$self->_find_language() unless $self->{_slanguage};
 	return $self->{_sublanguage_code_alpha2};
+}
+
+=head2 sublanguage_code
+
+Returns the region code of the variant of the chosen language, in lower case:
+a two-letter country code (C<'gb'>), a three-digit UN M.49 area (C<'419'>,
+Latin America and the Caribbean, as in C<es-419>), or a three-letter country
+code (C<'arg'>) if that is how your C<supported> list spells it.
+
+It differs from L</sublanguage_code_alpha2> only for the three-character
+codes, for which that method returns C<undef>.
+
+Returns C<undef> when there is no variant.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {}
+
+=head4 Output
+
+    {
+        type     => 'string',
+        min      => 2,
+        max      => 3,
+        optional => 1,
+    }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
+=head3 EXAMPLE
+
+    local $ENV{HTTP_ACCEPT_LANGUAGE} = 'es-419';
+    my $l = CGI::Lingua->new(supported => ['es-419']);
+    print $l->sublanguage_code(), "\n";	# 419
+    print $l->sublanguage(), "\n";	# Latin America and the Caribbean
+
+=cut
+
+# Major premise: Any kind of region has one accessor.
+# Minor premise: _sublanguage_code is set, or only the two letter field (an
+#	old cache entry).
+# Impossible: Two different regions from one negotiation.
+sub sublanguage_code {
+	my $self = $_[0];
+
+	$self->_find_language() unless $self->{_slanguage};
+	return $self->{_sublanguage_code} // $self->{_sublanguage_code_alpha2};
 }
 
 =head2 requested_language
@@ -1171,6 +2092,10 @@ It never returns C<undef>.
         min  => 1,
     }
 
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'en-gb';
@@ -1185,13 +2110,317 @@ It never returns C<undef>.
 
 =cut
 
+# Major premise: The answer is always a string.
+# Minor premise: _find_language() sets 'Unknown' before anything else.
+# Impossible: undef.
 sub requested_language {
 	my $self = $_[0];
 
 	$self->_find_language() unless $self->{_rlanguage};
-	# _find_language() can leave it undef; the API promises a string
-	$self->{_rlanguage} //= 'Unknown';
 	return $self->{_rlanguage};
+}
+
+=head2 lookup_chain
+
+Returns a reference to an array of the language tags to try for this visitor,
+best first, following the "lookup" scheme of RFC 4647 (section 3.4).
+
+The visitor's choices are taken from the same place as for L</language>:
+the C<lang> parameter, then C<Accept-Language>, then the locale when run on
+the command line. Each choice, in the order of its C<q> value, is followed by
+ever shorter forms of itself. For
+C<Accept-Language: zh-Hant-TW, fr-CA;q=0.8> the answer is
+
+    ['zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA', 'fr']
+
+Tags are given their usual spelling (C<zh-Hant-TW>), C<_> becomes C<->, and
+C<en-uk> becomes C<en-GB>. A tag given C<q=0>, or a C<q> that is not valid
+(see L</language>), is left out, as are C<*> and
+anything that is not a language tag. Each tag holds only letters, digits and
+C<->, so it is safe to use in a file name.
+
+The array is empty when the visitor expresses no preference. The visitor's IP
+address is not used.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {}
+
+=head4 Output
+
+    {
+        type => 'arrayref',
+    }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
+=head3 EXAMPLE
+
+    for my $tag (@{$l->lookup_chain()}) {
+        if(-r "messages/$tag.json") {
+            load("messages/$tag.json");
+            last;
+        }
+    }
+
+=cut
+
+# Major premise: A tag refused with q=0 is never offered.
+# Minor premise: Truncating another tag could produce it again.
+# Impossible: A repeated, refused or unsafe tag; the IP address having a
+#	say.
+sub lookup_chain
+{
+	my $self = shift;
+	local ($@, $!);
+
+	my $wanted = $self->_what_language();
+	return [] unless(defined($wanted));
+
+	# Tags refused with q=0 must not come back as the short form of another
+	my %refused;
+	for my $item (split(/,/, $wanted)) {
+		my ($tag, $q) = _parse_weight($item);
+		$refused{lc(_canonical_tag($tag))} = 1 if(defined($q) && ($q == 0) && ($tag =~ $RANGE_RE));
+	}
+
+	my (@chain, %seen);
+	for my $token (@{$self->_sorted_tokens($wanted)}) {
+		my $range = $token->[0];
+		next unless($range =~ $RANGE_RE);
+		my @subtags = split(/-/, _canonical_tag($range));
+		while(@subtags) {
+			my $tag = join('-', @subtags);
+			push @chain, $tag unless($refused{lc($tag)} || $seen{lc($tag)}++);
+			pop @subtags;
+			# A lone letter or digit only introduces what followed it
+			pop @subtags while(@subtags && (length($subtags[-1]) == 1));
+		}
+	}
+	return \@chain;
+}
+
+=head2 lookup($default)
+
+Returns the entry of your C<supported> list that best suits the visitor, by
+RFC 4647 lookup: the first tag of L</lookup_chain> that is in the list. The
+comparison ignores case and treats C<_> as C<->. The answer is spelt as in
+your list.
+
+When there is none, returns C<$default>, or C<undef> if you give none.
+
+This is stricter and simpler than L</language>, and does not change what that
+returns. A visitor asking for C<en-GB> gets your C<en>, but one asking for
+C<en> does not get your C<en-GB>: list both if you want that. Unlike
+L</language>, it works with tags such as C<zh-Hant> and C<es-419>.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        default => { type => 'string', optional => 1, position => 0 },
+    }
+
+=head4 Output
+
+    {
+        type     => 'string',
+        optional => 1,
+    }
+
+=head4 Domains
+
+    Input    Valid                        Invalid and the result
+    -------  ---------------------------  ----------------------
+    default  any value, including "" and  none
+             text outside ASCII; it is
+             returned unchanged
+
+=head3 EXAMPLE
+
+    my $l = CGI::Lingua->new(supported => ['en', 'zh-Hant']);
+    # Accept-Language: zh-Hant-TW
+    print $l->lookup('en'), "\n";	# zh-Hant
+
+=cut
+
+# Major premise: _supported is an array of tags (see _check_supported).
+# Minor premise: The chain may be empty.
+# Impossible: An answer that is neither in the list nor the default.
+sub lookup
+{
+	my ($self, $default) = @_;
+
+	my %supported;
+	for my $entry (@{$self->{_supported}}) {
+		(my $key = lc($entry)) =~ tr/_/-/;
+		$supported{$key} //= $entry;
+	}
+
+	for my $tag (@{$self->lookup_chain()}) {
+		return $supported{lc($tag)} if(exists($supported{lc($tag)}));
+	}
+	return $default;
+}
+
+=head2 content_language
+
+Returns the tag of the language negotiated by L</language>, for the HTTP
+C<Content-Language> header or the HTML C<lang> attribute: for example C<'en'>
+or C<'en-GB'>.
+
+Returns C<undef> when L</language> is C<'Unknown'>.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {}
+
+=head4 Output
+
+    {
+        type     => 'string',
+        optional => 1,
+    }
+
+=head4 Domains
+
+No arguments. The domain is that of the request: see L</language>.
+
+=head3 EXAMPLE
+
+    my $tag = $l->content_language() // 'en';
+    print qq{<html lang="$tag">\n};
+
+=cut
+
+# Major premise: A region means nothing without a language.
+# Minor premise: The code and the region are each known or not.
+# Impossible: A tag that starts with a hyphen or a region alone.
+sub content_language
+{
+	my $self = shift;
+
+	my $code = $self->language_code_alpha2();
+	return undef unless($code);
+	my $region = $self->sublanguage_code();
+	return $region ? "$code-" . uc($region) : $code;
+}
+
+=head2 language_headers
+
+Returns the HTTP headers that describe the choice of language, as a reference
+to an array of names and values, the form PSGI uses:
+
+    ['Content-Language' => 'en-GB', 'Vary' => 'Accept-Language']
+
+C<Vary> tells caches that the page depends on the C<Accept-Language> header of
+the request, so it is always returned. C<Content-Language> is left out when
+there is no language to name.
+
+Takes these optional arguments, as a list:
+
+=over 4
+
+=item * C<vary>
+
+The C<Vary> value your program already has, for example C<'Cookie'>.
+C<Accept-Language> is added to it unless it is there, or the value is C<*>.
+
+=item * C<content_language>
+
+The tag of the language you are really sending, if it is not
+L</content_language>, for example the answer from L</lookup($default)>.
+
+=back
+
+B<Caching:> if the language can come from the visitor's IP address (no
+C<dont_use_ip>), C<Vary> cannot express that, so do not let shared caches keep
+the page (for example send C<Cache-Control: private>).
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        vary             => { type => 'string', optional => 1 },
+        content_language => { type => 'string', optional => 1 },
+    }
+
+=head4 Output
+
+    {
+        type => 'arrayref',
+    }
+
+=head4 Domains
+
+    Input             Valid                         Invalid and the result
+    ----------------  ----------------------------  ------------------------------
+    vary              0 to 1024 of A-Z a-z 0-9      longer, CR, LF, others:
+                      - _ * , space tab             warning; the value is dropped
+    content_language  tags of 1 to 8 letters, then  "" and anything else: warning,
+                      subtags of 1 to 8, separated  no Content-Language
+                      by commas; undef for the
+                      negotiated one
+
+=head3 EXAMPLE
+
+    my %headers = @{$l->language_headers(vary => 'Cookie')};
+    print "$_: $headers{$_}\r\n" for sort keys %headers;
+
+    # Name the language found by lookup()
+    my $headers = $l->language_headers(content_language => $l->lookup('en'));
+
+=head3 MESSAGES
+
+These are warnings. C<language_headers()> does not die.
+
+    "language_headers: ignoring an invalid vary value"
+        - vary holds characters that do not belong in a list of header names
+    "language_headers: ignoring an invalid content_language"
+        - content_language is not a language tag, or a list of them; no
+          Content-Language header is returned
+
+=cut
+
+# Major premise: No CR or LF goes into a header.
+# Minor premise: Both arguments may come from the visitor.
+# Impossible: A response without Vary: Accept-Language or "*"; an injected
+#	header.
+sub language_headers
+{
+	my ($self, %args) = @_;
+	my @headers;
+
+	my $language = $args{'content_language'};
+	if(defined($language) && (ref($language) || ($language !~ $CONTENT_LANGUAGE_RE))) {
+		$self->_warn({ warning => 'language_headers: ignoring an invalid content_language' });
+		$language = undef;
+	} elsif(!defined($language)) {
+		$language = $self->content_language();
+	}
+	push @headers, 'Content-Language' => $language if(defined($language));
+
+	# Both arguments go into a response header: no CR or LF
+	my $vary = $args{'vary'} // '';
+	if(ref($vary) || ($vary !~ $VARY_RE)) {
+		$self->_warn({ warning => 'language_headers: ignoring an invalid vary value' });
+		$vary = '';
+	}
+	my @fields = grep { length } split(/[\s,]+/, $vary);
+	unless(grep { ($_ eq '*') || (lc($_) eq lc($VARY_FIELD)) } @fields) {
+		push @fields, $VARY_FIELD;
+	}
+	push @headers, 'Vary' => join(', ', @fields);
+
+	return \@headers;
 }
 
 # -- _find_language ---------------------------------------------------------
@@ -1201,6 +2430,9 @@ sub requested_language {
 # Entry:        $self->{_slanguage} must be undef (guards repeated calls).
 # Exit:         $self->{_slanguage} is set to a language name or 'Unknown'.
 # Side Effects: Populates _rlanguage, _sublanguage, *_code_alpha2 fields.
+# Major premise: Afterwards _slanguage is true: a name or $UNKNOWN.
+# Minor premise: A header, a locale, a lang= value or nothing.
+# Impossible: An IP look-up when dont_use_ip is set.
 sub _find_language
 {
 	my $self = shift;
@@ -1210,27 +2442,16 @@ sub _find_language
 
 	$self->_trace('Entered _find_language');
 
-	$self->{_rlanguage} = 'Unknown';
-	$self->{_slanguage} = 'Unknown';
+	# Nothing left over, say from a cache entry holding only some of the
+	# fields, may be mixed with what is about to be worked out
+	delete @{$self}{@LANGUAGE_FIELDS};
+	$self->{_rlanguage} = $UNKNOWN;
+	$self->{_slanguage} = $UNKNOWN;
 
 	my $http_accept_language = $self->_what_language();
 
-	# RFC 7231 section 5.3.1: q=0 means "not acceptable", so drop those tags
-	# before matching, or "fr;q=0, en;q=0.5" would choose French.  A q value
-	# outside the RFC grammar (0 to 1, at most three decimals: "q=abc",
-	# "q=1e309", "q=-1") makes the tag malformed, so drop it too, rather than
-	# let I18N::AcceptLanguage guess and warn.
-	if(defined($http_accept_language) && ($http_accept_language =~ /;\s*q\s*=/i)) {
-		my @acceptable;
-		for my $tag (split(/\s*,\s*/, $http_accept_language)) {
-			if($tag =~ /;\s*q\s*=\s*(\S*?)\s*\z/i) {
-				my $q = $1;
-				next unless $q =~ /^(?:0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/;
-				next if $q == 0;
-			}
-			push @acceptable, $tag;
-		}
-		$http_accept_language = @acceptable ? join(',', @acceptable) : undef;
+	if(defined($http_accept_language) && ($http_accept_language =~ $WEIGHT_RE)) {
+		$http_accept_language = _acceptable_tags($http_accept_language);
 		$self->_debug('Accept-Language after dropping unacceptable tags: ', $http_accept_language // '(none)');
 	}
 
@@ -1238,7 +2459,7 @@ sub _find_language
 		$self->_debug(
 			"language wanted: $http_accept_language, "
 			. 'languages supported: '
-			. join(', ', @{$self->{_supported}} // '')
+			. join(', ', @{$self->{_supported}})
 		);
 
 		# Normalise the deprecated en-uk tag that some browsers send, wherever
@@ -1267,12 +2488,12 @@ sub _find_language
 
 		# Last-chance: 2-char or xx-xx header where we have no match
 		if(
-			((!$self->{_rlanguage}) || ($self->{_rlanguage} eq 'Unknown'))
-			&& ((length($http_accept_language) == 2) || ($http_accept_language =~ /^..-..$/))
+			((!$self->{_rlanguage}) || ($self->{_rlanguage} eq $UNKNOWN))
+			&& ((length($http_accept_language) == 2) || ($http_accept_language =~ /\A..-(?:..|[0-9]{3})\z/))
 		) {
-			$self->{_rlanguage} = $self->_code2language($http_accept_language) || 'Unknown';
+			$self->{_rlanguage} = $self->_code2language($http_accept_language) || $UNKNOWN;
 		}
-		$self->{_slanguage} = 'Unknown';
+		$self->{_slanguage} = $UNKNOWN;
 	}
 
 	return if $self->{_dont_use_ip};
@@ -1281,11 +2502,91 @@ sub _find_language
 	$self->_find_language_from_ip($http_accept_language);
 }
 
+# -- _parse_weight ----------------------------------------------------------
+# Purpose:      Split one entry of an Accept-Language header into its range
+#               and its weight.  The only reading of "q=" in the module.
+# Entry:        $entry -- the text between two commas.
+# Exit:         ($range, $q): $range without outer white space, maybe empty;
+#               $q is 1 when no weight is given, the number given (0 means
+#               "not acceptable"), or undef when what follows "q=" is not a
+#               qvalue of RFC 7231 section 5.3.1.
+# Major premise: The weight is the last thing in an entry, and "q" may be in
+#	either case.
+# Minor premise: There is a weight or there is not.
+# Conclusion: everything after the first "q=" must be a qvalue, so a second
+#	weight or any other text makes the entry malformed.
+# Impossible: A weight below 0 or above 1.
+sub _parse_weight
+{
+	my ($range, $weight) = split($WEIGHT_RE, $_[0], 2);
+	$range //= '';
+	for my $part ($range, $weight) {
+		next unless(defined($part));
+		$part =~ s/\A\s++//;
+		# The look-behind lets a match start only at the first of a run of
+		# spaces, so a long run inside the text is read once, not squared
+		$part =~ s/(?<!\s)\s++\z//;
+	}
+
+	return ($range, 1) unless(defined($weight));
+	return ($range, ($weight =~ $QVALUE_RE) ? $weight + 0 : undef);
+}
+
+# -- _acceptable_tags -------------------------------------------------------
+# Purpose:      Drop the tags that must not be matched.
+# Entry:        $header -- validated Accept-Language value.
+# Exit:         The header without them, or undef if none is left.
+# Notes:        RFC 7231 section 5.3.1: q=0 means "not acceptable", so
+#               "fr;q=0, en;q=0.5" must not choose French.  A q value outside
+#               the RFC grammar (0 to 1, at most three decimals: "q=abc",
+#               "q=1e309", "q=-1") makes the tag malformed, so it goes too,
+#               rather than let I18N::AcceptLanguage guess and warn.
+# Major premise: q=0 means "not acceptable" (RFC 7231 5.3.1).
+# Minor premise: q may be absent, zero, malformed or good.
+# Impossible: A refused tag being matched.
+sub _acceptable_tags
+{
+	my $header = shift;
+
+	my @acceptable;
+	for my $tag (split(/\s*,\s*/, $header)) {
+		my (undef, $q) = _parse_weight($tag);
+		push @acceptable, $tag if($q);	# neither refused (0) nor malformed (undef)
+	}
+	return @acceptable ? join(',', @acceptable) : undef;
+}
+
+# -- _canonical_tag ---------------------------------------------------------
+# Purpose:      The usual spelling of a language tag (BCP 47 section 2.1.1):
+#               "ZH_hant_tw" is "zh-Hant-TW".
+# Entry:        $tag -- matches $RANGE_RE.
+# Major premise: A tag has one usual spelling.
+# Minor premise: It already matches $RANGE_RE, in any case, with - or _.
+# Impossible: Recasing after a single letter subtag; "en-UK" surviving.
+sub _canonical_tag
+{
+	my @subtags = split(/[-_]/, lc(shift));
+	my $private;
+	for my $subtag (@subtags[1 .. $#subtags]) {
+		$private = 1 if(length($subtag) == 1);
+		next if($private);
+		if(length($subtag) == 2) {
+			$subtag = uc($subtag);
+		} elsif((length($subtag) == 4) && ($subtag =~ /^[a-z]/)) {
+			$subtag = ucfirst($subtag);
+		}
+	}
+	my $rc = join('-', @subtags);
+	return (lc($rc) eq $DEPRECATED_EN_UK) ? _canonical_tag($CANONICAL_EN_GB) : $rc;
+}
+
 # -- _accept_language_match ------------------------------------------------
 # Purpose:      Run I18N::AcceptLanguage strict matching plus two fallback
 #               left-to-right scan passes against $self->{_supported}.
 # Entry:        $http_accept_language -- validated, untainted Accept-Language value.
 # Exit:         Returns ($matched_code, $requested_sublanguage) or (undef, undef).
+# Premises:     Only a failed pair scan reaches the plain scan, and a failed
+#               pair scan sets no sublanguage, so there is none to clear.
 # Side Effects: Logs debug messages.
 sub _accept_language_match
 {
@@ -1301,7 +2602,7 @@ sub _accept_language_match
 
 	# I18N-AcceptLanguage strict mode can return a sublanguage variant when
 	# the request contains a sublanguage we don't support; force a retry.
-	if($l && ($http_accept_language =~ /-/) && ($http_accept_language !~ qr/$l/i)) {
+	if($l && ($http_accept_language =~ /-/) && ($http_accept_language !~ /\Q$l\E/i)) {
 		$self->_debug('Forcing fallback');
 		undef $l;
 	}
@@ -1314,9 +2615,9 @@ sub _accept_language_match
 		($l, $requested_sublanguage) =
 			$self->_scan_sublanguage_pairs($i18n, $sorted);
 		if(!$l) {
-			# Second fallback: scan plain tokens without sublanguages
+			# Second fallback: scan plain tokens without sublanguages.
+			# No match above means no $requested_sublanguage to clear.
 			$l = $self->_scan_plain_tokens($i18n, $sorted);
-			undef $requested_sublanguage if $l;
 		}
 	}
 
@@ -1328,18 +2629,16 @@ sub _accept_language_match
 #               descending quality value so fallback scans honour q= priority.
 # Entry:        $header -- validated Accept-Language string.
 # Exit:         Arrayref of [$language_tag, $quality] pairs, highest q first.
+# Major premise: Only an acceptable entry is a candidate.
+# Minor premise: _parse_weight() says which are: q above 0.
+# Impossible: A refused or malformed entry being returned.
 sub _sorted_tokens
 {
 	my ($self, $header) = @_;
 	my @tokens;
 	for my $token (split /,/, $header) {
-		$token =~ s/^\s+|\s+$//g;
-		my $q = 1.0;
-		if($token =~ s/;\s*q\s*=\s*(\d+(?:\.\d+)?)//) {
-			$q = $1 + 0;
-		}
-		$token =~ s/^\s+|\s+$//g;
-		push @tokens, [$token, $q] if length $token;
+		my ($range, $q) = _parse_weight($token);
+		push @tokens, [$range, $q] if($q && length($range));
 	}
 	return [sort { $b->[1] <=> $a->[1] } @tokens];
 }
@@ -1351,6 +2650,9 @@ sub _sorted_tokens
 #               $sorted -- arrayref from _sorted_tokens.
 # Exit:         ($matched_code, $sublanguage_code) or (undef, undef).
 # Side Effects: Debug logging.
+# Major premise: A regional choice also accepts its base language.
+# Minor premise: Tokens arrive best first.
+# Impossible: A hyphenated base being returned.
 sub _scan_sublanguage_pairs
 {
 	my ($self, $i18n, $sorted) = @_;
@@ -1358,8 +2660,10 @@ sub _scan_sublanguage_pairs
 	$self->_debug(__PACKAGE__, ': ', __LINE__, ': scan q-sorted tokens for xx-yy pairs');
 	for my $entry (@{$sorted}) {
 		my ($tag) = @{$entry};
-		next unless $tag =~ /^(..)-(..)$/;
+		next unless $tag =~ /\A(..)-(..|[0-9]{3}|[A-Za-z]{3})\z/;
 		my ($base, $sub) = ($1, $2);
+		# Three letters may be something else, such as "zh-yue"
+		next if(($sub =~ /^[A-Za-z]{3}\z/) && !defined($self->_region_name($sub)));
 		$self->_debug(__PACKAGE__, ': ', __LINE__, ": see if $base is supported");
 		if($i18n->accepts($base, $self->{_supported})) {
 			$self->_debug("Fallback to $base as sublanguage $sub is not supported");
@@ -1376,6 +2680,9 @@ sub _scan_sublanguage_pairs
 #               $sorted -- arrayref from _sorted_tokens.
 # Exit:         Matched code string, or undef.
 # Side Effects: Debug logging.
+# Major premise: Pairs were tried before this scan.
+# Minor premise: Tokens arrive best first.
+# Impossible: An xx-yy token being matched here.
 sub _scan_plain_tokens
 {
 	my ($self, $i18n, $sorted) = @_;
@@ -1399,6 +2706,8 @@ sub _scan_plain_tokens
 # Entry:        $l -- 2-char or xx-yy language code; $requested_sublanguage --
 #               2-char variety code or undef; $http_accept_language -- full header.
 # Exit:         Returns true (1) if the caller should return immediately.
+# Premises:     $l is xx-yy or it is not; the first case returns at once, so
+#               the second needs no "else".
 # Side Effects: Mutates $self->{_slanguage}, _rlanguage, _sublanguage, etc.
 sub _resolve_match
 {
@@ -1406,14 +2715,12 @@ sub _resolve_match
 
 	$self->_debug("l: $l");
 
-	if($l !~ /^..-../) {
-		# Base-language match (e.g. 'en') -- no sublanguage component
-		return $self->_resolve_base_match($l, $requested_sublanguage, $http_accept_language);
-	} elsif($l =~ /(.+)-(..)$/) {
-		# Sublanguage match (e.g. 'en-gb') -- resolve both language and variant
-		return $self->_resolve_sublanguage_match($l, $1, $2, $http_accept_language);
-	}
-	return 0;
+	# Base-language match (e.g. 'en') -- no sublanguage component
+	return $self->_resolve_base_match($l, $requested_sublanguage, $http_accept_language) if($l !~ /^..-../);
+
+	# Sublanguage match (e.g. 'en-gb') -- resolve both language and variant
+	return 0 unless($l =~ /(.+)-(..|[0-9]{3}|[A-Za-z]{3})\z/);
+	return $self->_resolve_sublanguage_match($l, $1, $2, $http_accept_language);
 }
 
 # -- _resolve_base_match ---------------------------------------------------
@@ -1423,6 +2730,9 @@ sub _resolve_match
 # Entry:        $l -- 2-char code; $requested_sublanguage -- optional; $header.
 # Exit:         1 to signal caller should return, 0 otherwise.
 # Side Effects: Mutates slanguage, rlanguage, slanguage_code_alpha2.
+# Major premise: A match needs a language name.
+# Minor premise: The code may name none.
+# Impossible: Returning 1 with no language name.
 sub _resolve_base_match
 {
 	my ($self, $l, $requested_sublanguage, $header) = @_;
@@ -1436,26 +2746,20 @@ sub _resolve_base_match
 
 	# Attempt to name the sublanguage the client actually asked for
 	my $sl;
-	if($header =~ /..-(..)$/) {
+	if($header =~ /..-(..)\z/) {
 		$self->_debug($1);
 		$sl = $self->_code2country($1);
 		$requested_sublanguage //= $1;
-	} elsif($header =~ /..-([a-z]{2,3})$/i) {
-		if($_locale_object_db_ok // 1) {
-			eval { $sl = Locale::Object::Country->new(code_alpha3 => $1) };
-			if($@) {
-				$_locale_object_db_ok = 0 if $@ =~ /database was not in/;
-				$self->_info($@);
-			} else {
-				$_locale_object_db_ok = 1;
-			}
-		}
+	} elsif($header =~ /..-([0-9]{3}|[a-z]{3})\z/aai) {
+		my $region = $1;
+		$requested_sublanguage //= $region
+			if(($region =~ /^[0-9]/) || defined($self->_region_name($region)));
 	}
 
 	if($sl) {
 		$self->{_rlanguage} .= ' (' . $sl->name() . ')';
 	} elsif($requested_sublanguage) {
-		if(my $c = $self->_code2countryname($requested_sublanguage)) {
+		if(my $c = $self->_region_name($requested_sublanguage)) {
 			$self->{_rlanguage} .= " ($c)";
 		} else {
 			$self->{_rlanguage} .= " (Unknown: $requested_sublanguage)";
@@ -1476,105 +2780,102 @@ sub _resolve_sublanguage_match
 {
 	my ($self, $l, $alpha2, $variety, $header) = @_;
 
-	my $i18n    = I18N::AcceptLanguage->new(strict => 1);
-	my $accepts = $i18n->accepts($l, $self->{_supported});
-	$self->_debug('accepts = ', $accepts // 'undef');
+	# Major premise: language() is a language name or 'Unknown', never undef.
+	# Minor premise: only _resolve_match() calls this, with a hyphenated $l,
+	#	and only a supported-list entry can be hyphenated (the fallback
+	#	scans return a bare code, or a token that is not xx-yy).
+	# Conclusion: $l is supported, so it is not asked again; but its base
+	#	code may still name no language ("qq-gb"), which is no match.
+	#	The base of "sr-Latn-RS" is "sr-Latn": its first subtag names it.
+	# Impossible: a sublanguage for a language that has no name.
+	my ($primary) = split(/-/, $alpha2);
+	my $name = $self->_code2language($primary);
+	return 0 unless(defined($name));
 
-	# $l is an entry of the supported list with a hyphen (e.g. 'en-gb'), so a
-	# strict match always gives back that same hyphenated entry.  (An earlier
-	# branch for a hyphen-less answer could never run, and was removed.)
-	delete $self->{_slanguage} if $accepts;
-
-	# Accepts returned something but we couldn't resolve a language name --
-	# try harder using the variety code directly
-	$self->{_rlanguage} = $self->_code2language($alpha2);
-	$self->_debug("_rlanguage: $self->{_rlanguage}");
-
-	return 0 unless $accepts;
-
+	delete $self->{_slanguage};
+	$self->{_rlanguage} = $name;
+	$self->_debug("_rlanguage: $name");
 	$self->_debug("http_accept_language = $header");
-	$l =~ /(..)-(..)/;
-	$variety = lc($2);
+	$variety = lc($variety);
 
-	# Skip numeric/region codes like en-029
-	if(($variety =~ /[a-z]{2,3}/) && !defined($self->{_sublanguage})) {
-		$self->_get_closest($alpha2, $alpha2);
-		$self->_debug("Find the country code for $variety");
+	$self->_get_closest($alpha2, $alpha2);
+	$self->_debug("Find the country code for $variety");
 
-		my ($from_cache, $language_name, $db_error);
-		if($self->{_cache}) {
-			$from_cache = $self->_cache_get_valid($CACHE_NS . "variety:$variety", $NAME_CODE_RE);
-		}
+	my ($from_cache, $language_name, $db_error);
+	my $is_alpha2 = (length($variety) == 2);
+	if($self->{_cache} && $is_alpha2) {
+		$from_cache = $self->_cache_get_valid($CACHE_NS . "variety:$variety", $NAME_CODE_RE);
+	}
 
-		if(defined($from_cache)) {
-			$self->_debug("$variety is in cache as $from_cache");
-			# Cache stores "countryname=langcode" (e.g. "United Kingdom=en").
-			# Splitting on = gives the country name as the first field.
-			($language_name) = split(/=/, $from_cache);
-			# A poisoned entry such as "=en" has an empty name; treat it as a miss
-			undef $language_name unless defined($language_name) && length($language_name);
-		} elsif($_locale_object_db_ok // 1) {
-			# Locale::Object's SQLite database is absent on some Windows
-			# installations; the sentinel avoids repeated failed new() calls.
-			# Keep the error in a lexical: $@ itself may still hold an
-			# unrelated error from the caller when this branch is skipped.
-			eval {
-				my $db = Locale::Object::DB->new();
-				my @results = @{$db->lookup(
-					table         => 'country',
-					result_column => 'name',
-					search_column => 'code_alpha2',
-					value         => $variety
-				)};
-				$_locale_object_db_ok = 1;
-				if(defined($results[0])) {
-					$language_name = $self->_code2countryname($variety);
-				} else {
-					$self->_debug("Can't find the country code for $variety in Locale::Object::DB");
-				}
-				1;
-			} or $db_error = ($@ || 'unknown error');
-			if($db_error) {
-				$_locale_object_db_ok = 0
-					if $db_error =~ /database was not in/;
-				# fall through: $language_name stays undef, caught below
+	if(!$is_alpha2) {
+		# "419" or "arg": not in Locale::Object's two-letter table
+		$language_name = $self->_region_name($variety);
+	} elsif(defined($from_cache)) {
+		$self->_debug("$variety is in cache as $from_cache");
+		# Cache stores "countryname=langcode" (e.g. "United Kingdom=en").
+		# Splitting on = gives the country name as the first field.
+		($language_name) = split(/=/, $from_cache);
+		# $NAME_CODE_RE has refused an entry with an empty name, such as "=en"
+	} elsif($_locale_object_db_ok // 1) {
+		# Locale::Object's SQLite database is absent on some Windows
+		# installations; the sentinel avoids repeated failed new() calls.
+		# Keep the error in a lexical: $@ itself may still hold an
+		# unrelated error from the caller when this branch is skipped.
+		eval {
+			my $db = Locale::Object::DB->new();
+			my @results = @{$db->lookup(
+				table         => 'country',
+				result_column => 'name',
+				search_column => 'code_alpha2',
+				value         => $variety
+			)};
+			$_locale_object_db_ok = 1;
+			if(defined($results[0])) {
+				$language_name = $self->_code2countryname($variety);
+			} else {
+				$self->_debug("Can't find the country code for $variety in Locale::Object::DB");
 			}
-		}
-
-		if($db_error || !defined($language_name)) {
-			$self->_warn({ warning => $db_error }) if $db_error;
-			# Locale::Object DB may be absent (common on Windows CI); fall back to
-			# the short-name table / Locale::Codes before giving up.
-			$language_name = $self->_country_short_name($variety);
-		}
-		if(!defined($language_name)) {
-			$self->_debug(__PACKAGE__, ': ', __LINE__, ': setting sublanguage to Unknown');
-			$self->{_sublanguage} = 'Unknown';
-			$self->_warn({ warning => "Can't determine values for $header" });
-		} else {
-			$self->{_sublanguage} = $language_name;
-			$self->_debug('variety name ', $self->{_sublanguage});
-			if($self->{_cache} && !defined($from_cache)) {
-				# Store "countryname=langcode" so future cache hits return the country
-				# name in the first field.  Previously this stored the language name
-				# ("English=en" for en-gb) which was wrong -- the cache-hit branch
-				# split on = and used the first field as the sublanguage (country) name.
-				$self->_debug("Set variety:$variety to $language_name=$self->{_slanguage_code_alpha2}");
-				$self->_cache_call($self->{_cache}, 'set',
-					$CACHE_NS . "variety:$variety",
-					"$language_name=$self->{_slanguage_code_alpha2}",
-					$CACHE_TTL_LONG
-				);
-			}
+			1;
+		} or $db_error = ($@ || 'unknown error');
+		if($db_error) {
+			$_locale_object_db_ok = 0
+				if $db_error =~ $NO_DATABASE_RE;
+			# fall through: $language_name stays undef, caught below
 		}
 	}
 
-	if(defined($self->{_sublanguage})) {
-		$self->{_rlanguage} = "$self->{_slanguage} ($self->{_sublanguage})";
-		$self->{_sublanguage_code_alpha2} = $variety;
-		return 1;
+	if($db_error || !defined($language_name)) {
+		$self->_warn({ warning => $db_error }) if $db_error;
+		# Locale::Object DB may be absent (common on Windows CI); fall back to
+		# the short-name table / Locale::Codes before giving up.
+		$language_name = $self->_country_short_name($variety);
 	}
-	return 0;
+	if(!defined($language_name)) {
+		$self->_debug(__PACKAGE__, ': ', __LINE__, ': setting sublanguage to Unknown');
+		$self->{_sublanguage} = $UNKNOWN;
+		$self->_warn({ warning => "Can't determine values for $header" });
+	} else {
+		$self->{_sublanguage} = $language_name;
+		$self->_debug('variety name ', $self->{_sublanguage});
+		if($self->{_cache} && $is_alpha2 && !defined($from_cache)) {
+			# Store "countryname=langcode" so future cache hits return the country
+			# name in the first field.  Previously this stored the language name
+			# ("English=en" for en-gb) which was wrong -- the cache-hit branch
+			# split on = and used the first field as the sublanguage (country) name.
+			$self->_debug("Set variety:$variety to $language_name=$self->{_slanguage_code_alpha2}");
+			$self->_cache_call($self->{_cache}, 'set',
+				$CACHE_NS . "variety:$variety",
+				"$language_name=$self->{_slanguage_code_alpha2}",
+				$CACHE_TTL_LONG
+			);
+		}
+	}
+
+	# Every path above leaves _sublanguage defined: a name or 'Unknown'
+	$self->{_rlanguage} = "$self->{_slanguage} ($self->{_sublanguage})";
+	$self->{_sublanguage_code} = $variety;
+	$self->{_sublanguage_code_alpha2} = $variety if(length($variety) == 2);
+	return 1;
 }
 
 # -- _find_language_from_ip ------------------------------------------------
@@ -1586,6 +2887,11 @@ sub _resolve_sublanguage_match
 # Side Effects: Calls country(); may write to cache.
 sub _find_language_from_ip
 {
+	# Major premise: _what_language() gives a value matching $ACCEPT_LANG_RE
+	#	or a tag from _locale_tag(); neither can hold "_".
+	# Conclusion: an "xx_YY" region cannot reach here and is not looked for.
+	# Also impossible: a cache write with no language name, and the text
+	#	before " (...)" being equal to the whole of that text.
 	my ($self, $http_accept_language) = @_;
 
 	my $country = $self->country();
@@ -1595,11 +2901,9 @@ sub _find_language_from_ip
 	# hyphen counts: a header's "fr-CA" is the reader's language, not where
 	# they are, and was never read as a country.
 	if(!defined($country) && (my $c = $self->_what_language())) {
-		if($c =~ /^(..)_(..)/) {
-			$country = $2;
-		} elsif($self->{_what_language_from_locale} && ($c =~ /^[A-Za-z]{2,3}-([A-Za-z]{2})\z/)) {
+		if($self->{_what_language_from_locale} && ($c =~ /^[A-Za-z]{2,3}-([A-Za-z]{2})\z/)) {
 			$country = $1;
-		} elsif($c =~ /^(..)$/) {
+		} elsif($c =~ /\A(..)\z/) {
 			$country = $1;
 		}
 	}
@@ -1627,18 +2931,19 @@ sub _find_language_from_ip
 		}
 	}
 
-	# REMOTE_ADDR is absent when the country came from LANG (command-line use)
-	my $ip = $ENV{'REMOTE_ADDR'} // '(none)';
 	return unless $language_name;
 
-	if((!defined($self->{_rlanguage})) || ($self->{_rlanguage} eq 'Unknown')) {
+	# REMOTE_ADDR is absent when the country came from LANG (command-line use)
+	my $ip = $self->_env()->{'REMOTE_ADDR'} // '(none)';
+
+	if((!defined($self->{_rlanguage})) || ($self->{_rlanguage} eq $UNKNOWN)) {
 		$self->{_rlanguage} = $language_name;
 	}
 
-	unless((exists $self->{_slanguage}) && ($self->{_slanguage} ne 'Unknown')) {
+	unless((exists $self->{_slanguage}) && ($self->{_slanguage} ne $UNKNOWN)) {
 		my $code;
 
-		if($language_name && $language_code2 && !defined($http_accept_language)) {
+		if($language_code2 && !defined($http_accept_language)) {
 			# Fast-path for search engines that hit with no Accept-Language
 			$self->_debug("Fast assign to $language_code2");
 			$code = $language_code2;
@@ -1654,10 +2959,8 @@ sub _find_language_from_ip
 				unless($code) {
 					# Norwegian (Nynorsk) -- strip the parenthetical qualifier
 					if($self->{_rlanguage} =~ /(.+)\s\(.+/) {
-						if((!defined($http_accept_language)) || ($1 ne $self->{_rlanguage})) {
-							$self->_debug("Call language2code on $1");
-							$code = Locale::Language::language2code($1);
-						}
+						$self->_debug("Call language2code on $1");
+						$code = Locale::Language::language2code($1);
 					}
 					unless($code) {
 						$self->_warn({
@@ -1669,21 +2972,23 @@ sub _find_language_from_ip
 		}
 
 		if($code) {
+			# No "no match" case: _slanguage was $UNKNOWN on entry and
+			# stays that way if the language is not supported
 			$self->_get_closest($code, $language_code2);
-			unless($self->{_slanguage}) {
-				$self->_warn({
-					warning => "Couldn't determine closest language for $language_name in "
-						. join(', ', @{$self->{_supported}})
-				});
-			} else {
-				$self->_debug("language set to $self->{_slanguage}, code set to $code");
-			}
+			$self->_debug('language set to ', $self->{_slanguage} // $UNKNOWN, ", code set to $code");
+		}
+
+		# Premise: a lone tag such as "de" leaves the requested language
+		# in _rlanguage, and that was tried above.  Conclusion: the
+		# country's own language has still to be tried.
+		if((($self->{_slanguage} // $UNKNOWN) eq $UNKNOWN) && $language_code2 && ($self->{_rlanguage} ne $language_name)) {
+			$self->_get_closest($language_code2, $language_code2, $language_name);
 		}
 	}
 
 	if(!defined($self->{_slanguage_code_alpha2})) {
 		$self->_debug("Can't determine slanguage_code_alpha2");
-	} elsif(!defined($from_cache) && $self->{_cache} && defined($self->{_slanguage_code_alpha2})) {
+	} elsif(!defined($from_cache) && $self->{_cache}) {
 		$self->_debug("Set $country to $language_name=$self->{_slanguage_code_alpha2}");
 		$self->_cache_call($self->{_cache}, 'set',
 			$CACHE_NS . 'language_name:' . $country,
@@ -1698,16 +3003,19 @@ sub _find_language_from_ip
 #               entry, set _slanguage and _slanguage_code_alpha2.
 # Entry:        $language_string -- base code e.g. 'en'; $alpha2 -- same or variant.
 # Exit:         Mutates _slanguage and _slanguage_code_alpha2 on match.
+# Major premise: Only a supported base language is chosen.
+# Minor premise: The code is in the list or not.
+# Impossible: Any change when it is not.
 sub _get_closest
 {
-	my ($self, $language_string, $alpha2) = @_;
+	my ($self, $language_string, $alpha2, $name) = @_;
 
 	# Map each supported entry to its base language code
 	my %base_languages =
 		map { /^(.+)-/ ? ($1 => $_) : ($_ => $_) } @{$self->{_supported}};
 
 	if(exists $base_languages{$language_string}) {
-		$self->{_slanguage}             = $self->{_rlanguage};
+		$self->{_slanguage}             = $name // $self->{_rlanguage};
 		$self->{_slanguage_code_alpha2} = $alpha2;
 	}
 }
@@ -1720,8 +3028,13 @@ sub _get_closest
 #               as an object method.
 # Exit:         A validated language string, or undef if nothing available.
 # Side Effects: Caches result in $self->{_what_language} on object calls.
+# Major premise: What it returns is validated and untainted.
+# Minor premise: lang=, then the header, then the first set locale variable.
+# Impossible: A later locale variable being read after one that is set; "_"
+#	or CR or LF in the answer.
 sub _what_language {
-	my $self = $_[0];
+	my ($self, $env) = @_;
+	$env ||= ref($self) ? $self->_env() : \%ENV;	# class call: from new()
 
 	if(ref($self)) {
 		$self->_trace('Entered _what_language');
@@ -1737,7 +3050,7 @@ sub _what_language {
 		}
 	}
 
-	if(my $raw_lang = $ENV{'HTTP_ACCEPT_LANGUAGE'}) {
+	if(my $raw_lang = $env->{'HTTP_ACCEPT_LANGUAGE'}) {
 		# Validate and untaint -- RFC 7231 section 5.3.5 character set plus * wildcard.
 		# Spaces and tabs only, not \s: CR and LF would carry header, log-line
 		# and Memcached-command injection into the cache key and messages.
@@ -1757,7 +3070,7 @@ sub _what_language {
 	# then LANG: the first that is set and not empty decides, even when it
 	# names no language (LC_ALL=C), so a later one is not consulted.
 	for my $var (@LOCALE_VARS) {
-		my $locale = $ENV{$var};
+		my $locale = $env->{$var};
 		next unless defined($locale) && length($locale);
 
 		# The same untainting discipline as HTTP_ACCEPT_LANGUAGE: only the
@@ -1790,6 +3103,9 @@ sub _what_language {
 #               "fr", "C").
 # Exit:         "en-US", "de-DE", "fr"; undef for a name that is not a
 #               language ("C", "POSIX", "C.UTF-8").
+# Major premise: A locale is not a language tag.
+# Minor premise: language[_territory][.codeset][@modifier].
+# Impossible: A tag for "C" or "POSIX".
 sub _locale_tag
 {
 	my $locale = $_[0];
@@ -1822,11 +3138,10 @@ every look-up goes over the network, so please use a C<cache> (see L</new>).
 
 The answer is remembered, so a second call on the same object is fast.
 
-Note that as of October 2026 geoplugin.net, one of the remote
-fallbacks, no longer has a free tier: it answers with an HTTP 403 and
-a "please upgrade to a paid plan" message, which contains no country
-code, so the lookup falls through to Whois.
-The geoplugin.net code is kept in case that changes.
+The web services asked are set by the C<geo_providers> argument of L</new>.
+They need L<LWP::Simple::WithCache> and L<JSON::Parse>.
+An C<XX> answer ("not known") is treated as no answer.
+Earlier versions asked geoplugin.net, which no longer has a free tier.
 
 Legacy MaxMind F<GeoIP.dat> databases, as used by L<Geo::IP>, are no
 longer updated (Debian's C<geoip-database> package is frozen at
@@ -1852,6 +3167,21 @@ which writes it to F</var/lib/GeoIP> on Debian and Ubuntu.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. The request is the input:
+
+    Input                Valid                         Invalid and the result
+    -------------------  ----------------------------  ----------------------
+    GEOIP_COUNTRY_CODE,  exactly two of A-Z;           ignored with a warning
+    HTTP_CF_IPCOUNTRY    HTTP_CF_IPCOUNTRY=XX means
+                         "not known"
+    REMOTE_ADDR, public  IPv4 with each part 0 to      undef with a warning
+                         255, IPv6, or ::ffff:a.b.c.d
+    REMOTE_ADDR, local   10/8, 172.16/12,
+                         192.168/16, 127/8, ::1,
+                         fc00::/7: undef, no warning
+
 =head3 EXAMPLE
 
     # Behind Apache mod_geoip: no IP look-up is needed
@@ -1873,9 +3203,9 @@ These are warnings. C<country()> does not die.
     "X.X.X.X isn't a valid IP address"
     "cache contains a numeric country: N"
     "IP matches to a numeric country"
-    "geoplugin returned unparseable JSON: ..."
+    "... returned unparseable JSON: ..." (naming the web service)
     "Discarding malformed country code '...'"
-    "geoplugin lookup failed: ..."
+    "... lookup failed: ..." (naming the web service)
     "Cache get failed: ...", "Cache set failed: ...", "Cache remove failed: ..."
     "Discarding malformed cache entry for ..."
     "Can't open ... with Geo::IP; not using it"
@@ -1900,8 +3230,8 @@ These are debug messages, sent only to the logger:
     8. Try IP::Country::Fast (local DB)
     9. Try Geo::IP (local DB)
     10. Try Geo::IPfree (local DB, skip $BROKEN_GEOIPFREE)
-    11. Try geoplugin.net JSON API (LWP::Simple::WithCache;
-        no free tier as of October 2026, so normally yields nothing)
+    11. Try each of geo_providers in turn (LWP::Simple::WithCache
+        and JSON::Parse)
     12. Last resort: Net::Whois::IP then Net::Whois::IANA
     13. Sanitise: discard numeric, normalise HK->CN, handle EU special case,
         discard anything that is not two lower-case letters
@@ -1909,6 +3239,11 @@ These are debug messages, sent only to the logger:
 
 =cut
 
+# Major premise: The answer is undef, two lower case letters or $UNKNOWN.
+# Minor premise: Headers, the cache, local databases, the web and Whois, in
+#	that order.
+# Impossible: A look-up for a private or loopback address; a numeric or
+#	malformed code.
 sub country {
 	my $self = shift;
 	local ($@, $!);	# evals and lazy requires below must not leak to the caller
@@ -1925,9 +3260,11 @@ sub country {
 		return $self->{_country};
 	}
 
+	my $env = $self->_env();
+
 	# mod_geoip: validate against ISO 3166-1 alpha-2 before trusting
-	if(defined($ENV{'GEOIP_COUNTRY_CODE'})) {
-		if($ENV{'GEOIP_COUNTRY_CODE'} =~ /^([A-Z]{2})\z/a) {
+	if(defined($env->{'GEOIP_COUNTRY_CODE'})) {
+		if($env->{'GEOIP_COUNTRY_CODE'} =~ $HEADER_COUNTRY_RE) {
 			$self->{_country} = lc($1);
 			return $self->{_country};
 		} else {
@@ -1936,8 +3273,8 @@ sub country {
 	}
 
 	# Cloudflare: 'XX' means Cloudflare couldn't determine country -- skip it
-	if(($ENV{'HTTP_CF_IPCOUNTRY'}) && ($ENV{'HTTP_CF_IPCOUNTRY'} ne 'XX')) {
-		if($ENV{'HTTP_CF_IPCOUNTRY'} =~ /^([A-Z]{2})\z/a) {
+	if(($env->{'HTTP_CF_IPCOUNTRY'}) && ($env->{'HTTP_CF_IPCOUNTRY'} ne 'XX')) {
+		if($env->{'HTTP_CF_IPCOUNTRY'} =~ $HEADER_COUNTRY_RE) {
 			$self->{_country} = lc($1);
 			return $self->{_country};
 		} else {
@@ -1945,13 +3282,13 @@ sub country {
 		}
 	}
 
-	my $raw_ip = $ENV{'REMOTE_ADDR'};
+	my $raw_ip = $env->{'REMOTE_ADDR'};
 	return undef unless defined $raw_ip;
 
 	# Validate and untaint the IP address before passing to any geo module
 	my $ip = _untaint_ip($raw_ip);
 	unless(defined($ip)) {
-		$self->_warn({ warning => "$raw_ip isn't a valid IP address" });
+		$self->_warn({ warning => _printable($raw_ip) . " isn't a valid IP address" });
 		return undef;
 	}
 
@@ -1979,7 +3316,7 @@ sub country {
 		$self->_debug("$ip isn't IPv4. Is it IPv6?");
 		if($ip eq '::1') {
 			$ip = '127.0.0.1';    # normalise loopback
-		} elsif($ip =~ /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i) {
+		} elsif($ip =~ /\A::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\z/aai) {
 			$ip = $1;             # normalise IPv4-mapped IPv6 (::ffff:a.b.c.d) to plain IPv4
 			# \d{1,3} matches 0-999; validate range before geo lookups because
 			# some inet_aton implementations wrap out-of-range octets modulo 256,
@@ -2091,37 +3428,13 @@ sub country {
 		}
 	}
 
-	# 'eu' is not a real country -- discard
-	if($self->{_country} && ($self->{_country} eq 'eu')) {
-		delete $self->{_country};
-	}
+	# A local database may say "0" or "": that is no answer.  Nor is "eu",
+	# which is not a country.
+	delete $self->{_country} if(!$self->{_country} || ($self->{_country} eq 'eu'));
 
-	# Remote JSON lookup via geoplugin
-	if((!$self->{_country}) &&
-	   (eval { require LWP::Simple::WithCache; require JSON::Parse })) {
-		$self->_debug("Look up $ip on geoplugin");
-
-		# A timeout or connection error must not take down the request;
-		# fall through to Whois instead
-		my $data = eval { local $SIG{__DIE__}; LWP::Simple::WithCache::get("https://www.geoplugin.net/json.gp?ip=$ip") };
-		$self->_warn({ warning => "geoplugin lookup failed: $@" }) if $@;
-		if($data) {
-			eval { $self->{_country} = JSON::Parse::parse_json($data)->{'geoplugin_countryCode'} };
-			$self->_warn({ warning => "geoplugin returned unparseable JSON: $@" }) if $@;
-		}
-
-		# Check the answer now rather than at the end: a junk value (an object,
-		# "GB<script>") is true, so it would stop the Whois fallback below and
-		# then be thrown away, leaving no country at all
-		my $v = $self->{_country};
-		if(defined($v) && (ref($v) || $v !~ /^[A-Za-z]{2}\z/)) {
-			if(!ref($v) && length($v) && ($v !~ /\D/)) {
-				$self->_warn({ warning => 'IP matches to a numeric country' });
-			} elsif(ref($v) || length($v)) {
-				$self->_warn({ warning => q{Discarding malformed country code '} . lc($v) . q{'} });
-			}
-			delete $self->{_country};
-		}
+	# Then the web services, in the order of geo_providers
+	unless($self->{_country}) {
+		$self->_resolve_country_via_web($ip);
 	}
 
 	# Last resort: Whois
@@ -2129,7 +3442,13 @@ sub country {
 		$self->_resolve_country_via_whois($ip);
 	}
 
-	# Sanitise and normalise whatever we found
+	# Sanitise and normalise whatever we found.
+	# Major premise: the answer is two lower-case letters or 'Unknown', the
+	#	same $COUNTRY_RE that a cached answer must pass.
+	# Minor premise: a value with a non-digit keeps it through lc(), and
+	#	'cn' and 'Unknown' are not numbers.
+	# Conclusion: once the numeric test has passed, the value cannot become
+	#	numeric or false, so neither is tested again.
 	if($self->{_country}) {
 		if($self->{_country} !~ /\D/) {
 			$self->_warn({ warning => 'IP matches to a numeric country' });
@@ -2144,20 +3463,12 @@ sub country {
 				$self->_handle_eu_country($ip);
 			}
 
-			if($self->{_country} && ($self->{_country} !~ /\D/)) {
-				$self->_warn({ warning => "cache contains a numeric country: $self->{_country}" });
-				delete $self->{_country};
-			} elsif($self->{_country} &&
-				$self->{_country} ne 'Unknown' &&
-				($self->{_country} !~ /^[a-z]{2}$/)) {
-				# Reject anything that is not exactly 2 lowercase ASCII letters,
-				# unless it is the 'Unknown' sentinel written by _handle_eu_country
-				# for EU addresses that do not map to a specific country.
+			if($self->{_country} !~ $COUNTRY_RE) {
 				# Guards against Whois CRLF injection leftovers ("gbx-header: evil")
 				# and XSS payloads in JSON API responses ("gb<script>...</script>").
-				$self->_warn({ warning => "Discarding malformed country code '$self->{_country}'" });
+				$self->_warn({ warning => "Discarding malformed country code '" . _printable($self->{_country}) . "'" });
 				delete $self->{_country};
-			} elsif($self->{_country} && $self->{_cache}) {
+			} elsif($self->{_cache}) {
 				$self->_debug("Set $ip to $self->{_country}");
 				$self->_cache_call($self->{_cache}, 'set',
 					$CACHE_NS . "country:$ip",
@@ -2171,11 +3482,69 @@ sub country {
 	return $self->{_country};
 }
 
+# -- _resolve_country_via_web ----------------------------------------------
+# Purpose:      Ask each of the geo_providers until one names a country.
+# Entry:        $ip -- validated, untainted IP string.
+# Exit:         Sets $self->{_country} if a provider gave a two-letter code.
+# Side Effects: Network I/O; warns about a failed or junk answer.
+# Major premise: A junk answer must not stop the next source.
+# Minor premise: Each provider answers, fails or answers badly.
+# Impossible: _country being set to anything but two letters.
+sub _resolve_country_via_web
+{
+	my ($self, $ip) = @_;
+
+	my @providers = @{$self->{_geo_providers}};
+	return unless(@providers);
+	return unless(eval { local $SIG{__DIE__}; require LWP::Simple::WithCache; require JSON::Parse; 1 });
+
+	# LWP::Simple's user agent is shared with the whole program, so the
+	# timeout is only ours until this sub returns.  Checked again because the
+	# value can be changed after new().
+	no warnings 'once';
+	local $LWP::Simple::ua->{'timeout'} = _check_timeout($self->{'timeout'}, $self->{'logger'});
+
+	for my $provider (@providers) {
+		my $name = $provider->{name};
+		(my $url = $provider->{url}) =~ s/\{ip\}/$ip/g;
+		$self->_debug("Look up $ip on $name");
+
+		# A timeout or connection error must not take down the request;
+		# try the next source instead
+		my $data = eval { local $SIG{__DIE__}; LWP::Simple::WithCache::get($url) };
+		$self->_warn({ warning => "$name lookup failed: $@" }) if $@;
+		next unless($data);
+
+		my $cc;
+		eval { local $SIG{__DIE__}; $cc = JSON::Parse::parse_json($data)->{$provider->{field}} };
+		$self->_warn({ warning => "$name returned unparseable JSON: $@" }) if $@;
+		next unless(defined($cc));
+
+		# Check the answer now rather than at the end of country(): a junk
+		# value (an object, "GB<script>") is true, so it would stop the
+		# fallbacks and then be thrown away, leaving no country at all.
+		# "XX" is how Cloudflare says it does not know.
+		if(!ref($cc) && ($cc =~ /^([A-Za-z]{2})\z/a)) {
+			next if(uc($1) eq 'XX');
+			$self->{_country} = $1;
+			return;
+		}
+		if(!ref($cc) && length($cc) && ($cc !~ /\D/)) {
+			$self->_warn({ warning => 'IP matches to a numeric country' });
+		} elsif(ref($cc) || length($cc)) {
+			$self->_warn({ warning => q{Discarding malformed country code '} . _printable(lc($cc)) . q{'} });
+		}
+	}
+	return;
+}
+
 # -- _resolve_country_via_whois ---------------------------------------------
 # Purpose:      Attempt Net::Whois::IP then Net::Whois::IANA as a last resort.
 # Entry:        $ip -- validated, untainted IP string.
 # Exit:         Sets $self->{_country} if a result was found.
 # Side Effects: Network I/O; logs debug messages.
+# Premises:     An answer is used only if the query lived and gave a hash;
+#               undef is not a hash, so definedness is not tested apart.
 sub _resolve_country_via_whois
 {
 	my ($self, $ip) = @_;
@@ -2193,7 +3562,9 @@ sub _resolve_country_via_whois
 		$whois = Net::Whois::IP::whoisip_query($ip);
 	};
 
-	unless($@ || !defined($whois) || (ref($whois) ne 'HASH')) {
+	# De Morgan: not (died or not a hash) is (lived and a hash); undef is not
+	# a hash, so it needs no test of its own
+	if(!$@ && (ref($whois) eq 'HASH')) {
 		if(defined($whois->{Country})) {
 			$self->{_country} = $whois->{Country};
 		} elsif(defined($whois->{country})) {
@@ -2252,6 +3623,9 @@ sub _resolve_country_via_whois
 #               (e.g. "US\r", "GB # United Kingdom").
 # Entry:        $raw -- raw country string from a Whois response.
 # Exit:         Cleaned 2-char country code string.
+# Major premise: Whois adds CRs and comments to good codes.
+# Minor premise: Any string.
+# Impossible: An answer that is not two letters.
 sub _clean_country_code
 {
 	my ($raw) = @_;
@@ -2261,7 +3635,7 @@ sub _clean_country_code
 	# comment (e.g. "GB # United Kingdom").  Anything else (CRLF injection
 	# leftovers, embedded headers) returns undef so the caller can discard it
 	# rather than propagating a malformed string through the geo pipeline.
-	if($raw =~ /^([A-Za-z]{2})\s*(?:#.*)?$/) {
+	if($raw =~ /\A([A-Za-z]{2})\s*+(?:#.*+)?\z/a) {
 		return $1;
 	}
 	return;
@@ -2273,17 +3647,21 @@ sub _clean_country_code
 #               Windows where its Socket6 dependency fails to build).
 # Entry:        $ip -- untainted IPv4 string.
 # Exit:         Returns true if $ip is within the /22 block, false otherwise.
+# Major premise: Only octets of 0 to 255 make an address.
+# Minor premise: Any string.
+# Impossible: A wrapped octet falling inside the subnet.
 sub _in_baidu_subnet
 {
 	my $ip = shift;
-	return 0 unless defined($ip) && $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a;
+	return 0 unless defined($ip) && $ip =~ $QUAD_RE;
 	# pack('C') wraps octets above 255 (300 becomes 44), which would put a
 	# malformed address such as 185.10.104.300 inside the subnet
 	return 0 if grep { $_ > 255 } ($1, $2, $3, $4);
 	# pack/unpack avoids signed-integer overflow on 32-bit Perl
+	# Addresses in the same /22 agree once divided by its 1024 addresses
 	my $n   = unpack('N', pack('C4', $1, $2, $3, $4));
 	my $net = unpack('N', pack('C4', 185, 10, 104, 0));
-	return (($n & 0xFFFFFC00) == ($net & 0xFFFFFC00));
+	return int($n / 1024) == int($net / 1024);
 }
 
 # -- _handle_eu_country ----------------------------------------------------
@@ -2293,6 +3671,9 @@ sub _in_baidu_subnet
 # Entry:        $ip -- validated, untainted IP string.
 # Exit:         Sets $self->{_country} to 'cn' or 'Unknown'.
 # Side Effects: Optionally loads Net::Subnet; writes info log entry.
+# Major premise: "eu" is not a country.
+# Minor premise: The address is Baidu's or it is not.
+# Impossible: _country staying "eu" or being undef.
 sub _handle_eu_country
 {
 	my ($self, $ip) = @_;
@@ -2310,7 +3691,7 @@ sub _handle_eu_country
 		$self->{_country} = 'cn';
 	} else {
 		$self->_info("$ip has country of eu");
-		$self->{_country} = 'Unknown';
+		$self->{_country} = $UNKNOWN;
 	}
 }
 
@@ -2320,6 +3701,10 @@ sub _handle_eu_country
 # Entry:        _have_geoip must be GEO_UNKNOWN.
 # Exit:         _have_geoip set to GEO_PRESENT or GEO_ABSENT.
 # Side Effects: Requires Geo::IP; opens GeoIP.dat.
+# Major premise: Each database is looked for once per object.
+# Minor premise: The file or module may be absent or broken.
+# Impossible: GEO_PRESENT without a reader object; the sentinel staying
+#	unknown.
 sub _load_geoip
 {
 	my $self = shift;
@@ -2359,6 +3744,10 @@ sub _load_geoip
 #               GEO_ABSENT.  Warns if a reader is installed but none can open
 #               the file (corrupt or truncated download).
 # Side Effects: Requires the reader modules; opens the .mmdb file.
+# Major premise: Each database is looked for once per object.
+# Minor premise: The file or module may be absent or broken.
+# Impossible: GEO_PRESENT without a reader object; the sentinel staying
+#	unknown.
 sub _load_mmdb
 {
 	my $self = shift;
@@ -2397,6 +3786,9 @@ sub _load_mmdb
 #               location => { time_zone => 'Europe/London' } }), or undef if
 #               there is no database, no record, or the look-up died (an IPv6
 #               address in an IPv4-only database dies in IP::Geolocation::MMDB).
+# Major premise: A database is only an upstream answer.
+# Minor premise: No database, no record, a die or a record.
+# Impossible: Anything but a hash reference or undef.
 sub _mmdb_record
 {
 	my ($self, $ip) = @_;
@@ -2446,6 +3838,15 @@ Returns C<undef> when nothing is found.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. Besides the inputs of L</country>:
+
+    Input            Valid                     Invalid and the result
+    ---------------  ------------------------  ----------------------
+    HTTP_USER_AGENT  1 to 512 printable ASCII  ignored with a warning
+                     characters
+
 =head3 EXAMPLE
 
     local $ENV{REMOTE_ADDR} = '8.8.8.8';
@@ -2470,6 +3871,9 @@ Returns C<undef> when nothing is found.
 
 =cut
 
+# Major premise: A found country object is remembered.
+# Minor premise: The search may fail.
+# Impossible: A failure being remembered.
 sub locale {
 	my $self = shift;
 	local ($@, $!);	# evals below must not leak to the caller
@@ -2484,16 +3888,19 @@ sub locale {
 #               remembering it (locale() does that).
 # Entry:        $self -- a CGI::Lingua object.
 # Exit:         A Locale::Object::Country object, or undef.
+# Premises:     country() returns undef, "Unknown" or two lower-case letters,
+#               so its answer never needs CR or LF stripped.
 # Side effects: May call country(), which caches the country.
 sub _find_locale {
 	my $self = shift;
+	my $env = $self->_env();
 
 	# Validate and untaint HTTP_USER_AGENT before passing to any parser.
 	# The User-Agent header is attacker-controlled; apply the same discipline
 	# as HTTP_ACCEPT_LANGUAGE.  Printable ASCII (0x20-0x7e), bounded length.
 	my $agent;
-	if(defined(my $raw_agent = $ENV{'HTTP_USER_AGENT'})) {
-		if($raw_agent =~ /^([\x20-\x7e]{1,$UA_MAX})$/a) {
+	if(defined(my $raw_agent = $env->{'HTTP_USER_AGENT'})) {
+		if($raw_agent =~ /^([\x20-\x7e]{1,$UA_MAX})\z/a) {
 			$agent = $1;    # untainted
 		} else {
 			$self->_warn({ warning => 'HTTP_USER_AGENT contains invalid characters or exceeds length limit; ignoring' });
@@ -2502,11 +3909,9 @@ sub _find_locale {
 
 	# First try: parse the language tag from the User-Agent parenthetical
 	if(defined($agent) && ($agent =~ /\((.+)\)/)) {
-		foreach(split(/;/, $1)) {
-			my $candidate = $_;
-			$candidate =~ s/^\s+|\s+$//g;    # trim both ends
-
-			if($candidate =~ /^[a-zA-Z]{2}-([a-zA-Z]{2})$/) {
+		foreach my $candidate (split(/;/, $1)) {
+			# One anchored match, spaces and all: nothing to trim first
+			if($candidate =~ /\A\s*+[a-zA-Z]{2}-([a-zA-Z]{2})\s*+\z/) {
 				local $SIG{__WARN__} = undef;
 				if(my $c = $self->_code2country($1)) {
 					return $c;
@@ -2516,13 +3921,12 @@ sub _find_locale {
 
 		# Second try: HTTP::BrowserDetect (works for more User-Agents)
 		if(eval { require HTTP::BrowserDetect }) {
-			HTTP::BrowserDetect->import();
 			my $browser = HTTP::BrowserDetect->new($agent);
 			# Validate country() result before use -- the return value comes from
 			# the third-party module and is not yet untainted or range-checked.
 			if($browser) {
 				my $bc = $browser->country() // '';
-				if($bc =~ /^([A-Za-z]{2})$/a) {
+				if($bc =~ /\A([A-Za-z]{2})\z/a) {
 					if(my $c = $self->_code2country($1)) {
 						return $c;
 					}
@@ -2532,25 +3936,21 @@ sub _find_locale {
 	}
 
 	# Third try: IP address
-	my $country = $self->country();
-	if($country) {
-		$country =~ s/[\r\n]//g;
+	# country() has checked its answer against $COUNTRY_RE, so there is no
+	# CR or LF to strip
+	if(my $country = $self->country()) {
 		my $c;
 		eval {
 			local $SIG{__WARN__} = sub { die $_[0] };
 			$c = $self->_code2country($country);
 		};
-		unless($@) {
-			if($c) {
-				return $c;
-			}
-		}
+		return $c if(!$@ && $c);
 	}
 
 	# Fourth try: mod_geoip env var -- apply the same ISO 3166-1 validation
 	# used in country() to guard against spoofed or malformed values
-	if(defined($ENV{'GEOIP_COUNTRY_CODE'})) {
-		if($ENV{'GEOIP_COUNTRY_CODE'} =~ /^([A-Z]{2})\z/a) {
+	if(defined($env->{'GEOIP_COUNTRY_CODE'})) {
+		if($env->{'GEOIP_COUNTRY_CODE'} =~ $HEADER_COUNTRY_RE) {
 			if(my $c = $self->_code2country(lc($1))) {
 				return $c;
 			}
@@ -2566,8 +3966,17 @@ for example C<'Europe/London'> or C<'America/New_York'>.
 
 When C<REMOTE_ADDR> is set, it uses a MaxMind GeoIP2 or GeoLite2 City database
 (see L</@CGI::Lingua::GEOIP2_MMDB>), then L<Geo::IP>, if a database is installed,
-and otherwise asks the ip-api.com web service (this needs
-L<LWP::Simple::WithCache> or L<LWP::Simple>, and L<JSON::Parse>).
+and otherwise asks the web services in the C<timezone_providers> argument of
+L</new> (by default country.is; this needs L<LWP::UserAgent::Throttled> and
+L<JSON::Parse>, and L<LWP::Protocol::https> for an C<https> service).
+
+B<Request limits.> Requests to a built-in service are spaced to stay within
+its limit, so a process that looks up several visitors in quick succession
+waits, up to 0.1 seconds for country.is and 1.4 seconds for ip-api.com. If a service says that its limit is
+reached (HTTP status 429, or ip-api.com's C<X-Rl: 0>), it is not asked again
+until the time it gives, and never for more than an hour. Give a C<cache> to
+L</new> so that this, and each answer (for an hour), is shared between
+processes; this matters for CGI scripts, where every request is a new process.
 
 When C<REMOTE_ADDR> is not set (for example on the command line),
 it returns the time zone of the computer that runs the program.
@@ -2588,6 +3997,18 @@ Returns C<undef> when the time zone cannot be found.
         optional => 1,
     }
 
+=head4 Domains
+
+No arguments. Besides REMOTE_ADDR (as for L</country>, except that private
+addresses are looked up too):
+
+    Input                  Valid                          Invalid and the result
+    ---------------------  -----------------------------  ------------------------
+    zone, from any source  1 to 51 characters: a letter,  undef with a warning
+                           then A-Z a-z 0-9 _ + - /
+    the zone file          its first word, within its     the next source is tried
+                           first 256 bytes
+
 =head3 EXAMPLE
 
     local $ENV{REMOTE_ADDR} = '8.8.8.8';
@@ -2600,12 +4021,15 @@ These are warnings. C<time_zone()> does not die.
 
     "Couldn't determine the timezone"
     "X.X.X.X isn't a valid IP address"
-    "LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com"
-    "JSON::Parse is absent; cannot read ip-api.com answers"
-    "ip-api.com returned unparseable JSON: ..."
+    "LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web"
+    "JSON::Parse is absent; cannot read ... answers" (naming the service)
+    "... returned unparseable JSON: ..."
+    "... rate limit reached; not asking it for N seconds"
     "DateTime::TimeZone::Local failed: ..."
     "Discarding malformed timezone '...'"
-    "ip-api.com lookup failed: ..."
+    "... lookup failed: ..."
+    "Cache get failed: ...", "Cache set failed: ..."
+    "Discarding malformed cache entry for ..."
     "Can't open ... with IP::Geolocation::MMDB or MaxMind::DB::Reader; not using it"
 
 =head3 PSEUDOCODE
@@ -2615,10 +4039,9 @@ These are warnings. C<time_zone()> does not die.
        a. Untaint and validate the IP
        b. Try location/time_zone in a GeoIP2 / GeoLite2 City .mmdb (local DB)
        c. Try Geo::IP->time_zone() (local DB)
-       d. Try LWP::Simple::WithCache + JSON::Parse against ip-api.com
-       e. Fall back to LWP::Simple + JSON::Parse against ip-api.com
-       f. Warn and return undef if neither LWP variant, or JSON::Parse,
-          is installed (the warning names the missing module)
+       d. Return the zone saved in the cache for this address, if any
+       e. Ask each of timezone_providers in turn with
+          LWP::UserAgent::Throttled, skipping one that is backing off
     3. If REMOTE_ADDR is absent (local/CLI mode):
        a. Read /etc/timezone if readable
        b. Fall back to DateTime::TimeZone::Local->TimeZone()->name()
@@ -2627,6 +4050,9 @@ These are warnings. C<time_zone()> does not die.
 
 =cut
 
+# Major premise: The answer is undef or matches $ZONE_RE.
+# Minor premise: With REMOTE_ADDR ask about it; without, ask this machine.
+# Impossible: A look-up of an invalid address; a die.
 sub time_zone {
 	my $self = shift;
 	local ($@, $!);	# evals, open() and HTTP calls must not leak to the caller
@@ -2638,14 +4064,14 @@ sub time_zone {
 		return $self->{_timezone};
 	}
 
-	my $raw_ip = $ENV{'REMOTE_ADDR'};
+	my $raw_ip = $self->_env()->{'REMOTE_ADDR'};
 
 	if(defined $raw_ip) {
 		# Untaint before any external use -- kept in sync with country()'s pattern,
 		# including the mixed-notation branch for ::ffff:a.b.c.d addresses.
 		my $ip = _untaint_ip($raw_ip);
-		unless(defined($ip)) {
-			$self->_warn({ warning => "$raw_ip isn't a valid IP address" });
+		unless(defined($ip) && _is_address($ip)) {
+			$self->_warn({ warning => _printable($raw_ip) . " isn't a valid IP address" });
 			return undef;
 		}
 
@@ -2667,34 +4093,7 @@ sub time_zone {
 		}
 
 		unless($self->{_timezone}) {
-			if(eval { require LWP::Simple::WithCache; require JSON::Parse }) {
-				$self->_debug("Look up $ip on ip-api.com");
-
-				my $data = eval { local $SIG{__DIE__}; LWP::Simple::WithCache::get("http://ip-api.com/json/$ip") };
-				$self->_warn({ warning => "ip-api.com lookup failed: $@" }) if $@;
-				if($data) {
-					eval { $self->{_timezone} = JSON::Parse::parse_json($data)->{'timezone'} };
-					$self->_warn({ warning => "ip-api.com returned unparseable JSON: $@" }) if $@;
-				}
-			} elsif(eval { require LWP::Simple; require JSON::Parse }) {
-				$self->_debug("Look up $ip on ip-api.com");
-
-				my $data = eval { local $SIG{__DIE__}; LWP::Simple::get("http://ip-api.com/json/$ip") };
-				$self->_warn({ warning => "ip-api.com lookup failed: $@" }) if $@;
-				if($data) {
-					eval { $self->{_timezone} = JSON::Parse::parse_json($data)->{'timezone'} };
-					$self->_warn({ warning => "ip-api.com returned unparseable JSON: $@" }) if $@;
-				}
-			} else {
-				# A module is missing -- degrade gracefully rather than killing the
-				# entire request with a croak; caller can check for undef.  Name the
-				# module that is really missing: an LWP may be present without JSON::Parse.
-				if(eval { require LWP::Simple::WithCache; 1 } || eval { require LWP::Simple; 1 }) {
-					$self->_warn({ warning => 'JSON::Parse is absent; cannot read ip-api.com answers' });
-				} else {
-					$self->_warn({ warning => 'LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com' });
-				}
-			}
+			$self->_resolve_time_zone_via_web($ip);
 		}
 	} else {
 		# Local connection -- read from /etc/timezone or DateTime::TimeZone
@@ -2729,6 +4128,146 @@ sub time_zone {
 	return $self->{_timezone};
 }
 
+# -- _resolve_time_zone_via_web --------------------------------------------
+# Purpose:      Ask each of the timezone_providers until one names a zone.
+# Entry:        $ip -- validated, untainted IP string.
+# Exit:         Sets $self->{_timezone} if a provider gave a zone.
+# Premises:     Modules load or not whichever provider is asked, so both are
+#               tried once, before the loop.
+# Side Effects: Network I/O, which may first sleep to keep within a service's
+#               request limit; reads and writes the cache.
+sub _resolve_time_zone_via_web
+{
+	my ($self, $ip) = @_;
+
+	my @providers = @{$self->{_timezone_providers}};
+	return unless(@providers);
+
+	my $cache = $self->{_cache};
+	if($cache && (my $zone = $self->_cache_get_valid($CACHE_NS . "timezone:$ip", $ZONE_RE))) {
+		$self->{_timezone} = $zone;
+		return;
+	}
+
+	unless(eval { local $SIG{__DIE__}; require LWP::UserAgent::Throttled; 1 }) {
+		$self->_warn({ warning => 'LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web' });
+		return;
+	}
+	# Whether JSON::Parse loads does not depend on the provider, so ask once
+	unless(eval { local $SIG{__DIE__}; require JSON::Parse; 1 }) {
+		$self->_warn({ warning => "JSON::Parse is absent; cannot read $providers[0]{name} answers" });
+		return;
+	}
+
+	for my $provider (@providers) {
+		my ($name, $url, $field, $throttle) = @{$provider}{qw(name url field throttle)};
+		my $key = $self->{'ip_api_key'};
+		if(($name eq 'ip-api.com') && $key) {
+			($url, $throttle) = ($IP_API_PRO_URL . $key, undef);
+		}
+		$url =~ s/\{ip\}/$ip/g;
+		my ($host) = $url =~ m{^https?://([^/]+)};
+
+		if(my $wait = $self->_backoff_remaining($host)) {
+			$self->_debug("Not asking $name for another $wait seconds");
+			next;
+		}
+
+		$self->_debug("Look up $ip on $name");
+		my $response = eval {
+			local $SIG{__DIE__};
+			# env_proxy: as LWP::Simple, honour http_proxy and friends
+			$_throttled_ua ||= LWP::UserAgent::Throttled->new(agent => __PACKAGE__ . "/$VERSION", env_proxy => 1);
+			$_throttled_ua->throttle({ lc($host) => $throttle }) if($throttle);
+			# Shared by every object, so set for each request
+			$_throttled_ua->timeout(_check_timeout($self->{'timeout'}, $self->{'logger'}));
+			$_throttled_ua->get($url);
+		};
+		unless($response) {
+			my $error = $@ || 'no response';
+			$error =~ s/\Q$key\E/***/g if($key);
+			$self->_warn({ warning => "$name lookup failed: $error" });
+			next;
+		}
+
+		# ip-api.com counts down in X-Rl and gives the seconds left in X-Ttl;
+		# others send 429, perhaps with Retry-After
+		my $remaining = $response->header('X-Rl');
+		my $too_many = ($response->code() == $HTTP_TOO_MANY);
+		if($too_many || (defined($remaining) && ($remaining eq '0'))) {
+			$self->_back_off($name, $host, $response->header('X-Ttl') // $response->header('Retry-After'));
+			next if($too_many);
+		}
+		unless($response->is_success()) {
+			$self->_warn({ warning => "$name lookup failed: " . _printable($response->status_line()) })
+				unless($response->code() == $HTTP_NOT_FOUND);
+			next;
+		}
+
+		my $zone;
+		eval {
+			local $SIG{__DIE__};
+			$zone = JSON::Parse::parse_json($response->decoded_content());
+			$zone = $zone->{$_} for split(/\./, $field);
+		};
+		$self->_warn({ warning => "$name returned unparseable JSON: $@" }) if $@;
+		next unless($zone);
+
+		# Check now, so that junk does not stop the next provider
+		if(ref($zone) || ($zone !~ $ZONE_RE)) {
+			$self->_warn({ warning => "Discarding malformed timezone '" . _printable($zone) . "'" });
+			next;
+		}
+		$self->{_timezone} = $zone;
+		$self->_cache_call($cache, 'set', $CACHE_NS . "timezone:$ip", $zone, $CACHE_TTL_SHORT) if($cache);
+		return;
+	}
+	return;
+}
+
+# -- _backoff_remaining ----------------------------------------------------
+# Purpose:      How long, in seconds, a service is still to be left alone.
+# Entry:        $host -- the service's host.
+# Exit:         0 if it may be asked now.
+# Notes:        CGI runs each request in a new process, so the time is also
+#               kept in the cache.
+# Major premise: No stored time can silence a service for long.
+# Minor premise: The process and the cache may each hold one.
+# Impossible: A wait below 0 or above $BACKOFF_MAX.
+sub _backoff_remaining
+{
+	my ($self, $host) = @_;
+
+	my $until = $BACKOFF_UNTIL{$host} || 0;
+	if($self->{_cache} && (my $cached = $self->_cache_get_valid($CACHE_NS . "backoff:$host", $SECONDS_RE))) {
+		$until = $cached if($cached > $until);
+	}
+	my $wait = $until - time();
+	return (($wait > 0) && ($wait <= $BACKOFF_MAX)) ? $wait : 0;
+}
+
+# -- _back_off -------------------------------------------------------------
+# Purpose:      Leave a service alone because its request limit is reached.
+# Entry:        $name, $host -- the service
+#               $seconds -- what its headers said, if anything
+# Side Effects: Sets %BACKOFF_UNTIL and a cache entry; warns.
+# Major premise: A back-off lasts 1 to $BACKOFF_MAX seconds.
+# Minor premise: The header may be missing, junk or huge.
+# Impossible: A back-off outside those limits.
+sub _back_off
+{
+	my ($self, $name, $host, $seconds) = @_;
+
+	$seconds = (defined($seconds) && ($seconds =~ $SECONDS_RE)) ? $1 : $BACKOFF_DEFAULT;
+	$seconds = $BACKOFF_MAX if($seconds > $BACKOFF_MAX);
+	$seconds ||= 1;
+
+	$BACKOFF_UNTIL{$host} = time() + $seconds;
+	$self->_cache_call($self->{_cache}, 'set', $CACHE_NS . "backoff:$host", $BACKOFF_UNTIL{$host}, $seconds) if($self->{_cache});
+	$self->_warn({ warning => "$name rate limit reached; not asking it for $seconds seconds" });
+	return;
+}
+
 # -- _read_zone_file ------------------------------------------------------
 # Purpose:      Read the system time zone name from $ZONE_FILE (normally
 #               /etc/timezone) for command-line use.
@@ -2739,6 +4278,9 @@ sub time_zone {
 #               are read: a symlink to /dev/zero or /dev/urandom, or a huge
 #               file, must not hang the request or exhaust memory.  CORE::
 #               calls bypass autodie, so a failure returns undef, not a die.
+# Major premise: Reading a file cannot hang or exhaust memory.
+# Minor premise: The path may be anything.
+# Impossible: Opening a non-regular file; returning a non-zone.
 sub _read_zone_file
 {
 	my $self = shift;
@@ -2758,22 +4300,125 @@ sub _read_zone_file
 	return $zone;
 }
 
-=head2 is_rtl
+=head2 script($tag)
 
-Returns C<1> if the chosen language is written from right to left,
-and C<0> if it is not.
+Returns the script a language is written in, as an ISO 15924 code such as
+C<'Latn'>, C<'Cyrl'>, C<'Arab'>, C<'Hans'> or C<'Hant'>.
 
-The right-to-left languages are Arabic (C<ar>), Dhivehi (C<dv>),
-Persian (C<fa>), Hebrew (C<he>), Kurdish (C<ku>), Pashto (C<ps>),
-Sindhi (C<sd>), Uyghur (C<ug>), Urdu (C<ur>) and Yiddish (C<yi>).
+With a language tag, it answers for that tag:
 
-When no language was found, it returns C<0>.
+=over 4
+
+=item 1. the script the tag names (C<sr-Latn> is C<Latn>);
+
+=item 2. else the usual script of the language in that region
+(C<zh-TW> is C<Hant>, C<pa-PK> is C<Arab>);
+
+=item 3. else the usual script of the language (C<zh> is C<Hans>, C<sr> is
+C<Cyrl>). A language not known to use another script is taken to use
+C<Latn>.
+
+=back
+
+Without a tag (or with C<undef>), it answers for the language negotiated by
+L</language>, using what the visitor said about it: the script or region of
+their highest-priority tag in that language, or a locale such as
+C<sr_RS@latin> on the command line. If they said nothing about that language,
+the region comes from their country when it is already known.
+
+Returns C<undef> when there is no language, or C<$tag> is not a language tag.
+
+A tag with a script, such as C<zh-Hant>, in your C<supported> list is not
+matched by L</language>; use L</lookup($default)> for those, and give its
+answer to this method.
 
 =head3 API SPECIFICATION
 
 =head4 Input
 
-    {}
+    {
+        tag => { type => 'string', optional => 1, position => 0 },
+    }
+
+=head4 Output
+
+    {
+        type     => 'string',
+        matches  => qr/^[A-Z][a-z]{3}$/,
+        optional => 1,
+    }
+
+=head4 Domains
+
+    Input  Valid                      Invalid and the result
+    -----  -------------------------  ----------------------
+    tag    a language of 2 or 3       anything else: undef
+           letters, then subtags of
+           1 to 8, joined by - or _;
+           undef for the negotiated
+           language
+
+=head3 EXAMPLE
+
+    $l->script('zh-TW');	# Hant
+    $l->script('sr');	# Cyrl
+    $l->script('sr-Latn-RS');	# Latn
+
+    # Accept-Language: sr-Latn
+    my $l = CGI::Lingua->new(supported => ['sr']);
+    print $l->script(), "\n";	# Latn
+
+=cut
+
+# Major premise: What the visitor asked for outranks what was matched.
+# Minor premise: A given tag, a locale modifier, a requested tag or the
+#	region.
+# Impossible: A negotiation when a tag is given.
+sub script
+{
+	my ($self, $tag) = @_;
+	local ($@, $!);
+
+	return _tag_script($tag) if(defined($tag));
+
+	my $code = $self->language_code_alpha2();
+	return undef unless($code);
+
+	# What the visitor asked for says more than what was matched
+	my ($preferred) = grep { /^\Q$code\E(?:-|\z)/i } @{$self->lookup_chain()};
+
+	if($self->{_what_language_from_locale}) {
+		if(my $script = $self->_locale_script($code)) {
+			return $script;
+		}
+	}
+	return _tag_script($preferred) if(defined($preferred));
+
+	my $region = $self->sublanguage_code_alpha2() // $self->{_country} // '';
+	return _tag_script(($region =~ /^[A-Za-z]{2}\z/) ? "$code-$region" : $code);
+}
+
+=head2 is_rtl($tag)
+
+Returns C<1> if a language is written from right to left, and C<0> if it is
+not. It goes by the script (see L</script($tag)>), not by the language alone:
+C<az> is left to right, but C<az-IR> and C<az-Arab> are right to left; Kurdish
+(C<ku>) is right to left, but C<ku-TR> and C<ku-Latn> are not.
+
+C<$tag> is a language tag, such as the answer from L</lookup($default)>.
+Without one, the negotiated language is used; when there is none, the answer
+is C<0>.
+
+The right-to-left scripts are Adlam, Arabic, Hanifi Rohingya, Hebrew,
+Mandaic, N'Ko, Samaritan, Syriac, Thaana and Yezidi.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    {
+        tag => { type => 'string', optional => 1, position => 0 },
+    }
 
 =head4 Output
 
@@ -2782,32 +4427,45 @@ When no language was found, it returns C<0>.
         memberof => [0, 1],
     }
 
+=head4 Domains
+
+C<tag> is as for L</script($tag)>. Anything that is not a language tag gives
+C<0>.
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'ar';
     my $l = CGI::Lingua->new(supported => ['ar', 'en']);
     print $l->is_rtl();   # 1
+    print $l->is_rtl('pa-PK');   # 1
 
 =cut
 
+# Major premise: Direction belongs to the script.
+# Minor premise: The script is known or not.
+# Impossible: Anything but 1 or 0.
 sub is_rtl
 {
-	my $self = shift;
-	return $RTL_LANGS{$self->language_code_alpha2() // ''} ? 1 : 0;
+	my ($self, $tag) = @_;
+
+	return $RTL_SCRIPTS{$self->script($tag) // ''} ? 1 : 0;
 }
 
-=head2 text_direction
+=head2 text_direction($tag)
 
-Returns C<'rtl'> (right to left) or C<'ltr'> (left to right) for the chosen
-language. You can use the value directly in the HTML C<dir> attribute.
+Returns C<'rtl'> (right to left) or C<'ltr'> (left to right), as
+L</is_rtl($tag)> decides it. You can use the value directly in the HTML C<dir>
+attribute.
 
-When no language was found, it returns C<'ltr'>.
+When there is no language, it returns C<'ltr'>.
 
 =head3 API SPECIFICATION
 
 =head4 Input
 
-    {}
+    {
+        tag => { type => 'string', optional => 1, position => 0 },
+    }
 
 =head4 Output
 
@@ -2815,6 +4473,11 @@ When no language was found, it returns C<'ltr'>.
         type     => 'string',
         memberof => ['ltr', 'rtl'],
     }
+
+=head4 Domains
+
+C<tag> is as for L</script($tag)>. Anything that is not a language tag gives
+C<'ltr'>.
 
 =head3 EXAMPLE
 
@@ -2824,10 +4487,58 @@ When no language was found, it returns C<'ltr'>.
 
 =cut
 
+# Major premise: It is is_rtl() in words.
+# Minor premise: is_rtl() gives 1 or 0.
+# Impossible: Disagreement with is_rtl().
 sub text_direction
 {
-	my $self = shift;
-	return $self->is_rtl() ? 'rtl' : 'ltr';
+	my ($self, $tag) = @_;
+	return $self->is_rtl($tag) ? 'rtl' : 'ltr';
+}
+
+# -- _tag_script -----------------------------------------------------------
+# Purpose:      The script of a language tag: named, else implied by the
+#               language and region.
+# Entry:        $tag -- anything; need not have been checked.
+# Exit:         "Latn" and so on, or undef if $tag is not a language tag.
+# Major premise: A named script outranks an implied one.
+# Minor premise: Any value.
+# Impossible: A script for something that is not a language tag.
+sub _tag_script
+{
+	my $tag = shift;
+
+	return undef if(ref($tag) || ($tag !~ $RANGE_RE));
+	my ($language, @subtags) = split(/[-_]/, lc($tag));
+	return undef unless($language =~ /^[a-z]{2,3}\z/);
+
+	my $region;
+	for my $subtag (@subtags) {
+		last if(length($subtag) == 1);	# extensions and private use follow
+		return ucfirst($subtag) if($subtag =~ /^[a-z]{4}\z/);
+		$region //= uc($subtag) if($subtag =~ /^[a-z]{2}\z/);
+	}
+	return ($region && $REGION_SCRIPTS{"$language-$region"}) || $LANGUAGE_SCRIPTS{$language} || 'Latn';
+}
+
+# -- _locale_script --------------------------------------------------------
+# Purpose:      The script named by the locale the language came from
+#               ("sr_RS@latin"), which _locale_tag does not keep.
+# Entry:        $code -- the negotiated language.
+# Exit:         "Latn" and so on, or undef.
+# Major premise: Only the locale that gave the language may name the script.
+# Minor premise: The first set variable.
+# Impossible: The modifier of a different language or variable.
+sub _locale_script
+{
+	my ($self, $code) = @_;
+
+	my $env = $self->_env();
+	# The same variable _what_language() used: the first that is set
+	my ($locale) = grep { defined($_) && length($_) } map { $env->{$_} } @LOCALE_VARS;
+
+	return undef unless(defined($locale) && ($locale =~ /^\Q$code\E(?![A-Za-z])[A-Za-z0-9_.\-]*\@([a-z]+)\z/i));
+	return $LOCALE_MODIFIER_SCRIPTS{lc($1)};
 }
 
 =head2 plural_category($n)
@@ -2845,6 +4556,9 @@ The rules for about 70 languages are built in, including Arabic (6 forms),
 Slavic languages (3 or 4 forms), Celtic languages (up to 6 forms), Hebrew,
 Maltese, Romanian, Latvian, Lithuanian and Slovenian.
 Other languages use the English rule: C<'one'> for 1, otherwise C<'other'>.
+
+Portuguese counts 0 and 1 as C<'one'>, as in Brazil.
+When the chosen variant is European Portuguese (C<pt-PT>), only 1 is.
 
 When no language was found, it always returns C<'other'>.
 
@@ -2867,6 +4581,16 @@ For full CLDR rules, including fractions, use L<Locale::CLDR>.
         type     => 'string',
         memberof => ['zero', 'one', 'two', 'few', 'many', 'other'],
     }
+
+=head4 Domains
+
+    Input  Valid                         Invalid and the result
+    -----  ----------------------------  ------------------------------
+    $n     0 or more; a fraction is cut  undef: croak
+           to a whole number             negative or not a number:
+                                         outside the contract; Perl may
+                                         warn, and the answer means
+                                         nothing
 
 =head3 EXAMPLE
 
@@ -2894,14 +4618,15 @@ my %PLURAL_RULES = (
 		   my nqo root sah ses sg th to vi wo yo zh)),
 
 	# -- Standard: n == 1 -> 'one', else 'other' ---------------------------
+	# pt_PT is not a language code: plural_category() picks it for pt-PT
 	(map { $_ => sub { int($_[0]) == 1 ? 'one' : 'other' } }
 		qw(af an ast bg bn brx ca cgg da de el en eo es et eu fi
 		   gl gsw gu ha haw hu ia it kcg kk kl lb lg mas ml mn mr
 		   nb nd ne nl nn nyn om or pa pap rm rof rwk saq seh sn so
-		   sq ss ssy st sv sw ta te teo tig tk tl tn ts ur wae xh xog)),
+		   sq ss ssy st sv sw ta te teo tig tk tl tn ts ur wae xh xog pt_PT)),
 
-	# -- French / Portuguese-BR: n <= 1 -> 'one' ----------------------------
-	(map { $_ => sub { int($_[0]) <= 1 ? 'one' : 'other' } } qw(fr pt_BR)),
+	# -- French / Portuguese (except pt-PT): n <= 1 -> 'one' ----------------
+	(map { $_ => sub { int($_[0]) <= 1 ? 'one' : 'other' } } qw(fr pt)),
 
 	# -- Arabic: zero/one/two/few/many/other -------------------------------
 	ar => sub {
@@ -3023,11 +4748,16 @@ my %PLURAL_RULES = (
 	},
 );
 
+# Major premise: The answer is a CLDR category.
+# Minor premise: $n is defined; a language may be unknown or have no rule.
+# Impossible: undef or any other word.
 sub plural_category
 {
 	my ($self, $n) = @_;
 	Carp::croak('plural_category: $n must be defined') unless defined $n;
 	my $code = $self->language_code_alpha2() // return 'other';
+	# European Portuguese is the one region with its own rule
+	$code = 'pt_PT' if $code eq 'pt' && lc($self->sublanguage_code() // '') eq 'pt';
 	my $rule = $PLURAL_RULES{$code} // sub { int($_[0]) == 1 ? 'one' : 'other' };
 	return $rule->($n);
 }
@@ -3076,6 +4806,17 @@ Control characters in a rejected value are shown as C<\xNN> in the warning.
         optional => 1,
     }
 
+=head4 Domains
+
+    Input  Valid                        Invalid and the result
+    -----  ---------------------------  ----------------------------
+    $dir   non-empty string without     undef: undef
+           ".." or NUL; any encoding    others: undef with a warning
+           the file system takes
+    $ext   one or more of A-Z a-z 0-9   undef with a warning
+           -, with or without one
+           leading dot; undef for json
+
 =head3 EXAMPLE
 
     local $ENV{HTTP_ACCEPT_LANGUAGE} = 'en-gb';
@@ -3098,6 +4839,9 @@ These are warnings. C<translation_file()> does not die.
 
 =cut
 
+# Major premise: The path stays in $dir and names a readable file.
+# Minor premise: $dir and $ext come from the caller.
+# Impossible: Traversal, a directory or a device being returned.
 sub translation_file
 {
 	my ($self, $dir, $ext) = @_;
@@ -3127,8 +4871,8 @@ sub translation_file
 	my $lang = $self->language_code_alpha2();
 	return undef unless defined($lang) && ($lang =~ $LANG_CODE_RE);
 	my @candidates;
-	if(defined(my $sub = $self->sublanguage_code_alpha2())) {
-		push @candidates, "$lang-$sub" if $sub =~ $LANG_CODE_RE;
+	if(defined(my $sub = $self->sublanguage_code())) {
+		push @candidates, "$lang-$sub" if $sub =~ $REGION_CODE_RE;
 	}
 	push @candidates, $lang;
 
@@ -3148,6 +4892,9 @@ sub translation_file
 #               log lines, NULs, terminal escapes) become \xNN.
 # Entry:        $value -- any scalar; a reference is shown as its type.
 # Exit:         A printable ASCII string.
+# Major premise: A log line cannot be forged.
+# Minor premise: Any scalar.
+# Impossible: A control or non-ASCII character in the answer.
 sub _printable
 {
 	my $value = shift;
@@ -3163,6 +4910,9 @@ sub _printable
 # Entry:        $code -- 2-char ISO 639-1 code; must be defined and non-empty.
 # Exit:         Human-readable language name string, or undef.
 # Side Effects: Reads/writes cache.
+# Major premise: The cache does not change the answer.
+# Minor premise: With or without a cache; hit or miss.
+# Impossible: A name for an empty code; a poisoned name.
 sub _code2language
 {
 	my ($self, $code) = @_;
@@ -3193,12 +4943,36 @@ sub _code2language
 	return $name;
 }
 
+# -- _region_name ----------------------------------------------------------
+# Purpose:      The English name of the region of a language tag.
+# Entry:        $code -- "gb", "419" or "arg" (any case).
+# Exit:         The name, or undef if the code is not known.
+# Major premise: A region is two letters, three digits or three letters.
+# Minor premise: Each kind has its own table.
+# Impossible: A name for an unknown code.
+sub _region_name
+{
+	my ($self, $code) = @_;
+
+	return unless(defined($code));
+	return $M49_REGIONS{$code} if($code =~ /^[0-9]{3}\z/a);
+	return $self->_code2countryname($code) if(length($code) != 3);
+
+	# The warning filter: see _country_short_name
+	{ local $SIG{__WARN__} = _warn_filter(qr/redefined/); require Locale::Codes::Country }
+	my $alpha2 = Locale::Codes::Country::country_code2code(lc($code), 'alpha-3', 'alpha-2');
+	return $alpha2 ? $self->_code2countryname(lc($alpha2)) : undef;
+}
+
 # -- _code2country ---------------------------------------------------------
 # Purpose:      Translate a 2-char country code to a Locale::Object::Country
 #               object, suppressing the expected "No result found" warning.
 # Entry:        $code -- 2-char ISO 3166-1 alpha-2 code (any case).
 # Exit:         Locale::Object::Country object, or undef.
 # Side Effects: None beyond the Locale::Object::Country look-up.
+# Major premise: A missing database is found out once per process.
+# Minor premise: The sentinel is untried, absent or present.
+# Impossible: Another look-up after it is known to be absent.
 sub _code2country
 {
 	my ($self, $code) = @_;
@@ -3218,7 +4992,7 @@ sub _code2country
 		eval { $rc = Locale::Object::Country->new(code_alpha2 => $code) };
 		if($@) {
 			$_locale_object_db_ok = 0
-				if $@ =~ /database was not in/;
+				if $@ =~ $NO_DATABASE_RE;
 			$rc = undef;
 		} else {
 			$_locale_object_db_ok = 1;
@@ -3235,6 +5009,9 @@ sub _code2country
 #               returns the full ISO official name rather than the short form.
 # Entry:        $code -- 2-char country code (any case).
 # Exit:         Short name string, or undef.
+# Major premise: Common names are preferred to official ones.
+# Minor premise: The override table, then Locale::Codes.
+# Impossible: An official long name for a code in the table.
 sub _country_short_name
 {
 	my ($self, $code) = @_;
@@ -3254,6 +5031,8 @@ sub _country_short_name
 #               with optional CHI caching.
 # Entry:        $code -- 2-char ISO 3166-1 alpha-2 code.
 # Exit:         Country name string, or undef.
+# Premises:     The cache only saves time, so there is one way to find a name,
+#               with a cache read before it and a write after it.
 # Side Effects: Reads/writes cache.
 sub _code2countryname
 {
@@ -3262,34 +5041,24 @@ sub _code2countryname
 	return unless $code;
 	$self->_trace(">_code2countryname $code");
 
-	unless($self->{_cache}) {
-		my $country = $self->_code2country($code);
-		return $country->name if defined($country);
-		return $self->_country_short_name($code);
+	my $key = $CACHE_NS . "code2countryname:$code";
+	if($self->{_cache}) {
+		if(my $from_cache = $self->_cache_get_valid($key, $NAME_RE)) {
+			$self->_trace("_code2countryname found in cache $from_cache");
+			return $from_cache;
+		}
 	}
 
-	if(my $from_cache = $self->_cache_get_valid($CACHE_NS . "code2countryname:$code", $NAME_RE)) {
-		$self->_trace("_code2countryname found in cache $from_cache");
-		return $from_cache;
-	}
+	# Without Locale::Object's database (common on Windows) fall back to
+	# Locale::Codes::Country with a short-name correction table.
+	my $country = $self->_code2country($code);
+	my $name = defined($country) ? $country->name() : $self->_country_short_name($code);
 
-	my $name;
-	if(my $country = $self->_code2country($code)) {
-		$name = $country->name();
-	} else {
-		# Locale::Object database absent (common on Windows); fall back to
-		# Locale::Codes::Country with a short-name correction table.
-		$name = $self->_country_short_name($code);
+	$self->_trace('<_code2countryname ', $name // 'undef');
+	if(defined($name) && $self->{_cache}) {
+		$self->_cache_call($self->{_cache}, 'set', $key, $name, $CACHE_TTL_LONG);
 	}
-
-	if(defined($name)) {
-		$self->_debug('_code2countryname not in cache, storing');
-		$self->_trace('<_code2countryname ', $name);
-		$self->_cache_call($self->{_cache}, 'set', $CACHE_NS . "code2countryname:$code", $name, $CACHE_TTL_LONG);
-		return $name;
-	}
-	$self->_trace('<_code2countryname undef');
-	return;
+	return $name;
 }
 
 # -- _log ------------------------------------------------------------------
@@ -3299,6 +5068,9 @@ sub _code2countryname
 #               @messages -- one or more strings to concatenate.
 # Exit:         void
 # Side Effects: Mutates $self->{messages}; calls logger method if set.
+# Major premise: Messages belong to an object.
+# Minor premise: A class call, no text or some text.
+# Impossible: An empty message being stored or sent.
 sub _log
 {
 	my ($self, $level, @messages) = @_;
@@ -3314,6 +5086,9 @@ sub _log
 	}
 }
 
+# Major premise: Each of these four helpers logs at its own level.
+# Minor premise: They share _log().
+# Impossible: A level other than the one named.
 sub _debug  { my $self = shift; $self->_log('debug',  @_) }
 sub _info   { my $self = shift; $self->_log('info',   @_) }
 sub _notice { my $self = shift; $self->_log('notice', @_) }
@@ -3326,6 +5101,9 @@ sub _trace  { my $self = shift; $self->_log('trace',  @_) }
 #               silently lose the message when no logger is configured.
 # Exit:         void
 # Side Effects: Calls logger->warn() or carp().
+# Major premise: A warning is never lost.
+# Minor premise: There is a logger or there is not.
+# Impossible: Both the logger and carp being told.
 sub _warn
 {
 	my $self = shift;
@@ -3352,6 +5130,9 @@ sub _warn
 #               and goes straight to STDERR, so the caller's handler (a logger,
 #               Test::Warnings, ...) would never see the warning; hence the
 #               explicit call to the previous handler.
+# Major premise: Only the expected warning is hidden.
+# Minor premise: There may be an earlier handler.
+# Impossible: Another warning bypassing that handler.
 sub _warn_filter
 {
 	my $skip = shift;
@@ -3371,11 +5152,14 @@ sub _warn_filter
 # These are installed into the CGI::Lingua symbol table as is_ipv4() etc. when
 # Data::Validate::IP / NetAddr::IP are unavailable (see country()).
 
+# Major premise: It agrees with Data::Validate::IP on what an address is.
+# Minor premise: Any string.
+# Impossible: Octets above 255, leading zeros or non-ASCII digits.
 sub _is_ipv4 {
 	my $ip = shift;
 	# /a: without it \d also matches non-ASCII digits such as U+0661, which
 	# then compare as 0 and make "\x{661}.\x{661}.\x{661}.\x{661}" look valid
-	return unless defined($ip) && $ip =~ /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\z/a;
+	return unless defined($ip) && $ip =~ $QUAD_RE;
 	# A leading zero is refused, as Data::Validate::IP does: inet_aton reads
 	# "010" as octal 8, while the range checks here would read it as 10
 	return !(grep { ($_ > 255) || /^0\d/ } ($1, $2, $3, $4));
@@ -3385,6 +5169,9 @@ sub _is_ipv4 {
 # Windows that is Winsock's InetPton, which fails for every address until
 # WSAStartup has run, and Perl only runs it when the first socket is made, so
 # a CGI script that has not opened a socket saw no IPv6 address as valid.
+# Major premise: RFC 4291 text has eight groups.
+# Minor premise: "::" stands for one or more, at most once.
+# Impossible: More than eight groups.
 sub _is_ipv6 {
 	my $ip = shift;
 	return unless defined($ip) && $ip =~ /:/;
@@ -3410,6 +5197,9 @@ sub _is_ipv6 {
 	return (scalar(@halves) == 2) ? ($groups < $IPV6_GROUPS) : ($groups == $IPV6_GROUPS);
 }
 
+# Major premise: LAN addresses have no country.
+# Minor premise: A validated IPv4 or IPv6 address.
+# Impossible: A private address being looked up.
 sub _is_private_ip {
 	my $ip = shift;
 	return unless defined($ip);
@@ -3426,6 +5216,9 @@ sub _is_private_ip {
 	return 0;
 }
 
+# Major premise: Loopback addresses have no country.
+# Minor premise: A validated address.
+# Impossible: A loopback address being looked up.
 sub _is_loopback_ip {
 	my $ip = shift;
 	return unless defined($ip);
@@ -3512,6 +5305,7 @@ Create a new object for each web request.
 
 =item * B<country() reads REMOTE_ADDR when you call it>
 
+Except for objects made by L</from_env($env)>,
 C<country()> reads C<$ENV{REMOTE_ADDR}> when you B<call> it,
 not when you create the object. In tests, call C<country()> while
 C<REMOTE_ADDR> still has the value you want:
@@ -3638,13 +5432,14 @@ C<"Can't open ... with IP::Geolocation::MMDB or MaxMind::DB::Reader; not using i
 
 =over 4
 
-=item * B<is_rtl() covers primary-script RTL languages only>
+=item * B<Scripts come from a small built-in table>
 
-C<is_rtl()> returns true for the 10 ISO 639-1 codes whose overwhelmingly
-dominant script is right-to-left.  Languages with script variants (e.g.
-Azerbaijani C<az>, which uses Latin in modern Azerbaijan but Arabic in Iran)
-are treated as LTR.  If you serve content in multiple scripts of the same
-language, inspect the sublanguage or Accept-Language header directly.
+L</script($tag)> knows the common languages and regions, not all of CLDR.
+
+=item * B<language() does not match tags that name a script>
+
+C<zh-Hant> or C<sr-Latn> in C<supported> are found by L</lookup($default)>,
+not by L</language>.
 
 =item * B<plural_category() uses embedded CLDR rules, not Locale::CLDR>
 
@@ -3660,11 +5455,10 @@ array reference or a hash reference of options).  In every case
 L<Object::Configure> replaces it with a L<Log::Abstraction> object.  An object
 that is missing one of the three methods is rejected by L</new>.
 
-=item * B<es-419 sublanguage returns undef>
+=item * B<Regions are matched by name, not by what they contain>
 
-Three-part regional codes such as C<es-419> (Latin American Spanish) do not
-resolve to a C<sublanguage()> value because ISO 3166-1 does not define '419'.
-This is a known limitation of the Locale::Object layer.
+C<es-419> in C<supported> is chosen for a visitor who asks for C<es-419>, but
+not for one who asks for C<es-AR>, although Argentina is in Latin America.
 
 =item * B<Whois lookups are slow and unreliable>
 
@@ -3686,6 +5480,12 @@ C<REMOTE_ADDR> values in the form C<::ffff:a.b.c.d> (RFC 4291 section 2.5.5)
 are silently rewritten to the embedded C<a.b.c.d> IPv4 address before any
 geo-lookup.  This is correct for country detection purposes but means the raw
 address string is not preserved in cache keys or log messages.
+
+=item * B<Link-local addresses depend on Data::Validate::IP>
+
+When L<Data::Validate::IP> is installed, a link-local address (C<169.254.x.x>
+or C<fe80::/10>) is not treated as private, so L</country> looks it up. Without
+that module it is treated as private, and L</country> returns C<undef> at once.
 
 =item * B<EU country code is irresolvable (with one exception)>
 
@@ -3711,10 +5511,6 @@ create a fresh object per request.
 Nigel Horne, C<< <njh at nigelhorne.com> >>
 
 =head1 BUGS
-
-If C<HTTP_ACCEPT_LANGUAGE> contains a sub-tag with a 3-digit UN M.49 region
-code (e.g. C<es-419> for Latin American Spanish), C<sublanguage()> returns
-C<undef> because ISO 3166-1 does not define numeric codes.
 
 Uses L<I18N::AcceptLanguage> to find the highest priority accepted language.
 This means that if you support languages at a lower priority, it may be missed.
@@ -3773,7 +5569,7 @@ L<http://matrix.cpantesters.org/?dist=CGI-Lingua>
 
 =item * CPAN Testers Dependencies
 
-L<http://deps.cpantesters.org/?module=CGI::Lingua>
+L<https://cpandeps.grinnz.com/?dist=CGI-Lingua>
 
 =back
 
@@ -3793,7 +5589,8 @@ You do not need it to use the module.
     PLURAL   ::= zero | one | two | few | many | other
     GEO      ::= unknown | absent | present
     DIR      ::= ltr | rtl
-    RTL_LANGS == { ar, dv, fa, he, ku, ps, sd, ug, ur, yi }
+    RTL_SCRIPTS == { Adlm, Arab, Hebr, Mand, Nkoo, Rohg, Samr, Syrc, Thaa, Yezi }
+    script : LANGTAG ⇸ SCRIPT   -- named, else likely for language and region
 
     ⊥ marks a value that has not been worked out yet (or is undef).
 
@@ -3803,6 +5600,7 @@ You do not need it to use the module.
     │ rlanguage   : LANGNAME ∪ {Unknown, ⊥}
     │ code2       : LC2 ∪ {⊥}
     │ subcode2    : CC2 ∪ {⊥}
+    │ variety     : (CC2 ∪ CC3 ∪ M49) ∪ {⊥}
     │ sublanguage : CNAME ∪ {⊥}
     │ country     : CC2 ∪ {Unknown, ⊥}
     │ locale      : LOCALE ∪ {⊥}
@@ -3812,9 +5610,9 @@ You do not need it to use the module.
     ├───────────────────────────────────────────────────────────────
     │ slanguage ∉ {Unknown, ⊥} ⇒
     │     code2 ≠ ⊥ ∧ (∃ t : ran supported • base(t) = code2)
-    │ slanguage = Unknown ⇒ code2 = ⊥ ∧ subcode2 = ⊥
+    │ slanguage = Unknown ⇒ code2 = ⊥ ∧ subcode2 = ⊥ ∧ variety = ⊥
     │ subcode2 ≠ ⊥ ⇒ code2 ≠ ⊥
-    │ sublanguage ≠ ⊥ ⇒ subcode2 ≠ ⊥
+    │ sublanguage ≠ ⊥ ⇒ variety ≠ ⊥
     │ (slanguage = ⊥) ⇔ (rlanguage = ⊥)
     └───────────────────────────────────────────────────────────────
 
@@ -3913,6 +5711,17 @@ You do not need it to use the module.
     │ result! = subcode2'
     └───────────────────────────────────────────────────────────────
 
+=head2 sublanguage_code
+
+    ┌─ SublanguageCode ─────────────────────────────────────────────
+    │ EnsureResolved
+    │ result! : (CC2 ∪ CC3 ∪ M49) ∪ {⊥}
+    ├───────────────────────────────────────────────────────────────
+    │ result! = variety'
+    │ -- the region of the matched tag; subcode2' = variety' when it
+    │ -- has two letters, and ⊥ otherwise
+    └───────────────────────────────────────────────────────────────
+
 =head2 requested_language
 
     ┌─ RequestedLanguage ───────────────────────────────────────────
@@ -3969,7 +5778,7 @@ You do not need it to use the module.
     ├───────────────────────────────────────────────────────────────
     │ timezone ≠ ⊥ ⇒ result! = timezone
     │ timezone = ⊥ ∧ env?.REMOTE_ADDR ≠ ⊥ ⇒
-    │     result! = first ⊥-free of ⟨ mmdb_tz(ip), geoip_tz(ip), ipapi_tz(ip) ⟩
+    │     result! = first ⊥-free of ⟨ mmdb_tz(ip), geoip_tz(ip), web_tz(ip) ⟩
     │ timezone = ⊥ ∧ env?.REMOTE_ADDR = ⊥ ⇒
     │     result! = first ⊥-free of ⟨ etc_timezone, local_tz ⟩
     │ result! ∉ ZONE ⇒ result! = ⊥
@@ -3982,7 +5791,8 @@ You do not need it to use the module.
     │ EnsureResolved
     │ result! : {0, 1}
     ├───────────────────────────────────────────────────────────────
-    │ result! = 1 ⇔ code2' ∈ RTL_LANGS
+    │ tag? : LANGTAG ∪ {⊥}
+    │ result! = 1 ⇔ script(tag? or negotiated) ∈ RTL_SCRIPTS
     └───────────────────────────────────────────────────────────────
 
 =head2 text_direction
@@ -4006,8 +5816,10 @@ You do not need it to use the module.
     ├───────────────────────────────────────────────────────────────
     │ n? ≠ ⊥
     │ code2' = ⊥ ⇒ result! = other
-    │ code2' ∈ dom PLURAL_RULES ⇒ result! = PLURAL_RULES(code2')(trunc n?)
-    │ code2' ∉ dom PLURAL_RULES ∪ {⊥} ⇒ result! = english(trunc n?)
+    │ code2' = "pt" ∧ subcode2' = "pt" ⇒ result! = english(trunc n?)
+    │ otherwise
+    │   code2' ∈ dom PLURAL_RULES ⇒ result! = PLURAL_RULES(code2')(trunc n?)
+    │   code2' ∉ dom PLURAL_RULES ∪ {⊥} ⇒ result! = english(trunc n?)
     └───────────────────────────────────────────────────────────────
 
     PluralError ≙ [ n? = ⊥ ] ⇒ croak
@@ -4036,9 +5848,11 @@ A CGI::Lingua object has several independent parts. Each part starts
 empty and is filled in the first time a method needs it.
 After that, the part does not change (it is remembered).
 
-Part 1: the language (used by language(), sublanguage(),
-language_code_alpha2(), sublanguage_code_alpha2(), requested_language(),
-is_rtl(), text_direction(), plural_category(), translation_file())
+Part 1: the language (used by language(), preferred_language(), name(),
+sublanguage(), language_code_alpha2(), code_alpha2(),
+sublanguage_code_alpha2(), sublanguage_code(), requested_language(),
+script(), is_rtl(), text_direction(), content_language(),
+language_headers(), plural_category(), translation_file())
 
                                   new()
                                     |
@@ -4049,8 +5863,8 @@ is_rtl(), text_direction(), plural_category(), translation_file())
                       +---------------------------+
                                     |
                  first call to any language method:
-                 read the lang param, HTTP_ACCEPT_LANGUAGE or LANG,
-                 and compare it with the supported list
+                 take the request (see below) and compare it
+                 with the supported list
                                     |
                   +-----------------+------------------+
                   |                                    |
@@ -4075,6 +5889,12 @@ is_rtl(), text_direction(), plural_category(), translation_file())
         Both MATCHED and UNMATCHED are final: later calls return the same
         answers, even if %ENV changes.
 
+        The request is the first of: the lang param; HTTP_ACCEPT_LANGUAGE;
+        the first of LC_ALL, LC_MESSAGES and LANG that is set and not
+        empty.  It is read once, by the first method that needs it, which
+        may be lookup() or lookup_chain(); they use it too but leave
+        Part 1 alone.
+
 Part 2: the country (used by country(), locale(), and the language IP path)
 
     +----------------------+   country(): REMOTE_ADDR missing, invalid,
@@ -4084,8 +5904,10 @@ Part 2: the country (used by country(), locale(), and the language IP path)
                |                (returns undef; NOT remembered, so the
                |                 next call tries again)
                | country(): a source gives a valid code
-               | side effects: geo modules loaded, sentinels set,
-               |               value stored in cache (if any)
+               | side effects: geo modules loaded, sentinels set, value
+               |               stored in cache (if any); a code from
+               |               GEOIP_COUNTRY_CODE or HTTP_CF_IPCOUNTRY
+               |               loads and stores nothing
                v
     +----------------------+
     |    COUNTRY KNOWN     |  later calls return the same value
@@ -4118,12 +5940,14 @@ Part 5: the life of the object
       |   no cache entry, or        ^      object goes out of     side effect:
       |   no REMOTE_ADDR            |      scope (DESTROY)        if cache and
       |                             |                             REMOTE_ADDR are
-      +---- valid cache entry ------+                             set and no entry
-      |     found (the six answer   |                             exists yet, the
-      |     fields restored, each   |                             answers are saved
-      |     checked; geo sentinels  |                             to the cache as
-      |     reset to UNKNOWN)       |                             JSON
-      |                             |
+      +---- valid cache entry ------+                             set, answers
+      |     found (the seven answer |                             that the cache
+      |     fields restored, each   |                             entry does not
+      |     checked; geo sentinels  |                             hold yet are
+      |     reset to UNKNOWN; with  |                             added to it
+      |     a lang param, only the  |                             (as JSON); the
+      |     country is kept)        |                             others are
+      |                             |                             left alone
       +---- malformed cache entry --+
       |     found (removed, warned;
       |     answers worked out again)
@@ -4132,8 +5956,11 @@ Part 5: the life of the object
       |
       +---- bad arguments ---> croak (no object)
 
-    $obj->new(...) makes a copy in the ALIVE state that keeps all the
-    answers of $obj (all parts keep their current state).
+    $obj->new() or $obj->new(...) makes a copy in the ALIVE state that
+    keeps all the answers of $obj (all parts keep their current state).
+
+    No argument, configuration file or environment variable can set the
+    object's private fields (those starting "_"): they are ignored.
 
 =head1 LICENSE AND COPYRIGHT
 

@@ -2,7 +2,7 @@
 # t/unit.t -- Black-box tests for every public method of CGI::Lingua.
 #
 # Strategy: each subtest drives the module through one documented behaviour
-# described in the POD.  All network I/O (IP geo lookups, Whois, geoplugin)
+# described in the POD.  All network I/O (IP geo lookups, Whois, country.is)
 # and optional modules (IP::Country, Geo::IP) are mocked so the suite runs
 # fully offline in any environment.
 #
@@ -18,6 +18,9 @@ use CHI;
 use File::Spec;
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
+use JSON::PP ();
 use Test::Most;
 use Test::Mockingbird;
 use Test::Returns qw(returns_ok returns_is);
@@ -66,13 +69,14 @@ my $HAS_IPC    = eval { require IP::Country::Fast; 1 } ? 1 : 0;
 my $HAS_DTZ    = eval { require DateTime::TimeZone::Local; 1 } ? 1 : 0;
 my $HAS_NO_MOD = eval { require Test::Without::Module; 1 } ? 1 : 0;
 
-# Block all Whois/geoplugin network calls for every test in this file.
+# Block all Whois/country.is network calls for every test in this file.
 # Individual subtests that need specific geo behaviour override via their
 # own mock before calling the method under test.
 Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 if($HAS_LWP) {
 	local $SIG{__WARN__} = sub { };	# get($) has a prototype; the mock does not
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
 # -- API ledger ---------------------------------------------------------------
@@ -91,13 +95,17 @@ my %LEDGER = map { $_ => 1 } (
 	'new: returns CGI::Lingua object',
 	'new: returns copy when called on an object',
 	'new: warn "Cache get failed: ..."',
+	'new: warn "Ignoring cache: it must be an object with get() and set() methods"',
 	q{new: warn "Ignoring '...' in the supported list: not a language code"},
+	'new: croak "geo_providers must be an array ref or a provider name"',
+	q{new: warn "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"},
 	'language: warn "lang parameter contains invalid characters; ignoring"',
 	'language: warn "HTTP_ACCEPT_LANGUAGE contains invalid characters; ignoring"',
 	'language: warn "LC_ALL contains invalid characters; ignoring"',
 	'language: warn "LC_MESSAGES contains invalid characters; ignoring"',
 	'language: warn "LANG contains invalid characters; ignoring"',
 	'language: warn "Resetting country code to GB for ..."',
+	q{language: warn "Can't determine values for ..."},
 	q{country: warn "Can't open ... with Geo::IP; not using it"},
 	q{country: warn "Can't open ... with IP::Geolocation::MMDB or MaxMind::DB::Reader; not using it"},
 	'new: warn "Discarding malformed cache entry for ..."',
@@ -113,6 +121,8 @@ my %LEDGER = map { $_ => 1 } (
 	'code_alpha2: same as language_code_alpha2',
 	'sublanguage_code_alpha2: returns two-letter code',
 	'sublanguage_code_alpha2: returns undef',
+	'sublanguage_code: returns a region code',
+	'sublanguage_code: returns undef',
 	"requested_language: returns 'Language (Variant)'",
 	'requested_language: returns plain language',
 	"requested_language: returns 'Unknown'",
@@ -122,11 +132,11 @@ my %LEDGER = map { $_ => 1 } (
 	q{country: warn "X isn't a valid IP address"},
 	'country: warn "cache contains a numeric country: N"',
 	'country: warn "IP matches to a numeric country"',
-	'country: warn "geoplugin returned unparseable JSON: ..."',
+	'country: warn "... returned unparseable JSON: ..."',
 	q{country: warn "Discarding malformed country code '...'"},
 	q{country: debug "Can't determine country from LAN connection X"},
 	q{country: debug "Can't determine country from loopback connection X"},
-	'country: warn "geoplugin lookup failed: ..."',
+	'country: warn "... lookup failed: ..."',
 	'country: warn "Cache get failed: ..."',
 	'country: warn "Cache set failed: ..."',
 	'country: warn "Cache remove failed: ..."',
@@ -141,7 +151,25 @@ my %LEDGER = map { $_ => 1 } (
 	# time_zone()
 	q{time_zone: warn "Couldn't determine the timezone"},
 	q{time_zone: warn "X isn't a valid IP address"},
-	'time_zone: warn "LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com"',
+	'time_zone: warn "LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web"',
+	'time_zone: warn "... rate limit reached; not asking it for N seconds"',
+	'new: croak "timezone_providers must be an array ref or a provider name"',
+	'new: croak "ip_api_key contains invalid characters"',
+	'lookup_chain: returns tags, best first',
+	'script: returns a script code',
+	'script: returns undef',
+	'from_env: croak "from_env: env must be a hash reference"',
+	'from_env: returns CGI::Lingua object',
+	'lookup_chain: returns an empty list',
+	'lookup: returns the supported entry',
+	'lookup: returns the default',
+	'content_language: returns a tag',
+	'content_language: returns undef',
+	'language_headers: returns Content-Language and Vary',
+	'language_headers: warn "language_headers: ignoring an invalid vary value"',
+	'language_headers: warn "language_headers: ignoring an invalid content_language"',
+	q{new: warn "Ignoring timeout '...': not a positive number of seconds; using 10"},
+	q{new: warn "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"},
 	'time_zone: warn "JSON::Parse is absent; cannot read ip-api.com answers"',
 	'time_zone: warn "ip-api.com lookup failed: ..."',
 	'time_zone: warn "ip-api.com returned unparseable JSON: ..."',
@@ -173,6 +201,16 @@ my %SKIPPED;
 # instead of silently leaving the real entry unticked.
 my %KNOWN = %LEDGER;
 
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
+
 sub _hit {
 	my $key = shift;
 	BAIL_OUT("ledger has no entry '$key'") unless $KNOWN{$key};
@@ -184,7 +222,7 @@ sub _cannot_reach {
 	$SKIPPED{$key} = $why if delete $LEDGER{$key};
 }
 
-# The geoplugin and ip-api.com paths need both LWP::Simple::WithCache and
+# The country.is and ip-api.com paths need both LWP::Simple::WithCache and
 # JSON::Parse, which are optional (neither is a prerequisite, and CI runners
 # often lack them).  Without them, mark the states the caller would have
 # produced as unreachable, and say whether to skip.
@@ -202,7 +240,7 @@ Readonly my $TZ_CHILD => <<'CHILD';
 use CGI::Lingua;
 $SIG{__WARN__} = sub { print "WARN: $_[0]" };
 local $ENV{REMOTE_ADDR} = '8.8.8.8';
-my $l = CGI::Lingua->new(supported => ['en']);
+my $l = CGI::Lingua->new(supported => ['en'], timezone_providers => ['ip-api.com']);
 $l->{logger} = undef;
 $l->{_have_geoip} = 0;
 print 'RESULT: ', (defined($l->time_zone()) ? 'defined' : 'undef'), "\n";
@@ -240,6 +278,28 @@ sub _obj {
 }
 
 # -- new() ---------------------------------------------------------------------
+
+subtest 'ledger new: a cache that cannot be used' => sub {
+	local %ENV = ();
+	my @log;
+	my %args = (supported => ['en'], logger => \@log, cache => 'a string');
+	my $l = new_ok('CGI::Lingua' => [ \%args ]);
+	ok((grep { $_->{message} =~ /^Ignoring cache: it must be an object with get\(\) and set\(\) methods$/ } @log), 'exact warning');
+	is($args{cache}, 'a string', "the caller's hash is not changed");
+	_hit('new: warn "Ignoring cache: it must be an object with get() and set() methods"');
+};
+
+subtest 'ledger new: geo_providers that cannot be used' => sub {
+	local %ENV = ();
+	throws_ok { CGI::Lingua->new(supported => ['en'], geo_providers => { url => 'x' }) }
+		qr/^geo_providers must be an array ref or a provider name/, 'a hash, not a list';
+	_hit('new: croak "geo_providers must be an array ref or a provider name"');
+
+	my @log;
+	CGI::Lingua->new(supported => ['en'], logger => \@log, geo_providers => ['geoplugin']);
+	ok((grep { $_->{message} =~ /^Ignoring 'geoplugin' in geo_providers: not a known provider/ } @log), 'exact warning');
+	_hit(q{new: warn "Ignoring ... in geo_providers: not a known provider or a { url, field } hash"});
+};
 # POD: Creates a CGI::Lingua object.
 #   - supported required (ArrayRef[Str] | Str)
 #   - croaks on missing, wrong-ref-type, or too-short/long string supported
@@ -577,6 +637,7 @@ subtest 'country: GEOIP_COUNTRY_CODE invalid code ignored with warning' => sub {
 	# Restore the global network block mock after restore_all.
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: HTTP_CF_IPCOUNTRY valid code returned as lowercase' => sub {
@@ -632,6 +693,7 @@ subtest 'country: malformed IP warns and returns undef' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: public IP resolved via IP::Country returns lowercase code' => sub {
@@ -647,6 +709,7 @@ subtest 'country: public IP resolved via IP::Country returns lowercase code' => 
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: result stored in cache for public IP' => sub {
@@ -665,6 +728,7 @@ subtest 'country: result stored in cache for public IP' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: HK remapped to CN (legacy Whois behaviour)' => sub {
@@ -681,6 +745,7 @@ subtest 'country: HK remapped to CN (legacy Whois behaviour)' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: cached value returned on second call without re-lookup' => sub {
@@ -701,6 +766,7 @@ subtest 'country: cached value returned on second call without re-lookup' => sub
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'country: HTTP_CF_IPCOUNTRY invalid format warns and falls through' => sub {
@@ -716,6 +782,7 @@ subtest 'country: HTTP_CF_IPCOUNTRY invalid format warns and falls through' => s
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 # -- locale() -----------------------------------------------------------------
@@ -741,6 +808,7 @@ subtest 'locale: returns Locale::Object::Country for well-known country code' =>
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'locale: returns undef when no country can be determined' => sub {
@@ -775,6 +843,7 @@ subtest 'locale: GEOIP_COUNTRY_CODE invalid code not used' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'locale: cached _locale returned immediately on second call' => sub {
@@ -810,6 +879,7 @@ subtest 'time_zone: malformed REMOTE_ADDR warns and returns undef' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 subtest 'time_zone: ip-api JSON response parsed into timezone string' => sub {
@@ -822,9 +892,9 @@ subtest 'time_zone: ip-api JSON response parsed into timezone string' => sub {
 		return;
 	}
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
-	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-		sub { '{"timezone":"Europe/London"}' });
-	my $l = _obj([$LANG{EN}]);
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+		_tz_answer(sub { '{"timezone":"Europe/London"}' }));
+	my $l = _obj([$LANG{EN}], timezone_providers => ['ip-api.com']);
 	$l->{_have_geoip} = 0;    # GEO_ABSENT - force the ip-api.com branch
 	my $tz = $l->time_zone();
 	returns_ok($tz, { type => 'string' }, 'time_zone() returns a string');
@@ -832,6 +902,7 @@ subtest 'time_zone: ip-api JSON response parsed into timezone string' => sub {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 # -- Cross-method integration --------------------------------------------------
@@ -895,6 +966,7 @@ subtest 'integration: country mocked via IP::Country, language from header' => s
 	{ local $SIG{__WARN__} = sub {}; Test::Mockingbird::restore_all() }
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 };
 
 # =============================================================================
@@ -945,7 +1017,7 @@ sub _spied {
 }
 
 # Turn off the three local geo databases so that country() goes straight to
-# the (mocked) geoplugin service; the documented test pattern for this module.
+# the (mocked) country.is service; the documented test pattern for this module.
 sub _web_only {
 	my $l = shift;
 	$l->{_have_mmdb} = $l->{_have_ipcountry} = $l->{_have_geoip} = $l->{_have_geoipfree} = 0;
@@ -956,6 +1028,7 @@ sub _mock_get {
 	my $body = shift;
 	local $SIG{__WARN__} = sub { };
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { $body });
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', _tz_answer(sub { $body }));
 }
 
 sub _unmock_all {
@@ -963,9 +1036,10 @@ sub _unmock_all {
 	Test::Mockingbird::restore_all();
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef }) if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 }
 
-sub _geoplugin { JSON::PP::encode_json({ geoplugin_countryCode => $_[0] }) }
+sub _web_json { JSON::PP::encode_json({ country => $_[0] }) }
 
 # -- new() ---------------------------------------------------------------------
 
@@ -1118,14 +1192,14 @@ subtest 'ledger country: numeric country in the cache is removed' => sub {
 subtest 'ledger country: hostile answers from the geo service' => sub {
 	plan(skip_all => $WEB_MISSING) if _web_missing(
 		'country: warn "IP matches to a numeric country"',
-		'country: warn "geoplugin returned unparseable JSON: ..."',
+		'country: warn "... returned unparseable JSON: ..."',
 		q{country: warn "Discarding malformed country code '...'"},
 	);
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 	my @cases = (
-		[ _geoplugin('12'),        qr/^IP matches to a numeric country$/,           'country: warn "IP matches to a numeric country"' ],
-		[ 'this is not JSON',      qr/^geoplugin returned unparseable JSON: /,       'country: warn "geoplugin returned unparseable JSON: ..."' ],
-		[ _geoplugin('G1'),        qr/^Discarding malformed country code 'g1'$/,     q{country: warn "Discarding malformed country code '...'"} ],
+		[ _web_json('12'),        qr/^IP matches to a numeric country$/,           'country: warn "IP matches to a numeric country"' ],
+		[ 'this is not JSON',      qr/^country\.is returned unparseable JSON: /,       'country: warn "... returned unparseable JSON: ..."' ],
+		[ _web_json('G1'),        qr/^Discarding malformed country code 'g1'$/,     q{country: warn "Discarding malformed country code '...'"} ],
 	);
 	for my $case (@cases) {
 		my ($body, $re, $key) = @{$case};
@@ -1151,7 +1225,7 @@ subtest "ledger country: lower-case code and 'Unknown' for EU" => sub {
 	SKIP: {
 		skip $WEB_MISSING, 1 if _web_missing("country: returns 'Unknown' for EU");
 		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
-		_mock_get(_geoplugin('EU'));
+		_mock_get(_web_json('EU'));
 		my $l = _web_only(CGI::Lingua->new(supported => ['en']));
 		is($l->country(), 'Unknown', "an EU address is 'Unknown'");
 		_hit("country: returns 'Unknown' for EU");
@@ -1211,7 +1285,7 @@ subtest 'ledger time_zone: answers from ip-api.com' => sub {
 	for my $case (@cases) {
 		my ($body, $re, $key) = @{$case};
 		_mock_get($body);
-		my ($l, $spy) = _spied(['en']);
+		my ($l, $spy) = _spied(['en'], timezone_providers => ['ip-api.com']);
 		$l->{_have_geoip} = 0;	# use the web service, not a local GeoIP.dat
 		my $tz = $l->time_zone();
 		if(defined $re) {
@@ -1257,18 +1331,240 @@ subtest 'ledger time_zone: DateTime::TimeZone::Local fails' => sub {
 	_unmock_all();
 };
 
-subtest 'ledger time_zone: no LWP module installed' => sub {
+subtest 'ledger time_zone: no LWP::UserAgent::Throttled' => sub {
 	# require cannot be mocked, so run a child perl in which
-	# Test::Without::Module hides both LWP modules.
-	my $key = 'time_zone: warn "LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api.com"';
+	# Test::Without::Module hides the module
+	my $key = 'time_zone: warn "LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web"';
 	unless($HAS_NO_MOD) {
 		_cannot_reach($key, 'Test::Without::Module not installed');
 		plan(skip_all => $SKIPPED{$key});
 	}
-	my $out = _time_zone_child(qw(LWP::Simple::WithCache LWP::Simple));
+	my $out = _time_zone_child('LWP::UserAgent::Throttled');
 	like($out, qr/^RESULT: undef$/m, 'undef returned, no croak');
-	like($out, qr/^WARN: LWP::Simple::WithCache and LWP::Simple are both absent; cannot contact ip-api\.com /m, 'exact warning');
+	like($out, qr/^WARN: LWP::UserAgent::Throttled is absent; cannot ask for the time zone over the web /m, 'exact warning');
 	_hit($key);
+};
+
+subtest 'ledger time_zone: the request limit is reached' => sub {
+	# The limit is only met by asking, and time_zone() asks nothing when it
+	# could not read the answer
+	my $key = 'time_zone: warn "... rate limit reached; not asking it for N seconds"';
+	unless($HAS_JSONP) {
+		_cannot_reach($key, 'JSON::Parse not installed');
+		plan(skip_all => $SKIPPED{$key});
+	}
+	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+		sub { HTTP::Response->new(429, 'Too Many Requests', [ 'X-Ttl' => 45 ]) });
+	my ($l, $spy) = _spied(['en'], timezone_providers => ['ip-api.com']);
+	$l->{_have_geoip} = 0;
+	ok(!defined($l->time_zone()), 'undef');
+	ok($spy->logged('warn', qr/^ip-api\.com rate limit reached; not asking it for 45 seconds$/), 'exact warning');
+	_hit($key);
+	_unmock_all();
+};
+
+subtest 'ledger new: timeout, and Object::Configure overriding it' => sub {
+	local %ENV = ();
+	is(CGI::Lingua->new(supported => ['en'])->{timeout}, 10, 'default');
+	is(CGI::Lingua->new(supported => ['en'], timeout => '2.5')->{timeout}, 2.5, 'a fraction');
+
+	for my $bad (0, -1, 'soon', '', '5s', "5\n", [ 5 ]) {
+		my @log;
+		is(CGI::Lingua->new(supported => ['en'], logger => \@log, timeout => $bad)->{timeout}, 10, 'unusable value');
+		ok((grep { $_->{message} =~ /^Ignoring timeout '.*': not a positive number of seconds; using 10$/s } @log), 'exact warning');
+	}
+	_hit(q{new: warn "Ignoring timeout '...': not a positive number of seconds; using 10"});
+
+	{
+		local $ENV{CGI__Lingua__timeout} = '3';
+		is(CGI::Lingua->new(supported => ['en'], timeout => 20)->{timeout}, 3, 'the environment replaces the argument');
+	}
+	require File::Temp;
+	my $config = File::Temp->new(SUFFIX => '.yml');
+	print {$config} "---\nCGI__Lingua:\n  timeout: 4\n";
+	close $config;
+	is(CGI::Lingua->new(supported => ['en'], timeout => 20, config_file => $config->filename())->{timeout},
+		4, 'so does a config file');
+};
+
+subtest 'ledger new: time_zone() arguments that cannot be used' => sub {
+	local %ENV = ();
+	throws_ok { CGI::Lingua->new(supported => ['en'], timezone_providers => {}) }
+		qr/^timezone_providers must be an array ref or a provider name/, 'a hash, not a list';
+	_hit('new: croak "timezone_providers must be an array ref or a provider name"');
+	throws_ok { CGI::Lingua->new(supported => ['en'], ip_api_key => 'a b') }
+		qr/^ip_api_key contains invalid characters/, 'a key with a space';
+	_hit('new: croak "ip_api_key contains invalid characters"');
+	my @log;
+	CGI::Lingua->new(supported => ['en'], logger => \@log, timezone_providers => ['nosuch']);
+	ok((grep { $_->{message} =~ /^Ignoring 'nosuch' in timezone_providers: not a known provider/ } @log), 'exact warning');
+	_hit(q{new: warn "Ignoring ... in timezone_providers: not a known provider or a { url, field } hash"});
+};
+
+# -- lookup() and the response headers ------------------------------------------
+
+subtest 'ledger lookup: RFC 4647 fallback chains' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zh-hant-tw, fr-CA;q=0.8, fr;q=0, *;q=0.1');
+	my $l = CGI::Lingua->new(supported => ['en', 'zh_Hant']);
+	is_deeply($l->lookup_chain(), [ 'zh-Hant-TW', 'zh-Hant', 'zh', 'fr-CA' ], 'truncated; q=0 and * left out');
+	_hit('lookup_chain: returns tags, best first');
+	is($l->lookup('en'), 'zh_Hant', 'spelt as in the supported list');
+	_hit('lookup: returns the supported entry');
+
+	$ENV{HTTP_ACCEPT_LANGUAGE} = 'de';
+	$l = CGI::Lingua->new(supported => ['en']);
+	is($l->lookup('en'), 'en', 'default');
+	my @in_list = $l->lookup();
+	is_deeply(\@in_list, [ undef ], 'one undef without a default');
+	_hit('lookup: returns the default');
+
+	delete $ENV{HTTP_ACCEPT_LANGUAGE};
+	is_deeply(CGI::Lingua->new(supported => ['en'])->lookup_chain(), [], 'no preference');
+	_hit('lookup_chain: returns an empty list');
+};
+
+subtest 'ledger language_headers: the response headers' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-gb');
+	my $l = CGI::Lingua->new(supported => ['en-gb'], dont_use_ip => 1);
+	is($l->content_language(), 'en-GB', 'tag');
+	_hit('content_language: returns a tag');
+	is_deeply($l->language_headers(), [ 'Content-Language' => 'en-GB', 'Vary' => 'Accept-Language' ], 'headers');
+	_hit('language_headers: returns Content-Language and Vary');
+
+	my ($bad, $spy) = _spied(['en-gb']);
+	is_deeply($bad->language_headers(vary => "Cookie\r\nX-Evil: 1", content_language => "fr\nX-Evil: 1"),
+		[ 'Vary' => 'Accept-Language' ], 'hostile values do not reach a header');
+	for my $what ('vary value', 'content_language') {
+		ok($spy->logged('warn', qr/^language_headers: ignoring an invalid $what$/), 'exact warning');
+	}
+	_hit('language_headers: warn "language_headers: ignoring an invalid vary value"');
+	_hit('language_headers: warn "language_headers: ignoring an invalid content_language"');
+
+	$ENV{HTTP_ACCEPT_LANGUAGE} = 'xx';
+	$l = CGI::Lingua->new(supported => ['en'], dont_use_ip => 1);
+	ok(!defined($l->content_language()), 'nothing to name');
+	_hit('content_language: returns undef');
+	is_deeply($l->language_headers(vary => 'Cookie'), [ 'Vary' => 'Cookie, Accept-Language' ], 'Vary only');
+};
+
+# -- script() ------------------------------------------------------------------
+
+subtest 'ledger script: from a tag' => sub {
+	local %ENV = ();
+	my $l = CGI::Lingua->new(supported => ['en']);
+	my %expect = (
+		'zh' => 'Hans', 'zh-CN' => 'Hans', 'zh_TW' => 'Hant', 'zh-HK' => 'Hant', 'zh-Hans-TW' => 'Hans',
+		'sr' => 'Cyrl', 'sr-Latn' => 'Latn', 'SR-latn-rs' => 'Latn', 'sr-ME' => 'Latn',
+		'az' => 'Latn', 'az-IR' => 'Arab', 'az-Arab' => 'Arab', 'fr' => 'Latn', 'en-x-arab' => 'Latn',
+	);
+	for my $tag (sort keys %expect) {
+		returns_ok($l->script($tag), { type => 'string', matches => qr/^[A-Z][a-z]{3}$/ }, 'POD Output schema');
+		is($l->script($tag), $expect{$tag}, $tag);
+	}
+	_hit('script: returns a script code');
+
+	for my $bad ('', '-', 'e', 'english', 'zh TW', ['zh']) {
+		my @got = $l->script($bad);
+		is_deeply(\@got, [ undef ], 'not a tag');
+	}
+	_hit('script: returns undef');
+
+	my %rtl = ('ar' => 1, 'he' => 1, 'ku' => 1, 'ku-TR' => 0, 'ku-Latn' => 0, 'pa' => 0, 'pa-PK' => 1, 'ar-Latn' => 0, 'en' => 0);
+	for my $tag (sort keys %rtl) {
+		is($l->is_rtl($tag), $rtl{$tag}, "is_rtl($tag)");
+		is($l->text_direction($tag), $rtl{$tag} ? 'rtl' : 'ltr', "text_direction($tag)");
+	}
+};
+
+subtest 'ledger script: of the negotiated language' => sub {
+	my $of = sub {
+		my ($env, @supported) = @_;
+		return CGI::Lingua->from_env($env, supported => \@supported, dont_use_ip => 1);
+	};
+	my $al = sub { $of->({ HTTP_ACCEPT_LANGUAGE => $_[0] }, $_[1]) };
+
+	is($al->('zh-TW', 'zh')->script(), 'Hant', 'region the visitor gave');
+	is($al->('zh', 'zh')->script(), 'Hans', 'language alone');
+	is($al->('sr-Latn-RS', 'sr')->script(), 'Latn', 'script the visitor gave');
+	is($al->('az-Arab', 'az')->text_direction(), 'rtl', 'direction follows the script');
+	is($of->({ LANG => 'sr_RS.UTF-8@latin' }, 'sr')->script(), 'Latn', 'locale modifier');
+	is($of->({ LANG => 'sr_RS.UTF-8' }, 'sr')->script(), 'Cyrl', 'locale without one');
+
+	my $none = $al->('xx', 'en');
+	ok(!defined($none->script()), 'no language, no script');
+	is($none->is_rtl(), 0, 'left to right');
+	is($none->is_rtl('he'), 1, 'but a tag is still answered');
+	is($al->('ar', 'ar')->is_rtl(undef), 1, 'undef means the negotiated language');
+};
+
+# -- UN M.49 and three-letter regions -----------------------------------------
+subtest 'ledger sublanguage_code: regions' => sub {
+	my $al = sub {
+		my ($header, @supported) = @_;
+		return CGI::Lingua->from_env({ HTTP_ACCEPT_LANGUAGE => $header },
+			supported => \@supported, dont_use_ip => 1);
+	};
+
+	my $l = $al->('es-419,es;q=0.8', 'es', 'es-419');
+	is($l->language(), 'Spanish', 'es-419 is matched');
+	is($l->sublanguage(), 'Latin America and the Caribbean', 'UN M.49 area');
+	is($l->sublanguage_code(), '419', 'its code');
+	ok(!defined($l->sublanguage_code_alpha2()), 'it has no two-letter code');
+	is($l->requested_language(), 'Spanish (Latin America and the Caribbean)', 'requested');
+	is($l->content_language(), 'es-419', 'content_language()');
+	_hit('sublanguage_code: returns a region code');
+
+	is($al->('en-029', 'en-029')->sublanguage(), 'Caribbean', 'only a regional entry');
+	is($al->('en-GB', 'en-gb')->sublanguage_code(), 'gb', 'two letters');
+
+	$l = $al->('es-ARG', 'es', 'es-arg');
+	is($l->sublanguage(), 'Argentina', 'alpha-3 country code');
+	is($l->sublanguage_code(), 'arg', 'as the supported list has it');
+
+	$l = $al->('en-029', 'en');
+	is($l->language(), 'English', 'base language serves a region we lack');
+	is($l->requested_language(), 'English (Caribbean)', 'but the region is named');
+	ok(!defined($l->sublanguage()), 'and no variant was chosen');
+	ok(!defined($l->sublanguage_code()), 'so no code');
+	_hit('sublanguage_code: returns undef');
+
+	is($al->('es-ARG', 'es')->requested_language(), 'Spanish (Argentina)', 'alpha-3 we lack');
+	is($al->('zh-yue', 'zh')->requested_language(), 'Chinese', 'three letters that are no country');
+};
+
+# -- from_env() ----------------------------------------------------------------
+
+subtest 'ledger from_env: the request comes from the hash, not %ENV' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'de', REMOTE_ADDR => $IP{PUBLIC}, GEOIP_COUNTRY_CODE => 'DE', LANG => 'de_DE.UTF-8');
+	my %env = (HTTP_ACCEPT_LANGUAGE => 'fr-CA', GEOIP_COUNTRY_CODE => 'CA');
+	my @supported = (supported => ['fr', 'de'], dont_use_ip => 1);
+
+	my $l = CGI::Lingua->from_env(\%env, @supported);
+	isa_ok($l, 'CGI::Lingua');
+	_hit('from_env: returns CGI::Lingua object');
+	my $other = CGI::Lingua->from_env({ HTTP_ACCEPT_LANGUAGE => 'de', GEOIP_COUNTRY_CODE => 'AT' }, @supported);
+	%env = ();	# the object has its own copy
+
+	is($l->language(), 'French', 'language from the hash');
+	is($l->country(), 'ca', 'country from the hash');
+	is($other->language(), 'German', 'a second request beside it');
+	is($other->country(), 'at', 'with its own country');
+
+	my $empty = CGI::Lingua->from_env({}, @supported);
+	is($empty->language(), 'Unknown', 'nothing is taken from %ENV');
+	ok(!defined($empty->country()), 'nor the address');
+
+	my $from_object = $l->from_env({ HTTP_ACCEPT_LANGUAGE => 'de' }, @supported);
+	is($from_object->language(), 'German', 'called on an object: a fresh one');
+	ok(!defined($from_object->country()), 'with none of its answers');
+
+	for my $bad (undef, 'env', []) {
+		throws_ok { CGI::Lingua->from_env($bad, @supported) }
+			qr/^from_env: env must be a hash reference/, 'croaks';
+	}
+	_hit('from_env: croak "from_env: env must be a hash reference"');
 };
 
 # -- is_rtl() / text_direction() -----------------------------------------------
@@ -1343,7 +1639,7 @@ subtest 'public methods leave $@, $!, $_ and alarm() alone' => sub {
 		REMOTE_ADDR          => $IP{PUBLIC},
 		HTTP_USER_AGENT      => 'Mozilla/5.0 (Windows; en-GB)',
 	);
-	_mock_get(JSON::PP::encode_json({ timezone => $CFG{zone}, geoplugin_countryCode => 'GB' })) if $HAS_LWP;
+	_mock_get(JSON::PP::encode_json({ timezone => $CFG{zone}, country => 'GB' })) if $HAS_LWP;
 	local $SIG{ALRM} = sub { };
 
 	# Windows emulates alarm() and alarm(0) there returns 0 rather than the
@@ -1356,7 +1652,7 @@ subtest 'public methods leave $@, $!, $_ and alarm() alone' => sub {
 		[ 'new',                     sub { CGI::Lingua->new(supported => ['en-gb', 'fr']) } ],
 		map { my $m = $_; [ $m, sub { _web_only(CGI::Lingua->new(supported => ['en-gb', 'fr']))->$m() } ] }
 			qw(language preferred_language name sublanguage language_code_alpha2 code_alpha2
-			   sublanguage_code_alpha2 requested_language country locale time_zone is_rtl text_direction),
+			   sublanguage_code_alpha2 sublanguage_code requested_language country locale time_zone is_rtl text_direction),
 	);
 	push @calls,
 		[ 'plural_category',  sub { CGI::Lingua->new(supported => ['en-gb'])->plural_category(2) } ],
@@ -1413,14 +1709,16 @@ subtest 'ledger cache failures: new() and country() warn and carry on' => sub {
 		# method when CHI composed the class, so stub it on that class
 		my $class = $driver_sub eq 'remove' ? ref($cache) : 'CHI::Driver::Memory';
 		local *{"${class}::$driver_sub"} = $stub;
-		local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
+		local %ENV = (REMOTE_ADDR => $IP{PUBLIC}, HTTP_ACCEPT_LANGUAGE => 'en');
 		my ($l, $spy) = _spied(['en'], cache => $cache);
-		_mock_get(_geoplugin('GB'));
+		_mock_get(_web_json('GB'));
 		_web_only($l);
 		my $cc;
 		lives_ok { $cc = $l->country() } "$method failure: country() lives";
-		# DESTROY always writes to the cache, so "set" fails even when no geo
-		# source (and so no country() write) is available on this host
+		# DESTROY writes only when it has an answer to save.  Negotiating the
+		# language gives it one, so "set" fails even on a host with no geo
+		# source (and so no country() write)
+		$l->language();
 		lives_ok { undef $l } "$method failure: DESTROY lives";
 		ok($spy->logged('warn', qr/^Cache \Q$method\E failed: /), "$method failure: exact warning")
 			or diag(explain($spy->{calls}));
@@ -1429,22 +1727,23 @@ subtest 'ledger cache failures: new() and country() warn and carry on' => sub {
 	}
 };
 
-subtest 'ledger upstream outages: geoplugin and ip-api.com time out' => sub {
+subtest 'ledger upstream outages: country.is and ip-api.com time out' => sub {
 	plan(skip_all => $WEB_MISSING) if _web_missing(
-		'country: warn "geoplugin lookup failed: ..."',
+		'country: warn "... lookup failed: ..."',
 		'time_zone: warn "ip-api.com lookup failed: ..."',
 	);
 	local %ENV = (REMOTE_ADDR => $IP{PUBLIC});
 	{
 		local $SIG{__WARN__} = sub { };
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { die "500 read timeout\n" });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { die "500 read timeout\n" });
 	}
-	my ($l, $spy) = _spied(['en']);
+	my ($l, $spy) = _spied(['en'], timezone_providers => ['ip-api.com']);
 	_web_only($l);
 	my $cc;
 	lives_ok { $cc = $l->country() } 'country() survives the timeout';
-	ok($spy->logged('warn', qr/^geoplugin lookup failed: 500 read timeout/), 'country(): exact warning');
-	_hit('country: warn "geoplugin lookup failed: ..."');
+	ok($spy->logged('warn', qr/^country\.is lookup failed: 500 read timeout/), 'country(): exact warning');
+	_hit('country: warn "... lookup failed: ..."');
 
 	my $tz;
 	lives_ok { $tz = $l->time_zone() } 'time_zone() survives the timeout';
@@ -1460,15 +1759,10 @@ subtest 'ledger time_zone: JSON::Parse missing is named in the warning' => sub {
 		_cannot_reach($key, 'Test::Without::Module not installed');
 		plan(skip_all => $SKIPPED{$key});
 	}
-	# The message blames JSON::Parse only when an LWP module is there to use
-	unless($HAS_LWP || eval { require LWP::Simple; 1 }) {
-		_cannot_reach($key, 'neither LWP::Simple::WithCache nor LWP::Simple is installed');
-		plan(skip_all => $SKIPPED{$key});
-	}
 	my $out = _time_zone_child('JSON::Parse');
 	like($out, qr/^RESULT: undef$/m, 'undef returned');
 	like($out, qr/^WARN: JSON::Parse is absent; cannot read ip-api\.com answers /m, 'exact warning');
-	unlike($out, qr/both absent/, 'does not wrongly blame LWP');
+	unlike($out, qr/Throttled is absent/, 'does not wrongly blame LWP::UserAgent::Throttled');
 	_hit($key);
 };
 
@@ -1539,6 +1833,15 @@ subtest 'ledger language: deprecated en-uk becomes en-gb' => sub {
 	is($l->sublanguage_code_alpha2(), 'gb', 'variant code is gb, not uk');
 	ok($spy->logged('warn', qr/^Resetting country code to GB for en-uk$/), 'exact warning');
 	_hit('language: warn "Resetting country code to GB for ..."');
+};
+
+subtest 'ledger language: a region with no name' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-zz');
+	my ($l, $spy) = _spied(['en-zz'], dont_use_ip => 1);
+	is($l->language(), 'English', 'the language is still found');
+	is($l->sublanguage(), 'Unknown', 'but not the region');
+	ok($spy->logged('warn', qr/^Can't determine values for en-zz$/), 'exact warning');
+	_hit(q{language: warn "Can't determine values for ..."});
 };
 
 subtest 'ledger country: unreadable GeoIP.dat is skipped' => sub {

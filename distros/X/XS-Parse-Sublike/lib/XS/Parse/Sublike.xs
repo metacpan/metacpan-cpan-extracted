@@ -53,6 +53,7 @@
 #endif
 
 #include "lexer-additions.c.inc"
+#include "must_parse.c.inc"
 
 #define QUOTED_PVNf             "\"%.*s\"%s"
 #define QUOTED_PVNfARG(pv,len)  ((len) <= 255 ? (int)(len) : 255), (pv), ((len) <= 255 ? "" : "...")
@@ -83,7 +84,9 @@ static int parse(pTHX_
 
   ENTER_with_name("parse_sublike");
   /* From here onwards any `return` must be prefixed by LEAVE_with_name() */
+#ifdef DEBUGGING
   U32 was_scopestack_ix = PL_scopestack_ix;
+#endif
 
   ctx.moddata = newHV();
   SAVEFREESV(ctx.moddata);
@@ -314,7 +317,7 @@ static int parse(pTHX_
 
   if(lex_peek_unichar(0) == '{') {
     /* TODO: technically possible to have skip body flag */
-    ctx.body = parse_block(0);
+    ctx.body = must_parse_block(0);
     SvREFCNT_inc(PL_compcv);
   }
   else if(require_parts & XS_PARSE_SUBLIKE_PART_BODY)
@@ -337,37 +340,6 @@ static int parse(pTHX_
     ctx.body = op_append_list(OP_LINESEQ, sigop, ctx.body);
   }
 #endif
-
-  if(PL_parser->error_count) {
-    /* parse_block() still sometimes returns a valid body even if a parse
-     * error happens.
-     * We need to destroy this partial body before returning a valid(ish)
-     * state to the keyword hook mechanism, so it will find the error count
-     * correctly
-     *   See https://rt.cpan.org/Ticket/Display.html?id=130417
-     */
-    op_free(ctx.body);
-
-    /* REALLY??! Do I really have to do this??
-     * See also:
-     *   https://www.nntp.perl.org/group/perl.perl5.porters/2021/06/msg260642.html
-     */
-    while(PL_scopestack_ix > was_scopestack_ix)
-      LEAVE;
-
-    *op_ptr = newOP(OP_NULL, 0);
-    if(ctx.name) {
-      SvREFCNT_dec(ctx.name);
-      assert(PL_scopestack_ix == was_scopestack_ix);
-      LEAVE_with_name("parse_sublike");
-      return KEYWORD_PLUGIN_STMT;
-    }
-    else {
-      assert(PL_scopestack_ix == was_scopestack_ix);
-      LEAVE_with_name("parse_sublike");
-      return KEYWORD_PLUGIN_EXPR;
-    }
-  }
 
   FOREACH_HOOKS_REVERSE {
     if(hooks->pre_blockend)

@@ -9,9 +9,16 @@ You can
 - search for products by name or keyword (eg. to find the EAN)
 - search a product category by name or key word
 - search for all EANs with a certain prefix
-- verify if an EAN or ISBN-13 is valid
+- verify if an EAN or ISBN-13 is valid (see [why EANs can be invalid](https://www.ean-search.org/blog/invalid-eans.html))
 - lookup the country where an EAN was issued
 - generate PNG barcode images
+- check how many API credits remain on your account
+
+To use the module, you need an API token from https://www.ean-search.org/ean-database-api.html
+
+All API operations, with examples in other languages: [EAN-Search API introduction](https://www.ean-search.org/ean-api-intro.html)
+
+Also available for Python, Rust, Go, JavaScript and more: [EAN-Search API libraries](https://www.ean-search.org/ean-libraries.html)
 
 # INSTALLATION
 
@@ -44,8 +51,7 @@ This module requires these other Perl modules:
 Copyright (C) 2025-2026 by Relaxed Communications GmbH (info@relaxedcommunications.com)
 
 This library is free software; you can redistribute it and/or modify
-it under the same terms as Perl itself, either Perl version 5.30.0 or,
-at your option, any later version of Perl 5 you may have available.
+it under the same terms as Perl 5 itself.
 
 
 # EXAMPLE

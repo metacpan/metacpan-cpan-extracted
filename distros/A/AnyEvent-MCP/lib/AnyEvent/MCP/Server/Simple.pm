@@ -980,6 +980,12 @@ our @EXPORT = qw(mcp_config mcp_permissions mcp_tool mcp_event mcp_getoptions mc
 my %config = (
    auto_instructions => 1,
    on_request => \&mcp_log_request,
+   on_error => sub {
+      my ($server, $req, $error) = @_;
+      return if $req->{method} eq "tools/call";
+      $error =~ s/\n.*//s;
+      AE::log error => "$req->{method} failed: $error";
+   },
    on_connection_error => sub {
       my ($server, $handle, $error) = @_;
       my $info = $handle->{mcp_peer}{client_info};

@@ -6,7 +6,7 @@ use warnings;
 
 use Video::Frames ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.06';
 
 1;
 
@@ -18,7 +18,7 @@ Video::Frames::Reader - a video read back, a frame at a time
 
 =head1 VERSION
 
-Version 0.04
+Version 0.06
 
 =head1 SYNOPSIS
 
@@ -49,8 +49,10 @@ of the video and room for one frame, whatever the length of the video.
     my $info = $back->info;
 
 Gives a hash of C<width> and C<height> in pixels as the video is shown,
-C<rate> as a list of two whose first over its second is frames a second, and
-C<frames>, the number of them.
+C<rate> as a list of two whose first over its second is frames a second,
+C<frames>, the number of them, and C<rotation>, which is how far the file
+asks a player to turn the picture, clockwise: 0, 90, 180 or 270. Frames are
+given as they are stored.
 
 =head2 frame
 
@@ -67,6 +69,32 @@ Gives one frame as the planes the video holds: a hash of C<width>,
 C<height>, C<y>, C<cb> and C<cr>, as L<Video::Frames/planes> gives. For a
 video this module wrote they are exactly L<Video::Frames/coded> of the
 frame that went in.
+
+=head2 meta
+
+    my $said = $back->meta;
+
+Gives what the video says of itself, as the hash of
+L<Video::Frames/METADATA>. It is read from the file the reader opened.
+
+=head2 data
+
+    my $bytes = $back->data($number);
+    my $theirs = $back->data($number, $id);
+
+Gives the bytes that were handed to L<Video::Frames::Writer/frame> with a
+frame, or C<undef> for a frame that has none. With an id of sixteen bytes it
+gives the data written behind that id, which is how the data of another
+program is asked for.
+
+=head2 data_all
+
+    for my $unit ($back->data_all($number)) {
+        my ($id, $bytes) = @$unit;
+    }
+
+Gives every unit of data a frame has, each as a list of its id and its
+bytes. A video from another encoder may have some of its own.
 
 =head1 ERRORS
 

@@ -1,10 +1,13 @@
 Revision history for Perl extension Geo::IP2Proxy
 
+3.62  Mon December 14 16:00:00 2026
+      Added WEB and TOR in the documentation for IP2Proxy LITE
+
 3.61  Mon April 27 16:00:00 2026
       Fixed documentation
       
 3.60  Fri April 24 16:00:00 2026
-      Support new proxy type "AIC" in "isProxy" function
+      Support new AI crawlers "AIC" proxy type in "isProxy" function
 
 3.50  Wed January 01 16:00:00 2025
       Added new function "getFraudScore"

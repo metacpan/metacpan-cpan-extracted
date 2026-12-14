@@ -12,8 +12,17 @@ use warnings;
 use CHI;
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Most;
 use Test::Mockingbird;
+
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
 
 BEGIN { use_ok('CGI::Lingua') }
 
@@ -49,11 +58,22 @@ Readonly my $LANG_DE    => 'de';
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
+
 sub _block_network {
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	if($HAS_LWP_CACHE) {
 		local $SIG{__WARN__} = sub {};
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 	}
 }
 
@@ -252,14 +272,8 @@ subtest '_find_language: 3-char code does NOT resolve via length==2 path (NUM_BO
 };
 
 subtest '_find_language: sublanguage with numeric region returns 0 and falls to 490 block (COND_INV_491_4, COND_INV_494_4, COND_INV_495_5)' => sub {
-	# 'en-029' has a numeric variety; _resolve_sublanguage_match cannot set
-	# _sublanguage for numeric variety codes (they fail [a-z]{2,3} check) and
-	# returns 0 at line 805. Control falls to lines 490-499.  _slanguage is
-	# 'English' (set by _get_closest inside _resolve_sublanguage_match via
-	# _rlanguage=_code2language('en')); _rlanguage is also 'English' (not 'Unknown'),
-	# so line 491 is skipped but 494 fires and 499 returns.
-	# Mutant at 494 (unless): returns without the early-exit, causing further
-	# IP-based detection to run and potentially overwrite _rlanguage.
+	# 'en-029' when only 'en' is supported: the base language serves it, and
+	# no variant is set.
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-029');
 	delete local $ENV{REMOTE_ADDR};
 	my $l = _obj([$LANG_EN]);
@@ -414,13 +428,9 @@ subtest '_resolve_sublanguage_match path A: en-us → sublanguage set (711,718,7
 	like($l->requested_language(), qr/United States/, 'en-us: requested includes sublanguage (COND_INV_718)');
 };
 
-subtest '_resolve_sublanguage_match: accepts falsy returns 0, rlanguage set to code2language (BOOL_NEGATE_741_2)' => sub {
-	# To get $accepts = undef: use a header that I18N::AcceptLanguage can't match
-	# and the pair scanner finds nothing. In _resolve_sublanguage_match, $accepts = undef →
-	# `return 0 unless $accepts` fires at line 741.
-	# Mutant (negate): returns 1 → _find_language stops, leaving _slanguage unset.
-	# Observable: with a header 'zz-xx' against supported=['en'], _resolve_sublanguage_match
-	# is called; $accepts = undef (no match); returns 0; _find_language continues.
+subtest '_find_language: an unsupported xx-yy header is Unknown (BOOL_NEGATE_741_2)' => sub {
+	# Nothing matches 'zz-xx' against supported=['en'], so no xx-yy entry is
+	# resolved and _find_language continues to 'Unknown'.
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zz-xx');
 	delete local $ENV{REMOTE_ADDR};
 	my $l = _obj([$LANG_EN]);
@@ -446,15 +456,13 @@ subtest '_resolve_sublanguage_match: cache write skipped on second call (COND_IN
 };
 
 subtest '_resolve_sublanguage_match: return 0 at 805 when sublanguage not resolved (BOOL_NEGATE_805_2)' => sub {
-	# Numeric variety 'en-029': variety '02' fails /[a-z]{2,3}/ → loop skipped →
-	# _sublanguage not set → return 0 at 805. _find_language then falls to IP path.
-	# Mutant (negate 805): returns 1 → _find_language stops immediately → language
-	# set from rlanguage only, even though sublanguage was not resolved.
+	# 'en-029' with 'en-gb' and 'en' supported: 'en' is chosen, never the
+	# other variant.
 	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'en-029');
 	delete local $ENV{REMOTE_ADDR};
 	my $l = _obj([$LANG_EN_GB, $LANG_EN]);
 	ok(defined($l->language()), 'en-029 produces defined language (BOOL_NEGATE_805)');
-	is($l->sublanguage(), undef, 'sublanguage undef for numeric region code');
+	is($l->sublanguage(), undef, 'sublanguage undef for a region we do not have');
 };
 
 subtest '_resolve_sublanguage_match: variety uk normalised to gb (COND_INV_706_5)' => sub {
@@ -494,7 +502,10 @@ subtest '_find_language_from_ip: IP resolves country and sets language (822,823,
 		delete local $ENV{HTTP_ACCEPT_LANGUAGE};
 		my $l = _obj([$LANG_EN]);
 		_inject_ipcountry($l, 'GB');
-		is($l->language(), 'English', 'IP→GB→English detected (many COND_INV kills)');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			is($l->language(), 'English', 'IP→GB→English detected (many COND_INV kills)');
+		}
 		is($l->country(), 'gb', 'country() = gb');
 	}
 };
@@ -679,7 +690,7 @@ subtest 'country: _have_geoip=UNKNOWN triggers _load_geoip (NUM_BOUNDARY_1115_27
 	is($load_called, 1, '_load_geoip called when _have_geoip=UNKNOWN (NUM_BOUNDARY_1115 positive)');
 };
 
-subtest 'country: geoplugin JSON path (COND_INV_1154_3)' => sub {
+subtest 'country: country.is JSON path (COND_INV_1154_3)' => sub {
 	# Kill COND_INV_1154: if(my $data = LWP::get(...)) — when data is truthy, parse JSON.
 	# Mutant (unless): skips JSON parse even when data returned → _country not set.
 	SKIP: {
@@ -696,7 +707,7 @@ subtest 'country: geoplugin JSON path (COND_INV_1154_3)' => sub {
 		{
 			local $SIG{__WARN__} = sub {};
 			Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-				sub { '{"geoplugin_countryCode":"DE"}' });
+				sub { '{"country":"DE"}' });
 		}
 		my $c = $l->country();
 		{
@@ -705,7 +716,7 @@ subtest 'country: geoplugin JSON path (COND_INV_1154_3)' => sub {
 		}
 		_block_network();
 
-		is($c, 'de', 'geoplugin JSON path sets country (COND_INV_1154)');
+		is($c, 'de', 'country.is JSON path sets country (COND_INV_1154)');
 	}
 };
 
@@ -940,8 +951,11 @@ subtest 'locale: IP-based country path (COND_INV_1385_3, COND_INV_1386_4)' => su
 		my $l = _obj([$LANG_EN]);
 		_inject_ipcountry($l, 'US');
 		my $loc = $l->locale();
-		ok(defined($loc), 'locale resolved from IP country (COND_INV_1385)');
-		ok(blessed($loc), 'locale is blessed object (COND_INV_1386)');
+		SKIP: {
+			skip 'Locale::Object database absent', 2 unless $HAS_DB;
+			ok(defined($loc), 'locale resolved from IP country (COND_INV_1385)');
+			ok(blessed($loc), 'locale is blessed object (COND_INV_1386)');
+		}
 	}
 };
 
@@ -996,73 +1010,32 @@ subtest 'time_zone: Geo::IP sentinel check (NUM_BOUNDARY_1449_27_!=, NUM_BOUNDAR
 	}
 };
 
-subtest 'time_zone: LWP::Simple::WithCache JSON path (COND_INV_1456_3, COND_INV_1457_4, COND_INV_1462_5)' => sub {
-	# Kill COND_INV_1456: unless($self->{_timezone}) → TRUE (not yet set) → tries LWP.
-	# Kill COND_INV_1457: if(eval { require LWP::Simple::WithCache }) → TRUE.
-	# Kill COND_INV_1462: if(my $data = LWP::get(...)) → TRUE when data returned.
+subtest 'time_zone: web service JSON path' => sub {
 	SKIP: {
-		skip 'LWP::Simple::WithCache or JSON::Parse not installed', 2
-			unless $HAS_LWP_CACHE && $HAS_JSON;
+		skip 'JSON::Parse not installed', 1 unless $HAS_JSON;
 
 		local %ENV = (REMOTE_ADDR => $IP_PUBLIC);
-		my $l = _obj([$LANG_EN]);
+		my $l = _obj([$LANG_EN], timezone_providers => ['ip-api.com']);
 		$l->{_have_geoip} = $GEO_ABSENT;
-
-		{
-			local $SIG{__WARN__} = sub {};
-			Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-				sub { '{"timezone":"America/New_York"}' });
-		}
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+			_tz_answer(sub { '{"timezone":"America/New_York"}' }));
 		my $tz = $l->time_zone();
-		{
-			local $SIG{__WARN__} = sub {};
-			Test::Mockingbird::restore_all();
-		}
-		_block_network();
-
-		is($tz, 'America/New_York', 'LWP::WithCache JSON timezone (1456, 1457, 1462)');
-	}
-};
-
-subtest 'time_zone: LWP::Simple fallback when WithCache unavailable (COND_INV_1471_5)' => sub {
-	# Kill COND_INV_1471: if(my $data = LWP::Simple::get(...)) when data returned.
-	# This path is only reached when LWP::Simple::WithCache is unavailable.
-	SKIP: {
-		skip 'LWP::Simple or JSON::Parse not installed', 2 unless $HAS_LWP && $HAS_JSON;
-
-		local %ENV = (REMOTE_ADDR => $IP_PUBLIC);
-		my $l = _obj([$LANG_EN]);
-		$l->{_have_geoip} = $GEO_ABSENT;
-
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-			sub { die "unavailable\n" });
-		Test::Mockingbird::mock('LWP::Simple', 'get',
-			sub { '{"timezone":"Europe/London"}' });
-
-		my $tz;
-		eval { $tz = $l->time_zone() };
 		Test::Mockingbird::restore_all();
 		_block_network();
 
-		# Either it returned the timezone via LWP::Simple, or it croaked
-		# because WithCache is installed but we forced it to fail.
-		# Just verify no unexpected crash.
-		ok(1, 'LWP::Simple fallback path does not crash (COND_INV_1471)');
-		diag("tz=$tz") if $ENV{TEST_VERBOSE} && defined $tz;
+		is($tz, 'America/New_York', 'zone from the JSON answer');
 	}
 };
 
 subtest 'time_zone: logger called on network failure (COND_INV_1476_5)' => sub {
 	# Kill COND_INV_1476: if(my $logger = $self->{logger}) → TRUE when logger set.
 	# Mutant (unless): calls logger only when logger ABSENT → croak with no log.
-	# This path fires when neither LWP::Simple::WithCache nor LWP::Simple available.
 	local %ENV = (REMOTE_ADDR => $IP_PUBLIC);
 	my $l = _obj([$LANG_EN]);
 	$l->{_have_geoip} = $GEO_ABSENT;
 
-	# Mock both LWP modules to raise exceptions, simulating unavailability.
-	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { die "no lwp\n" });
-	Test::Mockingbird::mock('LWP::Simple', 'get', sub { die "no lwp\n" });
+	# A request that dies must not take down the caller
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { die "no network\n" });
 
 	my @errors;
 	$l->{logger} = bless {}, 'SpyLogger2';
@@ -1107,8 +1080,8 @@ subtest 'time_zone: warns and returns undef when tz undetermined (COND_INV_1493_
 	# Force empty JSON response → _timezone stays undef.
 	{
 		local $SIG{__WARN__} = sub {};
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get',
-			sub { '{"timezone":null}' });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+			_tz_answer(sub { '{"timezone":null}' }));
 	}
 	my $tz = eval { $l->time_zone() };
 	{

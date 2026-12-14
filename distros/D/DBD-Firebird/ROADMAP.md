@@ -24,7 +24,7 @@ plain SQL and already work. This list is about what the *driver* has to do.
 - [x] Optional native objects: `$dbh->{fb_bignum} = 1` returns
       `Math::BigInt` / `Math::BigFloat` objects instead of strings, 1.43
 - [x] `type_info`: NUMERIC/DECIMAL precision is 38 on FB4+ (was 18), 1.43
-- [ ] Arrays (`SQL_ARRAY`): never supported
+- [x] Arrays (`SQL_ARRAY`): read and written as nested Perl arrays, 1.63
 
 ## 2. Statement metadata and DBI conformance
 
@@ -105,7 +105,8 @@ connection, with:
 - [ ] user management (`CREATE USER` in SQL already works on FB3+)
 - [x] database statistics (`gstat`), online validation, sweep, shutdown /
       online, 1.60
-- [ ] repair (`gfix -mend`) and limbo transactions
+- [x] repair (`gfix -validate`, `-mend` ...) and limbo transactions, with
+      `fb_prepare_transaction` for a two-phase commit, 1.64
 - [x] trace sessions, 1.61
 
 ## 7. Modern client API
@@ -113,7 +114,6 @@ connection, with:
 The driver uses the legacy ISC API (`isc_dsql_*`, XSQLDA). The OO API
 (`IMaster`, `IStatement`, `IMessageMetadata`, `IBatch`) is needed for:
 
-- [ ] long identifiers (section 2)
 - [ ] scrollable cursors *(FB3)*
 - [ ] batch execution (`IBatch`) for `execute_array` / `bind_param_array`
       *(FB4)*: one round trip for many rows

@@ -13,7 +13,7 @@ BEGIN {
       require AnyEvent::WebSocket::Server;
       require AnyEvent::WebSocket::Message;
       1
-   } or plan skip_all => "WebSocket/CryptX modules not installed";
+   } or plan skip_all => "requires AnyEvent::WebSocket::Server Crypt::AuthEnc::GCM";
 }
 
 use Digest::SHA qw(hmac_sha256 hmac_sha256_hex);

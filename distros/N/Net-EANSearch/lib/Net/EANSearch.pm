@@ -29,14 +29,14 @@ our @EXPORT = qw(
 	
 );
 
-our $VERSION = '1.23';
+our $VERSION = '1.25';
 
 our $ALL_LANGUAGES = 99;
 our $ENGLISH = 1;
 our $DANISH = 2;
 our $GERMAN = 3;
 our $SPANISH = 4;
-our $FINISH = 5;
+our $FINNISH = 5;
 our $FRENCH = 6;
 our $HUNGARIAN = 7;
 our $ITALIAN = 8;
@@ -44,11 +44,11 @@ our $JAPANESE = 9;
 our $DUTCH = 10;
 our $NORWEGIAN = 11;
 our $POLISH = 12;
-our $PORTGUESE = 13;
+our $PORTUGUESE = 13;
 our $SWEDISH = 15;
-our $CHECH = 16;
+our $CZECH = 16;
 our $CROATIAN = 18;
-our $ROMAINAN = 19;
+our $ROMANIAN = 19;
 our $BULGARIAN = 20;
 our $GREEK = 21;
 
@@ -73,8 +73,8 @@ sub barcodeLookup {
 	my $lang = shift || 1;
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=barcode-lookup&ean=$ean&language=$lang");
-	my $json = decode_json($json_str);
-	return $json->[0];
+	my $json = _decodeJson($json_str);
+	return _first($json);
 }
 
 sub isbnLookup {
@@ -82,13 +82,14 @@ sub isbnLookup {
 	my $isbn = shift;
 	my $lang = shift || 1;
 
+	$isbn = uc($isbn); # ISBN-10 check digit may be written as 'x'
 	$isbn =~ s/[^0-9X]//g; # remove any non-numeric characters (and X for ISBN-10)
 	if (length($isbn) == 13) {
 		return $self->barcodeLookup($isbn, $lang); # handle ISBN-13 as EAN
 	}
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=barcode-lookup&isbn=$isbn&language=$lang");
-	my $json = decode_json($json_str);
-	return $json->[0];
+	my $json = _decodeJson($json_str);
+	return _first($json);
 }
 
 sub findAsinForEan {
@@ -96,17 +97,19 @@ sub findAsinForEan {
 	my $ean = shift;
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=asin-for-ean-lookup&ean=$ean");
-	my $json = decode_json($json_str);
-	return defined($json->[0]) ? $json->[0]->{asin} : undef;
+	my $json = _decodeJson($json_str);
+	my $p = _first($json);
+	return defined($p) ? $p->{asin} : undef;
 }
 
 sub findEanForAsin {
 	my $self = shift;
 	my $asin = shift;
 
-	my $json_str = $self->_apiCall($self->{base_uri} . "&op=ean-for-asin-lookup&asin=$asin");
-	my $json = decode_json($json_str);
-	return defined($json->[0]) ? $json->[0]->{ean} : undef;
+	my $json_str = $self->_apiCall($self->{base_uri} . "&op=ean-for-asin-lookup&asin=" . URL::Encode::url_encode_utf8($asin));
+	my $json = _decodeJson($json_str);
+	my $p = _first($json);
+	return defined($p) ? $p->{ean} : undef;
 }
 
 sub findLccnForEan {
@@ -114,17 +117,19 @@ sub findLccnForEan {
 	my $ean = shift;
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=lccn-for-ean-lookup&ean=$ean");
-	my $json = decode_json($json_str);
-	return defined($json->[0]) ? $json->[0]->{lccn} : undef;
+	my $json = _decodeJson($json_str);
+	my $p = _first($json);
+	return defined($p) ? $p->{lccn} : undef;
 }
 
 sub findEanForLccn {
 	my $self = shift;
 	my $lccn = shift;
 
-	my $json_str = $self->_apiCall($self->{base_uri} . "&op=ean-for-lccn-lookup&lccn=$lccn");
-	my $json = decode_json($json_str);
-	return defined($json->[0]) ? $json->[0]->{ean} : undef;
+	my $json_str = $self->_apiCall($self->{base_uri} . "&op=ean-for-lccn-lookup&lccn=" . URL::Encode::url_encode_utf8($lccn));
+	my $json = _decodeJson($json_str);
+	my $p = _first($json);
+	return defined($p) ? $p->{ean} : undef;
 }
 
 sub barcodePrefixSearch {
@@ -134,8 +139,8 @@ sub barcodePrefixSearch {
 	my $page = shift || 0;
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=barcode-prefix-search&page=$page&language=$lang&prefix=$prefix");
-	my $json = decode_json($json_str);
-	return @{ $json->{productlist} };
+	my $json = _decodeJson($json_str);
+	return _productList($json);
 }
 
 sub productSearch {
@@ -146,8 +151,8 @@ sub productSearch {
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=product-search&page=$page&language=$lang&name="
 		. URL::Encode::url_encode_utf8($kw));
-	my $json = decode_json($json_str);
-	return @{ $json->{productlist} };
+	my $json = _decodeJson($json_str);
+	return _productList($json);
 }
 
 sub similarProductSearch {
@@ -158,8 +163,8 @@ sub similarProductSearch {
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=similar-product-search&page=$page&language=$lang&name="
 		. URL::Encode::url_encode_utf8($kw));
-	my $json = decode_json($json_str);
-	return @{ $json->{productlist} };
+	my $json = _decodeJson($json_str);
+	return _productList($json);
 }
 
 sub categorySearch {
@@ -171,8 +176,8 @@ sub categorySearch {
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=category-search&category=$category"
 		. "&page=$page&language=$lang&name=" . URL::Encode::url_encode_utf8($kw));
-	my $json = decode_json($json_str);
-	return @{ $json->{productlist} };
+	my $json = _decodeJson($json_str);
+	return _productList($json);
 }
 
 sub issuingCountry {
@@ -180,8 +185,9 @@ sub issuingCountry {
 	my $ean = shift;
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=issuing-country&ean=$ean");
-	my $json = decode_json($json_str);
-	return $json->[0]->{issuingCountry};
+	my $json = _decodeJson($json_str);
+	my $p = _first($json);
+	return defined($p) ? $p->{issuingCountry} : undef;
 }
 
 sub barcodeImage {
@@ -191,8 +197,9 @@ sub barcodeImage {
 	my $height = shift || 50;
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=barcode-image&ean=$ean&width=$width&height=$height");
-	my $json = decode_json($json_str);
-	return decode_base64($json->[0]->{barcode});
+	my $json = _decodeJson($json_str);
+	my $p = _first($json);
+	return (defined($p) && defined($p->{barcode})) ? decode_base64($p->{barcode}) : undef;
 }
 
 sub verifyChecksum {
@@ -200,8 +207,9 @@ sub verifyChecksum {
 	my $ean = shift;
 
 	my $json_str = $self->_apiCall($self->{base_uri} . "&op=verify-checksum&ean=$ean");
-	my $json = decode_json($json_str);
-	return $json->[0]->{valid} + 0;
+	my $json = _decodeJson($json_str);
+	my $p = _first($json);
+	return (defined($p) && defined($p->{valid})) ? $p->{valid} + 0 : undef;
 }
 
 sub creditsRemaining {
@@ -213,6 +221,27 @@ sub creditsRemaining {
 	return $self->{remaining};
 }
 
+# decode the API response, returns undef if the API call failed or returned invalid JSON
+sub _decodeJson {
+	my $json_str = shift;
+	return undef if (!defined($json_str));
+	my $json = eval { decode_json($json_str) };
+	return $json;
+}
+
+# first entry of a result array, undef if there is none
+sub _first {
+	my $json = shift;
+	return (ref($json) eq 'ARRAY') ? $json->[0] : undef;
+}
+
+# product list of a search result, empty if there is none
+sub _productList {
+	my $json = shift;
+	return () if (ref($json) ne 'HASH' || ref($json->{productlist}) ne 'ARRAY');
+	return @{ $json->{productlist} };
+}
+
 sub _apiCall {
 	my $self = shift;
 	my $url = shift;
@@ -222,14 +251,15 @@ sub _apiCall {
 		my $response = $self->{ua}->request(HTTP::Request->new(GET => $url));
 		$tries++;
 		if (!defined($response) || $response->is_error()) {
-			if ($response->code == 429) { # auto-retry on 429 (too many requests)
+			if (defined($response) && $response->code == 429 && $tries < $MAX_API_TRIES) { # auto-retry on 429 (too many requests)
 				sleep 1;
 				next;
 			}
 			print STDERR 'Network error: ' . (defined($response) ? $response->code : 'unknown') . "\n";
 			return undef;
 		} else {
-			$self->{remaining} = $response->header('X-Credits-Remaining');
+			my $credits = $response->header('X-Credits-Remaining');
+			$self->{remaining} = (defined($credits) && $credits =~ /^\d+$/) ? $credits : -1;
 			return $response->content;
 		}
 	}
@@ -342,6 +372,12 @@ Generate a PNG image with the barcode for the EAN number.
 =item verifyChecksum($ean)
 
 Verify if the checksum in the EAN number is valid.
+See L<why EANs can be invalid|https://www.ean-search.org/blog/invalid-eans.html> for common causes of invalid barcodes.
+
+=item creditsRemaining()
+
+Returns the number of API requests still available for your account in the current payment cycle.
+Returns -1 if the number could not be determined.
 
 =back
 
@@ -350,6 +386,20 @@ Verify if the checksum in the EAN number is valid.
 The EAN database is hosted at L<https://www.ean-search.org>.
 
 For API keys visit L<https://www.ean-search.org/ean-database-api.html>.
+
+=head1 SEE ALSO
+
+=over 4
+
+=item * L<EAN-Search API introduction|https://www.ean-search.org/ean-api-intro.html> - all API operations, with examples in other languages
+
+=item * L<Why EANs can be invalid|https://www.ean-search.org/blog/invalid-eans.html> - common causes of failed checksum checks, see verifyChecksum()
+
+=item * L<ISBN search|https://www.ean-search.org/isbn-search.html> - look up books by ISBN-10 or ISBN-13 on the website
+
+=item * L<EAN-Search libraries|https://www.ean-search.org/ean-libraries.html> - the same API for Python, Rust, Go, JavaScript and more
+
+=back
 
 =head1 SOURCE
 
@@ -364,8 +414,7 @@ Relaxed Communications GmbH, E<lt>info@relaxedcommunications.comE<gt>
 Copyright 2025-2026 by Relaxed Communications GmbH, E<lt>info@relaxedcommunications.comE<gt>
 
 This library is free software; you can redistribute it and/or modify
-it under the same terms as Perl itself, either Perl version 5.30.0 or,
-at your option, any later version of Perl 5 you may have available.
+it under the same terms as Perl 5 itself.
 
 =cut
 

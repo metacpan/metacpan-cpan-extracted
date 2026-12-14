@@ -1,6 +1,6 @@
 package Text::ANSI::Image;
 
-our $VERSION = "0.06";
+our $VERSION = "0.07";
 
 use v5.16;
 use warnings;
@@ -8,6 +8,8 @@ use Carp;
 use File::Spec;
 use File::Temp ();
 use POSIX qw(ceil floor);
+use MIME::Base64 ();
+use Time::HiRes ();
 
 # The methods which auto tries, in order: the first which the terminal
 # supports is taken.
@@ -54,8 +56,14 @@ sub new {
 	types => undef,		# types of images shown, all by default
 	osc   => 0,		# tell the file of each image (kitty)
 	resend => undef,	# file for the sequences which send them again (kitty)
+	inline => undef,	# file, data or rows: the image sent in its rows (kitty)
+	cache  => undef,	# directory where the files made are kept (kitty)
 	%opt,
     }, $class;
+    !defined $obj->{inline} or $obj->{inline} =~ /\A(?:file|data|rows)\z/
+	or croak "Text::ANSI::Image: inline is file, data or rows, not '$obj->{inline}'";
+    !defined $obj->{cache} or -d $obj->{cache}
+	or croak "Text::ANSI::Image: cache is not a directory: '$obj->{cache}'";
     $obj->terminal;		# a wrong size dies here
     $obj;
 }
@@ -218,32 +226,183 @@ sub flush { }
 # cannot be made.  The path is given to the command as an argument of
 # its own, never through a shell, and with a directory in front, so
 # that it cannot be taken as an option or as a "coder:" of
-# ImageMagick.  The file made is kept until temp_done.
+# ImageMagick.  The file made is kept until temp_done.  Its name has
+# "tty-graphics-protocol", without which kitty does not remove it, nor
+# iTerm2 read it, when it is sent as a temporary file (t=t).
 sub png {
     my($self, $file, $w, $type, $max) = @_;
     return $file if $type eq 'png' and $w <= $max;
     my $in = File::Spec->rel2abs($file);
-    my $tmp = File::Temp->new(SUFFIX => '.png');
+    my $tmp = File::Temp->new(TEMPLATE => 'tty-graphics-protocol-XXXXXXXX',
+			      TMPDIR => 1, SUFFIX => '.png');
     my @cmd;
     if (-x $SIPS) {
 	@cmd = ($SIPS, '-s', 'format', 'png',
 		($w > $max ? ('--resampleWidth', int $max) : ()),
 		$in, '--out', "$tmp");
     } elsif (my $magick = which('magick')) {
-	@cmd = ($magick, $in, ($w > $max ? ('-resize', int($max) . 'x') : ()), "png:$tmp");
+	@cmd = ($magick, "${in}[0]", ($w > $max ? ('-resize', int($max) . 'x') : ()), "png:$tmp");
     } else {
 	return $type eq 'png' ? $file : undef;
     }
-    my $pid = fork // return undef;
+    run(@cmd) and -s "$tmp" or return undef;
+    push @{$self->{_temp}}, $tmp;
+    "$tmp";
+}
+
+# Run a command without a shell, its output thrown away: true when it
+# exits with 0
+sub run {
+    # a path given as a string of characters goes as its bytes of UTF-8
+    my @cmd = map { my $s = $_; utf8::encode($s) if utf8::is_utf8($s); $s } @_;
+    my $pid = fork // return 0;
     if ($pid == 0) {
 	open STDOUT, '>', File::Spec->devnull;
 	open STDERR, '>', File::Spec->devnull;
 	exec { $cmd[0] } @cmd or POSIX::_exit(127);
     }
     waitpid $pid, 0;
-    $? == 0 and -s "$tmp" or return undef;
-    push @{$self->{_temp}}, $tmp;
-    "$tmp";
+    $? == 0;
+}
+
+# The pixels of an image, for a terminal which takes no PNG: [ W, H,
+# DATA, CH ], where DATA is the rows of W x H pixels of CH bytes, RGB
+# (3) or RGBA (4) when the image has transparency, not wider than MAX
+# when it is given.  Made by sips (macOS), as a TIFF without
+# compression, or by ImageMagick, in one run.  undef when neither can.
+sub pixels {
+    my($self, $file, $max) = @_;
+    my $in = File::Spec->rel2abs($file);
+    my($w, $h) = $self->info($file) or return undef;
+    my $nw = $max && $w > $max ? int $max : undef;
+    if (-x $SIPS) {
+	my $tmp = File::Temp->new(SUFFIX => '.tiff');
+	if (run($SIPS, '-s', 'format', 'tiff', ($nw ? ('--resampleWidth', $nw) : ()),
+		$in, '--out', "$tmp")) {
+	    my $pix = read_tiff("$tmp");
+	    return opaque($pix) if $pix;
+	}
+	# sips makes the alpha premultiplied when it resamples: a PNG
+	# of the width first, then its pixels
+	if ($nw) {
+	    my $png = $self->png($file, $w, 'other', $nw);
+	    return $self->pixels($png) if $png && $png ne $file;
+	}
+    }
+    if (my $magick = which('magick')) {
+	my $tmp = File::Temp->new(SUFFIX => '.rgba');
+	run($magick, "${in}[0]", ($nw ? ('-resize', "${nw}x") : ()), '-depth', '8', "rgba:$tmp")
+	    or return undef;
+	my $data = slurp("$tmp") // return undef;
+	# the height that -resize makes is known by the data
+	my $pw = $nw // $w;
+	my $ph = $nw ? length($data) / ($pw * 4) : $h;
+	$ph == int $ph && length $data == $pw * $ph * 4 or return undef;
+	return opaque([ $pw, $ph, $data, 4 ]);
+    }
+    undef;
+}
+
+sub slurp {
+    my $file = shift;
+    open my $fh, '<:raw', $file or return undef;
+    local $/;
+    scalar <$fh>;
+}
+
+# Pixels of RGBA with no transparency made RGB, which is less.  The
+# data is worked on in parts, so that a large image takes no list of
+# its bytes.
+my $PART = 3 * 4 * 16384;
+sub opaque {
+    my $pix = shift;
+    $pix->[3] == 4 or return $pix;
+    my $data = $pix->[2];
+    for (my $i = 0; $i < length $data; $i += $PART) {
+	my $alpha = pack 'C*', unpack '(x3C)*', substr $data, $i, $PART;
+	return $pix if $alpha =~ /[^\xff]/;
+    }
+    [ @$pix[0, 1], convert($data, 4, sub { pack '(a3)*', unpack '(a3x)*', shift }), 3 ];
+}
+
+# DATA of pixels of N bytes, each part of whole pixels made another by
+# CODE
+sub convert {
+    my($data, $n, $code) = @_;
+    my $out = '';
+    my $part = $PART / 3 * $n;
+    for (my $i = 0; $i < length $data; $i += $part) {
+	$out .= $code->(substr $data, $i, $part);
+    }
+    $out;
+}
+
+# The pixels of a TIFF without compression, in one plane, as sips
+# writes it: [ W, H, DATA, CH ] as pixels gives.  Samples of 16 bits
+# are made 8 by their high byte; gray and a palette are made RGB; alpha
+# is taken only when it is not premultiplied.  undef for another.
+sub read_tiff {
+    my $data = slurp(shift) // return undef;
+    length $data >= 8 or return undef;
+    my $order = substr $data, 0, 2;
+    my($s, $l) = $order eq 'II' ? ('v', 'V') : $order eq 'MM' ? ('n', 'N') : return undef;
+    unpack($s, substr $data, 2, 2) == 42 or return undef;
+    my $ifd = unpack $l, substr $data, 4, 4;
+    $ifd + 2 <= length $data or return undef;
+    my $n = unpack $s, substr $data, $ifd, 2;
+    $ifd + 2 + 12 * $n <= length $data or return undef;
+    my %tag;
+    for my $i (0 .. $n - 1) {
+	my($tag, $type, $count, $val) = unpack "$s$s${l}a4", substr $data, $ifd + 2 + 12 * $i, 12;
+	my($size, $fmt) = $type == 3 ? (2, $s) : $type == 4 ? (4, $l) : next;
+	my $bytes = $size * $count;
+	if ($bytes > 4) {
+	    my $off = unpack $l, $val;
+	    $off + $bytes <= length $data or return undef;
+	    $val = substr $data, $off, $bytes;
+	}
+	$tag{$tag} = [ unpack "$fmt$count", $val ];
+    }
+    my $one = sub { my($t, $default) = @_; $tag{$t} ? $tag{$t}[0] : $default };
+    my($w, $h, $spp, $photo) = map { $one->($_) } 256, 257, 277, 262;
+    $w and $h and $spp and defined $photo or return undef;
+    $one->(259, 1) == 1 and $one->(284, 1) == 1 or return undef;
+    my $bits = $tag{258} // [ 1 ];
+    @$bits == $spp or return undef;
+    my $depth = $bits->[0];
+    ($depth == 8 or $depth == 16) and not grep { $_ != $depth } @$bits or return undef;
+    # gray (0 is black), RGB, or a palette, with alpha not premultiplied
+    my $kind = $photo == 1 && $spp <= 2 ? 'gray'
+	     : $photo == 2 && ($spp == 3 || $spp == 4) ? 'rgb'
+	     : $photo == 3 && $spp == 1 ? 'palette'
+	     : return undef;
+    $spp == 2 || $spp == 4 and $one->(338, 0) != 2 and return undef;
+    my($offs, $lens) = @tag{273, 279};
+    $offs and $lens and @$offs == @$lens or return undef;
+    my $size = $w * $h * $spp * $depth / 8;
+    my $pix = '';
+    for my $i (0 .. $#$offs) {
+	last if length $pix >= $size;
+	$offs->[$i] + $lens->[$i] <= length $data or return undef;
+	$pix .= substr $data, $offs->[$i], $lens->[$i];
+    }
+    length $pix >= $size or return undef;
+    substr($pix, $size) = '';
+    # 16 bits: the high byte of each sample
+    $pix = convert($pix, 2, sub { pack 'C*', unpack $order eq 'MM' ? '(Cx)*' : '(xC)*', shift })
+	if $depth == 16;
+    if ($kind eq 'palette') {
+	my $map = $tag{320} or return undef;
+	@$map == 3 * 256 or return undef;
+	my @rgb = map { pack 'C3', map { $_ >> 8 } @$map[$_, 256 + $_, 512 + $_] } 0 .. 255;
+	return [ $w, $h, convert($pix, 1, sub { join '', @rgb[unpack 'C*', shift] }), 3 ];
+    }
+    if ($kind eq 'gray') {
+	return [ $w, $h, convert($pix, 1, sub { pack '(a3)*', map { $_ x 3 } unpack '(a)*', shift }), 3 ]
+	    if $spp == 1;
+	return [ $w, $h, convert($pix, 2, sub { pack '(a4)*', map { substr($_, 0, 1) x 3 . substr($_, 1) } unpack '(a2)*', shift }), 4 ];
+    }
+    [ $w, $h, $pix, $spp ];
 }
 
 # Forget the files made by png
@@ -260,6 +419,84 @@ sub tty_size {
     my($rows, $cols, $x, $y) = unpack 'S4', $buf;
     $rows && $cols or return;
     ($cols, $rows, $x ? $x / $cols : 0, $y ? $y / $rows : 0);
+}
+
+# Ask the terminal, in one round trip, its name and version (XTVERSION),
+# whether it takes kitty graphics (a query of an image sent in it),
+# and whether it reads a file by its path (a query of a file of three
+# bytes, made for it), which it does not on another machine.  The
+# replies are read until that of DA1, which every terminal answers, or
+# for TIMEOUT seconds.  A hash of probe_replies, or undef with no
+# terminal or no reply.  FH is the terminal, for tests.
+sub probe {
+    my($class, %opt) = @_;
+    my $fh = $opt{fh};
+    $fh or open $fh, '+<:raw', $opt{tty} // '/dev/tty' or return undef;
+    my $timeout = $opt{timeout} // 1;
+    my $tmp = File::Temp->new(TEMPLATE => 'tty-graphics-protocol-XXXXXXXX', TMPDIR => 1);
+    print $tmp "\0\0\0";
+    close $tmp;
+    my $path = File::Spec->rel2abs("$tmp");
+    utf8::encode($path) if utf8::is_utf8($path);
+    $path = MIME::Base64::encode_base64($path, '');
+    # no echo, and the replies as they come; the modes are put back,
+    # and the input not read thrown away, at the end and on a signal
+    my($term, $lflag);
+    if (-t $fh) {
+	$term = POSIX::Termios->new;
+	$term->getattr(fileno $fh) or undef $term;
+    }
+    my $restore = sub {
+	$term or return;
+	$term->setlflag($lflag);
+	$term->setattr(fileno $fh, POSIX::TCSAFLUSH());
+	undef $term;
+    };
+    local @SIG{qw(INT TERM HUP)} = (sub {
+	my $sig = shift;
+	$restore->();
+	$SIG{$sig} = 'DEFAULT';
+	kill $sig, $$;
+    }) x 3;
+    if ($term) {
+	$lflag = $term->getlflag;
+	$term->setlflag($lflag & ~(POSIX::ECHO() | POSIX::ICANON()));
+	$term->setattr(fileno $fh, POSIX::TCSANOW());
+    }
+    syswrite $fh, join '',
+	"\e[>0q",
+	"\e_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\e\\",
+	"\e_Gi=32,s=1,v=1,a=q,t=f,f=24;$path\e\\",
+	"\e[c";
+    my $in = '';
+    my $end = Time::HiRes::time() + $timeout;
+    while ((my $left = $end - Time::HiRes::time()) > 0) {
+	my $rin = '';
+	vec($rin, fileno $fh, 1) = 1;
+	select(my $rout = $rin, undef, undef, $left) > 0 or last;
+	sysread $fh, my $buf, 4096 or last;
+	$in .= $buf;
+	last if $in =~ /\e\[\?[\d;]*c/;
+    }
+    $restore->();
+    $in =~ /\e\[\?[\d;]*c/ or return undef;
+    +{ probe_replies($in) };
+}
+
+# What the replies to probe tell: name and version, from XTVERSION,
+# which comes as "NAME VERSION" or "NAME(VERSION)"; graphics and file,
+# 1 when the query was OK.  Nothing when they have no reply of DA1.
+sub probe_replies {
+    my $in = shift;
+    $in =~ /\e\[\?[\d;]*c/ or return;
+    my %r = (graphics => 0, file => 0);
+    if ($in =~ /\eP>\|([^\e]*)\e\\/) {
+	my $v = $1;
+	@r{qw(name version)} = ($1, $2) if $v =~ /\A([^\s(]+)[\s(]+v?([^\s():]+)/;
+    }
+    $r{graphics} = 1 if $in =~ /\e_Gi=31;OK\e\\/;
+    $r{file} = 1 if $in =~ /\e_Gi=32;OK\e\\/;
+    %r;
 }
 
 # The size of a cell in TERM_CELLSIZE, WxH; a wrong one is warned of
@@ -303,7 +540,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 =head1 VERSION
 
-Version 0.06
+Version 0.07
 
 =head1 DESCRIPTION
 
@@ -329,8 +566,9 @@ The Unicode placeholders of the kitty graphics protocol.  Each cell
 of the image is the character U+10EEEE, with its row and column as
 combining characters and the id of the image as the foreground
 color.  The image itself is sent to the terminal once, by B<flush>,
-and the terminal draws it in the cells, in its full resolution.
-kitty, Ghostty and iTerm2 3.7.3 or later support it.
+or in the rows (see B<inline>), and the terminal draws it in the cells, in its full resolution.
+kitty, Ghostty and iTerm2 3.7.3 or later support it, and herdr with
+its C<kitty_graphics> on.
 
 =back
 
@@ -398,8 +636,63 @@ file which is not removed and which the terminal removes after
 reading it (C<t=t>) (C<kitty> only).  They are short, so that another
 program can send them later: as the initialization string of B<less>
 (C<LESS_TERMCAP_ti>), after it switches to the alternate screen, where
-the images sent before are not seen in kitty and Ghostty, which keep
-them for each screen.  The terminal must be on the same host.
+the images sent before are not seen in kitty, Ghostty, iTerm2 3.7.10
+or later and herdr, which keep them for each screen.  The terminal
+must be on the same host, and read the files: herdr does not.
+
+=item B<inline> => C<file> | C<data> | C<rows>
+
+Put in the rows the sequences which send the images, in place of
+sending them by B<flush> (C<kitty> only), so that they are sent again
+whenever the rows are shown: by a pager, after the terminal has let
+the images go to make room for others, or on the alternate screen,
+where kitty, Ghostty, iTerm2 3.7.10 or later and herdr do not show
+the images sent before.
+B<flush> sends nothing then, and B<resend> is not written.
+
+=over 4
+
+=item C<file>
+
+The path of the file, at the beginning of the first row: short, but
+the file must be there when the rows are shown, on the host of the
+terminal.  herdr does not read the files: C<data> is the way there.  A PNG is sent as it is, however large; a JPEG or a GIF,
+which is made PNG in a temporary file, is sent as C<data>, or by the
+path of the PNG in B<cache>.
+
+=item C<data>
+
+The PNG itself, at the beginning of the first row, made no wider than
+the pixels of its cells, as all of it is sent again whenever it is
+shown.
+
+=item C<rows>
+
+Each row is an image of its own, the pixels of a slice of the image,
+at its beginning, so that a row shows its part without the others.
+Each slice has the shape of a row of the cells, of the screen when the
+tty tells it, so that the terminal fills the row with it: the image is
+padded with transparent pixels to the right and the bottom for it.
+It is made no wider than the pixels of its cells, as all of it is
+sent again whenever it is shown.
+The pixels are made by C<sips> or ImageMagick; the image is not shown
+without them.  B<osc> does not go with it.
+With B<cache>, each slice is a PNG file in it, and the row has its
+path in place of the pixels, as with C<file>: the rows are short.
+
+=back
+
+A pager has to pass the sequences on: C<less> does with
+C<LESSANSIOSCCHARS=]_*> and C<LESSANSIOSCALLOW=8,0> (less 715 has
+it): it takes them for OS commands of number 0.
+
+=item B<cache> =E<gt> I<DIRECTORY>
+
+A directory where the files made for B<inline> are kept: the slices of
+C<rows>, and the PNG of a JPEG or a GIF, which C<file> sends by its
+path then.  Each is named by the path, the size and the time of the
+image and by its cells, and is made only when it is not there.  They
+are not removed; the terminal reads them whenever the rows are shown.
 
 =back
 
@@ -423,6 +716,7 @@ HTML.
 
 Sends to the terminal what the rows given so far need: the images
 for C<kitty>.  Call it before the rows are shown, or soon after.
+With B<inline>, it sends nothing, and no B<resend> is written.
 
 =item B<method>
 
@@ -438,6 +732,21 @@ a class method: C<< Text::ANSI::Image::kitty->supported >>.
 Columns, rows and the size of a cell in pixels of the terminal.  As a
 class method, it takes I<term> as the argument:
 C<< Text::ANSI::Image->terminal >> reads the size of F</dev/tty>.
+
+=item B<probe>(I<OPTIONS>)
+
+A class method, which asks the terminal (F</dev/tty>, or B<tty>) in
+one round trip, and returns a hash reference:
+
+    { name => 'iTerm2', version => '3.7.10', graphics => 1, file => 1 }
+
+I<name> and I<version> are those which the terminal tells (XTVERSION),
+when it does; I<graphics> is 1 when it takes the images of the kitty
+graphics protocol, and I<file> when it reads a file of this machine by
+its path, which it does not on another one.  It is undef when there is
+no terminal, or no reply in B<timeout> seconds (default: 1).  That the
+terminal takes the images does not tell that it draws the Unicode
+placeholders, which I<name> may.
 
 =item B<info>(I<FILE>)
 

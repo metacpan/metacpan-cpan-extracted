@@ -1,8 +1,8 @@
 package Google::RestApi::SheetsApi4::Range::All;
 
-# TODO: this class has not been fully tested. use at your own risk.
+# TODO: getting and setting values is tested, formatting requests are not.
 
-our $VERSION = '2.2.5';
+our $VERSION = '2.2.7';
 
 use Google::RestApi::Setup;
 
@@ -14,13 +14,20 @@ sub new {
     bless => !!0,
     named => [
       worksheet => HasMethods[qw(api worksheet_name)],
+      dim       => DimColRow, { default => 'row' },
     ],
   );
   my $self = $check->(@_);
+  $self->{dim} = dims_any($self->{dim});   # convert internally to COLUMN | ROW
   return bless $self, $class;
 }
 
-sub range { shift->worksheet_name(); }
+# quoted like the worksheet part of every other range ('Sheet1'!A1).
+sub range {
+  my $self = shift;
+  my $name = $self->worksheet_name();
+  return "'$name'";
+}
 
 sub is_other_inside { 1; }
 
@@ -37,8 +44,8 @@ Google::RestApi::SheetsApi4::Range::All - Represents an the Range of an entire W
 A Range::All object modifies the behaviour of the parent Range object
 to return the entire worksheet as the range.
 
-THIS IS CURRENTLY JUST A PLACEHOLDER FOR THE OBJECT AND HAS NOT BEEN
-TESTED AS YET.
+Getting and setting values is tested. Formatting requests have not been
+tested yet.
 
 See the description and synopsis at Google::RestApi::SheetsApi4.
 

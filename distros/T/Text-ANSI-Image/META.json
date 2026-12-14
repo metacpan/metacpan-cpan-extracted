@@ -42,11 +42,13 @@
       },
       "runtime" : {
          "requires" : {
+            "Compress::Zlib" : "0",
             "File::Temp" : "0",
             "Getopt::EX" : "3.05",
             "Getopt::EX::Hashed" : "1.06",
             "Getopt::EX::RPN" : "0",
             "MIME::Base64" : "0",
+            "Time::HiRes" : "0",
             "perl" : "v5.16.0"
          }
       },
@@ -62,11 +64,11 @@
    "provides" : {
       "App::ansipic" : {
          "file" : "lib/App/ansipic.pm",
-         "version" : "0.06"
+         "version" : "0.07"
       },
       "Text::ANSI::Image" : {
          "file" : "lib/Text/ANSI/Image.pm",
-         "version" : "0.06"
+         "version" : "0.07"
       },
       "Text::ANSI::Image::kitty" : {
          "file" : "lib/Text/ANSI/Image/kitty.pm"
@@ -84,7 +86,7 @@
          "web" : "https://github.com/tecolicom/Text-ANSI-Image"
       }
    },
-   "version" : "0.06",
+   "version" : "0.07",
    "x_authority" : "cpan:UTASHIRO",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>"

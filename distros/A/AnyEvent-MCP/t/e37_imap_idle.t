@@ -4,7 +4,9 @@ BEGIN {
    plan skip_all => "extended IMAP IDLE test (PERL_ANYEVENT_MCP_TESTS=1)"
       unless ($ENV{PERL_ANYEVENT_MCP_TESTS} || 0) >= 1;
    eval { require Mail::IMAPTalk; require IO::Socket::SSL; 1 }
-      or plan skip_all => "IMAP and TLS dependencies unavailable";
+      or plan skip_all => "requires Mail::IMAPTalk IO::Socket::SSL";
+   eval { require AnyEvent::Fork; require AnyEvent::Fork::RPC; require Term::ReadKey; 1 }
+      or plan skip_all => "requires AnyEvent::Fork AnyEvent::Fork::RPC Term::ReadKey";
 }
 
 use lib "lib";
@@ -261,7 +263,7 @@ for my $tls (0, 1) {
    my $watcher = AnyEvent::Fork->new
       ->require ("AnyEvent::MCP::Worker::IMAP")
       ->AnyEvent::Fork::RPC::run ("AnyEvent::MCP::Worker::IMAP::idle_watch",
-         serialiser => $AnyEvent::Fork::RPC::JSON_SERIALISER,
+         serialiser => $AnyEvent::MCP::JSON_SERIALISER,
          on_event => sub { push @backchannel, [@_]; $worker_pid = $_[1] if $_[0] eq "pid" },
          on_error => sub { push @backchannel, ["error", @_]; },
       );

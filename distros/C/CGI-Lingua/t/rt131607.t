@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test::More;
-use Test::Without::Module qw(LWP::Simple::WithCache LWP::Simple);
+use Test::Without::Module qw(LWP::UserAgent::Throttled);
 use Test::Needs 'Geo::IP', 'JSON::Parse';
 use Test::Log::Abstraction;
 
@@ -36,7 +36,7 @@ if(-e 't/online.enabled') {
 	# time_zone() degrades gracefully when both LWP variants are absent:
 	# it warns via the logger and returns undef rather than croaking.
 	my $t = $l->time_zone();
-	is($t, undef, 'time_zone() returns undef when LWP::Simple::WithCache and LWP::Simple are absent');
+	is($t, undef, 'time_zone() returns undef when LWP::UserAgent::Throttled is absent');
 } else {
 	plan skip_all => 'On-line tests disabled';
 }

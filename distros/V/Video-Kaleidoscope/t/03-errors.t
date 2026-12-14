@@ -220,6 +220,18 @@ said('a path that is a reference', sub { $k->write([]) }, qr/\Awrite: a path is 
 said('a path with a character above 255', sub { $k->write(path("x\x{263A}.mp4")) }, qr/\Awrite: a path is bytes, and this has a character above 255 in it\z/);
 said('each that is no code', sub { $k->write(path('x.mp4'), each => 'often') }, qr/\Awrite: each is code\z/);
 said('a name that is not known', sub { $k->write(path('x.mp4'), every => sub { 1 }) }, qr/\Awrite: no argument is called every\z/);
+said('a hash of metadata that is a word', sub { $k->write(path('x.mp4'), meta => 'word') }, qr/\Awrite: meta is a hash\z/);
+said('chapters that are a hash', sub { $k->write(path('x.mp4'), chapters => {}) }, qr/\Awrite: chapters are a true value or a list of titles\z/);
+said('two titles for one chapter', sub { $k->write(path('x.mp4'), chapters => [ 'a', 'b' ]) }, qr/\Awrite: 2 titles were given for 1 chapters\z/);
+said('chapters asked for and given', sub { $k->write(path('x.mp4'), chapters => 1, meta => { chapters => [ { frame => 0, title => 'a' } ] }) },
+     qr/\Awrite: chapters are given in meta or made here, and both were asked for\z/);
+said('a key of the recipe\'s name beside the recipe', sub { $k->write(path('x.mp4'), recipe => 1, meta => { keys => { 'kaleidoscope.size' => 9 } }) },
+     qr/\Awrite: a key named kaleidoscope\.size is the recipe's\z/);
+{
+    no warnings 'redefine';
+    local *Video::Frames::_abi_items = sub { 'no list' };
+    said('a Video::Frames that gives no list of items', sub { $k->write(path('x.mp4'), meta => { title => 'Tulip' }) }, qr/\Awrite: Video::Frames gave no list of what the video says\z/);
+}
 {
     Video::Frames::_allocator_hook(0);
     said('no memory in Video::Frames for a video', sub { $k->write(path('x.mp4')) }, qr/\Awrite: no memory\z/);

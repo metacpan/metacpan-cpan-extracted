@@ -1,5 +1,10 @@
 Revision history for XS-Parse-Sublike
 
+0.44    2026-12-13
+        [BUGFIXES]
+         * Simplify parse-time error handling by using the new
+           `must_parse_block()` haxlib function
+
 0.43    2026-12-09
         [BUGFIXES]
          * Permit variable attributes on declarations immediately following

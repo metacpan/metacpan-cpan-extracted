@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Mi - Package for language Māori
 
 package Locale::CLDR::Locales::Mi;
 # This file auto generated from Data\common\main\mi.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -1024,6 +1024,26 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['A', 'E', 'H', 'I', 'K', 'M', 'N', 'O', 'P', 'R', 'T', 'U', 'W'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<b c d f g j l q s v x y z>],
+			index => ['A', 'E', 'H', 'I', 'K', 'M', 'N', 'O', 'P', 'R', 'T', 'U', 'W'],
+			main => [qw<a e g h i k m n o p r t u w { } ā ē ī ō ū>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['A', 'E', 'H', 'I', 'K', 'M', 'N', 'O', 'P', 'R', 'T', 'U', 'W'] };
 },
 );
 

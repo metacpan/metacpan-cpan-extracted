@@ -206,7 +206,7 @@ my $worker_tests = eval {
    1
 };
 SKIP: {
-   skip "optional IMAP worker dependencies not installed", 5 unless $worker_tests;
+   skip "requires Mail::IMAPTalk IO::Socket::SSL", 5 unless $worker_tests;
 
 {
    package MockOAuthIMAP;

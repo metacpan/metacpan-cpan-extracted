@@ -38,18 +38,21 @@
       },
       "test" : {
          "requires" : {
-            "OpenGL::Modern" : "0.0401"
+            "OpenGL::Modern" : "0.0404"
          }
       }
    },
    "release_status" : "stable",
    "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/Perl-GPU/OpenGL-GLFW/issues"
+      },
       "repository" : {
          "type" : "git",
-         "url" : "git://github.com/devel-chm/OpenGL-GLFW.git",
-         "web" : "https://github.com/devel-chm/OpenGL-GLFW.git"
+         "url" : "git://github.com/Perl-GPU/OpenGL-GLFW.git",
+         "web" : "https://github.com/Perl-GPU/OpenGL-GLFW.git"
       }
    },
-   "version" : "0.0403",
+   "version" : "0.0404",
    "x_serialization_backend" : "JSON::PP version 4.04"
 }

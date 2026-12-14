@@ -23,6 +23,7 @@ sub path { File::Spec->catfile($dir, @_) }
 my $frame = TestFrames::frame('discs', 16, 16);
 my %size = (width => 16, height => 16);
 my @raised;
+my $far_unmade = '';
 
 sub said {
     my ($what, $code, $want) = @_;
@@ -66,6 +67,9 @@ said('frames that are a fraction', sub { writer(path('x.mp4'), %size, frames => 
 said('a quality of 101', sub { writer(path('x.mp4'), %size, frames => 1, quality => 101) }, qr/\Awriter: quality is a whole number from 1 to 100\z/);
 said('a quality of 0', sub { writer(path('x.mp4'), %size, frames => 1, quality => 0) }, qr/\Awriter: quality is a whole number from 1 to 100\z/);
 said('a coding that is not 1', sub { writer(path('x.mp4'), %size, frames => 1, coding => 2) }, qr/\Awriter: coding is 1\z/);
+said('room for 65,537 bytes of data a frame', sub { writer(path('x.mp4'), %size, frames => 1, frame_data => 65537) }, qr/\Awriter: frame_data is a whole number from 0 to 65536\z/);
+said('an id of 15 bytes', sub { writer(path('x.mp4'), %size, frames => 1, data_id => 'x' x 15) }, qr/\Awriter: data_id is 16 bytes\z/);
+said('frame data offered to coded', sub { coded($frame, %size, frame_data => 5) }, qr/\Acoded: no argument is called frame_data\z/);
 said('a rate of 0', sub { writer(path('x.mp4'), %size, frames => 1, rate => 0) }, qr/\Awriter: rate is a whole number from 1 to 2147483647, or a list of two of them\z/);
 said('a rate of three numbers', sub { writer(path('x.mp4'), %size, frames => 1, rate => [ 30, 1, 1 ]) }, qr/\Awriter: rate is a whole number/);
 said('a rate with a word in it', sub { writer(path('x.mp4'), %size, frames => 1, rate => [ 30, 'one' ]) }, qr/\Awriter: rate is a whole number/);
@@ -241,10 +245,143 @@ said('a player\'s method on a word', sub { Video::Frames::Player::size('a word')
     said('a method on a scalar with something else hung on it', sub { (bless \$searched, 'Video::Frames::Writer')->end }, qr/is called on what writer gives|is not a writer|writer/);
 }
 
+# Metadata: what a writer is given, what a file is asked, and what is
+# amended.
+{
+    require(File::Spec->catfile($here, $_)) for qw(meta-reference.pl mp4-build.pl);
+    Video::Frames->import(qw(meta amend));
+    my $w = sub { my (%meta) = @_; sub { writer(path('m.mp4'), %size, frames => 4, meta => \%meta) } };
+    my $png = MetaReference::png();
+    said('metadata that is no hash', sub { writer(path('m.mp4'), %size, frames => 4, meta => 'a title') }, qr/\Awriter: meta is a hash\z/);
+    said('a name of metadata there is none of', $w->(colour => 'red'), qr/\Awriter: no metadata is called colour\z/);
+    said('a name with a zero byte in it', $w->("title\0" => 'x'), qr/\Awriter: no metadata is called title\z/);
+    said('a title that is a list', $w->(title => ['Tulip']), qr/\Awriter: title is text, and a reference was given\z/);
+    said('a title of more than a megabyte', $w->(title => 'x' x 1_048_577), qr/\Awriter: title is text of at most 1048576 bytes\z/);
+    said('a title with a zero byte', $w->(title => "a\0b"), qr/\Awriter: title is text, and text holds no zero byte\z/);
+    said('a title with half a pair in it', sub { no warnings; $w->(title => "a\x{D800}b")->() }, qr/\Awriter: title is text, and this holds what is no character of Unicode\z/);
+    said('a season that is a word', sub { no warnings; $w->(season => 'three')->() }, qr/\Awriter: season is a whole number from 0 to 4294967295\z/);
+    said('a tempo of 65,536', $w->(tempo => 65536), qr/\Awriter: tempo is a whole number from 0 to 65535\z/);
+    said('a compilation of 2', $w->(compilation => 2), qr/\Awriter: compilation is a whole number from 0 to 1\z/);
+    said('a kind of 256', $w->(media_kind => 256), qr/\Awriter: media_kind is a whole number from 0 to 255\z/);
+    said('a track that is one number', $w->(track => 3), qr/\Awriter: track is a list of two whole numbers from 0 to 65535\z/);
+    said('a disc of three numbers', $w->(disc => [ 1, 2, 3 ]), qr/\Awriter: disc is a list of two whole numbers from 0 to 65535\z/);
+    said('a track out of 65,536', $w->(track => [ 1, 65536 ]), qr/\Awriter: track is a list of two whole numbers/);
+    said('a cover that is a GIF', $w->(cover => 'GIF89a..........'), qr/\Awriter: cover is a JPEG or a PNG picture, or a list of up to 16\z/);
+    said('seventeen covers', $w->(cover => [ ($png) x 17 ]), qr/\Awriter: cover is a JPEG or a PNG picture/);
+    said('no covers', $w->(cover => []), qr/\Awriter: cover is a JPEG or a PNG picture/);
+    said('a cover in a list that is undef', $w->(cover => [ $png, undef ]), qr/\Awriter: cover is a JPEG or a PNG picture/);
+    said('a cover that is a hash', $w->(cover => [ {} ]), qr/\Awriter: cover is a JPEG or a PNG picture/);
+    said('a cover with a character above 255', $w->(cover => "\x{89}PNG\x{100}"), qr/\Awriter: cover is bytes, and this has a character above 255 in it\z/);
+    said('own names that are no hash', $w->(own => 'SEED'), qr/\Awriter: own is a hash of spaces, each a hash of names and their text\z/);
+    said('a space of own that is no hash', $w->(own => { space => 'SEED' }), qr/\Awriter: own is a hash of spaces/);
+    said('a space of own of no bytes', $w->(own => { '' => { n => 'v' } }), qr/\Awriter: a space of own is 1 to 255 bytes, and none of them a zero byte\z/);
+    said('a name of own of 256 bytes', $w->(own => { s => { 'n' x 256 => 'v' } }), qr/\Awriter: a name of own is 1 to 255 bytes/);
+    said('a value of own that is a list', $w->(own => { s => { n => [] } }), qr/\Awriter: a value of own is text, and a reference was given\z/);
+    said('keys that are no hash', $w->(keys => [ 'a.key' ]), qr/\Awriter: keys is a hash of names, each with text or a hash of type and value\z/);
+    said('a name of keys with a zero byte', $w->(keys => { "a\0key" => 'v' }), qr/\Awriter: a name of keys is 1 to 255 bytes/);
+    said('a value of keys that is a list', $w->(keys => { 'a.key' => [ 1 ] }), qr/\Awriter: a value of keys is text, and a reference was given\z/);
+    said('a type of a key past 24 bits', $w->(keys => { 'a.key' => { type => 16777216, value => 'v' } }), qr/\Awriter: a type is a whole number from 0 to 16777215\z/);
+    said('a value of a key with a character above 255', $w->(keys => { 'a.key' => { type => 0, value => "\x{100}" } }), qr/\Awriter: a value of keys is bytes, and this has a character above 255 in it\z/);
+    said('unknown codes that are no list', $w->(unknown => { code => 'abcd' }), qr/\Awriter: unknown is a list of hashes of code, type and value, and a code is four bytes\z/);
+    said('an unknown code that is no hash', $w->(unknown => [ 'abcd' ]), qr/\Awriter: unknown is a list of hashes/);
+    said('an unknown code of five bytes', $w->(unknown => [ { code => 'abcde', value => 'v' } ]), qr/\Awriter: unknown is a list of hashes/);
+    said('an unknown code that is the code of an own name', $w->(unknown => [ { code => '----', value => 'v' } ]), qr/\Awriter: unknown is a list of hashes/);
+    said('an unknown code with no value', $w->(unknown => [ { code => 'abcd', type => 1 } ]), qr/\Awriter: unknown is a list of hashes/);
+    said('a time before 1904', $w->(made => -2_082_844_800), qr/\Awriter: made is a whole number of seconds, no earlier than 1904\z/);
+    said('a time that is a word', sub { no warnings; $w->(changed => 'now')->() }, qr/\Awriter: changed is a whole number of seconds, no earlier than 1904\z/);
+    said('a language of two letters', $w->(language => 'en'), qr/\Awriter: language is three letters from a to z\z/);
+    said('a language with a capital', $w->(language => 'Eng'), qr/\Awriter: language is three letters from a to z\z/);
+    said("a track's name of 256 bytes", $w->(track_name => 'n' x 256), qr/\Awriter: track_name is text of at most 255 bytes\z/);
+    said('a rotation of 45', $w->(rotation => 45), qr/\Awriter: rotation is 0, 90, 180 or 270\z/);
+    said('XMP of no bytes', $w->(xmp => ''), qr/\Awriter: xmp is at least one byte\z/);
+    said('XMP that is a hash', $w->(xmp => {}), qr/\Awriter: xmp is bytes, and a reference was given\z/);
+    said('chapters that are no list', $w->(chapters => { frame => 0 }), qr/\Awriter: chapters is a list of hashes of frame and title\z/);
+    said('a chapter that is no hash', $w->(chapters => [ 'Opening' ]), qr/\Awriter: chapters is a list of hashes of frame and title\z/);
+    said('a chapter with no frame and no time', $w->(chapters => [ { title => 'Opening' } ]), qr/\Awriter: chapters is a list of hashes of frame and title\z/);
+    said('256 chapters', $w->(chapters => [ map { { frame => 0, title => 't' } } 1 .. 256 ]), qr/\Awriter: chapters are at most 255\z/);
+    said('a chapter at frame minus one', $w->(chapters => [ { frame => -1, title => 't' } ]), qr/\Awriter: a chapter's frame is a whole number from 0\z/);
+    said('a chapter whose title is 256 bytes', $w->(chapters => [ { frame => 0, title => 't' x 256 } ]), qr/\Awriter: a chapter's title is text of at most 255 bytes\z/);
+    said('a chapter whose time is one number', $w->(chapters => [ { at => 5, title => 't' } ]), qr/\Awriter: a chapter's time is a list of two whole numbers, the second from 1 to 4294967295\z/);
+    said('a chapter whose time is over nought', $w->(chapters => [ { at => [ 1, 0 ], title => 't' } ]), qr/\Awriter: a chapter's time is a list of two whole numbers/);
+    said('a chapter at a time between two frames', $w->(chapters => [ { frame => 0 }, { at => [ 1, 45 ], title => 't' } ]), qr/\Awriter: a chapter's time is the time of one of the video's frames\z/);
+    said('chapters that do not begin at frame 0', $w->(chapters => [ { frame => 1, title => 't' } ]), qr/\Awriter: chapters begin at frame 0 and rise, each below the 4 frames\z/);
+    said('a chapter at the count', $w->(chapters => [ { frame => 0 }, { frame => 4 } ]), qr/\Awriter: chapters begin at frame 0 and rise, each below the 4 frames\z/);
+    said('two chapters at one frame', $w->(chapters => [ { frame => 0 }, { frame => 2 }, { at => [ 2, 30 ] } ]), qr/\Awriter: chapters begin at frame 0 and rise/);
+    said('more than 4,096 things', $w->(keys => { map { ("k$_" => 'v') } 1 .. 4097 }), qr/\Awriter: metadata is at most 4096 things\z/);
+    {
+        my $big = 'x' x 1_048_576;
+        said('values of more than 64 MiB together', $w->(keys => { map { ("k$_" => $big) } 1 .. 65 }), qr/\Awriter: the values of the metadata are at most 67108864 bytes together\z/);
+        my $picture = $png . ('x' x (4_194_304 - length $png));
+        said('metadata that is 64 MiB as given and more when built', $w->(cover => [ ($picture) x 16 ]), qr/\Awriter: the metadata is 67109\d\d\d bytes, and a file holds at most 67108864 of it\z/);
+    }
+    ok(!-e path('m.mp4'), 'and no file is begun for any of them');
+
+    # A frame's data.
+    {
+        my $video = writer(path('d.mp4'), %size, frames => 2, frame_data => 4);
+        said('data of five bytes where four may be given', sub { $video->frame($frame, 'fives') }, qr/\Aframe: this video takes 4 bytes of data a frame and 5 were given\z/);
+        said('data that is a list', sub { $video->frame($frame, []) }, qr/\Aframe: a frame's data is bytes, and a reference was given\z/);
+        is($video->frame($frame, 'four'), 1, 'the writer is still good, and takes data of four bytes');
+        is($video->frame($frame, undef), 2, 'and a frame whose data is undef, which is no data');
+        $video->end;
+        my $plain = writer(path('p.mp4'), %size, frames => 1);
+        said('data offered to a video begun for none', sub { $plain->frame($frame, 'x') }, qr/\Aframe: this video takes 0 bytes of data a frame and 1 were given\z/);
+        $plain->abandon;
+        my $back = reader(path('d.mp4'));
+        said('the data of a frame that is not there', sub { $back->data(2) }, qr/\Adata: there are 2 frames, numbered from 0\z/);
+        said('every unit of a frame that is not there', sub { $back->data_all(-1) }, qr/\Adata_all: there are 2 frames, numbered from 0\z/);
+        said('an id of three bytes', sub { $back->data(0, 'abc') }, qr/\Adata: an id is 16 bytes\z/);
+        said('an id given to data_all', sub { $back->data_all(0, 'x' x 16) }, qr/\Adata_all takes a frame's number and nothing more\z/);
+        Video::Frames::_filing_hook(0, Errno::EIO);
+        said('data that could not be read', sub { $back->data(0) }, qr/\Adata: .*d\.mp4 could not be read: /);
+        Video::Frames::_filing_hook(0, Errno::EIO);
+        said('metadata that could not be read through a reader', sub { $back->meta }, qr/\Ameta: .*d\.mp4 could not be read: /);
+        Video::Frames::_filing_restore();
+        Video::Frames::_allocator_hook(0);
+        said('no memory for a frame\'s data', sub { $back->data(0) }, qr/\Adata: no memory/);
+        Video::Frames::_allocator_hook(0);
+        said('no memory for metadata through a reader', sub { $back->meta }, qr/\Ameta: no memory/);
+        Video::Frames::_allocator_hook(0);
+        said('no memory for metadata', sub { meta(path('d.mp4')) }, qr/\Ameta: no memory/);
+        Video::Frames::_allocator_hook(0);
+        said('no memory to amend', sub { amend(path('d.mp4'), title => 't') }, qr/\Aamend: no memory/);
+        Video::Frames::_allocator_restore();
+    }
+
+    # meta and amend.
+    said('the metadata of a file that is not there', sub { meta(path('nothing.mp4')) }, qr/\Ameta: .*nothing\.mp4 could not be read: /);
+    said('the metadata of what is no MP4', sub { meta(Mp4Build::written(path('no.mp4'), 'not an MP4 at all')) }, qr/\Ameta: .*no\.mp4 is not an MP4\z/);
+    said('the metadata of no path', sub { meta('') }, qr/\Ameta: a path is at least one byte, and none of them a zero byte\z/);
+    said('the metadata of a path that is undef', sub { meta(undef) }, qr/\Ameta: a path is bytes, and undef was given\z/);
+    said('amend given a name with no value', sub { amend(path('d.mp4'), 'title') }, qr/\Aamend takes name and value pairs\z/);
+    said('amend given a name there is none of', sub { amend(path('d.mp4'), colour => 'red') }, qr/\Aamend: no metadata is called colour\z/);
+    said('amend given keys that are undef', sub { amend(path('d.mp4'), keys => undef) }, qr/\Aamend: keys is a hash of names/);
+    said('amend asked to write to no path', sub { amend(path('d.mp4'), to => '') }, qr/\Aamend: a path is at least one byte/);
+    said('amend of a file that is not there', sub { amend(path('nothing.mp4'), title => 't') }, qr/\Aamend: .*nothing\.mp4 could not be read: /);
+    said('amend to a path in no directory', sub { amend(path('d.mp4'), title => 't', to => path('no', 'such', 'place.mp4')) }, qr/\Aamend: .*place\.mp4 could not be written: /);
+    said('amend of what is no MP4', sub { amend(path('no.mp4'), title => 't') }, qr/\Aamend: .*no\.mp4 is not an MP4\z/);
+    my @samples = map { "sample $_" } 1 .. 6;
+    my @tracks = (tracks => [ { samples => \@samples, chunks => [6] } ]);
+    said('amend of a file in fragments', sub { amend(Mp4Build::written(path('f.mp4'), Mp4Build::tracked(@tracks, after => Mp4Build::box('moof', 'x'))), title => 't') }, qr/\Aamend: .*f\.mp4 is in fragments\z/);
+    said('amend of a file that holds places not moved here', sub { amend(Mp4Build::written(path('f.mp4'), Mp4Build::tracked(@tracks, after => Mp4Build::box('meta', 'x'))), title => 't') },
+         qr/\Aamend: .*f\.mp4 holds places that are not moved here\z/);
+    said('amend of a file with no video track, given a language', sub { amend(Mp4Build::written(path('f.mp4'), Mp4Build::tracked(tracks => [ { kind => 'soun', samples => \@samples, chunks => [6] } ])), language => 'eng') },
+         qr/\Aamend: .*f\.mp4 has no video track to take that, or none whose frames all last the same\z/);
+    said('amend given chapters that begin after the video does', sub { amend(path('d.mp4'), chapters => [ { frame => 1, title => 't' } ]) }, qr/\Aamend: chapters begin where the video does, and no two begin together\z/);
+    said('amend given a chapter past the end of the video', sub { amend(path('d.mp4'), chapters => [ { frame => 0 }, { frame => 2 } ]) }, qr/\Aamend: chapters begin where the video does, rise, and each begins before it ends\z/);
+    SKIP: {
+        my $file = path('far.mp4');
+        $far_unmade = Mp4Build::past_4gib($file);
+        skip $far_unmade, 1 if $far_unmade;
+        said('amend that would take a frame past 4 GiB', sub { amend($file, title => 'ten bytes!') }, qr/\Aamend: a frame of .*far\.mp4 would lie past 4 GiB, where its place is held in 32 bits\z/);
+        unlink $file;
+    }
+}
+
 # The two lists. A croak of the sources is its words with a pattern where
 # a number or a name is put in.
 {
-    my @sources = ('Frames.xs', map { "xs/$_.xs" } qw(surface writer reader player));
+    my @sources = ('Frames.xs', map { "xs/$_.xs" } qw(surface writer reader player meta));
     my (%source, @unraised);
     for my $file (@sources) {
         open my $in, '<', $file or do { plan skip_all => "the sources are not here: $file" if 0; next };
@@ -277,14 +414,19 @@ said('a player\'s method on a word', sub { Video::Frames::Player::size('a word')
             'a reference is not bytes' => 'said by the doors of the tests alone: a function of the surface says it in its own words first',
             '%s: frames are a list' => 'said by the doors of the tests alone',
             '%s: frame %ld is not there' => 'said by the doors of the tests alone',
+            'amend: the index of %s would pass 4 GiB' => 'a moov of 4 GiB',
+            '%s: items are a list' => 'said by the doors of the tests alone',
+            '%s: item %ld is not a hash' => 'said by the doors of the tests alone',
+            '%s: %s of item %ld is a whole number' => 'said by the doors of the tests alone',
             '%s: a frame of %lu by %lu is longer than a string can be here' => 'a perl that counts a string in 32 bits, and planes of a thousand million samples',
         );
+        $not_raised{'amend: a frame of %s would lie past 4 GiB, where its place is held in 32 bits'} = "a file of 4 GiB, and $far_unmade" if $far_unmade;
         for my $words (sort keys %source) {
             next if $not_raised{$words} || $words =~ /^(?:kind|size|frame|key|next): the player has been ended$/;
             push @unraised, $words unless grep { $_ =~ $pattern{$words} } @raised;
         }
         is_deeply(\@unraised, [], 'every croak the sources have is raised by a test above') or diag(join "\n", @unraised);
-        my @unknown = grep { my $r = $_; !grep { $r =~ $_ } values %pattern, qr/\A(?:writer|frame|end|reader|planes|coded): (?:no memory|invalid)/ } @raised;
+        my @unknown = grep { my $r = $_; !grep { $r =~ $_ } values %pattern, qr/\A(?:writer|frame|end|reader|planes|coded|meta|amend|data|data_all): (?:no memory|invalid)/ } @raised;
         is_deeply(\@unknown, [], 'and every croak raised is one the sources have') or diag(join "\n", @unknown);
         cmp_ok(scalar keys %source, '>=', 30, scalar(keys %source) . ' croaks are in the sources');
     }

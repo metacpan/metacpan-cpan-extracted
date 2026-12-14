@@ -105,4 +105,117 @@ my $lang = Date::Language->new('English');
     is($parsed, $t, "German round-trip ctime/str2time");
 }
 
+# --- Two-digit year normalization: must match Date::Parse ---
+# Without explicit normalization, Date::Language relies on Time::Local's
+# sliding window which diverges from Date::Parse's fixed POSIX threshold.
+
+{
+    for my $y (69, 70, 75, 95, 99) {
+        my $date = "1 Jun $y GMT";
+        my $dp = str2time($date);
+        my $dl = $lang->str2time($date);
+        ok(defined $dp, "Date::Parse parses '1 Jun $y GMT'");
+        ok(defined $dl, "Date::Language parses '1 Jun $y GMT'");
+        if (defined $dp && defined $dl) {
+            my $dp_year = (gmtime($dp))[5] + 1900;
+            my $dl_year = (gmtime($dl))[5] + 1900;
+            is($dl_year, $dp_year,
+                "two-digit year $y: Language ($dl_year) matches Parse ($dp_year)");
+        }
+    }
+
+    # Also test years in the 2000s range
+    for my $y (0, 1, 26, 50, 68) {
+        my $date = "15 Mar $y GMT";
+        my $dp = str2time($date);
+        my $dl = $lang->str2time($date);
+        ok(defined $dp, "Date::Parse parses '15 Mar $y GMT'");
+        ok(defined $dl, "Date::Language parses '15 Mar $y GMT'");
+        if (defined $dp && defined $dl) {
+            my $dp_year = (gmtime($dp))[5] + 1900;
+            my $dl_year = (gmtime($dl))[5] + 1900;
+            is($dl_year, $dp_year,
+                "two-digit year $y: Language ($dl_year) matches Parse ($dp_year)");
+        }
+    }
+}
+
+# --- Four-digit year with century: must survive round-trip ---
+
+{
+    my $date = "15 Mar 2024 10:30:00 GMT";
+    my $dp = str2time($date);
+    my $dl = $lang->str2time($date);
+    ok(defined $dp && defined $dl, "4-digit year parses in both");
+    is($dl, $dp, "4-digit year: Language matches Parse exactly");
+}
+
+# --- Fractional seconds preserved ---
+
+{
+    my $date = "2024-01-15T12:34:56.789 GMT";
+    my $result = $lang->str2time($date);
+    ok(defined $result, "fractional seconds date parses");
+    my $frac = $result - int($result);
+    ok($frac > 0.78 && $frac < 0.80,
+        "fractional seconds preserved (got $frac, expected ~0.789)");
+}
+
+# --- EPOCH parameter: Date::Language should match Date::Parse ---
+
+{
+    # Use a fixed reference time: July 1 2024 00:00:00 UTC
+    my $ref = 1719792000;
+
+    # "25 Dec" relative to July 2024 → Dec 2023 (most recent past)
+    my $dp = str2time("25 Dec", undef, $ref);
+    my $dl = $lang->str2time("25 Dec", undef, $ref);
+
+    ok(defined $dp, "Date::Parse parses '25 Dec' with EPOCH ref");
+    ok(defined $dl, "Date::Language parses '25 Dec' with EPOCH ref");
+
+    if (defined $dp && defined $dl) {
+        my @dp_t = gmtime($dp);
+        my @dl_t = gmtime($dl);
+        is($dl_t[5] + 1900, $dp_t[5] + 1900,
+            "EPOCH param: '25 Dec' ref=Jul-2024 → year matches Date::Parse ("
+            . ($dp_t[5] + 1900) . ")");
+        is($dl_t[5] + 1900, 2023,
+            "EPOCH param: '25 Dec' ref=Jul-2024 → year 2023 (most recent past)");
+    }
+
+    # "15 Mar" relative to July 2024 → Mar 2024 (already past this year)
+    my $dp2 = str2time("15 Mar", undef, $ref);
+    my $dl2 = $lang->str2time("15 Mar", undef, $ref);
+
+    ok(defined $dp2, "Date::Parse parses '15 Mar' with EPOCH ref");
+    ok(defined $dl2, "Date::Language parses '15 Mar' with EPOCH ref");
+
+    if (defined $dp2 && defined $dl2) {
+        my @dp_t = gmtime($dp2);
+        my @dl_t = gmtime($dl2);
+        is($dl_t[5] + 1900, $dp_t[5] + 1900,
+            "EPOCH param: '15 Mar' ref=Jul-2024 → year matches Date::Parse ("
+            . ($dp_t[5] + 1900) . ")");
+        is($dl_t[5] + 1900, 2024,
+            "EPOCH param: '15 Mar' ref=Jul-2024 → year 2024 (past this year)");
+    }
+}
+
+# --- Exact values: Date::Language must match Date::Parse to the second ---
+
+{
+    my %want = (
+        "31 Dec 69 23:59:59 GMT"     => -1,
+        "1 Jun 2020 23:59:59.5 GMT"  => 1591055999.5,
+        "1 Jun 1969 GMT"             => -18489600,
+    );
+    for my $date (sort keys %want) {
+        is($lang->str2time($date), $want{$date},
+            "Date::Language '$date' => $want{$date}");
+        is(str2time($date), $want{$date},
+            "Date::Parse '$date' => $want{$date}");
+    }
+}
+
 done_testing;

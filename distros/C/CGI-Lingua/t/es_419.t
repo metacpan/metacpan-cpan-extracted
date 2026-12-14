@@ -2,9 +2,7 @@
 
 use strict;
 use warnings;
-use Test::More tests => 10;
-
-# Doesn't handle es-419 fully
+use Test::More tests => 11;
 
 BEGIN {
 	use_ok('CGI::Lingua');
@@ -27,6 +25,8 @@ ES_419: {
 	]);
 	ok(defined $l);
 	ok($l->isa('CGI::Lingua'));
+	is($l->sublanguage(), 'Latin America and the Caribbean');
+	is($l->sublanguage_code(), '419');
 	SKIP: {
 		skip 'Tests require Internet access', 5 unless(-e 't/online.enabled');
 		ok(defined($l->country()));
@@ -36,13 +36,5 @@ ES_419: {
 		ok($l->language_code_alpha2() eq 'es');
 		ok($l->language() eq 'Spanish');
 		ok(defined($l->requested_language()));
-	}
-	TODO: {
-		local $TODO = "sublanguage doesn't handle 3 characters";
-
-		SKIP: {
-			skip 'Tests require Internet access', 1 unless(-e 't/online.enabled');
-			ok(defined($l->sublanguage()));
-		}
 	}
 }

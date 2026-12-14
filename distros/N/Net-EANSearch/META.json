@@ -35,9 +35,14 @@
             "JSON" : "0",
             "LWP" : "0",
             "MIME::Base64" : "0",
-            "Test::NoWarnings" : "0",
             "URL::Encode" : "0",
             "perl" : "5.008009"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0",
+            "Test::NoWarnings" : "0"
          }
       }
    },
@@ -46,12 +51,13 @@
       "bugtracker" : {
          "web" : "https://github.com/eansearch/perl-ean-search/issues"
       },
+      "homepage" : "https://www.ean-search.org/ean-api-intro.html",
       "repository" : {
          "type" : "git",
          "url" : "https://github.com/eansearch/perl-ean-search.git",
          "web" : "https://github.com/eansearch/perl-ean-search"
       }
    },
-   "version" : "1.23",
+   "version" : "1.25",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

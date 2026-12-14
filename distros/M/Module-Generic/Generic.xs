@@ -1,13 +1,14 @@
 /*---------------------------------------------------------------------------
  * Module::Generic - Generic.xs
- * Version v0.2.0
+ * Version v0.3.0
  * Copyright(c) 2026 DEGUEST Pte. Ltd.
  * Author: Jacques Deguest <jack@deguest.jp>
  * Created  2026/03/07
- * Modified 2026/06/02
+ * Modified 2026/12/14
  *
  * XS implementations of the most frequently called type-inspection helpers.
  * + integration of a class loading check with _is_class_loaded
+ * + deep cloning feature with the method _deep_clone, replacing the dependency on Clone.
  * Moving them here eliminates Perl dispatch overhead and the temporary
  * allocations created by the Perl call stack on every invocation.
  *
@@ -39,7 +40,8 @@
  * Class::Load::XS by Matt S. Trout and contributors.
  *
  * Copyright (c) the Class::Load::XS authors.
- * Distributed under the same terms as Perl itself.
+ * This code is free software; you can redistribute it and/or modify it
+ * under the same terms as Perl itself.
  *
  * Adapted for Module::Generic by Jacques Deguest.
  *---------------------------------------------------------------------------*/
@@ -431,6 +433,1007 @@ mg_stash_has_loaded_markers( pTHX_ HV* stash )
     return( FALSE );
 }
 
+/*---------------------------------------------------------------------------
+ * Deep cloning engine (replaces the dependency on Clone)
+ *
+ * Portions of this deep cloning engine are derived from Clone 0.51
+ * by Ray Finch, with contributions from Breno G. de Oliveira,
+ * Nicolas Rochelemagne, Florian Ragwitz and other contributors.
+ *
+ * Copyright 2001-2026 Ray Finch. All Rights Reserved.
+ * Distributed under the same terms as Perl itself.
+ *
+ * Adapted for Module::Generic by Jacques Deguest.
+ *
+ * Differences with Clone 0.51, all of them deliberate:
+ *
+ *   1. PERL_MAGIC_ext ('~') is never copied, and svt_dup is never called.
+ *      svt_dup is part of the ithreads cloning protocol: it may only be
+ *      called from perl_clone(), with a valid CLONE_PARAMS and an active
+ *      PL_ptr_table. Clone called it with a NULL CLONE_PARAMS, which crashes
+ *      any callback using sv_dup()/sv_dup_inc() on a threaded perl. On a
+ *      non-threaded perl, such callbacks are usually compiled as no-ops, so
+ *      Clone ended up with two SVs sharing the same mg_ptr, each of them
+ *      freeing it through svt_free: use-after-free, then double free.
+ *
+ *   2. A blessed referent carrying opaque XS state (ext magic with a mg_ptr,
+ *      or with a free or dup callback) is not deep-copied by this engine.
+ *      Instead, its class is asked to clone it by calling its clone() method.
+ *      If the class has no clone() method, we croak with an explicit error
+ *      rather than returning a corrupted or aliased object.
+ *      Unblessed SVs with such magic are copied without that magic, as
+ *      Clone did, which is memory safe.
+ *
+ *   3. The hand-rolled copy-on-write sharing of string buffers is removed.
+ *      newSVsv() already performs copy-on-write on perls that support it,
+ *      and manipulating CowREFCNT directly relies on internals that are not
+ *      part of the public API.
+ *---------------------------------------------------------------------------*/
+
+#define MG_CLONE_KEY( x ) ( (char*)&( x ) )
+
+/* Maximum recursion depth before switching to the iterative cloner.
+ * See Clone 0.51 for the rationale behind these values (GH #77). */
+#if defined( _WIN32 ) || defined( __CYGWIN__ )
+#define MG_CLONE_MAX_DEPTH 2000
+#else
+#define MG_CLONE_MAX_DEPTH 4000
+#endif
+
+/* Key in PL_modglobal under which we keep the set of referents whose clone()
+ * method is currently being called, to detect recursive delegation. */
+#define MG_CLONE_DELEGATING_KEY "Module::Generic::_deep_clone::delegating"
+
+typedef struct
+{
+    /* Source SV address => its clone. Registering a clone before recursing
+     * into it is what makes circular references safe. */
+    HV* seen;
+    /* Clones of weak references, weakened only once the whole graph is
+     * built, so no referent is freed half way (Clone GH #15). */
+    AV* weakrefs;
+    AV* links;
+    int complete;
+} mg_clone_ctx;
+
+/* A source container paired with its already allocated, still empty clone. */
+typedef struct
+{
+    SV* src;
+    SV* dst;
+    int depth;
+    int native_only;
+} mg_clone_task;
+
+typedef struct
+{
+    mg_clone_task* items;
+    I32 len;
+    I32 max;
+    /* Scratch buffer used by mg_clone_rv_chain to walk reference chains.
+     * mg_clone_rv_chain never re-enters itself, so one buffer is enough. */
+    SV** chain;
+    I32 chain_max;
+} mg_clone_queue;
+
+static SV* mg_clone_sv( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth );
+static int mg_clone_magic( pTHX_ SV* ref, SV* clone, mg_clone_ctx* ctx, int rdepth, mg_clone_queue* q );
+static SV* mg_clone_elem( pTHX_ SV* e, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_queue* q );
+static void mg_clone_queue_push( pTHX_ mg_clone_queue* q, SV* src, SV* dst, int depth, int native_only );
+static void mg_clone_hv( pTHX_ HV* self, HV* clone, mg_clone_ctx* ctx, int depth, int rdepth );
+
+static SV**
+mg_clone_fetch( pTHX_ mg_clone_ctx* ctx, SV* src )
+{
+    return( hv_fetch( ctx->seen, MG_CLONE_KEY( src ), PTRSIZE, 0 ) );
+}
+
+/* Registers clone as the clone of src. The seen hash takes its own reference. */
+static void
+mg_clone_store( pTHX_ mg_clone_ctx* ctx, SV* src, SV* clone )
+{
+    if( !hv_store( ctx->seen, MG_CLONE_KEY( src ), PTRSIZE, SvREFCNT_inc( clone ), 0 ) )
+    {
+        SvREFCNT_dec( clone );
+        croak( "Module::Generic: unable to store clone in the seen hash" );
+    }
+}
+
+/* Is obj a threads::shared::tie instance? (Clone GH #18) */
+static int
+mg_clone_is_shared_tie( pTHX_ SV* obj )
+{
+    HV* stash;
+    const char* name;
+    if( !obj || !SvROK( obj ) || !SvOBJECT( SvRV( obj ) ) )
+        return( 0 );
+    stash = SvSTASH( SvRV( obj ) );
+    name = stash ? HvNAME( stash ) : NULL;
+    return( name != NULL && strEQ( name, "threads::shared::tie" ) );
+}
+
+/* Is this ext magic entry holding state we cannot safely duplicate?
+ * A mg_ptr owned by an XS module, or a free or dup callback, means the
+ * magic manages a resource whose ownership cannot be shared. */
+static int
+mg_clone_is_opaque_magic( MAGIC* mg )
+{
+    if( mg->mg_type != PERL_MAGIC_ext )
+        return( 0 );
+    if( mg->mg_ptr != NULL )
+        return( 1 );
+    if( mg->mg_virtual && ( mg->mg_virtual->svt_free || mg->mg_virtual->svt_dup ) )
+        return( 1 );
+    return( 0 );
+}
+
+/* Does sv carry at least one opaque ext magic entry? */
+static int
+mg_clone_has_opaque_magic( SV* sv )
+{
+    MAGIC* mg;
+    if( SvTYPE( sv ) < SVt_PVMG )
+        return( 0 );
+    for( mg = SvMAGIC( sv ); mg; mg = mg->mg_moremagic )
+    {
+        if( mg_clone_is_opaque_magic( mg ) )
+            return( 1 );
+    }
+    return( 0 );
+}
+
+/* Must this referent be cloned by its own class rather than by us? */
+static int
+mg_clone_needs_delegation( SV* referent )
+{
+    return( referent && SvOBJECT( referent ) && mg_clone_has_opaque_magic( referent ) );
+}
+
+/* Croaks if the object returned by a delegated clone() still shares the
+ * opaque state of the source, which would bring back the double free. */
+static void
+mg_clone_check_not_shared( pTHX_ SV* src, SV* dst, const char* klass )
+{
+    MAGIC* smg;
+    MAGIC* dmg;
+    for( smg = SvMAGIC( src ); smg; smg = smg->mg_moremagic )
+    {
+        int found = 0;
+        if( !mg_clone_is_opaque_magic( smg ) )
+            continue;
+        if( SvTYPE( dst ) >= SVt_PVMG )
+        {
+            for( dmg = SvMAGIC( dst ); dmg; dmg = dmg->mg_moremagic )
+            {
+                if( dmg->mg_type != PERL_MAGIC_ext )
+                    continue;
+                if( smg->mg_ptr && dmg->mg_ptr == smg->mg_ptr )
+                    croak( "Module::Generic: %s::clone() returned an object sharing the XS state of the original; refusing to use it", klass );
+                if( mg_clone_is_opaque_magic( dmg ) && dmg->mg_virtual == smg->mg_virtual && ( !smg->mg_ptr || dmg->mg_ptr ) )
+                    found = 1;
+            }
+        }
+        if( !found )
+            croak( "Module::Generic: %s::clone() did not preserve the expected XS state", klass );
+    }
+}
+
+/* Clones the object referenced by rv by calling its class clone() method.
+ * An opt-in native-only hook lets the engine copy Perl hash attributes.
+ * The referent of rv must satisfy mg_clone_needs_delegation().
+ * Returns a new RV owned by the caller. */
+static SV*
+mg_clone_delegate( pTHX_ SV* rv, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_queue* q )
+{
+    SV* referent = SvRV( rv );
+    HV* stash = SvSTASH( referent );
+    const char* klass = HvNAME( stash ) ? HvNAME( stash ) : "__ANON__";
+    SV** seen;
+    SV** svp;
+    HV* delegating;
+    SV* key;
+    SV* result;
+    SV* new_referent;
+    I32 count;
+    const char* method = "clone";
+    int native_only = 0;
+
+    /* Same object reached through another path: reuse its clone. */
+    if( ( seen = mg_clone_fetch( aTHX_ ctx, referent ) ) )
+        return( newRV_inc( *seen ) );
+
+    /* An opt-in hook copies only the native state. We can then clone the
+     * Perl hash attributes using the same graph context, including aliases
+     * and cycles that cross the boundary of the XS object. */
+    if( SvTYPE( referent ) == SVt_PVHV && gv_fetchmethod_autoload( stash, "_deep_clone_native", FALSE ) )
+    {
+        native_only = 1;
+        method = "_deep_clone_native";
+    }
+    if( !native_only && !gv_fetchmethod_autoload( stash, "clone", TRUE ) )
+        croak( "Module::Generic: cannot clone an object of class %s: it holds opaque XS state, and its class provides no clone() method", klass );
+
+    svp = hv_fetch( PL_modglobal, MG_CLONE_DELEGATING_KEY, (I32)( sizeof( MG_CLONE_DELEGATING_KEY ) - 1 ), 1 );
+    if( !svp )
+        croak( "Module::Generic: unable to access PL_modglobal" );
+    if( !SvROK( *svp ) || SvTYPE( SvRV( *svp ) ) != SVt_PVHV )
+        sv_setsv( *svp, sv_2mortal( newRV_noinc( (SV*)newHV() ) ) );
+    delegating = (HV*)SvRV( *svp );
+
+    key = sv_2mortal( newSVpvn( MG_CLONE_KEY( referent ), PTRSIZE ) );
+    if( hv_exists_ent( delegating, key, 0 ) )
+        croak( "Module::Generic: recursive clone() delegation detected for an object of class %s; its clone() method must not deep-clone the object itself through Module::Generic", klass );
+
+    {
+        dSP;
+        ENTER;
+        SAVETMPS;
+        hv_store_ent( delegating, key, newSViv( 1 ), 0 );
+        /* Removed when leaving this scope, including on croak. */
+        SAVEHDELETE( delegating, key );
+
+        PUSHMARK( SP );
+        XPUSHs( rv );
+        PUTBACK;
+        count = call_method( method, G_SCALAR );
+        SPAGAIN;
+        result = ( count == 1 ) ? POPs : &PL_sv_undef;
+        PUTBACK;
+
+        if( !SvROK( result ) || !SvOBJECT( SvRV( result ) ) )
+            croak( "Module::Generic: %s::clone() did not return an object", klass );
+        new_referent = SvRV( result );
+        if( new_referent == referent )
+            croak( "Module::Generic: %s::clone() returned the original object instead of a copy", klass );
+        if( SvSTASH( new_referent ) != stash )
+            croak( "Module::Generic: %s::clone() returned an object of a different class", klass );
+        mg_clone_check_not_shared( aTHX_ referent, new_referent, klass );
+        if( native_only && ( SvTYPE( new_referent ) != SVt_PVHV || HvKEYS( (HV*)new_referent ) != 0 ) )
+            croak( "Module::Generic: %s::_deep_clone_native() must return an empty hash object holding independent XS state", klass );
+
+        /* Keep the referent alive past FREETMPS: this reference is handed to
+         * the RV we return below. */
+        SvREFCNT_inc_simple_void_NN( new_referent );
+        FREETMPS;
+        LEAVE;
+    }
+
+    SAVEFREESV( new_referent );
+    mg_clone_store( aTHX_ ctx, referent, new_referent );
+    if( native_only )
+    {
+        if( q )
+            mg_clone_queue_push( aTHX_ q, referent, new_referent, depth, 1 );
+        else
+            mg_clone_hv( aTHX_ (HV*)referent, (HV*)new_referent, ctx, depth, rdepth );
+    }
+    return( newRV_inc( new_referent ) );
+}
+
+/* ------------------------------------------------------------------------
+ * Iterative cloning, used once rdepth exceeds MG_CLONE_MAX_DEPTH, so that
+ * the C stack usage does not depend on the nesting depth (Clone GH #121,
+ * GH #146).
+ * ------------------------------------------------------------------------ */
+
+/* Registered with SAVEDESTRUCTOR_X so the queue is released on the normal
+ * path as well as when cloning croaks. */
+static void
+mg_clone_queue_free( pTHX_ void* p )
+{
+    mg_clone_queue* q = (mg_clone_queue*)p;
+    I32 i;
+    for( i = 0; i < q->len; i++ )
+        SvREFCNT_dec( q->items[i].src );
+    Safefree( q->items );
+    Safefree( q->chain );
+    Safefree( q );
+}
+
+static void
+mg_clone_queue_push( pTHX_ mg_clone_queue* q, SV* src, SV* dst, int depth, int native_only )
+{
+    if( q->len >= q->max )
+    {
+        q->max = q->max ? q->max * 2 : 64;
+        if( q->items )
+            Renew( q->items, q->max, mg_clone_task );
+        else
+            Newx( q->items, q->max, mg_clone_task );
+    }
+    /* Hold a reference to the source until the task is drained: a tied
+     * FETCH, a DESTROY or a __WARN__ handler running in between could
+     * otherwise free it. dst is kept alive by the seen hash. */
+    q->items[q->len].src = SvREFCNT_inc_simple_NN( src );
+    q->items[q->len].dst = dst;
+    q->items[q->len].depth = depth;
+    q->items[q->len].native_only = native_only;
+    q->len++;
+}
+
+/* Returns the clone of a container, creating an empty shell and queueing it
+ * the first time it is seen. The returned SV carries one reference. */
+static SV*
+mg_clone_shell( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, mg_clone_queue* q )
+{
+    SV** seen;
+    SV* clone;
+    if( ( seen = mg_clone_fetch( aTHX_ ctx, ref ) ) )
+        return( SvREFCNT_inc( *seen ) );
+    clone = ( SvTYPE( ref ) == SVt_PVHV ) ? (SV*)newHV() : (SV*)newAV();
+    SAVEFREESV( clone );
+    mg_clone_store( aTHX_ ctx, ref, clone );
+    mg_clone_queue_push( aTHX_ q, ref, clone, depth, 0 );
+    return( SvREFCNT_inc( clone ) );
+}
+
+static SV* mg_clone_rv_chain( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_queue* q );
+
+/* Clones one element of a container without recursing into nested
+ * containers: those become queued tasks instead. */
+static SV*
+mg_clone_elem( pTHX_ SV* e, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_queue* q )
+{
+    if( !e )
+        return( NULL );
+    if( depth == 0 )
+        return( SvREFCNT_inc( e ) );
+
+    if( SvTYPE( e ) == SVt_PVHV || SvTYPE( e ) == SVt_PVAV )
+        return( mg_clone_shell( aTHX_ e, ctx, depth, q ) );
+
+    if( SvROK( e ) )
+    {
+        SV* referent = SvRV( e );
+        SV* new_rv;
+
+        if( mg_clone_needs_delegation( referent ) )
+        {
+            new_rv = mg_clone_delegate( aTHX_ e, ctx, depth, rdepth, q );
+            if( SvWEAKREF( e ) )
+                av_push( ctx->weakrefs, SvREFCNT_inc_simple_NN( new_rv ) );
+            return( new_rv );
+        }
+
+        if( referent && ( SvTYPE( referent ) == SVt_PVAV || SvTYPE( referent ) == SVt_PVHV ) )
+        {
+            new_rv = newRV_noinc( mg_clone_shell( aTHX_ referent, ctx, depth, q ) );
+            av_push( ctx->links, SvREFCNT_inc_simple_NN( new_rv ) );
+            if( SvOBJECT( referent ) )
+                sv_bless( new_rv, SvSTASH( referent ) );
+            if( SvWEAKREF( e ) )
+                av_push( ctx->weakrefs, SvREFCNT_inc_simple_NN( new_rv ) );
+            return( new_rv );
+        }
+        return( mg_clone_rv_chain( aTHX_ e, ctx, depth, rdepth, q ) );
+    }
+
+    /* Plain scalar leaf: rdepth is above the limit, so mg_clone_sv takes
+     * its non-recursive branch. */
+    return( mg_clone_sv( aTHX_ e, ctx, 1, rdepth ) );
+}
+
+static void
+mg_clone_fill_av( pTHX_ AV* src, AV* dst, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_queue* q )
+{
+    SV** svp;
+    SV** slot;
+    I32 arrlen = av_len( src );
+    I32 i;
+    if( arrlen < 0 )
+        return;
+    av_extend( dst, arrlen );
+    /* Fetch from the source, which may be magical, but write straight into
+     * the target, which we just created and has no magic. */
+    slot = AvARRAY( dst );
+    AvFILLp( dst ) = arrlen;
+    for( i = 0; i <= arrlen; i++ )
+    {
+        svp = av_fetch( src, i, 0 );
+        if( svp )
+            slot[i] = mg_clone_elem( aTHX_ *svp, ctx, depth > 0 ? depth - 1 : -1, rdepth, q );
+    }
+}
+
+static void
+mg_clone_fill_hv( pTHX_ HV* src, HV* dst, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_queue* q )
+{
+    HE* next;
+    if( HvKEYS( src ) > 0 )
+        hv_ksplit( dst, HvKEYS( src ) );
+    hv_iterinit( src );
+    while( ( next = hv_iternext( src ) ) )
+    {
+        I32 klen;
+        char* kpv = hv_iterkey( next, &klen );
+        SV* val = mg_clone_elem( aTHX_ hv_iterval( src, next ), ctx, depth > 0 ? depth - 1 : -1, rdepth, q );
+        if( HeKUTF8( next ) )
+            klen = -klen;
+        hv_store( dst, kpv, klen, val, HeHASH( next ) );
+    }
+}
+
+/* Fills every queued shell. Tasks appended while draining are picked up by
+ * the same loop. q->items may be reallocated by mg_clone_queue_push, hence
+ * the indexing on each iteration rather than a cached pointer. */
+static void
+mg_clone_drain( pTHX_ mg_clone_queue* q, mg_clone_ctx* ctx, int rdepth )
+{
+    I32 i;
+    for( i = 0; i < q->len; i++ )
+    {
+        SV* src = q->items[i].src;
+        SV* dst = q->items[i].dst;
+        if( !q->items[i].native_only && SvMAGICAL( src ) && mg_clone_magic( aTHX_ src, dst, ctx, rdepth, q ) )
+            continue;
+        if( SvTYPE( src ) == SVt_PVHV )
+            mg_clone_fill_hv( aTHX_ (HV*)src, (HV*)dst, ctx, q->items[i].depth, rdepth, q );
+        else
+            mg_clone_fill_av( aTHX_ (AV*)src, (AV*)dst, ctx, q->items[i].depth, rdepth, q );
+    }
+}
+
+static SV*
+mg_clone_container_iterative( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth )
+{
+    mg_clone_queue* q;
+    SV* root;
+    if( !ref )
+        return( NULL );
+    Newxz( q, 1, mg_clone_queue );
+    ENTER;
+    SAVEDESTRUCTOR_X( mg_clone_queue_free, q );
+    root = mg_clone_shell( aTHX_ ref, ctx, depth, q );
+    SAVEFREESV( root );
+    mg_clone_drain( aTHX_ q, ctx, rdepth );
+    SvREFCNT_inc_simple_void_NN( root );
+    LEAVE;
+    return( root );
+}
+
+/* Clones a chain of references (RV -> RV -> ... -> leaf) without recursion,
+ * then rebuilds it from the bottom up (Clone GH #107).
+ * A container at the end of the chain is handed to the work queue, and an
+ * object holding opaque XS state is delegated to its class. */
+static SV*
+mg_clone_rv_chain( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_queue* q )
+{
+    SV** chain;
+    I32 chain_len = 0;
+    SV* current;
+    SV* leaf_clone = NULL;
+    SV* result;
+    SV** seen;
+    I32 i;
+
+    if( !ref || !SvROK( ref ) )
+        return( NULL );
+
+    if( !q->chain )
+    {
+        q->chain_max = 64;
+        Newx( q->chain, q->chain_max, SV* );
+    }
+    chain = q->chain;
+
+    /* Each link is registered with a placeholder RV before descending, so a
+     * chain folding back on itself is detected by mg_clone_fetch and closed
+     * onto the placeholder during the rebuild. */
+    current = ref;
+    while( current && SvROK( current ) )
+    {
+        SV** already;
+        SV* placeholder;
+
+        if( ( already = mg_clone_fetch( aTHX_ ctx, current ) ) )
+        {
+            leaf_clone = SvREFCNT_inc( *already );
+            break;
+        }
+
+        /* An object holding opaque XS state ends the chain: its clone is an
+         * RV produced by its own class. */
+        if( mg_clone_needs_delegation( SvRV( current ) ) )
+        {
+            leaf_clone = mg_clone_delegate( aTHX_ current, ctx, depth, rdepth, q );
+            mg_clone_store( aTHX_ ctx, current, leaf_clone );
+            if( SvWEAKREF( current ) )
+                av_push( ctx->weakrefs, SvREFCNT_inc_simple_NN( leaf_clone ) );
+            break;
+        }
+
+        if( chain_len >= q->chain_max )
+        {
+            q->chain_max *= 2;
+            Renew( q->chain, q->chain_max, SV* );
+            chain = q->chain;
+        }
+        chain[chain_len++] = current;
+
+        /* The seen hash holds the only reference to the placeholder, so
+         * nothing leaks if we croak before the rebuild. */
+        placeholder = newRV_noinc( newSV( 0 ) );
+        av_push( ctx->links, SvREFCNT_inc_simple_NN( placeholder ) );
+        mg_clone_store( aTHX_ ctx, current, placeholder );
+        SvREFCNT_dec( placeholder );
+
+        current = SvRV( current );
+    }
+
+    if( !leaf_clone && current )
+    {
+        if( SvTYPE( current ) == SVt_PVAV || SvTYPE( current ) == SVt_PVHV )
+        {
+            leaf_clone = mg_clone_shell( aTHX_ current, ctx, depth, q );
+        }
+        else if( ( seen = mg_clone_fetch( aTHX_ ctx, current ) ) )
+        {
+            leaf_clone = SvREFCNT_inc( *seen );
+        }
+        else
+        {
+            switch( SvTYPE( current ) )
+            {
+#if PERL_VERSION >= 11
+                case SVt_REGEXP:
+#endif
+                case SVt_PVLV:
+                case SVt_PVCV:
+                case SVt_PVGV:
+                case SVt_PVFM:
+                case SVt_PVIO:
+                    /* Not copyable: newSVsv() would croak or stringify. */
+                    leaf_clone = SvREFCNT_inc( current );
+                    break;
+                default:
+                    leaf_clone = newSVsv( current );
+                    if( SvREFCNT( current ) > 1 || SvMAGICAL( current ) )
+                        mg_clone_store( aTHX_ ctx, current, leaf_clone );
+                    break;
+            }
+        }
+    }
+
+    /* A reference without any referent: give the chain an undef leaf. */
+    if( !leaf_clone )
+        leaf_clone = newSV( 0 );
+
+    /* Rebuild from the bottom up by retargeting each placeholder. */
+    result = leaf_clone;
+    for( i = chain_len - 1; i >= 0; i-- )
+    {
+        SV* rv = chain[i];
+        SV** php = mg_clone_fetch( aTHX_ ctx, rv );
+        SV* new_rv;
+        if( !php )
+            continue;
+        new_rv = *php;
+        SvREFCNT_dec( SvRV( new_rv ) );
+        SvRV_set( new_rv, result );
+        if( SvOBJECT( SvRV( rv ) ) )
+            sv_bless( new_rv, SvSTASH( SvRV( rv ) ) );
+        if( SvWEAKREF( rv ) )
+            av_push( ctx->weakrefs, SvREFCNT_inc_simple_NN( new_rv ) );
+        result = SvREFCNT_inc_simple_NN( new_rv );
+    }
+    return( result );
+}
+
+static SV*
+mg_clone_rv_iterative( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth )
+{
+    mg_clone_queue* q;
+    SV* result;
+    Newxz( q, 1, mg_clone_queue );
+    ENTER;
+    SAVEDESTRUCTOR_X( mg_clone_queue_free, q );
+    result = mg_clone_rv_chain( aTHX_ ref, ctx, depth, rdepth, q );
+    SAVEFREESV( result );
+    mg_clone_drain( aTHX_ q, ctx, rdepth );
+    SvREFCNT_inc_simple_void_NN( result );
+    LEAVE;
+    return( result );
+}
+
+/* ------------------------------------------------------------------------
+ * Recursive cloning
+ * ------------------------------------------------------------------------ */
+
+/* Clones all magic entries of ref onto clone, except ext magic.
+ * Returns the number of tie magic entries cloned; the caller then skips the
+ * element iteration, since a tied container is managed by its tie object. */
+static int
+mg_clone_magic( pTHX_ SV* ref, SV* clone, mg_clone_ctx* ctx, int rdepth, mg_clone_queue* q )
+{
+    MAGIC* mg;
+    int has_qr = 0;
+    int magic_ref = 0;
+
+    for( mg = SvMAGIC( ref ); mg; mg = mg->mg_moremagic )
+    {
+        SV* obj = NULL;
+        int obj_cloned = 0;
+
+        /* Never copy ext magic, and never call its svt_dup outside of
+         * perl_clone(): see the header of this section. Objects whose ext
+         * magic holds state were delegated before reaching this point. */
+        if( mg->mg_type == PERL_MAGIC_ext )
+            continue;
+
+        /* threads::shared magic produces invalid tie objects once copied:
+         * strip it, so the data is read through the tie instead. */
+        if( mg->mg_type == PERL_MAGIC_shared_scalar || mg->mg_type == PERL_MAGIC_shared )
+            continue;
+
+        if( mg->mg_obj != NULL )
+        {
+            switch( mg->mg_type )
+            {
+                case PERL_MAGIC_qr:
+                    obj = mg->mg_obj;
+                    has_qr = 1;
+                    break;
+                case PERL_MAGIC_taint:
+                case PERL_MAGIC_backref:
+                case PERL_MAGIC_arylen_p:
+                    continue;
+                case PERL_MAGIC_tied:
+                case PERL_MAGIC_tiedelem:
+                case PERL_MAGIC_tiedscalar:
+                    if( mg_clone_is_shared_tie( aTHX_ mg->mg_obj ) )
+                        continue;
+                    magic_ref++;
+                    obj = q ? mg_clone_elem( aTHX_ mg->mg_obj, ctx, -1, rdepth, q ) : mg_clone_sv( aTHX_ mg->mg_obj, ctx, -1, rdepth );
+                    obj_cloned = 1;
+                    break;
+                default:
+                    obj = q ? mg_clone_elem( aTHX_ mg->mg_obj, ctx, -1, rdepth, q ) : mg_clone_sv( aTHX_ mg->mg_obj, ctx, -1, rdepth );
+                    obj_cloned = 1;
+                    break;
+            }
+        }
+
+        {
+            char* mg_ptr = mg->mg_ptr;
+            U32 obj_rc = obj_cloned ? SvREFCNT( obj ) : 0;
+
+            if( mg->mg_len >= 0 )
+            {
+                /* sv_magic() makes its own copy of mg_ptr with savepvn(). */
+            }
+            else if( mg->mg_len == HEf_SVKEY )
+            {
+                /* mg_ptr is an SV*; sv_magic() increments its refcount. */
+            }
+            else if( mg->mg_len == -1 && mg->mg_type == PERL_MAGIC_utf8 )
+            {
+                if( mg->mg_ptr )
+                {
+                    STRLEN* cache;
+                    Newxz( cache, PERL_MAGIC_UTF8_CACHESIZE * 2, STRLEN );
+                    Copy( mg->mg_ptr, cache, PERL_MAGIC_UTF8_CACHESIZE * 2, STRLEN );
+                    mg_ptr = (char*)cache;
+                }
+            }
+            else if( mg->mg_ptr != NULL )
+            {
+                if( obj_cloned )
+                    SvREFCNT_dec( obj );
+                croak( "Module::Generic: unsupported magic pointer while cloning (magic type '%c')", mg->mg_type );
+            }
+
+            sv_magic( clone, obj, mg->mg_type, mg_ptr, mg->mg_len );
+
+            /* sv_magic() usually takes its own reference on obj, in which
+             * case ours must be released. It does not in a few cases which
+             * vary across perl releases, so we observe the refcount rather
+             * than mirroring that list (see Clone 0.51). */
+            if( obj_cloned && SvREFCNT( obj ) > obj_rc )
+                SvREFCNT_dec( obj );
+        }
+    }
+    if( has_qr && ( mg = mg_find( clone, PERL_MAGIC_qr ) ) )
+        mg->mg_virtual = (MGVTBL*)NULL;
+    return( magic_ref );
+}
+
+static void
+mg_clone_av( pTHX_ AV* self, AV* clone, mg_clone_ctx* ctx, int depth, int rdepth )
+{
+    SV** svp;
+    SV** dst;
+    I32 arrlen = av_len( self );
+    I32 i;
+    int recur = depth > 0 ? depth - 1 : -1;
+
+    if( arrlen < 0 )
+        return;
+    av_extend( clone, arrlen );
+    dst = AvARRAY( clone );
+    AvFILLp( clone ) = arrlen;
+    for( i = 0; i <= arrlen; i++ )
+    {
+        svp = av_fetch( self, i, 0 );
+        if( svp )
+            dst[i] = mg_clone_sv( aTHX_ *svp, ctx, recur, rdepth );
+    }
+}
+
+static void
+mg_clone_hv( pTHX_ HV* self, HV* clone, mg_clone_ctx* ctx, int depth, int rdepth )
+{
+    HE* next;
+    int recur = depth > 0 ? depth - 1 : -1;
+
+    if( HvKEYS( self ) > 0 )
+        hv_ksplit( clone, HvKEYS( self ) );
+    hv_iterinit( self );
+    while( ( next = hv_iternext( self ) ) )
+    {
+        I32 klen;
+        char* kpv = hv_iterkey( next, &klen );
+        SV* val = mg_clone_sv( aTHX_ hv_iterval( self, next ), ctx, recur, rdepth );
+        if( HeKUTF8( next ) )
+            klen = -klen;
+        hv_store( clone, kpv, klen, val, HeHASH( next ) );
+    }
+}
+
+/* Returns a new reference to the clone of ref.
+ * depth: < 0 for unlimited, 0 to share ref instead of copying it, n > 0 to
+ * copy n levels deep. rdepth is the current recursion depth. */
+static SV*
+mg_clone_sv( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth )
+{
+    SV* clone;
+    SV** seen;
+    int visible;
+    int magic_ref = 0;
+
+    if( !ref )
+        return( NULL );
+
+    rdepth++;
+
+    /* depth == 0 means share, and must win over the iterative fallback. */
+    if( depth == 0 )
+        return( SvREFCNT_inc( ref ) );
+
+    if( rdepth > MG_CLONE_MAX_DEPTH )
+    {
+        if( SvTYPE( ref ) == SVt_PVAV || SvTYPE( ref ) == SVt_PVHV )
+            return( mg_clone_container_iterative( aTHX_ ref, ctx, depth, rdepth ) );
+        if( SvROK( ref ) )
+            return( mg_clone_rv_iterative( aTHX_ ref, ctx, depth, rdepth ) );
+        switch( SvTYPE( ref ) )
+        {
+            case SVt_NULL:
+            case SVt_IV:
+            case SVt_NV:
+            case SVt_PV:
+            case SVt_PVIV:
+            case SVt_PVNV:
+            case SVt_PVMG:
+                return( newSVsv( ref ) );
+            default:
+                break;
+        }
+        /* Types that cannot be deep-copied at any depth are shared. */
+        return( SvREFCNT_inc( ref ) );
+    }
+
+    /* Only SVs reachable through several paths need tracking. Since perl
+     * 5.10, weak back references of an HV live in its aux structure (SvOOK)
+     * rather than in magic, hence the explicit check. */
+    visible = ( SvREFCNT( ref ) > 1 ) || SvMAGICAL( ref ) || ( SvTYPE( ref ) == SVt_PVHV && SvOOK( ref ) );
+
+    if( visible && ( seen = mg_clone_fetch( aTHX_ ctx, ref ) ) )
+        return( SvREFCNT_inc( *seen ) );
+
+    /* threads::shared tiedelem PVLVs are proxies to shared data: copy the
+     * value through the magic to get a plain unshared scalar (Clone GH #18). */
+    if( SvTYPE( ref ) == SVt_PVLV && SvMAGICAL( ref ) )
+    {
+        MAGIC* mg;
+        for( mg = SvMAGIC( ref ); mg; mg = mg->mg_moremagic )
+        {
+            if( ( mg->mg_type == PERL_MAGIC_tiedelem || mg->mg_type == PERL_MAGIC_tiedscalar ) &&
+                mg_clone_is_shared_tie( aTHX_ mg->mg_obj ) )
+            {
+                clone = newSVsv( ref );
+                if( visible )
+                    mg_clone_store( aTHX_ ctx, ref, clone );
+                return( clone );
+            }
+        }
+    }
+
+    switch( SvTYPE( ref ) )
+    {
+        case SVt_NULL:
+        case SVt_IV:
+        case SVt_NV:
+        case SVt_PV:
+        case SVt_PVIV:
+        case SVt_PVNV:
+        case SVt_PVMG:
+            clone = newSVsv( ref );
+            break;
+        case SVt_PVAV:
+            clone = (SV*)newAV();
+            break;
+        case SVt_PVHV:
+            clone = (SV*)newHV();
+            break;
+#if PERL_VERSION >= 38
+        case SVt_PVOBJ:
+            clone = newSV( 0 );
+            sv_upgrade( clone, SVt_PVOBJ );
+            ObjectFIELDS( clone ) = NULL;
+            ObjectMAXFIELD( clone ) = -1;
+            break;
+#endif
+#if PERL_VERSION >= 11
+        case SVt_REGEXP:
+#endif
+        case SVt_PVLV:
+        case SVt_PVCV:
+        case SVt_PVGV:
+        case SVt_PVFM:
+        case SVt_PVIO:
+            /* Not copyable: share the original. */
+            clone = SvREFCNT_inc( ref );
+            break;
+        default:
+            croak( "Module::Generic: unable to clone SV of unknown type 0x%x", (unsigned int)SvTYPE( ref ) );
+    }
+
+    if( ref != clone )
+    {
+        SAVEFREESV( clone );
+        if( SvROK( clone ) )
+            av_push( ctx->links, SvREFCNT_inc_simple_NN( clone ) );
+    }
+
+    /* Must happen before recursing, to handle circular references. */
+    if( visible && ref != clone )
+        mg_clone_store( aTHX_ ctx, ref, clone );
+
+    if( ref == clone )
+        return( clone );
+
+    if( SvMAGICAL( ref ) )
+        magic_ref = mg_clone_magic( aTHX_ ref, clone, ctx, rdepth, NULL );
+
+    /* A tied container is managed by its tie object, cloned above. */
+    if( magic_ref )
+        return( SvREFCNT_inc( clone ) );
+
+    if( SvTYPE( ref ) == SVt_PVHV )
+    {
+        mg_clone_hv( aTHX_ (HV*)ref, (HV*)clone, ctx, depth, rdepth );
+    }
+    else if( SvTYPE( ref ) == SVt_PVAV )
+    {
+        mg_clone_av( aTHX_ (AV*)ref, (AV*)clone, ctx, depth, rdepth );
+    }
+#if PERL_VERSION >= 38
+    else if( SvTYPE( ref ) == SVt_PVOBJ )
+    {
+        SSize_t maxfield = ObjectMAXFIELD( ref );
+        if( maxfield >= 0 )
+        {
+            SV** src_fields = ObjectFIELDS( ref );
+            SV** dst_fields;
+            int recur = depth > 0 ? depth - 1 : -1;
+            SSize_t fi;
+            /* Set the fields array before filling it, so a croak half way
+             * leaves a consistent object that sv_clear can free. */
+            Newxz( dst_fields, maxfield + 1, SV* );
+            ObjectFIELDS( clone ) = dst_fields;
+            ObjectMAXFIELD( clone ) = maxfield;
+            for( fi = 0; fi <= maxfield; fi++ )
+                dst_fields[fi] = src_fields[fi] ? mg_clone_sv( aTHX_ src_fields[fi], ctx, recur, rdepth ) : newSV( 0 );
+        }
+    }
+#endif
+    else if( SvROK( ref ) )
+    {
+        SV* referent = SvRV( ref );
+        SV* new_referent;
+
+        if( mg_clone_needs_delegation( referent ) )
+        {
+            /* The delegated RV already points to a blessed object: take its
+             * referent and drop the temporary RV. */
+            SV* tmp_rv = mg_clone_delegate( aTHX_ ref, ctx, depth, rdepth, NULL );
+            new_referent = SvREFCNT_inc( SvRV( tmp_rv ) );
+            SvREFCNT_dec( tmp_rv );
+            SvREFCNT_dec( SvRV( clone ) );
+            SvRV_set( clone, new_referent );
+        }
+        else
+        {
+            new_referent = mg_clone_sv( aTHX_ referent, ctx, depth, rdepth );
+            SvREFCNT_dec( SvRV( clone ) );
+            SvRV_set( clone, new_referent );
+            if( SvOBJECT( referent ) )
+            {
+#if PERL_VERSION >= 38
+                /* sv_bless rejects class stashes: set the stash directly. */
+                if( SvTYPE( referent ) == SVt_PVOBJ )
+                {
+                    HV* const stash = (HV*)SvREFCNT_inc( SvSTASH( referent ) );
+                    if( SvOBJECT( new_referent ) )
+                        SvREFCNT_dec( SvSTASH( new_referent ) );
+                    SvOBJECT_on( new_referent );
+                    SvSTASH_set( new_referent, stash );
+                }
+                else
+#endif
+                sv_bless( clone, SvSTASH( referent ) );
+            }
+        }
+        /* Weakening is deferred until the whole graph is built. */
+        if( SvWEAKREF( ref ) )
+            av_push( ctx->weakrefs, SvREFCNT_inc_simple_NN( clone ) );
+    }
+    return( SvREFCNT_inc( clone ) );
+}
+
+/* Drop the edges created by an unsuccessful clone before releasing the
+ * context. This also breaks ordinary reference cycles in partial graphs. */
+static void
+mg_clone_abort( pTHX_ void* data )
+{
+    mg_clone_ctx* ctx = (mg_clone_ctx*)data;
+    I32 i;
+    if( !ctx->complete )
+    {
+        for( i = 0; i <= av_len( ctx->links ); i++ )
+        {
+            SV** slot = av_fetch( ctx->links, i, 0 );
+            if( slot && SvROK( *slot ) && !SvMAGICAL( *slot ) && !SvREADONLY( *slot ) )
+                sv_setsv( *slot, &PL_sv_undef );
+        }
+    }
+    SvREFCNT_dec( (SV*)ctx->links );
+    Safefree( ctx );
+}
+
+/* Entry point: returns a new reference to a deep clone of val. */
+static SV*
+mg_deep_clone( pTHX_ SV* val, int depth )
+{
+    mg_clone_ctx* ctx;
+    SV* clone;
+    I32 i;
+    I32 len;
+
+    ENTER;
+    Newxz( ctx, 1, mg_clone_ctx );
+    ctx->seen = newHV();
+    ctx->weakrefs = newAV();
+    ctx->links = newAV();
+    /* Freed on LEAVE, or during unwinding if anything croaks. */
+    SAVEFREESV( (SV*)ctx->seen );
+    SAVEFREESV( (SV*)ctx->weakrefs );
+
+    SAVEDESTRUCTOR_X( mg_clone_abort, ctx );
+    clone = mg_clone_sv( aTHX_ val, ctx, depth, 0 );
+
+    len = av_len( ctx->weakrefs );
+    for( i = 0; i <= len; i++ )
+    {
+        SV** svp = av_fetch( ctx->weakrefs, i, 0 );
+        if( svp && *svp && SvROK( *svp ) && !SvWEAKREF( *svp ) )
+            sv_rvweaken( *svp );
+    }
+    ctx->complete = 1;
+    LEAVE;
+    return( clone );
+}
+
 /*
  * XS MODULE
  */
@@ -731,6 +1734,31 @@ magic_has_list()
 MODULE = Module::Generic    PACKAGE = Module::Generic
 
 PROTOTYPES: DISABLE
+
+# ---------------------------------------------------------------------------
+# _deep_clone( $self, $val, [ $depth ] )
+#
+# Returns a deep clone of $val. $depth is optional: a negative or undefined
+# value means unlimited, 0 returns $val itself, and n > 0 copies n levels.
+#
+# Objects holding opaque XS state (PERL_MAGIC_ext) are cloned by calling their
+# own clone() method; if their class has none, this croaks.
+# See the header of the deep cloning engine above for details.
+# ---------------------------------------------------------------------------
+
+SV*
+_deep_clone( self, ... )
+    SV* self
+  PREINIT:
+    SV* val;
+    int depth = -1;
+  CODE:
+    val = mg_get_sv_arg( 1, items, &ST(0) );
+    if( items > 2 && SvOK( ST(2) ) )
+        depth = (int)SvIV( ST(2) );
+    RETVAL = mg_deep_clone( aTHX_ val, depth );
+  OUTPUT:
+    RETVAL
 
 # ---------------------------------------------------------------------------
 # _get_args_as_array( $self, @args )
@@ -1253,4 +2281,3 @@ _refaddr( self, ... )
     }
   OUTPUT:
     RETVAL
-

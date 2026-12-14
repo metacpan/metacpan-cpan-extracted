@@ -1,7 +1,43 @@
 Revision history for Perl module Module::Generic
 
+v1.9.0 2026-12-14T10:33:40+0900
+    [Improvements]
+    - Replaced the dependency on Clone with an XS deep cloning engine derived from
+      Clone 0.51, and added a pure Perl fallback for installations without the XS
+      component.
+    - Added the private _deep_clone_native() hook for hash-based objects carrying external
+      XS state, so their Perl attributes can be copied in the same graph.
+
+    [Bug fixes]
+    - Avoided calling thread duplication callbacks when cloning objects within the same
+      interpreter. This addresses crashes and double frees observed when cloning
+      HTTP::XSHeaders objects with Clone 0.51.
+    - Validated the class and expected external magic of delegated clones.
+    - Preserved depth limits and tied hash and array containers in the iterative cloning
+      path.
+    - Improved cleanup of partially cloned arrays and ordinary reference cycles when
+      cloning raises an exception.
+    - Restored the tie state in Module::Generic::Hash::clone() if cloning fails.
+
+    [Compatibility]
+    - Objects with detected opaque XS state require a suitable clone() method or native
+      cloning hook. Arbitrary native ownership cannot be inferred.
+    - The pure Perl fallback preserves ordinary reference graphs and tied containers, but
+      cannot reproduce arbitrary magic or scalar storage aliases, validate native pointers,
+      or clone native class objects or threads::shared tie objects.
+
+    [Tests]
+    - Added regression tests for native state, Perl attributes, reference cycles, weak
+      references, deep structures, depth limits, ties and exception cleanup.
+    - Added separate tests for the pure Perl fallback.
+
+v1.8.3 2026-12-13T17:55:36+0900
+    [Bug fixes]
+    - Corrected missing constraint names in helper method _set_get_number in Module::Generic
+      and added the new option 'raw'    
+
 v1.8.2 2026-11-11T00:30:51+0900
-    [Enhancements]
+    [Improvements]
     - Added devnull() to Module::Generic::File.
     - Added support for the 'mode' option in Module::Generic::File::tmpdir(), with the
       existing 'perms' option taking precedence when both are provided.

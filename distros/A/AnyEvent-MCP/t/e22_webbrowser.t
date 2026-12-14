@@ -13,7 +13,7 @@ BEGIN {
       require AnyEvent::WebSocket::Message;
       require Protocol::WebSocket::Frame;
       1
-   } or plan skip_all => "WebSocket modules not installed";
+   } or plan skip_all => "requires AnyEvent::WebSocket::Server";
 }
 use IO::Socket::INET ();
 use IO::Select ();

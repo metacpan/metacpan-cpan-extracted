@@ -9,11 +9,11 @@ Mai::Deva - Package for language Mai
 package Locale::CLDR::Locales::Mai::Deva;
 
 # This file auto generated
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';

@@ -39,7 +39,7 @@ WriteMakefile(
     XS        => { 'Kaleidoscope.xs' => 'Kaleidoscope.c' },
     INC       => '-I. -Iinclude',
     uses      => [
-        { name => 'Video::Frames', version => '0.02', header => 'vidfrm_abi.h' },
+        { name => 'Video::Frames', version => '0.06', header => 'vidfrm_abi.h' },
         { name => 'Image::Pixels', version => '0.01', header => 'imgpix_abi.h' },
     ],
     objects   => ['src/*.c'],

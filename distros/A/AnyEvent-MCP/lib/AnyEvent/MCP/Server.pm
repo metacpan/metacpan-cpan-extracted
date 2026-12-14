@@ -139,6 +139,14 @@ Subclasses can override this method while retaining JSON-RPC handling.
 
 =over
 
+=item on_rpc => $callback->($server, $message, \%context)
+
+Observe each decoded incoming JSON-RPC message before validation. The
+callback may return an observer callback, called with C<("reply", $message)>
+for the response (undef for completion without a response), or
+C<("notify", $message)> for outgoing notifications. The callbacks must not
+modify the messages or context. Unlike C<on_request>, this runs only once.
+
 =item on_request => $callback->($server, $req)
 
 Called before each dispatch attempt, including permission retries. This
@@ -251,6 +259,16 @@ sub json_rpc {
 
 sub rpc {
    my ($self, $message, $reply, %context) = @_;
+
+   if (my $observe = $self->{on_rpc}) {
+      if (my $out = $observe->($self, $message, \%context)) {
+         my $send = $reply;
+         $reply = sub { $out->("reply", $_[0]); $send->(@_) };
+         if (my $notify = $context{on_notify}) {
+            $context{on_notify} = sub { $out->("notify", $_[1]); $notify->(@_) };
+         }
+      }
+   }
 
    return $self->_rpc_error ($reply, undef, -32600, "Invalid request")
       unless ref $message eq "HASH"

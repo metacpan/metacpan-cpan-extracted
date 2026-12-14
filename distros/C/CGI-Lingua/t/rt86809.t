@@ -8,6 +8,13 @@ use Test::Most;
 # use Test::NoWarnings;	# Win32::locale::Lexicon produces warnings
 use Test::Log::Abstraction;
 
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
 eval 'use autodie qw(:all)';	# Test for open/close failures
 
 # Work around for systems with broken Module::Load
@@ -43,7 +50,10 @@ unless(-e 't/online.enabled') {
 	ok(defined($l->requested_language()));
 	SKIP: {
 		skip 'FIXME: find another China IP address', 4 if(defined($l->country()) && ($l->country() eq 'nl'));
-		ok($l->requested_language() eq 'Chinese');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->requested_language() eq 'Chinese');
+		}
 		ok(defined $l->language());
 		ok($l->language() eq 'Unknown');
 		ok($l->country() eq 'cn');

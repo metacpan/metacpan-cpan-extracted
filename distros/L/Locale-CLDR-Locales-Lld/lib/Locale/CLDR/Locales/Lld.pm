@@ -1,12 +1,12 @@
 package Locale::CLDR::Locales::Lld;
 # This file auto generated from Data\common\main\lld.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -629,6 +629,27 @@ has 'characters' => (
 			main => qr{[aáàâ b cć d eéèêë f g h iíî j k l m n oóôö p q r s t uúü v w x y z]},
 			numbers => qr{[\- ‑ . % ‰ + 0 1 2 3 4 5 6 7 8 9]},
 			punctuation => qr{[\- ‑ , ; \: ! ? . '’ “”„ « » ( ) \[ \] \{ \} @ * / \& # < >]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<ß ã ä å ç ì ï ð ñ ò õ ù û ý ÿ ā ă ą ĉ ċ č ē ė ě ğ ī ń ň ō ŏ ő ŕ ř ś ŝ ş ū ů ű ź ż ž>],
+			main => [qw<a b c d e f g h i j k l m n o p q r s t u v w x y z à á â è é ê ë í î ó ô ö ú ü ć>],
+			numbers => [qw<% + - . 0 1 2 3 4 5 6 7 8 9 ‑ ‰>],
+			punctuation => [qw<! > , '#' , qw< & ' ( ) * > , ',' , qw< - . / : ; \< \> ? @ [ ] { } « » ‑ ’ “ ” „>],
 		};
 	},
 EOT

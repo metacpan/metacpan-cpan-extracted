@@ -11,3 +11,6 @@ branch = "main"
 
 [unsupported]
 os = [ "MSWin32" ]
+
+[FileGatherer]
+exclude_match = ['^\.superpowers/']

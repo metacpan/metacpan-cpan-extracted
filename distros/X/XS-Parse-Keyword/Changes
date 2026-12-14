@@ -1,5 +1,10 @@
 Revision history for XS-Parse-Keyword
 
+0.52    2026-12-13
+        [BUGFIXES]
+         * Make parse-time error reporting much more reliable; don't lose the
+           pending messages from perl's own internal parser state
+
 0.51    2026-09-24
         [CHANGES]
          * Recognise the new undef-aware equality operators on Perl 5.45.3

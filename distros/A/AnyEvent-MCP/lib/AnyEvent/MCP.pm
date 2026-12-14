@@ -543,7 +543,7 @@ package AnyEvent::MCP;
 
 use common::sense;
 
-our $VERSION = "1.0";
+our $VERSION = "1.1";
 
 sub json_class {
    our $JSON_CLASS ||= eval 'use JSON::XS 4 (); "JSON::XS"'
@@ -564,6 +564,10 @@ sub encode_json ($) {
 sub decode_json ($) {
    ($json_utf8 ||= json->utf8)->decode ($_[0])
 }
+
+# AnyEvent::Fork::RPC's stock JSON serializer requires JSON.pm.
+our $JSON_SERIALISER = 'use AnyEvent::MCP ();
+   (sub { AnyEvent::MCP::encode_json \@_ }, sub { @{ AnyEvent::MCP::decode_json shift } })';
 
 sub utf8enc($) {
    my $text = shift;

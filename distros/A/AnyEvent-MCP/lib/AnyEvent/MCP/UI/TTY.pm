@@ -137,8 +137,9 @@ sub dialog {
 
    return (undef, {}) unless $self->fields ($arg{body});
    my $buttons = $self->{buttons};
+   # \S on older perls depends on the string's UTF-8 flag (e.g. U+00A0).
    my $virtual = length $arg{default}
-      && (!defined $arg{default_nonblank} || $self->{values}{$arg{default_nonblank}} =~ /\S/)
+      && (!defined $arg{default_nonblank} || $self->{values}{$arg{default_nonblank}} =~ /\P{White_Space}/)
       && !grep $_->{action} eq $arg{default}, @$buttons;
    my ($default) = map $_+1, grep !$buttons->[$_]{explicit}
       && $buttons->[$_]{action} eq $arg{default}, 0 .. $#$buttons;

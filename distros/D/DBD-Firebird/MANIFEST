@@ -68,6 +68,7 @@ t/dbi-ib-names.t
 t/dbi-info-items.t
 t/dbi-ping.t
 t/dbi-returning.t
+t/dbi-arrays.t
 t/dbi-long-names.t
 t/dbi-statement-schema.t
 t/dbi-statement-timeout.t
@@ -80,6 +81,7 @@ t/dbi-tables.t
 t/rt101393.t
 t/services-backup.t
 t/services-maintenance.t
+t/services-repair.t
 t/services-trace.t
 t/rt110979.t
 t/rt49896.t

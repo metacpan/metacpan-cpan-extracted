@@ -8,6 +8,13 @@ use Log::Abstraction;
 use Test::Most;
 use Test::Log::Abstraction;
 
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
 BEGIN { use_ok('CGI::Lingua') }
 
 if(-e 't/online.enabled') {
@@ -38,8 +45,11 @@ if(-e 't/online.enabled') {
 	$l = CGI::Lingua->new(['en', 'fr', 'en-gb', 'en-us']);
 	ok(defined($l));
 	ok($l->isa('CGI::Lingua'));
-	ok($l->name() eq 'English');
-	ok($l->requested_language() eq 'English');
+	SKIP: {
+		skip 'Locale::Object database absent', 2 unless $HAS_DB;
+		ok($l->name() eq 'English');
+		ok($l->requested_language() eq 'English');
+	}
 
 	$l = CGI::Lingua->new(
 		supported => ['en', 'fr', 'en-gb', 'en-us'],
@@ -88,20 +98,32 @@ if(-e 't/online.enabled') {
 	);
 	ok(defined $l);
 	ok($l->isa('CGI::Lingua'));
-	ok(defined($l->language_code_alpha2()));
-	ok($l->language_code_alpha2() eq 'en');
+	SKIP: {
+		skip 'Locale::Object database absent', 2 unless $HAS_DB;
+		ok(defined($l->language_code_alpha2()));
+		ok($l->language_code_alpha2() eq 'en');
+	}
 	ok(!defined($l->sublanguage_code_alpha2()));
 	if($l->language() ne 'English') {
 		diag('Expected English got "', $l->requested_language(), '"');
 	}
-	ok($l->name() eq 'English');
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_DB;
+		ok($l->name() eq 'English');
+	}
 	ok(defined $l->requested_language());
 	if($l->requested_language() !~ /English/) {
 		diag('Expected English requested language, got "', $l->requested_language(), '"');
 	}
-	ok($l->requested_language() =~ /English/);
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_DB;
+		ok($l->requested_language() =~ /English/);
+	}
 	ok($l->country() eq 'gb');
-	ok($l->locale()->code_alpha2() eq 'gb');
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_DB;
+		ok($l->locale()->code_alpha2() eq 'gb');
+	}
 
 	delete($ENV{'REMOTE_ADDR'});
 	$ENV{'HTTP_ACCEPT_LANGUAGE'} = 'en';
@@ -157,7 +179,10 @@ if(-e 't/online.enabled') {
 	if($l->country() ne 'no') {
 		diag('Expected no got "', $l->country(), '"');
 	}
-	ok($l->locale()->code_alpha2() eq 'no');
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_DB;
+		ok($l->locale()->code_alpha2() eq 'no');
+	}
 
 	delete($ENV{'HTTP_ACCEPT_LANGUAGE'});
 	{
@@ -168,14 +193,16 @@ if(-e 't/online.enabled') {
 			supported => ['en', 'fr'],
 		]);
 		# Force the logger, in case a logger is defined in a config file that Config::Abstraction reads
+		# Record the warnings: Log::Abstraction catches anything a code logger throws
+		my @warnings;
 		$l->{'logger'} = Log::Abstraction->new({
 			'level' => 'warn',
 			'logger' => sub {
-				die $_[0]->{'message'}->[0];
+				push @warnings, join('', @{$_[0]->{'message'}});
 			}
 		});
-		local $SIG{__WARN__} = sub { die $_[0] };	# Probably not needed
-		throws_ok { $l->language() } qr/a\.b\.c\.d isn't a valid IP address/, 'Detects invalid IP address';
+		$l->language();
+		ok((grep { /a\.b\.c\.d isn't a valid IP address/ } @warnings), 'Detects invalid IP address');
 		ok(defined($l->requested_language()));
 		ok($l->requested_language() eq 'Unknown');
 		ok(!defined($l->language_code_alpha2()));
@@ -266,7 +293,10 @@ if(-e 't/online.enabled') {
 	ok(!defined($l->sublanguage()));
 	ok(!defined($l->language_code_alpha2()));
 	ok(!defined($l->sublanguage_code_alpha2()));
-	ok($l->requested_language() eq 'French');
+	SKIP: {
+		skip 'Locale::Object database absent', 1 unless $HAS_DB;
+		ok($l->requested_language() eq 'French');
+	}
 
 	# Support only the Swiss version of French, but French French is requested, so give French with no
 	#	version

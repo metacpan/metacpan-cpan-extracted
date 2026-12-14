@@ -1,5 +1,5 @@
 package Geo::Address::Formatter;
-$Geo::Address::Formatter::VERSION = '1.9994';
+$Geo::Address::Formatter::VERSION = '1.9995';
 # ABSTRACT: take structured address data and format it according to the various global/country rules
 
 use strict;
@@ -1117,7 +1117,7 @@ Geo::Address::Formatter - take structured address data and format it according t
 
 =head1 VERSION
 
-version 1.9994
+version 1.9995
 
 =head1 SYNOPSIS
 
@@ -1254,7 +1254,7 @@ Ed Freyfogle
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Opencage GmbH.
+This software is copyright (c) 2026 by OpenCage GmbH.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

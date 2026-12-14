@@ -160,7 +160,7 @@ or:
     local $Module::Generic::Hash::KEY_OBJECT = 1;
     my $h = Module::Generic::Hash->new( $array => 'my array' );
 
-This uses perl core functions only and L<Clone> for cloning. This module's methods act as a wrapper to them.
+This uses perl core functions only and L<Module::Generic/_deep_clone> for cloning. This module's methods act as a wrapper to them.
 
 Because the object is overloaded, you can use the variable with comparison perl operators, such as :
 
@@ -232,7 +232,7 @@ Qyoting from L<perlfunc>: "If variable is a hash, it chomps the hash's values, b
 
 =head2 clone
 
-Produce a deep clone of the hash and return a new object. This uses L<Clone/"clone"> to achieve that.
+Produce a deep clone of the hash and return a new object. This uses L<Module::Generic/_deep_clone> to achieve that.
 
 =head2 debug
 
@@ -537,7 +537,7 @@ For best practices, create per-thread objects to avoid shared state:
 
 =item * B<External Libraries>
 
-Methods like L</json> use L<JSON>, L</clone> uses L<Clone>, and L</dump> uses L<Data::Dumper>, all of which are thread-safe as they operate on per-object state.
+Methods like L</json> use L<JSON>, L</clone> uses L<Module::Generic/_deep_clone>, and L</dump> uses L<Data::Dumper>, all of which are thread-safe as they operate on per-object state.
 
 =item * B<Serialisation>
 
@@ -568,8 +568,6 @@ Jacques Deguest E<lt>F<jack@deguest.jp>E<gt>
 
 Copyright (c) 2000-2024 DEGUEST Pte. Ltd.
 
-You can use, copy, modify and redistribute this package and associated
-files under the same terms as Perl itself.
+You can use, copy, modify and redistribute this package and associated files under the same terms as Perl itself.
 
 =cut
-

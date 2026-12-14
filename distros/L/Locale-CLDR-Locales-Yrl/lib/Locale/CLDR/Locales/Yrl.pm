@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Yrl - Package for language Nheengatu
 
 package Locale::CLDR::Locales::Yrl;
 # This file auto generated from Data\common\main\yrl.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -1319,6 +1319,27 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['A', 'B', 'D', 'E', 'G', 'I', 'K', 'M', 'N', 'P', 'R', 'S', 'T', 'U', 'W', 'X', 'Y'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<c f h j l o q v z ª º à á â ä å æ ç è é ê ë ì í î ï ñ ò ó ô õ ö ø ù ú û ü ÿ ā ă ē ĕ ī ĭ ō ŏ œ ū ŭ ỹ>],
+			index => ['A', 'B', 'D', 'E', 'G', 'I', 'K', 'M', 'N', 'P', 'R', 'S', 'T', 'U', 'W', 'X', 'Y'],
+			main => [qw<a b d e g i k m n p r s t u w x y ã ĩ ũ ẽ>],
+			punctuation => [qw<! " > , '#' , qw< & ' ( ) * > , ',' , qw< - . / : ; ? @ [ \ ] ¡ § « » ¿ ‐ ‑ – — ‘ ’ “ ” † ‡ … ′ ″>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['A', 'B', 'D', 'E', 'G', 'I', 'K', 'M', 'N', 'P', 'R', 'S', 'T', 'U', 'W', 'X', 'Y'] };
 },
 );
 

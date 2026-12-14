@@ -293,7 +293,7 @@ for my $listen (0, 1) {
 
 File::Path::mkpath ("$dir/config/anyevent-mcp/rules", 0, 0700);
 SKIP: {
-skip "WebSocket modules not installed", 2 unless eval {
+skip "requires AnyEvent::WebSocket::Server", 2 unless eval {
    require AnyEvent::WebSocket::Server;
    require AnyEvent::WebSocket::Message;
    1

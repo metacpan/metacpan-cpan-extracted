@@ -11,7 +11,8 @@ build_requires:
   Test::Deep: '0'
   Test::Most: '0'
 configure_requires:
-  ExtUtils::MakeMaker: '0'
+  ExtUtils::MakeMaker: '6.48'
+  Module::Metadata: '0'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -24,12 +25,176 @@ no_index:
     - t
     - inc
     - tutorial
+provides:
+  Google::RestApi:
+    file: lib/Google/RestApi.pm
+    version: v2.2.7
+  Google::RestApi::Auth:
+    file: lib/Google/RestApi/Auth.pm
+    version: v2.2.7
+  Google::RestApi::Auth::OAuth2Client:
+    file: lib/Google/RestApi/Auth/OAuth2Client.pm
+    version: v2.2.7
+  Google::RestApi::Auth::ServiceAccount:
+    file: lib/Google/RestApi/Auth/ServiceAccount.pm
+    version: v2.2.7
+  Google::RestApi::CalendarApi3:
+    file: lib/Google/RestApi/CalendarApi3.pm
+    version: v2.2.7
+  Google::RestApi::CalendarApi3::Acl:
+    file: lib/Google/RestApi/CalendarApi3/Acl.pm
+    version: v2.2.7
+  Google::RestApi::CalendarApi3::Calendar:
+    file: lib/Google/RestApi/CalendarApi3/Calendar.pm
+    version: v2.2.7
+  Google::RestApi::CalendarApi3::CalendarList:
+    file: lib/Google/RestApi/CalendarApi3/CalendarList.pm
+    version: v2.2.7
+  Google::RestApi::CalendarApi3::Colors:
+    file: lib/Google/RestApi/CalendarApi3/Colors.pm
+    version: v2.2.7
+  Google::RestApi::CalendarApi3::Event:
+    file: lib/Google/RestApi/CalendarApi3/Event.pm
+    version: v2.2.7
+  Google::RestApi::CalendarApi3::Settings:
+    file: lib/Google/RestApi/CalendarApi3/Settings.pm
+    version: v2.2.7
+  Google::RestApi::DocsApi1:
+    file: lib/Google/RestApi/DocsApi1.pm
+    version: v2.2.7
+  Google::RestApi::DocsApi1::Document:
+    file: lib/Google/RestApi/DocsApi1/Document.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3:
+    file: lib/Google/RestApi/DriveApi3.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::About:
+    file: lib/Google/RestApi/DriveApi3/About.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::Changes:
+    file: lib/Google/RestApi/DriveApi3/Changes.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::Comment:
+    file: lib/Google/RestApi/DriveApi3/Comment.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::Drive:
+    file: lib/Google/RestApi/DriveApi3/Drive.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::File:
+    file: lib/Google/RestApi/DriveApi3/File.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::Permission:
+    file: lib/Google/RestApi/DriveApi3/Permission.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::Reply:
+    file: lib/Google/RestApi/DriveApi3/Reply.pm
+    version: v2.2.7
+  Google::RestApi::DriveApi3::Revision:
+    file: lib/Google/RestApi/DriveApi3/Revision.pm
+    version: v2.2.7
+  Google::RestApi::GmailApi1:
+    file: lib/Google/RestApi/GmailApi1.pm
+    version: v2.2.7
+  Google::RestApi::GmailApi1::Attachment:
+    file: lib/Google/RestApi/GmailApi1/Attachment.pm
+    version: v2.2.7
+  Google::RestApi::GmailApi1::Draft:
+    file: lib/Google/RestApi/GmailApi1/Draft.pm
+    version: v2.2.7
+  Google::RestApi::GmailApi1::Label:
+    file: lib/Google/RestApi/GmailApi1/Label.pm
+    version: v2.2.7
+  Google::RestApi::GmailApi1::Message:
+    file: lib/Google/RestApi/GmailApi1/Message.pm
+    version: v2.2.7
+  Google::RestApi::GmailApi1::Thread:
+    file: lib/Google/RestApi/GmailApi1/Thread.pm
+    version: v2.2.7
+  Google::RestApi::Request:
+    file: lib/Google/RestApi/Request.pm
+    version: v2.2.7
+  Google::RestApi::Setup:
+    file: lib/Google/RestApi/Setup.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4:
+    file: lib/Google/RestApi/SheetsApi4.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Range:
+    file: lib/Google/RestApi/SheetsApi4/Range.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Range::All:
+    file: lib/Google/RestApi/SheetsApi4/Range/All.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Range::Cell:
+    file: lib/Google/RestApi/SheetsApi4/Range/Cell.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Range::Col:
+    file: lib/Google/RestApi/SheetsApi4/Range/Col.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Range::Iterator:
+    file: lib/Google/RestApi/SheetsApi4/Range/Iterator.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Range::Row:
+    file: lib/Google/RestApi/SheetsApi4/Range/Row.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::RangeGroup:
+    file: lib/Google/RestApi/SheetsApi4/RangeGroup.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::RangeGroup::Iterator:
+    file: lib/Google/RestApi/SheetsApi4/RangeGroup/Iterator.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::RangeGroup::Tie:
+    file: lib/Google/RestApi/SheetsApi4/RangeGroup/Tie.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::RangeGroup::Tie::Iterator:
+    file: lib/Google/RestApi/SheetsApi4/RangeGroup/Tie/Iterator.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Request:
+    file: lib/Google/RestApi/SheetsApi4/Request.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Request::Spreadsheet:
+    file: lib/Google/RestApi/SheetsApi4/Request/Spreadsheet.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Request::Spreadsheet::Worksheet:
+    file: lib/Google/RestApi/SheetsApi4/Request/Spreadsheet/Worksheet.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Request::Spreadsheet::Worksheet::Range:
+    file: lib/Google/RestApi/SheetsApi4/Request/Spreadsheet/Worksheet/Range.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Spreadsheet:
+    file: lib/Google/RestApi/SheetsApi4/Spreadsheet.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Types:
+    file: lib/Google/RestApi/SheetsApi4/Types.pm
+    version: v2.2.7
+  Google::RestApi::SheetsApi4::Worksheet:
+    file: lib/Google/RestApi/SheetsApi4/Worksheet.pm
+    version: v2.2.7
+  Google::RestApi::SubResource:
+    file: lib/Google/RestApi/SubResource.pm
+    version: v2.2.7
+  Google::RestApi::TasksApi1:
+    file: lib/Google/RestApi/TasksApi1.pm
+    version: v2.2.7
+  Google::RestApi::TasksApi1::Task:
+    file: lib/Google/RestApi/TasksApi1/Task.pm
+    version: v2.2.7
+  Google::RestApi::TasksApi1::TaskList:
+    file: lib/Google/RestApi/TasksApi1/TaskList.pm
+    version: v2.2.7
+  Google::RestApi::Types:
+    file: lib/Google/RestApi/Types.pm
+    version: v2.2.7
+  Google::RestApi::Utils:
+    file: lib/Google/RestApi/Utils.pm
+    version: v2.2.7
 requires:
   Cache::Memory::Simple: '0'
   Carp: '0'
   Exporter: '0'
   Furl: '0'
   HTTP::Daemon: '0'
+  HTTP::Request: '0'
   Hash::Merge: '0'
   JSON::MaybeXS: '0'
   LWP::Protocol::https: '0'
@@ -58,7 +223,8 @@ requires:
   autodie: '0'
   autovivification: '0'
   constant: '0'
+  perl: '5.024000'
 resources:
   repository: https://github.com/mvsjes2/p5-google-restapi.git
-version: v2.2.5
+version: v2.2.7
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

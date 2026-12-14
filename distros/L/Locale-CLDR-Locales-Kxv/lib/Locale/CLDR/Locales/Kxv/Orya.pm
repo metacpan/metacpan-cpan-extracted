@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Kxv::Orya - Package for language Kuvi
 
 package Locale::CLDR::Locales::Kxv::Orya;
 # This file auto generated from Data\common\main\kxv_Orya.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -575,6 +575,26 @@ has 'characters' => (
 			main => qr{[଼ ଁଂଃ ଅ {ଅ\:} ଆ {ଆ\:} ଇ ଈ ଉ ଊ ଏ {ଏ\:} କ ଗ ଙ ଚ ଜ ଞ ଟ ଡ ଣ ତ ଦ ନ ପ ବ ମ ୟ ର ଲ ଳ ୱ ସ ହ ା ି ୀ ୁ ୂ େ ୍]},
 			numbers => qr{[\- ‑ , . % ‰ + 0 ୧ ୨ ୩ ୪ ୫ ୬ ୭ ୮ ୯]},
 			punctuation => qr{[\- ‐‑ – — , ; \: ! ? . … '‘’ "“” ( ) \[ \] § @ * / \& # † ‡ ′ ″]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			main => [qw<: { } ଁ ଂ ଃ ଅ ଆ ଇ ଈ ଉ ଊ ଏ କ ଗ ଙ ଚ ଜ ଞ ଟ ଡ ଣ ତ ଦ ନ ପ ବ ମ ର ଲ ଳ ସ ହ ଼ ା ି ୀ ୁ ୂ େ ୍ ୟ ୱ>],
+			numbers => [qw<% + > , ',' , qw< - . 0 ୧ ୨ ୩ ୪ ୫ ୬ ୭ ୮ ୯ ‑ ‰>],
+			punctuation => [qw<! " > , '#' , qw< & ' ( ) * > , ',' , qw< - . / : ; ? @ [ ] § ‐ ‑ – — ‘ ’ “ ” † ‡ … ′ ″>],
 		};
 	},
 EOT

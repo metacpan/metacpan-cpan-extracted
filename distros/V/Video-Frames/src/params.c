@@ -18,7 +18,8 @@ int vidfrm_how_settled(vidfrm_how *how)
         || !how->rate_upper || how->rate_upper > 0x7FFFFFFFu
         || !how->frames || (uint64_t)how->frames * how->rate_lower > 0xFFFFFFFFu
         || how->quality > 100
-        || how->coding != VIDFRM_CODING)
+        || how->coding != VIDFRM_CODING
+        || how->frame_data > VIDFRM_FRAME_DATA_MOST)
         return VIDFRM_E_ARGUMENT;
     return VIDFRM_OK;
 }

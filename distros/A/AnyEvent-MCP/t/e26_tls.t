@@ -16,8 +16,10 @@ use AnyEvent::MCP::Client::JSONL ();
 use AnyEvent::MCP::Server::Toolset ();
 use File::Temp ();
 
-eval { require AnyEvent::TLS; require Net::SSLeay; 1 }
-   or plan skip_all => "TLS support unavailable";
+eval { require Net::SSLeay; 1 }
+   or plan skip_all => "requires Net::SSLeay for AnyEvent::TLS";
+eval { require AnyEvent::TLS; 1 }
+   or plan skip_all => "AnyEvent::TLS unavailable (Net::SSLeay loaded)";
 
 my $dir = File::Temp::tempdir (CLEANUP => 1);
 my ($cert, $key, $combined) = map "$dir/$_", qw(cert.pem key.pem combined.pem);

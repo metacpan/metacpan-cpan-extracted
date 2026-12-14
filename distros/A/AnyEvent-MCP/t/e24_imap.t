@@ -10,7 +10,7 @@ use MIME::Base64 ();
 
 BEGIN {
    eval { require Mail::IMAPTalk; require IO::Socket::SSL; 1 }
-      or plan skip_all => "IMAP test dependencies unavailable";
+      or plan skip_all => "requires Mail::IMAPTalk IO::Socket::SSL";
 }
 
 use lib "lib";
@@ -18,7 +18,7 @@ require AnyEvent::MCP::Worker::IMAP;
 
 {
    package IMAPMock;
-   our (%seen, %cap, $uidnext, $messages, @fetches);
+   our (%seen, %cap, $uidnext, $messages, @fetches, $large_part);
    $uidnext = 3001;
    $messages = 0;
 
@@ -120,6 +120,11 @@ require AnyEvent::MCP::Worker::IMAP;
          $out{$uid}{body} = '<html><body><p>Important bug details: <a href=3D"https://example.invalid/issue">click here</a> to read the complete reproducer, complete with relevant metadata.</p></body></html>'
             if $uid == 3200 && $items =~ /body\.peek\[2\]/i;
          $out{$uid}{body} = "From: a\r\n\r\nhello" if $items =~ /body\.peek\[\]/i;
+         $out{$uid}{body} = $large_part if $items =~ /body\.peek\[3\]/i;
+         if (defined $out{$uid}{body} && $items =~ /<([0-9]+)\.([0-9]+)>/) {
+            $out{$uid}{body} = $1 < length $out{$uid}{body}
+               ? substr ($out{$uid}{body}, $1, $2) : "";
+         }
          $out{$uid}{headers} = { "x-test" => ["yes"] } if $items =~ /header\.fields/i;
       }
       \%out
@@ -458,6 +463,60 @@ require AnyEvent::MCP::Worker::IMAP;
    is MIME::Base64::decode_base64 ($result->{data_base64}), "From",
       "partial raw FETCH actually truncates to max_bytes";
 
+   ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("raw", { %id, offset => 4, max_bytes => 6 });
+   ok $ok && $result->{truncated}, "raw continuation reports remaining bytes";
+   is MIME::Base64::decode_base64 ($result->{data_base64}), ": a\r\n\r", "raw continuation starts at byte offset";
+   is $IMAPMock::seen{fetch}[1], "body.peek[]<4.7>", "raw continuation requests only the range plus one byte";
+
+   ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("raw", { %id, offset => 10, max_bytes => 6 });
+   ok $ok && !$result->{truncated}, "exact-length final chunk is not truncated";
+   is MIME::Base64::decode_base64 ($result->{data_base64}), "\nhello", "final raw chunk";
+   for my $offset (16, 17, 4294967295) {
+      ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("raw", { %id, offset => $offset });
+      ok $ok && !$result->{truncated} && $result->{data_base64} eq "", "raw offset $offset at or beyond EOF";
+   }
+
+   ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("part", { %id, part => "1", offset => 1, decode_text => 1 });
+   ok $ok && !$result->{truncated} && !exists $result->{text}, "text decoding requires the whole part, not just its tail";
+   is MIME::Base64::decode_base64 ($result->{data_base64}), "=C3=A4llo", "part offset addresses transfer-encoded bytes";
+   is $IMAPMock::seen{fetch}[1], "body.peek[1]<1.65537>", "nonzero offset needs no BODYSTRUCTURE fetch";
+   ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("part", { %id, part => "1", max_bytes => 2, decode_text => 1 });
+   ok $ok && $result->{truncated} && !exists $result->{text}, "text decoding also requires the end of the part";
+
+   for my $cmd (qw(part raw)) {
+      my %args = (%id, ($cmd eq "part" ? (part => "1") : ()));
+      for my $offset (-1, 0.5, "1.2", 4294967296, "1>") {
+         my $fetches = @IMAPMock::fetches;
+         ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ($cmd, { %args, offset => $offset });
+         ok !$ok && $result =~ /offset must be/ && @IMAPMock::fetches == $fetches, "$cmd rejects offset $offset before FETCH";
+      }
+      for my $max (0, 262145) {
+         ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ($cmd, { %args, max_bytes => $max });
+         ok !$ok && $result =~ /max_bytes must be/, "$cmd rejects max_bytes $max";
+      }
+   }
+
+   {
+      my $original = (pack "C*", 0 .. 255) x 5000;
+      local $IMAPMock::large_part = MIME::Base64::encode_base64 ($original, "\r\n");
+      my $encoded = "";
+      my $max = 262143;
+      for (my $offset = 0; $offset < length $IMAPMock::large_part; $offset += $max) {
+         ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("part", {
+            %id, uid => 3200, part => "3", offset => $offset, max_bytes => $max,
+         });
+         ok $ok, "large attachment chunk at $offset";
+         last unless $ok;
+         my $chunk = MIME::Base64::decode_base64 ($result->{data_base64});
+         ok $chunk eq substr ($IMAPMock::large_part, $offset, $max), "chunk preserves exact transfer bytes";
+         is !!$result->{truncated}, !!($offset + $max < length $IMAPMock::large_part), "chunk continuation indication";
+         is $IMAPMock::seen{fetch}[1], "body.peek[3]<$offset." . ($max + 1) . ">", "bounded range FETCH";
+         $encoded .= $chunk;
+      }
+      ok $encoded eq $IMAPMock::large_part, "large MIME part reassembled without gaps or overlap";
+      ok MIME::Base64::decode_base64 ($encoded) eq $original, "reassembled attachment decodes byte-exactly";
+   }
+
    ($ok, $result) = AnyEvent::MCP::Worker::IMAP::run ("flags", {
       mailbox => "INBOX", uidvalidity => 123, uids => [2900],
       operation => "add", flags => ["\\Deleted"],
@@ -570,7 +629,7 @@ require AnyEvent::MCP::Worker::IMAP;
 }
 
 SKIP: {
-   skip "socketpair/fork unavailable", 2 if $^O eq "MSWin32";
+   skip "socketpair/fork unavailable", 4 if $^O eq "MSWin32";
 
    require Socket;
    socketpair (my $client, my $server,
@@ -585,12 +644,18 @@ SKIP: {
       $| = 1;
       select $old;
 
-      for (1..2) {
+      for (1..4) {
          my $line = <$server> or last;
          my ($tag) = split /\s+/, $line;
-         my $header = $line =~ /header\.fields/i;
-         my $body = $header ? "Subject: yep\r\n\r\n" : "hello";
-         my $section = $header ? "BODY[HEADER.FIELDS (SUBJECT)]" : "BODY[1]<0>";
+         my ($section, $body);
+         if ($line =~ /header\.fields/i) {
+            ($section, $body) = ("BODY[HEADER.FIELDS (SUBJECT)]", "Subject: yep\r\n\r\n");
+         } else {
+            my ($offset, $count) = $line =~ /body\.peek\[1\]<([0-9]+)\.([0-9]+)>/i
+               or die "unexpected FETCH: $line";
+            $section = "BODY[1]<$offset>";
+            $body = $offset < length "hello world" ? substr ("hello world", $offset, $count) : "";
+         }
          print {$server} "* 1 FETCH (UID 42 $section {" . length ($body)
             . "}\r\n$body)\r\n$tag OK FETCH done\r\n";
       }
@@ -604,6 +669,10 @@ SKIP: {
    );
    my $body = $imap->fetch (42, "body.peek[1]<0.5>");
    is $body->{42}{body}, "hello", "real Mail::IMAPTalk partial BODY.PEEK uses body key";
+   $body = $imap->fetch (42, "body.peek[1]<3.5>");
+   is $body->{42}{body}, "lo wo", "real Mail::IMAPTalk accepts nonzero partial origin";
+   $body = $imap->fetch (42, "body.peek[1]<12.5>");
+   is $body->{42}{body}, "", "real Mail::IMAPTalk parses empty partial response beyond EOF";
    my $head = $imap->fetch (42, "body.peek[header.fields (SUBJECT)]");
    is_deeply $head->{42}{headers}{subject}, ["yep"], "real header field PEEK returns parsed headers";
    $imap->release_socket;

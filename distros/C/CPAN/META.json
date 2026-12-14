@@ -92,6 +92,6 @@
          "url" : "https://github.com/andk/cpanpm"
       }
    },
-   "version" : "2.41",
+   "version" : "2.43",
    "x_serialization_backend" : "JSON::PP version 4.07"
 }

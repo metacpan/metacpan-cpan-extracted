@@ -34,6 +34,7 @@
 #endif
 
 #include <errno.h>
+#include <stddef.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -188,11 +189,16 @@ static void plumbing_checks(void)
     refusals += code == VIDFRM_ABI_E_ARGUMENT && key == 0;
     (none->player_end)(NULL);
     refusals += (none->player_next)(NULL) == 0;
-    check(refusals == 12, "every member of it refuses, and hands back nothing to follow");
+    writer = (vidfrm_abi_writer *)&planes;
+    why    = 7;
+    code   = (none->writer_begin_with)("nowhere.mp4", &how, NULL, 1, &writer, &why);
+    refusals += code == VIDFRM_ABI_E_ARGUMENT && writer == NULL && why == 0;
+    check(refusals == 13, "every member of it refuses, and hands back nothing to follow");
     /* With NULL where an answer would be put, a refusal is still one. */
     check((none->writer_begin)("nowhere.mp4", &how, NULL, NULL) == VIDFRM_ABI_E_ARGUMENT
           && (none->reader_open)("nowhere.mp4", 16, NULL, NULL, NULL) == VIDFRM_ABI_E_ARGUMENT
-          && (none->player_begin)(&show, NULL) == VIDFRM_ABI_E_ARGUMENT && (none->writer_end)(NULL, NULL, NULL) == VIDFRM_ABI_E_ARGUMENT,
+          && (none->player_begin)(&show, NULL) == VIDFRM_ABI_E_ARGUMENT && (none->writer_end)(NULL, NULL, NULL) == VIDFRM_ABI_E_ARGUMENT
+          && (none->writer_begin_with)("nowhere.mp4", &how, NULL, 1, NULL, NULL) == VIDFRM_ABI_E_ARGUMENT,
           "and with nowhere to put what it hands back");
     check((none->planes_from_rgba)(pixel, 2, 2, NULL) == VIDFRM_ABI_E_ARGUMENT && (none->coded)(pixel, &how, NULL) == VIDFRM_ABI_E_ARGUMENT
           && (none->writer_frame)(NULL, pixel, NULL) == VIDFRM_ABI_E_ARGUMENT && (none->reader_frame)(NULL, 0, NULL) == VIDFRM_ABI_E_ARGUMENT,
@@ -2301,6 +2307,24 @@ static void room_checks(void)
 
 #ifdef KALEID_WITH_FRAMES
 
+/* Whether two files hold the same bytes. */
+static int same_files(const char *one, const char *other)
+{
+    FILE *a = fopen(one, "rb"), *b = fopen(other, "rb");
+    int same = a && b, x = 0, y = 0;
+
+    while (same && x != EOF) {
+        x = fgetc(a);
+        y = fgetc(b);
+        same = x == y;
+    }
+    if (a)
+        fclose(a);
+    if (b)
+        fclose(b);
+    return same;
+}
+
 static int there(const char *path)
 {
     struct stat said;
@@ -2399,6 +2423,66 @@ static void video_checks(void)
     code = kaleid_decodes(k, path, each_counts, NULL, &read, &why);
     check(code == KALEID_OK && read.ok && read.said && read.frames == 30 && read.exact == 30 && read.first == -1 && read.largest > 0 && read.largest <= read.bound,
           "check two holds for it: every frame exact and near");
+    /* With what the video says of itself: a list of items, given on to
+     * the table, read back through it. */
+    {
+        static const char with_path[] = "ctest/kaleid_ctest_with.mp4";
+        vidfrm_abi_item said[3], item;
+        vidfrm_abi_meta *meta = NULL;
+        vidfrm_abi older;
+        kaleid_written plain = written, tagged;
+        int titled = 0, chapters = 0;
+        size_t at;
+
+        memset(said, 0, sizeof said);
+        said[0].kind  = VIDFRM_ABI_ITEM_TAG;
+        said[0].type  = VIDFRM_ABI_TYPE_TEXT;
+        said[0].name  = "title";
+        said[0].bytes = (const uint8_t *)"Tulip";
+        said[0].len   = 5;
+        said[1].kind  = VIDFRM_ABI_ITEM_CHAPTER;
+        said[1].type  = VIDFRM_ABI_TYPE_TEXT;
+        said[1].bytes = (const uint8_t *)"Opening";
+        said[1].len   = 7;
+        said[2]        = said[1];
+        said[2].bytes  = (const uint8_t *)"Return";
+        said[2].len    = 6;
+        said[2].number = 15;
+        remove(with_path);
+        code = kaleid_write_with(k, with_path, said, 3, NULL, NULL, &tagged, &why);
+        check(code == KALEID_OK && tagged.frames == 30 && tagged.bytes > plain.bytes && there(with_path), "a video is written with a title and two chapters");
+        if ((vidfrm_abi_table()->meta_open)(with_path, &meta, &why) == VIDFRM_ABI_OK) {
+            for (at = 0; (vidfrm_abi_table()->meta_item)(meta, at, &item) == VIDFRM_ABI_OK; at++) {
+                titled   += item.kind == VIDFRM_ABI_ITEM_TAG && item.len == 5 && memcmp(item.bytes, "Tulip", 5) == 0;
+                chapters += item.kind == VIDFRM_ABI_ITEM_CHAPTER;
+            }
+            (vidfrm_abi_table()->meta_close)(meta);
+        }
+        check(titled == 1 && chapters == 2, "which the table reads back from the file");
+        code = kaleid_decodes(k, with_path, NULL, NULL, &read, &why);
+        check(code == KALEID_OK && read.ok && read.exact == 30, "and whose frames are those of the video that says nothing");
+        code = kaleid_write_with(k, with_path, NULL, 0, NULL, NULL, &tagged, &why);
+        check(code == KALEID_OK && tagged.bytes == plain.bytes && same_files(with_path, path), "with no list it is the file kaleid_write writes, byte for byte");
+        remove(with_path);
+        said[2].number = 30;
+        code = kaleid_write_with(k, with_path, said, 3, NULL, NULL, &tagged, &why);
+        check(code == KALEID_E_FRAMES && kaleid_frames_answer(k) == VIDFRM_ABI_E_ARGUMENT && !there(with_path) && tagged.frames == 0,
+              "a list the table refuses is refused with its answer kept, and nothing is at the path");
+        check(kaleid_write_with(k, with_path, NULL, 3, NULL, NULL, &tagged, &why) == KALEID_E_FRAMES && !there(with_path), "and so is a count of items with no items");
+        /* A table from before lists of items: seventeen members. */
+        said[2].number = 15;
+        older      = *vidfrm_abi_table();
+        older.size = (uint32_t)(offsetof(vidfrm_abi, writer_begin_with));
+        kaleid_set_frames(&older);
+        check(kaleid_write_with(k, with_path, said, 3, NULL, NULL, &tagged, &why) == KALEID_E_FRAMES && kaleid_frames_answer(k) == VIDFRM_ABI_E_ARGUMENT && !there(with_path),
+              "a table that came before lists of items refuses one");
+        check(kaleid_write_with(k, with_path, NULL, 0, NULL, NULL, &tagged, &why) == KALEID_OK && same_files(with_path, path), "and still writes a video that says nothing");
+        kaleid_set_frames(NULL);
+        remove(with_path);
+        check(kaleid_write_with(k, with_path, said, 3, NULL, NULL, &tagged, &why) == KALEID_E_FRAMES && !there(with_path), "with no table at all a list is refused as a video is");
+        kaleid_set_frames(vidfrm_abi_table());
+        remove(with_path);
+    }
     check(called == 30, "and each was called after every frame");
     kaleid_make(&other, &colours, (const uint8_t *)"amber", 5, &how);
     code = kaleid_decodes(other, path, NULL, NULL, &read, &why);

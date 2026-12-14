@@ -7,6 +7,28 @@
 
 #include <GLFW/glfw3.h>
 
+typedef void * GFLWpcontext;
+typedef void * GFLWpwindow;
+#if defined(_WIN32)
+#  define GLFW_EXPOSE_NATIVE_WGL
+#  define OGLFW_NATIVE_CONTEXT_FUNC glfwGetWGLContext
+#  define GLFW_EXPOSE_NATIVE_WIN32
+#  define OGLFW_NATIVE_WINDOW_FUNC glfwGetWin32Window
+#elif defined(__APPLE__)
+#  define GLFW_EXPOSE_NATIVE_NSGL
+#  define OGLFW_NATIVE_CONTEXT_FUNC glfwGetNSGLContext
+#  define GLFW_EXPOSE_NATIVE_COCOA
+#  define OGLFW_NATIVE_WINDOW_FUNC glfwGetCocoaWindow
+#else
+#  define GLFW_EXPOSE_NATIVE_GLX
+#  define OGLFW_NATIVE_CONTEXT_FUNC glfwGetGLXContext
+#  define GLFW_EXPOSE_NATIVE_X11
+#  define OGLFW_NATIVE_WINDOW_FUNC glfwGetX11Window
+#endif
+#ifdef OGLFW_NATIVE_CONTEXT_FUNC
+#include <GLFW/glfw3native.h>
+#endif
+
 #include <stdio.h>
 
 // AV index values for callbacks which are stored as an *AV
@@ -748,6 +770,7 @@ void windowsizefun_callback (GLFWwindow* window, int width, int height)
 
 MODULE = OpenGL::GLFW           PACKAGE = OpenGL::GLFW
 
+PROTOTYPES: DISABLE
 
 #//----------------------------------------------------
 #// Set Per-window callbacks
@@ -1256,11 +1279,11 @@ glfwSetWindowIcon(GLFWwindow* window, ...);
            image = ST(n+1);
            if ( SvROK(image) && SvTYPE(SvRV(image))==SVt_PVHV) {
               imghv = (HV *)SvRV(image);
-              if (svp = hv_fetch(imghv, "width", 5, 0))
+              if ((svp = hv_fetch(imghv, "width", 5, 0)))
                  (imgstruct+n)->width = width = SvIV(*svp);
-              if (svp = hv_fetch(imghv, "height", 6, 0))
+              if ((svp = hv_fetch(imghv, "height", 6, 0)))
                  (imgstruct+n)->height = height = SvIV(*svp);
-              if (svp = hv_fetch(imghv, "pixels", 6, 0))
+              if ((svp = hv_fetch(imghv, "pixels", 6, 0)))
                  (imgstruct+n)->pixels = pixels = (unsigned char *)SvPV_nolen(*svp);
               images[n] = imgstruct+n;
            } else {
@@ -1295,11 +1318,11 @@ glfwCreateCursor(SV* image, int xhot, int yhot);
      if ( SvROK(image) && SvTYPE(SvRV(image))==SVt_PVHV) {
         imghv = (HV *)SvRV(image);
      }
-     if (svp = hv_fetch(imghv, "width", 5, 0))
+     if ((svp = hv_fetch(imghv, "width", 5, 0)))
         imgstruct.width = width = SvIV(*svp);
-     if (svp = hv_fetch(imghv, "height", 6, 0))
+     if ((svp = hv_fetch(imghv, "height", 6, 0)))
         imgstruct.height = height = SvIV(*svp);
-     if (svp = hv_fetch(imghv, "pixels", 6, 0))
+     if ((svp = hv_fetch(imghv, "pixels", 6, 0)))
         imgstruct.pixels = pixels = (unsigned char *)SvPV_nolen(*svp);
      RETVAL = glfwCreateCursor(&imgstruct, xhot, yhot);
    OUTPUT:
@@ -1385,13 +1408,13 @@ glfwSetGammaRamp(GLFWmonitor* monitor, SV* ramp);
    if ( SvROK(ramp) && SvTYPE(SvRV(ramp))==SVt_PVHV) {
       ramphv = (HV *)SvRV(ramp);
    }
-   if (svp = hv_fetch(ramphv, "size",  4, 0))
+   if ((svp = hv_fetch(ramphv, "size",  4, 0)))
       rampstruct.size = size = SvIV(*svp);
-   if (svp = hv_fetch(ramphv, "red",   3, 0))
+   if ((svp = hv_fetch(ramphv, "red",   3, 0)))
       rampstruct.red = (unsigned short *)SvPV_nolen(*svp);
-   if (svp = hv_fetch(ramphv, "green", 5, 0))
+   if ((svp = hv_fetch(ramphv, "green", 5, 0)))
       rampstruct.green = (unsigned short *)SvPV_nolen(*svp);
-   if (svp = hv_fetch(ramphv, "blue",  4, 0))
+   if ((svp = hv_fetch(ramphv, "blue",  4, 0)))
       rampstruct.blue = (unsigned short *)SvPV_nolen(*svp);
    glfwSetGammaRamp(monitor,&rampstruct);
      
@@ -1755,3 +1778,25 @@ void
 glfwCreateWindowSurface(...)
    CODE:
      croak("No Vulkan Support: glfwCreateWindowSurface not implemented!");
+
+#ifdef OGLFW_NATIVE_CONTEXT_FUNC
+
+GFLWpcontext
+glfwpGetContext(GLFWwindow* window);
+   CODE:
+     RETVAL = (GFLWpcontext)OGLFW_NATIVE_CONTEXT_FUNC(window);
+   OUTPUT:
+     RETVAL
+
+#endif
+
+#ifdef OGLFW_NATIVE_WINDOW_FUNC
+
+GFLWpwindow
+glfwpGetNativeWindow(GLFWwindow* window);
+   CODE:
+     RETVAL = (GFLWpwindow)OGLFW_NATIVE_WINDOW_FUNC(window);
+   OUTPUT:
+     RETVAL
+
+#endif

@@ -7,7 +7,7 @@ use Test::Log::Abstraction;
 
 if(!(-e 't/online.enabled')) {
 	plan(skip_all => 'On-line tests disabled');
-} elsif(eval { require LWP::Simple::WithCache; require JSON::Parse } ) {
+} elsif(eval { require LWP::Simple::WithCache; require JSON::Parse; require LWP::Protocol::https } ) {
 	plan tests => 8;
 
 	use_ok('CGI::Lingua');
@@ -46,5 +46,5 @@ if(!(-e 't/online.enabled')) {
 	ok($l->isa('CGI::Lingua'));
 	cmp_ok($l->time_zone(), 'eq', 'America/New_York', 'time_zone: America/New_York');
 } else {
-	plan(skip_all => 'You need either JSON::Parse and LWP::Simple::WithCache to test t/time_zone.t');
+	plan(skip_all => 'You need JSON::Parse, LWP::Simple::WithCache and LWP::Protocol::https to test t/time_zone.t');
 }

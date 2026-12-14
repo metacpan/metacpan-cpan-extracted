@@ -1,5 +1,13 @@
 Revision history for Perl module CGI::ExceptionManager
 
+0.08 2026-12-13T12:20:50Z
+
+    - Fixed a test failure on perl 5.45.x in t/04_nested.t. (#3, #4)
+    - Fixed an unescaped left brace in a regex in t/02_err.t, which newer
+      perls complain about. (#2)
+    - The minimum perl version is now declared as 5.8.1 (was 5.8.0), matching
+      what the generated Build.PL actually requires. (#7)
+
 0.07 2020-05-10T12:30:01Z
 
     - fixed test case

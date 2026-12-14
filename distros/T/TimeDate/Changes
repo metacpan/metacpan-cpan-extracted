@@ -1,5 +1,78 @@
 Revision history for TimeDate distribution.
 
+2.38      2026-12-13 21:10:42-07:00 America/Denver
+
+  * compat: %Z prints an IANA zone name as given ("America/Chicago"); it was
+    upper-cased ("AMERICA/CHICAGO"), and on case-sensitive file systems the
+    zone was not found and the time was silently UTC (GH#145)
+  * compat: tz_offset() returns undef for a zone it cannot resolve: an
+    unknown Area/Location name ("Foo/Bar") or a malformed string with "/"
+    ("America/Chicago/"); it returned the C library's UTC fallback, 0.
+    time2str() labels such a zone UTC, and str2time() with it uses local
+    time, as for an unknown abbreviation (GH#145, GH#164)
+  * compat: tz_name() returns a name for offsets it printed as +HHMM:
+    irst (+0330), aft and irdt (+0430), npt (+0545), acst (+0930),
+    acdt (+1030); every existing name is unchanged (GH#130)
+  * compat: Date::Language::str2time() reads a four-digit year as given (1969
+    was 2069) and two-digit years like Date::Parse::str2time() (GH#138)
+  * feat: %g prints the 2-digit ISO 8601 week-based year (GH#152)
+  * feat: Date::Parse reads ISO 8601 ordinal dates (YYYY-DDD) (GH#132)
+  * feat: Time::Zone knows 12 more abbreviations: ACST, ACDT, AWST, SAST, EAT,
+    TRT, IRST, IRDT, AFT, PKT, NPT, WEST (GH#130)
+  * feat: Date::Language::str2time() honours its EPOCH argument and keeps
+    fractional seconds, like Date::Parse::str2time() (GH#136, GH#138)
+  * fix: time2str() and strftime() shift the time by the zone's offset at the
+    formatted epoch, not now, so %T agrees with %z across DST (GH#161)
+  * fix: Time::Zone treats epoch 0 as 1970-01-01T00:00:00Z, not as "now"
+    (GH#168)
+  * fix: str2time() and strptime() read an undef ZONE (passed only to reach
+    EPOCH) as no zone; it applied today's local offset (GH#167)
+  * fix: str2time(), strptime() and tz_offset() accept only ASCII 0-9 as
+    digits; a non-ASCII digit parsed as year 2000 with no warning, and ISO
+    ordinal and week dates reject a year below 1000 (GH#171)
+  * fix: an IANA zone lookup restores TZ even when it dies (e.g. under a
+    $SIG{__WARN__} handler that dies), and rejects non-ASCII zone names
+    (GH#162)
+  * fix: tz2zone() bounds its zone-name cache at 1024 entries, so a process
+    fed distinct zone strings no longer grows without limit (GH#166)
+  * fix: Time::Zone no longer dies on MSWin32 for an IANA zone name
+    (POSIX::tzset not implemented); the name resolves to undef (GH#149)
+  * fix: 13-01-2025 and 13/01/2025 parse as 13 January instead of failing;
+    a first field of 12 or less stays the month (GH#134)
+  * fix: %V gives the right ISO week for 1-3 January after a leap year
+    (GH#133)
+  * fix: %z and tz_name() keep the minus sign for negative offsets under one
+    hour (GH#140, GH#153)
+  * fix: time2str() with a zone keeps the real epoch, so %G (GPS week) and %z
+    are right at week boundaries (GH#141)
+  * fix: Date::Language::X->strftime() called as a class method uses the
+    language (GH#137)
+  * fix: %o ordinal suffixes: day 31 keeps its suffix in every language;
+    Spanish (1ro 2do 3ro), Occitan (1er 2e), Swedish (1:a 2:a 3:e) and
+    Finnish (1. 2. 3.) are right; Arabic prints no suffix (GH#139, GH#154,
+    GH#131)
+  * fix: Date::Language::Arabic: March is maris (GH#131)
+  * test: t/strftime-epoch.t and t/str2time-epoch.t pass in zones east of UTC,
+    up to UTC+14 (GH#146, GH#147, GH#170, RT#184036)
+  * test: t/gh10.t skips reliably when the host has no America/Los_Angeles
+    data (GH#135)
+  * docs: Time::Zone, time2str() and str2time() document IANA zone names
+    (GH#169, GH#172)
+
+2.37      2026-12-13 10:27:41-07:00 America/Denver
+
+  * security: GHSA-g2g8-x385-9cv3 - str2time() and strptime() strip
+    parenthesised comments in one linear pass (nested parens were quadratic)
+    and return empty for input longer than 1024 characters
+  * security: GHSA-7m4f-44h5-c839 - str2time() and strptime() no longer take
+    quadratic time on a number followed by a long whitespace run and no month
+    name (day-then-month regex backtracked over every split of the run)
+  * security: GHSA-7m4f-44h5-c839 - str2time() and strptime() no longer take
+    quadratic time on a long run of repeated month or day name prefixes
+    (such as "janjanjan...")
+  * Date::Parse compiles again when the caller says `use v5.42`: its parser
+    template is plain ASCII again (GH#142)
+
 2.36      2026-12-08 16:37:38-07:00 America/Denver
 
   * security: GHSA-978p-9q5g-2633 / CVE-2026-123098 - tz_offset(), tz2zone() and

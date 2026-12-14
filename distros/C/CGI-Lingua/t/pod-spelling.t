@@ -49,6 +49,13 @@ dir
 fallbacks
 geo
 geoplugin
+N'Ko
+Adlam
+Hanifi
+Mandaic
+Rohingya
+Thaana
+Yezidi
 ip
 irresolvable
 lang

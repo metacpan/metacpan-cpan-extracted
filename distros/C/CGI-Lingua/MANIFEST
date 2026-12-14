@@ -1,6 +1,4 @@
-.tachikoma.yml
 Changes
-ignore.txt
 lib/CGI/Lingua.pm
 LICENSE
 Makefile.PL
@@ -8,6 +6,7 @@ MANIFEST
 MANIFEST.SKIP
 README
 README.md
+SECURITY.md
 t/00-compile.t
 t/10-load.t
 t/20-new.t
@@ -29,6 +28,7 @@ t/critic.t
 t/cv.t
 t/data-flow.t
 t/dist.t
+t/domain.t
 t/edge_cases.t
 t/en_029.t
 t/eof.t
@@ -48,6 +48,8 @@ t/language.t
 t/links.t
 t/locale.t
 t/locales.t
+t/logic.t
+t/path.t
 t/logger.t
 t/manifest.t
 t/metrics.t
@@ -67,6 +69,7 @@ t/pod.t
 t/port.t
 t/prereq.t
 t/priority.t
+t/reductions.t
 t/rt131347.t
 t/rt131607.t
 t/rt69509.t
@@ -76,6 +79,7 @@ t/rt86809.t
 t/strict.t
 t/sub-lang.t
 t/time_zone.t
+t/transition.t
 t/unit.t
 t/unused.t
 t/usgb.t

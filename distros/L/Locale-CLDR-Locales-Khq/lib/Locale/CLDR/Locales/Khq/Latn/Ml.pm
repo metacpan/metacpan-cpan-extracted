@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Khq::Latn::Ml - Package for language Koyra Chiini
 
 package Locale::CLDR::Locales::Khq::Latn::Ml;
 # This file auto generated from Data\common\main\khq_ML.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';

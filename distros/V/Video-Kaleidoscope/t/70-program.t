@@ -26,6 +26,8 @@ sub left { opendir my $d, $dir or die $!; my @left = sort grep { !/^\.\.?$/ && !
 
 # The program run as a program, in the directory of the test's own, with
 # its standard output and standard error each in a file: never a terminal.
+# Each file is read back as text, so a line ends "\n" here on every system,
+# Windows among them, where the program ends its lines the way Windows does.
 sub run {
     my (@arguments) = @_;
     my $pid = fork;
@@ -40,7 +42,7 @@ sub run {
     waitpid $pid, 0;
     my %ran = (exit => $? >> 8, signal => $? & 127);
     for my $name (qw(out err)) {
-        open my $fh, '<:raw', path("$name.txt") or die $!;
+        open my $fh, '<', path("$name.txt") or die $!;
         local $/;
         $ran{$name} = <$fh>;
         close $fh;

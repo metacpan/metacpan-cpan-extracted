@@ -34,7 +34,14 @@ void vidfrm_encoder_free(vidfrm_encoder *e);
 typedef struct vidfrm_writer vidfrm_writer;
 
 int  vidfrm_writer_begin(vidfrm_writer **out, const char *path, const vidfrm_how *how, unsigned flags, int *why);
+/* The same, for a file that holds the metadata of a list of items. */
+int  vidfrm_writer_begin_with(vidfrm_writer **out, const char *path, const vidfrm_how *how, unsigned flags,
+                              const vidfrm_item *items, size_t count, int *why);
 int  vidfrm_writer_frame(vidfrm_writer *writer, const uint8_t *rgba, int *why);
+/* The same, with bytes of the caller's own that travel with the frame. No
+ * more of them than the file was begun for: data past that is refused,
+ * and the file is not made. */
+int  vidfrm_writer_frame_with(vidfrm_writer *writer, const uint8_t *rgba, const uint8_t *data, size_t len, int *why);
 int  vidfrm_writer_end(vidfrm_writer *writer, vidfrm_written *about, int *why);
 void vidfrm_writer_abandon(vidfrm_writer *writer);
 const vidfrm_how *vidfrm_writer_how(const vidfrm_writer *writer);

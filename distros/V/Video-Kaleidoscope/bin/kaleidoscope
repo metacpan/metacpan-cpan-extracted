@@ -19,6 +19,7 @@ kaleidoscope - colours and a seed made into a looping kaleidoscope video
                  [--still FILE] [--tile FILE] [--frame N] [--tube] [--length N]
                  [--shapes N] [--solids N] [--motion N] [--eye still or round] [--lens N]
                  [--zoom] [--ratio 2, 4 or 8] [--realms N]
+                 [--tag NAME=VALUE] [--cover FILE] [--recipe] [--chapters]
                  COLOUR COLOUR ...
     kaleidoscope --seed TEXT --seed TEXT ... [--seconds N,N,...] [--blend N] ...
     kaleidoscope --help
@@ -235,6 +236,33 @@ whose mirrors are a rectangle or a 45-45-90 triangle:
 
 Which frame C<--still> and C<--tile> write, numbered from 0. The first
 where it is not given.
+
+=item --tag NAME=VALUE
+
+Something the video says of itself: a tag by the name L<Video::Frames> has
+for it, as C<--tag title=Tulip> and C<--tag artist=LNATION> are. Given as
+often as there are tags, each name once. A value is text, read as UTF-8
+where it is that. C<track> and C<disc> are two numbers with a stroke
+between, as C<--tag track=3/12> is.
+
+=item --cover FILE
+
+A cover picture for the video, read from a JPEG or a PNG file.
+
+=item --recipe
+
+The video says how it was made: the colours, each seed and every option
+that makes the kaleidoscope are written into it as keys. See
+L<Video::Kaleidoscope/WHAT A VIDEO SAYS OF ITSELF>. A seed is put into a
+file only with this option.
+
+=item --chapters
+
+A chapter for each seed of a chain, or each realm with C<--zoom>, at the
+frame it begins at.
+
+With none of these four the file says nothing of itself. Each is of the
+video, so with C<--still> or C<--tile> and no C<--out> each is a mistake.
 
 =item --no-play
 

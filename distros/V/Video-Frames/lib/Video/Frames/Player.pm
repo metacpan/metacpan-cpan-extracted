@@ -6,7 +6,7 @@ use warnings;
 
 use Video::Frames ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.06';
 
 1;
 
@@ -18,7 +18,7 @@ Video::Frames::Player - frames shown in a terminal
 
 =head1 VERSION
 
-Version 0.04
+Version 0.06
 
 =head1 SYNOPSIS
 

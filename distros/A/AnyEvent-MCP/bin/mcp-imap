@@ -458,12 +458,22 @@ mailbox. For example, if the current UIDVALIDITY is 13 and the UID is 42:
 =item part
 
 Read a MIME part using BODY.PEEK with a byte ceiling. Returns Base64
-raw transferred bytes; C<decode_text> additionally decodes complete text
-parts using MIME transfer encoding and charset.
+raw transfer-encoded bytes. C<offset> selects a zero-based byte offset
+(default 0, maximum 4294967295 for IMAP4rev1 compatibility).
+C<max_bytes> defaults to 65536 and is capped at 262144.
+C<truncated> indicates that more bytes follow this chunk. To retrieve
+the rest, advance the offset by C<max_bytes> while truncated is true.
+At or beyond the end, an empty Base64 string is returned.
+Decode each returned C<data_base64> separately and concatenate the bytes
+before decoding the MIME transfer encoding. C<decode_text> additionally
+decodes complete text parts using MIME transfer encoding and charset,
+but only when the offset is zero and truncated is false.
 
 =item raw
 
 Read raw RFC 5322 message bytes (bounded, Base64). Never sets Seen.
+Uses the same offset, max_bytes and truncated semantics as C<part>,
+but addresses the entire message rather than a MIME section.
 
 =item flags
 
@@ -917,7 +927,7 @@ sub start_worker {
       ->new
       ->require ("AnyEvent::MCP::Worker::IMAP")
       ->AnyEvent::Fork::RPC::run ("AnyEvent::MCP::Worker::IMAP::run",
-         serialiser => $AnyEvent::Fork::RPC::JSON_SERIALISER,
+         serialiser => $AnyEvent::MCP::JSON_SERIALISER,
          on_error => sub {
             $rpc_dead = $_[0];
             undef $idle_timer;
@@ -1105,19 +1115,24 @@ expose message => "Read one message's envelope, flags, size and MIME BODYSTRUCTU
    [qw(mailbox uidvalidity uid)],
    { mailbox => $mailbox, uidvalidity => $validity, uid => $uid }, "read";
 
-expose part => "Fetch bounded MIME part using BODY.PEEK. Raw transferred bytes in Base64; optionally decode text.",
+my $byte_offset = { type => "integer", minimum => 0, maximum => 4294967295, default => 0 };
+my $fetch_bytes = { type => "integer", minimum => 1, maximum => 262144, default => 65536 };
+
+expose part => "Fetch MIME part byte range using BODY.PEEK. Base64 of transfer-encoded bytes. "
+   . "If truncated, advance offset by max_bytes. Decode text only for complete parts at offset 0.",
    [qw(mailbox uidvalidity uid part)],
    {
       mailbox => $mailbox, uidvalidity => $validity, uid => $uid,
       part => property ("string", "BODYSTRUCTURE part number (empty for singlepart root)"),
-      max_bytes => { type => "integer", minimum => 1, maximum => 262144 },
+      offset => $byte_offset,
+      max_bytes => $fetch_bytes,
       decode_text => { type => "boolean" },
    }, "read";
 
-expose raw => "Fetch bounded raw RFC 5322 bytes using BODY.PEEK, Base64 encoded.",
+expose raw => "Fetch raw RFC 5322 byte range using BODY.PEEK, Base64 encoded. If truncated, advance offset by max_bytes.",
    [qw(mailbox uidvalidity uid)],
    { mailbox => $mailbox, uidvalidity => $validity, uid => $uid,
-     max_bytes => { type => "integer", minimum => 1, maximum => 262144 } }, "read";
+     offset => $byte_offset, max_bytes => $fetch_bytes }, "read";
 
 expose flags => "Add or remove Seen, Flagged, Answered, Deleted, Draft or supported keywords. Never expunges.",
    [qw(mailbox uidvalidity uids operation flags)],
@@ -1200,7 +1215,7 @@ sub idle_start {
       ->new
       ->require ("AnyEvent::MCP::Worker::IMAP")
       ->AnyEvent::Fork::RPC::run ("AnyEvent::MCP::Worker::IMAP::idle_watch",
-         serialiser => $AnyEvent::Fork::RPC::JSON_SERIALISER,
+         serialiser => $AnyEvent::MCP::JSON_SERIALISER,
          on_error => sub { $failed->($_[0]) },
          on_event => sub {
             my ($kind, @data) = @_;

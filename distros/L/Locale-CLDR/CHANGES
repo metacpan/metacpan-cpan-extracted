@@ -221,3 +221,8 @@ All dates are in ISO 8601 Format
     Added code so that the parent of a module can be altered on the fly to allow for segmentations to have a different parent than the rest of the module
     
     Added Chinease segmentation test to test the above
+    
+0.46.1 2026-12-13
+    Added exemplar_characters($type) method to return an array fef of the exemplar charactars of the given type
+    Added the required data to the Locale files
+    Added test code

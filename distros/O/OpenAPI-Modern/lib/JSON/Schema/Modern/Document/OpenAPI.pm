@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Document::OpenAPI;
 # ABSTRACT: One OpenAPI v3.0, v3.1 or v3.2 document
 # KEYWORDS: JSON Schema data validation request response OpenAPI
 
-our $VERSION = '0.153';
+our $VERSION = '0.155';
 
 use 5.020;
 use utf8;
@@ -19,7 +19,7 @@ no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 no feature 'switch';
-use JSON::Schema::Modern::Utilities qw(E canonical_uri jsonp unjsonp is_equal json_pointer_type assert_keyword_type assert_uri_reference load_cached_document get_type);
+use JSON::Schema::Modern::Utilities qw(E canonical_uri jsonp unjsonp is_equal json_pointer_type assert_keyword_type assert_format load_cached_document get_type);
 use JSON::Schema::Modern::Result;
 use OpenAPI::Modern::Utilities qw(:constants add_vocab_and_default_schemas add_formats);
 use Carp qw(croak carp);
@@ -28,6 +28,8 @@ use Clone 'clone';
 use builtin::compat qw(blessed indexed);
 use MooX::TypeTiny 0.002002;
 use Types::Standard qw(HashRef ArrayRef Str Map Any);
+use if "$]" < 5.041010, 'List::Util' => 'any';
+use if "$]" >= 5.041010, experimental => 'keyword_any';
 use namespace::clean;
 
 extends 'JSON::Schema::Modern::Document';
@@ -41,7 +43,7 @@ has '+schema' => (
 # json pointer => entity name (indexed by integer); overrides parent
 # these aren't all the different types of objects; for now we only track those that are the valid
 # target of a $ref keyword in an openapi document.
-sub __entities { qw(schema response parameter example request-body header security-scheme link callbacks path-item media-type) }
+sub __entities { qw(schema response parameter example request-body header security-scheme link callbacks path-item media-type operation) }
 
 # operationId => document path
 has _operationIds => (
@@ -86,7 +88,7 @@ has path_templates => (
 
 has defaults => (
   is => 'rwp',
-  isa => Map[json_pointer_type, Any],
+  isa => Map[json_pointer_type() => Any],
   lazy => 1,
   default => sub { {} },
 );
@@ -179,7 +181,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
     return $state
       if not assert_keyword_type($state, $schema, 'string')
-        or not assert_uri_reference($state, $schema)
+        or not assert_format($state, 'uri-reference', $schema->{'$self'})
         or not ($schema->{'$self'} !~ /#/ || E($state, '$self cannot contain a fragment'));
   }
 
@@ -193,7 +195,8 @@ sub traverse ($self, $evaluator, $config_override = {}) {
       my $state = { %$state, keyword => 'jsonSchemaDialect' };
       return $state
         if not assert_keyword_type($state, $schema, 'string')
-          or not assert_uri_reference($state, $schema);
+          or not assert_format($state, 'uri-reference', $schema->{jsonSchemaDialect})
+          or not ($schema->{jsonSchemaDialect} !~ /#/ || E($state, 'jsonSchemaDialect cannot contain a fragment'));
     }
 
     # v3.2.0 §4.24.7, "Specifying Schema Dialects": "If [jsonSchemaDialect] is not set, then the OAS
@@ -266,7 +269,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
   # evaluate the document against its metaschema to find any errors, to identify all schema
   # resources within to add to the global resource index, and to extract all operationIds
-  my (@json_schema_paths, @operation_paths, %bad_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @bad_3_0_paths, @references, @encodings);
+  my (@json_schema_paths, @operation_id_paths, %adjacent_path_item_refs, %duplicate_parameters, @server_paths, @security_requirements, %tag_operation_paths, @link_operation_paths, @bad_3_0_paths, @references, @encodings);
   my $result = $evaluator->evaluate(
     $schema, $self->metaschema_uri,
     {
@@ -300,12 +303,6 @@ sub traverse ($self, $evaluator, $config_override = {}) {
                   if exists $data->{exclusiveMaximum} and not exists $data->{maximum};
               }
 
-              push @encodings, $state->{data_path} if $entity eq 'encoding';
-
-              # "$ref" in path-item is not represented in the schema by a Reference object
-              push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), 'path-item' ]
-                if $entity eq 'path-item' and exists $data->{'$ref'};
-
               if ($entity eq 'reference') {
                 $metaschema_doc //= $evaluator->_get_resource($self->metaschema_uri)->{document};
 
@@ -320,36 +317,38 @@ sub traverse ($self, $evaluator, $config_override = {}) {
               }
 
               $entity .= 's' if $entity eq 'callback';
-              undef $entity if not grep $entity eq $_, __entities;
 
               # no need to push to @json_schema_paths, as all schema entities are already found
               # via $refs above, and there are no embedded identifiers to be identified
             }
           }
           else {
-            # path-item is the only entity (that is, an object that can be $ref'd in an OpenAPI
-            # document) that is defined in the schema without an -or-reference
-            ($entity) = (($schema->{'$ref'} =~ m{#/\$defs/([^/]+?)(?:-or-reference)\z}),
-                         ($schema->{'$ref'} =~ m{#/\$defs/(path-item|encoding)\z}));
+            ($entity) = $schema->{'$ref'} =~ m{^#/\$defs/(?|(path-item|operation|encoding|server|security-requirement)|([^/]+?)-or-reference)\z};
 
-            push @encodings, $state->{data_path} if ($entity//'') eq 'encoding';
-
-            push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), 'path-item' ]
-              if ($entity//'') eq 'path-item' and exists $data->{'$ref'};
-
-            if ($schema->{'$ref'} eq '#/$defs/reference') {
-              my ($e) = ($state->{initial_schema_uri}->fragment =~ m{/\$defs/([^/]+?)(?:-or-reference)\z});
-              push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), $e ];
-            }
+            push @references, [
+              '$ref',
+              $state->{data_path},
+              Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri),
+              $state->{initial_schema_uri}->fragment =~ m{/\$defs/([^/]+?)-or-reference\z},
+            ] if $schema->{'$ref'} eq '#/$defs/reference';
           }
 
-          # not $reffable at runtime, so no need to track these
-          undef $entity if ($entity//'') eq 'encoding';
+          push @encodings, $state->{data_path} if ($entity//'') eq 'encoding';
+          push @server_paths, $state->{data_path} if ($entity//'') eq 'server';
+          push @security_requirements, [ $state->{data_path}, $data ] if ($entity//'') eq 'security-requirement';
+
+          # if not $reffable at runtime, there is no need to track these
+          undef $entity if defined $entity and not defined $self->__entity_index($entity);
+
+          # "$ref" in path-item is not represented in the schema by a Reference object or a
+          # path-item-or-reference definition
+          push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), 'path-item' ]
+            if ($entity//'') eq 'path-item' and exists $data->{'$ref'};
 
           $self->_add_entity_location($state->{data_path}, $entity) if $entity;
 
-          if ($schema->{'$ref'} eq '#/$defs/operation' or $schema->{'$ref'} eq '#/definitions/Operation') {
-            push @operation_paths, [ $data->{operationId} => $state->{data_path} ]
+          if (($entity//'') eq 'operation') {
+            push @operation_id_paths, [ $data->{operationId} => $state->{data_path} ]
               if defined $data->{operationId};
 
             { use autovivification 'store';
@@ -358,18 +357,34 @@ sub traverse ($self, $evaluator, $config_override = {}) {
             }
           }
 
-          # path-items are weird and allow mixing of fields adjacent to a $ref, which is burdensome
-          # to properly support (see https://github.com/OAI/OpenAPI-Specification/issues/3734)
-          if ($entity and $entity eq 'path-item' and exists $data->{'$ref'}) {
-            my %path_item = $data->%*;
-            delete @path_item{qw(summary description $ref)};
-            $bad_path_item_refs{$state->{data_path}} = join(', ', sort keys %path_item) if keys %path_item;
+          if ((($entity//'') eq 'path-item' or ($entity//'') eq 'operation')
+              and exists $data->{parameters} and ref $data->{parameters} eq 'ARRAY') {
+            my %seen;
+            foreach my $idx (0.. $data->{parameters}->$#*) {
+              my $parameter = $data->{parameters}[$idx];
+              next if exists $parameter->{'$ref'};
+              my $name = $parameter->{in} eq 'header' ? fc $parameter->{name} : $parameter->{name};
+              use autovivification 'store';
+              push $duplicate_parameters{$state->{data_path}.'/parameters/'.$idx}->@*,
+                  +{ in => $parameter->{in}, name => $name }
+                if $seen{$parameter->{in}}->{$name}++;
+            }
           }
 
-          push @server_paths, $state->{data_path} if $schema->{'$ref'} eq '#/$defs/server';
+          push @references, [ 'operationRef', $state->{data_path},
+              Mojo::URL->new($data->{operationRef})->to_abs($self->canonical_uri), 'operation' ]
+            if ($entity//'') eq 'link' and exists $data->{operationRef};
 
-          push @security_requirements, [ $state->{data_path}, $data ]
-            if $schema->{'$ref'} eq '#/$defs/security-requirement';
+          push @link_operation_paths, [ $state->{data_path}, $data->{operationId} ]
+            if ($entity//'') eq 'link' and exists $data->{operationId};
+
+          # path-items are weird and allow mixing of fields adjacent to a $ref, which is burdensome
+          # to properly support (see https://github.com/OAI/OpenAPI-Specification/issues/3734)
+          if (($entity//'') eq 'path-item' and exists $data->{'$ref'}) {
+            my %path_item = $data->%*;
+            delete @path_item{qw(summary description $ref)};
+            $adjacent_path_item_refs{$state->{data_path}} = join(', ', sort keys %path_item) if keys %path_item;
+          }
 
           return 1;
         },
@@ -398,15 +413,23 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
   $self->_set_defaults($result->defaults) if $result->defaults;
 
-  foreach my $pair (@operation_paths) {
+  foreach my $pair (@operation_id_paths) {
     my ($operation_id, $path) = @$pair;
     if (my $existing = $self->operationId_path($operation_id)) {
-      ()= E({ %$state, keyword_path => $path .'/operationId' },
+      ()= E({ %$state, keyword_path => $path.'/operationId' },
         'duplicate of operationId at %s', $existing);
     }
     else {
       $self->_add_operationId($operation_id => $path);
     }
+  }
+
+  # now check link objects for operationId existence
+  foreach my $pair (@link_operation_paths) {
+    my ($path, $operation_id) = @$pair;
+    ()= E({ %$state, keyword_path => $path.'/operationId' },
+        'operationId "%s" is not defined', $operation_id)
+      if not $self->operationId_path($operation_id);
   }
 
   ()= E({ %$state, keyword_path => $_->[1] },
@@ -415,6 +438,14 @@ sub traverse ($self, $evaluator, $config_override = {}) {
     : $_->[0] eq 'maximum' ? '"maximum" must be present when "exclusiveMaximum" is used'
     : die
   ) foreach @bad_3_0_paths;
+
+  # v3.0.4 §4.7.1.1: ""All the fixed fields declared above are objects that MUST use
+  # keys that match the regular expression: ^[a-zA-Z0-9\.\-_]+$."
+  foreach my $component (sort keys(($schema->{components}//{})->%*)) {
+    ()= E({ %$state, keyword_path => '/components/'.$component.'/'.$_ },
+        '%s component name "%s" does not match required syntax', $component =~ s/s\z//r, $_)
+      foreach sort grep !/^[a-zA-Z0-9._-]+\z/, keys(($schema->{components}{$component}//{})->%*);
+  }
 
   # v3.2.0 §4.8.1, "Patterned Fields": "When matching URLs, concrete (non-templated) paths would be
   # matched before their templated counterparts."
@@ -444,6 +475,71 @@ sub traverse ($self, $evaluator, $config_override = {}) {
         ()= E({ %$state, keyword_path => jsonp('/paths', $path) },
           'duplicate path template variable "%s"', $name);
       }
+
+      next if exists $schema->{paths}{$path}{'$ref'};
+
+      # TODO for v3.3: look in global parameters first
+
+      # first, look in the path-item parameters
+      next if any {
+        exists $_->{'$ref'}
+          or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+      } ($schema->{paths}{$path}{parameters}//[])->@*;
+
+      # now check for the path parameter in every operation
+      foreach my $method (qw(get put post delete options head patch trace query)) {
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path,
+              exists $schema->{paths}{$path}{parameters} ? 'parameters' : ()) },
+            'missing path parameter for template variable "%s"', $name)
+        if exists $schema->{paths}{$path}{$method}
+          and not any {
+            exists $_->{'$ref'}
+              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+          } ($schema->{paths}{$path}{$method}{parameters}//[])->@*;
+      }
+
+      foreach my $method (keys(($schema->{paths}{$path}{additionalOperations}//{})->%*)) {
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path,
+              exists $schema->{paths}{$path}{parameters} ? 'parameters' : ()) },
+            'missing path parameter for template variable "%s"', $name)
+        if not any {
+            exists $_->{'$ref'}
+              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+          } ($schema->{paths}{$path}{additionalOperations}{$method}{parameters}//[])->@*;
+      }
+    }
+
+    # TODO for v3.3: look in global parameters first
+
+    foreach my $idx (0..($schema->{paths}{$path}{parameters}//[])->$#*) {
+      my $name = $schema->{paths}{$path}{parameters}[$idx]{name};
+      ()= E({ %$state, keyword_path => jsonp('/paths', $path, 'parameters', $idx) },
+          'parameter "%s" has no corresponding path template variable', $name)
+        if not exists $schema->{paths}{$path}{parameters}[$idx]{'$ref'}
+          and $schema->{paths}{$path}{parameters}[$idx]{in} eq 'path'
+          and not $seen_names{$name};
+    }
+
+    foreach my $method (qw(get put post delete options head patch trace query)) {
+      foreach my $idx (0..(($schema->{paths}{$path}{$method}//{})->{parameters}//[])->$#*) {
+        my $name = $schema->{paths}{$path}{$method}{parameters}[$idx]{name};
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path, $method, 'parameters', $idx) },
+            'parameter "%s" has no corresponding path template variable', $name)
+          if not exists $schema->{paths}{$path}{$method}{parameters}[$idx]{'$ref'}
+            and $schema->{paths}{$path}{$method}{parameters}[$idx]{in} eq 'path'
+            and not $seen_names{$name};
+      }
+    }
+
+    foreach my $method (keys(($schema->{paths}{$path}{additionalOperations}//{})->%*)) {
+      foreach my $idx (0..($schema->{paths}{$path}{additionalOperations}{$method}{parameters}//[])->$#*) {
+        my $name = $schema->{paths}{$path}{additionalOperations}{$method}{parameters}[$idx]{name};
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path, 'additionalOperations', $method, 'parameters', $idx) },
+            'parameter "%s" has no corresponding path template variable', $name)
+          if not exists $schema->{paths}{$path}{additionalOperations}{$method}{parameters}[$idx]{'$ref'}
+            and $schema->{paths}{$path}{additionalOperations}{$method}{parameters}[$idx]{in} eq 'path'
+            and not $seen_names{$name};
+      }
     }
 
     my $normalized = $path =~ s/\{[^{}]+\}/\x00/gr;
@@ -455,9 +551,15 @@ sub traverse ($self, $evaluator, $config_override = {}) {
     $seen_path{$normalized} = $path;
   }
 
-  foreach my $path_item (sort keys %bad_path_item_refs) {
+  foreach my $path_item (sort keys %adjacent_path_item_refs) {
     ()= E({ %$state, keyword_path => $path_item },
-      'invalid keywords used adjacent to $ref in a path-item: %s', $bad_path_item_refs{$path_item});
+      'invalid keywords used adjacent to $ref in a path-item: %s', $adjacent_path_item_refs{$path_item});
+  }
+
+  foreach my $parameters_path (sort keys %duplicate_parameters) {
+    ()= E({ %$state, keyword_path => $parameters_path },
+        'duplicate %s parameters found with name "%s"', $_->{in}, $_->{in} eq 'header' ? ucfirst $_->{name} : $_->{name})
+      foreach $duplicate_parameters{$parameters_path}->@*;
   }
 
   my (%seen_url, %seen_name); # indexed by servers object
@@ -828,7 +930,7 @@ JSON::Schema::Modern::Document::OpenAPI - One OpenAPI v3.0, v3.1 or v3.2 documen
 
 =head1 VERSION
 
-version 0.153
+version 0.155
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

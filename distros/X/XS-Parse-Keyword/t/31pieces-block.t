@@ -35,4 +35,17 @@ BEGIN { $^H{"t::pieces/permit"} = 1; }
    is( $ret, "(Hello, world!)", 'result of pieceprefixedblock_VAR' );
 }
 
+# parse errors
+{
+   my $ok;
+
+   $ok = eval 'pieceblock { unfinished';
+   ok( !$ok, 'Syntax error, block unfinished' )
+      and like( $@, qr/^Missing right curly or square bracket at / );
+
+   $ok = eval 'pieceblock { $unrecognised_var_here }';
+   ok( !$ok, 'Syntax error, block unfinished' )
+      and like( $@, qr/^Global symbol "\$unrecognised_var_here\" requires explicit / );
+}
+
 done_testing;

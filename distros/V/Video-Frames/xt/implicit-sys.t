@@ -40,13 +40,13 @@ my $text = slurp($header);
 my ($table) = $bare =~ /typedef struct \{\s*uint32_t abi_version;(.*?)\} vidfrm_abi;/s;
 ok(defined $table, 'the table is declared in the header') or BAIL_OUT('no table in the header');
 my @members = $table =~ /\(\*(\w+)\)\(/g;
-is(scalar @members, 17, 'it has seventeen members that are called');
+is(scalar @members, 25, 'it has twenty-five members that are called');
 is_deeply([ grep { $taken{$_} } @members ], [], 'and none of them has a name that XSUB.h makes a macro of');
 my @fields;
 for my $structure ($bare =~ /typedef struct \{(.*?)\} vidfrm_abi_\w+;/sg) {
     push @fields, $structure =~ /\b([A-Za-z_]\w*)\s*[,;]/g;
 }
-cmp_ok(scalar @fields, '>=', 20, 'the five structures have ' . scalar(@fields) . ' members between them');
+cmp_ok(scalar @fields, '>=', 34, 'the seven structures have ' . scalar(@fields) . ' members between them');
 is_deeply([ grep { $taken{$_} } @fields, qw(abi_version size) ], [], 'and nothing else the header gives a name to has such a name');
 
 plan skip_all => 'no compiler recorded in Config' unless $Config{cc};
@@ -79,6 +79,12 @@ int every_member(const vidfrm_abi *T, const uint8_t *rgba, const char *path)
     vidfrm_abi_player *s = 0;
     vidfrm_abi_written about;
     vidfrm_abi_info info;
+    vidfrm_abi_item item = { VIDFRM_ABI_ITEM_TAG, VIDFRM_ABI_TYPE_TEXT, 0, "title", 0, (const uint8_t *)"t", 1, 0, 0 };
+    vidfrm_abi_amended amended = { sizeof amended, 0, 0 };
+    vidfrm_abi_meta *m = 0;
+    const uint8_t *bytes;
+    uint8_t id[16];
+    size_t len;
     uint32_t wide, high;
     int why, key, code = 0;
 
@@ -98,7 +104,16 @@ int every_member(const vidfrm_abi *T, const uint8_t *rgba, const char *path)
     (T->player_size)(s, &wide, &high);
     code += (T->player_frame)(s, rgba, 16, 16, &key);
     (T->player_end)(s);
-    return code + VIDFRM_ABI_HAS(T, player_end);
+    code += (int)(T->player_next)(s);
+    code += (T->writer_begin_with)(path, &how, &item, 1, &w, &why);
+    code += (T->writer_frame_with)(w, rgba, rgba, 4, &why);
+    code += (T->meta_open)(path, &m, &why);
+    code += (T->meta_item)(m, 0, &item);
+    (T->meta_close)(m);
+    code += (T->reader_meta)(r, &m, &why);
+    code += (T->reader_frame_data)(r, 0, 0, id, &bytes, &len, &why);
+    code += (T->amend)(path, (const char *)0, &item, 1, VIDFRM_ABI_AMEND_CLEAR, &amended, &why);
+    return code + VIDFRM_ABI_HAS(T, player_end) + VIDFRM_ABI_HAS(T, amend);
 }
 C
 my ($ok, $log) = compiled('plain', "#include \"vidfrm_abi.h\"\n$calls");

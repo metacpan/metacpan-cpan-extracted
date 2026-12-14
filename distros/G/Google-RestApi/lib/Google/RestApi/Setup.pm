@@ -3,7 +3,7 @@ package Google::RestApi::Setup;
 use strict;
 use warnings;
 
-our $VERSION = '2.2.5';
+our $VERSION = '2.2.7';
 
 use parent 'ToolSet';
 

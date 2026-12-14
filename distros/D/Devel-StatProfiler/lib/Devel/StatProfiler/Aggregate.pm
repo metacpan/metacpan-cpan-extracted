@@ -231,7 +231,7 @@ Devel::StatProfiler::Aggregate - profile aggregation result
 
 =head1 VERSION
 
-version 0.57
+version 0.58
 
 =head1 AUTHORS
 

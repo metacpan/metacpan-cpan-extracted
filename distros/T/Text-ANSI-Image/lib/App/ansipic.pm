@@ -1,6 +1,6 @@
 package App::ansipic;
 
-our $VERSION = "0.06";
+our $VERSION = "0.07";
 
 use v5.16;
 use warnings;
@@ -29,6 +29,7 @@ use Getopt::EX::Hashed 'has'; {
     has width   => ' w =s ' ;
     has height  => ' H =s ' ;
     has types   => ' t =s ' ;
+    has inline  => '   =s ' ;
     has term    => '   =s ' ;
     has tty     => '   =s ' ;
     has help    => ' h    ' ;
@@ -106,7 +107,7 @@ sub image {
 	method => $app->method,
 	@types ? (types => \@types) : (),
 	defined $app->height ? (rows => $app->height) : (),
-	map { defined $app->$_ ? ($_ => $app->$_) : () } qw(width term tty),
+	map { defined $app->$_ ? ($_ => $app->$_) : () } qw(width term tty inline),
     ) // die "no method for this terminal: give one with --method\n";
 }
 

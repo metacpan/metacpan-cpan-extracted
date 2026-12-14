@@ -19,7 +19,7 @@ require Exporter;
 require DynaLoader;
 
 @ISA = qw(Exporter DynaLoader);
-$VERSION = '1.62';
+$VERSION = '1.64';
 
 bootstrap DBD::Firebird $VERSION;
 
@@ -2072,6 +2072,45 @@ is already rounded by Perl before it reaches the driver; quote it or use
 C<Math::BigInt>.
 
 
+=head1 ARRAYS
+
+A column of an array type, such as C<INTEGER[0:2]> or C<CHAR(3)[2,3]>, is
+fetched as a reference to a Perl array, nested once per dimension; a NULL
+array is C<undef>. Bind such a reference to a parameter to store an array:
+
+  $dbh->do('CREATE TABLE grid (id INTEGER, cells SMALLINT[2,3])');
+  $dbh->do('INSERT INTO grid VALUES (1, ?)', undef,
+           [ [ 1, 2, 3 ], [ 4, 5, 6 ] ]);
+
+  my ($cells) = $dbh->selectrow_array('SELECT cells FROM grid WHERE id = 1');
+  print $cells->[1][2];               # 6
+
+Index 0 of each Perl array is the lower bound of its dimension: index C<$i>
+is element C<$i> of C<INTEGER[0:2]>, element C<$i - 1> of
+C<SMALLINT[-1:1]> and element C<$i + 1> of C<SMALLINT[2,3]> (whose bounds
+are C<1:2> and C<1:3>). The bounds are in C<RDB$FIELD_DIMENSIONS>. Firebird
+can also return one element as a plain value:
+C<SELECT cells[2, 3] FROM grid>.
+
+Elements are fetched like columns of their type: dates and times follow
+L</"DATE, TIME, and TIMESTAMP FORMATTING SUPPORT">, C<CHAR> elements are
+padded to their length unless C<ChopBlanks> is set, and C<INT128> and
+C<DECFLOAT> elements are strings, or objects with B<fb_bignum>.
+
+When binding, the elements are sent as text and the server converts them
+the way it converts a string bound to a column of their type; C<BOOLEAN>
+elements are Perl truth values. Firebird has no NULL elements: an element
+that is C<undef> or left out (a Perl array may be shorter than its
+dimension, and C<undef> stands for a whole missing sub-array too) is stored
+as what Firebird puts in a new array: C<0>, an empty string, C<FALSE>, or
+C<1858-11-17> and midnight for dates and times. More elements than the
+dimension has is an error.
+
+An array is always read and written whole. The driver reads the element
+type and the bounds of each array column from the system tables, once per
+statement, so the column must come from a table or a view, not from an
+expression. C<TYPE> is C<SQL_ARRAY>.
+
 =head1 STREAMING BLOBS
 
 Normally a BLOB is fetched as one string (up to C<LongReadLen> bytes) and
@@ -2344,6 +2383,24 @@ Caution is advised as the drop is irrevocable.
 Cancels the operation running on the connection, like
 L<< /cancel >> on a statement handle; use it from a signal handler while
 C<< $dbh->do >> runs. Returns true if an operation was cancelled (since 1.52).
+
+=item C<fb_prepare_transaction>
+
+ $dbh->{AutoCommit} = 0;
+ ...
+ $dbh->func('fb_prepare_transaction') or die $dbh->errstr;
+ $dbh->commit;    # or $dbh->rollback
+
+The first phase of a two-phase commit: the transaction is written so that
+it can still be committed after a crash, and C<commit> or C<rollback> then
+ends it. Use it to commit together with other databases (also of other
+kinds): prepare in all of them, then commit in all of them.
+
+If the program dies or loses the connection between the two phases, the
+transaction stays I<in limbo>: its changes are neither visible nor undone,
+and the records it changed cannot be changed by others, until somebody
+decides with L<DBD::Firebird::Service/limbo> and C<commit_limbo> or
+C<rollback_limbo> (or C<gfix>). Needs C<AutoCommit> off. Since 1.64.
 
 =back
 
@@ -2735,14 +2792,12 @@ Limitations:
 
 =over 4
 
-=item * Arrays are not (yet) supported
-
 =item * C<< $sth->blob_read >> is not supported; see L</STREAMING BLOBS>
 for reading BLOBs piece by piece.
 
-=item * Of the services API backup, restore, statistics, validation, sweep,
-shutdown and trace are supported (see L<DBD::Firebird::Service>), not user
-management or repair.
+=item * Of the services API all but user management is supported (see
+L<DBD::Firebird::Service>); C<CREATE USER> and the other SQL statements
+for users work instead (Firebird 3.0+).
 
 =back
 

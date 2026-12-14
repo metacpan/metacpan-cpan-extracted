@@ -1,7 +1,9 @@
+AGENTS.md
 Build.PL
 Changes
 LICENSE
 MANIFEST
+META.json
 README.md
 cpanfile
 lib/CGI/ExceptionManager.pm
@@ -18,5 +20,4 @@ xt/03_pod.t
 xt/04_minimum_version.t
 xt/05_cpan_meta.t
 xt/06_meta_author.t
-META.json
 META.yml

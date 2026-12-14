@@ -199,12 +199,20 @@ int OutputBuffer::flush_buffer()
 
 int OutputBuffer::flush()
 {
+    if (!fh)
+        return 0;
+
     return flush_buffer() && fflush(fh) == 0;
 }
 
 int OutputBuffer::write_bytes(const void *bytes, size_t size)
 {
-    if (output_position + size > output_buffer + OUTPUT_BUFFER_SIZE)
+    if (!fh)
+        return 0;
+    // short circuit for the case where bytes is NULL and size is 0, to avoid undefined behavior
+    if (!size)
+        return 1;
+    if (size > size_t(output_buffer + OUTPUT_BUFFER_SIZE - output_position))
         if (!flush_buffer())
             return 0;
 
@@ -228,7 +236,9 @@ int OutputBuffer::write_bytes(const void *bytes, size_t size)
 
 int OutputBuffer::write_byte(const char byte)
 {
-    if (output_position + 1 > output_buffer + OUTPUT_BUFFER_SIZE)
+    if (!fh)
+        return 0;
+    if (output_position == output_buffer + OUTPUT_BUFFER_SIZE)
         if (!flush_buffer())
             return 0;
 
@@ -1156,7 +1166,8 @@ void TraceFileWriter::close(bool write_end_tag)
     flush();
 
     out.close();
-    if (!rename(temp.c_str(), output_file.c_str()))
+    if (rename(temp.c_str(), output_file.c_str()))
+        // remove temporary file when rename fails
         unlink(temp.c_str());
 }
 

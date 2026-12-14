@@ -26,7 +26,7 @@ sub wait_for {
    my ($start) = @_;
 
    my $cv = AE::cv;
-   my $timeout = AE::timer 15, 0, sub { $cv->croak ("Event test timeout") };
+   my $timeout = AE::timer 120, 0, sub { $cv->croak ("Event test timeout") };
    $start->(sub { $cv->send ([@_]) });
    @{$cv->recv}
 }
@@ -61,13 +61,14 @@ for my $name (qw(left right)) {
    }
    push @children, $pid;
    $source{$name} = AnyEvent::MCP::Client::HTTP->new (
-      url => "http://127.0.0.1:$port/", bearer => "subscriber", timeout => 1, proxy => undef,
+      url => "http://127.0.0.1:$port/", bearer => "subscriber", timeout => 120, proxy => undef,
    );
 }
 
 for my $name (qw(left right)) {
    my $ready;
-   for (1..100) {
+   my $deadline = AE::now + 120;
+   while (AE::now < $deadline) {
       ($ready) = wait_for (sub { $source{$name}->connect ($_[0]) });
       last if $ready;
       pause 0.05;

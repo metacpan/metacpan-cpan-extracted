@@ -33,7 +33,6 @@ no_index:
     - inc
 requires:
   Apache::Test: '0'
-  Clone: '0.43'
   Config: '0'
   Data::Dump: '1.23'
   Data::Pretty: v0.2.0
@@ -83,5 +82,5 @@ requires:
 resources:
   bugtracker: https://gitlab.com/deguest/Module-Generic/issues
   repository: https://gitlab.com/deguest/Module-Generic
-version: v1.8.2
+version: v1.9.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

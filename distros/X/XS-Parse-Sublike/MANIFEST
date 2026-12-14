@@ -7,6 +7,7 @@ hax/COP_SEQ_RANGE_HIGH_set.c.inc
 hax/croak_from_caller.c.inc
 hax/lexer-additions.c.inc
 hax/make_argcheck_aux.c.inc
+hax/must_parse.c.inc
 hax/newSV_with_free.c.inc
 hax/pad_block_start.c.inc
 hax/pad_leavemy.c.inc

@@ -234,6 +234,11 @@ paths:
       PoST:
         operationId: my_new_post_operation
   /foo/{foo_id}:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
     post:
       operationId: another_post_operation
     delete:
@@ -377,7 +382,7 @@ YAML
       path_template => '/foo/{foo_id}',
       path_captures => { foo_id => 'bar' },
       uri_captures => { foo_id => 'bar' },
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/delete',
       operation_id => 'another_delete_operation',
@@ -564,7 +569,7 @@ YAML
       method => 'POST',
       path_template => '/foo/{foo_id}',
       path_captures => { bloop => 'bar' },
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/post',
       operation_id => 'another_post_operation',
@@ -847,7 +852,7 @@ YAML
       uri_captures => { foo_id => 'hello' },
       operation_id => 'another_post_operation',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} post)))),
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/post',
       errors => [
@@ -873,7 +878,7 @@ YAML
       path_captures => { foo_id => 123 },
       uri_captures => { foo_id => 123 },
       path_template => '/foo/{foo_id}',
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/post',
       operation_id => 'another_post_operation',
@@ -895,7 +900,7 @@ YAML
       path_captures => { foo_id => 123 },
       uri_captures => { foo_id => 123 },
       path_template => '/foo/{foo_id}',
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/post',
       operation_id => 'another_post_operation',
@@ -916,7 +921,7 @@ YAML
       path_captures => { foo_id => '' },
       uri_captures => { foo_id => '' },
       path_template => '/foo/{foo_id}',
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/post',
       operation_id => 'another_post_operation',
@@ -937,7 +942,7 @@ YAML
       path_captures => { foo_id => 'bar' },
       uri_captures => { foo_id => 'bar' },
       method => 'POST',
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/post',
       operation_id => 'another_post_operation',
@@ -957,7 +962,7 @@ YAML
       path_captures => { foo_id => 'bar' },
       uri_captures => { foo_id => 'bar' },
       method => 'POST',
-      _path_item => { map +($_ => ignore), qw(post delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters post delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/post',
       operation_id => 'another_post_operation',
@@ -973,6 +978,11 @@ YAML
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 paths:
   /foo/{foo_id}:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
     get:
       operationId: my_get_operation
 YAML
@@ -1010,7 +1020,7 @@ YAML
       uri_captures => { foo_id => '123' },
       method => 'GET',
       operation_id => 'my_get_operation',
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -1058,7 +1068,7 @@ YAML
       path_template => '/foo/{foo_id}',
       path_captures => { foo_id => 'a' },
       uri_captures => { foo_id => 123 },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_id => 'my_get_operation',
@@ -1110,7 +1120,7 @@ YAML
       path_template => '/foo/{foo_id}',
       path_captures => { foo_id => uri_encode('hello // there ಠ_ಠ!') },
       uri_captures => { foo_id => uri_encode('hello // there ಠ_ಠ!') },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -1139,6 +1149,11 @@ paths:
     get:
       operationId: concrete_foo_bar
   /foo/{foo_id}.bar:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
     get:
       operationId: templated_foo_bar
   /foo/.....:
@@ -1203,7 +1218,7 @@ YAML
       path_template => '/foo/{foo_id}.bar',
       operation_id => 'templated_foo_bar',
       method => 'GET',
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id}.bar get)))),
@@ -1248,6 +1263,11 @@ YAML
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 paths:
   /foo/{foo_id}:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
     get: {}
 YAML
 
@@ -1265,7 +1285,7 @@ YAML
       path_captures => { foo_id => 'bar' },
       uri_captures => { foo_id => 'bar' },
       method => 'GET',
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -1284,7 +1304,7 @@ YAML
       path_captures => { foo_id => 'bar' },
       uri_captures => { foo_id => 'bar' },
       method => 'GET',
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -2423,6 +2443,11 @@ YAML
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 paths:
   /foo/{foo_id}:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
     get:
       servers:
         - url: http://☃.example.com/🦑/foo                  # a concrete variation of last entry
@@ -2449,7 +2474,7 @@ YAML
       path_template => '/foo/{foo_id}',
       path_captures => { foo_id => 'bar' },
       uri_captures => { foo_id => 'bar' },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -2474,7 +2499,7 @@ YAML
       path_template => '/foo/{foo_id}',
       path_captures => { foo_id => 'bar' },
       uri_captures => { foo_id => 'bar' },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -2501,7 +2526,7 @@ YAML
       path_template => '/foo/{foo_id}',
       path_captures => { foo_id => uri_encode('ಠ_ಠ') },
       uri_captures => { host => '💩🍓', subdir => '🦑🦀', subdir2 => 'xn--n3h', foo_id => uri_encode('ಠ_ಠ') },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -3170,6 +3195,11 @@ paths:
     get:
       operationId: tiger_get
   /animal/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: {}
     get:
       operationId: animal_get
   /empty/operation/id:
@@ -3249,7 +3279,7 @@ YAML
       path_template => '/animal/{name}',
       path_captures => { name => 'giraffe' },
       uri_captures => { name => 'giraffe' },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /animal/{name} get)))),
@@ -3269,7 +3299,7 @@ YAML
       path_template => '/animal/{name}',
       path_captures => { name => 'tiger' },
       uri_captures => { name => 'tiger' },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /animal/{name} get)))),
@@ -3402,6 +3432,11 @@ YAML
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 paths:
   /login/{username}:  # { ascii-sorts ahead of ~, so a simple string comparison would match this first }
+    parameters:
+      - name: username
+        in: path
+        required: true
+        schema: {}
     get: {}
   /login/~ether:      # concrete components should always match first ahead of templated ones
     get: {}
@@ -3436,7 +3471,7 @@ YAML
       path_template => '/login/{username}',
       path_captures => { username => '%7Eether' },
       uri_captures => { username => '%7Eether' },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get ) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /login/{username} get)))),
@@ -3455,7 +3490,7 @@ YAML
       path_template => '/login/{username}',
       path_captures => { username => '%5Fether' },
       uri_captures => { username => '%5Fether' },
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get ) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /login/{username} get)))),
@@ -3566,6 +3601,11 @@ paths:
   /foo:
     $ref: '#/components/pathItems/my_path_item'
   /foo/{foo_id}:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
     get:
       operationId: my_get_operation
     delete:
@@ -3589,7 +3629,7 @@ YAML
       # no path_template
       method => 'DELETE',
       operation_id => '0',
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/delete',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} delete)))),
@@ -3624,7 +3664,7 @@ YAML
       path_template => '/foo/{foo_id}',
       method => '0',
       operation_id => 'my_0_operation',
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/additionalOperations/0',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} additionalOperations 0)))),
@@ -3640,7 +3680,7 @@ YAML
       # no path_template
       method => '0',
       operation_id => 'my_0_operation',
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/additionalOperations/0',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} additionalOperations 0)))),
@@ -3838,7 +3878,7 @@ YAML
       operation_id => 'my_get_operation',
       method => 'GET',
       # note: no path_template
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -3891,7 +3931,7 @@ YAML
       path_template => '/foo/{foo_id}',
       path_captures => {},
       method => 'GET',
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_id => 'my_get_operation',
@@ -3916,7 +3956,7 @@ YAML
       path_captures => { foo_id => 'a' },
       # note: no path_template
       method => 'GET',
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -3933,7 +3973,7 @@ YAML
       path_captures => { foo_id => 'a' },
       path_template => '/foo/{foo_id}',
       method => 'GET',
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -3950,7 +3990,7 @@ YAML
       path_template => '/foo/{foo_id}',
       # note: no path_captures
       method => 'GET',
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -4041,7 +4081,7 @@ YAML
     {
       operation_id => 'my_get_operation',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
-      _path_item => { map +($_ => ignore), qw(get delete additionalOperations) },
+      _path_item => { map +($_ => ignore), qw(parameters get delete additionalOperations) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       # note: no path_template or path_captures
@@ -4127,6 +4167,11 @@ YAML
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 paths:
   /foo/{foo_id}:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
     get: {}
 YAML
 
@@ -4136,7 +4181,7 @@ YAML
     {
       path_template => '/foo/{foo_id}',
       method => 'GET',
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
@@ -4152,7 +4197,7 @@ YAML
     {
       method => 'GET',
       path_template => '/foo/{foo_id}',
-      _path_item => { get => ignore },
+      _path_item => { map +($_ => ignore), qw(parameters get) },
       _operation => ignore,
       _operation_path_suffix => '/get',
       operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),

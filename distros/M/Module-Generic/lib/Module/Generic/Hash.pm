@@ -18,7 +18,6 @@ BEGIN
     warnings::register_categories( 'Module::Generic' );
     use parent qw( Module::Generic );
     use vars qw( $VERSION $DEBUG $KEY_OBJECT $NUMBER_RE );
-    use Clone ();
     use Data::Dumper;
     use JSON;
     use Module::Generic::TieHash;
@@ -146,8 +145,11 @@ sub clone
     my $flag = $obj->enable;
     $obj->enable(0) if( $flag );
     my $data = $self->{data};
-    my $clone = Clone::clone( $data );
+    local $@;
+    my $clone = eval{ $self->_deep_clone( $data ) };
+    my $err = $@;
     $obj->enable(1) if( $flag );
+    return( $self->error( "Error cloning hash: $err" ) ) if( length( $err ) );
     return( $self->new( $clone ) );
 }
 

@@ -8,6 +8,6 @@ Locale::CLDR::Transformations - Dummy base class to keep CPAN happy
 
 use version;
 
-our VERSION = version->declare('v0.46.0');
+our VERSION = version->declare('v0.46.1');
 
 1;

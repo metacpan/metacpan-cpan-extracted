@@ -6,7 +6,7 @@ use warnings;
 
 use Video::Frames ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.06';
 
 1;
 
@@ -18,7 +18,7 @@ Video::Frames::Writer - a video as it is written, a frame at a time
 
 =head1 VERSION
 
-Version 0.04
+Version 0.06
 
 =head1 SYNOPSIS
 
@@ -51,6 +51,13 @@ path stays as it was.
 Codes one frame and writes it. The frame is four bytes for each pixel of the
 size the writer was begun with. It is read where it is, and the same scalar
 can be handed over again. Gives the number of frames written so far.
+
+    $video->frame($rgba, $bytes);
+
+A second argument is bytes of the caller's own that travel with the frame,
+inside the video, where L<Video::Frames::Reader/data> finds them. There may
+be as many as the C<frame_data> the writer was begun with. C<undef>, and
+bytes of no length, are a frame with no data.
 
 =head2 end
 

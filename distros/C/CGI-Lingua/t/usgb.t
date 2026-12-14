@@ -6,6 +6,13 @@ use Test::More tests => 56;
 use Test::Needs 'CHI';
 use Test::NoWarnings;
 
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
 BEGIN {
 	use_ok('CGI::Lingua');
 }
@@ -33,7 +40,10 @@ USGB: {
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
 		ok($l->country() eq 'gb');
-		ok($l->locale()->code_alpha2() eq 'gb');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->locale()->code_alpha2() eq 'gb');
+		}
 	}
 	ok(defined($l->requested_language()));
 	cmp_ok($l->requested_language(), 'eq', 'English (United Kingdom)');
@@ -51,7 +61,10 @@ USGB: {
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
 		ok($l->country() eq 'gb');
-		ok($l->locale()->code_alpha2() eq 'gb');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->locale()->code_alpha2() eq 'gb');
+		}
 	}
 	ok(defined($l->requested_language()));
 	ok($l->requested_language() eq 'English (United Kingdom)');
@@ -68,7 +81,10 @@ USGB: {
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
 		ok($l->country() eq 'gb');
-		ok($l->locale()->code_alpha2() eq 'gb');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->locale()->code_alpha2() eq 'gb');
+		}
 	}
 	ok($l->sublanguage_code_alpha2() eq 'us');
 	ok(defined($l->requested_language()));
@@ -86,7 +102,10 @@ USGB: {
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
 		ok($l->country() eq 'gb');
-		ok($l->locale()->code_alpha2() eq 'gb');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->locale()->code_alpha2() eq 'gb');
+		}
 	}
 	ok(defined($l->requested_language()));
 	ok($l->requested_language() eq 'English (United Kingdom)');
@@ -100,7 +119,10 @@ USGB: {
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
 		ok($l->country() eq 'gb');
-		ok($l->locale()->code_alpha2() eq 'gb');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->locale()->code_alpha2() eq 'gb');
+		}
 	}
 	ok(defined($l->requested_language()));
 	cmp_ok($l->requested_language(), 'eq', 'English', 'Requested language is English');
@@ -120,7 +142,10 @@ USGB: {
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
 		ok($l->country() eq 'gb');
-		ok($l->locale()->code_alpha2() eq 'gb');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->locale()->code_alpha2() eq 'gb');
+		}
 	}
 	ok(defined($l->requested_language()));
 	ok($l->requested_language() eq 'English (United States)');

@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Blo - Package for language Anii
 
 package Locale::CLDR::Locales::Blo;
 # This file auto generated from Data\common\main\blo.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -518,6 +518,27 @@ has 'characters' => (
 			main => qr{[aáàâ b c ɖ eéèê ǝ{ǝ́}{ǝ̀}{ǝ̂} ɛ{ɛ́}{ɛ̀}{ɛ̂} f g {gb} h iíìî ɩ{ɩ́}{ɩ̀}{ɩ̂} j k {kp} l mḿ{m̀} nńǹ {ny} ŋ{ŋ́}{ŋ̀} {ŋm} oóòô ɔ{ɔ́}{ɔ̀}{ɔ̂} p r s {sh} t uúùû ʊ{ʊ́}{ʊ̀}{ʊ̂} w y]},
 			numbers => qr{[   \- ‑ , . % ‰ ‱ + 0 1 2² 3³ 4 5 6 7 8 9 {ʲᵃ} {ᵏᵃ}]},
 			punctuation => qr{[_ \- ‐‑ – — ― , ; \: ! ? . … '‘’ ‹ › "“” « » ( ) \[ \] \{ \} § @ * / \\ \& # % ‰ ‱ † ‡ • ‣ ‧ ′ ″ ° < = > | ¦ ~]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<a d h m n o v w x z { } ß ã ä å æ ç ë ï ñ õ ö ø ü ÿ ā ă ć ē ĕ ě ĩ ī ĭ ĳ ň ŋ ō ŏ œ ř š ũ ū ŭ ſ ƒ ƴ ǎ ǐ ǒ ǔ ǝ ɓ ɔ ɗ ə ɛ ɣ ɩ ʊ ʋ ʒ ʼ ̃ ̄ ̌ ̰ ḛ ḭ ṵ ẽ>],
+			main => [qw<a b c e f g h i j k l m n o p r s t u w y { } à á â è é ê ì í î ò ó ô ù ú û ń ŋ ǝ ǹ ɔ ɖ ɛ ɩ ʊ ̀ ́ ̂ ḿ>],
+			numbers => [qw<% + > , ',' , qw< - . 0 1 2 3 4 5 6 7 8 9 { }   ² ³ ʲ ᵃ ᵏ ‑   ‰ ‱>],
+			punctuation => [qw<! " > , '#' , qw< % & ' ( ) * > , ',' , qw< - . / : ; \< = \> ? @ [ \ ] _ { | } ~ ¦ § « ° » ‐ ‑ – — ― ‘ ’ “ ” † ‡ • ‣ … ‧ ‰ ‱ ′ ″ ‹ ›>],
 		};
 	},
 EOT

@@ -405,7 +405,8 @@ OBJECT_INLINE bool check_builtin_type(pTHX_ SV *val, BuiltinTypeID type_id) {
         case TYPE_OBJECT:
             return SvROK(val) && sv_isobject(val);
         case TYPE_REF:
-            return SvROK(val);
+            /* SvROK is the 0x800 flag bit, which a char bool truncates to 0 */
+            return SvROK(val) ? 1 : 0;
         case TYPE_SCALARREF:
             return check_scalarref(aTHX_ val);
         case TYPE_REGEXPREF:

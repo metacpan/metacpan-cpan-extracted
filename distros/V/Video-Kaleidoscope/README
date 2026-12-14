@@ -69,6 +69,15 @@ frame is the colour of its image in every mirror, with nothing allowed for
 rounding. The second reads a written file back and holds every frame of it
 to the frame drawn again.
 
+A video says nothing of itself unless it is asked. It can be given tags and
+a cover, and can say how it was made and have a chapter for each seed:
+
+    kaleidoscope --seed tulip --seed amber --tag title=Tulip --recipe \
+                 --chapters --out tulip.mp4 ff0044 ffd400 0b3d91
+
+    $k->write('tulip.mp4', meta => { title => 'Tulip' }, recipe => 1,
+              chapters => 1);
+
 INSTALLATION
 
 To install this module, run the following commands:

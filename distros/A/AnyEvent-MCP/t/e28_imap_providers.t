@@ -9,7 +9,7 @@ use File::Temp qw(tempfile);
 
 BEGIN {
    eval { require XML::LibXML; require HTTP::Tiny; 1 }
-      or plan skip_all => "Provider discovery dependencies unavailable";
+      or plan skip_all => "requires XML::LibXML HTTP::Tiny";
 }
 
 use lib "lib";
@@ -77,7 +77,7 @@ is_deeply AnyEvent::MCP::IMAP::Providers::parse_index ('["a.com","b.de","invalid
    [qw(a.com b.de)], "ISPDB directory index parsed and validated";
 
 SKIP: {
-   skip "mcp-imap CLI dependencies unavailable", 27
+   skip "requires AnyEvent::Fork AnyEvent::Fork::RPC Term::ReadKey", 27
       unless eval {
          require AnyEvent::Fork::Early;
          require AnyEvent::Fork;

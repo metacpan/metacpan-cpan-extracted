@@ -32,6 +32,11 @@ my $b = png("$dir/b.png", 32, 34);	# 2 x 1 cells
     $out = `$kitty $a $b`;
     is(scalar(() = $out =~ /\n/g), 3, 'two images: one after another');
     is(scalar(() = sent() =~ /\e_Ga=T/g), 2, 'two images: both sent');
+
+    unlink $tty;
+    $out = `$kitty --inline file $a`;
+    like($out, qr/\A\e_Ga=T,U=1,i=\d+,f=100,t=f,/, '--inline: in the output');
+    is(sent(), '', '--inline: nothing to the tty');
 }
 
 # the size

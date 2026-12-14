@@ -100,7 +100,7 @@ Quick way to create a class with feature-rich methods
 
 # VERSION
 
-    v1.5.0
+    v1.8.3
 
 # DESCRIPTION
 
@@ -137,6 +137,10 @@ This methods calls ["init"](#init), which does all the work of setting object pr
 
 ## as\_hash
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 This will recursively transform the object into an hash suitable to be encoded in json.
 
 It does this by calling each method of the object and build an hash reference with the method name as the key and the method returned value as the value.
@@ -150,6 +154,10 @@ It returns the hash reference built
 Alias for ["clear\_error"](#clear_error)
 
 ## clear\_error
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Clear all error from the object and from the available global variable `$ERROR`.
 
@@ -173,11 +181,19 @@ Note that all helper method such as `_set_get_*` use this method when used as mu
 
 ## clone
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Clone the current object if it is of type hash or array reference. It returns an error if the type is neither.
 
 It returns the clone.
 
 ## colour\_close
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 The marker to be used to set the closing of a command line colour sequence.
 
@@ -185,11 +201,19 @@ Defaults to ">"
 
 ## colour\_closest
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with a colour, this returns the closest standard one supported by terminal.
 
 A colour provided can be a colour name, or a 9 digits rgb value or an hexadecimal value
 
 ## colour\_format
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with a hash reference of parameters, this will return a string properly formatted to display colours on the command line.
 
@@ -221,9 +245,17 @@ Parameters are:
 
 ## colour\_max\_depth
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Set or get the maximum level of recursion when processing colourised debugging message with ["message\_colour"](#message_colour)
 
 ## colour\_open
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 The marker to be used to set the opening of a command line colour sequence.
 
@@ -233,6 +265,10 @@ Defaults to "<"
 
     $self->colour_parse( "And {bold light red on white}what about{/} {underline yellow}me too{/} ?" );
     $self->colour_parse( "And {style => 'i|b', color => green}what about{/} {style => 'blink', color => yellow}me{/} ?" );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Parses a string or list of strings containing colour and style formatting tags and returns the string with appropriate ANSI escape codes applied for terminal display. The method supports nested formatting, custom delimiters, and both named colours (e.g., `red`, `light blue`) and RGB/RGBA formats. It is designed to work in both TTY (terminal) and non-TTY environments, with formatting stripped in non-TTY contexts.
 
@@ -395,9 +431,17 @@ See also [Term::ANSIColor](https://metacpan.org/pod/Term%3A%3AANSIColor) for ANS
 
 ## colour\_to\_rgb
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Convert a human colour keyword like `red`, `green` into a rgb equivalent.
 
 ## coloured
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with a colouring preference expressed as the first argument as string, and followed by 1 or more arguments that are concatenated to form the text string to format. For example:
 
@@ -503,6 +547,10 @@ Provided with a file to write to and some data, this will format the string repr
 
 ## dumper
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with some data, and optionally an hash reference of parameters as last argument, this will create a string representation of the data using [Data::Dumper](https://metacpan.org/pod/Data%3A%3ADumper) and return it.
 
 This sets [Data::Dumper](https://metacpan.org/pod/Data%3A%3ADumper) to be terse, to indent, to use `qq` and optionally to not exceed a maximum _depth_ if it is provided in the argument hash reference.
@@ -517,13 +565,25 @@ Same as ["dumper"](#dumper), but using [Data::Printer](https://metacpan.org/pod/
 
 ## dumpto\_printer
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Same as ["dump\_print"](#dump_print) above that is an alias of this method.
 
 ## dumpto\_dumper
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Same as ["dumpto\_printer"](#dumpto_printer) above, but using [Data::Dumper](https://metacpan.org/pod/Data%3A%3ADumper)
 
 ## errno
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Sets or gets an error number.
 
@@ -580,6 +640,8 @@ If you want to use an hash reference instead, you can pass the following paramet
 - `callback`
 
     Specify a code reference such as a reference to a subroutine. This is designed to be called upon error to do some cleanup for example.
+
+    Note that you can also register more callbacks using ["\_register\_error\_callback"](#_register_error_callback) or ["\_error\_callbacks"](#_error_callbacks)
 
 - `class`
 
@@ -713,6 +775,10 @@ You can enable it in your own package by initialising it in your own `init` meth
     }
 
 ## force\_tty
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Set or get this flag that specify whether the environment is running under TTY or not.
 Normally, this is derived automatically with the method ["\_is\_tty"](#_is_tty), but you can use this method to force your code.
@@ -915,6 +981,10 @@ Provided with a list of arguments, this method will check if the first argument 
 Alias for ["message\_colour"](#message_colour)
 
 ## message\_colour
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 This is the same as ["message"](#message), except this will check for colour formatting, which
 ["message"](#message) does not do. For example:
@@ -1246,6 +1316,10 @@ Set or get the object property _quiet_ to true or false. If this is true, no war
 
 ## save
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with some data and a file path, or alternatively an hash reference of options with the properties _data_, _encoding_ and _file_, this will write to the given file the provided _data_ using the encoding _encoding_.
 
 This is designed to simplify the tedious task of write to files.
@@ -1316,6 +1390,10 @@ Alias for ["serialise"](#serialise)
 
 ## subclasses
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with a _CLASS_ value, this method try to guess all the existing sub classes of the provided _CLASS_.
 
 If _CLASS_ is not provided, the class into which was blessed the calling object will
@@ -1351,34 +1429,43 @@ in the module.
 **AUTOLOAD**() will then try hard to process the request.
 For example, let's assue we have a routine **foo**.
 
-It will first, check if an equivalent entry of the routine name that was called exist in
-the hash reference of the object. If there is and that more than one argument were
-passed to this non existing routine, those arguments will be stored as a reference to an
-array as a value of the key in the object. Otherwise the single argument will simply be stored
-as the value of the key of the object.
+It will first, check if an equivalent entry of the routine name that was called exist in the hash reference of the object. If there is and that more than one argument were passed to this non existing routine, those arguments will be stored as a reference to an array as a value of the key in the object. Otherwise the single argument will simply be stored as the value of the key of the object.
 
-Then, if called in list context, it will return a array if the value of the key entry was an array
-reference, or a hash list if the value of the key entry was a hash reference, or finally the value
-of the key entry.
+Then, if called in list context, it will return a array if the value of the key entry was an array reference, or a hash list if the value of the key entry was a hash reference, or finally the value of the key entry.
 
-If this non existing routine that was called is actually defined, the routine will be redeclared and
-the arguments passed to it.
+If this non existing routine that was called is actually defined, the routine will be redeclared and the arguments passed to it.
 
 If this fails too, it will try to check for an AutoLoadable file in `auto/PackageName/routine_name.al`
 
 If the filed exists, it will be required, the routine name linked into the package name space and finally
 called with the arguments.
 
-If the require process failed or if the AutoLoadable routine file did not exist, **AUTOLOAD**() will
-check if the special routine **EXTRA\_AUTOLOAD**() exists in the module. If it does, it will call it and pass
-it the arguments. Otherwise, **AUTOLOAD** will die with a message explaining that the called routine did 
-not exist and could not be found in the current class.
+If the require process failed or if the AutoLoadable routine file did not exist, **AUTOLOAD**() will check if the special routine **EXTRA\_AUTOLOAD**() exists in the module. If it does, it will call it and pass it the arguments. Otherwise, **AUTOLOAD** will die with a message explaining that the called routine did not exist and could not be found in the current class.
 
 # SUPPORT METHODS
 
 Those methods are designed to be called from the package inheriting from [Module::Generic](https://metacpan.org/pod/Module%3A%3AGeneric) to perform various function and speed up development.
 
+## \_\_colour\_data
+
+    my $colour_data = $self->__colour_data;
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
+Returns the embedded colour-name table used internally by ["colour\_to\_rgb"](#colour_to_rgb).
+
+The returned value is a Perl string containing a hash definition whose keys are
+colour names and whose values are RGB triplets.
+
+This method is loaded lazily and is not intended to be called directly.
+
 ## \_\_create\_class
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with an object property name and an hash reference representing a dictionary and this will produce a dynamically created class/module.
 
@@ -1445,10 +1532,6 @@ Alternatively, you can pass an hash reference, instead of the object property na
 
 This is a useful callback when the module instantiation either does not use the `new` method or does not simply take one or multiple arguments, such as when the instantiation method would require an hash of parameters, such as [Email::Address::XS](https://metacpan.org/pod/Email%3A%3AAddress%3A%3AXS)
 
-## \_instantiate\_object
-
-This does the same thing as ["\_\_instantiate\_object"](#__instantiate_object) and the purpose is for this method to be potentially superseded in your own module. In your own module, you would call ["\_\_instantiate\_object"](#__instantiate_object)
-
 ## \_can
 
 Provided with a value and a method name, and this will return true if the value provided is an object that ["can" in UNIVERSAL](https://metacpan.org/pod/UNIVERSAL#can) perform the method specified, or false otherwise.
@@ -1490,7 +1573,81 @@ Provided with some value and a string representing an operator, or an array refe
 
 It returns false otherwise.
 
+## \_dump\_options
+
+    my $str = $self->_dump_options( \%options );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
+Returns a debug-friendly dump of an options hash reference.
+
+The options are sorted by key, converted to a flat array of key/value pairs, and each value is normalised through ["\_str\_val"](#_str_val) before being passed to ["dump"](#dump).
+
+If no hash reference is provided, this returns an empty string.
+
+## \_error\_callbacks
+
+To get a specific callback by name:
+
+    my $code = $self->_error_callbacks( $some_name );
+
+To register a bunch of error callbacks, using an hash reference:
+
+    $self->_error_callbacks({ $some_name => sub{ $some_callback } });
+
+Or, using an array of callbacks
+
+    $self->_error_callbacks( $some_name => sub{ $some_callback }, $some_other => sub{ $other_callback } );
+
+To remove a bunch of error callbacks, using an hash reference:
+
+    $self->_error_callbacks({ $some_name => undef, $some_other => undef });
+
+Or, using an array of callbacks
+
+    $self->_error_callbacks( $some_name => undef, $some_other => undef );
+
+To retrieve all registered error callbacks:
+
+    my $array_ref = $self->_error_callbacks;
+
+This method sets or gets error callbacks. Since the order of callbacks may be important, this method stores the callbacks in an array reference in the property `_error_callbacks` of the instance.
+
+If only one argument is provided, it will be treated as the callback name, and return the associated error callback if any. If there are none, it will return an empty string.
+
+You can also pass an hash reference of callback name and callback code reference, such as:
+
+    $self->_error_callbacks({
+        $some_name => sub{ $some_callback },
+        $some_other => sub{ $other_callback },
+    });
+
+And they will be registered in their alphabetical order.
+
+Or you can pass an array of callback name and callback code reference, such as:
+
+    $self->_error_callbacks(
+        $some_name => sub{ $some_callback },
+        $some_other => sub{ $other_callback },
+    );
+
+and they will be registered in the order provided.
+
+if instead of a code reference, `undef` is provided, then it will remove the error callback for that specified name.
+
+If a value is neither `undef` or a code reference, then this will trigger a fatal exception with `die`.
+
+It returns the array of callback registered.
+
+See also ["\_on\_error"](#_on_error)
+
 ## \_get\_args\_as\_array
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with arguments and this support method will return the arguments provided as an array reference irrespective of whether they were initially provided as array reference or a simple array.
 
@@ -1560,11 +1717,168 @@ Assuming `@_` is `foo bar baz 3 debug 4`
 
 This would set `$ref` to be an hash reference with keys `foo baz debug`
 
+## \_get\_datetime\_regexp
+
+    my $all = $self->_get_datetime_regexp;
+
+    my $re = $self->_get_datetime_regexp( 'iso8601' );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
+Returns the regular expressions used internally to recognise date and datetime strings.
+
+When called without an argument, this returns a hash reference containing all available regular expressions.
+
+When called with a known key, this returns only the corresponding regular expression.
+
+If [DateTime::Lite::TimeZone](https://metacpan.org/pod/DateTime%3A%3ALite%3A%3ATimeZone) v0.5.7 or later is available, its extended timezone aliases are used when building the timezone-aware expressions. Otherwise, the fallback alias list is limited.
+
+Supported keys are:
+
+- `incomplete`
+- `iso8601`
+- `http`
+- `non_standard`
+- `non_standard2`
+- `date_only`
+- `us_short`
+- `eu_short`
+- `us_long`
+- `eu_long`
+- `date_only_eu`
+- `date_roman`
+- `date_digits`
+- `japan`
+- `unix`
+- `relative`
+- `all`
+
+The regular expressions are set dynamically in the following global variables:
+
+- `$PARSE_DATE_FRACTIONAL1_RE`
+
+    Match dates like `2026-06-30T18:10:30`, `2026-06-30T18:10:30+0900`, `2026-06-30T18:10:30+JST`, `2026-06-30T18:10:30 JST`
+
+- `$PARSE_DATE_WITH_MILI_SECONDS_RE`
+
+    Match dates like:
+
+    - `2019-06-19 23:23:57.000000000+0900`
+    - `2019-06-20 11:02:36.306917+09` (e.g.: from PostgreSQL)
+    - `2019-06-20 02:03:14` (e.g.: from SQLite)
+    - `2019-06-20 11:04:01` (e.g.: from MySQL)
+    - `2019-06-20T11:08:27` (e.g.: ISO 8601)
+    - `2019-06-20T11:08:27Z` (e.g.: ISO 8601)
+    - `2022-11-17T08:12:31+0900`
+
+- `$PARSE_DATE_HTTP_RE`
+
+    Match dates like `Sun, 06 Oct 2019 06:41:11 GMT` which is used in HTTP protocol.
+
+- `$PARSE_DATE_NON_STDANDARD_RE`
+
+    Match dates like:
+
+    - `12 March 2001 17:07:30 JST`
+    - `12-March-2001 17:07:30 JST`
+    - `12/March/2001 17:07:30 JST`
+    - `12 March 2001 17:07`
+    - `12 March 2001 17:07 JST`
+    - `12 March 2001 17:07:30+0900`
+    - `12 March 2001 17:07:30 +0900`
+    - `Monday, 12 March 2001 17:07:30 JST`
+    - `Monday, 12 Mar 2001 17:07:30 JST`
+    - `03/Feb/1994:00:00:00 0000`
+
+- `$PARSE_DATE_NON_STDANDARD2_RE`
+
+    Match dates like:
+
+    - `Fri Mar 25 12:18:36 2011`
+    - `Fri Mar 25 12:16:25 ADT 2011`
+    - `Fri Mar 25 2011`
+
+- `$PARSE_DATE_ONLY_RE`
+
+    Match dates like:
+
+    - `2019-06-20`
+    - `2019/06/20`
+    - `2016.04.22`
+
+- `$PARSE_DATE_ONLY_US_SHORT_RE`
+
+    Match dates like `2014, Feb 17`
+
+- `$PARSE_DATE_ONLY_EU_SHORT_RE`
+
+    Match dates like `17 Feb, 2014`
+
+- `$PARSE_DATE_ONLY_US_LONG_RE`
+
+    Match dates like `February 17, 2009`
+
+- `$PARSE_DATE_ONLY_EU_LONG_RE`
+
+    Match dates like `15 July 2021`
+
+- `$PARSE_DATE_DOTTED_ONLY_EU_RE`
+
+    Match dates like:
+
+    - `22.04.2016`
+    - `22-04-2016`
+    - `17. 3. 2018.`
+
+- `$PARSE_DATE_ROMAN_RE`
+
+    Match dates like:
+
+    - `17.III.2020`
+    - `117. III. 2018.`
+
+- `$PARSE_DATE_DIGITS_ONLY_RE`
+
+    Match dates like `20030613`
+
+- `$PARSE_DATETIME_JP_RE`
+
+    Match dates like:
+
+    - `2021年7月14日`
+    - `令和3年7月14日`
+    - `2021年7月14日18時7分10秒`
+    - `2021年7月14日18時7分`
+    - `令和3年7月14日18時7分10秒`
+    - `令和3年7月14日18時7分`
+
+- `$PARSE_DATE_TIMESTAMP_RE`
+
+    Match dates like `1751538797` which is an epoch value,
+
+- `$PARSE_DATETIME_RELATIVE_RE`
+
+    Match relative dates like:
+
+    - `+3Y`, `+3y`, `+3M`, `+3D`, `+3d`, `+3h`, `+3m`, `+3s`
+    - `3Y`, `3y`, `3M`, `3D`, `3d`, `3h`, `3m`, `3s`
+    - `-3Y`, `-3y`, `-3M`, `-3D`, `-3d`, `-3h`, `-3m`, `-3s`
+
+- `$PARSE_DATES_ALL_RE`
+
+    This is a regular expression that combines all of the above.
+
 ## \_get\_symbol
 
     my $obj = My::Class->new;
     my $sym = $obj->_get_symbol( '$VERSION' );
     my $sym = $obj->_get_symbol( 'Other::Class' => '$VERSION' );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 This returns the symbol for the given variable in the current package, or, if a package is explicitly specified, in that package.
 
@@ -1588,6 +1902,10 @@ This will return a [Devel::StackTrace](https://metacpan.org/pod/Devel%3A%3AStack
 
 ## \_has\_base64
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with a value and this returns an array reference containing 2 code references: one for encoding and one for decoding.
 
 Value provided can be a simple true value, such as `1`, and then `_has_base64` will check if [Crypt::Misc](https://metacpan.org/pod/Crypt%3A%3AMisc) and [MIME::Base64](https://metacpan.org/pod/MIME%3A%3ABase64) are installed on the system and will use in priority [MIME::Base64](https://metacpan.org/pod/MIME%3A%3ABase64)
@@ -1602,6 +1920,10 @@ Finally, the value provided can be a module class name. `_has_base64` knows only
     my $bool = $obj->_has_symbol( '$VERSION' );
     my $bool = $obj->_has_symbol( 'Other::Class' => '$VERSION' );
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 This returns true (1) if the specified variable exists in the current package, or, if a package is explicitly specified, in that package. It returns false (0) if the package does not have that variable.
 
 Variables can be `scalar` with `$`, `array` with `@`, `hash` with `%`, or `code` with `&`
@@ -1610,11 +1932,19 @@ If an error occurs, it sets an [error object](https://metacpan.org/pod/Module%3A
 
 ## \_implement\_freeze\_thaw
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with a list of package names and this method will implement in each of them the subroutines necessary to handle [Storable::Improved](https://metacpan.org/pod/Storable%3A%3AImproved) (or the legacy [Storable](https://metacpan.org/pod/Storable)), [CBOR](https://metacpan.org/pod/CBOR%3A%3AXS) and [Sereal](https://metacpan.org/pod/Sereal) serialisation.
 
 In effect, it will check that the subroutines `FREEZE`, `THAW`, `STORABLE_freeze` and `STORABLE_thaw` exists or sets up simple ones if they are not defined.
 
 This works for packages that use hash-based objects. However, you need to make sure there is no specific package requirements, and if there is, you might need to customise those subroutines by yourself.
+
+## \_instantiate\_object
+
+This does the same thing as ["\_\_instantiate\_object"](#__instantiate_object) and the purpose is for this method to be potentially superseded in your own module. In your own module, you would call ["\_\_instantiate\_object"](#__instantiate_object)
 
 ## \_is\_a
 
@@ -1635,6 +1965,10 @@ Of course, if you are sure the object is actually an object, then you can direct
     }
 
 ## \_is\_array
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with some data, this checks if the data is of type array, even if it is an object.
 
@@ -1689,9 +2023,17 @@ If you are running under mod\_perl, this method will use ["loaded" in Apache2::M
 
 ## \_is\_code
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with some value, possibly, undefined, and this returns true if it is a `CODE`, such as a subroutine reference or an anonymous subroutine, or false otherwise.
 
 ## \_is\_empty
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 This checks if a value was provided, and if it is defined, or if it has a positive length, or is a scalar object that has the method `defined`, which returns false.
 
@@ -1699,13 +2041,21 @@ Based on those checks, it returns true (1) if it appears the value is undefined 
 
 ## \_is\_glob
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with some value, possibly, undefined, and this returns true if it is a filehandle, or false otherwise.
 
 ## \_is\_hash
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Same as ["\_is\_array"](#_is_array), but for hash reference.
 
-You can pass also the additional argument `strict`, in which case, this will apply only to non-objects.
+You can pass also the additional argument `strict` or alternatively `native`, in which case, this will apply only to non-objects.
 
 For example:
 
@@ -1715,8 +2065,14 @@ For example:
     say $this->_is_hash( $obj ); # true
     # but...
     say $this->_is_hash( $obj => 'strict' ); # false
+    # or, alternatively
+    say $this->_is_hash( $obj => 'native' ); # false
 
 ## \_is\_integer
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Returns true if the value provided is an integer, or false otherwise. A valid value includes an integer starting with `+` or `-`
 
@@ -1726,21 +2082,41 @@ Returns true if the given IP has a syntax compliant with IPv4 or IPv6 including 
 
 ## \_is\_number
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Returns true if the provided value looks like a number, false otherwise.
 
 ## \_is\_object
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with some data, this checks if the data is an object. It uses ["blessed" in Scalar::Util](https://metacpan.org/pod/Scalar%3A%3AUtil#blessed) to achieve that purpose.
 
 ## \_is\_overloaded
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with some value, presumably an object, and this will return true if it is overloaded in some way, or false if it is not.
 
 ## \_is\_scalar
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Provided with some data, this checks if the data is of type scalar reference, e.g. `SCALAR(0x7fc0d3b7cea0)`, even if it is an object.
 
 ## \_is\_tty
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Returns true if the program is attached to a tty (terminal), meaning that it is run interactively, or false otherwise, such as when its output is piped.
 
@@ -1760,6 +2136,10 @@ An empty string or `undef` can be provided and will not be checked.
 
     say $obj->_is_version( $vers ) ? "ok" : "not ok"; # ok
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 This takes a string, and checks if it looks like a version number based on a regular expression taken from [Changes::Version](https://metacpan.org/pod/Changes%3A%3AVersion)
 
 Returns true (`1`) upon success or false `0` if the string does not look like a version number.
@@ -1772,6 +2152,10 @@ Returns true (`1`) upon success or false `0` if the string does not look like a 
     # possible types are: scalar, array, hash and code
     # specify a type to get only the symbols of that type
     my @symbols = $obj->_list_symbols( 'My::Class' => 'scalar' );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 This returns a list of all the symbols for the current package, or, if a package is explicitly specified, from that package.
 
@@ -1813,6 +2197,38 @@ Possible options are:
 - `version`
 
     The minimum version for this class to load. This value is passed directly to ["use" in perlfunc](https://metacpan.org/pod/perlfunc#use)
+
+## \_looks\_like\_path
+
+    my $bool = $self->_looks_like_path( $value );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
+Returns true if the supplied scalar looks like a filesystem path.
+
+This is a conservative heuristic used to distinguish likely path values from ordinary strings.
+
+It rejects undefined values, references, strings containing control characters, URL-like strings, non-file URI schemes such as `mailto:`, and simple email-like strings.
+
+It recognises common path forms such as Windows drive paths, UNC paths, home expansion paths, relative paths, strings containing directory separators, and simple filenames with an extension.
+
+This method does not check whether the path exists on disk.
+
+## \_refaddr
+
+    my $addr = $self->_refaddr( $ref );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
+Returns the internal reference address of the supplied reference.
+
+This is a thin wrapper around `Scalar::Util::refaddr`, and is currently implemented in XS when available.
+
+If no value is provided, or if the supplied value is undefined, this returns `undef`.
 
 ### THREAD SAFETY WARNING
 
@@ -1858,9 +2274,17 @@ As of version `0.29.6`, this is an alias for ["\_set\_get\_callback"](#_set_get_
 
 ## \_obj2h
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 This ensures the module object is an hash reference, such as when the module object is based on a file handle for example. This permits [Module::Generic](https://metacpan.org/pod/Module%3A%3AGeneric) to work no matter what is the underlying data type blessed into an object.
 
 ## \_on\_error
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Sets or gets a code reference, acting as a callback that will be triggered upon call to ["error"](#error) or ["pass\_error"](#pass_error) with an error.
 
@@ -1869,6 +2293,10 @@ Sets or gets a code reference, acting as a callback that will be triggered upon 
     return( $self->pass_error( $another_error_object ) ) if( $something_bad_happened );
 
 ## \_parse\_timestamp
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with a string representing a date or datetime, and this will try to parse it and return a [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object. It will also create a [DateTime::Format::Lite](https://metacpan.org/pod/DateTime%3A%3AFormat%3A%3ALite) to preserve the original date/datetime string representation and assign it to the [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object. So when the [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object is stringified, it displays the same string that was originally parsed.
 
@@ -1944,6 +2372,22 @@ Supported formats are:
 - 'now'
 
     The word now will set the return value to the current date and time
+
+## \_register\_error\_callback
+
+    $self->_register_error_callback( $name => $code_reference );
+
+This takes a callback name, and a code reference, and register the error callback for that specified name.
+
+Note that the order in which the callbacks are registered matters and they will be called by ["error"](#error) in that same order.
+
+It returns the current instance for chaining.
+
+## \_remove\_error\_callback
+
+    my $old_callback_code_reference = $self->_remove_error_callback( $name );
+
+This takes an error callback name, and remove its associated entry, and return the previously registered code reference.
 
 ## \_set\_get
 
@@ -2455,6 +2899,10 @@ And this would store an array reference containing 2 objects with the above data
 
 ## \_set\_get\_class\_array\_object
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 Same as ["\_set\_get\_class\_array"](#_set_get_class_array), but this returns an [array object](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3AArray) instead of just a perl array.
 
 When called in list context, it will return its values as a list, otherwise it will return an [array object](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3AArray)
@@ -2529,7 +2977,11 @@ or
         tz => 'UTC',
     }, @_ ) ); }
 
-Provided with an object property name and asome date or datetime string and this will attempt to parse it and save it as a [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object.
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
+Provided with an instance property name and some date or datetime string and this will attempt to parse it and save it as a [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object. Of course, if a [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) or [DateTime](https://metacpan.org/pod/DateTime) object is already provided, it will be re-used.
 
 If the data is a 10 digits integer, this will treat it as a unix timestamp.
 
@@ -2542,6 +2994,8 @@ Even if there is no value set, and this method is called in chain, it returns a 
     $object->created->iso8601
 
 Of course, the value of `iso8601` will be empty since this is a fake method produced by [Module::Generic::Null](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3ANull). The return value of a method should always be checked.
+
+If the option `prefer_dt_lite` was provided, this will convert the [DateTim](https://metacpan.org/pod/DateTim) object passed to a [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object.
 
 Alternatively, you can provide an hash reference instead of a field name, and pass additional parameters, such as:
 
@@ -2569,6 +3023,10 @@ Alternatively, you can provide an hash reference instead of a field name, and pa
 
     An optional format that will be used to create a [DateTime::Format::Lite](https://metacpan.org/pod/DateTime%3A%3AFormat%3A%3ALite) that will be attached to the [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object.
 
+- `prefer_dt_lite`
+
+    Converts the [DateTime](https://metacpan.org/pod/DateTime) object provided to a [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) object.
+
 - `tz`
 
     A string representing the time zone for the the datetime.
@@ -2593,6 +3051,10 @@ Alternatively, you can provide an hash reference instead of a field name, and pa
             },
         },
     }, @_ ) ); }
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 This support method handles `enum` values, i.e. a list of allowed values that can be set.
 
@@ -2824,6 +3286,10 @@ Alternatively, you can provide an hash reference instead of a field name, and pa
     The object property name
 
 ## \_set\_get\_hash\_as\_object
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
 
 Provided with an object property name, an optional class name and an hash reference and this does the same as in ["\_set\_get\_hash"](#_set_get_hash), except it will create a class/package dynamically with a method for each of the hash keys, so that you can call the hash keys as method.
 
@@ -3752,6 +4218,10 @@ When called in get mode, it will convert any value pre-set, if any, into a versi
         value => $a_code_reference,
     );
 
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
 This method is used to dynamically add a new symbol to a given class, a.k.a. package. A proper symbol type can only be an array reference, an hash reference, a scalar, a code reference, or a glob. This is useful for metaprogramming or creating dynamically extensible APIs.
 
 This takes the following options:
@@ -3873,6 +4343,121 @@ This takes a value, possibly an object, especially one that stringifies, and it 
 This does the same thing as `overload::StrVal`, expect it handles undefined value, and is called on your class object.
 
 If the value provided is `undef`, or if no value was provided at all, this will simply return an empty string `''`. This is designed so perl will not warn of undefined value being used.
+
+## \_subinfo
+
+    my $name = $self->_subinfo;
+
+    # __SUB__ is available only from perl v5.16.0
+    my $name = $self->_subinfo( __SUB__ );
+
+    my
+    (
+        $name,
+        $fullname,
+        $package,
+        $file,
+        $line,
+        $is_anon,
+        $is_closure,
+        $is_xsub,
+        $prototype,
+        $info
+    ) = $self->_subinfo( __SUB__ );
+
+This is an on-demand private method, which means it only exist as a string, and dynamically loaded (via `eval`) the first time it is called.
+
+This reduces memory footprint when the method is not used.
+
+Returns information about a subroutine.
+
+When called in scalar context, this returns only the short subroutine name.
+
+When called in list context, this returns the following values in order:
+
+- 0. The short subroutine name.
+- 1. The fully-qualified subroutine name.
+- 2. The package (class) where the subroutine is defined.
+- 3. The filename where the subroutine was compiled.
+- 4. The line number where the subroutine starts.
+- 5. A boolean indicating whether the subroutine is anonymous.
+- 6. A boolean indicating whether the subroutine is a closure (captures lexical variables from an outer scope).
+- 7. A boolean indicating whether the subroutine is an XSUB.
+- 8. The subroutine prototype, if any.
+- 9. A hash reference containing all of the above information using named keys.
+
+The returned hash reference contains the following keys:
+
+    {
+        name       => 'foo',
+        fullname   => 'My::Package::foo',
+        class      => 'My::Package',
+        package    => 'My::Package',
+        file       => '/path/to/module.pm',
+        line       => 123,
+        is_anon    => 0,
+        is_closure => 0,
+        is_xsub    => 0,
+        prototype  => '$$',
+    }
+
+This method accepts an optional code reference.
+
+When omitted, the caller subroutine is automatically detected.
+
+For named subroutines, simply calling:
+
+    my $name = $self->_subinfo;
+
+is usually sufficient.
+
+For anonymous subroutines or closures, passing `__SUB__` is recommended:
+
+    my $info = $self->_subinfo( __SUB__ );
+
+Otherwise the automatic caller detection may identify the enclosing named subroutine instead of the anonymous subroutine currently executing.
+
+An [error object](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3AException) is set, and `undef` is returned in scalar context, or an empty list is returned in list context if the supplied argument is not a valid code reference.
+
+This method is implemented entirely in pure Perl using the core module [B](https://metacpan.org/pod/B) and supports Perl v5.16.0 and later.
+
+**Note:**
+
+The `is_anon` and `is_closure` flags are independent.
+
+An anonymous subroutine is not necessarily a closure, and a named subroutine may be a closure if it captures lexical variables from an outer scope.
+
+## \_subname
+
+    my $name = $self->_subname;
+
+    my $name = $self->_subname( __SUB__ );
+
+Returns the short name of a subroutine.
+
+This is a convenience wrapper around ["\_subinfo"](#_subinfo) that always returns the short subroutine name in scalar context.
+
+If a code reference is provided, information is retrieved for that subroutine:
+
+    my $name = $self->_subname( __SUB__ );
+
+Otherwise, the caller subroutine is automatically detected:
+
+    sub foo
+    {
+        my $name = $self->_subname;   # "foo"
+    }
+
+For anonymous subroutines and closures, passing `__SUB__` is recommended to ensure the correct subroutine is identified:
+
+    my $closure = sub
+    {
+        my $name = $self->_subname( __SUB__ );
+    };
+
+If the supplied argument is not a valid code reference, an exception is returned.
+
+See ["\_subinfo"](#_subinfo) for the complete list of information available.
 
 ## \_to\_array\_object
 

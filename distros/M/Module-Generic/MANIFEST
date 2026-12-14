@@ -6,6 +6,7 @@ lib/Module/Generic/Array.pm
 lib/Module/Generic/Array.pod
 lib/Module/Generic/Boolean.pm
 lib/Module/Generic/Boolean.pod
+lib/Module/Generic/Clone.pm
 lib/Module/Generic/DateTime.pm
 lib/Module/Generic/DateTime/Interval.pod
 lib/Module/Generic/Dynamic.pm
@@ -85,6 +86,9 @@ t/31.global.t
 t/32.file_magic.t
 t/33.xs_methods.t
 t/34.subinfo.t
+t/35.number_raw.t
+t/36.deep_clone.t
+t/37.clone_fallback.t
 t/90.pod.t
 t/91.coverage.t
 t/93.signature.t

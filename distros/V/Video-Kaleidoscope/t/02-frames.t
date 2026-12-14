@@ -58,23 +58,34 @@ require Video::Kaleidoscope;
 
 # Where Video::Frames cannot be had, loading croaks in words that name it.
 # Each case is a program of its own, so that this one keeps the module it
-# has.
+# has. The program is begun with a list and no fork: this test's own
+# standard output and standard error are pointed at one file while it runs,
+# and put back. The file is read as text, so a line ends "\n" on every
+# system.
 sub loaded_with {
     my ($before) = @_;
     require File::Temp;
     my ($fh, $program) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
     print {$fh} $before, "\nuse Video::Kaleidoscope;\nprint \"loaded\\n\";\n";
     close $fh or die "cannot write $program: $!";
+    my ($held, $said) = File::Temp::tempfile(SUFFIX => '.txt', UNLINK => 1);
+    close $held or die "cannot make $said: $!";
     my @inc = map { "-I$_" } grep { !ref } @INC;
-    my $pid = open my $child, '-|';
-    die "cannot fork: $!" unless defined $pid;
-    if (!$pid) {
-        open STDERR, '>&', \*STDOUT or die "cannot join the two: $!";
-        exec { $^X } $^X, @inc, $program or die "cannot run $^X: $!";
-    }
-    my $out = do { local $/; <$child> };
-    close $child;
-    return $out;
+    open my $keep_out, '>&', \*STDOUT or die "cannot keep standard output: $!";
+    open my $keep_err, '>&', \*STDERR or die "cannot keep standard error: $!";
+    open STDOUT, '>', $said or die "cannot write $said: $!";
+    open STDERR, '>&', \*STDOUT or die "cannot join the two: $!";
+    my $ran = system { $^X } $^X, @inc, $program;
+    my $why = $!;
+    open STDOUT, '>&', $keep_out or die "cannot put standard output back: $!";
+    open STDERR, '>&', $keep_err or die "cannot put standard error back: $!";
+    close $keep_out;
+    close $keep_err;
+    die "cannot run $^X: $why" if $ran == -1;
+    open my $in, '<', $said or die "cannot read $said: $!";
+    my $out = do { local $/; <$in> };
+    close $in;
+    return $out // '';
 }
 
 {
@@ -106,6 +117,9 @@ BEGIN {
         my ($method, @with) = @$asked;
         print eval { $k->$method(@with); 1 } ? "$method went on\n" : "refused: $@";
     }
+    # With a list of items to write, from a Video::Frames that is not one.
+    *Video::Frames::_abi_items = sub { [ "\0" x 1024 ] };
+    print eval { $k->write('never.mp4', meta => { title => 'Tulip' }); 1 } ? "write went on\n" : "with a title, refused: $@";
     print -e 'never.mp4' ? "a file was made\n" : "no file was made\n";
     exit 0;
 }
@@ -115,6 +129,7 @@ PROGRAM
     like($out, qr/^the mirrors hold$/m, 'and its mirrors still hold');
     like($out, qr/^refused: write: Video::Frames refused: Video::Frames is not here at /m, 'writing says that Video::Frames refused');
     like($out, qr/^refused: decodes: Video::Frames refused: Video::Frames is not here at /m, 'and so does reading back');
+    like($out, qr/^with a title, refused: write: Video::Frames refused: Video::Frames is not here at /m, 'and writing with something for the video to say');
     like($out, qr/^refused: play: the frames could not be shown at /m, 'and playing says the frames could not be shown');
     like($out, qr/^no file was made$/m, 'and no file is made');
 

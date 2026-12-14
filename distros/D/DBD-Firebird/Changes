@@ -1,4 +1,22 @@
 Revision history for Perl extension DBD::Firebird.
+1.64 [2026-12-13]
+ * Services API: repair does what gfix -validate, -full, -no_update,
+   -ignore, -mend, -kill, -icu and -upgrade do. limbo lists the
+   transactions in limbo of a database; commit_limbo, rollback_limbo and
+   recover_limbo resolve them. See DBD::Firebird::Service
+ * $dbh->func('fb_prepare_transaction'): the first phase of a two-phase
+   commit
+ * New test t/services-repair.t
+
+1.63 [2026-12-13]
+ * ARRAY columns are supported: fetched as references to Perl arrays,
+   nested once per dimension, and stored from such references bound to a
+   parameter. Elements are converted like columns of their type. They were
+   fetched as the string "** array **" and could not be written.
+   See ARRAYS in DBD::Firebird
+ * TYPE of an ARRAY column is SQL_ARRAY (50); it was -9540 or -9541
+ * New test t/dbi-arrays.t
+
 1.62 [2026-12-12]
  * Column, alias and table names of more than 31 bytes (Firebird 4.0+) are
    no longer cut: in NAME, fb_table and so the keys of fetchrow_hashref.

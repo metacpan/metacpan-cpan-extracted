@@ -15,6 +15,8 @@ use warnings;
 use CHI;
 use File::Temp ();
 use Readonly;
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Mockingbird;
 use Test::Most;
 
@@ -58,6 +60,7 @@ sub _block_network {
 	local $SIG{__WARN__} = sub { };	# prototype mismatch on get($)
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
 	Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef }) if $HAS_LWP;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 	Test::Mockingbird::mock('LWP::Simple', 'get', sub { undef }) if $HAS_LWP_SM;
 }
 

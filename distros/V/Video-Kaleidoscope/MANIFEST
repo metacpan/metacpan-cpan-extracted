@@ -72,8 +72,12 @@ t/44-mirrors-named.t
 t/50-video.t
 t/51-decodes.t
 t/52-written.t
+t/53-meta.t
+t/54-recipe.t
+t/55-chapters.t
 t/60-surface.t
 t/70-program.t
+t/71-program-meta.t
 t/80-space.t
 t/81-room.t
 t/82-solids.t
@@ -114,6 +118,7 @@ t/written-files.pl
 xs/cli.xs
 xs/doors.xs
 xs/kaleidoscope.xs
+xt/apple-meta.t
 xt/apple-reader.t
 xt/boilerplate.t
 xt/every-arrangement.t
@@ -122,6 +127,7 @@ xt/harness-objects.t
 xt/no-float.t
 xt/program-terminal.t
 xt/synopsis.t
+xt/windows-children.t
 xt/windows-names.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

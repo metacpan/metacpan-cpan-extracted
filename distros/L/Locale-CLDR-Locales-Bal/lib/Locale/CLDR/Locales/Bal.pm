@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Bal - Package for language Baluchi
 
 package Locale::CLDR::Locales::Bal;
 # This file auto generated from Data\common\main\bal.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -214,6 +214,27 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['آ', 'ا', '{ای}', '{اێ}', '{ائی}', 'ب', 'پ', 'ت', 'ٹ', 'ج', 'چ', 'د', 'ڈ', 'ر', 'ڑ', 'ز', 'ژ', 'س', 'ش', 'ف', 'ک', 'گ', 'ل', 'م', 'ن', 'و', 'ه', 'ی'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<ء أ ؤ إ ة ث ح خ ذ ص ض ط ظ ع غ ف ق ً ٔ ں ھ ہ>],
+			index => ['آ', 'ا', '{ای}', '{اێ}', '{ائی}', 'ب', 'پ', 'ت', 'ٹ', 'ج', 'چ', 'د', 'ڈ', 'ر', 'ڑ', 'ز', 'ژ', 'س', 'ش', 'ف', 'ک', 'گ', 'ل', 'م', 'ن', 'و', 'ه', 'ی'],
+			main => [qw<آ ئ ا ب ت ج د ر ز س ش ل م ن ه و َ ُ ِ ّ ْ ٹ پ چ ڈ ڑ ژ ک گ ۆ ی ێ ے>],
+			punctuation => [qw<! " ' . : « » ، ؛ ؟ ‹ ›>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['آ', 'ا', '{ای}', '{اێ}', '{ائی}', 'ب', 'پ', 'ت', 'ٹ', 'ج', 'چ', 'د', 'ڈ', 'ر', 'ڑ', 'ز', 'ژ', 'س', 'ش', 'ف', 'ک', 'گ', 'ل', 'م', 'ن', 'و', 'ه', 'ی'] };
 },
 );
 

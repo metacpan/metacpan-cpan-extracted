@@ -3,6 +3,7 @@ use warnings;
 
 use 5.024000;
 use ExtUtils::MakeMaker;
+use Module::Metadata;
 
 # See lib/ExtUtils/MakeMaker.pm for details of how to influence
 # the contents of the Makefile that is written.
@@ -11,6 +12,11 @@ WriteMakefile(
     AUTHOR            => 'Robin Murray <mvsjes@cpan.org>',
     ABSTRACT_FROM     => 'lib/Google/RestApi.pm',
     VERSION_FROM      => 'lib/Google/RestApi.pm',
+    MIN_PERL_VERSION  => '5.024000',
+    CONFIGURE_REQUIRES => {
+      'ExtUtils::MakeMaker' => '6.48',   # for MIN_PERL_VERSION.
+      'Module::Metadata'    => 0,
+    },
     PREREQ_PM         => {
       'aliased'                         => 0,
       'autodie'                         => 0,
@@ -22,6 +28,7 @@ WriteMakefile(
       'Furl'                            => 0,
       'HTTP::Daemon'                    => 0,
       'Hash::Merge'                     => 0,
+      'HTTP::Request'                   => 0,
       'JSON::MaybeXS'                   => 0,
       'List::MoreUtils'                 => 0,
       'List::Util'                      => 0,
@@ -62,6 +69,8 @@ WriteMakefile(
     META_MERGE        => {
       "meta-spec" => { version => 2 },
       no_index    => { directory => ['tutorial'] },
+      # list every package explicitly so the indexers don't have to guess.
+      provides    => Module::Metadata->provides(dir => 'lib', version => 2),
       resources   => {
         repository => {
           type => 'git',

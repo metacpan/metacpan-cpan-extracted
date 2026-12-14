@@ -6,6 +6,13 @@ use warnings;
 use Test::Most tests => 33;
 use Test::Log::Abstraction;
 
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
 BEGIN {
 	use_ok('CGI::Lingua');
 }
@@ -45,8 +52,11 @@ LANGUAGES: {
 	ok($l->isa('CGI::Lingua'));
 	SKIP: {
 		skip 'Tests require Internet access', 2 unless(-e 't/online.enabled');
-		ok($l->language() eq 'English');
-		ok($l->requested_language() eq 'English');
+		SKIP: {
+			skip 'Locale::Object database absent', 2 unless $HAS_DB;
+			ok($l->language() eq 'English');
+			ok($l->requested_language() eq 'English');
+		}
 	}
 
 	$ENV{'HTTP_ACCEPT_LANGUAGE'} = 'en-gb,en;q=0.5';
@@ -84,12 +94,18 @@ LANGUAGES: {
 	ok($l->isa('CGI::Lingua'));
 	SKIP: {
 		skip 'Tests require Internet access', 6 unless(-e 't/online.enabled');
-		ok($l->name() eq 'English');
-		ok(defined($l->code_alpha2()));
-		ok($l->code_alpha2() eq 'en');
+		SKIP: {
+			skip 'Locale::Object database absent', 3 unless $HAS_DB;
+			ok($l->name() eq 'English');
+			ok(defined($l->code_alpha2()));
+			ok($l->code_alpha2() eq 'en');
+		}
 
 		ok(defined $l->requested_language());
-		ok($l->requested_language() =~ /English/);
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->requested_language() =~ /English/);
+		}
 		ok($l->country() eq 'gb');
 	}
 }

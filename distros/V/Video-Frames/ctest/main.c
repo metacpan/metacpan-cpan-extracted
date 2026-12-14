@@ -12,6 +12,10 @@
 #include "vidfrm/cavlc.h"
 #include "vidfrm/filter.h"
 #include "vidfrm/read.h"
+#include "vidfrm/boxes.h"
+#include "vidfrm/tables.h"
+#include "vidfrm/meta.h"
+#include "vidfrm/amend.h"
 #include "vidfrm/decode.h"
 #include "vidfrm/show.h"
 #include "vidfrm/abi.h"
@@ -2395,6 +2399,900 @@ static void nowhere_checks(void)
     free(frame);
 }
 
+/* ---- metadata, Phase 01: the walker and the tables ------------------------- */
+
+static void put32(uint8_t *at, uint32_t n)
+{
+    at[0] = (uint8_t)(n >> 24);
+    at[1] = (uint8_t)(n >> 16);
+    at[2] = (uint8_t)(n >> 8);
+    at[3] = (uint8_t)n;
+}
+
+static void box_checks(void)
+{
+    uint8_t run[64];
+    vidfrm_span in, whole, inside, found;
+    vidfrm_tables t;
+    uint64_t places[4];
+    uint32_t sizes[4];
+    char name[4];
+
+    memset(run, 0, sizeof run);
+    put32(run, 12);
+    memcpy(run + 4, "abcd", 4);
+    put32(run + 12, 1);
+    memcpy(run + 16, "wide", 4);
+    put32(run + 24, 20);
+    put32(run + 32, 0);
+    memcpy(run + 36, "last", 4);
+    in.at  = run;
+    in.len = 44;
+    check(vidfrm_box_next(&in, name, &whole, &inside) && memcmp(name, "abcd", 4) == 0 && whole.len == 12 && inside.len == 4,
+          "boxes: a box is given with its name, its whole and what it holds");
+    check(vidfrm_box_next(&in, name, NULL, &inside) && memcmp(name, "wide", 4) == 0 && inside.len == 4 && inside.at == run + 28,
+          "boxes: a length of 64 bits");
+    check(vidfrm_box_next(&in, name, &whole, NULL) && memcmp(name, "last", 4) == 0 && whole.len == 12 && in.len == 0,
+          "boxes: a length of 0 runs to the end");
+    check(!vidfrm_box_next(&in, name, &whole, &inside), "boxes: and nothing follows it");
+    in.at  = run;
+    in.len = 44;
+    check(vidfrm_box_child(in, "last", 0, &found) && found.len == 4 && !vidfrm_box_child(in, "last", 1, &found)
+          && !vidfrm_box_child(in, "none", 0, &found), "boxes: a box is found by its name, and not past the last of that name");
+    in.len = 11;
+    check(!vidfrm_box_next(&in, name, &whole, &inside) && in.at == run && in.len == 11, "boxes: a box longer than what is left is no box");
+    put32(run, 7);
+    in.len = 44;
+    check(!vidfrm_box_next(&in, name, &whole, &inside), "boxes: nor is one shorter than its head");
+    in.at  = run + 12;
+    in.len = 15;
+    check(!vidfrm_box_next(&in, name, &whole, &inside), "boxes: nor a length of 64 bits with no room for it");
+    put32(run + 24, 15);
+    in.len = 32;
+    check(!vidfrm_box_next(&in, name, &whole, &inside), "boxes: nor a length of 64 bits shorter than its head");
+    in.len = 20;
+    check(vidfrm_box_holds(in, 8, 3, 4) && !vidfrm_box_holds(in, 8, 4, 4) && !vidfrm_box_holds(in, 21, 0, 4),
+          "boxes: a count is held to the room its box has");
+
+    /* The tables of a track with one sample size and one chunk. */
+    memset(run, 0, sizeof run);
+    put32(run, 20);
+    memcpy(run + 4, "stsz", 4);
+    put32(run + 12, 5);
+    put32(run + 16, 2);
+    put32(run + 20, 28);
+    memcpy(run + 24, "stsc", 4);
+    put32(run + 32, 1);
+    put32(run + 36, 1);
+    put32(run + 40, 2);
+    put32(run + 44, 1);
+    put32(run + 48, 16);
+    memcpy(run + 52, "stco", 4);
+    put32(run + 60, 1);
+    in.at  = run;
+    in.len = 64;
+    check(vidfrm_tables_found(in, &t) == VIDFRM_E_VIDEO, "tables: a chunk table too short for its count is refused");
+    in.len = 48;
+    check(vidfrm_tables_found(in, &t) == VIDFRM_E_VIDEO, "tables: and so is a track with no table of chunks");
+    {
+        uint8_t stbl[68];
+
+        memcpy(stbl, run, 48);
+        put32(stbl + 48, 20);
+        memcpy(stbl + 52, "stco", 4);
+        put32(stbl + 56, 0);
+        put32(stbl + 60, 1);
+        put32(stbl + 64, 30);
+        in.at  = stbl;
+        in.len = 68;
+        check(vidfrm_tables_found(in, &t) == VIDFRM_OK && t.frames == 2 && t.one_size == 5 && vidfrm_tables_size(&t, 1) == 5,
+              "tables: the three tables of a track are found");
+        check(vidfrm_tables_measured(&t, 40) == VIDFRM_OK && t.longest == 5, "tables: and measured against the file");
+        check(vidfrm_tables_placed(&t, 40, places, sizes) == VIDFRM_OK && places[0] == 30 && places[1] == 35 && sizes[1] == 5,
+              "tables: and each sample is placed");
+        check(vidfrm_tables_placed(&t, 39, places, sizes) == VIDFRM_E_VIDEO, "tables: a sample past the end of the file is refused");
+        check(vidfrm_tables_measured(&t, 23) == VIDFRM_E_VIDEO, "tables: more samples than a file can index are refused");
+    }
+}
+
+/* ---- metadata, Phase 02: items ---------------------------------------------- */
+
+static vidfrm_item an_item(uint32_t kind, uint32_t type, const char *name, const char *bytes, size_t len)
+{
+    vidfrm_item item;
+
+    memset(&item, 0, sizeof item);
+    item.kind  = kind;
+    item.type  = type;
+    item.name  = name;
+    item.bytes = (const uint8_t *)bytes;
+    item.len   = len;
+    return item;
+}
+
+static int one_refused(vidfrm_item item, unsigned flags)
+{
+    vidfrm_item list[2];
+    size_t which = 9;
+
+    list[0] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "ok", 2);
+    list[1] = item;
+    return vidfrm_items_held(list, 2, 10, flags, &which) == VIDFRM_E_ARGUMENT && which == 1;
+}
+
+static void item_checks(void)
+{
+    vidfrm_item list[3], own;
+    const vidfrm_item *order[3];
+    size_t which = 9;
+
+    check(vidfrm_items_held(NULL, 0, 10, 0, &which) == VIDFRM_OK && which == 0, "items: no items are held");
+    check(vidfrm_items_held(NULL, 2, 10, 0, &which) == VIDFRM_E_ARGUMENT && which == 0, "items: a count of items that are not there is refused");
+    list[0] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "ok", 2);
+    check(vidfrm_items_held(list, 1, 10, 0, NULL) == VIDFRM_OK, "items: which item failed need not be asked for");
+    check(one_refused(an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "artist", NULL, 5), 0), "items: text of five bytes that are not there is refused");
+    check(!one_refused(an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "artist", NULL, 0), 0), "items: text of no bytes need not be anywhere");
+    check(one_refused(an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, NULL, "x", 1), 0), "items: a tag with no name is refused");
+    check(one_refused(an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_BYTES, "cover", NULL, 9), 0), "items: a cover that is not there is refused");
+    check(one_refused(an_item(VIDFRM_ITEM_CODE, VIDFRM_TYPE_BYTES, NULL, "x", 1), 0), "items: a code with no name is refused");
+    check(one_refused(an_item(VIDFRM_ITEM_CODE, VIDFRM_TYPE_BYTES, "abcd", NULL, 1), 0), "items: a code's bytes that are not there are refused");
+    check(!one_refused(an_item(VIDFRM_ITEM_CODE, VIDFRM_TYPE_BYTES, "abcd", NULL, 0), 0), "items: a code of no bytes is held");
+    check(one_refused(an_item(VIDFRM_ITEM_KEY, VIDFRM_TYPE_BYTES, "a.key", NULL, 1), 0), "items: a key's bytes that are not there are refused");
+    check(!one_refused(an_item(VIDFRM_ITEM_KEY, 23, "a.key", NULL, 0), 0), "items: a key of no bytes is held");
+    check(one_refused(an_item(VIDFRM_ITEM_KEY, VIDFRM_TYPE_TEXT, NULL, "x", 1), 0), "items: a key with no name is refused");
+    check(one_refused(an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, NULL, "eng", 3), 0), "items: a field of the header with no name is refused");
+    check(one_refused(an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "language", NULL, 3), 0), "items: a language that is not there is refused");
+    check(one_refused(an_item(VIDFRM_ITEM_XMP, VIDFRM_TYPE_BYTES, NULL, NULL, 4), 0), "items: XMP that is not there is refused");
+    own = an_item(VIDFRM_ITEM_OWN, VIDFRM_TYPE_TEXT, "name", "x", 1);
+    check(one_refused(own, 0), "items: an own name with no space is refused");
+    own.space = "space";
+    own.name  = NULL;
+    check(one_refused(own, 0), "items: and one with a space and no name");
+    check(vidfrm_tag_named(NULL) == NULL && vidfrm_head_named(NULL) < 0 && vidfrm_tag_at(1000) == NULL && vidfrm_head_at(1000) == NULL,
+          "items: no name is no tag and no field, and the tables end");
+    check(vidfrm_tag_coded((const uint8_t *)"zzzz") == NULL && vidfrm_picture_kind(NULL, 9) == 0, "items: a code in no table has no tag, and no bytes are no picture");
+    list[0] = an_item(VIDFRM_ITEM_XMP, VIDFRM_TYPE_BYTES, NULL, "x", 1);
+    list[1] = an_item(VIDFRM_ITEM_CODE, 0, "abcd", "x", 1);
+    list[2] = an_item(VIDFRM_ITEM_CODE, 0, "abcd", "y", 1);
+    vidfrm_items_ordered(list, 3, order);
+    check(order[0] == &list[1] && order[1] == &list[2] && order[2] == &list[0], "items: codes keep the order they were given in, before what follows them");
+    vidfrm_items_ordered(list, 0, order);
+    check(vidfrm_text_held(NULL, 0) && vidfrm_text_from_utf16(NULL, 0, 0, NULL) == 0, "items: no text is text");
+}
+
+/* ---- metadata, Phase 03: tags written ---------------------------------------- */
+
+static void tag_checks(void)
+{
+    vidfrm_how how;
+    vidfrm_file *file = NULL;
+    vidfrm_item list[3];
+    char path[640];
+    long with_none, with_list;
+    int why = -7, code;
+
+    snprintf(path, sizeof path, "%s", scratch_path("tags.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width  = 32;
+    how.height = 16;
+    how.frames = 3;
+    list[0] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Tulip", 5);
+    list[1] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_BYTES, "cover", "\xFF\xD8\xFF picture", 11);
+    list[2] = an_item(VIDFRM_ITEM_OWN, VIDFRM_TYPE_TEXT, "SEED", "tulip", 5);
+    list[2].space = "com.apple.iTunes";
+    counting_begin(-1);
+    code = vidfrm_file_begin(&file, path, &how, &why);
+    with_none = live;
+    vidfrm_file_abandon(file);
+    check(code == VIDFRM_OK && with_none == 1 && live == 0, "tags: a file begun with no list holds one piece of memory");
+    code = vidfrm_file_begin_with(&file, path, &how, list, 3, &why);
+    with_list = live;
+    vidfrm_file_abandon(file);
+    check(code == VIDFRM_OK && why == 0 && with_list == with_none && live == 0,
+          "tags: a file begun with a list holds no more: what the list cost is given back before begin returns");
+    with_none = asked;
+    check(vidfrm_file_begin_with(&file, path, &how, NULL, 2, &why) == VIDFRM_E_ARGUMENT && file == NULL && asked == with_none,
+          "tags: a count of items that are not there is refused with nothing asked for");
+    list[0].name = "colour";
+    check(vidfrm_file_begin_with(&file, path, &how, list, 3, NULL) == VIDFRM_E_ARGUMENT && file == NULL && live == 0,
+          "tags: a list that is not held begins no file");
+    counting_end();
+    remove(path);
+}
+
+/* ---- metadata, Phase 04: tags read ------------------------------------------- */
+
+static void meta_read_checks(void)
+{
+    vidfrm_how how;
+    vidfrm_file *file = NULL;
+    vidfrm_meta *meta = (vidfrm_meta *)&how;
+    vidfrm_item list[3], item;
+    char path[640];
+    int why = -7, code;
+
+    snprintf(path, sizeof path, "%s", scratch_path("read.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width  = 32;
+    how.height = 16;
+    how.frames = 1;
+    list[0] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Tulip", 5);
+    list[1] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_BYTES, "cover", "\xFF\xD8\xFF picture", 11);
+    list[2] = an_item(VIDFRM_ITEM_OWN, VIDFRM_TYPE_TEXT, "SEED", "tulip", 5);
+    list[2].space = "com.apple.iTunes";
+    code = vidfrm_file_begin_with(&file, path, &how, list, 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    check(code == VIDFRM_OK, "meta: a file with three items is written");
+    check(vidfrm_meta_open(NULL, path, &why) == VIDFRM_E_ARGUMENT && why == 0, "meta: nowhere to put a handle is refused");
+    why = -7;
+    check(vidfrm_meta_open(&meta, NULL, &why) == VIDFRM_E_ARGUMENT && meta == NULL && why == 0, "meta: no path is refused");
+    meta = (vidfrm_meta *)&how;
+    check(vidfrm_meta_open(&meta, "", NULL) == VIDFRM_E_ARGUMENT && meta == NULL, "meta: a path of no bytes is refused");
+    meta = (vidfrm_meta *)&how;
+    why  = -7;
+    check(vidfrm_meta_of(&meta, NULL, &why) == VIDFRM_E_ARGUMENT && meta == NULL && why == 0, "meta: no reader is refused");
+    check(vidfrm_meta_of(NULL, NULL, NULL) == VIDFRM_E_ARGUMENT, "meta: and so is no reader with nowhere to put a handle");
+    check(vidfrm_meta_open(&meta, scratch_path("no-such.mp4"), NULL) == VIDFRM_E_FILE && meta == NULL, "meta: a file that is not there, with no why asked for");
+    code = vidfrm_meta_open(&meta, path, &why);
+    check(code == VIDFRM_OK && meta && vidfrm_meta_count(meta) == 3, "meta: the file is read back, and has three items");
+    check(vidfrm_meta_item(meta, 0, &item) == VIDFRM_OK && item.kind == VIDFRM_ITEM_TAG && strcmp(item.name, "title") == 0
+          && item.len == 5 && memcmp(item.bytes, "Tulip", 5) == 0, "meta: the first is the title");
+    check(vidfrm_meta_item(meta, 1, &item) == VIDFRM_OK && item.type == VIDFRM_TYPE_JPEG && item.len == 11, "meta: the second is the cover, of its kind");
+    check(vidfrm_meta_item(meta, 2, &item) == VIDFRM_OK && item.kind == VIDFRM_ITEM_OWN && strcmp(item.space, "com.apple.iTunes") == 0
+          && strcmp(item.name, "SEED") == 0, "meta: the third is the own name, in its space");
+    check(vidfrm_meta_item(meta, 3, &item) == VIDFRM_E_ARGUMENT && item.kind == 0 && item.name == NULL, "meta: past the last is refused, and what was to be filled holds noughts");
+    check(vidfrm_meta_item(meta, 0, NULL) == VIDFRM_E_ARGUMENT && vidfrm_meta_item(NULL, 0, &item) == VIDFRM_E_ARGUMENT && vidfrm_meta_count(NULL) == 0,
+          "meta: nowhere to put an item, and no handle, are refused");
+    vidfrm_meta_close(meta);
+    vidfrm_meta_close(NULL);
+    remove(path);
+}
+
+/* ---- metadata, Phase 05: the header's fields ---------------------------------- */
+
+static void head_checks(void)
+{
+    uint8_t tkhd[96];
+    vidfrm_how how;
+    vidfrm_file *file = NULL;
+    vidfrm_meta *meta = NULL;
+    vidfrm_item list[5], item;
+    char path[640];
+    size_t n, seen = 0;
+    int why = -7, code;
+
+    memset(tkhd, 0, sizeof tkhd);
+    check(vidfrm_tkhd_rotation(tkhd, 0) < 0 && vidfrm_tkhd_rotation(tkhd, 75) < 0 && vidfrm_tkhd_rotation(tkhd, 76) < 0,
+          "head: a tkhd of no bytes, of too few, and of a matrix of noughts has no rotation");
+    put32(tkhd + 40, 0x10000);
+    put32(tkhd + 56, 0x10000);
+    check(vidfrm_tkhd_rotation(tkhd, 76) == 0, "head: the unit matrix is no turn");
+    tkhd[0] = 1;
+    check(vidfrm_tkhd_rotation(tkhd, 87) < 0 && vidfrm_tkhd_rotation(tkhd, 88) < 0, "head: at version 1 the matrix lies twelve bytes on");
+
+    snprintf(path, sizeof path, "%s", scratch_path("head.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width  = 32;
+    how.height = 16;
+    how.frames = 1;
+    list[0] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NUMBER, "made", NULL, 0);
+    list[0].number = 0x100000000ull;
+    list[1] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "language", "eng", 3);
+    list[2] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "track_name", "Main", 4);
+    list[3] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NUMBER, "rotation", NULL, 0);
+    list[3].number = 180;
+    list[4] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Tulip", 5);
+    code = vidfrm_file_begin_with(&file, path, &how, list, 5, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    check(code == VIDFRM_OK && vidfrm_meta_open(&meta, path, &why) == VIDFRM_OK && vidfrm_meta_count(meta) == 5,
+          "head: a file with four of the header's fields and a tag is written and read back");
+    for (n = 0; n < vidfrm_meta_count(meta); n++) {
+        vidfrm_meta_item(meta, n, &item);
+        if (item.kind != VIDFRM_ITEM_HEAD)
+            continue;
+        if (strcmp(item.name, "made") == 0 && item.number == 0x100000000ull)
+            seen |= 1;
+        if (strcmp(item.name, "language") == 0 && item.len == 3 && memcmp(item.bytes, "eng", 3) == 0)
+            seen |= 2;
+        if (strcmp(item.name, "track_name") == 0 && item.len == 4 && memcmp(item.bytes, "Main", 4) == 0)
+            seen |= 4;
+        if (strcmp(item.name, "rotation") == 0 && item.number == 180)
+            seen |= 8;
+    }
+    check(seen == 15, "head: a time of 33 bits, a language, a name and a half turn are each read as given");
+    vidfrm_meta_close(meta);
+    remove(path);
+}
+
+/* ---- metadata, Phase 06: keys ------------------------------------------------- */
+
+static void key_checks(void)
+{
+    vidfrm_how how;
+    vidfrm_file *file = NULL;
+    vidfrm_meta *meta = NULL;
+    vidfrm_item list[3], item;
+    char path[640];
+    int why = -7, code;
+
+    snprintf(path, sizeof path, "%s", scratch_path("keys.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width  = 32;
+    how.height = 16;
+    how.frames = 1;
+    list[0] = an_item(VIDFRM_ITEM_KEY, VIDFRM_TYPE_TEXT, "org.example.second", "two", 3);
+    list[1] = an_item(VIDFRM_ITEM_KEY, 23, "org.example.first", "\x3F\xC0\0\0", 4);
+    list[2] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Tulip", 5);
+    code = vidfrm_file_begin_with(&file, path, &how, list, 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    check(code == VIDFRM_OK && vidfrm_meta_open(&meta, path, &why) == VIDFRM_OK && vidfrm_meta_count(meta) == 3,
+          "keys: a file with two keys and a tag is written and read back");
+    check(vidfrm_meta_item(meta, 1, &item) == VIDFRM_OK && item.kind == VIDFRM_ITEM_KEY && strcmp(item.name, "org.example.first") == 0
+          && item.type == 23 && item.len == 4 && memcmp(item.bytes, "\x3F\xC0\0\0", 4) == 0, "keys: the first by its name is a float, given as its four bytes");
+    check(vidfrm_meta_item(meta, 2, &item) == VIDFRM_OK && strcmp(item.name, "org.example.second") == 0 && item.type == VIDFRM_TYPE_TEXT
+          && item.len == 3, "keys: the second is text");
+    vidfrm_meta_close(meta);
+    remove(path);
+}
+
+/* ---- metadata, Phase 07: XMP -------------------------------------------------- */
+
+static void xmp_checks(void)
+{
+    vidfrm_how how;
+    vidfrm_file *file = NULL;
+    vidfrm_meta *meta = NULL;
+    vidfrm_item list[1], item;
+    char path[640];
+    int why = -7, code;
+
+    snprintf(path, sizeof path, "%s", scratch_path("xmp.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width  = 32;
+    how.height = 16;
+    how.frames = 1;
+    list[0] = an_item(VIDFRM_ITEM_XMP, VIDFRM_TYPE_BYTES, NULL, "<x:xmpmeta/>", 12);
+    code = vidfrm_file_begin_with(&file, path, &how, list, 1, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    check(code == VIDFRM_OK && vidfrm_meta_open(&meta, path, &why) == VIDFRM_OK && vidfrm_meta_count(meta) == 1,
+          "xmp: a file with a packet is written and read back");
+    check(vidfrm_meta_item(meta, 0, &item) == VIDFRM_OK && item.kind == VIDFRM_ITEM_XMP && item.name == NULL && item.len == 12
+          && memcmp(item.bytes, "<x:xmpmeta/>", 12) == 0, "xmp: the packet is the bytes it was given, and has no name");
+    vidfrm_meta_close(meta);
+    remove(path);
+}
+
+/* ---- metadata, Phase 08: chapters ---------------------------------------------- */
+
+static void chapter_checks(void)
+{
+    uint8_t room[1024];
+    vidfrm_bytes out;
+    vidfrm_item list[2];
+    const vidfrm_item *each[2];
+    vidfrm_chapter_track how;
+    uint64_t starts[2] = { 0, UINT64_MAX - 5 };
+    vidfrm_how video;
+    vidfrm_file *file = NULL;
+    vidfrm_meta *meta = NULL;
+    vidfrm_item item;
+    char path[640];
+    uint32_t scale = 9, step = 9;
+    int why = -7, code;
+
+    list[0] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "Opening", 7);
+    list[1] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "Return", 6);
+    list[1].number = 2;
+    each[0] = &list[0];
+    each[1] = &list[1];
+    vidfrm_bytes_begin(&out, room, sizeof room);
+    vidfrm_chpl_build(&out, each, 2, starts, 1);
+    check(out.len == vidfrm_chpl_length(each, 2) && memcmp(room + 33, "\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF", 8) == 0,
+          "chapters: a start too far for 64 bits of 100 nanoseconds is the last they hold");
+    starts[1] = UINT64_MAX;
+    vidfrm_bytes_begin(&out, room, sizeof room);
+    vidfrm_chpl_build(&out, each, 2, starts, 0xFFFFFFFFu);
+    check(out.len == vidfrm_chpl_length(each, 2) && room[33] == 0x00 && room[34] == 0x98,
+          "chapters: the last tick there is, over the greatest timescale, is made with no product past 64 bits");
+    check(vidfrm_chpl_length(each, 0) == 0 && vidfrm_chapter_text_length(each, 0) == 0, "chapters: no chapters are no list and no titles");
+    vidfrm_bytes_begin(&out, room, sizeof room);
+    vidfrm_chpl_build(&out, each, 0, starts, 30);
+    vidfrm_chapter_text_build(&out, each, 0);
+    memset(&how, 0, sizeof how);
+    vidfrm_chapter_track_build(&out, each, 0, &how);
+    check(out.len == 0 && vidfrm_chapter_track_length(0, &how) == 0, "chapters: and no track");
+    /* A track as the amender may need one: its place in 64 bits. */
+    starts[1]          = 300;
+    how.track          = 7;
+    how.timescale      = 600;
+    how.duration       = 900;
+    how.movie_duration = 1500;
+    how.text_at        = 0x123456789ull;
+    how.wide_place     = 1;
+    how.starts         = starts;
+    vidfrm_chapter_track_build(&out, each, 2, &how);
+    check(out.len == vidfrm_chapter_track_length(2, &how) && memcmp(room + out.len - 24, "\0\0\0\x18" "co64", 8) == 0
+          && memcmp(room + out.len - 8, "\0\0\0\x01\x23\x45\x67\x89", 8) == 0, "chapters: a track whose titles lie past 4 GiB names their place in 64 bits");
+    how.wide_place = 0;
+    how.wide       = 1;
+    vidfrm_bytes_begin(&out, room, sizeof room);
+    vidfrm_chapter_track_build(&out, each, 2, &how);
+    check(out.len == vidfrm_chapter_track_length(2, &how) && room[16] == 1 && memcmp(room + out.len - 20, "\0\0\0\x14stco", 8) == 0,
+          "chapters: and one whose boxes of times are version 1 is as long as it was said to be");
+
+    /* Written and read back. */
+    snprintf(path, sizeof path, "%s", scratch_path("chapters.mp4"));
+    memset(&video, 0, sizeof video);
+    video.width  = 32;
+    video.height = 16;
+    video.frames = 3;
+    code = vidfrm_file_begin_with(&file, path, &video, list, 2, &why);
+    for (step = 0; step < 3 && code == VIDFRM_OK; step++)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    check(code == VIDFRM_OK && vidfrm_meta_open(&meta, path, &why) == VIDFRM_OK && vidfrm_meta_count(meta) == 2,
+          "chapters: a file with two chapters is written and read back");
+    check(vidfrm_meta_item(meta, 1, &item) == VIDFRM_OK && item.kind == VIDFRM_ITEM_CHAPTER && item.number == 2 && item.second == 30
+          && item.len == 6 && memcmp(item.bytes, "Return", 6) == 0, "chapters: the second is at its frame, in the ticks of the rate, with its title");
+    vidfrm_meta_video(meta, &scale, &step);
+    check(scale == 30 && step == 1, "chapters: and the file says how long a frame of its video lasts");
+    vidfrm_meta_video(NULL, &scale, &step);
+    check(scale == 0 && step == 0, "chapters: which no handle says of nothing");
+    vidfrm_meta_close(meta);
+    remove(path);
+}
+
+/* ---- metadata, Phase 09: a frame's data ----------------------------------------- */
+
+static void sei_checks(void)
+{
+    static const uint8_t noughts[16] = { 0 }, other[16] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+    uint8_t room[256], sample[300], back[300], id[16];
+    vidfrm_bytes out;
+    vidfrm_how how;
+    vidfrm_writer *writer = NULL;
+    vidfrm_video *video = NULL;
+    vidfrm_info info;
+    const uint8_t *bytes = room;
+    uint8_t *frame = frame_made(32, 16, 0, 3);
+    char path[640];
+    size_t found = 9, len = 9;
+    int why = -7, code;
+
+    check(vidfrm_sei_id(NULL) == vidfrm_sei_id(noughts) && vidfrm_sei_id(other) == other && vidfrm_sei_id(NULL)[0] == 0xC7,
+          "data: no id and an id of noughts are this module's own, and any other is itself");
+    check(vidfrm_sei_room(0) == 0 && vidfrm_sei_room(100) == 570, "data: no data needs no room, and 100 bytes need 570");
+    vidfrm_bytes_begin(&out, room, sizeof room);
+    check(vidfrm_sei_write(&out, other, (const uint8_t *)"\0\0\1data", 7) == VIDFRM_OK && out.len == 1 + 2 + 16 + 8 + 1,
+          "data: a unit is written, a byte longer for the start code that was in its data");
+    put32(sample, (uint32_t)out.len);
+    memcpy(sample + 4, room, out.len);
+    check(vidfrm_sei_find(sample, out.len + 4, 4, 0, back, sizeof back, id, &found) == 1 && found == 7 && memcmp(back, "\0\0\1data", 7) == 0
+          && memcmp(id, other, 16) == 0, "data: and found again");
+    check(vidfrm_sei_find(sample, out.len + 4, 4, 0, back, out.len - 2, id, &found) == 0 && found == 0, "data: a unit that does not fit the room it is looked for in is passed over");
+    vidfrm_bytes_begin(&out, room, 10);
+    check(vidfrm_sei_write(&out, other, (const uint8_t *)"data", 4) == VIDFRM_E_MEMORY, "data: a unit that does not fit its room is refused");
+
+    snprintf(path, sizeof path, "%s", scratch_path("data.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width      = 32;
+    how.height     = 16;
+    how.frames     = 2;
+    how.frame_data = 8;
+    code = vidfrm_writer_begin(&writer, path, &how, 0, &why);
+    check(code == VIDFRM_OK && vidfrm_writer_frame_with(writer, frame, NULL, 3, &why) == VIDFRM_E_ARGUMENT,
+          "data: three bytes of data that are not there are refused");
+    check(vidfrm_writer_frame_with(writer, frame, (const uint8_t *)"12345678", 8, &why) == VIDFRM_OK
+          && vidfrm_writer_frame_with(writer, frame, NULL, 0, &why) == VIDFRM_OK && vidfrm_writer_end(writer, NULL, &why) == VIDFRM_OK,
+          "data: a frame with data and a frame with none are written");
+    code = vidfrm_video_open(&video, path, 1 << 20, &info, &why);
+    check(code == VIDFRM_OK && vidfrm_video_data(video, 0, 0, id, &bytes, &len, &why) == VIDFRM_OK && bytes && len == 8
+          && memcmp(bytes, "12345678", 8) == 0 && memcmp(id, vidfrm_sei_id(NULL), 16) == 0, "data: the first frame's data is read back behind this module's id");
+    check(vidfrm_video_data(video, 1, 0, id, &bytes, &len, NULL) == VIDFRM_OK && bytes == NULL && len == 0 && memcmp(id, noughts, 16) == 0,
+          "data: the second has none, and what was to be filled holds noughts");
+    check(vidfrm_video_data(video, 2, 0, id, &bytes, &len, &why) == VIDFRM_E_ARGUMENT && vidfrm_video_data(NULL, 0, 0, id, &bytes, &len, &why) == VIDFRM_E_ARGUMENT
+          && vidfrm_video_data(video, 0, 0, NULL, &bytes, &len, &why) == VIDFRM_E_ARGUMENT && vidfrm_video_data(video, 0, 0, id, NULL, &len, &why) == VIDFRM_E_ARGUMENT
+          && vidfrm_video_data(video, 0, 0, id, &bytes, NULL, &why) == VIDFRM_E_ARGUMENT,
+          "data: a frame past the last, no video, and nowhere to put an id, the data or its length are each refused");
+    check(vidfrm_video_reader(NULL) == NULL && vidfrm_video_reader(video) != NULL, "data: a video has a reader, and no video has none");
+    vidfrm_video_close(video);
+    /* Data past what the file was begun for: the file is not made. */
+    code = vidfrm_writer_begin(&writer, path, &how, 0, &why);
+    check(code == VIDFRM_OK && vidfrm_writer_frame_with(writer, frame, (const uint8_t *)"123456789", 9, &why) == VIDFRM_E_ARGUMENT && why == 0
+          && vidfrm_writer_frame_with(writer, frame, (const uint8_t *)"1", 1, &why) == VIDFRM_E_ARGUMENT, "data: nine bytes where eight may be given stop the writing, for good");
+    vidfrm_writer_abandon(writer);
+    check(vidfrm_file_stop(NULL, &why) == VIDFRM_E_ARGUMENT && vidfrm_file_stop(NULL, NULL) == VIDFRM_E_ARGUMENT, "data: no file is not stopped");
+    how.frame_data = 65537;
+    check(vidfrm_writer_begin(&writer, path, &how, 0, &why) == VIDFRM_E_ARGUMENT, "data: room for more than 65,536 bytes a frame is refused");
+    free(frame);
+    remove(path);
+}
+
+/* ---- metadata, Phase 10: amending ------------------------------------------------ */
+
+static void amend_checks(void)
+{
+    vidfrm_how how;
+    vidfrm_file *file = NULL;
+    vidfrm_meta *meta = NULL;
+    vidfrm_amended about;
+    vidfrm_item list[4], item;
+    char path[640], other[640];
+    int why = -7, code;
+
+    snprintf(path, sizeof path, "%s", scratch_path("amend.mp4"));
+    snprintf(other, sizeof other, "%s", scratch_path("amended.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width  = 32;
+    how.height = 16;
+    how.frames = 1;
+    list[0] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "language", "fra", 3);
+    list[1] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Tulip", 5);
+    code = vidfrm_file_begin_with(&file, path, &how, list, 2, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    check(code == VIDFRM_OK, "amend: a file with a language and a title is written");
+    /* The language removed, the title replaced, a key added. */
+    list[0] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NONE, "language", "", 0);
+    list[1] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Rose", 4);
+    list[2] = an_item(VIDFRM_ITEM_KEY, VIDFRM_TYPE_TEXT, "org.example.seed", "rose", 4);
+    memset(&about, 0xFF, sizeof about);
+    code = vidfrm_amend(path, other, list, 3, 0, &about, &why);
+    check(code == VIDFRM_OK && why == 0 && about.reason == 0 && about.bytes > 0, "amend: it is amended to another path");
+    check(vidfrm_meta_open(&meta, other, &why) == VIDFRM_OK && vidfrm_meta_count(meta) == 2
+          && vidfrm_meta_item(meta, 0, &item) == VIDFRM_OK && item.len == 4 && memcmp(item.bytes, "Rose", 4) == 0
+          && vidfrm_meta_item(meta, 1, &item) == VIDFRM_OK && item.kind == VIDFRM_ITEM_KEY, "amend: and has the new title and the key, and no language");
+    vidfrm_meta_close(meta);
+    check(vidfrm_amend(path, NULL, list, 3, 0, NULL, NULL) == VIDFRM_OK, "amend: in its own place, with nothing asked back");
+    /* A file with no udta, asked for nothing that a udta holds: the udta
+     * that is tried at the end of moov is left, and nothing of it is
+     * written past what moov was counted to be. */
+    code = vidfrm_file_begin(&file, path, &how, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    list[0] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NONE, "language", NULL, 0);
+    check(code == VIDFRM_OK && vidfrm_amend(path, other, list, 1, 0, &about, &why) == VIDFRM_OK && about.bytes > 0,
+          "amend: a plain file asked only to lose a language is copied, and its moov is no longer than it was counted");
+    check(vidfrm_amend(path, other, NULL, 0, VIDFRM_AMEND_CLEAR, &about, &why) == VIDFRM_OK, "amend: and cleared, the same");
+    list[0] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_NONE, "title", NULL, 0);
+    list[1] = an_item(VIDFRM_ITEM_KEY, VIDFRM_TYPE_NONE, "org.example.seed", NULL, 0);
+    list[2] = an_item(VIDFRM_ITEM_XMP, VIDFRM_TYPE_NONE, NULL, NULL, 0);
+    check(vidfrm_amend(path, other, list, 3, 0, &about, &why) == VIDFRM_OK, "amend: and asked to lose a tag, a key and a packet that it never had");
+    list[0] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NONE, "language", "", 0);
+    check(vidfrm_amend(NULL, other, list, 3, 0, &about, &why) == VIDFRM_E_ARGUMENT && about.bytes == 0 && why == 0, "amend: no path is refused");
+    check(vidfrm_amend(path, other, NULL, 3, 0, &about, &why) == VIDFRM_E_ARGUMENT, "amend: a count of items that are not there is refused");
+    check(vidfrm_amend(path, other, NULL, 0, 0, NULL, NULL) == VIDFRM_OK, "amend: no items at all is a copy");
+    check(vidfrm_amend(scratch_path("no-such.mp4"), other, NULL, 0, 0, &about, NULL) == VIDFRM_E_FILE, "amend: a file that is not there, with no why asked for");
+    remove(path);
+    remove(other);
+}
+
+/* ---- metadata, Phase 11: amending chapters --------------------------------------- */
+
+static void amend_chapter_checks(void)
+{
+    vidfrm_how how;
+    vidfrm_file *file = NULL;
+    vidfrm_meta *meta = NULL;
+    vidfrm_amended about;
+    vidfrm_item list[3], item;
+    char path[640], other[640];
+    int why = -7, code, n;
+
+    snprintf(path, sizeof path, "%s", scratch_path("titles.mp4"));
+    snprintf(other, sizeof other, "%s", scratch_path("titled.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width  = 32;
+    how.height = 16;
+    how.frames = 6;
+    list[0] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "An old title", 12);
+    list[1] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "Another old one", 15);
+    list[1].number = 3;
+    code = vidfrm_file_begin_with(&file, path, &how, list, 2, &why);
+    for (n = 0; n < 6 && code == VIDFRM_OK; n++)
+        code = vidfrm_file_frame(file, (const uint8_t *)"\x65\x88\x80", 3, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_file_end(file, NULL, &why);
+    check(code == VIDFRM_OK, "amend: a file with two chapters is written");
+    /* Replaced by three, one of them placed by a time. */
+    list[0] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "One", 3);
+    list[1] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "Two", 3);
+    list[1].number = 2;
+    list[2] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "Three", 5);
+    list[2].number = 1;
+    list[2].second = 6;
+    code = vidfrm_amend(path, other, list, 3, 0, &about, &why);
+    check(code == VIDFRM_OK && vidfrm_meta_open(&meta, other, &why) == VIDFRM_OK && vidfrm_meta_count(meta) == 3,
+          "amend: its chapters are replaced by three, and they are read back");
+    check(vidfrm_meta_item(meta, 2, &item) == VIDFRM_OK && item.number == 5 && item.second == 30 && item.len == 5 && memcmp(item.bytes, "Three", 5) == 0,
+          "amend: the one placed at a sixth of a second is at tick 5 of 30, after the one at frame 2");
+    vidfrm_meta_close(meta);
+    list[0].type = VIDFRM_TYPE_NONE;
+    code = vidfrm_amend(other, NULL, list, 1, 0, &about, &why);
+    check(code == VIDFRM_OK && vidfrm_meta_open(&meta, other, &why) == VIDFRM_OK && vidfrm_meta_count(meta) == 0,
+          "amend: and removed, in the file's own place, there are none");
+    vidfrm_meta_close(meta);
+    check(vidfrm_place_ticks(7, 0, 30) == 210 && vidfrm_place_ticks(UINT64_MAX, 1, 0xFFFFFFFFu) == UINT64_MAX && vidfrm_place_ticks(1, 3, 0) == 0
+          && vidfrm_place_ticks(5, (uint64_t)1 << 40, 30) == 0, "amend: a place in ticks, where nought is below it, where it is too far to say, and where there are no ticks");
+    remove(path);
+    remove(other);
+}
+
+/* ---- metadata, Phase 13: through the table ----------------------------------------- */
+
+static void abi_meta_checks(void)
+{
+    const vidfrm_abi *T = vidfrm_abi_table();
+    vidfrm_abi_how how;
+    vidfrm_abi_writer *video = NULL;
+    vidfrm_abi_reader *reader = NULL;
+    vidfrm_abi_meta *meta = NULL;
+    vidfrm_abi_info info;
+    vidfrm_abi_amended about;
+    vidfrm_abi_item item, said[2] = {
+        { VIDFRM_ABI_ITEM_TAG, VIDFRM_ABI_TYPE_TEXT, 0, "title", NULL, (const uint8_t *)"Tulip", 5, 0, 0 },
+        { VIDFRM_ABI_ITEM_CHAPTER, VIDFRM_ABI_TYPE_TEXT, 0, NULL, NULL, (const uint8_t *)"Opening", 7, 0, 0 }
+    };
+    static vidfrm_abi_item many[4097];
+    const uint8_t *bytes = (const uint8_t *)&how;
+    uint8_t id[16], *frame = frame_made(16, 16, 0, 3);
+    char path[640];
+    size_t len = 9;
+    int why = -7, code;
+
+    snprintf(path, sizeof path, "%s", scratch_path("abi-meta.mp4"));
+    check(T->size == 8 + 25 * sizeof(void *) && VIDFRM_ABI_HAS(T, amend) && T->abi_version == 1, "table: it has twenty-five members, and is still version 1");
+    memset(&how, 0, sizeof how);
+    how.size       = (uint32_t)sizeof how;
+    how.width      = 16;
+    how.height     = 16;
+    how.frames     = 2;
+    how.frame_data = 8;
+    memcpy(how.data_id, "sixteen bytes id", 16);
+    code = (T->writer_begin_with)(path, &how, said, 2, &video, &why);
+    check(code == VIDFRM_ABI_OK && why == 0 && (T->writer_frame_with)(video, frame, (const uint8_t *)"data", 4, &why) == VIDFRM_ABI_OK
+          && (T->writer_frame_with)(video, frame, NULL, 0, NULL) == VIDFRM_ABI_OK && (T->writer_end)(video, NULL, &why) == VIDFRM_ABI_OK,
+          "table: a video is begun with items and written with data on a frame");
+    check((T->meta_open)(path, &meta, &why) == VIDFRM_ABI_OK && (T->meta_item)(meta, 0, &item) == VIDFRM_ABI_OK && item.kind == VIDFRM_ABI_ITEM_TAG
+          && item.len == 5 && (T->meta_item)(meta, 1, &item) == VIDFRM_ABI_OK && item.kind == VIDFRM_ABI_ITEM_CHAPTER
+          && (T->meta_item)(meta, 2, &item) == VIDFRM_ABI_E_ARGUMENT && item.kind == 0, "table: its two items are read, and a third is refused");
+    (T->meta_close)(meta);
+    (T->meta_close)(NULL);
+    check((T->meta_item)(meta, 0, NULL) == VIDFRM_ABI_E_ARGUMENT && (T->meta_open)(path, NULL, NULL) == VIDFRM_ABI_E_ARGUMENT, "table: nowhere to put an item or a handle is refused");
+    check((T->reader_open)(path, 1 << 20, &reader, &info, &why) == VIDFRM_ABI_OK
+          && (T->reader_frame_data)(reader, 0, 0, id, &bytes, &len, &why) == VIDFRM_ABI_OK && bytes && len == 4 && memcmp(bytes, "data", 4) == 0
+          && memcmp(id, "sixteen bytes id", 16) == 0, "table: the data of the first frame is read, behind the id the how gave");
+    check((T->reader_frame_data)(reader, 1, 0, id, &bytes, &len, NULL) == VIDFRM_ABI_OK && bytes == NULL && len == 0, "table: the second frame has none");
+    check((T->reader_meta)(reader, &meta, &why) == VIDFRM_ABI_OK && (T->meta_item)(meta, 1, &item) == VIDFRM_ABI_OK, "table: a reader gives what its file says");
+    (T->meta_close)(meta);
+    (T->reader_close)(reader);
+    check((T->reader_meta)(NULL, &meta, &why) == VIDFRM_ABI_E_ARGUMENT && meta == NULL, "table: no reader has no metadata");
+    /* Amended, with what is told back of three sizes. */
+    said[0].bytes = (const uint8_t *)"Rose";
+    said[0].len   = 4;
+    memset(&about, 0xEE, sizeof about);
+    about.size = (uint32_t)sizeof about;
+    check((T->amend)(path, NULL, said, 1, 0, &about, &why) == VIDFRM_ABI_OK && about.reason == 0 && about.bytes > 0 && why == 0, "table: the file is amended, and its new length is told");
+    memset(&about, 0xEE, sizeof about);
+    about.size = 8;
+    check((T->amend)(path, NULL, said, 1, VIDFRM_ABI_AMEND_CLEAR, &about, NULL) == VIDFRM_ABI_OK && about.reason == 0 && about.bytes == 0xEEEEEEEEEEEEEEEEull,
+          "table: told back into eight bytes, what lies past them is as it was");
+    about.size = 3;
+    check((T->amend)(path, NULL, said, 1, 0, &about, &why) == VIDFRM_ABI_E_ARGUMENT, "table: a structure too short for its own size is refused");
+    about.size = 4;
+    check((T->amend)(path, NULL, said, 1, 0, &about, &why) == VIDFRM_ABI_OK && (T->amend)(path, NULL, said, 1, 0, NULL, NULL) == VIDFRM_ABI_OK,
+          "table: and one of its size alone, or none at all, is told nothing");
+    check((T->amend)(path, NULL, said, 1, 2, NULL, &why) == VIDFRM_ABI_E_ARGUMENT && (T->amend)(path, NULL, NULL, 1, 0, NULL, &why) == VIDFRM_ABI_E_ARGUMENT
+          && (T->amend)(path, NULL, many, 4097, 0, NULL, &why) == VIDFRM_ABI_E_ARGUMENT, "table: a flag not known, items that are not there, and more items than there may be are refused");
+    /* A how that ends inside its id has no id, and one that ends before
+     * its room for data has no room. */
+    how.size = 40;
+    code = (T->writer_begin_with)(path, &how, NULL, 0, &video, &why);
+    check(code == VIDFRM_ABI_OK && (T->writer_frame_with)(video, frame, (const uint8_t *)"d", 1, &why) == VIDFRM_ABI_OK
+          && (T->writer_frame_with)(video, frame, NULL, 0, &why) == VIDFRM_ABI_OK && (T->writer_end)(video, NULL, &why) == VIDFRM_ABI_OK
+          && (T->reader_open)(path, 1 << 20, &reader, &info, &why) == VIDFRM_ABI_OK
+          && (T->reader_frame_data)(reader, 0, 0, id, &bytes, &len, &why) == VIDFRM_ABI_OK && bytes && memcmp(id, vidfrm_sei_id(NULL), 16) == 0,
+          "table: a how that ends inside its id writes data behind this module's own");
+    (T->reader_close)(reader);
+    how.size = 32;
+    check((T->writer_begin_with)(path, &how, NULL, 0, &video, &why) == VIDFRM_ABI_OK && (T->writer_frame_with)(video, frame, (const uint8_t *)"d", 1, &why) == VIDFRM_ABI_E_ARGUMENT,
+          "table: a how of the size it had before has no room for data");
+    (T->writer_abandon)(video);
+    how.size = (uint32_t)sizeof how;
+    check((T->writer_begin_with)(path, &how, NULL, 2, &video, &why) == VIDFRM_ABI_E_ARGUMENT && video == NULL
+          && (T->writer_begin_with)(path, &how, said, 2, NULL, &why) == VIDFRM_ABI_E_ARGUMENT
+          && (T->writer_begin_with)(path, NULL, said, 2, &video, &why) == VIDFRM_ABI_E_ARGUMENT, "table: no items, nowhere to put a writer and no how are each refused");
+    how.frames = 0;
+    check((T->writer_begin_with)(path, &how, said, 2, &video, NULL) == VIDFRM_ABI_E_ARGUMENT, "table: a video of no frames is not begun");
+    /* Memory that runs out while a list is taken. */
+    how.frames = 2;
+    said[1].number = 0;
+    counting_begin(0);
+    check((T->writer_begin_with)(path, &how, said, 2, &video, &why) == VIDFRM_ABI_E_MEMORY && video == NULL
+          && (T->amend)(path, NULL, said, 1, 0, NULL, &why) == VIDFRM_ABI_E_MEMORY && live == 0, "table: with no memory for a list, nothing is begun and nothing amended");
+    counting_end();
+    free(frame);
+    remove(path);
+}
+
+/* ---- metadata, Phase 14: every byte of an index damaged in turn -------------------- */
+
+/* A file's bytes, whole, or NULL. */
+static uint8_t *slurped(const char *path, size_t *len)
+{
+    FILE *in = fopen(path, "rb");
+    uint8_t *bytes;
+    long size;
+
+    if (!in)
+        return NULL;
+    fseek(in, 0, SEEK_END);
+    size = ftell(in);
+    fseek(in, 0, SEEK_SET);
+    bytes = malloc((size_t)size + 1);
+    *len = fread(bytes, 1, (size_t)size, in);
+    fclose(in);
+    return bytes;
+}
+
+static void spilled(const char *path, const uint8_t *bytes, size_t len)
+{
+    FILE *out = fopen(path, "wb");
+
+    fwrite(bytes, 1, len, out);
+    fclose(out);
+}
+
+/* Every byte an item points at is read, so that a pointer past its room
+ * is seen by whatever watches memory. */
+static unsigned long items_summed(const char *path)
+{
+    vidfrm_meta *meta = NULL;
+    vidfrm_item item;
+    unsigned long sum = 0;
+    size_t n, i;
+
+    if (vidfrm_meta_open(&meta, path, NULL) != VIDFRM_OK)
+        return 0;
+    for (n = 0; vidfrm_meta_item(meta, n, &item) == VIDFRM_OK; n++) {
+        for (i = 0; i < item.len; i++)
+            sum += item.bytes[i];
+        if (item.name)
+            sum += item.kind == VIDFRM_ITEM_CODE ? (unsigned char)item.name[3] : strlen(item.name);
+        if (item.space)
+            sum += strlen(item.space);
+    }
+    vidfrm_meta_close(meta);
+    return sum + 1;
+}
+
+static void stranger_checks(void)
+{
+    static const uint8_t change[4] = { 0x00, 0xFF, 0x80, 0x01 };
+    vidfrm_how how;
+    vidfrm_writer *writer = NULL;
+    vidfrm_amended about;
+    vidfrm_item list[12], fresh[3];
+    uint8_t *frame = frame_made(16, 16, 0, 3), *whole, *damaged;
+    char path[640], hurt[640], other[640];
+    size_t len = 0, moov_at = 0, moov_len = 0, place, n;
+    unsigned long read = 0, refused = 0, amended = 0, left = 0, unread = 0;
+    int why, code;
+
+    snprintf(path, sizeof path, "%s", scratch_path("whole.mp4"));
+    snprintf(hurt, sizeof hurt, "%s", scratch_path("damaged.mp4"));
+    snprintf(other, sizeof other, "%s", scratch_path("amended-damaged.mp4"));
+    memset(&how, 0, sizeof how);
+    how.width      = 16;
+    how.height     = 16;
+    how.frames     = 4;
+    how.frame_data = 8;
+    list[0] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Tulip", 5);
+    list[1] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_BYTES, "cover", "\xFF\xD8\xFF picture", 11);
+    list[2] = an_item(VIDFRM_ITEM_OWN, VIDFRM_TYPE_TEXT, "SEED", "tulip", 5);
+    list[2].space = "com.apple.iTunes";
+    list[3] = an_item(VIDFRM_ITEM_CODE, VIDFRM_TYPE_TEXT, "abcd", "raw", 3);
+    list[4] = an_item(VIDFRM_ITEM_KEY, VIDFRM_TYPE_TEXT, "org.example.seed", "tulip", 5);
+    list[5] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "language", "fra", 3);
+    list[6] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_TEXT, "track_name", "Tulips", 6);
+    list[7] = an_item(VIDFRM_ITEM_HEAD, VIDFRM_TYPE_NUMBER, "made", NULL, 0);
+    list[7].number = 0x200000000ull;
+    list[8] = an_item(VIDFRM_ITEM_XMP, VIDFRM_TYPE_BYTES, NULL, "<x/>", 4);
+    list[9] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "Opening", 7);
+    list[10] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "Return", 6);
+    list[10].number = 2;
+    list[11] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_PAIR, "track", NULL, 0);
+    list[11].number = 3;
+    list[11].second = 12;
+    code = vidfrm_writer_begin_with(&writer, path, &how, 0, list, 12, &why);
+    for (n = 0; n < 4 && code == VIDFRM_OK; n++)
+        code = vidfrm_writer_frame_with(writer, frame, (const uint8_t *)"data", 4, &why);
+    if (code == VIDFRM_OK)
+        code = vidfrm_writer_end(writer, NULL, &why);
+    whole = code == VIDFRM_OK ? slurped(path, &len) : NULL;
+    for (n = 0; whole && n + 8 <= len; n += ((size_t)whole[n] << 24 | (size_t)whole[n + 1] << 16 | (size_t)whole[n + 2] << 8 | whole[n + 3]))
+        if (memcmp(whole + n + 4, "moov", 4) == 0) {
+            moov_at  = n;
+            moov_len = (size_t)whole[n] << 24 | (size_t)whole[n + 1] << 16 | (size_t)whole[n + 2] << 8 | whole[n + 3];
+            break;
+        }
+    check(whole && moov_len > 1000 && items_summed(path) > 1, "strangers: a file with every kind of metadata is written, and its index found");
+    if (!whole || !moov_len) {
+        free(frame);
+        return;
+    }
+    fresh[0] = an_item(VIDFRM_ITEM_TAG, VIDFRM_TYPE_TEXT, "title", "Amended", 7);
+    fresh[1] = an_item(VIDFRM_ITEM_KEY, VIDFRM_TYPE_TEXT, "org.example.amended", "yes", 3);
+    fresh[2] = an_item(VIDFRM_ITEM_CHAPTER, VIDFRM_TYPE_TEXT, NULL, "New", 3);
+    fresh[2].second = 600;
+    damaged = malloc(len);
+    /* Each byte of moov, to each of four other values, and the file read
+     * and amended each time. */
+    for (place = moov_at; place < moov_at + moov_len; place++) {
+        for (n = 0; n < 4; n++) {
+            uint8_t to = change[n] == 0x80 ? (uint8_t)(whole[place] ^ 0x80) : change[n] == 0x01 ? (uint8_t)(whole[place] + 1) : change[n];
+
+            if (to == whole[place])
+                continue;
+            memcpy(damaged, whole, len);
+            damaged[place] = to;
+            spilled(hurt, damaged, len);
+            if (items_summed(hurt))
+                read++;
+            else
+                refused++;
+            remove(other);
+            code = vidfrm_amend(hurt, other, fresh, (place & 1) ? 3 : 2, (place & 2) ? VIDFRM_AMEND_CLEAR : 0, &about, &why);
+            if (code == VIDFRM_OK) {
+                amended++;
+                if (!items_summed(other))
+                    unread++;
+            } else if (slurped(other, &n)) {
+                left++;
+            }
+        }
+    }
+    printf("# %lu damaged files: %lu read and %lu refused, %lu amended\n", read + refused, read, refused, amended);
+    check(read + refused > 3 * moov_len && read > refused, "strangers: with each byte of its index changed four ways, a file is read or is refused");
+    check(amended > moov_len && unread == 0, "strangers: and each such file is amended to one that is read, or is refused");
+    check(left == 0, "strangers: with nothing written where it is refused");
+    /* Cut short at every length. */
+    read = refused = amended = 0;
+    for (place = 0; place < len; place += 7) {
+        spilled(hurt, whole, place);
+        if (items_summed(hurt))
+            read++;
+        else
+            refused++;
+        if (vidfrm_amend(hurt, other, fresh, 2, 0, &about, &why) == VIDFRM_OK)
+            amended++;
+    }
+    check(read + refused > 100 && amended < read + refused, "strangers: cut short at every seventh length, it is read or refused, and never amended as a whole file is");
+    free(damaged);
+    free(whole);
+    free(frame);
+    remove(path);
+    remove(hurt);
+    remove(other);
+}
+
 int main(void)
 {
     plumbing_checks();
@@ -2410,6 +3308,19 @@ int main(void)
     made_stream_checks();
     room_checks();
     nowhere_checks();
+    box_checks();
+    item_checks();
+    tag_checks();
+    meta_read_checks();
+    head_checks();
+    key_checks();
+    xmp_checks();
+    chapter_checks();
+    sei_checks();
+    amend_checks();
+    amend_chapter_checks();
+    abi_meta_checks();
+    stranger_checks();
     printf("1..%d\n", checks);
     if (failed)
         printf("# %d of %d checks failed\n", failed, checks);

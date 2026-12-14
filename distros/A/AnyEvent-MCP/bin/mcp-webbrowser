@@ -103,6 +103,31 @@ to access a local-loopback or local-network address; browser permission
 blocking can look like a WebSocket failure. The title and toast indicators
 report connectivity, not a trustworthy security boundary.
 
+On Firefox, especially when upgrading from ScriptCat 0.16.x (Manifest V2)
+to 1.5.x or later (Manifest V3), check the browser's local network access
+(LNA) permissions if previously working tabs stop connecting. Firefox
+154 enabled LNA checks for WebSockets (see
+L<https://bugzilla.mozilla.org/show_bug.cgi?id=2042339>).
+The userscript opens an ordinary WebSocket from its content-script context;
+do not assume that installing the userscript manager exempts it from these
+checks. Firefox 153 was tested, but Firefox 154 and later with the newer
+ScriptCat versions have not yet been verified.
+
+Allow access to device apps and services (for a loopback broker) or local
+network devices (for a broker on the LAN) when Firefox asks, and remember
+the decision for trusted sites if desired. See
+L<https://support.mozilla.org/en-US/kb/control-personal-device-local-network-permissions-firefox>.
+Also check any independent request blocker, such as uMatrix.
+
+If Firefox blocks the WebSocket without offering a usable permission
+prompt, setting C<network.lna.websocket.enabled> to C<false> in
+C<about:config> restores the earlier WebSocket LNA behavior, where this
+preference is supported. This disables LNA checks for WebSockets throughout
+the browser, not just for this userscript. The more general
+C<network.lna.skip-domains> preference accepts exceptions for source or
+destination domains, but also affects other kinds of requests. Prefer
+per-site permissions when they work.
+
 B<Note:> ScriptCat versions before 1.5.0 could lose saved per-tab permissions
 when Chromium replaced a discarded tab. After such a discard and restoration,
 the user had to choose Allow again. This was reported in

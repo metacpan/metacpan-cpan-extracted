@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Ig - Package for language Igbo
 
 package Locale::CLDR::Locales::Ig;
 # This file auto generated from Data\common\main\ig.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -1252,6 +1252,27 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['A', 'B', '{CH}', 'C', 'D', 'E', 'F', 'G', '{GB}', '{GH}', '{GW}', 'H', 'I', 'Ị', 'J', 'K', '{KP}', '{KW}', 'L', 'M', 'N', 'Ṅ', '{NW}', '{NY}', 'O', 'Ọ', 'P', 'Q', 'R', 'S', '{SH}', 'T', 'U', 'Ụ', 'V', 'W', 'X', 'Y', 'Z'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<c m q x { } à á è é ì í ò ó ù ú ā ē ī ń ō ū ǹ ̀ ́ ḿ ị ọ ụ>],
+			index => ['A', 'B', '{CH}', 'C', 'D', 'E', 'F', 'G', '{GB}', '{GH}', '{GW}', 'H', 'I', 'Ị', 'J', 'K', '{KP}', '{KW}', 'L', 'M', 'N', 'Ṅ', '{NW}', '{NY}', 'O', 'Ọ', 'P', 'Q', 'R', 'S', '{SH}', 'T', 'U', 'Ụ', 'V', 'W', 'X', 'Y', 'Z'],
+			main => [qw<a b c d e f g h i j k l m n o p r s t u v w y z { } ṅ ị ọ ụ>],
+			punctuation => [qw<! ( ) > , ',' , qw< - . : ; ? [ ] { } ‑ ‘ ’ “ ”>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['A', 'B', '{CH}', 'C', 'D', 'E', 'F', 'G', '{GB}', '{GH}', '{GW}', 'H', 'I', 'Ị', 'J', 'K', '{KP}', '{KW}', 'L', 'M', 'N', 'Ṅ', '{NW}', '{NY}', 'O', 'Ọ', 'P', 'Q', 'R', 'S', '{SH}', 'T', 'U', 'Ụ', 'V', 'W', 'X', 'Y', 'Z'] };
 },
 );
 

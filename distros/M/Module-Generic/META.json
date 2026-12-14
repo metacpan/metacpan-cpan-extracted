@@ -33,7 +33,6 @@
       "runtime" : {
          "requires" : {
             "Apache::Test" : "0",
-            "Clone" : "0.43",
             "Config" : "0",
             "Data::Dump" : "1.23",
             "Data::Pretty" : "v0.2.0",
@@ -111,6 +110,6 @@
          "web" : "https://gitlab.com/deguest/Module-Generic"
       }
    },
-   "version" : "v1.8.2",
+   "version" : "v1.9.0",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

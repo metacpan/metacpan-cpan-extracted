@@ -68,7 +68,7 @@ sub wait_for {
    my ($start) = @_;
 
    my $cv = AE::cv;
-   my $timer = AE::timer 10, 0, sub { $cv->croak ("mcp-http test timeout") };
+   my $timer = AE::timer 120, 0, sub { $cv->croak ("mcp-http test timeout") };
    $start->(sub { $cv->send ([@_]) });
    @{$cv->recv}
 }

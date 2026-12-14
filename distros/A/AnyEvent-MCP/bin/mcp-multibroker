@@ -377,6 +377,35 @@ C<none> replies with a standard decline without invoking any UI.
 Spawned stdio children delegate to the broker with their own default C<mcp>.
 See L</PERMISSION PROMPTS>.
 
+=item --audit-log FILE
+
+Append JSONL records for decoded upstream JSON-RPC messages, independently
+of ordinary activity and diagnostic logging. Each incoming message gets a
+C<start> record, and its completion an C<end> record. Outgoing notifications
+get C<notify> records with the notification method in C<notification>.
+An unmatched start can indicate an unfinished request or process exit.
+Records share a per-process C<id>, and contain C<time> (Unix epoch seconds),
+C<pid>, C<instance>, C<user> (authenticated transport principal, if known),
+C<method>, and, for tool calls, C<tool> (including resolved C<call-tool>
+destinations and prefix aliases). C<bytes> counts re-encoded UTF-8 JSON
+bytes, not wire bytes or tokens. End records contain C<duration> (seconds,
+using the event loop clock) and C<status>: C<ok>, C<tool_error>,
+C<rpc_error>, C<input_required>, C<cancelled>, or C<accepted> for an
+incoming notification completed without a reply.
+
+The log covers upstream RPC dispatch, not malformed JSON, HTTP
+authentication/framing or internal downstream exchanges. Timing excludes
+external client overhead. New files are created with mode 0600; use a
+private file per broker process. Write failures are reported in the
+diagnostic log. Rotate externally and send SIGHUP to reopen the file.
+If reopening fails, the broker reports the error and keeps the old file open.
+
+=item --audit-log-full
+
+Requires C<--audit-log>. Include the complete decoded JSON-RPC message in
+each record's C<message> field, without truncation or redaction. Can contain
+credentials and other sensitive data. Not enabled by default.
+
 =item --no-readonly-hint
 
 Normally, the broker forwards tool annotations unchanged. With this
@@ -507,6 +536,8 @@ use common::sense;
 use AnyEvent::MCP ();
 use Types::Serialiser ();
 use Getopt::Long ();
+use Fcntl qw(O_WRONLY O_CREAT O_APPEND);
+use IO::Handle ();
 
 use AnyEvent ();
 use AnyEvent::MCP::Client::HTTP ();
@@ -533,6 +564,8 @@ my $server_options = mcp_getoptions
       options     => [
          "Broker-wide options:",
          ["--listen", "Keep the upstream HTTP listener active alongside stdio or --connect"],
+         ["--audit-log FILE", "Append JSONL audit records for upstream RPC messages"],
+         ["--audit-log-full", "Include complete request, response and notification contents"],
          ["--no-readonly-hint", "Advertise read-only downstream tools as non-destructive and idempotent, but not read-only"],
          "Downstream options (after the URL or closing ---):",
          ["--idle[=SECONDS]", "Stop idle stdio child (default off; 300 seconds if no value)"],
@@ -552,7 +585,12 @@ my $server_options = mcp_getoptions
    },
    "listen" => \my $listen,
    "no-readonly-hint" => \my $no_readonly_hint,
+   "audit-log=s" => \my $audit_log,
+   "audit-log-full" => \my $audit_full,
 ;
+
+die "--audit-log-full requires --audit-log\n" if $audit_full && !defined $audit_log;
+my ($audit_fh, $audit_id);
 
 my $ask_mode = delete $server_options->{ask};
 
@@ -1575,6 +1613,51 @@ $toolset->tool (call_tool =>
    },
 );
 
+sub audit_open {
+   sysopen my $fh, $audit_log, O_WRONLY | O_CREAT | O_APPEND, 0600
+      or return;
+   binmode $fh;
+   $fh->autoflush (1);
+   $audit_fh = $fh
+}
+
+sub audit_rpc {
+   my ($server, $message, $context) = @_;
+
+   my $start = AE::now;
+   my $request = ref $message eq "HASH" && exists $message->{id};
+   my $method = ref $message eq "HASH" && !ref $message->{method} ? $message->{method} : undef;
+   my $params = ref $message eq "HASH" && ref $message->{params} eq "HASH" ? $message->{params} : {};
+   my $tool = $method eq "tools/call" && !ref $params->{name} ? $params->{name} : undef;
+   $tool = $params->{arguments}{name}
+      if $tool eq "call-tool" && ref $params->{arguments} eq "HASH"
+         && defined $params->{arguments}{name} && !ref $params->{arguments}{name};
+   $tool =~ s/\A([^.]+)\./broker_alias ($1) . "."/e if defined $tool;
+   my %base = (
+      pid => $$, id => ++$audit_id, instance => $server_options->{name},
+      user => $context->{user}, method => $method, defined $tool ? (tool => $tool) : (),
+   );
+   my $write = sub {
+      my ($event, $msg, %extra) = @_;
+      my $has_message = $event eq "start" || defined $msg;
+      print {$audit_fh} AnyEvent::MCP::encode_json ({
+         %base, time => AE::now, event => $event, %extra,
+         bytes => $has_message ? length (AnyEvent::MCP::encode_json $msg) : 0,
+         $audit_full && $has_message ? (message => $msg) : (),
+      }) . "\n" or AE::log error => "audit log $audit_log: $!";
+   };
+   $write->("start", $message);
+   sub {
+      my ($kind, $msg) = @_;
+      return $write->("notify", $msg, notification => $msg->{method}) if $kind eq "notify";
+      my $result = ref $msg eq "HASH" && ref $msg->{result} eq "HASH" ? $msg->{result} : {};
+      $write->("end", $msg, duration => AE::now - $start,
+         status => !defined $msg ? ($request ? "cancelled" : "accepted")
+            : exists $msg->{error} ? "rpc_error" : $result->{resultType} eq "input_required" ? "input_required"
+            : $result->{isError} ? "tool_error" : "ok");
+   }
+}
+
 sub log_request {
    my ($server, $req) = @_;
 
@@ -1613,6 +1696,14 @@ EOF
 # optional children can still be reconnected by a later MCP request.
 mcp_tool_help ($server_options->{tool_help}, $toolset);
 delete $server_options->{tool_help};
+my $audit_hup;
+if (defined $audit_log) {
+   audit_open or die "$audit_log: $!\n";
+   $audit_hup = AE::signal "HUP", sub {
+      audit_open or AE::log error => "audit log $audit_log: reopen: $!";
+   };
+}
+
 for my $prefix (sort keys %stdio) {
    $broker{$prefix}->connect (sub {
       my ($success, $error) = @_;
@@ -1628,6 +1719,7 @@ for my $prefix (sort keys %stdio) {
 mcp_start
    %$server_options,
    ($listen ? (listen => 1) : ()),
+   ($audit_fh ? (on_rpc => \&audit_rpc) : ()),
    toolsets => [$toolset],
    capabilities => { tools => {}, extensions => { "io.modelcontextprotocol/events" => {} } },
    on_events_list        => sub { all_events $_[1] },

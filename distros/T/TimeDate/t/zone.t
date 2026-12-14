@@ -40,6 +40,28 @@ is(tz_offset("PHT"),  28800, "tz_offset PHT = 28800 (Philippine Time, UTC+8)");
 is(tz_offset("ict"),  25200, "tz_offset ict case insensitive");
 is(tz_offset("pht"),  28800, "tz_offset pht case insensitive");
 
+# tz_offset: Australian timezone abbreviations
+is(tz_offset("ACST"), 34200,  "tz_offset ACST = 34200 (Australian Central Standard, UTC+9:30)");
+is(tz_offset("ACDT"), 37800,  "tz_offset ACDT = 37800 (Australian Central Daylight, UTC+10:30)");
+is(tz_offset("AEST"), 36000,  "tz_offset AEST = 36000 (Australian Eastern Standard, UTC+10)");
+is(tz_offset("AEDT"), 39600,  "tz_offset AEDT = 39600 (Australian Eastern Daylight, UTC+11)");
+is(tz_offset("AWST"), 28800,  "tz_offset AWST = 28800 (Australian Western Standard, UTC+8)");
+
+# tz_offset: African timezone abbreviations
+is(tz_offset("SAST"), 7200,   "tz_offset SAST = 7200 (South African Standard, UTC+2)");
+is(tz_offset("EAT"),  10800,  "tz_offset EAT = 10800 (East Africa, UTC+3)");
+
+# tz_offset: Middle East and South Asian timezone abbreviations
+is(tz_offset("TRT"),  10800,  "tz_offset TRT = 10800 (Turkey, UTC+3)");
+is(tz_offset("IRST"), 12600,  "tz_offset IRST = 12600 (Iran Standard, UTC+3:30)");
+is(tz_offset("IRDT"), 16200,  "tz_offset IRDT = 16200 (Iran Daylight, UTC+4:30)");
+is(tz_offset("AFT"),  16200,  "tz_offset AFT = 16200 (Afghanistan, UTC+4:30)");
+is(tz_offset("PKT"),  18000,  "tz_offset PKT = 18000 (Pakistan Standard, UTC+5)");
+is(tz_offset("NPT"),  20700,  "tz_offset NPT = 20700 (Nepal, UTC+5:45)");
+
+# tz_offset: European DST abbreviations
+is(tz_offset("WEST"), 3600,   "tz_offset WEST = 3600 (Western European Summer, UTC+1)");
+
 # tz_offset: unknown zone returns undef
 is(tz_offset("BOGUS"), undef, "tz_offset unknown zone returns undef");
 
@@ -61,6 +83,19 @@ like(tz_name(0, 1), qr/^(?:gmt|utc)$/i, "tz_name(0, dst=1) is GMT or UTC");
 is(tz_name(32400, 0),  "jst",  "tz_name(32400, dst=0) is jst (Japan Standard)");
 is(tz_name(-25200, 1), "pdt",  "tz_name(-25200, dst=1) is pdt (Pacific Daylight)");
 is(tz_name(-28800, 0), "pst",  "tz_name(-28800, dst=0) is pst (Pacific Standard)");
+
+# tz_name: an offset shared with a newer abbreviation keeps its original name
+is(tz_name(7200, 0),  "eet",  "tz_name(7200, dst=0) stays eet (sast listed after it)");
+is(tz_name(18000, 0), "zp5",  "tz_name(18000, dst=0) stays zp5 (pkt listed after it)");
+is(tz_name(32400, 1), "jst",  "tz_name(32400, dst=1) stays jst (no daylight zone at UTC+9)");
+
+# tz_name: offsets that had no name before now return the new abbreviation
+is(tz_name(12600, 0), "irst", "tz_name(12600, dst=0) is irst (was +0330)");
+is(tz_name(16200, 0), "aft",  "tz_name(16200, dst=0) is aft (was +0430)");
+is(tz_name(16200, 1), "irdt", "tz_name(16200, dst=1) is irdt (was +0430)");
+is(tz_name(20700, 0), "npt",  "tz_name(20700, dst=0) is npt (was +0545)");
+is(tz_name(34200, 0), "acst", "tz_name(34200, dst=0) is acst (was +0930)");
+is(tz_name(37800, 1), "acdt", "tz_name(37800, dst=1) is acdt (was +1030)");
 
 # tz_name: unknown offset returns correct +HHMM numeric string (RT#59298)
 # 5400s = 90 minutes = UTC+1:30 → "+0130" (not "+9000" which the buggy code produced)

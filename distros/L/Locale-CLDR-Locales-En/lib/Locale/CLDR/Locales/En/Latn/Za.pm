@@ -8,13 +8,13 @@ Locale::CLDR::Locales::En::Latn::Za - Package for language English
 
 package Locale::CLDR::Locales::En::Latn::Za;
 # This file auto generated from Data\common\main\en_ZA.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -35,6 +35,25 @@ has 'characters' => (
 		return {
 			auxiliary => qr{[áàăâåäā æ ç ḓ éèĕêëē íìĭîïī ḽ ñṅṋ óòŏôöøō œ š ṱ úùŭûüū ÿ]},
 			numbers => qr{[  \- ‑ , % ‰ + 0 1 2 3 4 5 6 7 8 9]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<à á â ä å æ ç è é ê ë ì í î ï ñ ò ó ô ö ø ù ú û ü ÿ ā ă ē ĕ ī ĭ ō ŏ œ š ū ŭ ḓ ḽ ṅ ṋ ṱ>],
+			numbers => [qw<% + > , ',' , qw< - 0 1 2 3 4 5 6 7 8 9   ‑ ‰>],
 		};
 	},
 EOT

@@ -3,6 +3,7 @@ use strictures 2;
 use stable 0.031 'postderef';
 use experimental 'signatures';
 no autovivification warn => qw(fetch store exists delete);
+use if "$]" < 5.025002, experimental => 'lexical_subs';
 use if "$]" >= 5.022, experimental => 're_strict';
 no if "$]" >= 5.031009, feature => 'indirect';
 no if "$]" >= 5.033001, feature => 'multidimensional';
@@ -142,6 +143,13 @@ ERRORS
 };
 
 subtest '/paths correctness' => sub {
+  my sub p (@names) {
+    return +{
+      parameters => [
+        map +{ in => 'path', name => $_, required => true, schema => {} }, @names,
+      ]
+    }
+  }
   my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
     schema => {
@@ -151,26 +159,26 @@ subtest '/paths correctness' => sub {
         version => '1.2.3',
       },
       paths => {
-        '/a/{a}' => {},
-        '/a/{b}' => {},
-        '/b/{a}/hi/{yes}' => {},
-        '/b/{b}/hi/{yes}' => {},
-        '/b/{x}/hi/{no}' => {},
-        '/c/{c}/d/{c}/e/{e}/f/{e}' => {},
-        '/d/{d}.d' => {},         # valid
-        '/e/{e{}' => {},          # invalid
-        'x-{alpha}' => {},
-        'x-{beta}' => {},
-        'x-{foo}-{foo}' => {},
-        '/{foo}{bar}' => {},      # valid, but inadvised
-        '/{foo}-{bar}' => {},     # valid
-        '/{foo}%20{bar}' => {},   # valid
-        '/f/?/g' => {},           # invalid
-        '/h/#/i' => {},           # invalid
-        '/j/{foo?bar}' => {},     # valid, but weird
-        '/k/{foo#bar}' => {},     # valid, but weird
-        '/{foo}%2f{bar}' => {},   # valid
-        '/täst/{id}' => {},       # invalid
+        '/a/{a}' => p('a'),
+        '/a/{b}' => p('b'),
+        '/b/{a}/hi/{yes}' => p(qw(a yes)),
+        '/b/{b}/hi/{yes}' => p(qw(b yes)),
+        '/b/{x}/hi/{no}' => p(qw(x no)),
+        '/c/{c}/d/{c}/e/{e}/f/{e}' => p(qw(c e)),
+        '/d/{d}.d' => p('d'),               # valid
+        '/e/{e{}' => {},                    # invalid         } for the editor
+        'x-{alpha}' => p('alpha'),
+        'x-{beta}' => p('beta'),
+        'x-{foo}-{foo}' => p('foo'),
+        '/{foo}{bar}' => p(qw(foo bar)),    # valid, but inadvised
+        '/{foo}-{bar}' => p(qw(foo bar)),   # valid
+        '/{foo}%20{bar}' => p(qw(foo bar)), # valid
+        '/f/?/g' => {},                     # invalid
+        '/h/#/i' => {},                     # invalid
+        '/j/{foo?bar}' => p('foo?bar'),     # valid, but weird
+        '/k/{foo#bar}' => p('foo#bar'),     # valid, but weird
+        '/{foo}%2f{bar}' => p(qw(foo bar)), # valid
+        '/täst/{id}' => p('id'),            # invalid
       },
     },
   );
@@ -207,7 +215,7 @@ subtest '/paths correctness' => sub {
         keywordLocation => jsonp('/paths', $_),
         absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#'.jsonp('/paths', $_))->to_string,
         error => 'invalid path template "'.$_.'"',
-      }, '/e/{e{}', '/f/?/g', '/h/#/i', '/täst/{id}'),
+      }, '/e/{e{}', '/f/?/g', '/h/#/i', '/täst/{id}'), # } for the editor
     ],
     'duplicate paths or template variables are not permitted',
   );
@@ -223,6 +231,156 @@ subtest '/paths correctness' => sub {
 '/paths/~1h~1#~1i': invalid path template "/h/#/i"
 '/paths/~1täst~1{id}': invalid path template "/täst/{id}"
 ERRORS
+  # } for the editor
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+components:
+  parameters:
+    a:
+      name: a
+      in: path
+      schema: {}
+      required: true
+  pathItems:
+    d: {}               # no parameters here, but we don't detect this until runtime
+paths:
+  /a/{a}:
+    parameters:
+      - name: b         # a is missing; b is extraneous
+        in: path
+        schema: {}
+        required: true
+    get: {}
+  /b/{b}:               # b is missing
+    parameters:
+      - name: x
+        in: query
+        schema: {}
+    get: {}
+  /c/{c}:               # c is missing
+    get:
+      parameters: []
+  /d/{d}:               # entire parameter structure is missing
+    get: {}
+  /e/{e}:
+    get: {}             # no parameters for get operation
+    post:
+      parameters:
+        - name: e       # this parameter is okay
+          in: path
+          required: true
+          schema: {}
+  /f/{f}:
+    get: {}             # no parameters for get operation
+    additionalOperations:
+      FOO:
+        parameters:
+          - name: f     # this parameter is okay
+            in: path
+            required: true
+            schema: {}
+          - name: g     # g is extraneous
+            in: path
+            schema: {}
+            required: true
+
+  # cases we do not check until runtime
+  /x/{x}:
+    parameters:
+      - $ref: '#/components/parameters/a'   # wrong ref, but we don't check it
+  /y/{y}:
+    $ref: '#/components/pathItems/d'
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => jsonp(qw(/paths /a/{a} parameters)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a~1{a}/parameters')->to_string,
+        error => 'missing path parameter for template variable "a"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /a/{a} parameters 0)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a~1{a}/parameters/0')->to_string,
+        error => 'parameter "b" has no corresponding path template variable',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /b/{b} parameters)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1b~1{b}/parameters')->to_string,
+        error => 'missing path parameter for template variable "b"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /c/{c})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1c~1{c}')->to_string,
+        error => 'missing path parameter for template variable "c"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /d/{d})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1d~1{d}')->to_string,
+        error => 'missing path parameter for template variable "d"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /e/{e})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1e~1{e}')->to_string,
+        error => 'missing path parameter for template variable "e"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /f/{f})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1f~1{f}')->to_string,
+        error => 'missing path parameter for template variable "f"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /f/{f} additionalOperations FOO parameters 1)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1f~1{f}/additionalOperations/FOO/parameters/1')->to_string,
+        error => 'parameter "g" has no corresponding path template variable',
+      },
+    ],
+    'mismatched paths and path parameters are detected, when $refs are not involved',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+paths:
+  /a:
+    parameters:
+      - name: x
+        in: query
+        schema: {}
+      - name: x       # duplicate query
+        in: query
+        schema: {}
+      - name: X       # not a duplicate query
+        in: query
+        schema: {}
+      - name: FOO
+        in: header
+        schema: {}
+      - name: foo      # duplicate header
+        in: header
+        schema: {}
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => jsonp(qw(/paths /a parameters 1)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a/parameters/1')->to_string,
+        error => 'duplicate query parameters found with name "x"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /a parameters 4)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a/parameters/4')->to_string,
+        error => 'duplicate header parameters found with name "Foo"',
+      },
+    ],
+    'duplicate parameters are reported when adjacent',
+  );
 };
 
 subtest 'extract operationIds and identify duplicates' => sub {
@@ -248,7 +406,7 @@ components:
               patch:
                 operationId: operation_id_d
 paths:
-  /foo/{foo_id}:
+  /foo:
     post:
       operationId: operation_id_e
       callbacks:
@@ -275,8 +433,8 @@ YAML
       operation_id_b => '/webhooks/webhook_b/put',
       operation_id_c => '/components/pathItems/path_item_c/get',
       operation_id_d => '/components/pathItems/path_item_c/get/callbacks/callback_d/$url_d/patch',
-      operation_id_e => '/paths/~1foo~1{foo_id}/post',
-      operation_id_f => '/paths/~1foo~1{foo_id}/post/callbacks/callback_f/$url_f/patch',
+      operation_id_e => '/paths/~1foo/post',
+      operation_id_f => '/paths/~1foo/post/callbacks/callback_f/$url_f/patch',
       operation_id_z => '/components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete',
     },
     'extracted the correct location of all operationIds',
@@ -301,8 +459,8 @@ YAML
         '/components/callbacks/callback_a/$url_a/patch',
         '/components/pathItems/path_item_c/get/callbacks/callback_d/$url_d/patch',
         '/components/pathItems/path_item_c/get',
-        '/paths/~1foo~1{foo_id}/post/callbacks/callback_f/$url_f/patch',
-        '/paths/~1foo~1{foo_id}/post',
+        '/paths/~1foo/post/callbacks/callback_f/$url_f/patch',
+        '/paths/~1foo/post',
         '/webhooks/webhook_b/put',
       )
     ],
@@ -313,10 +471,36 @@ YAML
 '/components/callbacks/callback_a/$url_a/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 '/components/pathItems/path_item_c/get/callbacks/callback_d/$url_d/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 '/components/pathItems/path_item_c/get/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
-'/paths/~1foo~1{foo_id}/post/callbacks/callback_f/$url_f/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
-'/paths/~1foo~1{foo_id}/post/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
+'/paths/~1foo/post/callbacks/callback_f/$url_f/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
+'/paths/~1foo/post/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 '/webhooks/webhook_b/put/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 ERRORS
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+components:
+  pathItems:
+    path_item:
+      get:
+        operationId: my_operation_id
+  links:
+    my_link:
+      operationId: my_operation
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/links/my_link/operationId',
+        absoluteKeywordLocation => 'http://localhost:1234/api#/components/links/my_link/operationId',
+        error => 'operationId "my_operation" is not defined',
+      },
+    ],
+    'unknown link operationId is identified',
+  );
 };
 
 subtest 'bad subschemas' => sub {
@@ -506,6 +690,7 @@ components:
             $id: pathItem0_param_id
         # TODO param2 with content/media_type_0
       get:
+        operationId: my_operation
         parameters:
           - name: param1
             in: query
@@ -667,6 +852,8 @@ YAML
       '/components/pathItems/path0/get/responses/200/content/application~1json' => 10,
       '/components/requestBodies/my_body/content/text~1plain' => 10,
       '/components/responses/my_response4/content/text~1plain' => 10,
+      '/components/pathItems/path0/get' => 11,
+      '/components/pathItems/path0/get/callbacks/my_callback/{$request.query.queryUrl}/post' => 11,
     },
     'all entity locations are identified',
   );
@@ -743,14 +930,11 @@ YAML
     canonical_uri => 'http://localhost:1234/api',
     schema => {
       decode_yaml(OPENAPI_PREAMBLE)->%*,
-      $schema->%{servers},
-      components => {
-        $schema->{components}->%*,
-        pathItems => {
-          path0 => {
-            $schema->%{servers},
-            get => { $schema->%{servers} },
-          },
+      $schema->%*,
+      paths => {
+        '/foo' => {
+          $schema->%{servers},
+          get => { operationId => 'link_operation', $schema->%{servers} },
         },
       },
     },
@@ -758,7 +942,7 @@ YAML
 
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
-    [
+    my $expected_errors = [
       map +(
         {
           keywordLocation => $_.'/servers/0/variables/version/default',
@@ -818,36 +1002,36 @@ YAML
           absoluteKeywordLocation => 'http://localhost:1234/api#'.$_.'/servers/17/url',
           error => 'server name "my server" is not unique',
         },
-      ), '/components/pathItems/path0/get', '/components/pathItems/path0', '',
+      ), '/paths/~1foo/get', '/paths/~1foo', '',
     ],
-    'all issues with server entries found',
+    'all issues with server entries found (3.2)',
   );
 
   is(document_result($doc), substr(<<'ERRORS', 0, -1), 'stringified errors use the instance locations');
-'/components/pathItems/path0/get/servers/0/variables/version/default': server default is not a member of enum
-'/components/pathItems/path0/get/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
-'/components/pathItems/path0/get/servers/1': "variables" property is required for templated server urls
-'/components/pathItems/path0/get/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
-'/components/pathItems/path0/get/servers/2/variables': missing "variables" definition for server template variable "foo"
-'/components/pathItems/path0/get/servers/2': duplicate server template variable "foo"
-'/components/pathItems/path0/get/servers/3/variables/unused/default': server default is not a member of enum
-'/components/pathItems/path0/get/servers/6/url': invalid server url "http://example.com?foo=1"
-'/components/pathItems/path0/get/servers/7/url': invalid server url "http://example.com#bar"
-'/components/pathItems/path0/get/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
-'/components/pathItems/path0/get/servers/10/url': invalid server url "http://example.com/^illegal"
-'/components/pathItems/path0/get/servers/17/url': server name "my server" is not unique
-'/components/pathItems/path0/servers/0/variables/version/default': server default is not a member of enum
-'/components/pathItems/path0/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
-'/components/pathItems/path0/servers/1': "variables" property is required for templated server urls
-'/components/pathItems/path0/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
-'/components/pathItems/path0/servers/2/variables': missing "variables" definition for server template variable "foo"
-'/components/pathItems/path0/servers/2': duplicate server template variable "foo"
-'/components/pathItems/path0/servers/3/variables/unused/default': server default is not a member of enum
-'/components/pathItems/path0/servers/6/url': invalid server url "http://example.com?foo=1"
-'/components/pathItems/path0/servers/7/url': invalid server url "http://example.com#bar"
-'/components/pathItems/path0/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
-'/components/pathItems/path0/servers/10/url': invalid server url "http://example.com/^illegal"
-'/components/pathItems/path0/servers/17/url': server name "my server" is not unique
+'/paths/~1foo/get/servers/0/variables/version/default': server default is not a member of enum
+'/paths/~1foo/get/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
+'/paths/~1foo/get/servers/1': "variables" property is required for templated server urls
+'/paths/~1foo/get/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
+'/paths/~1foo/get/servers/2/variables': missing "variables" definition for server template variable "foo"
+'/paths/~1foo/get/servers/2': duplicate server template variable "foo"
+'/paths/~1foo/get/servers/3/variables/unused/default': server default is not a member of enum
+'/paths/~1foo/get/servers/6/url': invalid server url "http://example.com?foo=1"
+'/paths/~1foo/get/servers/7/url': invalid server url "http://example.com#bar"
+'/paths/~1foo/get/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
+'/paths/~1foo/get/servers/10/url': invalid server url "http://example.com/^illegal"
+'/paths/~1foo/get/servers/17/url': server name "my server" is not unique
+'/paths/~1foo/servers/0/variables/version/default': server default is not a member of enum
+'/paths/~1foo/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
+'/paths/~1foo/servers/1': "variables" property is required for templated server urls
+'/paths/~1foo/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
+'/paths/~1foo/servers/2/variables': missing "variables" definition for server template variable "foo"
+'/paths/~1foo/servers/2': duplicate server template variable "foo"
+'/paths/~1foo/servers/3/variables/unused/default': server default is not a member of enum
+'/paths/~1foo/servers/6/url': invalid server url "http://example.com?foo=1"
+'/paths/~1foo/servers/7/url': invalid server url "http://example.com#bar"
+'/paths/~1foo/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
+'/paths/~1foo/servers/10/url': invalid server url "http://example.com/^illegal"
+'/paths/~1foo/servers/17/url': server name "my server" is not unique
 '/servers/0/variables/version/default': server default is not a member of enum
 '/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
 '/servers/1': "variables" property is required for templated server urls
@@ -863,6 +1047,35 @@ YAML
 ERRORS
 
   memory_cycle_ok($doc, 'no leaks in the document object');
+
+  # /servers/../name is not defined in 3.0
+  delete $_->{name} foreach $schema->{servers}->@*;
+  splice $expected_errors->@*, $_, 1 foreach 35, 23, 11;
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      decode_yaml(OPENAPI_PREAMBLE)->%*,
+      openapi => '3.0.4',
+      $schema->%*,
+      paths => {
+        '/foo' => {
+          $schema->%{servers},
+          get => {
+            operationId => 'link_operation',
+            $schema->%{servers},
+            responses => { default => { description => '' } },
+          },
+        },
+      },
+    },
+  );
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    $expected_errors,
+    'all issues with server entries found (3.0)',
+  );
 };
 
 subtest 'disallowed fields adjacent to $refs in path-items' => sub {
@@ -1110,6 +1323,9 @@ components:
       $ref: '#/components'                            # exists, but not a referencable entity
     response2:
       $ref: 'https://example.com/other_api#/components/responses/response0' # target is not local
+  links:
+    my_link:
+      operationRef: '#/paths/~1foo~1%7Bfoo_id%7D~1bar!bloop'  # exists, but wrong entity
 paths:
   /foo/{foo_id}/bar!bloop:
     $ref: '#/components/pathItems/bloop'              # does not exist
@@ -1118,6 +1334,11 @@ YAML
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
     [
+      {
+       keywordLocation => '/components/links/my_link/operationRef',
+       absoluteKeywordLocation => 'foo/api.json#/components/links/my_link/operationRef',
+       error => 'operation target "foo/api.json#/paths/~1foo~1%7Bfoo_id%7D~1bar!bloop" is the wrong object type (got path-item)',
+      },
       {
         keywordLocation => '/components/responses/response0/$ref',
         absoluteKeywordLocation => 'foo/api.json#/components/responses/response0/$ref',
@@ -1183,7 +1404,7 @@ YAML
   is_equal($doc->_deferred_references, [], 'deferred references are now all undeferred');
 };
 
-subtest '3.0 document' => sub {
+subtest '3.0 document validation' => sub {
   my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
     schema => {
@@ -1320,6 +1541,59 @@ openapi: 3.0.4
 info:
   title: Test API
   version: 1.2.3
+paths: {}
+components:
+  schemas:
+    'Pet Owner': {}
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/Pet Owner',
+        absoluteKeywordLocation => 'foo/api.json#/components/schemas/Pet%20Owner',
+        error => 'schema component name "Pet Owner" does not match required syntax',
+      },
+    ],
+    'bad component names are reported',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'foo/api.json',
+    evaluator => $js = JSON::Schema::Modern->new(strict => 1),
+    schema => decode_yaml(<<'YAML'));
+openapi: 3.0.4
+info:
+  title: Test API
+  version: 1.2.3
+paths:
+  /foo:
+    $ref: '#frag\ment'
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => jsonp(qw(/paths /foo $ref)),
+        absoluteKeywordLocation => 'foo/api.json#'.jsonp(qw(/paths /foo $ref)),
+        error => 'path-item target "foo/api.json#frag%5Cment" is a non-existent location',
+      },
+    ],
+    'invalid path-item $refs are reported',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'foo/api.json',
+    evaluator => $js = JSON::Schema::Modern->new(strict => 1),
+    schema => decode_yaml(<<'YAML'));
+openapi: 3.0.4
+info:
+  title: Test API
+  version: 1.2.3
 components:
   schemas:
     schema0:
@@ -1440,8 +1714,7 @@ paths:
       operationId: foobar
       parameters:
         - name: foo
-          in: path
-          required: true
+          in: query
           schema: {}
       responses:
         2XX:
@@ -1490,6 +1763,7 @@ YAML
       '/paths/~1ref' => 9,
       '/components/requestBodies/request0/content/text~1plain' => 10,
       '/paths/~1foo~1bar/get/responses/2XX/content/application~1json' => 10,
+      '/paths/~1foo~1bar/get' => 11,
     },
     'all entities are identified in the document',
   );
@@ -1584,7 +1858,7 @@ YAML
 subtest 'bad security entries' => sub {
   my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
-    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+    schema => my $schema = decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 components:
   securitySchemes:
     basic0:
@@ -1608,19 +1882,35 @@ YAML
 
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
-    [
+    my $expected_errors = [
       {
         keywordLocation => jsonp(qw(/paths /pets get security 4 unknown)),
         absoluteKeywordLocation => 'http://localhost:1234/api#'.jsonp(qw(/paths /pets get security 4 unknown)),
         error => 'security scheme "unknown" does not exist at "/components/securitySchemes"',
       },
     ],
-    'missing security scheme is found',
+    'missing security scheme is found (3.2)',
   );
+
+  $schema->{paths}{'/pets'}{get}{responses} = { default => { description => '' }};
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      $schema->%*,
+      openapi => '3.0.4',
+    },
+  );
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    $expected_errors,
+    'missing security scheme is found (3.0)',
+  );
+
 
   $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
-    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+    schema => $schema = decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 paths:
   /pets:
     get:
@@ -1632,22 +1922,44 @@ YAML
 
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
-    [
+    $expected_errors = [
       {
         keywordLocation => jsonp(qw(/paths /pets get security 0), '#/components/securitySchemes/unknown'),
         absoluteKeywordLocation => 'http://localhost:1234/api#'.jsonp(qw(/paths /pets get security 0), '%23/components/securitySchemes/unknown'),
         error => 'security-scheme target "http://localhost:1234/api#/components/securitySchemes/unknown" is a non-existent location',
       },
     ],
-    'a bad reference to security scheme is found',
+    'a bad reference to security scheme is found (3.2)',
   );
 
   cmp_result(
     $doc->_deferred_references,
-    [
+    my $deferred_references = [
       [ undef, jsonp(qw(/security 0 unknown/foo)), str('http://localhost:1234/unknown/foo'), 'security-scheme' ],
     ],
-    'second unknown security scheme reference points to another document',
+    'second unknown security scheme reference points to another document (3.2)',
+  );
+
+
+  $schema->{paths}{'/pets'}{get}{responses} = { default => { description => '' }};
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      $schema->%*,
+      openapi => '3.0.4',
+    },
+  );
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    $expected_errors,
+    'a bad reference to security scheme is found (3.0)',
+  );
+
+  cmp_result(
+    $doc->_deferred_references,
+    $deferred_references,
+    'second unknown security scheme reference points to another document (3.0)',
   );
 };
 

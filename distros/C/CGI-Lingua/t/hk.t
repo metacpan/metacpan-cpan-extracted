@@ -4,6 +4,13 @@ use strict;
 use warnings;
 use Test::More;
 use CGI::Lingua;
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
 # use Test::NoWarnings;	# Win32::locale::Lexicon produces warnings
 
 # Work around for systems with broken Module::Load
@@ -55,7 +62,10 @@ unless(-e 't/online.enabled') {
 	ok($l->language() eq 'Unknown');
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
-		ok($l->requested_language() eq 'Chinese');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->requested_language() eq 'Chinese');
+		}
 		ok($l->country() eq 'cn');
 	}
 
@@ -65,9 +75,15 @@ unless(-e 't/online.enabled') {
 	ok(defined $l->requested_language());
 	SKIP: {
 		skip 'Test requires Internet access', 2 unless(-e 't/online.enabled');
-		ok($l->requested_language() eq 'Chinese');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->requested_language() eq 'Chinese');
+		}
 		ok(defined $l->language());
-		ok($l->language() eq 'Chinese');
+		SKIP: {
+			skip 'Locale::Object database absent', 1 unless $HAS_DB;
+			ok($l->language() eq 'Chinese');
+		}
 		ok($l->country() eq 'cn');
 	}
 }

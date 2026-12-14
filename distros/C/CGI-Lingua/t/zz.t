@@ -4,6 +4,13 @@ use strict;
 use warnings;
 use Test::Most;
 
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
+
 eval 'use autodie qw(:all)';	# Test for open/close failures
 
 # Test records where Locale::Object::Country->new() fails
@@ -43,9 +50,12 @@ unless(-e 't/online.enabled') {
 			ok($l->language() eq 'Unknown');
 			ok($l->requested_language() eq 'Unknown');
 		} else {
-			ok($l->language_code_alpha2() eq 'en');
-			ok($l->language() eq 'English');
-			ok($l->requested_language() eq 'English');
+			SKIP: {
+				skip 'Locale::Object database absent', 3 unless $HAS_DB;
+				ok($l->language_code_alpha2() eq 'en');
+				ok($l->language() eq 'English');
+				ok($l->requested_language() eq 'English');
+			}
 		}
 	}
 	ok(!defined($l->sublanguage()));

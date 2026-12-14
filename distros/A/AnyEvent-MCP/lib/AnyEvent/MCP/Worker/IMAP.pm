@@ -659,11 +659,14 @@ sub part {
    my $part = $raw_message ? "" : $args->{part};
    defined $part && $part =~ /\A(?:[1-9][0-9]*(?:\.[1-9][0-9]*)*)?\z/
       or die "Invalid MIME part number\n";
-   my $max = $args->{max_bytes} || 65536;
+   my $offset = $args->{offset} // 0;
+   !ref $offset && $offset =~ /\A[0-9]+\z/ && $offset <= 4294967295
+      or die "offset must be 0..4294967295\n";
+   my $max = $args->{max_bytes} // 65536;
    $max =~ /\A[1-9][0-9]*\z/ && $max <= 262144
       or die "max_bytes must be 1..262144\n";
 
-   my $f = checked ($imap->fetch ($uid, "body.peek[$part]<0." . ($max + 1) . ">"), "Fetch part $uid");
+   my $f = checked ($imap->fetch ($uid, "body.peek[$part]<$offset." . ($max + 1) . ">"), "Fetch part $uid");
    my $item = $f->{$uid} or die "Message $uid vanished\n";
    my $bytes = $item->{body};
    defined $bytes && !ref $bytes or die "Invalid part data\n";
@@ -675,7 +678,7 @@ sub part {
       truncated => $truncated ? Types::Serialiser::true : Types::Serialiser::false,
    };
 
-   if ($args->{decode_text} && !$truncated && !$raw_message) {
+   if ($args->{decode_text} && $offset == 0 && !$truncated && !$raw_message) {
       my $bs = checked ($imap->fetch ($uid, "bodystructure"), "Fetch MIME structure")->{$uid}{bodystructure};
       my @pending = ($bs);
       my $node;

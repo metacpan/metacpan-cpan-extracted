@@ -5,13 +5,22 @@ author:
 build_requires:
   CGI::Info: '1.14'
   CHI: '0'
+  Cwd: '0'
+  English: '0'
+  Errno: '0'
   ExtUtils::MakeMaker: '0'
+  File::Find: '0'
+  File::Spec: '0'
   File::Temp: '0'
   FindBin: '0'
+  HTTP::Response: '0'
+  IO::Socket::INET: '0'
   IPC::Run3: '0'
   IPC::System::Simple: '0'
+  JSON::PP: '2.27'
   JSON::Parse: '0'
   LWP::Simple::WithCache: '0.04'
+  POSIX: '0'
   Socket: '0'
   Test::Compile: '0'
   Test::DescribeMe: '0'
@@ -28,8 +37,10 @@ build_requires:
   Test::Returns: '0'
   Test::Which: '0'
   Test::Without::Module: '0'
+  Time::HiRes: '0'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
+  Getopt::Long: '0'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
 keywords:
@@ -77,22 +88,23 @@ optional_features:
       Data::Validate::IP: '0.25'
       NetAddr::IP: '0'
   web_lookups:
-    description: 'Look up the country (geoplugin.net) and time zone (ip-api.com) over the web when no local geo database answers; JSON::Parse and LWP::Simple::WithCache (or LWP::Simple) are needed'
+    description: 'Look up the country and time zone over the web when no local geo database answers (see geo_providers and timezone_providers); JSON::Parse is needed, LWP::Simple::WithCache for the country, and LWP::Protocol::https for HTTPS services'
     recommends:
       JSON::Parse: '0'
-      LWP::Simple: '0'
+      LWP::Protocol::https: '0'
       LWP::Simple::WithCache: '0.04'
 provides:
   CGI::Lingua:
     file: lib/CGI/Lingua.pm
-    version: '0.88'
+    version: '0.89'
 requires:
   Carp: '0'
   Class::Autouse: '0'
   DBD::SQLite: '0'
   HTTP::BrowserDetect: '0'
   I18N::AcceptLanguage: '0'
-  JSON::PP: '2.27'
+  JSON::MaybeXS: '1.004'
+  LWP::UserAgent::Throttled: '0.04'
   Locale::Codes: '3.59'
   Locale::Language: '0'
   Locale::Object: '0.8'
@@ -104,9 +116,10 @@ requires:
   Params::Get: '0.17'
   Readonly: '0'
   Scalar::Util: '0'
-  perl: '5.010001'
+  perl: '5.026'
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=CGI-Lingua
+  homepage: https://metacpan.org/pod/CGI::Lingua
   repository: https://github.com/nigelhorne/CGI-Lingua.git
-version: '0.88'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: '0.89'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

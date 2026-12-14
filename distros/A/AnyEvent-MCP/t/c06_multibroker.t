@@ -16,7 +16,7 @@ use File::Path ();
 use IO::Socket::INET ();
 use Time::HiRes ();
 
-print "1..188\n";
+print "1..226\n";
 my $test;
 sub ok($$) {
    my ($condition, $name) = @_;
@@ -25,7 +25,8 @@ sub ok($$) {
 sub wait_for {
    my ($start) = @_;
    my $cv = AnyEvent->condvar;
-   my $timer = AnyEvent->timer (after => 30, cb => sub { $cv->send (undef) });
+   # slow CPAN testers can take tens of seconds just to start a broker.
+   my $timer = AnyEvent->timer (after => 120, cb => sub { $cv->send (undef) });
    $start->(sub { $cv->send ([@_]) });
    my $result = $cv->recv;
    die "Broker test timeout\n" unless defined $result;
@@ -764,6 +765,88 @@ ok $info_log !~ /debug main: multibroker list-tools/,
 ok $info_log =~ /mcp-multibroker\/default\[\d+\] call-tool name=child\.echo\n/,
    "management activity remains visible with a restricted diagnostic filter";
 
+sub audit_records {
+   open my $fh, "<", $_[0] or die "$_[0]: $!";
+   map AnyEvent::MCP::decode_json ($_), <$fh>
+}
+
+for my $full (0, 1) {
+   my $file = "$dir/audit-$full";
+   my $logged = client (
+      command => [@command[0..2], "--name", "audit", "--quiet", "--audit-log", $file,
+         ($full ? "--audit-log-full" : ()), @command[3..$#command-2], "dash-name" => $command[-1]],
+      client_capabilities => { elicitation => { form => {} } },
+      on_request => sub {
+         $_[1]->reply ({ action => "accept", content => { decision => "allow-once", sandbox_grants => ["read"] } });
+      },
+   );
+   my $text = "audit private\n\x{263a}";
+   my ($success, $echo) = wait_for (sub {
+      $logged->call ("dash_name.echo", { value => $text, progress => 1 }, $_[0],
+         _meta => { progressToken => "audit-progress" });
+   });
+   ok $success && $echo->{structuredContent}{value} eq $text, "audit preserves direct call";
+   ($success, my $wrapped) = wait_for (sub {
+      $logged->call ("call-tool", { name => "dash_name.echo", arguments => { value => $text } }, $_[0]);
+   });
+   ok $success && $wrapped->{structuredContent}{value} eq $text, "audit preserves wrapped call";
+   wait_for (sub { $logged->tools ($_[0]) });
+   wait_for (sub { $logged->call ("http.fail", {}, $_[0]) });
+   wait_for (sub { $logged->rpc ("unknown", {}, $_[0]) });
+   ($success, my $answer) = wait_for (sub { $logged->call ("http.challenge", {}, $_[0]) });
+   ok $success && $answer->{structuredContent}{state} eq "opaque", "audit preserves input continuation";
+
+   my $id = $logged->call ("dash_name.slow", {}, sub {});
+   wait_for (sub { $logged->call ("dash_name.status", {}, $_[0]) });
+   my @pending = audit_records $file;
+   my ($start) = grep $_->{event} eq "start" && $_->{tool} eq "dash-name.slow", @pending;
+   ok $start && !(grep $_->{event} eq "end" && $_->{id} == $start->{id}, @pending),
+      "unfinished request is already in audit log";
+   $logged->cancel ($id);
+   ($success, my $status) = wait_for (sub { $logged->call ("dash_name.status", {}, $_[0]) });
+   ok $success && $status->{structuredContent}{cancelled} == 1, "audit preserves cancellation";
+
+   my @records = audit_records $file;
+   $logged->close;
+   ok +((stat $file)[2] & 0777) == 0600, "audit file is private";
+   my @starts = grep $_->{event} eq "start", @records;
+   my @ends = grep $_->{event} eq "end", @records;
+   my %end = map { $_->{id} => $_ } @ends;
+   ok @starts == @ends && @ends == keys %end
+      && !(grep !$end{$_->{id}} || $end{$_->{id}}{duration} < 0
+         || $_->{instance} ne "audit" || !$_->{pid} || !$_->{time} || !$_->{bytes}, @starts),
+      "audit pairs completions with timed starts";
+   my @echo = grep $_->{tool} eq "dash-name.echo", @starts;
+   ok @echo == 2 && !(grep $end{$_->{id}}{status} ne "ok", @echo),
+      "direct and wrapped alias calls have the same audit identity";
+   ok scalar (grep $_->{method} eq "tools/list" && $_->{status} eq "ok", @ends),
+      "native discovery is audited";
+   ok scalar (grep $_->{tool} eq "http.fail" && $_->{status} eq "tool_error", @ends),
+      "tool error is audited";
+   ok scalar (grep $_->{method} eq "unknown" && $_->{status} eq "rpc_error", @ends),
+      "RPC error is audited";
+   ok scalar (grep $_->{tool} eq "http.challenge" && $_->{status} eq "input_required", @ends),
+      "input challenge is audited";
+   ok $end{$start->{id}}{status} eq "cancelled" && !$end{$start->{id}}{bytes}
+      && (grep $_->{method} eq "notifications/cancelled" && $_->{status} eq "accepted", @ends),
+      "cancellation and its notification are audited without a fabricated reply";
+   my ($progress) = grep $_->{event} eq "notify" && $_->{notification} eq "notifications/progress", @records;
+   ok $progress && $progress->{id} == $echo[0]{id}, "outgoing progress is correlated";
+   ok !(grep {
+      $full && $_->{bytes}
+         ? !exists $_->{message} || length (AnyEvent::MCP::encode_json $_->{message}) != $_->{bytes}
+         : exists $_->{message}
+   } @records), "audit content mode and UTF-8 byte counts";
+   ok $full
+      ? $echo[0]{message}{params}{arguments}{value} eq $text
+         && $echo[1]{message}{params}{name} eq "call-tool"
+         && $canonical->encode ($end{$echo[0]{id}}{message}{result}) eq $canonical->encode ($echo)
+         && $progress->{message}{params}{message} eq "Child working"
+         && (grep $_->{tool} eq "http.challenge" && $_->{message}{params}{requestState} eq "opaque", @starts)
+      : index (AnyEvent::MCP::encode_json (\@records), "audit private") < 0,
+      "audit includes complete messages only when requested";
+}
+
 # The broker accepts underscore spellings for hyphenated aliases, without
 # changing names returned by discovery or overriding an exact alias.
 my $aliased = AnyEvent::MCP::Client::JSONL->new (
@@ -1190,6 +1273,7 @@ for my $cli (1, 0) {
       );
       $server_cv = AnyEvent::Util::run_cmd (
          [$^X, "-Ilib", "bin/mcp-multibroker", @auth_options,
+          "--audit-log", "$dir/http-audit-$cli",
           ($cli ? ("--bind=127.0.0.1:$port") : ("--ask", "none", "--auto-allow", "user=default")),
           child => $command[-1], ($cli ? () : "--guard")],
          "<" => "/dev/null", ">" => \$stdout, "2>" => \$stderr, '$$' => \$pid, close_all => 1,
@@ -1207,7 +1291,8 @@ for my $cli (1, 0) {
    my ($printed_port, $path) = $url =~ m{\Ahttp://127\.0\.0\.1:([0-9]+)(/.*)\z};
    $printed_port == $port or die "--print-url returned wrong port\n";
    my $socket;
-   for (1 .. 1500) {
+   my $deadline = Time::HiRes::time + 120;
+   while (Time::HiRes::time < $deadline) {
       $socket = IO::Socket::INET->new (PeerAddr => "127.0.0.1", PeerPort => $port, Proto => "tcp", Timeout => 1);
       last if $socket;
       Time::HiRes::sleep (0.02);
@@ -1273,6 +1358,46 @@ for my $cli (1, 0) {
          "untrusted upstream cannot assert a different user to get automatic approval";
       $web->close;
    }
+   if ($cli) {
+      my $file = "$dir/http-audit-$cli";
+      rename $file, "$file.old" or die "rotate audit log: $!";
+      mkdir $file or die "mkdir: $!";
+      kill HUP => $pid or die "SIGHUP: $!";
+
+      my $tick;
+      wait_for (sub {
+         my ($done) = @_;
+         $tick = AE::timer 0, .02, sub {
+            return unless $stderr =~ /audit log \Q$file\E: reopen:/;
+            undef $tick;
+            $done->();
+         };
+      });
+      $web = AnyEvent::MCP::Client::HTTP->new (url => $url);
+      ($success, $result) = wait_for (sub { $web->call ("child.echo", { rotated => 1 }, $_[0]) });
+      my @old = audit_records "$file.old";
+      ok $success && $result->{structuredContent}{rotated} && $old[-1]{tool} eq "child.echo"
+         && $old[-1]{event} eq "end" && $old[-1]{status} eq "ok",
+         "failed HUP reopen retains old audit log";
+      rmdir $file or die "rmdir: $!";
+      kill HUP => $pid or die "SIGHUP: $!";
+      wait_for (sub {
+         my ($done) = @_;
+         $tick = AE::timer 0, .02, sub {
+            return unless -f $file;
+            undef $tick;
+            $done->();
+         };
+      });
+      ($success, $result) = wait_for (sub { $web->call ("child.echo", { reopened => 1 }, $_[0]) });
+      my @new = audit_records $file;
+      ok $success && $result->{structuredContent}{reopened} && $new[-1]{status} eq "ok"
+         && $new[-1]{tool} eq "child.echo" && $new[0]{id} > $old[-1]{id} && $new[0]{pid} == $old[-1]{pid},
+         "HUP reopens audit log without resetting request identities";
+      ok +(stat $file)[2] % 01000 == 0600 && scalar (audit_records "$file.old") == @old,
+         "rotation creates a private file and stops writing the old log";
+      $web->close;
+   }
    ok -f "$dir/http_config/$cli/anyevent-mcp/global.ini", "default HTTP startup stores its master secret";
    kill TERM => $pid if $pid;
    my ($ended, $exit) = wait_for (sub {
@@ -1280,6 +1405,15 @@ for my $cli (1, 0) {
       $server_cv->cb (sub { undef $pid; $done->(1, $_[0]->recv) });
    });
    ok !$stdout, "HTTP broker startup keeps stdout empty";
+   my @audit = audit_records "$dir/http-audit-$cli";
+   ok scalar (grep $_->{event} eq "end" && $_->{tool} eq "child.echo" && $_->{status} eq "ok", @audit),
+      "HTTP broker audits successful calls";
+   unless ($cli) {
+      my @alice = grep $_->{event} eq "end" && $_->{user} eq "global:alice"
+         && $_->{tool} eq "child.echo", @audit;
+      ok @alice == 2 && !(grep $_->{status} ne "tool_error", @alice),
+         "HTTP audit records authenticated principal even with spoofed delegation";
+   }
    print STDERR "multibroker HTTP cli=$cli server exit=$exit stderr: ",
       AnyEvent::MCP::encode_json (substr ($stderr // "", 0, 4096)), "\n" if $http_failures;
 }

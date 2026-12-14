@@ -1,11 +1,11 @@
 use strict;
 use warnings;
-package JSON::Schema::Modern; # git description: v0.654-9-g16f9a8eb
+package JSON::Schema::Modern; # git description: v0.656-3-g8ed00d8d
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Validate data against a schema using a JSON Schema
 # KEYWORDS: JSON Schema validator data validation structure specification
 
-our $VERSION = '0.655';
+our $VERSION = '0.657';
 
 use 5.020;  # for fc, unicode_strings features
 use Moo;
@@ -294,7 +294,7 @@ sub evaluate_json_string ($self, $json_data, $schema, $config_override = {}) {
 # Returns the internal $state object accumulated during the traversal.
 sub traverse ($self, $schema_reference, $config_override = {}) {
   my %overrides = %$config_override;
-  delete @overrides{qw(callbacks initial_schema_uri metaschema_uri traversed_keyword_path specification_version skip_ref_checks)};
+  delete @overrides{qw(callbacks initial_schema_uri metaschema_uri traversed_keyword_path specification_version skip_ref_checks state)};
   croak join(', ', sort keys %overrides), ' not supported as a config override in traverse'
     if keys %overrides;
 
@@ -327,6 +327,7 @@ sub traverse ($self, $schema_reference, $config_override = {}) {
     callbacks => $config_override->{callbacks} // {},
     evaluator => $self,
     traverse => 1,
+    $config_override->{state} ? $config_override->{state}->%* : (),
   };
 
   my $valid = 1;
@@ -1315,7 +1316,7 @@ JSON::Schema::Modern - Validate data against a schema using a JSON Schema
 
 =head1 VERSION
 
-version 0.655
+version 0.657
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -1749,6 +1750,14 @@ C<callbacks>: see below
 =item *
 
 C<specification_version>: overrides the specification version to be used
+
+=item *
+
+C<skip_ref_checks>: see L<JSON::Schema::Modern::Document/skip_ref_checks>
+
+=item *
+
+C<state>: additional values that will be added to internal C<$state> during traversal
 
 =back
 

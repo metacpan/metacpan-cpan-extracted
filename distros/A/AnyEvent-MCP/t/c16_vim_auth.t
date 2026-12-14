@@ -722,7 +722,7 @@ ok $after_cancel->{id} == 199 && !$after_cancel->{result}{isError}
    "late cancelled reply is ignored and the next tool call completes";
 
 SKIP: {
-skip "WebSocket modules not installed", 5 unless $have_websocket;
+skip "requires AnyEvent::WebSocket::Server", 5 unless $have_websocket;
 my ($invalid_ws, $invalid_headers) = upgrade ("secret-do-not-log-XYZ");
 unlike $invalid_headers, qr{\AHTTP/1\.[01] 101\b},
    "unknown WebSocket URL token does not upgrade";
@@ -946,7 +946,7 @@ like $log, qr/vim <secondary-vim> disconnected/,
 like $log, qr/ex target=secondary-vim command="echo 'hello' \| echo 'world'\\nlet g:example = 1"/,
    "Ex call logs its command preview without requiring debug verbosity";
 SKIP: {
-   skip "WebSocket modules not installed", 4 unless $have_websocket;
+   skip "requires AnyEvent::WebSocket::Server", 4 unless $have_websocket;
    like $log, qr/Vim WebSocket rejected: invalid token \(127\.0\.0\.1:\d+\)/,
       "wrong Vim WebSocket token produces one meaningful warning with peer";
    like $log, qr/Vim WebSocket rejected: invalid path \(127\.0\.0\.1:\d+\)/,

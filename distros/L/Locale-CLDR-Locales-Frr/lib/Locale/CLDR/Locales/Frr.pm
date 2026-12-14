@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Frr - Package for language Northern Frisian
 
 package Locale::CLDR::Locales::Frr;
 # This file auto generated from Data\common\main\frr.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -1036,6 +1036,26 @@ has 'characters' => (
 			auxiliary => qr{[áàăâã æ ç éèĕêë ğ íìĭîïİī ı ñ óòŏôøō œ q ş ß úùŭûū v x yÿ z]},
 			main => qr{[aåäā b c dđ eē f g h i j k l m n oö p r s t uü w]},
 			punctuation => qr{[\- ‐‑ – — , ; \: ! ? . … '‘‚ "“„ « » ( ) \[ \] \{ \} § @ * / \& #]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<q v x y z ß à á â ã æ ç è é ê ë ì í î ï ñ ò ó ô ø ù ú û ÿ ă ĕ ğ ī ĭ İ ı ō ŏ œ ş ū ŭ>],
+			main => [qw<a b c d e f g h i j k l m n o p r s t u w ä å ö ü ā đ ē>],
+			punctuation => [qw<! " > , '#' , qw< & ' ( ) * > , ',' , qw< - . / : ; ? @ [ ] { } § « » ‐ ‑ – — ‘ ‚ “ „ …>],
 		};
 	},
 EOT

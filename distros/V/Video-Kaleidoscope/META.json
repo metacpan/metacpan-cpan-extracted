@@ -30,14 +30,14 @@
             "ExtUtils::Configure" : "0.02",
             "ExtUtils::MakeMaker" : "0",
             "Image::Pixels" : "0.01",
-            "Video::Frames" : "0.02"
+            "Video::Frames" : "0.06"
          }
       },
       "runtime" : {
          "requires" : {
             "Ex::Op" : "0.03",
             "Image::Pixels" : "0.01",
-            "Video::Frames" : "0.02",
+            "Video::Frames" : "0.06",
             "perl" : "5.010"
          }
       },
@@ -49,6 +49,6 @@
       }
    },
    "release_status" : "stable",
-   "version" : "0.02",
+   "version" : "0.04",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

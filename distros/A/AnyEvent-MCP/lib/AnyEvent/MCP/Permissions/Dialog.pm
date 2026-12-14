@@ -230,8 +230,9 @@ sub prompt {
       return {decision => "deny-once"} unless defined $action;
       $message = $values->{message};
       if ($action eq "default") {
-         next if $request->{critical} && $message !~ /\S/;
-         $action = $message =~ /\S/ ? "deny-once" : "allow-once";
+         # \S on older perls depends on the string's UTF-8 flag (e.g. U+00A0).
+         next if $request->{critical} && $message !~ /\P{White_Space}/;
+         $action = $message =~ /\P{White_Space}/ ? "deny-once" : "allow-once";
       }
       my $answer = AnyEvent::MCP::Permissions::Ask::decision ($request, {
          action => "accept", content => {decision => $action, message => $message},

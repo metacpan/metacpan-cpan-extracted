@@ -455,8 +455,9 @@ sub interact {
             next;
          }
       } elsif ($key eq "ENTER" && $virtual) {
+         # \S on older perls depends on the string's UTF-8 flag (e.g. U+00A0).
          return ($arg->{default}, $self->{values}) if length $arg->{default}
-            && (!defined $arg->{default_nonblank} || $self->{values}{$arg->{default_nonblank}} =~ /\S/);
+            && (!defined $arg->{default_nonblank} || $self->{values}{$arg->{default_nonblank}} =~ /\P{White_Space}/);
          next;
       } elsif (($self->{editing} || $kind eq "entry" && ($p->{select_on_edit} || $virtual)
                && $key =~ /\A(?:TEXT:.+|BACKSPACE|CLEAR)\z/s)

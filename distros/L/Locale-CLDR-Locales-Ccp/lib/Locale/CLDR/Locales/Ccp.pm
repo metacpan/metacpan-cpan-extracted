@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Ccp - Package for language Chakma
 
 package Locale::CLDR::Locales::Ccp;
 # This file auto generated from Data\common\main\ccp.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -1520,6 +1520,27 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['𑄃', '𑄄', '𑄅', '𑄆', '𑄇', '𑄈', '𑄉', '𑄊', '𑄋', '𑄌', '𑄍', '𑄎', '𑄏', '𑄐', '𑄑', '𑄒', '𑄓', '𑄔', '𑄕', '𑄖', '𑄗', '𑄘', '𑄙', '𑄚', '𑄛', '𑄜', '𑄝', '𑄞', '𑄟', '𑄠', '𑄡', '𑄢', '𑄣', '𑄤', '𑄥', '𑄦'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			index => ['𑄃', '𑄄', '𑄅', '𑄆', '𑄇', '𑄈', '𑄉', '𑄊', '𑄋', '𑄌', '𑄍', '𑄎', '𑄏', '𑄐', '𑄑', '𑄒', '𑄓', '𑄔', '𑄕', '𑄖', '𑄗', '𑄘', '𑄙', '𑄚', '𑄛', '𑄜', '𑄝', '𑄞', '𑄟', '𑄠', '𑄡', '𑄢', '𑄣', '𑄤', '𑄥', '𑄦'],
+			main => [qw<𑄀 𑄁 𑄂 𑄃 𑄄 𑄅 𑄆 𑄇 𑄈 𑄉 𑄊 𑄋 𑄌 𑄍 𑄎 𑄏 𑄐 𑄑 𑄒 𑄓 𑄔 𑄕 𑄖 𑄗 𑄘 𑄙 𑄚 𑄛 𑄜 𑄝 𑄞 𑄟 𑄠 𑄡 𑄢 𑄣 𑄤 𑄥 𑄦 𑄧 𑄨 𑄩 𑄪 𑄫 𑄬 𑄭 𑄮 𑄯 𑄰 𑄱 𑄲 𑄳 𑄴>],
+			numbers => [qw<% + > , ',' , qw< - . ‑ ‰ 𑄶 𑄷 𑄸 𑄹 𑄺 𑄻 𑄼 𑄽 𑄾 𑄿>],
+			punctuation => [qw<! " > , '#' , qw< & ' ( ) * > , ',' , qw< - . / : ; ? @ [ ] § ‐ ‑ – — ‘ ’ “ ” † ‡ … ′ ″ 𑅀 𑅁 𑅂 𑅃>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['𑄃', '𑄄', '𑄅', '𑄆', '𑄇', '𑄈', '𑄉', '𑄊', '𑄋', '𑄌', '𑄍', '𑄎', '𑄏', '𑄐', '𑄑', '𑄒', '𑄓', '𑄔', '𑄕', '𑄖', '𑄗', '𑄘', '𑄙', '𑄚', '𑄛', '𑄜', '𑄝', '𑄞', '𑄟', '𑄠', '𑄡', '𑄢', '𑄣', '𑄤', '𑄥', '𑄦'] };
 },
 );
 

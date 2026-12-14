@@ -29,7 +29,9 @@ sub said { my ($code) = @_; return eval { $code->(); 1 } ? 'no croak' : $@ }
 my @members = qw(error_message planes_from_rgba rgba_from_planes free_planes coded
                  writer_begin writer_frame writer_end writer_abandon
                  reader_open reader_frame reader_close
-                 player_begin player_size player_frame player_end player_next);
+                 player_begin player_size player_frame player_end player_next
+                 writer_begin_with writer_frame_with meta_open meta_item meta_close
+                 reader_meta reader_frame_data amend);
 
 # ---- asking for the table ----------------------------------------------------
 
@@ -37,7 +39,7 @@ my $version = Video::Frames::_abi_version();
 is($version, 1, 'the table is at version 1');
 my ($size) = said(sub { Video::Frames::_abi_ptr($version, 4294967295) }) =~ /and this one is (\d+) at /;
 ok($size, 'asked for a table longer than any, it says how long it is') or BAIL_OUT('the table gives no size');
-is(($size - 8) / @members, $Config{ptrsize}, "which is its two numbers and seventeen pointers ($size bytes)");
+is(($size - 8) / @members, $Config{ptrsize}, "which is its two numbers and twenty-five pointers ($size bytes)");
 diag("the table is $size bytes where a pointer is $Config{ptrsize}");
 
 my $at = Video::Frames::_abi_ptr($version, $size);
@@ -64,7 +66,7 @@ ok(-f $header, 'and vidfrm_abi.h is beside it') or BAIL_OUT("no $header");
 my $text = do { open my $in, '<', $header or die; local $/; <$in> };
 is_deeply([ $text =~ /^#\s*include\s+(\S+)/mg ], [ '<stddef.h>', '<stdint.h>' ], 'the header stands alone');
 my ($table) = $text =~ /typedef struct \{\n(\s*\/\* The version of this table.*?)\} vidfrm_abi;/s;
-is_deeply([ ($table // '') =~ /\(\*(\w+)\)\(/g ], \@members, 'its table has seventeen members, in the order they were added');
+is_deeply([ ($table // '') =~ /\(\*(\w+)\)\(/g ], \@members, 'its table has twenty-five members, in the order they were added');
 my %number = $text =~ /^#define\s+(VIDFRM_ABI_\w+)\s+(\d+)\b/mg;
 my %engine = Video::Frames::_errors();
 my @names = sort grep { /\AVIDFRM_ABI_(?:OK\z|E_)/ } keys %number;
@@ -141,7 +143,7 @@ ok(eval { DynaLoader::bootstrap_inherit('VidfrmConsumer', '0.01'); 1 }, 'and loa
 my @sizes = VidfrmConsumer::table();
 is_deeply([ @sizes[ 0 .. 2 ] ], [ $version, $size, $size ], 'the table it was given is the one Video::Frames has, and its header declares one of that size');
 diag("the sizes of the structures here: planes $sizes[3], how $sizes[4], info $sizes[5], written $sizes[6], show $sizes[7]");
-is_deeply([ @sizes[ 4 .. 7 ] ], [ 32, 20, 16, 20 ], 'the four structures with no pointer in them are the same size on every machine');
+is_deeply([ @sizes[ 4 .. 7 ] ], [ 52, 20, 16, 20 ], 'the four structures with no pointer in them are the same size on every machine');
 ok(VidfrmConsumer::has_last(), 'and it has its first member and its last');
 
 # Words for every answer, as the engine has them.

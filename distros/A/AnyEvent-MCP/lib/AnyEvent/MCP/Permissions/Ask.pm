@@ -335,7 +335,8 @@ sub decision {
    if (!$allow && defined $message) {
       !ref $message && length $message <= 2048 && $message !~ /[\r\n]/
          or die "Invalid permission message\n";
-      $answer->{message} = $message if $message =~ /\S/;
+      # \S on older perls depends on the string's UTF-8 flag (e.g. U+00A0).
+      $answer->{message} = $message if $message =~ /\P{White_Space}/;
    }
 
    return $answer if $stage eq "choice" && $choice =~ /-always\z/;

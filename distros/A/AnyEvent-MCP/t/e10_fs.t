@@ -296,8 +296,8 @@ ok $tool{"file-write"}{description} =~ /\{bytes: INTEGER\}.*\{error: STRING\}/,
    "file-write description names structured success and error results";
 ok $tool{"path-op"}{description} =~ /first failure; earlier changes remain/,
    "path-op description warns about partial completion";
-like $tool{"vcs-read"}{description}, qr/CVS and SVN log need ssh-agent/,
-   "VCS read documents CVS and SVN log agent authority";
+like $tool{"vcs-read"}{description}, qr/CVS and SVN history reads need ssh-agent/,
+   "VCS read documents CVS and SVN history agent authority";
 is_deeply [sort grep /\Avcs-/, keys %tool], [qw(vcs-read vcs-write)], "only two VCS tools";
 ok $tool{"vcs-read"}{annotations}{readOnlyHint}, "read tool is read-only";
 ok !$tool{"vcs-write"}{annotations}{readOnlyHint}, "write tool is not read-only";
@@ -305,9 +305,9 @@ ok exists $tool{"vcs-read"}{annotations}{openWorldHint} && !$tool{"vcs-read"}{an
    && !exists $tool{"vcs-write"}{annotations}{openWorldHint}, "only VCS read claims a closed world";
 ok !exists $tool{"vcs-read"}{annotations}{destructiveHint}
    && !exists $tool{"vcs-read"}{annotations}{idempotentHint}, "read-only VCS tool omits irrelevant mutation hints";
-is_deeply $tool{"vcs-read"}{inputSchema}{properties}{operation}{enum}, [qw(diff log status)], "read operations";
+is_deeply $tool{"vcs-read"}{inputSchema}{properties}{operation}{enum}, [qw(annotate cat diff log status)], "read operations";
 is_deeply $tool{"vcs-write"}{inputSchema}{properties}{operation}{enum},
-   [qw(add branch checkout commit fetch pull push switch update)], "write operations";
+   [qw(add branch checkout commit fetch pull push remove switch tag update)], "write operations";
 unlike $exec_tool->{description}, qr/Explicit sandbox_grants replace default/,
    "exec parameter, not tool, documents replacement of its schema default";
 my $result = call workdirs => {};
@@ -649,6 +649,93 @@ SKIP: {
 
 }
 
+{
+   my $root = "$dir/work/search-fixture";
+   mkdir $root or die $!;
+   mkdir "$root/cache" or die $!;
+   mkdir "$root/.git" or die $!;
+   my $guide = "# Lifecycle\n\n## Discovery idle\n\nWorkers stop after discovery-only timeout.\n";
+   write_file "$root/guide.md", $guide;
+   write_file "$root/notes.txt", "first\nneedle\nthird\n";
+   write_file "$root/other.pl", "needle\n";
+   write_file "$root/omit.md", "needle\n";
+   write_file "$root/cache/hidden.md", "needle\n";
+   write_file "$root/.git/hidden.md", "needle\n";
+   symlink "notes.txt", "$root/link.md" or die $!;
+
+   my %filters = (path => "search-fixture", include => ["*.md", "*.txt"], exclude => ["cache", "omit.md"]);
+   SKIP: {
+      skip "GNU find/grep unavailable", 3 unless $tool{grep};
+      $result = call grep => { %filters, pattern => "needle", context => 1 };
+      is $result->{structuredContent}{stdout},
+         "$root/notes.txt-1-first\n$root/notes.txt:2:needle\n$root/notes.txt-3-third\n",
+         "grep context, includes, excludes, symlinks and directory pruning";
+      $result = call grep => { %filters, pattern => "needle", context => 1, limit => 2 };
+      ok $result->{structuredContent}{truncated} && $result->{structuredContent}{stdout} eq "$root/notes.txt-1-first\n$root/notes.txt:2:needle\n",
+         "grep limit counts context lines too";
+      $result = call grep => { %filters, pattern => "needle", include => ["*.pl"] };
+      is $result->{structuredContent}{stdout}, "$root/other.pl:1:needle\n", "include selects alternate file types";
+   }
+
+   my $fts5 = eval {
+      require DBI;
+      require DBD::SQLite;
+      my $db = DBI->connect ("dbi:SQLite:dbname=:memory:", "", "", { RaiseError => 1, PrintError => 0 });
+      $db->do ("create virtual table probe using fts5(body)");
+      $db->selectrow_array ("select bm25(probe) from probe where probe match 'test'");
+      1
+   };
+   is !!$tool{search}, !!($utility{find} && $fts5), "search is optional, depending on worker FTS5";
+   SKIP: {
+      skip "requires GNU find and worker DBD::SQLite with FTS5/BM25 support", 13 unless $tool{search};
+      my $rules_file = "$dir/config/anyevent-mcp/rules/fs-default.ini";
+      my $rules = read_file $rules_file;
+      write_file $rules_file, "";
+      $result = call search => { %filters, query => "discovery idle" };
+      is $result->{content}[1]{text}, '[path="search-fixture/guide.md" lines=3-5 heading="Lifecycle > Discovery idle"]',
+         "ranked passage with workdir-relative path, line range and heading hierarchy";
+      is $result->{content}[2]{text}, "## Discovery idle\n\nWorkers stop after discovery-only timeout.\n",
+         "search returns original source text";
+      ok $prompts[-1]{tool} eq "search" && $prompts[-1]{action} eq "read"
+         && $prompts[-1]{paths}[0] eq $root, "search checks ordinary filesystem read permission";
+
+      write_file "$root/binary.md", "needle\0binary";
+      write_file "$root/latin.md", "\xffneedle\n";
+      $result = call search => { %filters, query => 'needle OR "NOT" *' };
+      is $result->{content}[0]{text}, "[files=2 passages=3 skipped=2]", "search skips invalid UTF-8 and binary input";
+      is $result->{content}[1]{text}, '[path="search-fixture/notes.txt" lines=1-3]',
+         "search shares filters and treats query syntax as words";
+      is scalar @{$result->{content}}, 3, "excluded files and directories do not participate in ranking";
+
+      my $name = "\x{fc}ber.md";
+      write_file "$root/" . (AnyEvent::MCP::utf8enc $name), AnyEvent::MCP::utf8enc ("\x{dc}ber eine Erinnerung\n");
+      $result = call search => { path => "search-fixture", include => [$name], query => "\x{fc}ber" };
+      is $result->{content}[1]{text}, qq{[path="search-fixture/$name" lines=1-1]},
+         "Unicode filename and case-insensitive query";
+      is $result->{content}[2]{text}, "\x{dc}ber eine Erinnerung\n", "Unicode source preserved";
+
+      write_file "$root/long.txt", ("x" x 2500) . " longmarker\n";
+      $result = call search => { path => "search-fixture/long.txt", query => "longmarker" };
+      ok $result->{content}[1]{text} eq '[path="search-fixture/long.txt" lines=1-1]'
+         && $result->{content}[2]{text} eq ("x" x 100) . " longmarker\n",
+         "long line splits into bounded passages with original line number";
+      write_file "$root/long.txt", "replacementmarker\n";
+      $result = call search => { path => "search-fixture/long.txt", query => "longmarker" };
+      is scalar @{$result->{content}}, 1, "search observes file changes without a persistent index";
+      $result = call search => { path => "search-fixture", query => "needle", limit => 1 };
+      ok $result->{content}[0]{text} =~ / more=1\]$/ && @{$result->{content}} == 3,
+         "search reports more matching passages when limited";
+      $result = call search => { path => "search-fixture", query => '[]*"' };
+      ok $result->{isError} && $result->{content}[0]{text} =~ /query needs words/, "reject punctuation-only search";
+      $deny = 1;
+      $result = call search => { path => "search-fixture", query => "needle" };
+      $deny = 0;
+      ok $result->{isError}, "search cannot bypass read denial";
+      write_file $rules_file, $rules;
+   }
+   File::Path::rmtree ($root);
+}
+
 my $before = @prompts;
 $result = call "path-op" => { path => "new", rename => "renamed", reason => "Move the test file" };
 ok !$result->{isError} && !-e "$dir/work/new" && -f "$dir/work/renamed", "rename succeeds with combined authority";
@@ -883,6 +970,51 @@ for my $backend (qw(git svn cvs hg)) {
       || ($backend eq "svn" && grep ($_ eq "--no-auth-cache", @$argv))
       || ($backend eq "hg" && grep ($_ eq "log", @$argv))),
       "$backend log uses fixed backend options";
+   $result = call "vcs-read" => { operation => "annotate", backend => $backend, files => ["-strange"], max_lines => 1 };
+   ok !$result->{isError} && $result->{structuredContent}{exit} == 0
+      && $result->{structuredContent}{stdout} eq "header\n", "$backend annotate shares output limits";
+   ok $prompts[-1]{action} eq "vcs-read" && $prompts[-1]{dimensions}{subject}{value} eq $backend,
+      "$backend annotate shares backend-scoped read permission";
+   is_deeply [sort @{$prompts[-1]{sandbox_grants}}],
+      [($backend eq "cvs" || $backend eq "svn") ? "ssh-agent" : (), "workdir-read"],
+      "$backend annotate requests appropriate sandbox grants";
+   $argv = AnyEvent::MCP::decode_json ((split /\n/, read_file "$dir/vcs.log")[-1]);
+   my @expected = (
+      $backend eq "git" ? qw(blame --no-textconv --)
+      : $backend eq "svn" ? qw(blame --)
+      : $backend eq "cvs" ? qw(annotate --) : qw(annotate -u -n -d --), $operand,
+   );
+   is_deeply [@$argv[-@expected .. -1]], \@expected, "$backend annotate uses fixed argv and literal filename";
+   my ($rev, $rev2) = $backend eq "cvs" ? ("1.1", "1.2") : ("1", "2");
+   for my $case (
+      [cat => {}, $backend eq "git" ? [qw(cat-file blob --), "$rev:$operand"]
+         : $backend eq "cvs" ? [qw(update -p -r), $rev, "--", $operand] : ["cat", "-r", $rev, "--", $operand]],
+      [log => {}, $backend eq "git" ? [qw(log --no-decorate --no-walk), $rev, "--", $operand]
+         : $backend eq "cvs" ? ["log", "-N", "-r$rev", "--", $operand] : ["log", "-r", $rev, "--", $operand]],
+      [annotate => {}, $backend eq "git" ? [qw(blame --no-textconv), $rev, "--", $operand]
+         : [$backend eq "svn" ? "blame" : $backend eq "hg" ? qw(annotate -u -n -d) : "annotate", "-r", $rev, "--", $operand]],
+      [diff => {}, $backend eq "git" ? [qw(diff --no-ext-diff --no-textconv --no-color --ignore-submodules), $rev, "--", $operand]
+         : [$backend eq "svn" ? qw(diff --internal-diff) : $backend eq "cvs" ? qw(diff -u) : "diff", "-r", $rev, "--", $operand]],
+      [diff => { revision2 => $rev2 }, $backend eq "git" ? [qw(diff --no-ext-diff --no-textconv --no-color --ignore-submodules), $rev, $rev2, "--", $operand]
+         : $backend eq "svn" ? [qw(diff --internal-diff -r), "$rev:$rev2", "--", $operand]
+         : [$backend eq "cvs" ? qw(diff -u) : "diff", "-r", $rev, "-r", $rev2, "--", $operand]],
+   ) {
+      my ($op, $extra, $expected) = @$case;
+      $result = call "vcs-read" => {
+         backend => $backend, operation => $op, files => ["-strange"], revision => $rev, %$extra, max_lines => 1,
+      };
+      ok !$result->{isError} && $result->{structuredContent}{exit} == ($op eq "diff" ? 1 : 0)
+         && $result->{structuredContent}{stdout} eq "header\n", "$backend historical $op returns bounded output";
+      $argv = AnyEvent::MCP::decode_json ((split /\n/, read_file "$dir/vcs.log")[-1]);
+      is_deeply [@$argv[-@$expected .. -1]], $expected, "$backend historical $op uses fixed argv";
+      is $prompts[-1]{action}, "vcs-read", "$backend historical $op permission action";
+      is_deeply [sort @{$prompts[-1]{sandbox_grants}}],
+         [($backend eq "cvs" || $backend eq "svn") ? "ssh-agent" : (), "workdir-read"],
+         "$backend historical $op read and network grants";
+      like $prompts[-1]{reason}, qr/\nrevision: \Q$rev\E/, "$backend historical $op displays revision";
+      like $prompts[-1]{reason}, qr/\nrevision2: \Q$rev2\E/, "$backend diff displays second revision"
+         if exists $extra->{revision2};
+   }
    SKIP: {
       skip "extended GNU grep VCS test (PERL_ANYEVENT_MCP_TESTS=1)", 1
          unless ($ENV{PERL_ANYEVENT_MCP_TESTS} || 0) >= 1;
@@ -992,6 +1124,9 @@ ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs, "reduced app
 $result = call "vcs-read" => { operation => "log", backend => "svn" };
 ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs,
    "reduced approval cannot omit SVN log agent/network authority";
+$result = call "vcs-read" => { operation => "diff", backend => "svn", revision => "42" };
+ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs,
+   "reduced approval cannot omit historical SVN diff agent/network authority";
 $reduce = 0;
 
 my $message = "-message: \x{e4}\x{1f431}\nsecond line";
@@ -1020,6 +1155,19 @@ for my $case (
    [hg  => update   => "write",   0, { revision => "topic" }, [qw(update -r topic)]],
    [hg  => branch   => "write",   0, { branch => "topic" }, [qw(branch -- topic)]],
    [hg  => push     => "publish", 1, { remote => "default", branch => "topic" }, [qw(push --new-branch -b topic -- default)]],
+   [git => remove   => "write",   0, { files => ["-strange"] }, [qw(rm -- ./-strange)]],
+   [svn => remove   => "write",   0, { files => ["-strange"] }, [qw(delete -- ./-strange@)]],
+   [cvs => remove   => "write",   1, { files => ["-strange"] }, [qw(remove -- -strange)]],
+   [hg  => remove   => "write",   0, { files => ["-strange"] }, [qw(remove -- ./-strange)]],
+   [git => tag      => "write",   0, { tag => "release" }, [qw(tag --no-sign -- release)]],
+   [git => tag      => "write",   0, { tag => "release", revision => "HEAD~1", message => $message },
+      ["tag", "--no-sign", "-m", $message_bytes, "--", "release", "HEAD~1"]],
+   [svn => tag      => "publish", 1, { source => "^/trunk", destination => "^/tags/release", revision => "42", message => $message },
+      ["copy", "-r", "42", "-m", $message_bytes, "--", "^/trunk", "^/tags/release"]],
+   [cvs => tag      => "publish", 1, { tag => "release", revision => "1.2", files => ["-strange"] },
+      [qw(tag -r 1.2 -- release -strange)]],
+   [hg  => tag      => "write",   0, { tag => "release", revision => "42", message => $message },
+      ["tag", "-r", "42", "-m", $message_bytes, "--", "release"]],
 ) {
    my ($backend, $operation, $action, $network, $args, $expected) = @$case;
    $result = call "vcs-write" => { backend => $backend, operation => $operation, %$args };
@@ -1045,6 +1193,20 @@ $before_vcs = read_file "$dir/vcs.log";
 my $before_vcs_prompts = @prompts;
 for my $case (
    [read  => git => "commit", { files => ["-strange"], message => "bad" }],
+   [read  => git => "annotate", {}],
+   [read  => cvs => "annotate", { files => ["first", "second"] }],
+   [read  => git => "cat", { files => ["-strange"] }],
+   [read  => svn => "cat", { revision => "42", files => ["a", "b"] }],
+   [read  => hg  => "cat", { revision => "42" }],
+   [read  => git => "cat", { revision => "HEAD:path", files => ["-strange"] }],
+   [read  => git => "log", { revision => "--all" }],
+   [read  => svn => "diff", { revision2 => "42" }],
+   [read  => cvs => "diff", { revision => "1.1", revision2 => "-u" }],
+   [read  => hg  => "status", { revision => "42" }],
+   [write => cvs => "remove", {}],
+   [write => git => "tag", { tag => "-f" }],
+   [write => svn => "tag", { tag => "release" }],
+   [write => hg  => "annotate", { files => ["-strange"] }],
    [write => git => "status", {}],
    [write => cvs => "push", {}],
    [write => git => "add", {}],
@@ -1077,6 +1239,10 @@ write_file $vcs_rules_file, $vcs_rules
    . "\n[rule]\ndecision=allow\naction=vcs-write\nmatch.subject=git\nsandbox-grants=workdir-write,ssh-agent\n";
 $before_vcs_prompts = @prompts;
 for my $case ([read => "status", {}], [read => "diff", {}], [read => "log", {}],
+   [read => "annotate", { files => ["-strange"] }],
+   [read => "cat", { files => ["-strange"], revision => "HEAD" }],
+   [write => "remove", { files => ["-strange"] }],
+   [write => "tag", { tag => "release" }],
    [write => "add", { files => ["-strange"] }], [write => "commit", { files => ["-strange"], message => "test" }],
    [write => "fetch", {}]) {
    my ($group, $operation, $args) = @$case;
@@ -1532,6 +1698,9 @@ $client = AnyEvent::MCP::Client::JSONL->new (
    },
 );
 $dynamic_deny = 1;
+$result = call "workdir-add" => { path => "$dir/work/." };
+ok $result->{isError} && $result->{content}[0]{text} =~ /already configured/ && !@dynamic_prompts,
+   "duplicate permanent workdir rejected without administrative approval";
 $result = call "workdir-add" => { path => "$dir/other" };
 ok $result->{isError}, "denied administrative approval prevents adding";
 $dynamic_deny = 0;
@@ -1546,6 +1715,9 @@ ok !$result->{isError} && $dynamic_id < 0 && $dynamic_id >= -99999 && @dynamic_p
    && $dynamic_prompts[-1]{critical}
    && $dynamic_prompts[-1]{dimensions}{subject}{value} eq "$dir/other"
    && join (",", @{$dynamic_prompts[-1]{sandbox_grants}}) eq "world-write", "adding workdir requires critical path-scoped admin approval";
+$result = call "workdir-add" => { path => "$dir/other/." };
+ok $result->{isError} && $result->{content}[0]{text} =~ /already configured/ && @dynamic_prompts == 3,
+   "duplicate temporary workdir rejected without administrative approval";
 $result = call "file-read" => { workdir => $dynamic_id, path => "data" };
 ok !$result->{isError} && @dynamic_prompts == 4
    && $dynamic_prompts[-1]{dimensions}{workdir}{value} eq "$dir/other", "temporary workdir uses normal path-specific approval";

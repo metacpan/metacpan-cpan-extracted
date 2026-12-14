@@ -23,7 +23,7 @@ my @frames = map { TestFrames::frame($_, 70, 50) } @names;
 }
 
 my $back = reader(path('v.mp4'));
-is_deeply($back->info, { width => 70, height => 50, rate => [ 30000, 1001 ], frames => 5 }, 'info: the size shown and not the size coded, the rate as a fraction, the count');
+is_deeply($back->info, { width => 70, height => 50, rate => [ 30000, 1001 ], frames => 5, rotation => 0 }, 'info: the size shown and not the size coded, the rate as a fraction, the count, and no rotation');
 isnt($back->info, $back->info, 'each asking of info is a hash of the caller\'s own');
 
 for my $n (0 .. 4) {

@@ -26,6 +26,7 @@
 #endif
 
 #include "lexer-additions.c.inc"
+#include "must_parse.c.inc"
 
 /* yycroak() is a long function and hard to emulate or copy-paste for our
  * purposes; we'll reïmplement a smaller version of it
@@ -84,10 +85,6 @@ void MY_lex_expect_unichar(pTHX_ int c)
 
   lex_read_unichar(0);
 }
-
-#define CHECK_PARSEFAIL      \
-  if(PL_parser->error_count) \
-    croak("parse failed--compilation aborted")
 
 /* TODO: Only ASCII */
 #define lex_probe_str(s, b)   MY_lex_probe_str(aTHX_ s, b)
@@ -452,8 +449,7 @@ static void parse_piece(pTHX_ SV *argsv, size_t *argidx, const struct XSParseKey
       if(lex_peek_unichar(0) != '{')
         yycroak("Expected a block");
 
-      OP *body = parse_block(0);
-      CHECK_PARSEFAIL;
+      OP *body = must_parse_block(0);
 
       THISARG.op = block_end(save_ix, body);
 
@@ -490,8 +486,7 @@ static void parse_piece(pTHX_ SV *argsv, size_t *argidx, const struct XSParseKey
         stages++;
       }
 
-      OP *body = parse_block(0);
-      CHECK_PARSEFAIL;
+      OP *body = must_parse_block(0);
 
       while(stages && stages->type == XS_PARSE_KEYWORD_ANONSUB_END) {
         body = (*stages->u.op_wrap_callback)(aTHX_ body, hookdata);
@@ -539,8 +534,7 @@ static void parse_piece(pTHX_ SV *argsv, size_t *argidx, const struct XSParseKey
         if(lex_peek_unichar(0) == ')')
           THISARG.op = newOP(OP_STUB, 0);
         else {
-          THISARG.op = parse_fullexpr(optflag);
-          CHECK_PARSEFAIL;
+          THISARG.op = must_parse_fullexpr(optflag);
 
           lex_read_space(0);
         }
@@ -550,16 +544,15 @@ static void parse_piece(pTHX_ SV *argsv, size_t *argidx, const struct XSParseKey
       else {
         switch(type) {
           case XS_PARSE_KEYWORD_ARITHEXPR:
-            THISARG.op = parse_arithexpr(optflag);
+            THISARG.op = must_parse_arithexpr(optflag);
             break;
           case XS_PARSE_KEYWORD_TERMEXPR:
-            THISARG.op = parse_termexpr(optflag);
+            THISARG.op = must_parse_termexpr(optflag);
             break;
           case XS_PARSE_KEYWORD_LISTEXPR:
-            THISARG.op = parse_listexpr(optflag);
+            THISARG.op = must_parse_listexpr(optflag);
             break;
         }
-        CHECK_PARSEFAIL;
       }
 
       if(want && THISARG.op)

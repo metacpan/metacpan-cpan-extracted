@@ -14,7 +14,7 @@ FETCH(SV* self, int key)
     Sleep(key / 1000);
 #else
     timespec sleep = {0, key * 1000};
-    while (nanosleep(&sleep, &sleep) == EINTR)
+    while (nanosleep(&sleep, &sleep) == -1 && errno == EINTR)
         ;
 #endif
     devel::statprofiler::test_hires_usleep(key);

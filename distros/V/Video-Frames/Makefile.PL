@@ -10,6 +10,13 @@ my $fsync = <<'C';
 int main(void) { return fsync(1) > 0; }
 C
 
+my $fchmod = <<'C';
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <unistd.h>
+int main(void) { struct stat s; return fstat(0, &s) > 0 || fchmod(-1, 0600) > 0; }
+C
+
 my $fstat = <<'C';
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -56,6 +63,8 @@ WriteMakefile(
           define => 'VIDFRM_HAVE_FSYNC' },
         { name => 'fstat', code => $fstat, as => 'perl', os => '!MSWin32',
           define => 'VIDFRM_HAVE_FSTAT' },
+        { name => 'fchmod', code => $fchmod, as => 'perl', os => '!MSWin32',
+          define => 'VIDFRM_HAVE_FCHMOD' },
         { name => 'clock_monotonic', code => $clock_monotonic, as => 'perl', os => '!MSWin32',
           define => 'VIDFRM_HAVE_CLOCK_MONOTONIC' },
         { name => 'termios', code => $termios, as => 'perl', os => '!MSWin32',

@@ -370,6 +370,8 @@ static const char *path_for(pTHX_ const char *door, SV *sv)
  * kaleidoscope goes with it. */
 typedef struct {
     kaleid *k;
+    HV *recipe;                 /* the keys that say how it was made, or NULL */
+    AV *seeds;                  /* the seeds it was given, as bytes, or NULL */
 } handle;
 
 static int handle_freed(pTHX_ SV *sv, MAGIC *mg)
@@ -378,6 +380,8 @@ static int handle_freed(pTHX_ SV *sv, MAGIC *mg)
 
     PERL_UNUSED_ARG(sv);
     kaleid_free(h->k);
+    SvREFCNT_dec((SV *)h->recipe);
+    SvREFCNT_dec((SV *)h->seeds);
     Safefree(h);
     mg->mg_ptr = NULL;
     return 0;
@@ -398,7 +402,7 @@ static SV *handle_made(pTHX_ kaleid *k)
     return object;
 }
 
-static kaleid *handle_of(pTHX_ const char *door, SV *object)
+static handle *handle_whole(pTHX_ const char *door, SV *object)
 {
     MAGIC *mg;
 
@@ -406,9 +410,14 @@ static kaleid *handle_of(pTHX_ const char *door, SV *object)
     if (SvROK(object))
         for (mg = SvMAGICAL(SvRV(object)) ? SvMAGIC(SvRV(object)) : NULL; mg; mg = mg->mg_moremagic)
             if (mg->mg_type == PERL_MAGIC_ext && mg->mg_virtual == &handle_table && mg->mg_ptr)
-                return ((handle *)mg->mg_ptr)->k;
+                return (handle *)mg->mg_ptr;
     croak("%s is called on what kaleidoscope gives", door);
     return NULL;
+}
+
+static kaleid *handle_of(pTHX_ const char *door, SV *object)
+{
+    return handle_whole(aTHX_ door, object)->k;
 }
 
 /* The words for an answer of the engine's that is no mistake of the
@@ -435,6 +444,314 @@ static SV *refusal_of(pTHX_ const char *door, kaleid *k, int code, const char *w
     if (answer == VIDFRM_ABI_E_VIDEO)
         return sv_2mortal(Perl_newSVpvf(aTHX_ "%s: %s is not a video of a kind read here", door, where));
     return sv_2mortal(Perl_newSVpvf(aTHX_ "%s: Video::Frames refused: %s", door, (kaleid_frames()->error_message)(answer)));
+}
+
+/* ---- what a video says of itself ---------------------------------------------- *
+ *
+ * A kaleidoscope keeps, from when it is made, the keys that say how: its
+ * recipe. write is given a hash of metadata, and may be asked for the
+ * recipe and for chapters. The three are made one hash here, and
+ * Video::Frames turns that hash into the items its table takes, by its
+ * own rules and in its own words. */
+
+/* Whether bytes are text: UTF-8 that is well formed by the table of the
+ * Unicode Standard, with no zero byte in it. */
+static int text_held(const uint8_t *at, STRLEN len)
+{
+    STRLEN i = 0;
+
+    while (i < len) {
+        uint8_t first = at[i], low = 0x80, high = 0xBF;
+        STRLEN more, k;
+
+        if (first == 0)
+            return 0;
+        if (first < 0x80) {
+            i++;
+            continue;
+        }
+        if (first >= 0xC2 && first <= 0xDF) {
+            more = 1;
+        } else if (first >= 0xE0 && first <= 0xEF) {
+            more = 2;
+            low  = first == 0xE0 ? 0xA0 : 0x80;
+            high = first == 0xED ? 0x9F : 0xBF;
+        } else if (first >= 0xF0 && first <= 0xF4) {
+            more = 3;
+            low  = first == 0xF0 ? 0x90 : 0x80;
+            high = first == 0xF4 ? 0x8F : 0xBF;
+        } else {
+            return 0;
+        }
+        if (len - i <= more)
+            return 0;
+        if (at[i + 1] < low || at[i + 1] > high)
+            return 0;
+        for (k = 2; k <= more; k++)
+            if (at[i + k] < 0x80 || at[i + k] > 0xBF)
+                return 0;
+        i += more + 1;
+    }
+    return 1;
+}
+
+/* One key of a recipe. The value becomes the recipe's own. */
+static void recipe_said(pTHX_ HV *recipe, const char *name, uint32_t which, const char *part, SV *value)
+{
+    SV *key = sv_2mortal(newSVpvs("kaleidoscope."));
+
+    sv_catpv(key, name);
+    if (which)
+        sv_catpvf(key, ".%lu", (unsigned long)which);
+    if (part)
+        sv_catpvf(key, ".%s", part);
+    (void)hv_store_ent(recipe, key, value, 0);
+}
+
+/* A value as the text it prints as, in a scalar of the recipe's own. */
+static SV *recipe_text(pTHX_ SV *given)
+{
+    SV *copy = newSVsv(text_of(aTHX_ given));
+
+    (void)SvPV_force_nolen(copy);
+    return copy;
+}
+
+/* A seed as a key holds it: text where it is text, and its bytes under
+ * type 0 where it is not. */
+static SV *recipe_seed(pTHX_ SV *seed)
+{
+    STRLEN len;
+    const char *at = SvPV(seed, len);
+    SV *bytes = newSVpvn(at, len);
+    HV *typed;
+
+    if (text_held((const uint8_t *)at, len)) {
+        SvUTF8_on(bytes);
+        return bytes;
+    }
+    typed = newHV();
+    (void)hv_stores(typed, "type", newSVuv(0));
+    (void)hv_stores(typed, "value", bytes);
+    return newRV_noinc((SV *)typed);
+}
+
+/* The recipe of a kaleidoscope that has just been made, kept with it: a
+ * key for each argument it was given, but for threads, which changes no
+ * byte. slot is the arguments in the order kaleidoscope knows them, and
+ * seed the seeds that were given, as bytes. */
+static void recipe_kept(pTHX_ SV *object, SV **slot, SV **seed, uint32_t seeds, const kaleid_colours *colours, const kaleid_how *how)
+{
+    static const struct { int slot; const char *name; int truth; } told[] = {
+        { 2, "size", 0 }, { 4, "seconds", 0 }, { 5, "quality", 0 }, { 7, "blend", 0 }, { 8, "width", 0 }, { 9, "height", 0 },
+        { 10, "mirrors", 0 }, { 11, "solid", 1 }, { 12, "depth", 0 }, { 14, "tube", 1 }, { 15, "length", 0 }, { 16, "shapes", 0 },
+        { 17, "solids", 0 }, { 18, "motion", 0 }, { 19, "eye", 0 }, { 20, "lens", 0 }, { 21, "zoom", 1 }, { 22, "ratio", 0 },
+        { 23, "realms", 0 }
+    };
+    handle *h = handle_whole(aTHX_ "kaleidoscope", object);
+    HV *recipe = newHV();
+    AV *kept = newAV();
+    SV *said = newSVpvs("");
+    uint32_t i;
+    size_t n;
+
+    h->recipe = recipe;
+    h->seeds  = kept;
+    recipe_said(aTHX_ recipe, "version", 0, NULL, newSVpv(XS_VERSION, 0));
+    for (i = 0; i < colours->count; i++)
+        sv_catpvf(said, "%s%02x%02x%02x", i ? " " : "", colours->rgb[i][0], colours->rgb[i][1], colours->rgb[i][2]);
+    recipe_said(aTHX_ recipe, "colours", 0, NULL, said);
+    for (n = 0; n < sizeof told / sizeof told[0]; n++) {
+        SV *value = slot[told[n].slot];
+
+        /* Mirrors as numbers are the door of the tests, and are no
+         * argument a person gives. */
+        if (!value || (SvROK(value) && !SvAMAGIC(value)))
+            continue;
+        if (!told[n].truth)
+            recipe_said(aTHX_ recipe, told[n].name, 0, NULL, recipe_text(aTHX_ value));
+        else if (SvTRUE(value))
+            recipe_said(aTHX_ recipe, told[n].name, 0, NULL, newSVpvs("1"));
+    }
+    if (slot[3] && SvROK(slot[3]) && !SvAMAGIC(slot[3])) {
+        /* A rate of two numbers, with a stroke between. */
+        SV *rate = newSVuv(how->rate_upper);
+
+        sv_catpvf(rate, "/%lu", (unsigned long)how->rate_lower);
+        recipe_said(aTHX_ recipe, "rate", 0, NULL, rate);
+    } else if (slot[3])
+        recipe_said(aTHX_ recipe, "rate", 0, NULL, recipe_text(aTHX_ slot[3]));
+    for (i = 0; i < seeds; i++)
+        av_push(kept, newSVsv(seed[i]));
+    if (slot[1]) {
+        recipe_said(aTHX_ recipe, "seed", 0, NULL, recipe_seed(aTHX_ seed[0]));
+        return;
+    }
+    recipe_said(aTHX_ recipe, "seeds", 0, NULL, newSVuv(seeds));
+    for (i = 0; i < seeds; i++) {
+        SV *entry = settled(aTHX_ *av_fetch((AV *)SvRV(slot[6]), (SSize_t)i, 0));
+
+        recipe_said(aTHX_ recipe, "seed", i + 1, NULL, recipe_seed(aTHX_ seed[i]));
+        if (SvROK(entry) && !SvAMAGIC(entry) && SvTYPE(SvRV(entry)) == SVt_PVAV) {
+            recipe_said(aTHX_ recipe, "seed", i + 1, "seconds", recipe_text(aTHX_ *av_fetch((AV *)SvRV(entry), 1, 0)));
+        } else if (SvROK(entry) && !SvAMAGIC(entry) && SvTYPE(SvRV(entry)) == SVt_PVHV) {
+            HV *own = (HV *)SvRV(entry);
+            HE *each;
+
+            /* What a seed says for itself. Whether it is solid, or seen
+             * down a tube, is said either way: no is not the same as
+             * nothing said, where the whole kaleidoscope says yes. */
+            hv_iterinit(own);
+            while ((each = hv_iternext(own)) != NULL) {
+                const char *name = SvPV_nolen(hv_iterkeysv(each));
+                SV *value = settled(aTHX_ hv_iterval(own, each));
+
+                if (strEQ(name, "seed") || !SvOK(value))
+                    continue;
+                if (strEQ(name, "solid") || strEQ(name, "tube"))
+                    recipe_said(aTHX_ recipe, "seed", i + 1, name, newSVpv(SvTRUE(value) ? "1" : "0", 1));
+                else
+                    recipe_said(aTHX_ recipe, "seed", i + 1, name, recipe_text(aTHX_ value));
+            }
+        }
+    }
+}
+
+/* The hash that Video::Frames is given: what the caller gave as meta, with
+ * the recipe among its keys where that was asked for, and a chapter for
+ * each seed or realm where those were. NULL where nothing was asked. */
+static SV *said_of(pTHX_ handle *h, SV *meta, SV *recipe, SV *chapters)
+{
+    int with_recipe = recipe && SvTRUE(recipe), listed = chapters && SvROK(chapters) && !SvAMAGIC(chapters);
+    int with_chapters = chapters && (listed || SvTRUE(chapters));
+    HV *given = NULL, *said;
+    SV *whole, **had;
+    HE *each;
+
+    if (!meta && !with_recipe && !with_chapters)
+        return NULL;
+    if (meta && !(SvROK(meta) && SvTYPE(SvRV(meta)) == SVt_PVHV))
+        croak("write: meta is a hash");
+    if (!with_recipe && !with_chapters)
+        return meta;
+    if (listed && SvTYPE(SvRV(chapters)) != SVt_PVAV)
+        croak("write: chapters are a true value or a list of titles");
+    said  = newHV();
+    whole = sv_2mortal(newRV_noinc((SV *)said));
+    if (meta) {
+        given = (HV *)SvRV(meta);
+        hv_iterinit(given);
+        while ((each = hv_iternext(given)) != NULL)
+            (void)hv_store_ent(said, hv_iterkeysv(each), newSVsv(hv_iterval(given, each)), 0);
+    }
+    had = hv_fetchs(said, "keys", 0);
+    /* Keys that are no hash are left for Video::Frames to refuse. */
+    if (with_recipe && !(had && SvOK(*had) && !(SvROK(*had) && SvTYPE(SvRV(*had)) == SVt_PVHV))) {
+        HV *keys = newHV(), *own = had && SvOK(*had) ? (HV *)SvRV(*had) : NULL;
+        SV *held = newRV_noinc((SV *)keys);
+
+        if (own) {
+            hv_iterinit(own);
+            while ((each = hv_iternext(own)) != NULL) {
+                STRLEN len;
+                const char *name = SvPV(hv_iterkeysv(each), len);
+
+                if (len >= 13 && memEQ(name, "kaleidoscope.", 13)) {
+                    SvREFCNT_dec(held);
+                    croak("write: a key named %s is the recipe's", name);
+                }
+                (void)hv_store_ent(keys, hv_iterkeysv(each), newSVsv(hv_iterval(own, each)), 0);
+            }
+        }
+        hv_iterinit(h->recipe);
+        while ((each = hv_iternext(h->recipe)) != NULL)
+            (void)hv_store_ent(keys, hv_iterkeysv(each), newSVsv(hv_iterval(h->recipe, each)), 0);
+        (void)hv_stores(said, "keys", held);
+    }
+    if (with_chapters) {
+        uint32_t parts = kaleid_parts_of(h->k), seeds = (uint32_t)(av_len(h->seeds) + 1), i;
+        AV *list = newAV();
+
+        (void)hv_stores(said, "chapters", newRV_noinc((SV *)list));
+        had = meta ? hv_fetchs(given, "chapters", 0) : NULL;
+        if (had && SvOK(settled(aTHX_ *had)))
+            croak("write: chapters are given in meta or made here, and both were asked for");
+        if (listed && (uint32_t)(av_len((AV *)SvRV(chapters)) + 1) != parts)
+            croak("write: %lu titles were given for %lu chapters", (unsigned long)(av_len((AV *)SvRV(chapters)) + 1), (unsigned long)parts);
+        for (i = 0; i < parts; i++) {
+            HV *chapter = newHV();
+            uint32_t frames = 0, begins = 0;
+            SV *title;
+
+            av_push(list, newRV_noinc((SV *)chapter));
+            kaleid_part_of(h->k, i, 0, NULL, NULL, &frames, &begins);
+            if (listed) {
+                SV **given_title = av_fetch((AV *)SvRV(chapters), (SSize_t)i, 0);
+
+                title = newSVsv(given_title ? *given_title : &PL_sv_undef);
+            } else {
+                /* The seed where it is a title: text of 1 to 255 bytes.
+                 * The realms made from one seed have no seed each. */
+                SV *seed = seeds == parts ? *av_fetch(h->seeds, (SSize_t)i, 0) : NULL;
+                STRLEN len = seed ? SvCUR(seed) : 0;
+
+                if (seed && len >= 1 && len <= 255 && text_held((const uint8_t *)SvPVX_const(seed), len)) {
+                    title = newSVpvn(SvPVX_const(seed), len);
+                    SvUTF8_on(title);
+                } else {
+                    title = newSVpv(seed ? "Seed" : "Realm", 0);
+                    sv_catpvf(title, " %lu", (unsigned long)(i + 1));
+                }
+            }
+            (void)hv_stores(chapter, "title", title);
+            (void)hv_stores(chapter, "frame", newSVuv(begins));
+        }
+    }
+    return whole;
+}
+
+/* The items of a hash, from Video::Frames: where they are and how many.
+ * They are good for as long as this call's temporaries are. It runs
+ * Perl, so whoever calls it works out where its stack is again. door is
+ * the name its refusals begin with. Where catching is said, a refusal is
+ * left in $@ and the answer is NULL. */
+static const vidfrm_abi_item *items_of(pTHX_ const char *door, SV *said, kaleid *k, size_t *count, int catching)
+{
+    const kaleid_how *how = kaleid_how_of(k);
+    SV *list = NULL, **first;
+    STRLEN len = 0;
+    const char *at;
+    int got, died;
+    dSP;
+
+    ENTER;
+    SAVETMPS;
+    PUSHMARK(SP);
+    EXTEND(SP, 5);
+    mPUSHp(door, strlen(door));
+    PUSHs(said);
+    mPUSHu(kaleid_frames_of(k));
+    mPUSHu(how->rate_upper);
+    mPUSHu(how->rate_lower);
+    PUTBACK;
+    got = call_pv("Video::Frames::_abi_items", catching ? G_SCALAR | G_EVAL : G_SCALAR);
+    SPAGAIN;
+    /* One thing comes back, which is undef where it died. */
+    list = SvREFCNT_inc(POPs);
+    PUTBACK;
+    PERL_UNUSED_VAR(got);
+    died = catching && SvTRUE(ERRSV);
+    FREETMPS;
+    LEAVE;
+    sv_2mortal(list);
+    if (died)
+        return NULL;
+    first = list && SvROK(list) && SvTYPE(SvRV(list)) == SVt_PVAV ? av_fetch((AV *)SvRV(list), 0, 0) : NULL;
+    if (!first || !SvPOK(*first))
+        croak("%s: Video::Frames gave no list of what the video says", door);
+    at     = SvPV(*first, len);
+    *count = len / sizeof(vidfrm_abi_item);
+    return (const vidfrm_abi_item *)(const void *)at;
 }
 
 /* The table of Image::Pixels, which writes a still picture. It is asked
@@ -945,6 +1262,7 @@ static const char cli_usage[] =
     "                    [--still FILE] [--tile FILE] [--frame N] [--tube] [--length N]\n"
     "                    [--shapes N] [--solids N] [--motion N] [--eye still or round] [--lens N]\n"
     "                    [--zoom] [--ratio 2, 4 or 8] [--realms N]\n"
+    "                    [--tag NAME=VALUE] [--cover FILE] [--recipe] [--chapters]\n"
     "                    COLOUR COLOUR ...\n"
     "       kaleidoscope --seed TEXT --seed TEXT ... [--seconds N,N,...] [--blend N] ...\n"
     "       kaleidoscope --help\n"
@@ -959,7 +1277,35 @@ typedef struct {
     AV *seeds;
     int no_play, check, about, help, version, solid, tube, zoom;
     AV *colours;
+    /* What the video is to say of itself: tags as a name and then a
+     * value, the path of a cover, and whether its recipe and its
+     * chapters are written. */
+    AV *tags;
+    SV *cover;
+    int recipe, chapters;
 } cli_asked;
+
+/* The bytes of a file, or NULL with the system's reason in errno. */
+static SV *cli_file(pTHX_ const char *path)
+{
+    PerlIO *in = PerlIO_open(path, "rb");
+    SV *bytes;
+    char block[8192];
+    SSize_t got;
+    int reason, failed;
+
+    if (!in)
+        return NULL;
+    bytes = sv_2mortal(newSVpvs(""));
+    while ((got = PerlIO_read(in, block, sizeof block)) > 0)
+        sv_catpvn(bytes, block, (STRLEN)got);
+    /* What cannot be read may still be opened, as a directory is. */
+    failed = PerlIO_error(in) ? 1 : 0;
+    reason = errno;
+    PerlIO_close(in);
+    errno = reason;
+    return failed ? NULL : bytes;
+}
 
 /* An argument is wrong: the words, the usage, and 2. */
 static int cli_wrong(pTHX_ const char *words, const char *what)

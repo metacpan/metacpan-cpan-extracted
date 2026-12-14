@@ -1,7 +1,8 @@
 use strict;
 use warnings;
-use Test::More tests => 5;
+use Test::More tests => 6;
 use Date::Parse qw(str2time);
+use Time::Local qw(timegm);
 
 # RT#64789: str2time() should accept an optional epoch as third argument
 # to use as the reference time instead of time() when filling in missing
@@ -19,10 +20,15 @@ use Date::Parse qw(str2time);
     is($parsed_year, 2010, "RT#64789: 'feb' with epoch 2010-06 stays in 2010 (most recent occurrence)");
 
     # Parsing a time-only string: "10:30:00 UTC"
-    # With ref_epoch (2010-06-15), the date portion should come from ref_epoch
+    # The date portion comes from ref_epoch's local date: 2010-06-15 in zones
+    # up to UTC+11:59, 2010-06-16 from UTC+12 on (Auckland, Chatham, GMT-14).
+    # No single epoch shares one local day across UTC-12..UTC+14 (26 hours).
+    my ($lday, $lmon, $lyear) = (localtime $ref_epoch)[3, 4, 5];
     my $t2 = str2time("10:30:00 UTC", undef, $ref_epoch);
     ok(defined $t2, "RT#64789: time-only str2time with epoch arg returns defined");
     my @gm2 = gmtime($t2);
-    is($gm2[3], 15, "RT#64789: time-only: day from ref_epoch");
-    is(1900 + $gm2[5], 2010, "RT#64789: time-only: year from ref_epoch");
+    is($gm2[3], $lday, "RT#64789: time-only: day from ref_epoch's local date");
+    is(1900 + $gm2[5], 1900 + $lyear, "RT#64789: time-only: year from ref_epoch's local date");
+    is($t2, timegm(0, 30, 10, $lday, $lmon, $lyear),
+        "RT#64789: time-only: 10:30:00 UTC on ref_epoch's local date");
 }

@@ -1,5 +1,19 @@
 Revision history for Perl extension Text-ANSI-Image
 
+0.07 2026-12-14T04:23:15Z
+
+    - The kitty method takes inline (file, data or rows) to put each
+      image in the text, in every row of it, so that a pager such as
+      less 715 sends it again whenever the row is shown: on the
+      alternate screen, and after the terminal has let it go.  file
+      sends the path of a PNG, data the PNG itself, rows a slice of the
+      image for each row; the PNGs are kept in cache when it is given
+    - probe asks the terminal, in one round trip, its name and version,
+      whether it takes images, and whether it reads a file by its path
+    - A temporary file is named tty-graphics-protocol-*, which kitty
+      and iTerm2 3.7.10 need to read it
+    - herdr is described, which takes the images by their data
+
 0.06 2026-11-30T16:59:32Z
 
     - An image takes as many cells as its pixels divided by 8x17 (or

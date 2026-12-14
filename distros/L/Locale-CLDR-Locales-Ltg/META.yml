@@ -22,16 +22,16 @@ name: Locale-CLDR-Locales-Ltg
 provides:
   Locale::CLDR::Locales::Ltg:
     file: lib/Locale/CLDR/Locales/Ltg.pm
-    version: v0.46.0
+    version: v0.46.1
   Locale::CLDR::Locales::Ltg::Latn:
     file: lib/Locale/CLDR/Locales/Ltg/Latn.pm
-    version: v0.46.0
+    version: v0.46.1
   Locale::CLDR::Locales::Ltg::Latn::Lv:
     file: lib/Locale/CLDR/Locales/Ltg/Latn/Lv.pm
-    version: v0.46.0
+    version: v0.46.1
 requires:
   DateTime: '0.72'
-  Locale::CLDR: v0.46.0
+  Locale::CLDR: v0.46.1
   Moo: '2'
   MooX::ClassAttribute: '0.011'
   Type::Tiny: '0'
@@ -41,5 +41,5 @@ resources:
   bugtracker: https://github.com/ThePilgrim/perlcldr/issues
   homepage: https://github.com/ThePilgrim/perlcldr
   repository: https://github.com/ThePilgrim/perlcldr.git
-version: v0.46.0
+version: v0.46.1
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -5,7 +5,6 @@ use warnings;
 use ExtUtils::MakeMaker;
 use ExtUtils::MM_Unix;	# parse_version() for META provides
 use Getopt::Long;	# Technique inspired by IO::Lambda
-use IO::Socket::INET;
 
 my $online_tests;
 
@@ -24,8 +23,10 @@ if(defined($ENV{'GITHUB_ACTION'}) || defined($ENV{'CIRCLECI'}) || defined($ENV{'
 	$ENV{'NO_NETWORK_TESTING'} = 1;
 }
 
+# Configuring never asks questions and never uses the network: on-line tests
+# run with --online-tests, with a local geo database, or for the author
 if($ENV{'AUTHOR_TESTING'}) {
-	$online_tests = are_online();
+	$online_tests = !($ENV{'NO_NETWORK_TESTING'} || $ENV{'AUTOMATED_TESTING'} || $ENV{'NONINTERACTIVE_TESTING'});
 } else {
 	Getopt::Long::GetOptions('online-tests!' => \$online_tests);
 }
@@ -39,22 +40,29 @@ if(my $local_db = local_geo_database()) {
 	# so we can do all tests
 	$online_tests = 1 unless($no_online_tests);
 }
-if(!defined($online_tests)) {
-	$online_tests = are_online();
-}
 if(!$online_tests) {
-	print "On-line tests have been disabled\n";
+	print "On-line tests are disabled; run perl Makefile.PL --online-tests to enable them\n";
 }
 
 my $test_requires = {
 	'CGI::Info' => 1.14,	# t/language.t uses it directly; it is only recommended at run time
 	'CHI' => 0,
+	'Cwd' => 0,
+	'English' => 0,
+	'Errno' => 0,
+	'File::Find' => 0,
+	'File::Spec' => 0,
+	'IO::Socket::INET' => 0,
+	'POSIX' => 0,
+	'Time::HiRes' => 0,
 	'IPC::System::Simple' => 0,
 	'IPC::Run3' => 0,
+	'JSON::PP' => 2.27,	# tests write and read cache entries with it
 	'File::Temp' => 0,
 	'FindBin' => 0,
-	# Needed so the geoplugin and ip-api.com code paths are tested at all;
+	# Needed so the country.is and ip-api.com code paths are tested at all;
 	# they are optional at run time (see the web_lookups feature below)
+	'HTTP::Response' => 0,	# canned answers for the time zone services
 	'JSON::Parse' => 0,
 	'LWP::Simple::WithCache' => 0.04,
 	'Socket' => 0,	# t/function.t makes inet_pton fail, as on Windows before a socket is opened
@@ -100,6 +108,7 @@ WriteMakefile(
 	PL_FILES	=> {},
 	CONFIGURE_REQUIRES => {
 		'ExtUtils::MakeMaker' => 6.64,	# Minimum version for TEST_REQUIRES
+		'Getopt::Long' => 0,
 	}, TEST_REQUIRES => $test_requires,
 	PREREQ_PM => {
 		'Carp' => 0,
@@ -107,11 +116,12 @@ WriteMakefile(
 		'DBD::SQLite' => 0,	# Locale::Object doesn't declare this prerequisite
 		'HTTP::BrowserDetect' => 0,
 		'I18N::AcceptLanguage' => 0,
-		'JSON::PP' => 2.27,	# cache serialisation; in core from 5.13.9, explicit for 5.10/5.12 compat
+		'JSON::MaybeXS' => '1.004',	# cache serialisation
 		'Locale::Codes' => 3.59,	# Silence noisy warn messages in perl 5.28
 		'Locale::Language' => 0,
 		'Locale::Object' => 0.80,	# Fix for RT#131347
 		'Locale::Object::Country' => 0.78,	# Fix for RT#79214
+		'LWP::UserAgent::Throttled' => '0.04',	# throttle() takes a hash	# keeps time_zone() within a web service's request limit
 		'Log::Abstraction' => 0.33,	# used by Object::Configure for logger conversion
 		'Net::Whois::IANA' => 0,
 		'Net::Whois::IP' => 0,
@@ -144,8 +154,8 @@ WriteMakefile(
 				prereqs => { runtime => { recommends => { 'Data::Validate::IP' => 0.25, 'NetAddr::IP' => 0 } } },
 			},
 			web_lookups => {
-				description => 'Look up the country (geoplugin.net) and time zone (ip-api.com) over the web when no local geo database answers; JSON::Parse and LWP::Simple::WithCache (or LWP::Simple) are needed',
-				prereqs => { runtime => { recommends => { 'JSON::Parse' => 0, 'LWP::Simple::WithCache' => 0.04, 'LWP::Simple' => 0 } } },
+				description => 'Look up the country and time zone over the web when no local geo database answers (see geo_providers and timezone_providers); JSON::Parse is needed, LWP::Simple::WithCache for the country, and LWP::Protocol::https for HTTPS services',
+				prereqs => { runtime => { recommends => { 'JSON::Parse' => 0, 'LWP::Simple::WithCache' => 0.04, 'LWP::Protocol::https' => 0 } } },
 			},
 			local_time_zone => {
 				description => 'Detect local time zone via DateTime::TimeZone::Local for time_zone() when running non-CGI (CLI); not available on all Windows Perl builds',
@@ -156,6 +166,7 @@ WriteMakefile(
 				prereqs => { runtime => { recommends => { 'CGI::Info' => 1.14 } } },	# 1.14: lang() via AUTOLOAD
 			},
 		}, resources => {
+			homepage => 'https://metacpan.org/pod/CGI::Lingua',
 			repository => {
 				type => 'git',
 				url => 'https://github.com/nigelhorne/CGI-Lingua.git',
@@ -167,7 +178,7 @@ WriteMakefile(
 			}
 		},
 	},
-	MIN_PERL_VERSION	=> '5.10.1'	# //= and defined-or used throughout
+	MIN_PERL_VERSION	=> '5.026'	# Object::Configure and Log::Abstraction need it
 );
 
 # Return a description of the first local geo database that CGI::Lingua
@@ -213,59 +224,4 @@ sub have_module
 
 	(my $file = "$module.pm") =~ s{::}{/}g;
 	return eval { require $file; 1 } ? 1 : 0;
-}
-
-sub are_online
-{
-	return 0 if($ENV{'NO_NETWORK_TESTING'} || $ENV{'CIRCLECI'} || $ENV{'TRAVIS_PERL_VERSION'} || $ENV{'AUTOMATED_TESTING'} || $ENV{'NONINTERACTIVE_TESTING'} || (!-t STDIN));
-
-	if(my $s = IO::Socket::INET->new(
-		# PeerAddr => 'www.ripe.net:43',
-		PeerAddr => 'whois.apnic.net:43',
-		Timeout => 5
-	)) {
-		if($ENV{'PERL_MM_USE_DEFAULT'}) {
-			close($s);
-			return 1;
-		}
-
-		# FIXME: should test if any of the modules has been installed
-		if((-r '/usr/local/share/GeoIP/GeoIP.dat') ||
-		   (-r '/usr/share/GeoIP/GeoIP.dat')) {
-			print <<EOF;
-
-You appear to be directly connected to the Internet.  I have some tests
-that try to query Whois servers.
-These tests will be slow, consider installing IP::Country, Geo::IPfree or
-Geo::IP.
-
-EOF
-		} else {
-			print <<EOF;
-
-You appear to be directly connected to the Internet.  I have some tests
-that try to query Whois servers.
-These tests will be slow, consider installing either IP::Country or Geo::IPfree.
-
-EOF
-		}
-		close($s);
-
-		# Timeout inspired by Mail::IMAPClient
-		my $rc;
-		eval {
-			local $SIG{ALRM} = sub { die 'alarm' };
-			alarm(60);
-			$rc = prompt('Do you want to enable these tests?', 'y') =~ /^y/i ? 1 : 0;
-			alarm(0);
-		};
-		if($@) {
-			print "\n";
-			return 1;	# The default is 'y'
-		}
-		return $rc;
-	}
-	print "On-line tests disabled because I couldn't detect an Internet connexion\n",
-		"Consider installing IP::Country, Geo::IPfree or Geo::IP\n";
-	return 0;
 }

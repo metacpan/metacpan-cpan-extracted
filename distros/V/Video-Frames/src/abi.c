@@ -10,6 +10,8 @@
 #include "vidfrm/encode.h"
 #include "vidfrm/read.h"
 #include "vidfrm/show.h"
+#include "vidfrm/meta.h"
+#include "vidfrm/amend.h"
 
 /* vidfrm_abi.h spells out numbers that are the engine's, and a consumer
  * was compiled with them as they were on the day it was built. Where this
@@ -24,7 +26,21 @@ typedef char vidfrm_abi_numbers_are_the_engines[(
     && VIDFRM_ABI_E_FILE     == VIDFRM_E_FILE
     && VIDFRM_ABI_E_WRITE    == VIDFRM_E_WRITE
     && VIDFRM_ABI_E_TERMINAL == VIDFRM_E_TERMINAL
-    && VIDFRM_E_COUNT        == 7) ? 1 : -1];
+    && VIDFRM_E_COUNT        == 7
+    && VIDFRM_ABI_ITEM_TAG   == VIDFRM_ITEM_TAG   && VIDFRM_ABI_ITEM_CODE == VIDFRM_ITEM_CODE
+    && VIDFRM_ABI_ITEM_OWN   == VIDFRM_ITEM_OWN   && VIDFRM_ABI_ITEM_KEY  == VIDFRM_ITEM_KEY
+    && VIDFRM_ABI_ITEM_HEAD  == VIDFRM_ITEM_HEAD  && VIDFRM_ABI_ITEM_XMP  == VIDFRM_ITEM_XMP
+    && VIDFRM_ABI_ITEM_CHAPTER == VIDFRM_ITEM_CHAPTER
+    && VIDFRM_ABI_TYPE_BYTES == VIDFRM_TYPE_BYTES && VIDFRM_ABI_TYPE_TEXT == VIDFRM_TYPE_TEXT
+    && VIDFRM_ABI_TYPE_JPEG  == VIDFRM_TYPE_JPEG  && VIDFRM_ABI_TYPE_PNG  == VIDFRM_TYPE_PNG
+    && VIDFRM_ABI_TYPE_NUMBER == VIDFRM_TYPE_NUMBER && VIDFRM_ABI_TYPE_PAIR == VIDFRM_TYPE_PAIR
+    && VIDFRM_ABI_TYPE_NONE  == VIDFRM_TYPE_NONE
+    && VIDFRM_ABI_FROM_LIST  == VIDFRM_FROM_LIST  && VIDFRM_ABI_FROM_UDTA == VIDFRM_FROM_UDTA
+    && VIDFRM_ABI_FROM_3GPP  == VIDFRM_FROM_3GPP
+    && VIDFRM_ABI_AMEND_CLEAR == VIDFRM_AMEND_CLEAR
+    && VIDFRM_ABI_AMEND_NOT_MP4 == VIDFRM_AMEND_NOT_MP4 && VIDFRM_ABI_AMEND_FRAGMENTS == VIDFRM_AMEND_FRAGMENTS
+    && VIDFRM_ABI_AMEND_PLACES == VIDFRM_AMEND_PLACES && VIDFRM_ABI_AMEND_FAR == VIDFRM_AMEND_FAR
+    && VIDFRM_ABI_AMEND_NO_VIDEO == VIDFRM_AMEND_NO_VIDEO && VIDFRM_ABI_AMEND_LONG == VIDFRM_AMEND_LONG) ? 1 : -1];
 
 /* The engine's planes and a consumer's are two structures, and each is
  * written member by member from the other. Nothing here rests on the two
@@ -106,6 +122,10 @@ static int how_read(const vidfrm_abi_how *given, vidfrm_how *how)
     how->frames     = whole.frames;
     how->quality    = whole.quality;
     how->coding     = whole.coding;
+    how->frame_data = whole.frame_data;
+    /* An id is there when all sixteen of its bytes are. */
+    if (size >= sizeof whole)
+        memcpy(how->data_id, whole.data_id, sizeof how->data_id);
     return VIDFRM_OK;
 }
 
@@ -283,6 +303,153 @@ static uint32_t abi_player_next(vidfrm_abi_player *player)
 
 /* In the order of the structure, which is the order they were added in and
  * never changes. A new member goes at the end of both. */
+/* ---- metadata --------------------------------------------------------------- */
+
+/* A consumer's item and the engine's are two structures, each written
+ * member by member from the other. */
+static void item_taken(vidfrm_item *to, const vidfrm_abi_item *from)
+{
+    to->kind   = from->kind;
+    to->type   = from->type;
+    to->from   = from->from;
+    to->name   = from->name;
+    to->space  = from->space;
+    to->bytes  = from->bytes;
+    to->len    = from->len;
+    to->number = from->number;
+    to->second = from->second;
+}
+
+/* A consumer's list as the engine's own, in memory asked for here and
+ * given back by the caller. A list of none needs none. */
+static int items_taken(const vidfrm_abi_item *items, size_t count, vidfrm_item **out)
+{
+    size_t n;
+
+    *out = NULL;
+    if (!count)
+        return VIDFRM_OK;
+    if (!items || count > VIDFRM_ITEMS_MOST)
+        return VIDFRM_E_ARGUMENT;
+    *out = vidfrm_take(count * sizeof **out);
+    if (!*out)
+        return VIDFRM_E_MEMORY;
+    for (n = 0; n < count; n++)
+        item_taken(&(*out)[n], &items[n]);
+    return VIDFRM_OK;
+}
+
+static int abi_writer_begin_with(const char *path, const vidfrm_abi_how *given, const vidfrm_abi_item *items, size_t count,
+                                 vidfrm_abi_writer **out, int *why)
+{
+    vidfrm_how how;
+    vidfrm_writer *writer = NULL;
+    vidfrm_item *list;
+    int code, number = 0;
+
+    if (why)
+        *why = 0;
+    if (!out)
+        return VIDFRM_E_ARGUMENT;
+    *out = NULL;
+    code = how_read(given, &how);
+    if (code != VIDFRM_OK)
+        return code;
+    if (!how.frames)
+        return VIDFRM_E_ARGUMENT;
+    code = items_taken(items, count, &list);
+    if (code != VIDFRM_OK)
+        return code;
+    code = vidfrm_writer_begin_with(&writer, path, &how, 0, list, count, &number);
+    vidfrm_give(list);
+    if (why)
+        *why = code == VIDFRM_E_WRITE ? number : 0;
+    *out = (vidfrm_abi_writer *)writer;
+    return code;
+}
+
+static int abi_writer_frame_with(vidfrm_abi_writer *writer, const uint8_t *rgba, const uint8_t *data, size_t len, int *why)
+{
+    int code, number = 0;
+
+    code = vidfrm_writer_frame_with((vidfrm_writer *)writer, rgba, data, len, &number);
+    if (why)
+        *why = code == VIDFRM_E_WRITE ? number : 0;
+    return code;
+}
+
+static int abi_meta_open(const char *path, vidfrm_abi_meta **out, int *why)
+{
+    return vidfrm_meta_open((vidfrm_meta **)out, path, why);
+}
+
+static int abi_meta_item(const vidfrm_abi_meta *meta, size_t number, vidfrm_abi_item *out)
+{
+    vidfrm_item item;
+    int code;
+
+    if (!out)
+        return VIDFRM_E_ARGUMENT;
+    code = vidfrm_meta_item((const vidfrm_meta *)meta, number, &item);
+    out->kind   = item.kind;
+    out->type   = item.type;
+    out->from   = item.from;
+    out->name   = item.name;
+    out->space  = item.space;
+    out->bytes  = item.bytes;
+    out->len    = item.len;
+    out->number = item.number;
+    out->second = item.second;
+    return code;
+}
+
+static void abi_meta_close(vidfrm_abi_meta *meta)
+{
+    vidfrm_meta_close((vidfrm_meta *)meta);
+}
+
+static int abi_reader_meta(vidfrm_abi_reader *reader, vidfrm_abi_meta **out, int *why)
+{
+    return vidfrm_meta_of((vidfrm_meta **)out, vidfrm_video_reader((vidfrm_video *)reader), why);
+}
+
+static int abi_reader_frame_data(vidfrm_abi_reader *reader, uint32_t number, unsigned which, uint8_t id[16],
+                                 const uint8_t **bytes, size_t *len, int *why)
+{
+    return vidfrm_video_data((vidfrm_video *)reader, number, which, id, bytes, len, why);
+}
+
+static int abi_amend(const char *path, const char *to, const vidfrm_abi_item *items, size_t count, unsigned flags,
+                     vidfrm_abi_amended *about, int *why)
+{
+    vidfrm_amended said;
+    vidfrm_item *list;
+    uint32_t size = 0;
+    int code;
+
+    if (why)
+        *why = 0;
+    /* What is told back is written as far as the caller's structure
+     * goes, in whole members. */
+    if (about) {
+        memcpy(&size, about, sizeof size);
+        if (size < sizeof size)
+            return VIDFRM_E_ARGUMENT;
+        memset((uint8_t *)about + sizeof size, 0, (size < sizeof *about ? size : sizeof *about) - sizeof size);
+    }
+    code = items_taken(items, count, &list);
+    if (code != VIDFRM_OK)
+        return code;
+    memset(&said, 0, sizeof said);
+    code = vidfrm_amend(path, to, list, count, flags, &said, why);
+    vidfrm_give(list);
+    if (about && size >= 8)
+        about->reason = said.reason;
+    if (about && size >= sizeof *about)
+        about->bytes = said.bytes;
+    return code;
+}
+
 static const vidfrm_abi table = {
     VIDFRM_ABI_VERSION,
     (uint32_t)sizeof(vidfrm_abi),
@@ -302,7 +469,15 @@ static const vidfrm_abi table = {
     abi_player_size,
     abi_player_frame,
     abi_player_end,
-    abi_player_next
+    abi_player_next,
+    abi_writer_begin_with,
+    abi_writer_frame_with,
+    abi_meta_open,
+    abi_meta_item,
+    abi_meta_close,
+    abi_reader_meta,
+    abi_reader_frame_data,
+    abi_amend
 };
 
 const vidfrm_abi *vidfrm_abi_table(void)

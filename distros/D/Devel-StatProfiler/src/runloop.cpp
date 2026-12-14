@@ -791,6 +791,8 @@ collect_sample(pTHX_ pMY_CXT_ TraceFileWriter *trace, unsigned int pred_counter,
     if (trace->position() > max_output_file_size && MY_CXT.is_template) {
         // Start new output file
         reopen_output_file(aTHX_ aMY_CXT);
+        if (!trace->is_valid())
+            return;
     }
 
     const char *op_name = prev_op ? OP_NAME(prev_op) : NULL;
@@ -1485,6 +1487,10 @@ fake_hires_function(const char *name)
 void
 devel::statprofiler::test_enable()
 {
+    if (PL_ppaddr[OP_FTDIR] == test_ftdir) {
+        croak("Devel::StatProfiler::Test::test_enable() called twice");
+    }
+
     increment_counter_function = &test_increment_counter;
 
     fake_hires_function("usleep");

@@ -1,4 +1,4 @@
-use Test::More tests => 314;
+use Test::More tests => 327;
 use Date::Format qw(ctime time2str);
 use Date::Language;
 use utf8;
@@ -22,6 +22,22 @@ while(<DATA>) {
 }
 
 __DATA__
+1767182400 # Wed Dec 31 12:00:00 2025 GMT — ISO week 1 of 2026
+%g	26
+%V	01
+%y	25
+1451649600 # Fri Jan  1 12:00:00 2016 GMT — ISO week 53 of 2015
+%g	15
+%V	53
+%y	16
+1419854400 # Mon Dec 29 12:00:00 2014 GMT — ISO week 1 of 2015
+%g	15
+%V	01
+%y	14
+1609502400 # Fri Jan  1 12:00:00 2021 GMT — ISO week 53 of 2020 (previous year is leap)
+%g	20
+%V	53
+%y	21
 936709362 # Tue Sep  7 11:22:42 1999 GMT
 %y	99
 %Y	1999
@@ -35,6 +51,7 @@ __DATA__
 %d	07
 %e	 7
 %D	09/07/99
+%g	99
 %G	1026
 %h	Sep
 %H	13

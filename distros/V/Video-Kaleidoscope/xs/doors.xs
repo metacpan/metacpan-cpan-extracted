@@ -64,6 +64,26 @@ _frames()
     XSRETURN(5);
 
 void
+_frames_older(older)
+    IV older
+  PREINIT:
+    static vidfrm_abi copy;
+    SV *at;
+  PPCODE:
+    /* For the tests: the table of Video::Frames as an install from before
+     * lists of items would have handed it, seventeen members long. With 0
+     * the whole table is asked for again and put back. */
+    at = eval_pv(Perl_form(aTHX_ "Video::Frames::_abi_ptr(%lu, %lu)", (unsigned long)VIDFRM_ABI_VERSION, (unsigned long)sizeof(vidfrm_abi)), TRUE);
+    if (older) {
+        copy      = *INT2PTR(const vidfrm_abi *, SvUV(at));
+        copy.size = (uint32_t)offsetof(vidfrm_abi, writer_begin_with);
+        kaleid_set_frames(&copy);
+    } else {
+        kaleid_set_frames(INT2PTR(const vidfrm_abi *, SvUV(at)));
+    }
+    XSRETURN_EMPTY;
+
+void
 _answers()
   PPCODE:
     /* The seven answers of Video::Frames as this module was built with them. */

@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Document;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: One JSON Schema document
 
-our $VERSION = '0.655';
+our $VERSION = '0.657';
 
 use 5.020;
 use Moo;
@@ -21,7 +21,7 @@ no feature 'switch';
 use Mojo::URL;
 use Carp 'croak';
 use List::Util 1.29 'pairs';
-use builtin::compat qw(refaddr blessed);
+use builtin::compat qw(refaddr blessed indexed);
 use MooX::TypeTiny;
 use Types::Standard 1.016003 qw(InstanceOf HashRef Str Map Dict Tuple ArrayRef Enum ClassName Undef Slurpy Optional Bool);
 use Types::Common::Numeric 'PositiveOrZeroInt';
@@ -122,10 +122,17 @@ has _entities => (
 # in this class, the only entity type is 'schema', but subclasses add more
 sub __entities ($) { qw(schema) }
 sub __entity_type { Enum[$_[0]->__entities] }
-sub __entity_index ($self, $entity) {
-  my @e = $self->__entities;
-  foreach my $i (0..$#e) { return $i if $e[$i] eq $entity; }
-  return undef;
+my %entity_index; # class-specific lookup table:  ( class => { $entity => $index, ... } )
+sub __entity_index ($class, $entity) {
+  $class = ref $class || $class;
+
+  # weird! see https://rt.cpan.org/Ticket/Display.html?id=184037
+  { use if "$]" < 5.026, autovivification => 'exists';
+  $entity_index{$class} = { reverse indexed $class->__entities }
+    if not exists $entity_index{$class};
+  }
+
+  return $entity_index{$class}->{$entity};
 }
 
 sub _add_entity_location ($self, $location, $entity) {
@@ -369,7 +376,7 @@ JSON::Schema::Modern::Document - One JSON Schema document
 
 =head1 VERSION
 
-version 0.655
+version 0.657
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

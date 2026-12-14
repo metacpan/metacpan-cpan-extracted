@@ -1,5 +1,17 @@
 Revision history for Stats-LikeR
 
+0.3507 2026-12-13 CST
+
+ [Tests on Solaris perls before 5.22]
+
+ - t/summary.R.t failed 3 of 192 subtests (66-68) on Solaris perl 5.20.2
+   (one CPAN Testers report of 0.3506). It expected an infinite Mean,
+   3rd Qu. and Max. to read as perl stringifies 9**9**9, but summary()
+   formats each cell as sprintf('%.4g') does. Before 5.22 perl leaves
+   both to the C library, and Solaris libc spells an infinity "Infinity"
+   at the 15 digits of a stringification and "Inf" at 4. The module was
+   not at fault; the test now expects sprintf('%.4g', 9**9**9).
+
 0.3506 2026-12-10 CST
 
  [Tests on DEBUGGING perls before 5.14]

@@ -236,6 +236,7 @@ $client->tools (sub { $cv->send ([@_]) });
 my ($found, $tools) = @{$cv->recv};
 $found or die "remote tools/list failed";
 my %available = map { $_->{name} => 1 } @$tools;
+ok !$available{search}, "remote worker does not need SQLite for optional search";
 SKIP: {
    skip "GNU find unavailable remotely", 1 unless $available{list};
    $r = call $client, list => { path => "." };
@@ -249,10 +250,12 @@ SKIP: {
       "external GNU sed operates through the remote sandbox";
 }
 SKIP: {
-   skip "GNU grep/find unavailable remotely", 1 unless $available{grep};
+   skip "GNU grep/find unavailable remotely", 2 unless $available{grep};
    $r = call $client, grep => { path => ".", pattern => "remote bytes" };
    ok !$r->{isError} && $r->{structuredContent}{stdout} =~ /quote'file:1:remote bytes/,
       "external GNU grep operates through the remote sandbox";
+   $r = call $client, grep => { path => ".", pattern => "remote bytes", include => ["quote*"], exclude => ["quote'file"], context => 5 };
+   ok !$r->{isError} && $r->{structuredContent}{stdout} eq "", "remote grep respects filename filters";
 }
 SKIP: {
    skip "GNU patch unavailable remotely", 1 unless $available{"file-patch"};

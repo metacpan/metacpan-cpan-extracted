@@ -1,5 +1,14 @@
 Revision history for perl module Text::Hogan
 
+2.07
+    * fix {{$block}} substitutions, which rendered the whole template as an empty
+      string: "+=" instead of ".=" in the code generator, wrong argument list
+      of the generated block subs, and fuse() merging text after a block
+      into the block call
+    * template text "{2028}" / "{2029}" was rendered as "2028" / "2029": remove
+      broken U+2028/U+2029 escaping ("\u{2028}" is not a code point in Perl)
+    * upgrade dependencies  
+
 2.06 2026-08-13
     * Github Actions
     * add prereq of Text::Pod and Scalar::List::Utils to get Actions passing

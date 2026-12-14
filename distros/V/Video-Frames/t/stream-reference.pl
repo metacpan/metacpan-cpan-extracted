@@ -176,4 +176,17 @@ sub slice_head {
 # A stream with start codes, as its units.
 sub units { my ($stream) = @_; my @u = split /\0\0\0\x01/, $stream; shift @u; return @u }
 
+# The unit of a frame's data, by the contract: a byte of head, a byte of 5,
+# the size as bytes of 255 and what is left, the id, the data and a byte of
+# 0x80, with everything after the head guarded.
+sub sei {
+    my ($id, $data) = @_;
+    my $size = 16 + length $data;
+    my $coded = ("\xFF" x int($size / 255)) . chr($size % 255);
+    return "\x06" . guarded("\x05" . $coded . $id . $data . "\x80");
+}
+
+# The id a frame's data lies behind where none is given.
+sub own_id { require Digest::MD5; return Digest::MD5::md5('Video::Frames frame data 1') }
+
 1;

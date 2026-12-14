@@ -57,4 +57,13 @@ my $ret;
    is( $ret2, undef,    'optional termexpr empty' );
 }
 
+# parse errors
+{
+   my $ok;
+
+   $ok = eval 'piecetermexpr $unrecognised_var_here';
+   ok( !$ok, 'Syntax error, block unfinished' )
+      and like( $@, qr/^Global symbol "\$unrecognised_var_here\" requires explicit / );
+}
+
 done_testing;

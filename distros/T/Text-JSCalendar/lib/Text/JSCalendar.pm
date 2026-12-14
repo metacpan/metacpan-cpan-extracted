@@ -428,11 +428,11 @@ Text::JSCalendar - convert between iCalendar and JSCalendar
 
 =head1 VERSION
 
-Version 0.12
+Version 0.13
 
 =cut
 
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 
 =head1 SYNOPSIS
 
@@ -3351,6 +3351,10 @@ sub _expandRule {
     return sprintf('%04d-%02d-%02dT%02d:%02d:%02d', $y, $m, $d, $H, $M, $S);
   };
 
+  # a hard bound on the work one expansion may do: whatever the rule, it
+  # ends after this many periods and candidates looked at
+  my $work = 0;
+
   # the candidates of period $n, in order
   my $periodStart;   # the first date-time of the period, as a string
   my $noDays;        # no day of the period passed the date filters
@@ -3399,6 +3403,12 @@ sub _expandRule {
       }
     }
     $noDays = !@days;
+    # one yearly period of every day, hour, minute and second is 32 million
+    # candidates: end the expansion before building more than the bound allows
+    if ($work + 1 + @days * @H * @M * @S > $MaxExpandWork) {
+      $work = $MaxExpandWork;
+      return;
+    }
     my @out;
     foreach my $day (@days) {
       foreach my $H (@H) {
@@ -3462,9 +3472,6 @@ sub _expandRule {
     $n0 = 0 if $n0 < 0;
   }
 
-  # a hard bound on the work one expansion may do: whatever the rule, it
-  # ends after this many periods and candidates looked at
-  my $work = 0;
   for (my $n = $n0; ; $n++) {
     my @c = $candidates->($n);
     return if ($work += 1 + @c) > $MaxExpandWork;

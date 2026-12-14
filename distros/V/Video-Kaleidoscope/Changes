@@ -1,5 +1,11 @@
 Revision history for Video-Kaleidoscope
 
+0.04    2026-12-13
+        - write takes meta, recipe and chapters, and the program --tag, --cover, --recipe and --chapters
+
+0.03    2026-12-13
+        - Fix windows tests failures
+
 0.02    2026-12-13
         - A solid kaleidoscope: mirrors in space, in twelve rooms
         - The mirrors by name, flat and solid

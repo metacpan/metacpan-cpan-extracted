@@ -1,11 +1,11 @@
 ## -*- perl -*-
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic.pm
-## Version v1.8.2
+## Version v1.9.0
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/08/24
-## Modified 2026/11/11
+## Modified 2026/12/14
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -117,7 +117,7 @@ BEGIN
     # shared state on the way out.
     *_in_end_phase = sub{ ${^GLOBAL_PHASE} eq 'END' };
 
-    our $VERSION   = 'v1.8.2';
+    our $VERSION   = 'v1.9.0';
 };
 
 # Load the XS shared library (Generic.so) which provides faster implementations of
@@ -235,6 +235,7 @@ sub will;
 sub _autoload_subs;
 sub _can;
 sub _can_overload;
+sub _deep_clone;
 sub _dump_options;
 sub _error_callbacks;
 sub _get_args_as_array;
@@ -5782,56 +5783,85 @@ sub _set_get_number : lvalue
     };
     $standard_constraints->{byte} = $standard_constraints->{signed_byte};
     # Aliasing double, decimal, and float to real, since for Perl regexp pattern it would not make much difference.
-    $standard_constraints->{dec} = $standard_constraints->{decimal} = $standard_constraints->{double} = $standard_constraints->{float} = $standard_constraints->{real};
-    $standard_constraints->{integer} = $standard_constraints->{int};
-    $standard_constraints->{positive_int} = $standard_constraints->{unsigned_integer} = $standard_constraints->{unsigned_int};
-    $standard_constraints->{hexadecimal} = $standard_constraints->{hex};
-    $standard_constraints->{binary} = $standard_constraints->{bin};
-    $standard_constraints->{octal} = $standard_constraints->{oct};
-    $standard_constraints->{unsigned_dec} = $standard_constraints->{unsigned_decimal} = $standard_constraints->{unsigned_double} = $standard_constraints->{unsigned_float} = $standard_constraints->{unsigned_real};
-    $standard_constraints->{positive_dec} = $standard_constraints->{positive_decimal} = $standard_constraints->{positive_double} = $standard_constraints->{positive_float} = $standard_constraints->{positive_real} = $standard_constraints->{unsigned_real};
-    $standard_constraints->{signed_byte_int} = $standard_constraints->{signed_byte};
-    $standard_constraints->{unsigned_byte_int} = $standard_constraints->{unsigned_byte};
+    $standard_constraints->{dec}                = $standard_constraints->{decimal}
+                                                = $standard_constraints->{double}
+                                                = $standard_constraints->{float}
+                                                = $standard_constraints->{real};
+    $standard_constraints->{integer}            = $standard_constraints->{int};
+    $standard_constraints->{positive_int}       = $standard_constraints->{unsigned_integer}
+                                                = $standard_constraints->{unsigned_int};
+    $standard_constraints->{hexadecimal}        = $standard_constraints->{hex};
+    $standard_constraints->{binary}             = $standard_constraints->{bin};
+    $standard_constraints->{octal}              = $standard_constraints->{oct};
+    $standard_constraints->{unsigned_dec}       = $standard_constraints->{unsigned_decimal}
+                                                = $standard_constraints->{unsigned_double}
+                                                = $standard_constraints->{unsigned_float}
+                                                = $standard_constraints->{unsigned_real};
+    $standard_constraints->{positive_dec}       = $standard_constraints->{positive_decimal}
+                                                = $standard_constraints->{positive_double}
+                                                = $standard_constraints->{positive_float}
+                                                = $standard_constraints->{positive_real}
+                                                = $standard_constraints->{unsigned_real};
+    $standard_constraints->{long_int}           = $standard_constraints->{long_integer}
+                                                = $standard_constraints->{long};
+    $standard_constraints->{short_int}          = $standard_constraints->{short_integer}
+                                                = $standard_constraints->{short};
+    $standard_constraints->{signed_byte_int}    = $standard_constraints->{signed_byte_integer}
+                                                = $standard_constraints->{signed_byte};
+    $standard_constraints->{unsigned_byte_int}  = $standard_constraints->{unsigned_byte_integer}
+                                                = $standard_constraints->{unsigned_byte};
+    $standard_constraints->{unsigned_long_int}  = $standard_constraints->{unsigned_long_integer}
+                                                = $standard_constraints->{unsigned_long};
+    $standard_constraints->{unsigned_short_int} = $standard_constraints->{unsigned_short_integer}
+                                                = $standard_constraints->{unsigned_short};
     # The constraint name for error reporting purposes.
     # If there is no entry, the key will be used as-is. For example 'real' -> 'real' and 'int' -> 'integer'
     my $constraint_names =
     {
-        'bin'           => 'binary',
-        'decimal'       => 'decimal number',
-        'double'        => 'double-precision number',
-        'float'         => 'floating-point number',
-        'hex'           => 'hexadecimal',
-        'int'           => 'integer',
-        'long'          => 'long integer',
-        'oct'           => 'octal',
-        'negative_int'  => 'negative integer',
-        'positive_int'  => 'positive integer',
-        'positive_real' => 'positive real number',
-        'positive_dec' => 'positive decimal number',
+        'bin'             => 'binary',
+        'decimal'         => 'decimal number',
+        'double'          => 'double-precision number',
+        'float'           => 'floating-point number',
+        'hex'             => 'hexadecimal',
+        'int'             => 'integer',
+        'long'            => 'long integer',
+        'oct'             => 'octal',
+        'negative_int'    => 'negative integer',
+        'positive_int'    => 'positive integer',
+        'positive_real'   => 'positive real number',
+        'positive_dec'    => 'positive decimal number',
         'positive_double' => 'positive double-precision number',
-        'positive_float' => 'positive floating-point number',
-        'real'          => 'real number',
-        'signed_byte'   => 'signed byte',
-        'short'         => 'short integer',
-        'unsigned_byte' => 'unsigned byte',
-        'unsigned_int'  => 'unsigned integer',
-        'unsigned_long' => 'unsigned long integer',
+        'positive_float'  => 'positive floating-point number',
+        'real'            => 'real number',
+        'signed_byte'     => 'signed byte',
+        'short'           => 'short integer',
+        'unsigned_byte'   => 'unsigned byte',
+        'unsigned_int'    => 'unsigned integer',
+        'unsigned_long'   => 'unsigned long integer',
         # Yes, those below are made-up types
-        'unsigned_real' => 'unsigned real number',
-        'unsigned_dec'  => 'unsigned decimal number',
+        'unsigned_real'   => 'unsigned real number',
+        'unsigned_dec'    => 'unsigned decimal number',
         'unsigned_double' => 'unsigned double-precision number',
-        'unsigned_float'=> 'unsigned floating-point number',
+        'unsigned_float'  => 'unsigned floating-point number',
         # This one is a real type though
-        'unsigned_short' => 'unsigned short integer',
+        'unsigned_short'  => 'unsigned short integer',
     };
-    $constraint_names->{byte} = $constraint_names->{signed_byte};
-    $constraint_names->{positive_decimal} = $constraint_names->{positive_dec};
-    $constraint_names->{signed_byte_int} = $constraint_names->{signed_byte};
-    $constraint_names->{signed_byte_integer} = $constraint_names->{signed_byte};
-    $constraint_names->{unsigned_byte_int} = $constraint_names->{unsigned_byte};
-    $constraint_names->{unsigned_byte_integer} = $constraint_names->{unsigned_byte};
-    $constraint_names->{unsigned_integer} = $constraint_names->{unsigned_int};
-    $constraint_names->{unsigned_decimal} = $constraint_names->{unsigned_dec};
+    $constraint_names->{byte}               = $constraint_names->{signed_byte};
+    $constraint_names->{positive_decimal}   = $constraint_names->{positive_dec};
+    $constraint_names->{unsigned_integer}   = $constraint_names->{unsigned_int};
+    $constraint_names->{unsigned_decimal}   = $constraint_names->{unsigned_dec};
+    $constraint_names->{long_int}           = $constraint_names->{long_integer}
+                                            = $constraint_names->{long};
+    $constraint_names->{short_int}          = $constraint_names->{short_integer}
+                                            = $constraint_names->{short};
+    $constraint_names->{signed_byte_int}    = $constraint_names->{signed_byte_integer}
+                                            = $constraint_names->{signed_byte};
+    $constraint_names->{unsigned_byte_int}  = $constraint_names->{unsigned_byte_integer}
+                                            = $constraint_names->{unsigned_byte};
+    $constraint_names->{unsigned_long_int}  = $constraint_names->{unsigned_long_integer}
+                                            = $constraint_names->{unsigned_long};
+    $constraint_names->{unsigned_short_int} = $constraint_names->{unsigned_short_integer}
+                                            = $constraint_names->{unsigned_short};
     if( ref( $field ) eq 'HASH' )
     {
         $opts = $field;
@@ -5917,7 +5947,7 @@ sub _set_get_number : lvalue
             }
             else
             {
-                warn( "Warning only: unknown constraint type '$opts->{constraint}' for this numeric field '$field'" ) if( $self->_is_warnings_enabled );
+                warn( "Warning only: unknown constraint type '$opts->{constraint}' for this numeric field '$field'" ) if( !$opts->{raw} && $self->_is_warnings_enabled );
             }
         }
     }
@@ -5977,6 +6007,21 @@ sub _set_get_number : lvalue
             my $self = shift( @_ );
             return( $self->error( "No field name was provided." ) ) if( !defined( $field ) );
             my $val = shift( @_ );
+            if( $opts->{raw} && CORE::length( $opts->{constraint} // '' ) )
+            {
+                return( $self->error( "Unknown constraint type '$opts->{constraint}' for numeric field '$field'." ) ) if( !defined( $constraint ) );
+                if( defined( $val ) )
+                {
+                    return( $self->error( "Value provided (", $self->_str_val( $val ), ") is a reference, but it does not stringify." ) ) if( ref( $val ) && !$self->_can_overload( $val => '""' ) );
+                    # Validate the original representation before any numeric conversion.
+                    # Use the same string for the range check and number construction.
+                    $val = "$val";
+                    if( $val !~ /\A(?:$constraint)\z/ )
+                    {
+                        return( $self->error( "The value provided for this object numeric field '$field' is not a valid ", ( ref( $opts->{constraint} ) eq 'Regexp' ? 'value' : $constraint_names->{ $opts->{constraint} } // $opts->{constraint} ), "." ) );
+                    }
+                }
+            }
             if( defined( $check ) )
             {
                 # try-catch
@@ -5996,7 +6041,7 @@ sub _set_get_number : lvalue
                 }
                 else
                 {
-                    $data->{ $field } = shift( @_ );
+                    $data->{ $field } = $val;
                 }
             }
             elsif( !length( "$val" ) )
@@ -6008,8 +6053,9 @@ sub _set_get_number : lvalue
                 return( $self->error( "Value provided (", $self->_str_val( $val ), ") is a reference, but it does not stringify." ) );
             }
             # We force number context, which, if this is an overloaded object, should convert it to a number.
-            elsif( defined( $constraint ) && 
-                ( $val + 0 ) !~ /^$constraint$/ )
+            elsif( !$opts->{raw} &&
+                   defined( $constraint ) && 
+                   ( $val + 0 ) !~ /^$constraint$/ )
             {
                 $self->__message( 114, "Contraint $opts->{constraint} check failed for value '$val' and regexp: ", ( $constraint // 'undef' ) );
                 return( $self->error( "The value provided for this object numeric field '$field' is not a valid ", ( ref( $opts->{constraint} ) eq 'Regexp' ? 'value' : CORE::exists( $constraint_names->{ $opts->{constraint} } ) ? $constraint_names->{ $opts->{constraint} } : $opts->{constraint} ), "." ) );
@@ -8318,6 +8364,16 @@ sub _can_overload
     {
         return( overload::Method( $_[0] => ( ( defined( $_[1] ) && $_[1] eq "''" ) ? '""' : $_[1] ) ) );
     }
+}
+PERL
+        # NOTE: _deep_clone()
+        _deep_clone => <<'PERL',
+# sub _deep_clone() is a XS method. This fallback is only reached when the XS component could not be loaded.
+sub _deep_clone
+{
+    require Module::Generic::Clone;
+    shift( @_ );
+    return( Module::Generic::Clone::copy( @_ ) );
 }
 PERL
         # NOTE: _dump_options()
@@ -11376,7 +11432,6 @@ PERL
 sub clone
 {
     my $self = shift( @_ );
-    require Clone;
     my $new;
     # try-catch
     local $@;
@@ -11397,7 +11452,7 @@ sub clone
             return( $self->error( "The value provided is not a reference." ) );
         }
         my $this = shift( @_ );
-        $new = eval{ Clone::clone( $this ) };
+        $new = eval{ $self->_deep_clone( $this ) };
         if( $@ )
         {
             return( $self->error( "Error cloning reference provided \"", $self->_str_val( $this ), "\": $@" ) );
@@ -11409,7 +11464,7 @@ sub clone
         {
             if( $self->_is_object( $self ) )
             {
-                Clone::clone( $self );
+                $self->_deep_clone( $self );
             }
             else
             {
@@ -13735,7 +13790,7 @@ Quick way to create a class with feature-rich methods
 
 =head1 VERSION
 
-    v1.8.2
+    v1.9.0
 
 =head1 DESCRIPTION
 
@@ -13820,7 +13875,9 @@ This is an on-demand private method, which means it only exist as a string, and 
 
 This reduces memory footprint when the method is not used.
 
-Clone the current object if it is of type hash or array reference. It returns an error if the type is neither.
+If an argument is provided, it deep clones that arguments and returns it, otherwise, it creates a deep clone copy of the current object if it is of type hash or array reference. It returns an error if the type is neither.
+
+The cloning is performed by L</_deep_clone>, using XS when available and a pure Perl implementation otherwise.
 
 It returns the clone.
 
@@ -15306,6 +15363,40 @@ than to write:
 Provided with some value and a string representing an operator, or an array reference of operators, and this will return true if the value is an object that has the specified operator, or operators in case of an array reference of operators provided, overloaded.
 
 It returns false otherwise.
+
+=head2 _deep_clone
+
+    my $copy = $self->_deep_clone( $ref );
+    # Clone only 2 levels deep
+    my $copy = $self->_deep_clone( $ref, 2 );
+
+This method returns a deep-cloned copy of the value provided. It replaces the previous implementation that depended on L<Clone>, from which the algorithm is derived, with the following differences:
+
+=over 4
+
+=item * Objects holding opaque XS state
+
+An object whose underlying data carries C<PERL_MAGIC_ext> magic holding XS-managed state (for example L<HTTP::XSHeaders>) cannot be safely copied at the C level. Such an object is cloned by invoking its own C<clone> method. If the class provides no C<clone> method, this method dies with an explicit error rather than returning a corrupted object, or one that shares its internal state with the original.
+
+In contrast, L<Clone> copied the magic pointer and called the C<dup> callback with a C<NULL> C<CLONE_PARAMS>, which led to segmentation faults, bus errors and double frees.
+
+=item * Other C<PERL_MAGIC_ext> magic
+
+Unblessed data carrying C<PERL_MAGIC_ext> magic is cloned without that magic, as L<Clone> did.
+
+For hash-based objects with external magic, a class may explicitly implement the private C<_deep_clone_native()> hook. It must return a new object of the same class with independent native state and an empty Perl hash. The engine then clones the Perl hash attributes in the current graph, preserving cycles and aliases across the object boundary. The hook must not call C<_deep_clone()> on the source object.
+
+=item * Copy-on-write
+
+Strings are copied with perl's own C<newSVsv>, which already performs copy-on-write where supported.
+
+=back
+
+The optional second argument is the depth: a negative or undefined value means unlimited depth, C<0> returns the value itself unchanged, and C<n> copies C<n> levels deep.
+
+Circular references, weak references, tied containers, C<threads::shared> data and, on perl 5.38 or higher, C<class> objects are supported. Very deeply nested structures are cloned iteratively by the XS implementation to avoid exhausting the C stack.
+
+When XS is unavailable, the pure Perl implementation supports ordinary hash, array and scalar references, cycles, shared referents, weak references, depth limits and tied containers. Code, globs, regular expressions and IO references are shared. It detects external magic through C<B> and delegates to the object's own C<clone> method, but cannot inspect native pointers or validate native ownership. Native C<class> objects, C<threads::shared::tie> objects and other unsupported reference types are rejected. Aliases between individual Perl scalar storage slots, arbitrary magic and native ownership cannot be reproduced in the pure Perl fallback. Neither implementation can reliably identify opaque native pointers stored as ordinary Perl scalar values.
 
 =head2 _dump_options
 

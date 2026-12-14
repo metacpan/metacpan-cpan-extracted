@@ -106,10 +106,20 @@ static void no_stop(vidfrm_abi_player *player) { (void)player; }
 
 static uint32_t no_next(vidfrm_abi_player *player) { (void)player; return 0; }
 
+static int no_begin_with(const char *path, const vidfrm_abi_how *how, const vidfrm_abi_item *items, size_t count, vidfrm_abi_writer **out, int *why)
+{
+    (void)path; (void)how; (void)items; (void)count;
+    if (out)
+        *out = NULL;
+    if (why)
+        *why = 0;
+    return VIDFRM_ABI_E_ARGUMENT;
+}
+
 static const vidfrm_abi refusals = {
     VIDFRM_ABI_VERSION, (uint32_t)sizeof(vidfrm_abi), no_words, no_planes, no_rgba, no_free, no_coded,
     no_begin, no_frame, no_end, no_abandon, no_open, no_read, no_close, no_player, no_size, no_show, no_stop,
-    no_next
+    no_next, no_begin_with, NULL, NULL, NULL, NULL, NULL, NULL, NULL
 };
 
 static const vidfrm_abi *held = &refusals;

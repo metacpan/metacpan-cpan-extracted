@@ -83,7 +83,7 @@ my %size = (width => 32, height => 16);
     $video->frame($frame);
     $video->end;
     my $back = reader(path('tied.mp4'));
-    is_deeply($back->info, { width => 32, height => 16, frames => 2, rate => [ 25, 1 ] }, 'and the video is the one that was asked for');
+    is_deeply($back->info, { width => 32, height => 16, frames => 2, rate => [ 25, 1 ], rotation => 0 }, 'and the video is the one that was asked for');
     is_deeply($back->planes(0), coded($frame, %size, quality => 80), 'at the quality that was asked');
     tie my $number, 'Video::Frames::Test::Counted', 1;
     $back->frame($number);

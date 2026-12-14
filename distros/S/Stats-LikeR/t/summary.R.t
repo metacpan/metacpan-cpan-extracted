@@ -73,8 +73,11 @@ sub check_row {
 		my $e = $exp->[$i];
 		my $got = $row->{ $COLS[$i] };
 		if (!defined $got) { ok(0, "$name: $COLS[$i] (missing)"); next }
-		# summary() prints the cell as perl stringifies it: Inf, but inf before 5.22
-		if ($e == $INF) { is($got, "" . $INF, "$name: $COLS[$i]"); next }
+		# summary() prints the cell as this perl's sprintf('%.4g') does (Inf, but
+		# inf before 5.22 on glibc), not as it stringifies: Solaris libc spells an
+		# infinity "Inf" at 4 digits and "Infinity" at the 15 of a stringify,
+		# which failed 66-68 of 0.3506 on Solaris 5.20.2.
+		if ($e == $INF) { is($got, sprintf('%.4g', $INF), "$name: $COLS[$i]"); next }
 		my $ok = abs($got - $e) <= 5.1e-4 * abs($e);
 		ok($ok, "$name: $COLS[$i]") or diag("got $got, expected $e");
 	}

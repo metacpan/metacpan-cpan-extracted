@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Utilities;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Internal utilities for JSON::Schema::Modern
 
-our $VERSION = '0.655';
+our $VERSION = '0.657';
 
 use 5.020;
 use strictures 2;
@@ -61,6 +61,8 @@ our @EXPORT_OK = qw(
   assert_pattern
   assert_uri_reference
   assert_uri
+  assert_core_type
+  assert_format
   annotate_self
   sprintf_num
   true
@@ -839,7 +841,7 @@ sub E ($state, $error_string, @args) {
   croak 'E called in void context' if not defined wantarray;
 
   # sometimes the keyword shouldn't be at the very end of the schema path
-  my $sps = delete $state->{_keyword_path_suffix};
+  my $sps = $state->{_keyword_path_suffix};
   my @keyword_path_suffix = defined $sps && ref $sps eq 'ARRAY' ? $sps->@* : $sps//();
 
   # we store the absolute uri in unresolved form until needed,
@@ -881,7 +883,7 @@ sub A ($state, $annotation) {
   # even if the user requested annotations, we only collect them for later drafts
   # ..but we always collect them if the lowest bit is set, indicating the presence of unevaluated*
   # keywords necessary for accurate validation
-  return 1 if not ($state->{collect_annotations}
+  return 1 if not (($state->{collect_annotations}//0)
     & ($state->{specification_version} =~ /^draft[467]\z/ ? ~(1<<8) : ~0));
 
   # we store the absolute uri in unresolved form until needed,
@@ -945,12 +947,13 @@ sub assert_uri_reference ($state, $schema) {
   my $string = $schema->{$state->{keyword}};
   return E($state, '%s value is not a valid URI-reference', $state->{keyword})
     # see also uri-reference format sub
-    if fc(Mojo::URL->new($string)->to_unsafe_string) ne fc($string)
+    if $string =~ /%.?\z/ or $string =~ /%[^[:xdigit:]]/a or $string =~ /%.[^[:xdigit:]]/a
       or $string =~ /[^[:ascii:]]/            # ascii characters only
       or $string =~ /#/                       # no fragment, except...
         and $string !~ m{#\z}                          # allow empty fragment
         and $string !~ m{#[A-Za-z_][A-Za-z0-9_:.-]*\z} # allow plain-name fragment, superset of all drafts
-        and $string !~ m{#/(?:[^~]|~[01])*\z};         # allow json pointer fragment
+        and $string !~ m{#/(?:[^~]|~[01])*\z}          # allow json pointer fragment
+      or fc(Mojo::URL->new($string)->to_unsafe_string) ne fc($string);
 
   return 1;
 }
@@ -965,15 +968,51 @@ sub assert_uri ($state, $schema, $override = undef) {
 
   return E($state, '"%s" is not a valid URI', $string)
     # see also uri format sub
-    if fc($uri->to_unsafe_string) ne fc($string)
+    if $string =~ /%.?\z/ or $string =~ /%[^[:xdigit:]]/a or $string =~ /%.[^[:xdigit:]]/a
       or $string =~ /[^[:ascii:]]/            # ascii characters only
       or not $uri->is_abs                     # must have a scheme
       or $string =~ /#/                       # no fragment, except...
         and $string !~ m{#\z}                          # empty fragment
         and $string !~ m{#[A-Za-z][A-Za-z0-9_:.-]*\z}  # plain-name fragment
-        and $string !~ m{#/(?:[^~]|~[01])*\z};         # json pointer fragment
+        and $string !~ m{#/(?:[^~]|~[01])*\z}          # json pointer fragment
+      or fc($uri->to_unsafe_string) ne fc($string);
 
   return 1;
+}
+
+sub assert_core_type ($state, $value) {
+  my $type = get_type($value);
+  return E($state, 'got %s, not one of null, boolean, number, string, object, array', $type)
+    if not any { $type eq $_ } qw(null boolean number integer string object array);
+
+  my $valid = 1;
+  if ($type eq 'object') {
+    foreach my $key (sort keys $value->%*) {
+      my $suffix = !defined $state->{_keyword_path_suffix} ? undef
+        : ref $state->{_keyword_path_suffix} eq 'ARRAY'
+          ? [ $state->{_keyword_path_suffix}->@*, $key ]
+          : [ $state->{_keyword_path_suffix}, $key ];
+      $valid = 0 if not assert_core_type({ %$state, _keyword_path_suffix => $suffix }, $value->{$key});
+    }
+  }
+
+  if ($type eq 'array') {
+    foreach my $idx (0..$value->$#*) {
+      my $suffix = !defined $state->{_keyword_path_suffix} ? undef
+        : ref $state->{_keyword_path_suffix} eq 'ARRAY'
+          ? [ $state->{_keyword_path_suffix}->@*, $idx ]
+          : [ $state->{_keyword_path_suffix}, $idx ];
+      $valid = 0 if not assert_core_type({ %$state, _keyword_path_suffix => $suffix }, $value->[$idx]);
+    }
+  }
+
+  return $valid;
+}
+
+# used in traverse methods for extended vocabularies (e.g. OpenAPI)
+sub assert_format ($state, $format, $value) {
+  JSON::Schema::Modern::Vocabulary::FormatAssertion->_eval_keyword_format(
+    $value, { format => $format }, $state);
 }
 
 # produces an annotation whose value is the same as that of the current schema keyword
@@ -1017,7 +1056,7 @@ JSON::Schema::Modern::Utilities - Internal utilities for JSON::Schema::Modern
 
 =head1 VERSION
 
-version 0.655
+version 0.657
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -1032,6 +1071,7 @@ This class contains internal utilities to be used by L<JSON::Schema::Modern>, an
 
 =for Pod::Coverage is_bignum local_annotations
 canonical_uri E A abort assert_keyword_exists assert_keyword_type assert_pattern assert_uri_reference assert_uri
+assert_core_type assert_format
 annotate_self sprintf_num HAVE_BUILTIN true false
 register_schema get_schema_filename
 

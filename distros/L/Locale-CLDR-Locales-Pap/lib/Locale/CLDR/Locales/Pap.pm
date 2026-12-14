@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Pap - Package for language Papiamento
 
 package Locale::CLDR::Locales::Pap;
 # This file auto generated from Data\common\main\pap.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -341,6 +341,26 @@ has 'characters' => (
 			auxiliary => qr{[á é í ó ú]},
 			main => qr{[a b c d eè f g h i j k l m nñ oò p q r s t uùü v w x y z]},
 			punctuation => qr{[\- ‑ , ; \: ! ? . … '‘’ "“” ( ) \[ \] § @ / \& # % ′ ″]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<á é í ó ú>],
+			main => [qw<a b c d e f g h i j k l m n o p q r s t u v w x y z è ñ ò ù ü>],
+			punctuation => [qw<! " > , '#' , qw< % & ' ( ) > , ',' , qw< - . / : ; ? @ [ ] § ‑ ‘ ’ “ ” … ′ ″>],
 		};
 	},
 EOT

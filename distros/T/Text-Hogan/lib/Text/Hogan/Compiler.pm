@@ -1,5 +1,5 @@
 package Text::Hogan::Compiler;
-$Text::Hogan::Compiler::VERSION = '2.06';
+$Text::Hogan::Compiler::VERSION = '2.07';
 use Text::Hogan::Template;
 
 use 5.10.0;
@@ -14,11 +14,6 @@ my $r_quot          = qr/"/;
 my $r_newline       = qr/\n/;
 my $r_cr            = qr/\r/;
 my $r_slash         = qr/\\/;
-
-my $linesep         = "\u{2028}";
-my $paragraphsep    = "\u{2029}";
-my $r_linesep       = qr/\Q$linesep\E/;
-my $r_paragraphsep  = qr/\Q$paragraphsep\E/;
 
 my %tags = (
     '#' => 1, '^' => 2, '<' => 3, '$' => 4,
@@ -301,7 +296,7 @@ sub stringify_substitutions {
 
     my @items;
     for my $key (sort keys %$obj) {
-        push @items, sprintf('"%s" => sub { my ($self,$c,$p,$t,$i) = @_; %s }', esc($key), $obj->{$key});
+        push @items, sprintf('"%s" => sub { my ($c,$p,$t,$i) = @_; %s }', esc($key), $obj->{$key});
     }
 
     return sprintf("{ %s }", join(', ', @items));
@@ -383,7 +378,7 @@ sub make_partials {
     }
 
     for my $key (sort keys %{ $code_obj->{'subs'} }) {
-        $template->{'subs'}{$key} = eval "sub { my (\$t, \$c, \$p, \$t, \$i) = \@_; $code_obj->{subs}{$key}; }";
+        $template->{'subs'}{$key} = eval "sub { my (\$c, \$p, \$t, \$i) = \@_; $code_obj->{subs}{$key}; }";
     }
 
     return $template;
@@ -397,8 +392,8 @@ sub esc {
     $s =~ s/$r_quot/\\\"/g;
     $s =~ s/$r_newline/\\n/g;
     $s =~ s/$r_cr/\\r/g;
-    $s =~ s/$r_linesep/\\u2028/g;
-    $s =~ s/$r_paragraphsep/\\u2029/g;
+    # hogan.js also escapes U+2028/U+2029 because they end a JavaScript
+    # string literal; in a Perl string literal they are ordinary characters.
 
     # specific for Text::Hogan / Perl
     $s =~ s/\$/\\\$/g;
@@ -473,7 +468,9 @@ my %codegen = (
         walk($node->{'nodes'}, $ctx);
         $context->{'subs'}{$node->{'n'}} = $ctx->{'code'};
         if (!$context->{'in_partial'}) {
-            $context->{'code'} += sprintf('$t->sub("%s",$c,$p,$i);',
+            # in a bare block so that fuse() doesn't merge the following
+            # $t->b(...) into this call's arguments
+            $context->{'code'} .= sprintf('{ $t->sub("%s",$c,$p,$i); }',
                 esc($node->{'n'})
             );
         }
@@ -567,7 +564,7 @@ Text::Hogan::Compiler - parse templates and output Perl code
 
 =head1 VERSION
 
-version 2.06
+version 2.07
 
 =head1 SYNOPSIS
 

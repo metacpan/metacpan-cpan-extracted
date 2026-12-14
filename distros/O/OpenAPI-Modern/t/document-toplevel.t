@@ -223,12 +223,12 @@ ERRORS
     schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 $self: '#frag\\ment'
 YAML
-  cmp_result(
+  is_equal(
     [ map $_->TO_JSON, $doc->errors ],
     [
       {
         keywordLocation => '/$self',
-        error => re(qr/^\$self value is not a valid URI-reference\z/i),
+        error => 'not a valid uri-reference string',
       },
     ],
     '$self must be a uri-reference',
@@ -257,13 +257,13 @@ YAML
 jsonSchemaDialect: '#frag\\ment'
 YAML
 
-  cmp_result(
+  is_equal(
     [ map $_->TO_JSON, $doc->errors ],
     [
       {
         keywordLocation => '/jsonSchemaDialect',
         absoluteKeywordLocation => 'http://localhost:1234/api#/jsonSchemaDialect',
-        error => re(qr/^jsonSchemaDialect value is not a valid URI-reference\z/i),
+        error => 'not a valid uri-reference string',
       },
     ],
     'jsonSchemaDialect must be a uri-reference',

@@ -8,13 +8,13 @@ Locale::CLDR::Locales::En::Dsrt - Package for language English
 
 package Locale::CLDR::Locales::En::Dsrt;
 # This file auto generated from Data\common\main\en_Dsrt.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -601,6 +601,25 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['𐐀', '𐐁', '𐐂', '𐐃', '𐐄', '𐐅', '𐐆', '𐐇', '𐐈', '𐐉', '𐐊', '𐐋', '𐐌', '𐐍', '𐐎', '𐐏', '𐐐', '𐐑', '𐐒', '𐐓', '𐐔', '𐐕', '𐐖', '𐐗', '𐐘', '𐐙', '𐐚', '𐐛', '𐐜', '𐐝', '𐐞', '𐐟', '𐐠', '𐐡', '𐐢', '𐐣', '𐐤', '𐐥', '𐐦', '𐐧'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			index => ['𐐀', '𐐁', '𐐂', '𐐃', '𐐄', '𐐅', '𐐆', '𐐇', '𐐈', '𐐉', '𐐊', '𐐋', '𐐌', '𐐍', '𐐎', '𐐏', '𐐐', '𐐑', '𐐒', '𐐓', '𐐔', '𐐕', '𐐖', '𐐗', '𐐘', '𐐙', '𐐚', '𐐛', '𐐜', '𐐝', '𐐞', '𐐟', '𐐠', '𐐡', '𐐢', '𐐣', '𐐤', '𐐥', '𐐦', '𐐧'],
+			main => [qw<𐐨 𐐩 𐐪 𐐫 𐐬 𐐭 𐐮 𐐯 𐐰 𐐱 𐐲 𐐳 𐐴 𐐵 𐐶 𐐷 𐐸 𐐹 𐐺 𐐻 𐐼 𐐽 𐐾 𐐿 𐑀 𐑁 𐑂 𐑃 𐑄 𐑅 𐑆 𐑇 𐑈 𐑉 𐑊 𐑋 𐑌 𐑍 𐑎 𐑏>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['𐐀', '𐐁', '𐐂', '𐐃', '𐐄', '𐐅', '𐐆', '𐐇', '𐐈', '𐐉', '𐐊', '𐐋', '𐐌', '𐐍', '𐐎', '𐐏', '𐐐', '𐐑', '𐐒', '𐐓', '𐐔', '𐐕', '𐐖', '𐐗', '𐐘', '𐐙', '𐐚', '𐐛', '𐐜', '𐐝', '𐐞', '𐐟', '𐐠', '𐐡', '𐐢', '𐐣', '𐐤', '𐐥', '𐐦', '𐐧'] };
 },
 );
 

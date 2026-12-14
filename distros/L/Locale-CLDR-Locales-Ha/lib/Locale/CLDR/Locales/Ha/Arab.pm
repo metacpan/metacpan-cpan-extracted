@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Ha::Arab - Package for language Hausa
 
 package Locale::CLDR::Locales::Ha::Arab;
 # This file auto generated from Data\common\main\ha_Arab.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -50,6 +50,25 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ڢ', 'ك', 'ل', 'م', 'ن'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			index => ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ڢ', 'ك', 'ل', 'م', 'ن'],
+			main => [qw<ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ك ل م ن ڢ>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ڢ', 'ك', 'ل', 'م', 'ن'] };
 },
 );
 

@@ -14,6 +14,8 @@ use CHI;
 use JSON::PP ();
 use Readonly;
 use Scalar::Util qw(blessed);
+use HTTP::Response ();
+use LWP::UserAgent::Throttled ();	# loaded before it is mocked
 use Test::Memory::Cycle;
 use Test::Mockingbird;
 use Test::Most;
@@ -30,6 +32,16 @@ Readonly my $GEO_UNKNOWN  => -1;
 Readonly my $GEO_ABSENT   =>  0;
 Readonly my $GEO_PRESENT  =>  1;
 Readonly my $CACHE_NS     => 'CGI::Lingua:';
+
+# A time_zone() web service: $code gives the body (undef for "no answer") and
+# may die, as a failed request does
+sub _tz_answer {
+	my $code = shift;
+	return sub {
+		my $body = $code->();
+		return HTTP::Response->new(defined($body) ? (200, 'OK', [], $body) : (404));
+	};
+}
 
 # A clean in-memory cache created fresh per test to avoid cross-test leakage.
 sub _fresh_cache { CHI->new(driver => 'Memory', global => 0) }
@@ -651,7 +663,7 @@ subtest 'country: eu result from IP::Country is discarded and falls through' => 
 	$l->{_have_geoip}     = $GEO_ABSENT;
 	$l->{_have_geoipfree} = $GEO_ABSENT;
 	$l->{_have_mmdb} = $GEO_ABSENT;
-	# Block the Whois/geoplugin fallbacks to keep test fast and offline
+	# Block the Whois/country.is fallbacks to keep test fast and offline
 	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub {});
 	my $r = $l->country();
 	ok(!defined($r) || $r ne 'eu', "'eu' from IP lookup is not returned as-is");
@@ -1263,6 +1275,7 @@ sub _block_network {
 	if($HAS_LWP) {
 		local $SIG{__WARN__} = sub { };	# prototype mismatch on get($)
 		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { undef });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { HTTP::Response->new(404) });
 	}
 }
 
@@ -1687,15 +1700,23 @@ subtest '_resolve_match: dispatches on the shape of the matched code' => sub {
 	_reset_mocks();
 };
 
-subtest '_resolve_match: malformed codes resolve to nothing' => sub {
-	# A three-letter or numeric region (es-419, en-gbx) has no ISO 3166-1
-	# alpha-2 variety; neither helper may be called with a bad split.
+subtest '_resolve_match: numeric and three-letter regions' => sub {
 	my $l = _basic_obj();
-	my $called = 0;
-	Test::Mockingbird::mock('CGI::Lingua', '_resolve_sublanguage_match', sub { $called++; 1 });
-	is($l->_resolve_match($_, undef, $_), 0, "$_ returns 0") for qw(en-gbx es-419);
-	is($called, 0, 'sublanguage helper never called');
+	my @split;
+	Test::Mockingbird::mock('CGI::Lingua', '_resolve_sublanguage_match', sub { push @split, "$_[2]|$_[3]"; 1 });
+	is($l->_resolve_match($_, undef, $_), 1, "$_ is a regional entry") for qw(es-419 en-gbr zh-Hant-TW);
+	is_deeply(\@split, [ 'es|419', 'en|gbr', 'zh-Hant|TW' ], 'language and region');
+	is($l->_resolve_match($_, undef, $_), 0, "$_ returns 0") for qw(zh-Hant en-abcd);
+	is(scalar(@split), 3, 'sublanguage helper not called for a script or junk');
 	_reset_mocks();
+};
+
+subtest '_region_name: every kind of region code' => sub {
+	my $l = _basic_obj();
+	is($l->_region_name('419'), 'Latin America and the Caribbean', 'UN M.49 area');
+	is($l->_region_name('GB'), 'United Kingdom', 'alpha-2');
+	is($l->_region_name('arg'), 'Argentina', 'alpha-3');
+	ok(!defined($l->_region_name($_)), ($_ // 'undef') . ' is not known') for(undef, '999', 'zzz');
 };
 
 # -- _resolve_base_match --------------------------------------------------------
@@ -1792,11 +1813,11 @@ subtest '_resolve_sublanguage_match: stale $@ from the caller is not reported' =
 	ok(!(grep { /stale error/ } $spy->messages('warn')), 'stale error not logged');
 };
 
-subtest '_resolve_sublanguage_match: unsupported language returns 0' => sub {
+subtest '_resolve_sublanguage_match: a base code with no name is no match' => sub {
 	local %ENV = ();
 	my $l = CGI::Lingua->new(supported => ['fr']);
 	$l->{logger} = Spy::Logger->new();
-	Test::Mockingbird::mock('CGI::Lingua', '_code2language', sub { 'English' });
+	Test::Mockingbird::mock('CGI::Lingua', '_code2language', sub { undef });
 	is($l->_resolve_sublanguage_match('en-gb', 'en', 'gb', 'en-gb'), 0, 'returns 0');
 	ok(!defined($l->{_sublanguage}), 'no sublanguage');
 	ok(!defined($l->{_sublanguage_code_alpha2}), 'no variety code');
@@ -1869,17 +1890,16 @@ subtest '_find_language_from_ip: no country and no LANG changes nothing' => sub 
 	_reset_mocks();
 };
 
-subtest '_find_language_from_ip: unsupported official language is reported readably' => sub {
-	# The warning used to print "ARRAY(0x...)" instead of the language list
+subtest '_find_language_from_ip: an unsupported official language changes nothing' => sub {
 	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
 	my ($l, $spy) = _spied_obj();
 	Test::Mockingbird::mock('CGI::Lingua', 'country', sub { 'de' });
 	Test::Mockingbird::mock('CGI::Lingua', '_code2country', sub { _country_speaking('German', 'de') });
+	$l->{_slanguage} = 'Unknown';	# as _find_language() leaves it
 	$l->_find_language_from_ip(undef);
-	ok(!$l->{_slanguage}, 'no language chosen');
-	my ($msg) = $spy->messages('warn');
-	like($msg, qr/closest language for German in en, fr$/, 'supported list is printed');
-	unlike($msg // '', qr/ARRAY\(0x/, 'no stringified array ref');
+	is($l->{_slanguage}, 'Unknown', 'no language chosen');
+	ok(!defined($l->{_slanguage_code_alpha2}), 'no code chosen');
+	is_deeply([ $spy->messages('warn') ], [], 'no warning');
 	_reset_mocks();
 };
 
@@ -2036,13 +2056,13 @@ subtest 'locale: GEOIP_COUNTRY_CODE with a trailing newline is not used' => sub 
 subtest 'time_zone: hostile ip-api.com answer is discarded' => sub {
 	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSONP;
 	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
-	my ($l, $spy) = _spied_obj();
+	my ($l, $spy) = _spied_obj(timezone_providers => ['ip-api.com']);
 	$l->{_have_geoip} = $GEO_ABSENT;	# force the web-service path
 	{
 		local $SIG{__WARN__} = sub { };
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub {
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', _tz_answer(sub {
 			JSON::PP::encode_json({ timezone => $CFG{tz_hostile} });
-		});
+		}));
 	}
 	ok(!defined($l->time_zone()), 'undef returned');
 	ok((grep { /Discarding malformed timezone/ } $spy->messages('warn')), 'warned');
@@ -2056,7 +2076,7 @@ subtest 'time_zone: unparseable ip-api.com answer is survived' => sub {
 	$l->{_have_geoip} = $GEO_ABSENT;
 	{
 		local $SIG{__WARN__} = sub { };
-		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { '{"timezone": ' });
+		Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', _tz_answer(sub { '{"timezone": ' }));
 	}
 	my $tz;
 	lives_ok { $tz = $l->time_zone() } 'lives';
@@ -2251,21 +2271,233 @@ subtest '_load_geoip: database present but Geo::IP missing' => sub {
 	is($l->{_have_geoip}, $GEO_ABSENT, 'sentinel set to GEO_ABSENT');
 };
 
-subtest 'time_zone: falls back to LWP::Simple without LWP::Simple::WithCache' => sub {
-	plan(skip_all => 'LWP::Simple or JSON::Parse not installed')
-		unless eval { require LWP::Simple; require JSON::Parse; 1 };
+# A time_zone() object whose requests are answered by $code->($url), which
+# returns an HTTP::Response.  Back-off state is the caller's to localise.
+sub _tz_obj {
+	my ($code, %args) = @_;
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request', sub { $code->($_[1]->uri()->as_string()) });
+	my ($l, $spy) = _spied_obj(timezone_providers => ['ip-api.com'], %args);
+	$l->{_have_mmdb} = $l->{_have_geoip} = $GEO_ABSENT;
+	return ($l, $spy);
+}
+
+sub _ok_json { return HTTP::Response->new(200, 'OK', [], $_[0]) }
+
+subtest 'time_zone: ip_api_key asks over HTTPS and is never logged' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
 	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
 	my @urls;
-	{
-		local $SIG{__WARN__} = sub { };	# LWP::Simple::get has a prototype
-		Test::Mockingbird::mock('LWP::Simple', 'get', sub { push @urls, $_[0]; '{"timezone":"Asia/Tokyo"}' });
+	my ($l) = _tz_obj(sub { push @urls, $_[0]; _ok_json('{"timezone":"Asia/Tokyo"}') });
+	is($l->time_zone(), 'Asia/Tokyo', 'zone without a key');
+
+	($l) = _tz_obj(sub { push @urls, $_[0]; _ok_json('{"timezone":"Asia/Tokyo"}') }, ip_api_key => 'SeCreT-key_1');
+	is($l->time_zone(), 'Asia/Tokyo', 'zone with a key');
+	is_deeply(\@urls, [
+		"http://ip-api.com/json/$CFG{public_v4}",
+		"https://pro.ip-api.com/json/$CFG{public_v4}?key=SeCreT-key_1",
+	], 'free service over HTTP, paid over HTTPS');
+
+	for my $failure (sub { die "cannot reach $_[0]\n" }, sub { HTTP::Response->new(403, 'Forbidden') }) {
+		my ($bad, $spy) = _tz_obj($failure, ip_api_key => 'SeCreT-key_1');
+		ok(!defined($bad->time_zone()), 'no zone');
+		my @w = $spy->messages('warn');
+		ok((grep { /^ip-api\.com lookup failed: / } @w), 'failure warned');
+		ok(!(grep { /SeCreT/ } @w), 'without the key');
 	}
-	my $l = _basic_obj();
-	$l->{_have_geoip} = $GEO_ABSENT;
-	my $tz = _hide_module_for('LWP/Simple/WithCache.pm', sub { $l->time_zone() });
-	is($tz, 'Asia/Tokyo', 'zone from LWP::Simple');
-	is_deeply(\@urls, ["http://ip-api.com/json/$CFG{public_v4}"], 'ip-api.com asked about the visitor');
+	for my $bad_key ("a b", "a&x=1", "k\n", [ 'k' ]) {
+		throws_ok { CGI::Lingua->new(supported => ['en'], ip_api_key => $bad_key) }
+			qr/^ip_api_key contains invalid characters/, 'bad key refused';
+	}
 	_reset_mocks();
+};
+
+subtest 'time_zone: 429 and X-Rl make it back off' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	my $cache = CHI->new(driver => 'Memory', global => 0);
+	my $calls = 0;
+	my $limited = sub { $calls++; HTTP::Response->new(429, 'Too Many Requests', [ 'X-Ttl' => 30 ]) };
+
+	my ($l, $spy) = _tz_obj($limited, cache => $cache);
+	ok(!defined($l->time_zone()), 'no zone');
+	ok((grep { /^ip-api\.com rate limit reached; not asking it for 30 seconds$/ } $spy->messages('warn')), 'warned');
+	ok(!defined($l->time_zone()), 'still no zone');
+	is($calls, 1, 'not asked again');
+
+	# A new CGI process has only the cache to go by
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	($l) = _tz_obj($limited, cache => $cache);
+	$l->time_zone();
+	is($calls, 1, 'another process is told by the cache');
+
+	# The last request allowed is used, then it stays away
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	($l) = _tz_obj(sub { $calls++; HTTP::Response->new(200, 'OK', [ 'X-Rl' => 0, 'X-Ttl' => 'soon' ], '{"timezone":"Asia/Tokyo"}') });
+	is($l->time_zone(), 'Asia/Tokyo', 'that answer is good');
+	cmp_ok($CGI::Lingua::BACKOFF_UNTIL{'ip-api.com'} - time(), '<=', 60, 'an unreadable time gives the default');
+
+	# Neither a header nor the cache can switch look-ups off for good
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	($l) = _tz_obj(sub { HTTP::Response->new(429, 'x', [ 'Retry-After' => 999999999 ]) });
+	$l->time_zone();
+	cmp_ok($CGI::Lingua::BACKOFF_UNTIL{'ip-api.com'} - time(), '<=', 3600, 'capped at an hour');
+	%CGI::Lingua::BACKOFF_UNTIL = ();
+	$cache = CHI->new(driver => 'Memory', global => 0);
+	$cache->set('CGI::Lingua:backoff:ip-api.com', time() + 999999);
+	($l) = _tz_obj(sub { _ok_json('{"timezone":"Asia/Tokyo"}') }, cache => $cache);
+	is($l->time_zone(), 'Asia/Tokyo', 'a poisoned entry is ignored');
+	_reset_mocks();
+};
+
+subtest 'time_zone: providers, dotted fields and the cache' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	my $cache = CHI->new(driver => 'Memory', global => 0);
+	my @urls;
+	my $answer = sub {
+		push @urls, $_[0];
+		return _ok_json($_[0] =~ /first/ ? '{"tz":"<b>"}' : '{"location":{"time_zone":"America/Chicago"}}');
+	};
+	my @providers = ({ url => 'https://first.example/{ip}', field => 'tz' }, 'country.is');
+	my ($l) = _tz_obj($answer, cache => $cache, timezone_providers => \@providers);
+	is($l->time_zone(), 'America/Chicago', 'junk from the first; nested field from the second');
+	is_deeply(\@urls, [ "https://first.example/$CFG{public_v4}", "https://api.country.is/$CFG{public_v4}?fields=location" ], 'in order');
+	is($cache->get("CGI::Lingua:timezone:$CFG{public_v4}"), 'America/Chicago', 'saved');
+
+	@urls = ();
+	($l) = _tz_obj($answer, cache => $cache);
+	is($l->time_zone(), 'America/Chicago', 'from the cache');
+	is(scalar(@urls), 0, 'with no request');
+
+	($l) = _tz_obj($answer, timezone_providers => []);
+	ok(!defined($l->time_zone()), 'an empty list asks nobody');
+	is(scalar(@urls), 0, 'no request');
+	_reset_mocks();
+};
+
+subtest 'time_zone: requests really are spaced by LWP::UserAgent::Throttled' => sub {
+	plan(skip_all => 'JSON::Parse not installed') unless $HAS_JSONP;
+	require Time::HiRes;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	Test::Mockingbird::restore_all();
+	# Mock the parent class, so that the throttling itself still runs
+	Test::Mockingbird::mock('LWP::UserAgent', 'send_request', sub { _ok_json('{"location":{"time_zone":"Asia/Tokyo"}}') });
+	my $start = [ Time::HiRes::gettimeofday() ];
+	for (1 .. 3) {
+		my ($l) = _spied_obj(timezone_providers => ['country.is']);
+		$l->{_have_mmdb} = $l->{_have_geoip} = $GEO_ABSENT;
+		is($l->time_zone(), 'Asia/Tokyo', 'zone');
+	}
+	cmp_ok(Time::HiRes::tv_interval($start), '>=', 0.18, 'two waits of a tenth of a second');
+	Test::Mockingbird::restore_all();
+	_reset_mocks();
+};
+
+subtest 'timeout: reaches both user agents, and LWP::Simple gets its own back' => sub {
+	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSONP;
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	no warnings 'once';
+	my $before = $LWP::Simple::ua->timeout();
+
+	my @seen;
+	{
+		local $SIG{__WARN__} = sub { };	# get($) has a prototype
+		Test::Mockingbird::mock('LWP::Simple::WithCache', 'get', sub { push @seen, $LWP::Simple::ua->timeout(); undef });
+	}
+	Test::Mockingbird::mock('LWP::UserAgent::Throttled', 'send_request',
+		sub { push @seen, $_[0]->timeout(); HTTP::Response->new(404) });
+
+	for my $timeout (7, 3) {	# the second object must not keep the first's
+		my ($l) = _spied_obj(timeout => $timeout);
+		$l->{_have_mmdb} = $l->{_have_ipcountry} = $l->{_have_geoip} = $l->{_have_geoipfree} = $GEO_ABSENT;
+		$l->country();
+		$l->time_zone();
+	}
+	is_deeply(\@seen, [ 7, 7, 3, 3 ], 'country() and time_zone() use it');
+	is($LWP::Simple::ua->timeout(), $before, "LWP::Simple's own timeout is restored");
+	_reset_mocks();
+};
+
+subtest 'timeout: a service that never answers is given up on' => sub {
+	plan(skip_all => 'LWP::Simple::WithCache or JSON::Parse not installed') unless $HAS_LWP && $HAS_JSONP;
+	require IO::Socket::INET;
+	require Time::HiRes;
+	# Listens but never accepts: the connection opens and nothing comes back
+	my $silent = IO::Socket::INET->new(Listen => 5, LocalAddr => '127.0.0.1', LocalPort => 0, Proto => 'tcp')
+		or plan(skip_all => "cannot listen on 127.0.0.1: $!");
+	my $url = 'http://127.0.0.1:' . $silent->sockport() . '/{ip}';
+
+	local %ENV = (REMOTE_ADDR => $CFG{public_v4});
+	local %CGI::Lingua::BACKOFF_UNTIL;
+	Test::Mockingbird::restore_all();	# real requests, to this machine only
+	Test::Mockingbird::mock('CGI::Lingua', '_resolve_country_via_whois', sub { });
+
+	my ($l, $spy) = _spied_obj(timeout => 1, timezone_providers => [ { url => $url, field => 'tz' } ]);
+	$l->{_have_mmdb} = $l->{_have_geoip} = $GEO_ABSENT;
+	my $start = [ Time::HiRes::gettimeofday() ];
+	ok(!defined($l->time_zone()), 'no zone');
+	cmp_ok(Time::HiRes::tv_interval($start), '<', 8, 'gave up long before 180 seconds');
+	# The reason is the platform's own wording, and need not say "timeout"
+	my @warnings = $spy->messages('warn');
+	ok((grep { /^127\.0\.0\.1:\d+ lookup failed: / } @warnings), 'failure warned')
+		or diag('warnings: ', join(' | ', @warnings));
+	_reset_mocks();
+};
+
+subtest '_canonical_tag and lookup_chain: spellings and hostile ranges' => sub {
+	my $canonical = \&CGI::Lingua::_canonical_tag;
+	is($canonical->('ZH_hant_tw'), 'zh-Hant-TW', 'language, script, region');
+	is($canonical->('en-uk'), 'en-GB', 'the deprecated tag');
+	is($canonical->('ES-419'), 'es-419', 'numeric region');
+	is($canonical->('de-CH-x-PHONEBK'), 'de-CH-x-phonebk', 'private use stays lower case');
+
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'zh-Hant-CN-x-private1-private2');
+	is_deeply(_basic_obj()->lookup_chain(), [
+		'zh-Hant-CN-x-private1-private2', 'zh-Hant-CN-x-private1', 'zh-Hant-CN', 'zh-Hant', 'zh'
+	], 'the RFC 4647 example');
+
+	$ENV{HTTP_ACCEPT_LANGUAGE} = '*, ..=1, -, en-, a.b, fr;q=2, de;q=0.5, DE, it';
+	is_deeply(_basic_obj()->lookup_chain(), [ 'de', 'it' ], 'junk is skipped, q orders, no repeats');
+};
+
+subtest 'language_headers: an existing Vary value' => sub {
+	local %ENV = (HTTP_ACCEPT_LANGUAGE => 'fr');
+	my $l = _basic_obj();
+	for my $case (
+		[ undef, 'Accept-Language' ],
+		[ '', 'Accept-Language' ],
+		[ 'accept-language', 'accept-language' ],
+		[ 'Cookie ,Accept-Encoding', 'Cookie, Accept-Encoding, Accept-Language' ],
+		[ '*', '*' ],
+	) {
+		my %headers = @{$l->language_headers(vary => $case->[0])};
+		is($headers{'Vary'}, $case->[1], $case->[0] // 'undef');
+	}
+	my %headers = @{$l->language_headers(content_language => 'zh-Hant, en')};
+	is($headers{'Content-Language'}, 'zh-Hant, en', 'the caller names what it sends');
+};
+
+subtest 'from_env: no request variable is read from %ENV directly' => sub {
+	# A new "$ENV{...}" in the code would be a request value that from_env()
+	# objects take from the wrong request
+	require CGI::Lingua;
+	open(my $fh, '<', $INC{'CGI/Lingua.pm'}) or die "Can't read the module: $!";
+	my @direct;
+	my $pod;
+	while(my $line = <$fh>) {
+		if($line =~ /^=(\w+)/) {
+			$pod = ($1 ne 'cut');
+		} elsif(!$pod && ($line !~ /^\s*#/) && ($line =~ /\$ENV\{/)) {
+			push @direct, $line;
+		}
+	}
+	close $fh;
+	is_deeply(\@direct, [], 'all go through _env()');
 };
 
 # -- _load_mmdb / _mmdb_record -------------------------------------------------
@@ -2348,6 +2580,145 @@ subtest '_mmdb_record: GEO_ABSENT never asks a reader; GEO_UNKNOWN probes once' 
 	is(scalar($probe->()), 1, '_load_mmdb called once');
 	is($l->{_have_mmdb}, $GEO_ABSENT, 'and the answer remembered');
 	_reset_mocks();
+};
+
+subtest '_check_geo_providers: default, names, hashes and hostile entries' => sub {
+	my @log;
+	my $logger = bless { log => \@log }, 'Func::Logger';
+	{ no warnings 'once'; *Func::Logger::warn = sub { push @{$_[0]{log}}, $_[1] } }
+	my $check = \&CGI::Lingua::_check_geo_providers;
+
+	my @names = map { $_->{name} } @{ $check->(undef, $logger) };
+	is_deeply(\@names, ['country.is'], 'default');
+	is_deeply($check->([], $logger), [], 'an empty list stays empty');
+	is($check->('country.is', $logger)->[0]{field}, 'country', 'a single name');
+	is($check->([ { url => 'https://geo.example:8443/v1/{ip}?key=secret', field => 'cc' } ], $logger)->[0]{name},
+		'geo.example:8443', 'named after the host, without the key');
+	is(scalar(@log), 0, 'no warnings so far');
+
+	my @bad = (
+		undef,
+		"nosuch\r\nforged",
+		{ url => 'file:///etc/passwd?{ip}', field => 'cc' },
+		{ url => 'https://{ip}/', field => 'cc' },
+		{ url => 'https://geo.example/?key=secret', field => 'cc' },
+		{ url => "https://geo.example/{ip}\n", field => 'cc' },
+		{ url => 'https://user:pass\@geo.example/{ip}', field => 'cc' },
+		{ url => 'https://geo.example/{ip}' },
+		{ url => ['https://geo.example/{ip}'], field => 'cc' },
+		sub { },
+	);
+	is_deeply($check->(\@bad, $logger), [], 'every bad entry dropped');
+	is(scalar(@log), scalar(@bad), 'one warning each');
+	ok(!(grep { /secret|pass|[\r\n]/ } @log), 'no key, password or line break is logged');
+};
+
+require Log::Abstraction;
+
+subtest '_check_logger: only an object without warn/info/error is refused' => sub {
+	lives_ok { CGI::Lingua::_check_logger($_) } 'not an object' for(undef, [], {}, 'file', sub { });
+	lives_ok { CGI::Lingua::_check_logger(Log::Abstraction->new(logger => [])) } 'a logger object';
+	throws_ok { CGI::Lingua::_check_logger(bless({}, 'Function::NoLogger')) }
+		qr/^Logger must be a blessed object with warn\/info\/error methods/, 'an object that cannot log';
+};
+
+subtest '_parse_weight: the qvalue grammar of RFC 7231, exactly' => sub {
+	for my $good (qw(0 1 0. 1. 0.5 0.999 1.0 1.000 0.000)) {
+		is((CGI::Lingua::_parse_weight("en;q=$good"))[1], $good + 0, "q=$good");
+	}
+	for my $bad (qw(2 01 1.001 0.0001 .5 -1 +1 1e0 abc 0x1), '1,0') {
+		is((CGI::Lingua::_parse_weight("en;q=$bad"))[1], undef, "q=$bad");
+	}
+	is_deeply([ CGI::Lingua::_parse_weight('en;level=1') ], [ 'en;level=1', 1 ], 'another parameter is not a weight');
+};
+
+subtest 'q=: the order of preference does not depend on the spelling' => sub {
+	# I18N::AcceptLanguage reads the weights for itself; it must agree
+	for my $header ('de;q=0.5,fr;q=0.9', 'de;q=0.5,fr;Q=0.9', 'de;Q=0.5,fr', 'de ; q = 0.5 , fr ; q = 1.') {
+		local %ENV = (HTTP_ACCEPT_LANGUAGE => $header);
+		my $l = CGI::Lingua->new(supported => ['de', 'fr'], dont_use_ip => 1);
+		is($l->language(), 'French', "'$header'");
+	}
+};
+
+subtest 'q=: language() and lookup_chain() read it the same way' => sub {
+	# header => acceptable?
+	my %case = (
+		'fr;Q=0.5' => 1, 'fr;q=1.' => 1, ' fr ; q = 0.7 ' => 1,
+		'fr;Q=0' => 0, 'fr;q=0.' => 0, 'fr;q=2' => 0, 'fr;q=0.5 x' => 0, 'fr;q=0.8;q=0.5' => 0,
+	);
+	for my $header (sort keys %case) {
+		local %ENV = (HTTP_ACCEPT_LANGUAGE => $header);
+		my $l = CGI::Lingua->new(supported => ['fr'], dont_use_ip => 1);
+		is($l->language(), $case{$header} ? 'French' : 'Unknown', "'$header': language()");
+		is_deeply($l->lookup_chain(), $case{$header} ? ['fr'] : [], "'$header': lookup_chain()");
+	}
+};
+
+subtest '_is_address: an address, not only the shape of one' => sub {
+	ok(CGI::Lingua::_is_address($_), "'$_'") for('8.8.8.8', '::1', '2001:db8::1', '::ffff:1.2.3.4');
+	ok(!CGI::Lingua::_is_address($_), "'$_' is refused")
+		for('bad', 'deadbeef', '999.999.999.999', '::ffff:999.1.1.1', '08.8.8.8', ':::::');
+};
+
+subtest '_is_cache: get() and set() are both needed' => sub {
+	ok(CGI::Lingua::_is_cache(CHI->new(driver => 'Memory', global => 0)), 'a CHI cache');
+	ok(!CGI::Lingua::_is_cache($_), 'refused') for(undef, 'x', {}, bless({}, 'Function::NotACache'));
+};
+
+subtest '_check_info: none, or an object with lang()' => sub {
+	lives_ok { CGI::Lingua::_check_info(undef) } 'none';
+	throws_ok { CGI::Lingua::_check_info($_) } qr/^info must be an object with a lang\(\) method/, 'refused'
+		for('x', {}, bless({}, 'Function::NoLang'));
+};
+
+subtest '_keyed_tz_providers: a key selects ip-api.com' => sub {
+	is_deeply(CGI::Lingua::_keyed_tz_providers('k'), ['ip-api.com'], 'with a key');
+	is(CGI::Lingua::_keyed_tz_providers($_), undef, 'without') for(undef, '');
+};
+
+subtest 'time_zone: the default service is HTTPS; a key selects ip-api.com' => sub {
+	my $names = sub { my $l = shift; return [ map { $_->{url} =~ m{^(https?://[^/]+)} } @{$l->{_timezone_providers}} ] };
+	my $plain = CGI::Lingua->new(supported => ['en']);
+	is_deeply($names->($plain), ['https://api.country.is'], 'the default');
+	is_deeply($names->(CGI::Lingua->new(supported => ['en'], ip_api_key => 'k')), ['http://ip-api.com'],
+		'with a key; asked at pro.ip-api.com');
+	is_deeply($names->($plain->new(ip_api_key => 'k')), ['http://ip-api.com'], 'a key given to a copy');
+	my $chosen = CGI::Lingua->new(supported => ['en'], timezone_providers => ['country.is'], ip_api_key => 'k');
+	is_deeply($names->($chosen), ['https://api.country.is'], 'a chosen list is kept');
+	is_deeply($names->($chosen->new(ip_api_key => 'j')), ['https://api.country.is'], 'and by its copy');
+};
+
+subtest 'new: a copy honours every argument' => sub {
+	my @log;
+	my $old = CHI->new(driver => 'Memory', global => 0);
+	my $new = CHI->new(driver => 'Memory', global => 0);
+	my $info = bless {}, 'Function::Info';
+	{ no warnings 'once'; *Function::Info::lang = sub { return }; }
+	my $l = CGI::Lingua->new(supported => ['en'], cache => $old, dont_use_ip => 1);
+	my $copy = $l->new(cache => $new, info => $info, syslog => 1, debug => 1, dont_use_ip => 0);
+	is($copy->{_cache}, $new, 'cache');
+	is($copy->{_info}, $info, 'info');
+	is($copy->{_syslog}, 1, 'syslog');
+	is($copy->{_debug}, 1, 'debug');
+	is($copy->{_dont_use_ip}, 0, 'dont_use_ip can be turned off');
+	is($l->{_cache}, $old, 'the original is left alone');
+	is($copy->new()->{_debug}, 1, 'a copy of the copy keeps them');
+	is_deeply($l->new(supported_languages => ['fr'])->{_supported}, ['fr'], 'supported_languages');
+	is($l->new(cache => 'junk', logger => \@log)->{_cache}, $old, 'a bad cache: the original stays');
+	ok((grep { $_->{message} =~ /^Ignoring cache: / } @log), 'and is reported');
+	throws_ok { $l->new(info => 'x') } qr/^info must be an object/, 'a bad info croaks';
+};
+
+subtest '_malformed_fields: the language fields must agree' => sub {
+	my $bad = sub { return [ CGI::Lingua::_malformed_fields({@_}) ] };
+	is_deeply($bad->(_slanguage => 'English', _slanguage_code_alpha2 => 'en'), [], 'a match');
+	is_deeply($bad->(_slanguage => 'Unknown', _rlanguage => 'German'), [], 'no match');
+	is_deeply($bad->(_country => 'gb'), [], 'a country alone');
+	is_deeply($bad->(_slanguage => 'Unknown', _slanguage_code_alpha2 => 'en'), ['_slanguage_code_alpha2'], 'Unknown with a code');
+	is_deeply($bad->(_slanguage => 'Unknown', _sublanguage_code => '419'), ['_sublanguage_code'], 'Unknown with a region');
+	is_deeply($bad->(_slanguage => 'English'), ['_slanguage'], 'a match with no code');
+	is_deeply($bad->(_sublanguage_code_alpha2 => 'gb'), ['_sublanguage_code_alpha2'], 'a region with no code');
 };
 
 done_testing();

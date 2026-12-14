@@ -83,3 +83,7 @@ t/online.enabled
 # Super-linter tuning files - not for distribution
 ^\.prettierignore$
 ^\.textlintrc$
+
+# Local tool configuration - not for distribution
+^\.tachikoma\.yml$
+^ignore\.txt$

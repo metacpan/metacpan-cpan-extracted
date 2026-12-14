@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Vmw - Package for language Makhuwa
 
 package Locale::CLDR::Locales::Vmw;
 # This file auto generated from Data\common\main\vmw.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -99,6 +99,26 @@ has 'characters' => (
 			auxiliary => qr{[b d g q]},
 			main => qr{[a c e f h i j k {kh} l m n o p {ph} r s t {th} {tt} {tth} u v w x y z]},
 			punctuation => qr{[\- ‐‑ – — , ; \: ! ? . … '‘’ "“” ( ) \[ \] @ / \& # ′ ″]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<b d g q>],
+			main => [qw<a c e f h i j k l m n o p r s t u v w x y z { }>],
+			punctuation => [qw<! " > , '#' , qw< & ' ( ) > , ',' , qw< - . / : ; ? @ [ ] ‐ ‑ – — ‘ ’ “ ” … ′ ″>],
 		};
 	},
 EOT

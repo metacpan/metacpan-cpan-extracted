@@ -15,6 +15,7 @@ info(video)
     (void)hv_stores(made, "height", newSVuv(h->info.height));
     (void)hv_stores(made, "rate", newRV_noinc((SV *)rate));
     (void)hv_stores(made, "frames", newSVuv(h->info.frames));
+    (void)hv_stores(made, "rotation", newSVuv(h->info.rotation));
     mPUSHs(newRV_noinc((SV *)made));
     XSRETURN(1);
 
@@ -44,6 +45,83 @@ frame(video, number)
     PUSHs(ix ? planes_made(aTHX_ &p) : frame_made(aTHX_ door, &p));
     vidfrm_planes_free(&p);
     XSRETURN(1);
+
+void
+meta(video)
+    SV *video
+  PREINIT:
+    handle *h;
+    vidfrm_meta *read = NULL;
+    SV *made;
+    int code, why = 0;
+  PPCODE:
+    h = handle_of(aTHX_ "meta", video, HANDLE_READER);
+    code = vidfrm_meta_of(&read, vidfrm_video_reader((vidfrm_video *)h->engine), &why);
+    if (code == VIDFRM_E_FILE)
+        croak("meta: %s could not be read: %s", h->path, Strerror(why));
+    if (code != VIDFRM_OK)
+        croak("meta: %s", vidfrm_error_message(code));
+    made = meta_made(aTHX_ read);
+    vidfrm_meta_close(read);
+    PUSHs(made);
+    XSRETURN(1);
+
+void
+data(video, number, id = NULL)
+    SV *video
+    SV *number
+    SV *id
+  ALIAS:
+    data_all = 1
+  PREINIT:
+    handle *h;
+    const uint8_t *bytes, *wanted;
+    uint8_t found[16];
+    int64_t which;
+    const char *door = ix ? "data_all" : "data";
+    STRLEN id_len = 16;
+    size_t len;
+    unsigned unit;
+    I32 given = 0;
+    int code, why = 0;
+  PPCODE:
+    h = handle_of(aTHX_ door, video, HANDLE_READER);
+    if (!whole_number(aTHX_ number, &which) || which < 0 || which >= (int64_t)h->frames)
+        croak("%s: there are %lu frames, numbered from 0", door, (unsigned long)h->frames);
+    if (id && !SvOK(settled(aTHX_ id)))
+        id = NULL;
+    if (id && ix)
+        croak("data_all takes a frame's number and nothing more");
+    if (id)
+        id = bytes_for(aTHX_ door, "an id", id);
+    wanted = id ? bytes_at(aTHX_ id, &id_len) : vidfrm_sei_id(NULL);
+    if (id_len != 16)
+        croak("data: an id is 16 bytes");
+    /* Each unit of the frame in turn: for data the first behind the id
+     * that is wanted, and for data_all every one, with its id. */
+    for (unit = 0; ; unit++) {
+        code = vidfrm_video_data((vidfrm_video *)h->engine, (uint32_t)which, unit, found, &bytes, &len, &why);
+        if (code == VIDFRM_E_FILE)
+            croak("%s: %s could not be read: %s", door, h->path, Strerror(why));
+        if (code != VIDFRM_OK)
+            croak("%s: %s", door, vidfrm_error_message(code));
+        if (!bytes)
+            break;
+        if (ix) {
+            AV *pair = newAV();
+
+            av_push(pair, newSVpvn((const char *)found, 16));
+            av_push(pair, newSVpvn((const char *)bytes, len));
+            mXPUSHs(newRV_noinc((SV *)pair));
+            given++;
+        } else if (memEQ(found, wanted, 16)) {
+            mPUSHp((const char *)bytes, len);
+            XSRETURN(1);
+        }
+    }
+    if (!ix)
+        XSRETURN_UNDEF;
+    XSRETURN(given);
 
 void
 CLONE_SKIP(...)

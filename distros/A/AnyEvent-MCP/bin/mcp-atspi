@@ -113,7 +113,6 @@ use common::sense;
 use Types::Serialiser ();
 
 use Scalar::Util qw(looks_like_number);
-use POSIX ();
 use Time::HiRes qw(time);
 use Net::DBus qw(dbus_int32 dbus_uint32 dbus_double dbus_string dbus_boolean dbus_variant);
 use Net::DBus::Binding::Bus ();
@@ -776,7 +775,8 @@ sub validate {
    } else {
       defined $v && !ref $v or die "Invalid $key\n";
       if ($type eq "integer" || $type eq "number") {
-         looks_like_number ($v) && POSIX::isfinite (0 + $v)
+         # x - x is zero for finite numbers, NaN otherwise.
+         looks_like_number ($v) && $v - $v == 0
             && ($type ne "integer" || $v == int $v)
             && (!defined $schema->{minimum} || $v >= $schema->{minimum})
             && (!defined $schema->{maximum} || $v <= $schema->{maximum})

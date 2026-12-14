@@ -1,5 +1,8 @@
 Revision history for Prometheus-Tiny
 
+0.012     2026-12-14 13:06:35+11:00 Australia/Melbourne
+- No-op release to update license boilerplate to satisfy some sanity checkers
+
 0.011     2023-09-07 10:35:27+10:00 Australia/Melbourne
 - Warn and handle attempts to set label values to undef
 

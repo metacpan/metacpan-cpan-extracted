@@ -8,13 +8,13 @@ Locale::CLDR - A Module to create locale objects with localisation data from the
 
 =head1 VERSION
 
-Version 0.46.0
+Version 0.46.1
 
 =head1 SYNOPSIS
 
 This module provides a locale object you can use to localise your output.
 The localisation data comes from the Unicode Common Locale Data Repository.
-Most of this code can be used with Perl version 5.10.1 or above. There are a
+Most of this code can be used with Perl version 5.12.1 or above. There are a
 few parts of the code that require version 5.18 or above.
 
 =head1 USAGE
@@ -39,7 +39,7 @@ or
 
 use v5.12.0;
 use version;
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use open ':encoding(utf8)';
 use utf8;
@@ -2630,6 +2630,31 @@ sub is_exemplar_character {
 	return;
 }
 
+=item exemplar_characters()
+
+=item exemplar_characters($type)
+
+Returns an array ref of the exemplar_characters of the locale
+for the given type, types can be one of main, auxiliary, punctuation, index
+or others defined by the locale. Defaults to main if theres no type given.
+
+=cut
+
+sub exemplar_characters {
+	my ($self, @parameters) = @_;
+	unshift @parameters, 'main' if @parameters == 0;
+
+	_new_perl() unless $parameters[0] eq 'index';
+	
+	my @bundles = $self->_find_bundle('all_characters');
+	foreach my $bundle (@bundles) {
+		my $characters = $bundle->all_characters->{lc $parameters[0]};
+		next unless defined $characters;
+		return $characters;
+	}
+	return [];
+}
+
 =item index_characters()
 
 Returns an array ref of characters normally used when creating 
@@ -2640,7 +2665,7 @@ an index and ordered appropriately.
 sub index_characters {
 	my $self = shift;
 
-	my @bundles = $self->_find_bundle('characters');
+	my @bundles = $self->_find_bundle('all_characters');
 	foreach my $bundle (@bundles) {
 		my $characters = $bundle->characters->{index};
 		next unless defined $characters;

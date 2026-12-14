@@ -1,5 +1,8 @@
 Revision history for Object-Proto
 
+1.07	2026-12-14
+	- Fix the Ref type rejecting every reference on a perl whose bool is a char, such as Strawberry before 5.20
+
 1.06	2026-11-11
 	- Add the handles(...) slot modifier: delegate methods to an Object (every method of a role with role:Name), call a CodeRef, or run native ops on an ArrayRef or HashRef; see "Delegation (handles)"
 	- slot_info reports has_handles, handles and default_implicit

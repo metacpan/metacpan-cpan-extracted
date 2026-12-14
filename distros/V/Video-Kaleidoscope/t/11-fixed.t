@@ -27,11 +27,7 @@ my $bits = Math::BigInt->new(2)->bpow(120);
 my $pi   = Math::BigInt->new('3141592653589793238462643383279502884197169399375105820974944592')
     ->bmul($bits)->bdiv(Math::BigInt->new(10)->bpow(63));
 
-sub rounded_down {
-    my ($top, $bottom) = @_;
-    my ($quotient, $left) = $top->copy->bdiv($bottom);
-    return $quotient;
-}
+sub rounded_down { return floor_of(@_) }
 
 sub sine_of {
     my ($upper, $lower) = @_;
@@ -129,9 +125,16 @@ sub held {
 }
 
 sub floor_of {
-    my ($top, $bottom) = @_;
-    my ($quotient, $left) = $top->copy->bdiv($bottom);
-    return $quotient;
+    my ($top, $bottom) = map { Math::BigInt->new($_) } @_;
+    # Rounded down, whichever way this Math::BigInt divides a number
+    # below nought: older ones round toward nought.
+    ($top, $bottom) = (-$top, -$bottom) if $bottom < 0;
+    if ($top >= 0) {
+        my ($quotient) = $top->copy->bdiv($bottom);
+        return $quotient;
+    }
+    my ($above) = (-$top + $bottom - 1)->bdiv($bottom);
+    return -$above;
 }
 
 sub mul_by_hand {

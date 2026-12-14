@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Kok::Latn - Package for language Konkani
 
 package Locale::CLDR::Locales::Kok::Latn;
 # This file auto generated from Data\common\main\kok_Latn.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -118,6 +118,26 @@ has 'characters' => (
 			auxiliary => qr{[áàăâåäā æ éèĕëē íìĭîïī óòŏöøō œ úùŭûüū ÿ]},
 			main => qr{[aã b cç d eêẽ f g h iĩ j k l m nñ oôõ p q r s t u v w x y z]},
 			punctuation => qr{[\- ‐‑ – — , ; \: ! ? . … '‘’ "“” ( ) \[ \] § @ * / \& # † ‡ ′ ″]},
+		};
+	},
+EOT
+: sub {
+		return {};
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<à á â ä å æ è é ë ì í î ï ò ó ö ø ù ú û ü ÿ ā ă ē ĕ ī ĭ ō ŏ œ ū ŭ>],
+			main => [qw<a b c d e f g h i j k l m n o p q r s t u v w x y z ã ç ê ñ ô õ ĩ ẽ>],
+			punctuation => [qw<! " > , '#' , qw< & ' ( ) * > , ',' , qw< - . / : ; ? @ [ ] § ‐ ‑ – — ‘ ’ “ ” † ‡ … ′ ″>],
 		};
 	},
 EOT

@@ -7,6 +7,19 @@ use warnings;
 
 package Mp4Reference;
 
+# Eight bytes at a place, as a whole number. A perl whose whole numbers
+# are four bytes has no template for it, and there a number is exact up
+# to 2**53.
+my $eight = eval { my $packed = pack 'Q>', 1; 1 };
+sub u64 {
+    my ($bytes, $at) = @_;
+    my $part = substr $bytes, $at, 8;
+    return undef unless defined $part && length $part == 8;
+    return unpack 'Q>', $part if $eight;
+    my ($high, $low) = unpack 'N N', $part;
+    return $high * 2**32 + $low;
+}
+
 sub slurp {
     my ($path) = @_;
     open my $in, '<:raw', $path or die "cannot read $path: $!";
@@ -51,7 +64,9 @@ sub read_file {
     my $bytes = slurp($path);
     my @top = boxes($bytes);
     my %f = (top => [ map { $_->[0] } @top ], length => length $bytes);
-    my ($ftyp, $moov, $mdat) = map { box($_, @top) } qw(ftyp moov mdat);
+    my ($ftyp, $moov) = map { box($_, @top) } qw(ftyp moov);
+    # The frames are in the last mdat: one of titles may lie before it.
+    my $mdat = (grep { $_->[0] eq 'mdat' } @top)[-1];
     @f{qw(brand version brands)} = unpack 'a4 N a*', $ftyp->[1];
     $f{moov_ends} = $moov->[2] + $moov->[3];
     $f{mdat_at}   = $mdat->[2];
@@ -117,6 +132,178 @@ sub read_file {
     }
     $f{frames_end} = $at;
     return \%f;
+}
+
+# The items of a list of tags: each its code, its values as [kind, four
+# bytes that are nought, bytes], and for an own name its space and name.
+sub ilst_items {
+    my ($ilst) = @_;
+    my @items;
+    for my $box (boxes($ilst)) {
+        my ($code, $body) = @$box;
+        my (@data, $mean, $name);
+        for my $in (boxes($body)) {
+            if ($in->[0] eq 'data') {
+                my ($type, $locale) = unpack 'N N', $in->[1];
+                push @data, [ $type, $locale, substr $in->[1], 8 ];
+            } elsif ($in->[0] eq 'mean') {
+                $mean = substr $in->[1], 4;
+            } elsif ($in->[0] eq 'name') {
+                $name = substr $in->[1], 4;
+            } else {
+                die "a box of $in->[0] in a tag";
+            }
+        }
+        push @items, { code => $code, data => \@data, mean => $mean, name => $name };
+    }
+    return @items;
+}
+
+# What a file says beside its frames, by the words of the contract: the
+# boxes at the top, those of moov and of udta, and the list of tags.
+sub meta {
+    my ($path) = @_;
+    my $bytes = slurp($path);
+    my @top = boxes($bytes);
+    my @moov = boxes(box('moov', @top)->[1]);
+    my %m = (top => [ map { $_->[0] } @top ], moov => [ map { $_->[0] } @moov ]);
+    # A uuid box at the top is its 16 bytes and what follows them.
+    for my $uuid (grep { $_->[0] eq 'uuid' } @top) {
+        push @{ $m{uuid} }, [ unpack('H*', substr $uuid->[1], 0, 16), substr($uuid->[1], 16), $uuid->[2] ];
+    }
+    if (my $meta = box('meta', @moov)) {
+        # The meta of keys begins at once with its first box.
+        $m{keys_bare} = substr($meta->[1], 4, 4) eq 'hdlr' ? 1 : 0;
+        my @meta = boxes($meta->[1]);
+        $m{keys_meta} = [ map { $_->[0] } @meta ];
+        $m{keys_hdlr} = box('hdlr', @meta)->[1];
+        my $keys = box('keys', @meta)->[1];
+        @m{qw(keys_flags keys_count)} = unpack 'N N', $keys;
+        $m{keys} = [ map { [ $_->[0], $_->[1] ] } boxes(substr $keys, 8) ];
+        # A value is named by a number, and is otherwise as a tag is.
+        $m{key_values} = [ map { [ unpack('N', $_->{code}), @{ $_->{data}[0] } ] } ilst_items(box('ilst', @meta)->[1]) ];
+    }
+    if (my $udta = box('udta', @moov)) {
+        my @udta = boxes($udta->[1]);
+        $m{udta} = [ map { $_->[0] } @udta ];
+        if (my $meta = box('meta', @udta)) {
+            $m{meta_version_flags} = unpack 'N', $meta->[1];
+            my @meta = boxes(substr $meta->[1], 4);
+            $m{meta} = [ map { $_->[0] } @meta ];
+            $m{hdlr} = box('hdlr', @meta)->[1];
+            $m{items} = [ ilst_items(box('ilst', @meta)->[1]) ];
+        }
+    }
+    return \%m;
+}
+
+# The fields of the header a list may set, read at either version of the
+# three boxes that hold times: by the contract, B11 to B15.
+sub head {
+    my ($path) = @_;
+    my @top = boxes(slurp($path));
+    my @moov = boxes(box('moov', @top)->[1]);
+    my %h;
+    my $mvhd = box('mvhd', @moov)->[1];
+    $h{mvhd_version} = ord $mvhd;
+    @h{qw(mvhd_made mvhd_changed timescale duration)} = $h{mvhd_version} ? (u64($mvhd, 4), u64($mvhd, 12), unpack('N', substr $mvhd, 20, 4), u64($mvhd, 24)) : unpack('x4 N N N N', $mvhd);
+    $h{mvhd_length} = length $mvhd;
+    $h{next_track} = unpack 'N', substr $mvhd, -4;
+    my @traks = grep { $_->[0] eq 'trak' } @moov;
+    $h{tracks} = scalar @traks;
+    my @trak = boxes($traks[0][1]);
+    $h{trak} = [ map { $_->[0] } @trak ];
+    my $tkhd = box('tkhd', @trak)->[1];
+    $h{tkhd_version} = ord $tkhd;
+    $h{tkhd_flags} = unpack('N', $tkhd) & 0xFFFFFF;
+    @h{qw(tkhd_made tkhd_changed track tkhd_duration)} = $h{tkhd_version} ? (u64($tkhd, 4), u64($tkhd, 12), unpack('N', substr $tkhd, 20, 4), u64($tkhd, 28)) : unpack('x4 N N N x4 N', $tkhd);
+    my $rest = substr $tkhd, $h{tkhd_version} ? 52 : 40;
+    $h{matrix} = [ unpack 'N9', $rest ];
+    @h{qw(shown_width shown_height)} = map { $_ / 65536 } unpack 'N N', substr $rest, 36, 8;
+    $h{tkhd_length} = length $tkhd;
+    my @mdia = boxes(box('mdia', @trak)->[1]);
+    my $mdhd = box('mdhd', @mdia)->[1];
+    $h{mdhd_version} = ord $mdhd;
+    @h{qw(mdhd_made mdhd_changed media_timescale media_duration language)} = $h{mdhd_version} ? (u64($mdhd, 4), u64($mdhd, 12), unpack('N', substr $mdhd, 20, 4), u64($mdhd, 24), unpack('n', substr $mdhd, 32, 2)) : unpack('x4 N N N N n', $mdhd);
+    $h{mdhd_length} = length $mdhd;
+    $h{language_letters} = join '', map { chr(0x60 + (($h{language} >> $_) & 31)) } 10, 5, 0;
+    my $hdlr = box('hdlr', @mdia)->[1];
+    $h{handler} = substr $hdlr, 8, 4;
+    $h{handler_name} = substr $hdlr, 24;
+    return \%h;
+}
+
+# The chapters of a file in both forms, by the contract, B18 to B21: the
+# list in udta, the box by which the video names their track, and that
+# track with every title it holds.
+sub chapters {
+    my ($path) = @_;
+    my $bytes = slurp($path);
+    my @top = boxes($bytes);
+    my @moov = boxes(box('moov', @top)->[1]);
+    my %c = (top => [ map { $_->[0] } @top ], moov => [ map { $_->[0] } @moov ]);
+    $c{next_track} = unpack 'N', substr box('mvhd', @moov)->[1], -4;
+    my @mdat = grep { $_->[0] eq 'mdat' } @top;
+    $c{text_mdat} = [ $mdat[0][2], $mdat[0][3] ] if @mdat > 1;
+    my @traks = grep { $_->[0] eq 'trak' } @moov;
+    my @video = boxes($traks[0][1]);
+    $c{video} = [ map { $_->[0] } @video ];
+    if (my $tref = box('tref', @video)) {
+        my ($chap) = boxes($tref->[1]);
+        $c{tref} = [ $chap->[0], unpack 'N*', $chap->[1] ];
+    }
+    if (my $udta = box('udta', @moov)) {
+        $c{udta} = [ map { $_->[0] } boxes($udta->[1]) ];
+        if (my $chpl = box('chpl', boxes($udta->[1]))) {
+            my ($version_flags, $reserved, $count) = unpack 'N N C', $chpl->[1];
+            my ($at, @list) = (9);
+            for (1 .. $count) {
+                my ($high, $low, $len) = unpack 'N N C', substr $chpl->[1], $at, 9;
+                push @list, [ $high * 4294967296 + $low, substr $chpl->[1], $at + 9, $len ];
+                $at += 9 + $len;
+            }
+            $c{chpl} = { version_flags => $version_flags, reserved => $reserved, count => $count, list => \@list, left => length($chpl->[1]) - $at };
+        }
+    }
+    if (@traks > 1) {
+        my @t = boxes($traks[1][1]);
+        my %t = (trak => [ map { $_->[0] } @t ]);
+        my $tkhd = box('tkhd', @t)->[1];
+        my $wide = ord $tkhd;
+        $t{flags} = unpack('N', $tkhd) & 0xFFFFFF;
+        @t{qw(made changed id duration)} = $wide ? (u64($tkhd, 4), u64($tkhd, 12), unpack('N', substr $tkhd, 20, 4), u64($tkhd, 28)) : unpack('x4 N N N x4 N', $tkhd);
+        @t{qw(width height)} = unpack 'N N', substr $tkhd, -8;
+        my @mdia = boxes(box('mdia', @t)->[1]);
+        $t{mdia} = [ map { $_->[0] } @mdia ];
+        my $mdhd = box('mdhd', @mdia)->[1];
+        @t{qw(timescale media_duration language)} = $wide ? (unpack('N', substr $mdhd, 20, 4), u64($mdhd, 24), unpack('n', substr $mdhd, 32, 2)) : unpack('x12 N N n', $mdhd);
+        my $hdlr = box('hdlr', @mdia)->[1];
+        @t{qw(handler handler_name)} = (substr($hdlr, 8, 4), substr $hdlr, 24);
+        my @minf = boxes(box('minf', @mdia)->[1]);
+        $t{minf} = [ map { $_->[0] } @minf ];
+        $t{gmhd} = [ map { [ $_->[0], $_->[1] ] } boxes(box('gmhd', @minf)->[1]) ];
+        my @stbl = boxes(box('stbl', @minf)->[1]);
+        $t{stbl} = [ map { $_->[0] } @stbl ];
+        my $stsd = box('stsd', @stbl)->[1];
+        my ($entry) = boxes(substr $stsd, 8);
+        @t{qw(stsd_count entry entry_bytes)} = (unpack('N', substr $stsd, 4, 4), $entry->[0], $entry->[1]);
+        $t{stts} = [ unpack 'N*', substr box('stts', @stbl)->[1], 4 ];
+        $t{stsc} = [ unpack 'N*', substr box('stsc', @stbl)->[1], 4 ];
+        my $stsz = box('stsz', @stbl)->[1];
+        @t{qw(one_size count)} = unpack 'N N', substr $stsz, 4, 8;
+        $t{sizes} = [ unpack 'N*', substr $stsz, 12 ];
+        $t{stco} = [ unpack 'N*', substr box('stco', @stbl)->[1], 4 ];
+        my $at = $t{stco}[1];
+        for my $size (@{ $t{sizes} }) {
+            my $sample = substr $bytes, $at, $size;
+            my $len = unpack 'n', $sample;
+            push @{ $t{titles} }, [ substr($sample, 2, $len), substr $sample, 2 + $len ];
+            $at += $size;
+        }
+        $t{text_ends} = $at;
+        $c{track} = \%t;
+    }
+    return \%c;
 }
 
 1;

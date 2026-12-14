@@ -1,6 +1,6 @@
 package Google::RestApi::SheetsApi4::Range::Row;
 
-our $VERSION = '2.2.5';
+our $VERSION = '2.2.7';
 
 use Google::RestApi::Setup;
 

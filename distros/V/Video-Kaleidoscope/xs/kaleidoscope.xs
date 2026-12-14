@@ -216,7 +216,13 @@ kaleidoscope(...)
         croak("kaleidoscope: a video of that rate and that many seconds has no frames, or more than a file can say");
     if (code != KALEID_OK)
         refused(aTHX_ "kaleidoscope", code);
-    PUSHs(handle_made(aTHX_ made));
+    {
+        /* The object holds the kaleidoscope from here, whatever follows. */
+        SV *object = handle_made(aTHX_ made);
+
+        recipe_kept(aTHX_ object, slot, seed, slot[1] ? 1 : count, &colours, kaleid_how_of(made));
+        PUSHs(object);
+    }
     XSRETURN(1);
 
 void
@@ -329,9 +335,12 @@ write(k, path, ...)
   ALIAS:
     decodes = 1
   PREINIT:
-    static const named known[] = { { "each", 0 } };
+    static const named known[] = { { "each", 0 }, { "meta", 0 }, { "recipe", 0 }, { "chapters", 0 } };
     const char *door = ix ? "decodes" : "write";
-    SV *slot[1];
+    SV *slot[4] = { NULL, NULL, NULL, NULL }, *said;
+    const vidfrm_abi_item *listed = NULL;
+    size_t count = 0;
+    handle *whole;
     kaleid *mine;
     kaleid_written written;
     kaleid_decoded read;
@@ -340,11 +349,22 @@ write(k, path, ...)
     HV *made;
     int code, why = 0;
   PPCODE:
-    mine = handle_of(aTHX_ door, k);
-    path = bytes_for(aTHX_ door, "a path", path);
-    named_arguments(aTHX_ door, &ST(2), items - 2, known, 1, slot);
+    whole = handle_whole(aTHX_ door, k);
+    mine  = whole->k;
+    /* The path as it is now, in a scalar of this call's own: the caller's
+     * may be changed by what runs while the hash is read. */
+    path  = sv_mortalcopy(bytes_for(aTHX_ door, "a path", path));
+    named_arguments(aTHX_ door, &ST(2), items - 2, known, ix ? 1 : 4, slot);
     if (slot[0] && !(SvROK(slot[0]) && SvTYPE(SvRV(slot[0])) == SVt_PVCV))
         croak("%s: each is code", door);
+    /* What the video says of itself is made a list of items before
+     * anything is pointed at: Video::Frames reads the hash, which may run
+     * Perl and move the stack this was called with. */
+    said = said_of(aTHX_ whole, slot[1], slot[2], slot[3]);
+    if (said) {
+        listed = items_of(aTHX_ "write", said, mine, &count, 0);
+        SP     = PL_stack_base + ax - 1;
+    }
     where = path_for(aTHX_ door, path);
     each.code    = slot[0];
     each.died    = NULL;
@@ -356,7 +376,7 @@ write(k, path, ...)
     if (ix)
         code = kaleid_decodes(mine, where, slot[0] ? each_called : NULL, &each, &read, &why);
     else
-        code = kaleid_write(mine, where, slot[0] ? each_called : NULL, &each, &written, &why);
+        code = kaleid_write_with(mine, where, listed, count, slot[0] ? each_called : NULL, &each, &written, &why);
     SPAGAIN;
     if (each.died) {
         /* Given on as it was caught, whether words or an object. */

@@ -4,7 +4,7 @@
       "Alex Balhatchet"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -28,11 +28,11 @@
       },
       "runtime" : {
          "requires" : {
-            "Clone" : "0.50",
+            "Clone" : "0.51",
             "HTML::Escape" : "1.11",
             "Ref::Util" : "0.204",
-            "Scalar::List::Utils" : "1.70",
-            "Scalar::Util" : "1.70",
+            "Scalar::List::Utils" : "1.71",
+            "Scalar::Util" : "1.71",
             "Text::Trim" : "1.04",
             "perl" : "v5.10.0"
          }
@@ -40,11 +40,12 @@
       "test" : {
          "requires" : {
             "Data::Visitor::Callback" : "0.30",
-            "Path::Tiny" : "0.059",
-            "Test::More" : "1.001008",
+            "Path::Tiny" : "0.150",
+            "Test::More" : "1.302226",
             "Test::Pod" : "1.52",
-            "Try::Tiny" : "0.22",
-            "YAML::XS" : "0.67",
+            "Test::Warnings" : "0.038",
+            "Try::Tiny" : "0.32",
+            "YAML::XS" : "0.910",
             "perl" : "v5.10.0"
          }
       }
@@ -60,9 +61,9 @@
          "web" : "http://github.com/kaoru/Text-Hogan"
       }
    },
-   "version" : "2.06",
+   "version" : "2.07",
    "x_generated_by_perl" : "v5.38.4",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.39",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.53",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
 }
 

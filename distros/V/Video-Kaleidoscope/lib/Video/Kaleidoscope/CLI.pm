@@ -6,7 +6,7 @@ use warnings;
 
 use Video::Kaleidoscope ();
 
-our $VERSION = '0.02';
+our $VERSION = '0.04';
 
 1;
 
@@ -18,7 +18,7 @@ Video::Kaleidoscope::CLI - the kaleidoscope program as a function
 
 =head1 VERSION
 
-Version 0.02
+Version 0.04
 
 =head1 SYNOPSIS
 

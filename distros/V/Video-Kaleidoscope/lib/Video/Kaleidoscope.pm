@@ -7,7 +7,7 @@ use warnings;
 use Ex::Op;
 use Video::Frames ();
 
-our $VERSION = '0.02';
+our $VERSION = '0.04';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 
@@ -29,7 +29,7 @@ Video::Kaleidoscope - colours and a seed made into a looping kaleidoscope video
 
 =head1 VERSION
 
-Version 0.02
+Version 0.04
 
 =head1 SYNOPSIS
 
@@ -49,6 +49,12 @@ Version 0.02
 
     my $made = $k->write('tulip.mp4');
     print "$made->{path}: $made->{bytes} bytes\n";
+
+    $k->write('tulip-said.mp4',
+        meta     => { title => 'Tulip', comment => 'two seconds' },
+        recipe   => 1,
+        chapters => 1,
+    );
 
     $k->play;
 
@@ -418,6 +424,11 @@ a second on its ten.
         print STDERR "\r$done of $of";
         return 1;
     });
+    my $made = $k->write('tulip.mp4',
+        meta     => { title => 'Tulip', artist => 'LNATION' },
+        recipe   => 1,
+        chapters => 1,
+    );
 
 Writes the video to a path and gives a hash of C<path>, C<frames>, C<bytes>
 and C<level>, the H.264 level the file declares.
@@ -431,6 +442,10 @@ C<each> is called after every frame with how many frames are written and
 how many there are to write. Where it gives back false the writing stops,
 nothing is left at the path or beside it, and C<write> gives C<undef>.
 Where it dies the same is done, and then it dies with the same words.
+
+C<meta>, C<recipe> and C<chapters> are what the video says of itself. See
+L</WHAT A VIDEO SAYS OF ITSELF>. With none of them the file says nothing,
+and is the same bytes whether they are left out, undef or false.
 
 =head2 still
 
@@ -858,6 +873,62 @@ more where the picture is busier. The seed C<tulip> with the three colours
 of the synopsis and no settings is 62 megabytes, and takes about 25 seconds
 to write on the machine this was written on.
 
+=head1 WHAT A VIDEO SAYS OF ITSELF
+
+A video says nothing of itself unless L</write> is asked. It can be asked
+three things, in any mix. What a file says is read with C<meta> of
+L<Video::Frames>.
+
+=over 4
+
+=item meta
+
+A hash of metadata, as C<writer> of L<Video::Frames> takes it: a title and
+other tags, a cover picture, when the video was made, the language and the
+name of its track, keys of any name, a packet of XMP, chapters. Every name
+that module has is taken here, and a mistake in the hash is answered in
+that module's words, after C<write:>.
+
+    $k->write('tulip.mp4', meta => { title => 'Tulip', cover => $png });
+
+=item recipe
+
+True for the video to say how it was made. Each argument L</kaleidoscope>
+was given is written as a key named C<kaleidoscope.> and the argument's
+name, with its value as text: C<kaleidoscope.size> is C<1080>. The colours
+are one key, C<kaleidoscope.colours>, each as six hex digits with a space
+between. A rate of two numbers has a stroke between them. C<threads> is not
+written, since it changes no byte. C<kaleidoscope.version> is the version of
+this module that wrote the file.
+
+One seed is C<kaleidoscope.seed>. A chain is C<kaleidoscope.seeds>, which is
+how many there are, then C<kaleidoscope.seed.1> and so on, and what a seed
+was given for itself is C<kaleidoscope.seed.2.seconds> and the like. A seed
+that is UTF-8 is written as text. Any other is written as its bytes, which
+C<meta> gives back as a hash of C<type> 0 and C<value>.
+
+The same version of this module, given what the keys say, makes the same
+kaleidoscope. A seed is put into a file only where this is asked for.
+
+A key of C<meta> may not have a name that begins C<kaleidoscope.> where the
+recipe is asked for.
+
+=item chapters
+
+True for a chapter at the frame each seed of a chain begins at, or each
+realm of a kaleidoscope that zooms in. A chapter's title is its seed, where
+that is text of 1 to 255 bytes, and C<Seed 2> and the like where it is not.
+The realms made from one seed are C<Realm 1> and so on. A kaleidoscope of
+one seed has one chapter.
+
+A list in place of a true value gives the titles, one for each chapter:
+
+    $k->write('chain.mp4', chapters => [ 'Opening', 'Return' ]);
+
+Chapters are asked for here or given in C<meta>, and not both.
+
+=back
+
 =head1 THE TWO CHECKS
 
 L</mirrors_hold> and L</decodes> are the two checks. They are part of the
@@ -1012,6 +1083,23 @@ The same is said of a reference, and of a string with a character above 255
 in it. C<decodes> says all three of its own path.
 
 =item C<write: each is code>
+
+=item C<write: meta is a hash>
+
+=item C<write: title is text, and a reference was given>
+
+And every other refusal C<writer> of L<Video::Frames> has for its C<meta>,
+each in its words after C<write:>.
+
+=item C<write: chapters are a true value or a list of titles>
+
+=item C<write: 3 titles were given for 2 chapters>
+
+=item C<write: chapters are given in meta or made here, and both were asked for>
+
+=item C<write: a key named kaleidoscope.seed is the recipe's>
+
+=item C<write: Video::Frames gave no list of what the video says>
 
 C<decodes> says the same.
 

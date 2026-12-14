@@ -29,7 +29,7 @@ ansipic [options] file ...
 
 =head1 VERSION
 
-Version 0.06
+Version 0.07
 
 =head1 EXAMPLES
 
@@ -71,6 +71,9 @@ protocol, which these terminals support:
 
 =item * iTerm2 3.7.3 or later
 
+=item * herdr (0.8.0), a multiplexer of terminals, with
+C<kitty_graphics = true> in C<[experimental]> of its F<config.toml>
+
 =back
 
 The terminal is told by the environment: C<TERM_PROGRAM> is
@@ -80,16 +83,20 @@ shows nothing, and ends with the status 2.
 
 The environment may be wrong.  A terminal started from another one,
 as by C<open -a> from iTerm2, may inherit its C<TERM_PROGRAM>; in
-C<tmux> or C<screen>, the terminal outside is not told.  When the
-terminal does support the protocol, B<-m kitty> shows the images
-anyway.
+C<tmux> or C<screen>, the terminal outside is not told.  herdr leaves
+C<TERM_PROGRAM> as it is: herdr started from iTerm2 is taken for
+iTerm2, whether its C<kitty_graphics> is on or not, and herdr started
+from another terminal is not taken for one which supports the
+protocol.  When the terminal does support the protocol, B<-m kitty>
+shows the images anyway.
 
 To page the lines by C<less>, C<less> has to take the placeholder
 character U+10EEEE as a printable one: C<less> 632 or later does with
 C<LESSUTFCHARDEF=10EEEE:p>.  C<-R> passes the colors, which are the
 ids of the images, and C<-X> keeps C<less> on the screen where the
-images are: Ghostty keeps an image on the screen it is sent to, and
-does not show it on the alternate screen.
+images are: Ghostty, iTerm2 3.7.10 or later and herdr keep an image
+on the screen it is sent to, and do not show it on the alternate
+screen.
 
     ansipic *.png | LESSUTFCHARDEF=10EEEE:p less -RX
 
@@ -141,6 +148,18 @@ takes.  By default the size is read from F</dev/tty>, and a cell takes
 =item B<--tty>=I<file>
 
 Where the images are sent (default: F</dev/tty>).
+
+=item B<--inline>=I<how>
+
+Put the images in the lines, which send them whenever they are shown,
+in place of sending them to the tty once: C<file>, the path of a PNG
+file in the first line of an image; C<data>, the PNG itself there; or
+C<rows>, a slice of the image in each line, which shows it without the
+others.  The images are shown again by a pager, after the terminal
+has let them go or on the alternate screen; C<less> passes them on
+with C<LESSANSIOSCCHARS=]_*> and C<LESSANSIOSCALLOW=8,0> (less 715
+has it).  See B<inline> of
+L<Text::ANSI::Image>.
 
 =item B<-h>, B<--help>
 

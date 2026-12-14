@@ -7,8 +7,15 @@ use CHI;
 use Log::Abstraction;
 use Test::Most;
 use Test::Mockingbird;
-use Test::Needs 'LWP::Simple', 'JSON::Parse';	# time_zone() needs both to read ip-api.com
+use Test::Needs 'JSON::Parse';	# time_zone() needs it to read ip-api.com
 use Test::RequiresInternet ('ip-api.com' => 'http');
+
+# Windows installations often lack the database that Locale::Object needs
+my $HAS_DB = eval {
+	require Locale::Object::DB;
+	Locale::Object::DB->new()->lookup(table => 'country', result_column => 'name', search_column => 'code_alpha2', value => 'gb');
+	1;
+};
 
 BEGIN { use_ok('CGI::Lingua') }
 
@@ -58,8 +65,11 @@ is $obj->country, undef, 'Country returns undef for IPv6 loopback';
 
 # Test locale and time_zone methods
 $ENV{REMOTE_ADDR} = '8.8.8.8';
-$obj = CGI::Lingua->new(supported => ['en']);
-isa_ok $obj->locale, 'Locale::Object::Country', 'Locale returns country object';
+$obj = CGI::Lingua->new(supported => ['en'], timezone_providers => ['ip-api.com']);
+SKIP: {
+	skip 'Locale::Object database absent', 1 unless $HAS_DB;
+	isa_ok $obj->locale, 'Locale::Object::Country', 'Locale returns country object';
+}
 like $obj->time_zone, qr/.+/, 'Time zone returns string';
 
 # Test DESTROY method

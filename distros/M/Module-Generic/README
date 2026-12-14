@@ -97,7 +97,7 @@ SYNOPSIS
         $obj->customer->id( '44d9a3ab-32e2-4c46-b6c9-8b307f273d47' );
 
 VERSION
-        v1.5.0
+        v1.8.3
 
 DESCRIPTION
     Module::Generic as its name says it all, is a generic module to inherit
@@ -151,6 +151,11 @@ METHODS
     properties and calling methods to that effect.
 
   as_hash
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     This will recursively transform the object into an hash suitable to be
     encoded in json.
 
@@ -167,6 +172,11 @@ METHODS
     Alias for "clear_error"
 
   clear_error
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Clear all error from the object and from the available global variable
     $ERROR.
 
@@ -194,18 +204,33 @@ METHODS
     When used as accessor, any previous error set will remain.
 
   clone
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Clone the current object if it is of type hash or array reference. It
     returns an error if the type is neither.
 
     It returns the clone.
 
   colour_close
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     The marker to be used to set the closing of a command line colour
     sequence.
 
     Defaults to ">"
 
   colour_closest
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with a colour, this returns the closest standard one supported
     by terminal.
 
@@ -213,6 +238,11 @@ METHODS
     hexadecimal value
 
   colour_format
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with a hash reference of parameters, this will return a string
     properly formatted to display colours on the command line.
 
@@ -250,10 +280,20 @@ METHODS
         *reverse*, *conceal*, *strike*
 
   colour_max_depth
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Set or get the maximum level of recursion when processing colourised
     debugging message with "message_colour"
 
   colour_open
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     The marker to be used to set the opening of a command line colour
     sequence.
 
@@ -262,6 +302,11 @@ METHODS
   colour_parse
         $self->colour_parse( "And {bold light red on white}what about{/} {underline yellow}me too{/} ?" );
         $self->colour_parse( "And {style => 'i|b', color => green}what about{/} {style => 'blink', color => yellow}me{/} ?" );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
 
     Parses a string or list of strings containing colour and style
     formatting tags and returns the string with appropriate ANSI escape
@@ -492,10 +537,20 @@ METHODS
     See also Term::ANSIColor for ANSI escape code details.
 
   colour_to_rgb
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Convert a human colour keyword like "red", "green" into a rgb
     equivalent.
 
   coloured
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with a colouring preference expressed as the first argument as
     string, and followed by 1 or more arguments that are concatenated to
     form the text string to format. For example:
@@ -634,6 +689,11 @@ METHODS
     given file.
 
   dumper
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some data, and optionally an hash reference of parameters
     as last argument, this will create a string representation of the data
     using Data::Dumper and return it.
@@ -649,12 +709,27 @@ METHODS
     Same as "dumper", but using Data::Printer to format the data.
 
   dumpto_printer
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Same as "dump_print" above that is an alias of this method.
 
   dumpto_dumper
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Same as "dumpto_printer" above, but using Data::Dumper
 
   errno
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Sets or gets an error number.
 
   error
@@ -716,6 +791,9 @@ METHODS
 
         Specify a code reference such as a reference to a subroutine. This
         is designed to be called upon error to do some cleanup for example.
+
+        Note that you can also register more callbacks using
+        "_register_error_callback" or "_error_callbacks"
 
     *   "class"
 
@@ -881,6 +959,11 @@ METHODS
         }
 
   force_tty
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Set or get this flag that specify whether the environment is running
     under TTY or not. Normally, this is derived automatically with the
     method "_is_tty", but you can use this method to force your code.
@@ -1119,6 +1202,11 @@ METHODS
     Alias for "message_colour"
 
   message_colour
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     This is the same as "message", except this will check for colour
     formatting, which "message" does not do. For example:
 
@@ -1510,6 +1598,11 @@ METHODS
     true, no warning will be issued when "error" is called.
 
   save
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some data and a file path, or alternatively an hash
     reference of options with the properties *data*, *encoding* and *file*,
     this will write to the given file the provided *data* using the encoding
@@ -1623,6 +1716,11 @@ METHODS
         $obj->set( 'verbose' => 1, 'debug' => 0 );
 
   subclasses
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with a *CLASS* value, this method try to guess all the existing
     sub classes of the provided *CLASS*.
 
@@ -1686,7 +1784,28 @@ SUPPORT METHODS
     Those methods are designed to be called from the package inheriting from
     Module::Generic to perform various function and speed up development.
 
+  __colour_data
+        my $colour_data = $self->__colour_data;
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
+    Returns the embedded colour-name table used internally by
+    "colour_to_rgb".
+
+    The returned value is a Perl string containing a hash definition whose
+    keys are colour names and whose values are RGB triplets.
+
+    This method is loaded lazily and is not intended to be called directly.
+
   __create_class
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with an object property name and an hash reference representing
     a dictionary and this will produce a dynamically created class/module.
 
@@ -1766,11 +1885,6 @@ SUPPORT METHODS
     such as when the instantiation method would require an hash of
     parameters, such as Email::Address::XS
 
-  _instantiate_object
-    This does the same thing as "__instantiate_object" and the purpose is
-    for this method to be potentially superseded in your own module. In your
-    own module, you would call "__instantiate_object"
-
   _can
     Provided with a value and a method name, and this will return true if
     the value provided is an object that "can" in UNIVERSAL perform the
@@ -1817,7 +1931,91 @@ SUPPORT METHODS
 
     It returns false otherwise.
 
+  _dump_options
+        my $str = $self->_dump_options( \%options );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
+    Returns a debug-friendly dump of an options hash reference.
+
+    The options are sorted by key, converted to a flat array of key/value
+    pairs, and each value is normalised through "_str_val" before being
+    passed to "dump".
+
+    If no hash reference is provided, this returns an empty string.
+
+  _error_callbacks
+    To get a specific callback by name:
+
+        my $code = $self->_error_callbacks( $some_name );
+
+    To register a bunch of error callbacks, using an hash reference:
+
+        $self->_error_callbacks({ $some_name => sub{ $some_callback } });
+
+    Or, using an array of callbacks
+
+        $self->_error_callbacks( $some_name => sub{ $some_callback }, $some_other => sub{ $other_callback } );
+
+    To remove a bunch of error callbacks, using an hash reference:
+
+        $self->_error_callbacks({ $some_name => undef, $some_other => undef });
+
+    Or, using an array of callbacks
+
+        $self->_error_callbacks( $some_name => undef, $some_other => undef );
+
+    To retrieve all registered error callbacks:
+
+        my $array_ref = $self->_error_callbacks;
+
+    This method sets or gets error callbacks. Since the order of callbacks
+    may be important, this method stores the callbacks in an array reference
+    in the property "_error_callbacks" of the instance.
+
+    If only one argument is provided, it will be treated as the callback
+    name, and return the associated error callback if any. If there are
+    none, it will return an empty string.
+
+    You can also pass an hash reference of callback name and callback code
+    reference, such as:
+
+        $self->_error_callbacks({
+            $some_name => sub{ $some_callback },
+            $some_other => sub{ $other_callback },
+        });
+
+    And they will be registered in their alphabetical order.
+
+    Or you can pass an array of callback name and callback code reference,
+    such as:
+
+        $self->_error_callbacks(
+            $some_name => sub{ $some_callback },
+            $some_other => sub{ $other_callback },
+        );
+
+    and they will be registered in the order provided.
+
+    if instead of a code reference, "undef" is provided, then it will remove
+    the error callback for that specified name.
+
+    If a value is neither "undef" or a code reference, then this will
+    trigger a fatal exception with "die".
+
+    It returns the array of callback registered.
+
+    See also "_on_error"
+
   _get_args_as_array
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with arguments and this support method will return the
     arguments provided as an array reference irrespective of whether they
     were initially provided as array reference or a simple array.
@@ -1900,10 +2098,221 @@ SUPPORT METHODS
 
     This would set $ref to be an hash reference with keys "foo baz debug"
 
+  _get_datetime_regexp
+        my $all = $self->_get_datetime_regexp;
+
+        my $re = $self->_get_datetime_regexp( 'iso8601' );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
+    Returns the regular expressions used internally to recognise date and
+    datetime strings.
+
+    When called without an argument, this returns a hash reference
+    containing all available regular expressions.
+
+    When called with a known key, this returns only the corresponding
+    regular expression.
+
+    If DateTime::Lite::TimeZone v0.5.7 or later is available, its extended
+    timezone aliases are used when building the timezone-aware expressions.
+    Otherwise, the fallback alias list is limited.
+
+    Supported keys are:
+
+    *       "incomplete"
+
+    *       "iso8601"
+
+    *       "http"
+
+    *       "non_standard"
+
+    *       "non_standard2"
+
+    *       "date_only"
+
+    *       "us_short"
+
+    *       "eu_short"
+
+    *       "us_long"
+
+    *       "eu_long"
+
+    *       "date_only_eu"
+
+    *       "date_roman"
+
+    *       "date_digits"
+
+    *       "japan"
+
+    *       "unix"
+
+    *       "relative"
+
+    *       "all"
+
+    The regular expressions are set dynamically in the following global
+    variables:
+
+    *   $PARSE_DATE_FRACTIONAL1_RE
+
+        Match dates like "2026-06-30T18:10:30", "2026-06-30T18:10:30+0900",
+        "2026-06-30T18:10:30+JST", "2026-06-30T18:10:30 JST"
+
+    *   $PARSE_DATE_WITH_MILI_SECONDS_RE
+
+        Match dates like:
+
+        *       "2019-06-19 23:23:57.000000000+0900"
+
+        *       "2019-06-20 11:02:36.306917+09" (e.g.: from PostgreSQL)
+
+        *       "2019-06-20 02:03:14" (e.g.: from SQLite)
+
+        *       "2019-06-20 11:04:01" (e.g.: from MySQL)
+
+        *       "2019-06-20T11:08:27" (e.g.: ISO 8601)
+
+        *       "2019-06-20T11:08:27Z" (e.g.: ISO 8601)
+
+        *       "2022-11-17T08:12:31+0900"
+
+    *   $PARSE_DATE_HTTP_RE
+
+        Match dates like "Sun, 06 Oct 2019 06:41:11 GMT" which is used in
+        HTTP protocol.
+
+    *   $PARSE_DATE_NON_STDANDARD_RE
+
+        Match dates like:
+
+        *       "12 March 2001 17:07:30 JST"
+
+        *       "12-March-2001 17:07:30 JST"
+
+        *       "12/March/2001 17:07:30 JST"
+
+        *       "12 March 2001 17:07"
+
+        *       "12 March 2001 17:07 JST"
+
+        *       "12 March 2001 17:07:30+0900"
+
+        *       "12 March 2001 17:07:30 +0900"
+
+        *       "Monday, 12 March 2001 17:07:30 JST"
+
+        *       "Monday, 12 Mar 2001 17:07:30 JST"
+
+        *       "03/Feb/1994:00:00:00 0000"
+
+    *   $PARSE_DATE_NON_STDANDARD2_RE
+
+        Match dates like:
+
+        *       "Fri Mar 25 12:18:36 2011"
+
+        *       "Fri Mar 25 12:16:25 ADT 2011"
+
+        *       "Fri Mar 25 2011"
+
+    *   $PARSE_DATE_ONLY_RE
+
+        Match dates like:
+
+        *       "2019-06-20"
+
+        *       "2019/06/20"
+
+        *       2016.04.22
+
+    *   $PARSE_DATE_ONLY_US_SHORT_RE
+
+        Match dates like "2014, Feb 17"
+
+    *   $PARSE_DATE_ONLY_EU_SHORT_RE
+
+        Match dates like "17 Feb, 2014"
+
+    *   $PARSE_DATE_ONLY_US_LONG_RE
+
+        Match dates like "February 17, 2009"
+
+    *   $PARSE_DATE_ONLY_EU_LONG_RE
+
+        Match dates like "15 July 2021"
+
+    *   $PARSE_DATE_DOTTED_ONLY_EU_RE
+
+        Match dates like:
+
+        *       22.04.2016
+
+        *       "22-04-2016"
+
+        *       "17. 3. 2018."
+
+    *   $PARSE_DATE_ROMAN_RE
+
+        Match dates like:
+
+        *       "17.III.2020"
+
+        *       "117. III. 2018."
+
+    *   $PARSE_DATE_DIGITS_ONLY_RE
+
+        Match dates like 20030613
+
+    *   $PARSE_DATETIME_JP_RE
+
+        Match dates like:
+
+        *       "2021年7月14日"
+
+        *       "令和3年7月14日"
+
+        *       "2021年7月14日18時7分10秒"
+
+        *       "2021年7月14日18時7分"
+
+        *       "令和3年7月14日18時7分10秒"
+
+        *       "令和3年7月14日18時7分"
+
+    *   $PARSE_DATE_TIMESTAMP_RE
+
+        Match dates like 1751538797 which is an epoch value,
+
+    *   $PARSE_DATETIME_RELATIVE_RE
+
+        Match relative dates like:
+
+        *       "+3Y", "+3y", "+3M", "+3D", "+3d", "+3h", "+3m", "+3s"
+
+        *       "3Y", "3y", "3M", "3D", "3d", "3h", "3m", "3s"
+
+        *       "-3Y", "-3y", "-3M", "-3D", "-3d", "-3h", "-3m", "-3s"
+
+    *   $PARSE_DATES_ALL_RE
+
+        This is a regular expression that combines all of the above.
+
   _get_symbol
         my $obj = My::Class->new;
         my $sym = $obj->_get_symbol( '$VERSION' );
         my $sym = $obj->_get_symbol( 'Other::Class' => '$VERSION' );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
 
     This returns the symbol for the given variable in the current package,
     or, if a package is explicitly specified, in that package.
@@ -1929,6 +2338,11 @@ SUPPORT METHODS
         stack
 
   _has_base64
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with a value and this returns an array reference containing 2
     code references: one for encoding and one for decoding.
 
@@ -1950,6 +2364,11 @@ SUPPORT METHODS
         my $bool = $obj->_has_symbol( '$VERSION' );
         my $bool = $obj->_has_symbol( 'Other::Class' => '$VERSION' );
 
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     This returns true (1) if the specified variable exists in the current
     package, or, if a package is explicitly specified, in that package. It
     returns false (0) if the package does not have that variable.
@@ -1961,6 +2380,11 @@ SUPPORT METHODS
     scalar context or an empty list in list context.
 
   _implement_freeze_thaw
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with a list of package names and this method will implement in
     each of them the subroutines necessary to handle Storable::Improved (or
     the legacy Storable), CBOR and Sereal serialisation.
@@ -1972,6 +2396,11 @@ SUPPORT METHODS
     This works for packages that use hash-based objects. However, you need
     to make sure there is no specific package requirements, and if there is,
     you might need to customise those subroutines by yourself.
+
+  _instantiate_object
+    This does the same thing as "__instantiate_object" and the purpose is
+    for this method to be potentially superseded in your own module. In your
+    own module, you would call "__instantiate_object"
 
   _is_a
     Provided with an object and a package name and this will return true if
@@ -1997,6 +2426,11 @@ SUPPORT METHODS
         }
 
   _is_array
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some data, this checks if the data is of type array, even
     if it is an object.
 
@@ -2058,11 +2492,21 @@ SUPPORT METHODS
     class exists in %INC
 
   _is_code
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some value, possibly, undefined, and this returns true if
     it is a "CODE", such as a subroutine reference or an anonymous
     subroutine, or false otherwise.
 
   _is_empty
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     This checks if a value was provided, and if it is defined, or if it has
     a positive length, or is a scalar object that has the method "defined",
     which returns false.
@@ -2071,14 +2515,24 @@ SUPPORT METHODS
     undefined or empty, and false (0) otherwise.
 
   _is_glob
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some value, possibly, undefined, and this returns true if
     it is a filehandle, or false otherwise.
 
   _is_hash
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Same as "_is_array", but for hash reference.
 
-    You can pass also the additional argument "strict", in which case, this
-    will apply only to non-objects.
+    You can pass also the additional argument "strict" or alternatively
+    "native", in which case, this will apply only to non-objects.
 
     For example:
 
@@ -2088,8 +2542,15 @@ SUPPORT METHODS
         say $this->_is_hash( $obj ); # true
         # but...
         say $this->_is_hash( $obj => 'strict' ); # false
+        # or, alternatively
+        say $this->_is_hash( $obj => 'native' ); # false
 
   _is_integer
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Returns true if the value provided is an integer, or false otherwise. A
     valid value includes an integer starting with "+" or "-"
 
@@ -2098,21 +2559,46 @@ SUPPORT METHODS
     including CIDR notation or not, false otherwise.
 
   _is_number
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Returns true if the provided value looks like a number, false otherwise.
 
   _is_object
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some data, this checks if the data is an object. It uses
     "blessed" in Scalar::Util to achieve that purpose.
 
   _is_overloaded
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some value, presumably an object, and this will return
     true if it is overloaded in some way, or false if it is not.
 
   _is_scalar
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with some data, this checks if the data is of type scalar
     reference, e.g. "SCALAR(0x7fc0d3b7cea0)", even if it is an object.
 
   _is_tty
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Returns true if the program is attached to a tty (terminal), meaning
     that it is run interactively, or false otherwise, such as when its
     output is piped.
@@ -2134,6 +2620,11 @@ SUPPORT METHODS
 
         say $obj->_is_version( $vers ) ? "ok" : "not ok"; # ok
 
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     This takes a string, and checks if it looks like a version number based
     on a regular expression taken from Changes::Version
 
@@ -2147,6 +2638,11 @@ SUPPORT METHODS
         # possible types are: scalar, array, hash and code
         # specify a type to get only the symbols of that type
         my @symbols = $obj->_list_symbols( 'My::Class' => 'scalar' );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
 
     This returns a list of all the symbols for the current package, or, if a
     package is explicitly specified, from that package.
@@ -2198,6 +2694,45 @@ SUPPORT METHODS
 
         The minimum version for this class to load. This value is passed
         directly to "use" in perlfunc
+
+  _looks_like_path
+        my $bool = $self->_looks_like_path( $value );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
+    Returns true if the supplied scalar looks like a filesystem path.
+
+    This is a conservative heuristic used to distinguish likely path values
+    from ordinary strings.
+
+    It rejects undefined values, references, strings containing control
+    characters, URL-like strings, non-file URI schemes such as "mailto:",
+    and simple email-like strings.
+
+    It recognises common path forms such as Windows drive paths, UNC paths,
+    home expansion paths, relative paths, strings containing directory
+    separators, and simple filenames with an extension.
+
+    This method does not check whether the path exists on disk.
+
+  _refaddr
+        my $addr = $self->_refaddr( $ref );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
+    Returns the internal reference address of the supplied reference.
+
+    This is a thin wrapper around "Scalar::Util::refaddr", and is currently
+    implemented in XS when available.
+
+    If no value is provided, or if the supplied value is undefined, this
+    returns "undef".
 
    THREAD SAFETY WARNING
     _load_class is mostly thread-safe, but dynamic class loading using
@@ -2253,12 +2788,22 @@ SUPPORT METHODS
     provides more extensive features.
 
   _obj2h
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     This ensures the module object is an hash reference, such as when the
     module object is based on a file handle for example. This permits
     Module::Generic to work no matter what is the underlying data type
     blessed into an object.
 
   _on_error
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Sets or gets a code reference, acting as a callback that will be
     triggered upon call to "error" or "pass_error" with an error.
 
@@ -2267,6 +2812,11 @@ SUPPORT METHODS
         return( $self->pass_error( $another_error_object ) ) if( $something_bad_happened );
 
   _parse_timestamp
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with a string representing a date or datetime, and this will
     try to parse it and return a DateTime::Lite object. It will also create
     a DateTime::Format::Lite to preserve the original date/datetime string
@@ -2336,6 +2886,23 @@ SUPPORT METHODS
 
     'now'
         The word now will set the return value to the current date and time
+
+  _register_error_callback
+        $self->_register_error_callback( $name => $code_reference );
+
+    This takes a callback name, and a code reference, and register the error
+    callback for that specified name.
+
+    Note that the order in which the callbacks are registered matters and
+    they will be called by "error" in that same order.
+
+    It returns the current instance for chaining.
+
+  _remove_error_callback
+        my $old_callback_code_reference = $self->_remove_error_callback( $name );
+
+    This takes an error callback name, and remove its associated entry, and
+    return the previously registered code reference.
 
   _set_get
         sub name { return( shift->_set_get( 'name', @_ ) ); }
@@ -2921,6 +3488,11 @@ SUPPORT METHODS
     above data.
 
   _set_get_class_array_object
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Same as "_set_get_class_array", but this returns an array object instead
     of just a perl array.
 
@@ -3004,9 +3576,15 @@ SUPPORT METHODS
             tz => 'UTC',
         }, @_ ) ); }
 
-    Provided with an object property name and asome date or datetime string
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
+    Provided with an instance property name and some date or datetime string
     and this will attempt to parse it and save it as a DateTime::Lite
-    object.
+    object. Of course, if a DateTime::Lite or DateTime object is already
+    provided, it will be re-used.
 
     If the data is a 10 digits integer, this will treat it as a unix
     timestamp.
@@ -3028,6 +3606,9 @@ SUPPORT METHODS
     Of course, the value of "iso8601" will be empty since this is a fake
     method produced by Module::Generic::Null. The return value of a method
     should always be checked.
+
+    If the option "prefer_dt_lite" was provided, this will convert the
+    DateTim object passed to a DateTime::Lite object.
 
     Alternatively, you can provide an hash reference instead of a field
     name, and pass additional parameters, such as:
@@ -3064,6 +3645,10 @@ SUPPORT METHODS
         DateTime::Format::Lite that will be attached to the DateTime::Lite
         object.
 
+    *   "prefer_dt_lite"
+
+        Converts the DateTime object provided to a DateTime::Lite object.
+
     *   "tz"
 
         A string representing the time zone for the the datetime.
@@ -3087,6 +3672,11 @@ SUPPORT METHODS
                 },
             },
         }, @_ ) ); }
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
 
     This support method handles "enum" values, i.e. a list of allowed values
     that can be set.
@@ -3364,6 +3954,11 @@ SUPPORT METHODS
         The object property name
 
   _set_get_hash_as_object
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     Provided with an object property name, an optional class name and an
     hash reference and this does the same as in "_set_get_hash", except it
     will create a class/package dynamically with a method for each of the
@@ -4474,6 +5069,11 @@ SUPPORT METHODS
             value => $a_code_reference,
         );
 
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
     This method is used to dynamically add a new symbol to a given class,
     a.k.a. package. A proper symbol type can only be an array reference, an
     hash reference, a scalar, a code reference, or a glob. This is useful
@@ -4632,6 +5232,134 @@ SUPPORT METHODS
     If the value provided is "undef", or if no value was provided at all,
     this will simply return an empty string ''. This is designed so perl
     will not warn of undefined value being used.
+
+  _subinfo
+        my $name = $self->_subinfo;
+
+        # __SUB__ is available only from perl v5.16.0
+        my $name = $self->_subinfo( __SUB__ );
+
+        my
+        (
+            $name,
+            $fullname,
+            $package,
+            $file,
+            $line,
+            $is_anon,
+            $is_closure,
+            $is_xsub,
+            $prototype,
+            $info
+        ) = $self->_subinfo( __SUB__ );
+
+    This is an on-demand private method, which means it only exist as a
+    string, and dynamically loaded (via "eval") the first time it is called.
+
+    This reduces memory footprint when the method is not used.
+
+    Returns information about a subroutine.
+
+    When called in scalar context, this returns only the short subroutine
+    name.
+
+    When called in list context, this returns the following values in order:
+
+    0. The short subroutine name.
+    1. The fully-qualified subroutine name.
+    2. The package (class) where the subroutine is defined.
+    3. The filename where the subroutine was compiled.
+    4. The line number where the subroutine starts.
+    5. A boolean indicating whether the subroutine is anonymous.
+    6. A boolean indicating whether the subroutine is a closure (captures
+    lexical variables from an outer scope).
+    7. A boolean indicating whether the subroutine is an XSUB.
+    8. The subroutine prototype, if any.
+    9. A hash reference containing all of the above information using named
+    keys.
+
+    The returned hash reference contains the following keys:
+
+        {
+            name       => 'foo',
+            fullname   => 'My::Package::foo',
+            class      => 'My::Package',
+            package    => 'My::Package',
+            file       => '/path/to/module.pm',
+            line       => 123,
+            is_anon    => 0,
+            is_closure => 0,
+            is_xsub    => 0,
+            prototype  => '$$',
+        }
+
+    This method accepts an optional code reference.
+
+    When omitted, the caller subroutine is automatically detected.
+
+    For named subroutines, simply calling:
+
+        my $name = $self->_subinfo;
+
+    is usually sufficient.
+
+    For anonymous subroutines or closures, passing "__SUB__" is recommended:
+
+        my $info = $self->_subinfo( __SUB__ );
+
+    Otherwise the automatic caller detection may identify the enclosing
+    named subroutine instead of the anonymous subroutine currently
+    executing.
+
+    An error object is set, and "undef" is returned in scalar context, or an
+    empty list is returned in list context if the supplied argument is not a
+    valid code reference.
+
+    This method is implemented entirely in pure Perl using the core module B
+    and supports Perl v5.16.0 and later.
+
+    Note:
+
+    The "is_anon" and "is_closure" flags are independent.
+
+    An anonymous subroutine is not necessarily a closure, and a named
+    subroutine may be a closure if it captures lexical variables from an
+    outer scope.
+
+  _subname
+        my $name = $self->_subname;
+
+        my $name = $self->_subname( __SUB__ );
+
+    Returns the short name of a subroutine.
+
+    This is a convenience wrapper around "_subinfo" that always returns the
+    short subroutine name in scalar context.
+
+    If a code reference is provided, information is retrieved for that
+    subroutine:
+
+        my $name = $self->_subname( __SUB__ );
+
+    Otherwise, the caller subroutine is automatically detected:
+
+        sub foo
+        {
+            my $name = $self->_subname;   # "foo"
+        }
+
+    For anonymous subroutines and closures, passing "__SUB__" is recommended
+    to ensure the correct subroutine is identified:
+
+        my $closure = sub
+        {
+            my $name = $self->_subname( __SUB__ );
+        };
+
+    If the supplied argument is not a valid code reference, an exception is
+    returned.
+
+    See "_subinfo" for the complete list of information available.
 
   _to_array_object
     Provided with arguments or not, and this will return a

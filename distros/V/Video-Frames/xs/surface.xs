@@ -2,19 +2,36 @@ void
 writer(path, ...)
     SV *path
   PREINIT:
-    SV *slot[HOW_DOORS] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
+    SV *slot[HOW_DOORS] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
     vidfrm_how how;
     vidfrm_writer *made = NULL;
+    const vidfrm_item *listed = NULL, **order;
+    gathering given;
     const char *where;
     handle *h;
     SV *object;
+    size_t count = 0;
     int code, why = 0;
   PPCODE:
     path = bytes_for(aTHX_ "writer", "a path", path);
     named_arguments(aTHX_ "writer", &ST(1), items - 1, how_names, HOW_NAMES, slot);
     how_given(aTHX_ "writer", slot, 0, &how);
+    if (slot[HOW_META]) {
+        gathering_begun(aTHX_ &given, "writer", 0);
+        given.rate_upper = how.rate_upper;
+        given.rate_lower = how.rate_lower;
+        meta_hash(aTHX_ &given, slot[HOW_META]);
+        listed = meta_items(aTHX_ &given, how.frames, &count);
+        /* What the list adds is said in bytes where it is too much. */
+        Newx(order, count + 1, const vidfrm_item *);
+        SAVEFREEPV(order);
+        vidfrm_items_ordered(listed, count, order);
+        if (vidfrm_file_added(&how, order, count) > VIDFRM_BEFORE_MOST)
+            croak("writer: the metadata is %lu bytes, and a file holds at most %lu of it", (unsigned long)vidfrm_file_added(&how, order, count),
+                  (unsigned long)VIDFRM_BEFORE_MOST);
+    }
     where = path_for(aTHX_ "writer", path);
-    code = vidfrm_writer_begin(&made, where, &how, 0, &why);
+    code = vidfrm_writer_begin_with(&made, where, &how, 0, listed, count, &why);
     if (code == VIDFRM_E_WRITE)
         croak("writer: %s could not be written: %s", where, Strerror(why));
     if (code == VIDFRM_E_ARGUMENT)
@@ -111,7 +128,7 @@ coded(rgba, ...)
     int code;
   PPCODE:
     rgba = bytes_for(aTHX_ "coded", "a frame", rgba);
-    named_arguments(aTHX_ "coded", &ST(1), items - 1, known, HOW_NAMES, slot);
+    named_arguments(aTHX_ "coded", &ST(1), items - 1, known, HOW_CODED, slot);
     how_given(aTHX_ "coded", slot, 1, &how);
     at = frame_at(aTHX_ "coded", rgba, &how);
     code = vidfrm_coded(at, &how, &p);

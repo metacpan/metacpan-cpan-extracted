@@ -78,15 +78,19 @@ subtest $::TYPE.': validation errors, request uri paths' => sub {
   my $openapi = OpenAPI::Modern->new(
     openapi_uri => $doc_uri,
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+components:
+  parameters:
+    foo_id:
+      name: foo_id
+      in: path
+      required: true
+      schema:
+        pattern: ^[0-9]+$
 paths:
   /foo:
-    get:
-      parameters:
-      - name: foo_id
-        in: path
-        required: true
-        schema:
-          pattern: ^[0-9]+$
+    parameters:
+      - $ref: '#/components/parameters/foo_id'
+    get: {}
 YAML
 
   is_equal(
@@ -96,9 +100,9 @@ YAML
       errors => [
         {
           instanceLocation => '/request/uri/path',
-          keywordLocation => jsonp(qw(/paths /foo get parameters 0 required)),
-          absoluteKeywordLocation => $doc_uri->clone->fragment(jsonp(qw(/paths /foo get parameters 0 required)))->to_string,
-          error => 'missing path parameter: foo_id',
+          keywordLocation => jsonp(qw(/paths /foo parameters 0 $ref required)),
+          absoluteKeywordLocation => $doc_uri->clone->fragment('/components/parameters/foo_id/required')->to_string,
+          error => 'missing path capture value (incorrect path template "/foo"?): foo_id',
         },
       ],
     },
@@ -334,9 +338,13 @@ YAML
     openapi_uri => $doc_uri,
     openapi_schema => do {
       decode_yaml(OPENAPI_PREAMBLE.<<'YAML');
+components:
+  pathItems:
+    foo:
+      get: {}
 paths:
   /foo/{foo_id}:
-    get: {}
+    $ref: '#/components/pathItems/foo'
 YAML
     },
   );
@@ -348,8 +356,8 @@ YAML
       errors => [
         {
           instanceLocation => '/request/uri/path/foo_id',
-          keywordLocation => jsonp(qw(/paths /foo/{foo_id})),
-          absoluteKeywordLocation => $doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id})))->to_string,
+          keywordLocation => jsonp(qw(/paths /foo/{foo_id} $ref)),
+          absoluteKeywordLocation => $doc_uri->clone->fragment('/components/pathItems/foo')->to_string,
           error => 'missing path parameter specification for "foo_id"',
         },
       ],
@@ -2882,7 +2890,6 @@ YAML
 };
 
 subtest $::TYPE.': document errors' => sub {
-  my $request = request('GET', 'http://example.com/foo?alpha=1');
   my $openapi = OpenAPI::Modern->new(
     openapi_uri => $doc_uri,
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
@@ -2891,65 +2898,66 @@ components:
     alpha:
       name: alpha
       in: query
-      required: true
+      schema: {}
+    Alpha:
+      name: Alpha
+      in: query
+      schema: {}
+    beta:
+      name: beta
+      in: header
+      schema: {}
+    BETA:
+      name: BETA
+      in: header
       schema: {}
 paths:
   /foo:
     parameters:
     - $ref: '#/components/parameters/alpha'
-    - $ref: '#/components/parameters/alpha'
+    - $ref: '#/components/parameters/Alpha'
+    - $ref: '#/components/parameters/beta'
+    - $ref: '#/components/parameters/BETA'
     get: {}
-YAML
-
-  is_equal(
-    $openapi->validate_request($request)->TO_JSON,
-    {
-      valid => false,
-      errors => [
-        {
-          instanceLocation => '/request',
-          keywordLocation => jsonp(qw(/paths /foo parameters 1 $ref)),
-          absoluteKeywordLocation => $doc_uri.'#/components/parameters/alpha',
-          error => 'duplicate query parameter "alpha"',
-        },
-      ],
-    },
-    'duplicate query parameters in path-item section',
-  );
-
-
-  $openapi = OpenAPI::Modern->new(
-    openapi_uri => $doc_uri,
-    openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
-components:
-  parameters:
-    alpha:
-      name: alpha
-      in: query
-      required: true
-      schema: {}
-paths:
-  /foo:
+  /bar:
     get:
       parameters:
       - $ref: '#/components/parameters/alpha'
-      - $ref: '#/components/parameters/alpha'
+      - $ref: '#/components/parameters/Alpha'
+      - $ref: '#/components/parameters/beta'
+      - $ref: '#/components/parameters/BETA'
 YAML
 
   is_equal(
-    $openapi->validate_request($request)->TO_JSON,
+    $openapi->validate_request(request('GET', 'http://example.com/foo?alpha=1', [ BeTa => '1' ]))->TO_JSON,
     {
       valid => false,
       errors => [
         {
           instanceLocation => '/request',
-          keywordLocation => jsonp(qw(/paths /foo get parameters 1 $ref)),
-          absoluteKeywordLocation => $doc_uri.'#/components/parameters/alpha',
-          error => 'duplicate query parameter "alpha"',
+          keywordLocation => jsonp(qw(/paths /foo parameters 3 $ref)),
+          absoluteKeywordLocation => $doc_uri.'#/components/parameters/BETA',
+          error => 'duplicate header parameter "Beta"',
         },
       ],
     },
-    'duplicate query parameters in operation section',
+    'duplicate header parameters in path-item section',
+  );
+
+  is_equal(
+    $openapi->validate_request(request('GET', 'http://example.com/bar?alpha=1', [ Beta => '1' ]))->TO_JSON,
+    {
+      valid => false,
+      errors => [
+        {
+          instanceLocation => '/request',
+          keywordLocation => jsonp(qw(/paths /bar get parameters 3 $ref)),
+          absoluteKeywordLocation => $doc_uri.'#/components/parameters/BETA',
+          error => 'duplicate header parameter "Beta"',
+        },
+      ],
+    },
+    'duplicate header parameters in operation section',
   );
 
 
@@ -2968,7 +2976,7 @@ paths:
 YAML
 
   # bypass auto-initialization of Content-Length, Content-Type
-  $request = request('POST', 'http://example.com/foo', [ 'Content-Length' => 1 ], '!');
+  my $request = request('POST', 'http://example.com/foo', [ 'Content-Length' => 1 ], '!');
   is_equal(
     $openapi->validate_request($request)->TO_JSON,
     {

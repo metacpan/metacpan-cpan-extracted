@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Ff::Adlm - Package for language Fula
 
 package Locale::CLDR::Locales::Ff::Adlm;
 # This file auto generated from Data\common\main\ff_Adlm.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -1210,6 +1210,28 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['𞤀', '𞤛'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<𞤾 𞤿 𞥀 𞥁 𞥂 𞥃>],
+			index => ['𞤀', '𞤛'],
+			main => [qw<𞤢 𞤣 𞤤 𞤥 𞤦 𞤧 𞤨 𞤩 𞤪 𞤫 𞤬 𞤭 𞤮 𞤯 𞤰 𞤱 𞤲 𞤳 𞤴 𞤵 𞤶 𞤷 𞤸 𞤹 𞤺 𞤻 𞤼 𞤽 𞥄 𞥅 𞥆 𞥋>],
+			numbers => [qw<𞥐 𞥑 𞥒 𞥓 𞥔 𞥕 𞥖 𞥗 𞥘 𞥙>],
+			punctuation => [qw<% - . ‑ ‰ 𞥞 𞥟>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['𞤀', '𞤛'] };
 },
 );
 

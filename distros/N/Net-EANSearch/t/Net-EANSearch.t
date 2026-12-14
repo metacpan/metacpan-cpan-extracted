@@ -17,6 +17,34 @@ BEGIN { use_ok('Net::EANSearch') };
 my $eansearch = Net::EANSearch->new('invalid-token');
 ok(defined($eansearch));
 
+# offline tests: replace the HTTP call to check request URLs and error handling
+{
+	no warnings 'redefine';
+	my ($last_url, $response);
+	local *Net::EANSearch::_apiCall = sub { $last_url = $_[1]; return $response; };
+
+	$response = '[]';
+	$eansearch->isbnLookup('0-8044-2957-x');
+	like($last_url, qr/&isbn=080442957X(&|$)/, 'ISBN-10 with lowercase x');
+	$eansearch->categorySearch(15, 'linux bible');
+	like($last_url, qr/&name=linux(\+|%20)bible/, 'categorySearch name encoded');
+	$eansearch->findEanForAsin('B0 &x');
+	like($last_url, qr/&asin=B0(\+|%20)%26x$/, 'ASIN encoded');
+
+	foreach my $body (undef, 'no json', '[{"error":"Invalid token"}]') {
+		$response = $body;
+		my $label = defined($body) ? $body : 'undef';
+		ok(!defined($eansearch->findAsinForEan('5099750442227')), "findAsinForEan on $label");
+		ok(!defined($eansearch->issuingCountry('5099750442227')), "issuingCountry on $label");
+		ok(!defined($eansearch->verifyChecksum('5099750442227')), "verifyChecksum on $label");
+		ok(!defined($eansearch->barcodeImage('5099750442227')), "barcodeImage on $label");
+		my @list = $eansearch->productSearch('Bananaboat');
+		is(scalar(@list), 0, "productSearch on $label");
+	}
+	$response = undef;
+	ok(!defined($eansearch->barcodeLookup('5099750442227')), 'barcodeLookup on undef');
+}
+
 # additional unit tests if we have an API token available
 if ($ENV{EAN_SEARCH_API_TOKEN}) {
 	$eansearch = Net::EANSearch->new($ENV{EAN_SEARCH_API_TOKEN});

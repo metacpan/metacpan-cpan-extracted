@@ -8,13 +8,13 @@ Locale::CLDR::Locales::Cu - Package for language Church Slavic
 
 package Locale::CLDR::Locales::Cu;
 # This file auto generated from Data\common\main\cu.xml
-#	on Fri 17 Jan 12:03:31 pm GMT
+#	on Sat 12 Dec  7:40:52 pm GMT
 
 use strict;
 use warnings;
 use version;
 
-our $VERSION = version->declare('v0.46.0');
+our $VERSION = version->declare('v0.46.1');
 
 use v5.12.0;
 use mro 'c3';
@@ -196,6 +196,28 @@ has 'characters' => (
 EOT
 : sub {
 		return { index => ['А', 'Б', 'В', 'Г', 'Д', 'Є', 'Ж', 'Ѕ', 'З', 'И', 'І', 'К', 'Л', 'М', 'Н', 'ѺО', 'П', 'Р', 'С', 'Т', 'Ꙋ', 'Ф', 'Х', 'Ѡ', 'Ѿ', 'Ц', 'Ч', 'Ш', 'Щ', 'Ъ', 'Ы', 'Ь', 'Ѣ', 'Ю', 'Ѫ', 'ꙖѦ', 'Ѯ', 'Ѱ', 'Ѳ', 'Ѵ'], };
+},
+);
+
+
+has 'all_characters' => (
+	is			=> 'ro',
+	isa			=> HashRef,
+	init_arg	=> undef,
+	default		=> $^V ge v5.18.0
+	? eval <<'EOT'
+	sub {
+		return {
+			auxiliary => [qw<џ ѥ ѩ ѭ ҁ ҄ ҈ ҉ ҥ ‌ ‍ ⷫ ⷮ ⷰ ⷲ ⷳ ⷵ ⷶ ⷷ ⷸ ⷹ ⷺ ⷻ ⷼ ⷽ ⷾ ⷿ ꙃ ꙅ ꙇ ꙉ ꙏ ꙑ ꙓ ꙕ ꙙ ꙛ ꙝ ꙟ ꙡ ꙣ ꙥ ꙧ ꙩ ꙫ ꙭ ꙮ ꙯ ꙰ ꙱ ꙲ ꙴ ꙵ ꙶ ꙷ ꙸ ꙹ ꙺ ꙻ ꚙ ꚛ ꚞ ꚟ ︮ ︯>],
+			index => ['А', 'Б', 'В', 'Г', 'Д', 'Є', 'Ж', 'Ѕ', 'З', 'И', 'І', 'К', 'Л', 'М', 'Н', 'ѺО', 'П', 'Р', 'С', 'Т', 'Ꙋ', 'Ф', 'Х', 'Ѡ', 'Ѿ', 'Ц', 'Ч', 'Ш', 'Щ', 'Ъ', 'Ы', 'Ь', 'Ѣ', 'Ю', 'Ѫ', 'ꙖѦ', 'Ѯ', 'Ѱ', 'Ѳ', 'Ѵ'],
+			main => [qw<а б в г д е ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь ю є ѕ і ї ѡ ѣ ѧ ѫ ѯ ѱ ѳ ѵ ѷ ѻ ѽ ѿ ҂ ҃ ҇ ⷠ ⷡ ⷢ ⷣ ⷤ ⷥ ⷦ ⷧ ⷨ ⷩ ⷪ ⷬ ⷭ ⷯ ⷱ ⷴ ⸯ ꙁ ꙋ ꙍ ꙗ ꙽ ꙿ>],
+			numbers => [qw<% + > , ',' , qw< - 0 1 2 3 4 5 6 7 8 9   ‑ ‰>],
+			punctuation => [qw<! ( ) > , ',' , qw< - . / : ; ? _ ‐ ‑ – — ⹃ ꙳ ꙾>],
+		};
+	},
+EOT
+: sub {
+		return { index => ['А', 'Б', 'В', 'Г', 'Д', 'Є', 'Ж', 'Ѕ', 'З', 'И', 'І', 'К', 'Л', 'М', 'Н', 'ѺО', 'П', 'Р', 'С', 'Т', 'Ꙋ', 'Ф', 'Х', 'Ѡ', 'Ѿ', 'Ц', 'Ч', 'Ш', 'Щ', 'Ъ', 'Ы', 'Ь', 'Ѣ', 'Ю', 'Ѫ', 'ꙖѦ', 'Ѯ', 'Ѱ', 'Ѳ', 'Ѵ'] };
 },
 );
 

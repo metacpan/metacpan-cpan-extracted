@@ -13,7 +13,9 @@ run(...)
     const char *out_path;
     SSize_t seeds, lengths = 0;
     void (*before)(int);
-    SV *seed = NULL, *size_high = NULL;
+    SV *seed = NULL, *size_high = NULL, *tag = NULL;
+    const vidfrm_abi_item *listed = NULL;
+    size_t listed_count = 0;
     I32 i;
     int options = 1, code, why = 0, key = 0, said, count, failed = 0, wrote;
     uint32_t frames, n, checked = 0;
@@ -23,6 +25,7 @@ run(...)
     memset(&asked, 0, sizeof asked);
     asked.colours = (AV *)sv_2mortal((SV *)newAV());
     asked.seeds   = (AV *)sv_2mortal((SV *)newAV());
+    asked.tags    = (AV *)sv_2mortal((SV *)newAV());
     RETVAL = 0;
     /* The arguments. An option takes its value from the next argument,
      * or from after an equals sign. Two dashes alone end the options. */
@@ -107,6 +110,14 @@ run(...)
             slot = &asked.eye;
         else if (strEQ(text, "--lens"))
             slot = &asked.lens;
+        else if (strEQ(text, "--tag"))
+            slot = &tag;
+        else if (strEQ(text, "--cover"))
+            slot = &asked.cover;
+        else if (strEQ(text, "--recipe"))
+            flag = &asked.recipe;
+        else if (strEQ(text, "--chapters"))
+            flag = &asked.chapters;
         else if (strEQ(text, "--no-play"))
             flag = &asked.no_play;
         else if (strEQ(text, "--check"))
@@ -146,6 +157,41 @@ run(...)
         if (slot == &seed) {
             /* One seed after another makes a chain of them. */
             av_push(asked.seeds, newSVpv(value, 0));
+        } else if (slot == &tag) {
+            /* A tag is its name, an equals sign and its value. The value
+             * is text where it is UTF-8, as a terminal gives it. track
+             * and disc are two numbers with a stroke between. */
+            const char *equals = strchr(value, '='), *stroke;
+            SV *name, *said_value;
+            SSize_t n;
+            int twice = 0;
+
+            if (!equals || equals == value) {
+                RETVAL = cli_wrong(aTHX_ "--tag takes %s", "NAME=VALUE");
+                break;
+            }
+            name = newSVpvn(value, (STRLEN)(equals - value));
+            for (n = 0; n <= av_len(asked.tags); n += 2)
+                twice |= sv_eq(name, *av_fetch(asked.tags, n, 0));
+            av_push(asked.tags, name);
+            if (twice) {
+                RETVAL = cli_wrong(aTHX_ "--tag %s was given twice", SvPV_nolen(name));
+                break;
+            }
+            equals++;
+            stroke = strchr(equals, '/');
+            if (stroke && (strEQ(SvPV_nolen(name), "track") || strEQ(SvPV_nolen(name), "disc"))) {
+                AV *pair = newAV();
+
+                av_push(pair, newSVpvn(equals, (STRLEN)(stroke - equals)));
+                av_push(pair, newSVpv(stroke + 1, 0));
+                said_value = newRV_noinc((SV *)pair);
+            } else {
+                said_value = newSVpv(equals, 0);
+                if (text_held((const uint8_t *)equals, strlen(equals)))
+                    SvUTF8_on(said_value);
+            }
+            av_push(asked.tags, said_value);
         } else if (slot == &asked.seconds) {
             /* A number, or one for each seed with commas between. */
             const char *at = value;
@@ -165,7 +211,7 @@ run(...)
                 break;
             }
             asked.seconds = sv_2mortal(newSVpv(value, 0));
-        } else if (slot != &asked.out && slot != &asked.mirrors && slot != &asked.still && slot != &asked.tile && slot != &asked.eye) {
+        } else if (slot != &asked.out && slot != &asked.mirrors && slot != &asked.still && slot != &asked.tile && slot != &asked.eye && slot != &asked.cover) {
             /* A number, or two: for the rate with a stroke between, and
              * for the size, which is then a width and a height, with an x. */
             const char *stroke = second ? strchr(value, slot == &asked.size ? 'x' : '/') : NULL;
@@ -206,6 +252,10 @@ run(...)
         XSRETURN_IV(cli_wrong(aTHX_ "%s needs a value", "--out"));
     if (asked.frame && !asked.still && !asked.tile)
         XSRETURN_IV(cli_wrong(aTHX_ "--frame says which frame %s", "--still or --tile writes"));
+    /* What a video says of itself is said of a video. */
+    if ((asked.still || asked.tile) && !asked.out && (av_len(asked.tags) >= 0 || asked.cover || asked.recipe || asked.chapters))
+        XSRETURN_IV(cli_wrong(aTHX_ "%s is of the video, and --still or --tile with no --out writes none",
+                              av_len(asked.tags) >= 0 ? "--tag" : asked.cover ? "--cover" : asked.recipe ? "--recipe" : "--chapters"));
     /* With no seed, one from the clock, printed so that it can be given
      * back. */
     if (av_len(asked.seeds) < 0) {
@@ -374,6 +424,31 @@ run(...)
     sv_2mortal(object);
     k = handle_of(aTHX_ "kaleidoscope", object);
     frames = kaleid_frames_of(k);
+    /* What the video is to say of itself, made a list of items now: a
+     * mistake in it is said before anything is played or written. */
+    if (av_len(asked.tags) >= 0 || asked.cover || asked.recipe || asked.chapters) {
+        HV *meta = newHV();
+        SV *whole = sv_2mortal(newRV_noinc((SV *)meta)), *said_of_it;
+        SSize_t n;
+
+        for (n = 0; n < av_len(asked.tags); n += 2)
+            (void)hv_store_ent(meta, *av_fetch(asked.tags, n, 0), newSVsv(*av_fetch(asked.tags, n + 1, 0)), 0);
+        if (asked.cover) {
+            SV *picture = cli_file(aTHX_ SvPV_nolen(asked.cover));
+
+            if (!picture) {
+                PerlIO_printf(PerlIO_stderr(), "kaleidoscope: %s could not be read: %s\n", SvPV_nolen(asked.cover), Strerror(errno));
+                XSRETURN_IV(1);
+            }
+            (void)hv_stores(meta, "cover", newSVsv(picture));
+        }
+        said_of_it = said_of(aTHX_ handle_whole(aTHX_ "kaleidoscope", object), whole, asked.recipe ? &PL_sv_yes : NULL, asked.chapters ? &PL_sv_yes : NULL);
+        listed     = items_of(aTHX_ "kaleidoscope", said_of_it, k, &listed_count, 1);
+        if (!listed) {
+            cli_said(aTHX_ ERRSV);
+            XSRETURN_IV(1);
+        }
+    }
     if (asked.about) {
         /* Each seed, then everything `about` holds, a name and a value a
          * line, and for a chain what each of its seeds chose. */
@@ -466,7 +541,7 @@ run(...)
     /* The file, and then the two checks where they were asked for. */
     progress.doing = "kaleidoscope: writing";
     progress.shown = PerlLIO_isatty(2);
-    code  = kaleid_write(k, out_path, cli_each, &progress, &written, &why);
+    code  = kaleid_write_with(k, out_path, listed, listed_count, cli_each, &progress, &written, &why);
     wrote = code == KALEID_OK;
     cli_progress_ended(aTHX_ &progress);
     if (asked.check && wrote) {
