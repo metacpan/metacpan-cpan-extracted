@@ -2,7 +2,7 @@ use strict;
 use warnings;
 
 package Locale::Simple::Scraper::Parser;
-our $VERSION = '0.200';
+our $VERSION = '0.201';
 # ABSTRACT: parser to finds translation tokens in a code file
 
 use base qw( Parser::MGC );
@@ -71,7 +71,11 @@ sub call {
         push @{ $self->found }, { func => $func, args => $arguments, line => $line };
     }
     catch {
-        die $_ if !eval { $_->isa( "Parser::MGC::Failure" ) };
+        # UNIVERSAL::isa as a function, not the isa method: once the infix
+        # isa operator has run on a class, perl 5.32 no longer finds that
+        # method for it ("Can't locate object method"), and Parser::MGC
+        # runs that operator on every failure it catches from perl 5.32 on.
+        die $_ if !( ref $_ and UNIVERSAL::isa( $_, "Parser::MGC::Failure" ) );
         $self->warn_failure( $_ );
     };
 
@@ -565,7 +569,7 @@ Locale::Simple::Scraper::Parser - parser to finds translation tokens in a code f
 
 =head1 VERSION
 
-version 0.200
+version 0.201
 
 =head1 SUPPORT
 
@@ -584,7 +588,7 @@ Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2026 by Torsten Raudssus L<https://raudssus.de/>.
+This software is Copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software, licensed under:
 

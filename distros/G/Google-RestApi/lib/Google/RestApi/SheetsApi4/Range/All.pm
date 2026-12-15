@@ -2,7 +2,7 @@ package Google::RestApi::SheetsApi4::Range::All;
 
 # TODO: getting and setting values is tested, formatting requests are not.
 
-our $VERSION = '2.2.7';
+our $VERSION = '2.2.8';
 
 use Google::RestApi::Setup;
 

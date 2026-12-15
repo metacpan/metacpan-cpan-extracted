@@ -1,0 +1,365 @@
+use strict;
+use warnings;
+
+# What dig and dig_m share: checking the steps, stopping, context and
+# exceptions. 30-walk-dig.t and 30-walk-dig_m.t each run this script with
+# their function's name, so both meet every case here
+
+use Test::More tests => 9;
+
+use FindBin ();
+
+use Data::Dig qw(dig dig_m);
+
+use lib "$FindBin::Bin/lib";
+use Local::Fixture::Autoloaded;
+use Local::Fixture::DiggableRecord;
+use Local::Fixture::Record;
+use Local::Test::Dig qw(dig_generic_is dig_generic_dies);
+use Local::TestData;
+
+my ($function_name) = @ARGV;
+my %function_named  = ( dig => \&dig, dig_m => \&dig_m );
+my $function        = defined $function_name && $function_named{$function_name}
+    or die "Usage: $0 dig|dig_m\n";
+
+subtest "$function_name(..., undef or reference step, ...) throws" => sub {
+    plan tests => 4;
+
+    my $test_data = Local::TestData->new;
+
+    my $order_def = $test_data->define_object(
+        name  => 'order',
+        class => 'Local::Fixture::Record',
+        new   => { city => 'Oakland' },
+    );
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => 'an undef step',
+        start_def          => $order_def,
+        steps              => [ 'no_such_method', undef ],
+        expected_exception => "$function_name: step 2 is undef",
+    );
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => 'an ARRAY reference step',
+        start_def          => $order_def,
+        steps              => [ 'no_such_method', ['city'] ],
+        expected_exception => "$function_name: step 2 is a reference, not a method name, hash key or array index",
+    );
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => 'a HASH reference step',
+        start_def          => $order_def,
+        steps              => [ 'no_such_method', { city => 1 } ],
+        expected_exception => "$function_name: step 2 is a reference, not a method name, hash key or array index",
+    );
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => 'a reference step, even when the start is undef',
+        start_def          => undef,
+        steps              => [ 'no_such_method', ['city'] ],
+        expected_exception => "$function_name: step 2 is a reference, not a method name, hash key or array index",
+    );
+};
+
+subtest "$function_name(undef or lone start, ...) returns" => sub {
+    plan tests => 3;
+
+    my $test_data = Local::TestData->new;
+
+    my $order_def = $test_data->define_object(
+        name  => 'order',
+        class => 'Local::Fixture::Record',
+        new   => { city => 'Oakland' },
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'an undef start returns nothing',
+        start_def         => undef,
+        steps             => ['city'],
+        expected_returned => [],
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'no steps returns the start',
+        start_def         => $order_def,
+        steps             => [],
+        expected_returned => [$order_def],
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'no steps and a false start returns the start',
+        start_def         => 0,
+        steps             => [],
+        expected_returned => [0],
+    );
+};
+
+subtest "$function_name(false start, ...) throws" => sub {
+    plan tests => 2;
+
+    my $test_data = Local::TestData->new;
+
+    # Perl's own message for 0->city, as the Perl running the tests words it
+    my $expected_perl_error = eval { 0->city; 1 } ? 'no error' : $@;
+    $expected_perl_error =~ s/[ ]at[ ].+[ ]line[ ]\d+[.]\n\z//x;
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => 'a start of 0 is not a stop, and the first step is taken',
+        start_def          => 0,
+        steps              => ['city'],
+        expected_exception => "$function_name: step 1, 'city': $expected_perl_error",
+    );
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => q{a start of '' is not a stop, and the first step is taken},
+        start_def          => '',
+        steps              => ['city'],
+        expected_exception => qq{$function_name: step 1, 'city': Can't call method "city" without a package or object reference},
+    );
+};
+
+subtest "$function_name(..., false value part-way, ...) returns" => sub {
+    plan tests => 3;
+
+    my $test_data = Local::TestData->new;
+
+    my $order_def = $test_data->define_object(
+        name  => 'order',
+        class => 'Local::Fixture::Record',
+        new   => { city => 0, name => undef },
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'undef part-way returns nothing',
+        start_def         => $order_def,
+        steps             => [qw(name length)],
+        expected_returned => [],
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'a false last step is returned',
+        start_def         => $order_def,
+        steps             => ['city'],
+        expected_returned => [0],
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'an undef last step is returned',
+        start_def         => $order_def,
+        steps             => ['name'],
+        expected_returned => [undef],
+    );
+};
+
+subtest "$function_name(..., false value part-way, ...) throws" => sub {
+    plan tests => 1;
+
+    my $test_data = Local::TestData->new;
+
+    my $order_def = $test_data->define_object(
+        name  => 'order',
+        class => 'Local::Fixture::Record',
+        new   => { customer => '' },
+    );
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => q{'' part-way is not a stop, and the next step is taken},
+        start_def          => $order_def,
+        steps              => [qw(customer address)],
+        expected_exception =>
+            qq{$function_name: step 2, 'address': Can't call method "address" without a package or object reference},
+    );
+};
+
+subtest "$function_name(..., 0 part-way, ...) throws" => sub {
+    plan tests => 1;
+
+    my $test_data = Local::TestData->new;
+
+    my $order_def = $test_data->define_object(
+        name  => 'order',
+        class => 'Local::Fixture::Record',
+        new   => { city => 0 },
+    );
+
+    # Perl's own message for 0->address, as the Perl running the tests words it
+    my $expected_perl_error = eval { 0->address; 1 } ? 'no error' : $@;
+    $expected_perl_error =~ s/[ ]at[ ].+[ ]line[ ]\d+[.]\n\z//x;
+
+    dig_generic_dies(
+        test_data          => $test_data,
+        function_name      => $function_name,
+        why                => '0 part-way is not a stop, and the next step is taken',
+        start_def          => $order_def,
+        steps              => [qw(city address)],
+        expected_exception => "$function_name: step 2, 'address': $expected_perl_error",
+    );
+};
+
+subtest "$function_name(...) in each context" => sub {
+    plan tests => 8;
+
+    my $test_data = Local::TestData->new;
+
+    my $tagged_order_def = $test_data->define_object(
+        name  => 'tagged_order',
+        class => 'Local::Fixture::Record',
+        new   => { tags => [qw(new paid)] },
+    );
+
+    my $empty_order_def = $test_data->define_object(
+        name  => 'empty_order',
+        class => 'Local::Fixture::Record',
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'a last step that returns a list, in list context',
+        start_def         => $tagged_order_def,
+        steps             => ['tags'],
+        return_context    => 'list',
+        expected_returned => [qw(new paid)],
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'a last step that returns a list, in scalar context',
+        start_def         => $tagged_order_def,
+        steps             => ['tags'],
+        return_context    => 'scalar',
+        expected_returned => 2,
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'a stop gives an empty list in list context',
+        start_def         => $empty_order_def,
+        steps             => [qw(customer city)],
+        return_context    => 'list',
+        expected_returned => [],
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'a stop gives undef in scalar context',
+        start_def         => $empty_order_def,
+        steps             => [qw(customer city)],
+        return_context    => 'scalar',
+        expected_returned => undef,
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'an undef start gives undef in scalar context',
+        start_def         => undef,
+        steps             => ['city'],
+        return_context    => 'scalar',
+        expected_returned => undef,
+    );
+
+    dig_generic_is(
+        test_data         => $test_data,
+        function_name     => $function_name,
+        why               => 'a step before the last runs in scalar context',
+        start_def         => $empty_order_def,
+        steps             => [qw(note_context last_context)],
+        return_context    => 'list',
+        expected_returned => ['scalar'],
+    );
+
+    # The last step's context shows only on the record afterwards
+    my $list_order = Local::Fixture::Record->new;
+    my @list       = $function->( $list_order, 'note_context' );
+    is( $list_order->last_context, 'list', 'the last step runs in list context' );
+
+    my $void_order = Local::Fixture::Record->new;
+    $function->( $void_order, 'note_context' );
+    is( $void_order->last_context, 'void', 'the last step runs in void context' );
+};
+
+subtest "$function_name(...) when a step throws" => sub {
+    plan tests => 7;
+
+    my $order = Local::Fixture::Record->new;
+
+    my $string_error = eval { $function->( $order, 'fail_with_string' ); 1 } ? 'lived' : $@;
+    is( $string_error, "failed in a method\n", q{a method's string exception is rethrown untouched} );
+
+    my $exception = eval { $function->( $order, 'fail_with_object' ); 1 } ? 'lived' : $@;
+    isa_ok( $exception, 'Local::Fixture::Record', q{a method's exception object} );
+    is( $exception->name, 'an exception object', 'the exception object is rethrown untouched' );
+
+    is( $function->( Local::Fixture::Autoloaded->new, 'anything' ), 'autoloaded anything', 'a method from AUTOLOAD is called' );
+
+    # Older Carp ends a croak without a period, and, depending on its
+    # version, may add the last filehandle read
+    my $missing_method
+        = qq{$function_name: step 1, 'missing': Can't locate object method "missing" via package "Local::Fixture::Record"};
+
+    my $line                 = __LINE__ + 1;
+    my $missing_method_error = eval { $function->( $order, q{missing} ); 1 } ? q{lived} : $@;
+    my $at_line              = qr{ [ ] at [ ] \Q${\__FILE__}\E [ ] line [ ] $line }x;
+    like(
+        $missing_method_error,
+        qr{ \A \Q$missing_method\E $at_line \.? \n \z }x,
+        q{Perl's own error is croaked from the caller's line}
+    );
+
+    # Perl adds the last filehandle read to its own message, which is removed
+    open my $fh, '<', \"one line\n" or die "Can't open an in-memory file: $!";
+    my $read_line = <$fh>;
+    $line = __LINE__ + 1;
+    my $error = eval { $function->( $order, q{missing} ); 1 } ? q{lived} : $@;
+    close $fh or die "Can't close an in-memory file: $!";
+
+    $at_line = qr{ [ ] at [ ] \Q${\__FILE__}\E [ ] line [ ] $line }x;
+    my $last_read = qr{ , [ ] <\$fh> [ ] line [ ] 1 }x;
+    like(
+        $error,
+        qr{ \A \Q$missing_method\E $at_line $last_read? \.? \n \z }x,
+        q{Perl's own error is croaked from the caller's line after a read from a filehandle}
+    );
+
+    is( $function->( $order, 'nothing' ), undef, 'a method that returns nothing gives undef in scalar context' );
+};
+
+subtest "\$object->$function_name(...)" => sub {
+    plan tests => 1;
+
+    my $order = Local::Fixture::DiggableRecord->new( customer => Local::Fixture::Record->new( city => 'Oakland' ) );
+
+    is( $order->$function_name(qw(customer city)), 'Oakland', "$function_name works as a method once imported into a class" );
+};

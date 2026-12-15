@@ -1,0 +1,9 @@
+Revision history for Perl module Text::MultiMarkdown6::XS
+
+6.001 2026-12-15T09:33:23Z
+	* initial release of Perl wrapper for Fletcher T. Penney's libMultiMarkdown v6
+
+6.001 not yet released
+	* First version, split out of Text::MultiMarkdown. It wraps the
+	MultiMarkdown-6 C library (6.8.0), with HTML and MMD output only,
+	and converts only strings.

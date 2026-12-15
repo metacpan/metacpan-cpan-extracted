@@ -21,8 +21,8 @@ use Database::BI::Model::DataSource;
 use Database::BI::Tutorial;
 
 # version->declare here alone: this is VERSION_FROM, and with it MakeMaker
-# writes 0.026.0 into META; a plain dotted string becomes v0.026.0 there.
-use version; our $VERSION = version->declare('0.026.0');
+# writes 0.026.1 into META; a plain dotted string becomes v0.026.1 there.
+use version; our $VERSION = version->declare('0.026.1');
 
 # The roadmap after 0.021.0, from its gap analysis (2026-11-06).
 #
@@ -135,7 +135,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 =head1 VERSION
 
-0.026.0
+0.026.1
 
 =head1 DESCRIPTION
 

@@ -6,7 +6,7 @@ use strict;
 use Carp qw(croak cluck);
 use File::Spec;
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2018-10-08';
 
 sub new {
@@ -54,8 +54,8 @@ sub set_index {
     return unless ( -e "$table_path.$adb->{db_ext}" );
 
     # 1. Clean up previous index files on physical storage and RAM-disk before rebuilding
-    my @idx_exts = qw( inx src fld fac slg unq ajw ajn );
-    for my $ext (@idx_exts) {
+    my @idx_exts = qw( inx src fld fac slg unq ajx );
+    for my $ext ( @idx_exts, qw( ajw ajn ) ) {
         my $p_file = "$table_path.$ext";
         if ( -e $p_file ) {
             $adb->table_close($p_file);
@@ -65,7 +65,7 @@ sub set_index {
     if ( $adb->ramdisk_is_mounted() ) {
         my $rm_path = $adb->ramdisk_path($tableid);
         if ($rm_path) {
-            for my $ext (@idx_exts) {
+            for my $ext ( @idx_exts, qw( ajw ajn ) ) {
                 my $rm_file = "$rm_path.$ext";
                 if ( -e $rm_file ) {
                     $adb->table_close($rm_file);
@@ -138,9 +138,9 @@ sub set_index {
         $adb->unique_add( $table_path, $table_info, \@records );
     }
 
-    # 10. Create suggest index (.ajw, .ajn)
+    # 10. Create suggest index (.ajx)
     if ( exists( $table_info->{suggest_block} ) ) {
-        $self->{say} .= "    - Rebuilding suggest index (.ajw, .ajn)...\n";
+        $self->{say} .= "    - Rebuilding suggest index (.ajx)...\n";
         my $ok = $self->set_suggest( $tableid, @records );
     }
 
@@ -278,7 +278,7 @@ sub set_readall {
         $adb->table_close($tmp_path);
         $adb->table_close($index_path);
         unlink($index_path);
-        rename( $tmp_path, $index_path ) or do {
+        $adb->os_atomic_rename( $tmp_path, $index_path ) or do {
             require File::Copy;
             File::Copy::move( $tmp_path, $index_path );
         };
@@ -438,7 +438,7 @@ sub set_search {
         $adb->table_close($tmp_path);
         $adb->table_close($file_path);
         unlink($file_path);
-        rename( $tmp_path, $file_path ) or do {
+        $adb->os_atomic_rename( $tmp_path, $file_path ) or do {
             require File::Copy;
             File::Copy::move( $tmp_path, $file_path );
         };
@@ -590,7 +590,7 @@ sub set_fields {
         $adb->table_close($tmp_path);
         $adb->table_close($file_path);
         unlink($file_path);
-        rename( $tmp_path, $file_path ) or do {
+        $adb->os_atomic_rename( $tmp_path, $file_path ) or do {
             require File::Copy;
             File::Copy::move( $tmp_path, $file_path );
         };
@@ -697,7 +697,7 @@ sub set_filters {
     $adb->table_close($tmp_path);
     $adb->table_close($fac_path);
     unlink($fac_path);
-    rename( $tmp_path, $fac_path ) or do {
+    $adb->os_atomic_rename( $tmp_path, $fac_path ) or do {
         require File::Copy;
         File::Copy::move( $tmp_path, $fac_path );
     };
@@ -768,7 +768,7 @@ sub set_rwlnkall {
         $adb->table_close($tmp_path);
         $adb->table_close($slg_path);
         unlink($slg_path);
-        rename( $tmp_path, $slg_path ) or do {
+        $adb->os_atomic_rename( $tmp_path, $slg_path ) or do {
             require File::Copy;
             File::Copy::move( $tmp_path, $slg_path );
         };
@@ -1050,7 +1050,7 @@ sub check_search {
 }
 
 # $ok = $self->set_suggest( $tableid, @records );
-# Rebuilds .ajw and .ajn suggest index files from records
+# Rebuilds unified .ajx suggest index file (w:* and n:* keys) from records
 # ------------------------------------------------
 sub set_suggest {
     my ( $self, $tableid, @records ) = @_;
@@ -1060,12 +1060,10 @@ sub set_suggest {
     return unless $table_info && exists $table_info->{suggest_block};
 
     my $table_path = $adb->table_path($tableid);
-    my $ajw_path   = "${table_path}.ajw";
-    my $ajn_path   = "${table_path}.ajn";
-    my $tmp_ajw    = "$ajw_path.tmp";
-    my $tmp_ajn    = "$ajn_path.tmp";
+    my $ajx_path   = "${table_path}.ajx";
+    my $tmp_ajx    = "$ajx_path.tmp";
 
-    unlink $tmp_ajw, $tmp_ajn;
+    unlink $tmp_ajx;
 
     # 1. Identify RDBM blocks and prepare pre-fetch
     my %rdbm_blocks;
@@ -1114,7 +1112,7 @@ sub set_suggest {
 
     my ( $word_freq, $transitions ) = $adb->_extract_words_and_transitions( @all_sentences );
 
-    # 4. Build .ajw (Word prefix index)
+    # 4. Build w:* (Word prefix index) and n:* (Next word transitions) into .ajx
     my %ajw_buckets;
     for my $norm ( keys %$word_freq ) {
         my $disp = $word_freq->{$norm}{disp};
@@ -1134,7 +1132,7 @@ sub set_suggest {
         }
     }
 
-    my @ajw_records;
+    my @ajx_records;
     for my $pfx ( keys %ajw_buckets ) {
         my $bucket = $ajw_buckets{$pfx};
         my @sorted = sort {
@@ -1143,24 +1141,10 @@ sub set_suggest {
         } keys %$bucket;
         @sorted = @sorted[0 .. 9] if @sorted > 10;
         my @payload = map { $bucket->{$_} } @sorted;
-        push @ajw_records, [ $pfx, $adb->db_encode(\@payload) ];
+        push @ajx_records, [ "w:$pfx", $adb->db_encode(\@payload) ];
     }
 
-    if (@ajw_records) {
-        $adb->table_write($tmp_ajw) or return 0;
-        $adb->recs_put( $tmp_ajw, @ajw_records );
-        $adb->table_close($tmp_ajw);
-        $adb->table_close($ajw_path);
-        unlink $ajw_path;
-        rename( $tmp_ajw, $ajw_path ) or do {
-            require File::Copy;
-            File::Copy::move( $tmp_ajw, $ajw_path );
-        };
-        $self->{say} .= "          * $ajw_path \n";
-    }
-
-    # 5. Build .ajn (Next word transitions)
-    my @ajn_records;
+    # 5. Build n:* (Next word transitions)
     for my $norm1 ( keys %$transitions ) {
         my $targets = $transitions->{$norm1};
         my @sorted = sort {
@@ -1171,20 +1155,29 @@ sub set_suggest {
         my @payload = map {
             [ $targets->{$_}->{disp}, $targets->{$_}->{cnt}, $_ ]
         } @sorted;
-        push @ajn_records, [ $norm1, $adb->db_encode(\@payload) ];
+        push @ajx_records, [ "n:$norm1", $adb->db_encode(\@payload) ];
     }
 
-    if (@ajn_records) {
-        $adb->table_write($tmp_ajn) or return 0;
-        $adb->recs_put( $tmp_ajn, @ajn_records );
-        $adb->table_close($tmp_ajn);
-        $adb->table_close($ajn_path);
-        unlink $ajn_path;
-        rename( $tmp_ajn, $ajn_path ) or do {
+    # Clean up legacy .ajw / .ajn files if present
+    for my $legacy_ext ( qw( ajw ajn ) ) {
+        my $legacy_file = "${table_path}.${legacy_ext}";
+        if ( -e $legacy_file ) {
+            $adb->table_close($legacy_file);
+            unlink $legacy_file;
+        }
+    }
+
+    if (@ajx_records) {
+        $adb->table_write($tmp_ajx) or return 0;
+        $adb->recs_put( $tmp_ajx, @ajx_records );
+        $adb->table_close($tmp_ajx);
+        $adb->table_close($ajx_path);
+        unlink $ajx_path;
+        $adb->os_atomic_rename( $tmp_ajx, $ajx_path ) or do {
             require File::Copy;
-            File::Copy::move( $tmp_ajn, $ajn_path );
+            File::Copy::move( $tmp_ajx, $ajx_path );
         };
-        $self->{say} .= "          * $ajn_path \n";
+        $self->{say} .= "          * $ajx_path \n";
     }
 
     return 1;

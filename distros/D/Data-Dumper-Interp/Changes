@@ -1,5 +1,6 @@
 (Recent) Revision history for Perl extension Data-Dumper-Interp
 
+8.004 - fix addrvis tests
 8.003 - doc tweaks; updated common test library.
         Optional "hd" arg to addrvis ("d", "h", or "hd" for decimal, hex or both)
 8.002 - Fix crash with arithmetic overloads which don't work with

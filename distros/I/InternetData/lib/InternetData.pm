@@ -21,7 +21,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.3.0';
+our $VERSION = '2.3.1';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -29,6 +29,11 @@ use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
 # The most addresses POST /batch takes in one call; a larger batch is sent in
 # chunks of this size.
 use constant BATCH_MAX => 1000;
+
+# The most bytes of a JSON answer the client reads, inflated bytes included: the
+# largest the API serves is about 5 MB (an AS announcing 23,000 prefixes), and a
+# batch of 1000 full answers about 3.4 MB.
+use constant MAX_ANSWER => 16 * 1024 * 1024;
 
 # Seconds before the first retry; each later one waits twice the one before.
 use constant BACKOFF_BASE => 0.25;
@@ -940,7 +945,7 @@ sub _is_day {
 
 sub _get_p {
     my ($self, $url, $timeout) = @_;
-    return $self->_start_p($self->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
+    return $self->_bounded_p($self->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
 }
 
 # The one request with a body: the batch. Mojo encodes the JSON and sets the
@@ -948,7 +953,30 @@ sub _get_p {
 sub _post_p {
     my ($self, $url, $body, $timeout) = @_;
     my $tx = $self->{ua}->build_tx(POST => $url => $self->_headers => json => $body);
-    return $self->_start_p($tx, $timeout);
+    return $self->_bounded_p($tx, $timeout);
+}
+
+# _start_p for a request whose answer is read as JSON, held to MAX_ANSWER bytes.
+# From Mojolicious 9.55 the limit counts a gzipped answer's inflated bytes, and
+# Mojo's own is 2 GiB. Set on the transaction, since the agent's max_response_size
+# would reach the dataset transfer too; a lower one from the environment or the
+# caller's agent stays.
+sub _bounded_p {
+    my ($self, $tx, $timeout) = @_;
+    my $held = $tx->res->max_message_size;
+    $tx->res->max_message_size(MAX_ANSWER) unless $held && $held < MAX_ANSWER;
+    return $self->_start_p($tx, $timeout)->catch(sub {
+        my $error = shift;
+        my $limit = $tx->res->error;
+        die $error unless $limit && ($limit->{message} // '') eq 'Maximum message size exceeded';
+        # An answer the client refuses to read is unreadable like any other, so
+        # it is retried like one.
+        die InternetData::Error->new(
+            kind => 'server_error', status => $tx->res->code,
+            message => "the API's answer is larger than " . $tx->res->max_message_size
+                . ' bytes, counting its inflated size',
+        );
+    });
 }
 
 sub _headers {
@@ -1070,8 +1098,8 @@ before writing an C<if>.
 
 Your API key: create a free one in the L<console|https://app.internetdata.io>. A
 free key answers the basics on its organization's quota, and past the quota each
-lookup raises C<quota_exceeded> (see L</lookup>). The Data plan answers every
-field, and a batch needs a paid plan. The database calls need a key carrying the
+lookup raises C<quota_exceeded> (see L</lookup>). A paid plan answers more, and a
+batch needs one. The database calls need a key carrying the
 C<db.download> scope, and keys are default-deny, so an existing key reaches them
 only once the scope is added to it.
 The key is trimmed, so one read from a file with its newline works; a key still
@@ -1153,7 +1181,7 @@ C<user_agent> is the C<User-Agent> header of the request you are deciding on:
     my $result = $client->lookup($ip, user_agent => $ua_header);
     $result->user_agent->{verdict};   # verified, spoofed, unverifiable or not_bot
 
-On the Data plan the answer then carries
+On a paid plan that includes it the answer then carries
 L<InternetData::Result/user_agent>: the agent it names, and whether this address
 bears that out. An empty one is none, and one longer than 1024 characters is sent
 whole, since the API reads its first 1024. An answer to an agent is cached apart

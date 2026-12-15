@@ -1,0 +1,51 @@
+<p>Handle MultiMarkdown-style citations.</p>
+
+<p>This is a borrowed idea<a href="#cn:1" id="cnref:1" title="see citation" class="citation">(p. 23, 1)</a>.</p>
+
+<blockquote>
+<p>This is a cited blockquote without a page reference.<a href="#cn:2" id="cnref:2" title="see citation" class="citation">(2)</a>.</p>
+</blockquote>
+
+<p>And a plain paragraph.</p>
+
+<p>And a code block that is not a citation:</p>
+
+<pre><code>This is not a citation[p. 5][#Doe:1996].
+</code></pre>
+
+<p>And a work by Johnson that is not cited, but should be included in bibliography:
+</p>
+
+<p>And multiple citations.<a href="#cn:1" title="see citation" class="citation">(p. 3, 1)</a><a href="#cn:2" title="see citation" class="citation">(p. 10, 2)</a></p>
+
+<p>How about a citation within a footnote? <a href="#fn:1" id="fnref:1" title="see footnote" class="footnote"><sup>1</sup></a></p>
+
+<div class="footnotes">
+<hr />
+<ol>
+
+<li id="fn:1">
+<p>As described previously. <a href="#cn:2" title="see citation" class="citation">(p. 12, 2)</a> <a href="#fnref:1" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+</ol>
+</div>
+
+<div class="citations">
+<hr />
+<ol>
+
+<li id="cn:1">
+<p>John Doe. <em>Some Book</em>. Blog Books, 1996. <a href="#cnref:1" title="return to body" class="reversecitation">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="cn:2">
+<p>James Smith. Some interesting paper. <em>Some Journal</em>, 1(2): 101&#8211;123, 2005. <a href="#cnref:2" title="return to body" class="reversecitation">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="cn:3">
+<p>Bill Johnson. <em>Some Book</em>. Blog Books, 1996. <a href="#cnref:3" title="return to body" class="reversecitation">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+</ol>
+</div>

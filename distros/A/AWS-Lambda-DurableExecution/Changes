@@ -1,0 +1,11 @@
+Revision history for Perl extension AWS-Lambda-DurableExecution
+
+0.1.0 2026-12-14T17:03:41Z
+    - original version
+    - Support AWS Lambda durable functions.
+    - Add AWS::Lambda::DurableExecution::Test::LocalRunner to test durable functions locally.
+    - LocalRunner runs registered functions for chained invokes, replies to callbacks with on_callback,
+      advances the virtual clock in the order of due times, and applies the size limits of the service.
+    - LocalRunner injects checkpoint faults and records the history events.
+    - Add AWS::Lambda::DurableExecution::Test::CloudRunner to test deployed durable functions.
+    - Add invoke, get_durable_execution and get_durable_execution_history to AWS::Lambda::DurableExecution::Client.

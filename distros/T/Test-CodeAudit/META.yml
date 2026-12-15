@@ -1,7 +1,7 @@
 ---
 abstract: 'Test that a pattern appears nowhere in your code'
 author:
-  - 'Miller Hall'
+  - 'Miller Hall <tmhall@cpan.org>'
 build_requires:
   Exporter: '5.57'
   ExtUtils::MakeMaker: '0'
@@ -37,5 +37,5 @@ requires:
 resources:
   bugtracker: https://github.com/tmhall/perl-Test-CodeAudit/issues
   repository: https://github.com/tmhall/perl-Test-CodeAudit.git
-version: '0.040'
+version: '0.043'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

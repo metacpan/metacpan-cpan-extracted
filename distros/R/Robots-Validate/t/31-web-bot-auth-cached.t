@@ -79,7 +79,7 @@ ok !!%store && scalar(keys $store{Default}->%*) == 1, 'non-empty cache';
 
 my $key = join( $;, $env->{REMOTE_ADDR}, $env->{HTTP_USER_AGENT} );
 
-is $cache->get($key), [ 'crawler', 'test-crawler' ], "cached";
+is $cache->get($key), [ 'crawler', 'signature-agent.test', 'signature-agent' ], "cached";
 
 # The expiration will always be min( time + expires_in, expires_at )
 

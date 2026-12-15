@@ -1,0 +1,85 @@
+{
+   "abstract" : "Official Perl client for the LicenseChain license API",
+   "author" : [
+      "LicenseChain Team <support@licensechain.app>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "LicenseChain-SDK",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.48"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.48"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Crypt::JWT" : "0.034",
+            "Data::Dumper" : "0",
+            "Data::UUID" : "0",
+            "Digest::HMAC" : "1.03",
+            "Digest::SHA" : "5.8",
+            "Encode" : "0",
+            "Exporter" : "0",
+            "HTTP::Tiny" : "0",
+            "JSON" : "2.9",
+            "LWP::UserAgent" : "6",
+            "List::Util" : "0",
+            "MIME::Base64" : "0",
+            "POSIX" : "0",
+            "Scalar::Util" : "0",
+            "Time::HiRes" : "0",
+            "Time::Piece" : "0",
+            "Time::Seconds" : "0",
+            "Try::Tiny" : "0.3",
+            "URI" : "1.5",
+            "URI::Escape" : "0",
+            "perl" : "5.036"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::Exception" : "0.4",
+            "Test::MockObject" : "1.20180705",
+            "Test::More" : "0.98",
+            "Test::Warnings" : "0.026"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/LicenseChain/LicenseChain-Perl-SDK/issues"
+      },
+      "homepage" : "https://docs.licensechain.app/sdks/perl",
+      "license" : [
+         "https://raw.githubusercontent.com/LicenseChain/LicenseChain-Perl-SDK/main/LICENSE"
+      ],
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/LicenseChain/LicenseChain-Perl-SDK.git",
+         "web" : "https://github.com/LicenseChain/LicenseChain-Perl-SDK"
+      }
+   },
+   "version" : "v1.0.2",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

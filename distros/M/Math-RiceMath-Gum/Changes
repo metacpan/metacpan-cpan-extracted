@@ -1,0 +1,6 @@
+Revision history for Math-RiceMath-Gum
+
+v0.1.1 2026-12-14
+    - Use a strict CPAN version string.
+    - Add the metadata, the Changes file, the LICENSE file and the README.
+    - Bundle the test fixtures, so the tests run from an unpacked tarball.

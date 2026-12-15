@@ -1,21 +1,22 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 13;
 use File::Temp;
-use lib 't/lib';
-use TestHelpers qw( read_text );
+use lib 't';
+use Test::Utils qw( read_text );
 
 my $tmp = File::Temp->new();
 close $tmp;
 
 # Test "print" and "syswrite" to write/append a file, close $fh
 {
-  my $fh = new FileHandle::Unget(">" . $tmp->filename);
+  my $fh = FileHandle::Unget->new(">" . $tmp->filename);
   print $fh "first line\n";
   close $fh;
 
-  $fh = new FileHandle::Unget(">>" . $tmp->filename);
+  $fh = FileHandle::Unget->new(">>" . $tmp->filename);
   syswrite $fh, "second line\n";
   FileHandle::Unget::close($fh);
 
@@ -27,7 +28,7 @@ close $tmp;
 
 # Test input_line_number and scalar line reading, $fh->close
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   # 2
   is($fh->input_line_number(),0,'Input line number at start');
@@ -45,7 +46,7 @@ close $tmp;
 
 # Test array line reading, eof $fh
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   my @lines = <$fh>;
   # 5
@@ -63,7 +64,7 @@ close $tmp;
 
 # Test byte reading
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   my $buf;
   my $result = read($fh, $buf, 8);
@@ -78,7 +79,7 @@ close $tmp;
 
 # Test byte ->reading
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   my $buf;
   my $result = $fh->read($buf, 8);

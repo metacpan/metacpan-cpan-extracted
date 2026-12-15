@@ -1,5 +1,70 @@
 Revision history for yagg
 
+2.0100 2026-12-14
+  - The code follows one style: 120 columns, 2-space indents, separator
+    lines between subs and functions, a bare return at the end of subs
+    that return nothing, and no commented-out code. The generated code
+    is the same apart from comments and spacing.
+  - An output directory (-o) with a space or a % in its name failed to
+    build: yagg escaped the name as in a URL, and then ran make in the
+    current directory when it couldn't change to it. A local -o path is
+    now used as given, and yagg stops if it can't change to it.
+  - generate read a negative length, count or seed as a huge number, so
+    "generate -5" printed nothing and exited successfully, and it took
+    "7x" as 7. It now rejects them, and rejects -n with -R, as yagg does.
+  - yagg said only "No such file or directory" for a missing .yg or .lg
+    file. Its messages now name the file.
+  - yagg_check reused a generator and parser built by an older yagg after
+    only yagg's modules changed, such as after an upgrade. Its record of
+    what a build came from now covers yagg's modules too.
+  - The C++ uses nullptr instead of NULL.
+  - yagg -m and -r run "make progs", which builds only the generator,
+    instead of "make", which also built the test programs for the
+    generator's library: about a third of the files. Run "make" in the
+    output directory for those.
+  - A make that keeps only whole seconds of file times, such as macOS's
+    make 3.81, could link objects built for the previous grammar when yagg
+    reused an output directory within a second of the last build. yagg now
+    moves the times of files from that second back one second before it
+    copies in a changed file.
+  - The tests take about a third of the time: they reuse one output
+    directory, so that the generator's library is compiled once per test
+    file, build without optimization, and skip bison's counterexample
+    search for the grammar where it reached its time limit. CI runs the
+    test files in parallel. "make test" took 6 min 15 s on 4 CPUs, now
+    2 min 22 s, or 1 min 36 s with HARNESS_OPTIONS=j4.
+  - Removed announce.sample, an old template for release announcements.
+  - Removed yagg::Grammar's ShowRules, Warnings, Summary, RulesTable, Head
+    and Tail methods, which Parse::Yapp's grammar class had and yagg never
+    used.
+  - yagg's documentation has an ALTERNATIVES section comparing it with
+    other grammar-based test generators.
+  - Generated generators build several times faster: PostgreSQL's grammar
+    in 10 s instead of 6.5 minutes, the ANSI C grammar in 3.4 s instead of
+    20 s (4 cores, -O3). What every nonterminal repeated, such as making
+    its productions, keeping $$ and caching its strings, is now in the
+    generator's library (generator/rule/production.h and
+    generated_nonterminal_rule.h), so a nonterminal is a table of its
+    productions plus a class for each production with an action. The
+    rules' code is written 50 rules to a file instead of one file per rule,
+    since each file spent most of its compile time on the same headers.
+    generate.cc sets up its rules from a table: one statement per rule had
+    made a function that took the compiler minutes. The generated strings
+    are the same. PostgreSQL's generated code went from 3,568 files and
+    1.05 million lines to 1,844 files and 170,000 lines.
+  - On a case-insensitive file system, such as macOS's, reusing an output
+    directory (-o) for a grammar whose symbol names differ from the last
+    one's only in case, like "A" and then "a", deleted the new code for
+    that symbol, and the build failed with "a.h: file not found".
+  - On a case-insensitive file system, a grammar with two rules or two
+    tokens whose names differ only in case, like "expr" and "EXPR", wrote
+    both headers to one file. yagg now escapes the header names in that
+    directory: each "_" becomes "__" and each capital letter gets a "_"
+    before it, so EXPR's header is _E_X_P_R.h. For a remote output
+    directory, yagg checks the file system through ssh. Other grammars,
+    and every grammar on a case-sensitive file system, keep the plain
+    names.
+
 2.0000 2026-12-12
   - On macOS, clang warned about Homebrew's gmpxx.h while building the
     generated code, which failed the tests that expect no warnings. GMP's

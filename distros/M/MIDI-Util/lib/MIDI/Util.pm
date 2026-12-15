@@ -3,14 +3,16 @@ our $AUTHORITY = 'cpan:GENE';
 
 # ABSTRACT: MIDI and music utilities
 
-our $VERSION = '0.1313';
+our $VERSION = '0.1400';
 
 use strict;
 use warnings;
 
+use Carp qw(croak);
 use File::Slurper qw(write_text);
-use List::Util qw(any first);
+use List::Util qw(first);
 use MIDI ();
+use MIDI::Score ();
 use MIDI::Simple ();
 use Music::Tempo qw(bpm_to_ms);
 use Music::Scales qw(%original_modes);
@@ -18,7 +20,8 @@ use Exporter 'import';
 
 use constant TICKS => 96; # nb: used when a score is not given
 
-our @EXPORT = qw(
+our @EXPORT = ();
+our @EXPORT_OK = qw(
     midi_dump
     reverse_dump
     midi_format
@@ -37,9 +40,52 @@ our @EXPORT = qw(
     TICKS
 );
 
+my %DUMPS = (
+    volume              => sub { +{ %MIDI::Simple::Volume } },
+    length              => sub { +{ %MIDI::Simple::Length } },
+    ticks               => sub { +{ map { $_ => $MIDI::Simple::Length{$_} * TICKS } keys %MIDI::Simple::Length } },
+    note                => sub { +{ %MIDI::Simple::Note } },
+    note2number         => sub { +{ %MIDI::note2number } },
+    number2note         => sub { +{ %MIDI::number2note } },
+    patch2number        => sub { +{ %MIDI::patch2number } },
+    number2patch        => sub { +{ %MIDI::number2patch } },
+    notenum2percussion  => sub { +{ %MIDI::notenum2percussion } },
+    percussion2notenum  => sub { +{ %MIDI::percussion2notenum } },
+    all_events          => sub { [ @MIDI::Event::All_events ] },
+    midi_events         => sub { [ @MIDI::Event::MIDI_events ] },
+    meta_events         => sub { [ @MIDI::Event::Meta_events ] },
+    text_events         => sub { [ @MIDI::Event::Text_events ] },
+    nontext_meta_events => sub { [ @MIDI::Event::Nontext_meta_events ] },
+);
+
+my %SPELLING = (
+    'C##' => [ 'D',  0 ],
+    'D##' => [ 'E',  0 ],
+    'E##' => [ 'F#', 0 ],
+    'F##' => [ 'G',  0 ],
+    'G##' => [ 'A',  0 ],
+    'A##' => [ 'B',  0 ],
+    'B##' => [ 'C#', 1 ],
+    'Cbb' => [ 'Bb', -1 ],
+    'Dbb' => [ 'C',  0 ],
+    'Ebb' => [ 'D',  0 ],
+    'Fbb' => [ 'Eb', 0 ],
+    'Gbb' => [ 'F',  0 ],
+    'Abb' => [ 'G',  0 ],
+    'Bbb' => [ 'A',  0 ],
+    'E#'  => [ 'F',  0 ],
+    'B#'  => [ 'C',  1 ],
+    'Cb'  => [ 'B',  -1 ],
+    'Fb'  => [ 'E',  0 ],
+);
+
 
 sub setup_score {
-    my %args = (
+    my (@args) = @_;
+
+    croak 'Odd number of arguments' if @args % 2;
+
+    my %defaults = (
         lead_in   => 4,
         volume    => 120,
         bpm       => 100,
@@ -47,8 +93,14 @@ sub setup_score {
         patch     => 0,
         octave    => 4,
         signature => '4/4',
-        @_,
     );
+
+    my %given = @args;
+
+    my @unknown = sort grep { !exists $defaults{$_} } keys %given;
+    croak 'Unknown arguments: ' . join ', ', @unknown if @unknown;
+
+    my %args = ( %defaults, %given );
 
     my $score = MIDI::Simple->new_score();
 
@@ -83,108 +135,30 @@ sub set_chan_patch {
 sub midi_dump {
     my ($key) = @_;
 
-    if ( lc $key eq 'volume' ) {
-        return {
-            map { $_ => $MIDI::Simple::Volume{$_} }
-                sort { $MIDI::Simple::Volume{$a} <=> $MIDI::Simple::Volume{$b} }
-                    keys %MIDI::Simple::Volume
-        };
-    }
-    elsif ( lc $key eq 'length' ) {
-        return {
-            map { $_ => $MIDI::Simple::Length{$_} }
-                sort { $MIDI::Simple::Length{$a} <=> $MIDI::Simple::Length{$b} }
-                    keys %MIDI::Simple::Length
-        };
-    }
-    elsif ( lc $key eq 'ticks' ) {
-        return {
-            map { $_ => $MIDI::Simple::Length{$_} * TICKS }
-                sort { $MIDI::Simple::Length{$a} <=> $MIDI::Simple::Length{$b} }
-                    keys %MIDI::Simple::Length
-        };
-    }
-    elsif ( lc $key eq 'note' ) {
-        return {
-            map { $_ => $MIDI::Simple::Note{$_} }
-                sort { $MIDI::Simple::Note{$a} <=> $MIDI::Simple::Note{$b} }
-                    keys %MIDI::Simple::Note
-        };
-    }
-    elsif ( lc $key eq 'note2number' ) {
-        return {
-            map { $_ => $MIDI::note2number{$_} }
-                sort { $MIDI::note2number{$a} <=> $MIDI::note2number{$b} }
-                    keys %MIDI::note2number
-        };
-    }
-    elsif ( lc $key eq 'number2note' ) {
-        return {
-            map { $_ => $MIDI::number2note{$_} }
-                sort { $a <=> $b }
-                    keys %MIDI::number2note
-        };
-    }
-    elsif ( lc $key eq 'patch2number' ) {
-        return {
-            map { $_ => $MIDI::patch2number{$_} }
-                sort { $MIDI::patch2number{$a} <=> $MIDI::patch2number{$b} }
-                    keys %MIDI::patch2number
-        };
-    }
-    elsif ( lc $key eq 'number2patch' ) {
-        return {
-            map { $_ => $MIDI::number2patch{$_} }
-                sort { $a <=> $b }
-                    keys %MIDI::number2patch
-        };
-    }
-    elsif ( lc $key eq 'notenum2percussion' ) {
-        return {
-            map { $_ => $MIDI::notenum2percussion{$_} }
-                sort { $a <=> $b }
-                    keys %MIDI::notenum2percussion
-        };
-    }
-    elsif ( lc $key eq 'percussion2notenum' ) {
-        return {
-            map { $_ => $MIDI::percussion2notenum{$_} }
-                sort { $MIDI::percussion2notenum{$a} <=> $MIDI::percussion2notenum{$b} }
-                    keys %MIDI::percussion2notenum
-        };
-    }
-    elsif ( lc $key eq 'all_events' ) {
-        return \@MIDI::Event::All_events;
-    }
-    elsif ( lc $key eq 'midi_events' ) {
-        return \@MIDI::Event::MIDI_events;
-    }
-    elsif ( lc $key eq 'meta_events' ) {
-        return \@MIDI::Event::Meta_events;
-    }
-    elsif ( lc $key eq 'text_events' ) {
-        return \@MIDI::Event::Text_events;
-    }
-    elsif ( lc $key eq 'nontext_meta_events' ) {
-        return \@MIDI::Event::Nontext_meta_events;
-    }
-    else {
-        return [];
-    }
+    $key //= '';
+
+    my $dump = $DUMPS{ lc $key }
+        or return [];
+
+    return $dump->();
 }
 
 
 sub reverse_dump {
     my ($name, $precision) = @_;
 
+    $name      //= '';
     $precision //= -1;
+
+    my $dump = midi_dump($name);
+    return {} if ref $dump ne 'HASH';
+
+    my $round = ( lc $name eq 'length' ) && $precision >= 0;
 
     my %by_value;
 
-    my $dump = midi_dump($name); # dumps an arrayref
-
-    for my $key (keys %$dump) {
-        my $val = $name eq 'length' && $precision >= 0
+    for my $key (sort keys %$dump) {
+        my $val = $round
             ? sprintf('%.*f', $precision, $dump->{$key})
             : $dump->{$key};
         $by_value{$val} = $key;
@@ -196,46 +170,52 @@ sub reverse_dump {
 
 sub midi_format {
     my (@notes) = @_;
+
     my $flag = 1;
-    if ($notes[0] =~ /^(\d)$/) {
+    if ( @notes && $notes[0] =~ /^[01]$/ ) {
         $flag = shift @notes;
     }
+
     my @formatted;
+
     for my $note (@notes) {
-        $note =~ s/C##/D/;
-        $note =~ s/D##/E/;
-        $note =~ s/F##/G/;
-        $note =~ s/G##/A/;
+        my ($letter, $accidental, $octave) = $note =~ /^([A-G])(##|bb|#|b)?(-?\d+)?$/
+            or do { push @formatted, $note; next };
 
-        $note =~ s/Dbb/C/;
-        $note =~ s/Ebb/D/;
-        $note =~ s/Abb/G/;
-        $note =~ s/Bbb/A/;
+        my $spelled = $letter . ( $accidental // '' );
+        my ($name, $shift) = $SPELLING{$spelled}
+            ? @{ $SPELLING{$spelled} }
+            : ( $spelled, 0 );
 
-        $note =~ s/E#/F/;
-        $note =~ s/B#/C/;
-
-        $note =~ s/Cb/B/;
-        $note =~ s/Fb/E/;
+        $octave += $shift if defined $octave;
 
         if ($flag) {
-            $note =~ s/#/s/;
-            $note =~ s/b/f/;
+            $name =~ s/#/s/;
+            $name =~ s/b/f/;
         }
 
-        push @formatted, $note;
+        push @formatted, $name . ( $octave // '' );
     }
+
     return @formatted;
 }
 
 
 sub set_time_signature {
     my ($score, $signature) = @_;
-    my ($beats, $divisions) = split /\//, $signature;
+
+    my ($beats, $divisions) = $signature =~ m{^([1-9]\d*)/([1-9]\d*)$}
+        or croak "Invalid time signature: $signature";
+
+    croak "Invalid time signature: $signature"
+        if $divisions & ( $divisions - 1 );
+
+    my $power = length( sprintf '%b', $divisions ) - 1;
+
     $score->time_signature(
         $beats,
-        ($divisions == 8 ? 3 : 2),
-        ($divisions == 8 ? 24 : 18 ),
+        $power,
+        ( $divisions >= 8 ? 24 : 18 ),
         8
     );
 }
@@ -244,14 +224,8 @@ sub set_time_signature {
 sub dura_size {
     my ($duration, $ppqn) = @_;
     $ppqn ||= TICKS;
-    my $size = 0;
-    if ($duration =~ /^d(\d+)$/) {
-        $size = sprintf '%0.f', $1 / $ppqn;
-    }
-    else {
-        $size = $MIDI::Simple::Length{$duration};
-    }
-    return $size;
+    return $1 / $ppqn if $duration =~ /^d(\d+)$/;
+    return $MIDI::Simple::Length{$duration};
 }
 
 
@@ -268,45 +242,56 @@ sub timidity_conf {
     return $config;
 }
 
+sub _run {
+    my (@cmd) = @_;
+    system(@cmd) == 0
+        and return;
+    my $reason = $? == -1 ? $! : 'exit status ' . ( $? >> 8 );
+    croak "system(@cmd) failed: $reason";
+}
+
 
 sub play_timidity {
     my ($score, $midi, $soundfont, $config) = @_;
+
     $score->write_score($midi);
-    my @cmd;
+
+    my @cmd = ('timidity');
+
     if ($soundfont) {
         $config ||= 'timidity-midi-util.cfg';
         timidity_conf($soundfont, $config);
-        @cmd = ('timidity', '-c', $config, '-Od', $midi);
+        push @cmd, '-c', $config;
     }
-    else {
-        @cmd = ('timidity', '-Od', $midi);
-    }
-    system(@cmd) == 0 or die "system(@cmd) failed: $?";
+
+    push @cmd, '-Od', $midi;
+
+    _run(@cmd);
 }
 
 
 sub play_fluidsynth {
     my ($score, $midi, $soundfont, $config) = @_;
+
     $score->write_score($midi);
-    if (!$config && $^O eq 'darwin') {
-        $config = [qw(-a coreaudio -m coremidi -i)];
-    }
-    elsif (!$config && $^O eq 'MSWin32') {
-        $config = [];
-    }
-    elsif (!$config) { # linux
-        $config = [qw(-a alsa -m alsa_seq -i)];
-    }
-    my @cmd;
-    @cmd = ('fluidsynth', @$config, $soundfont, $midi);
-    system(@cmd) == 0 or die "system(@cmd) failed: $?";
+
+    $config //= $^O eq 'darwin'  ? [qw(-a coreaudio -m coremidi -i)]
+              : $^O eq 'MSWin32' ? []
+              :                    [qw(-a alsa -m alsa_seq -i)];
+
+    my @cmd = ('fluidsynth', @$config);
+    push @cmd, $soundfont if defined $soundfont;
+    push @cmd, $midi;
+
+    _run(@cmd);
 }
 
 
 sub get_microseconds {
     my ($score) = @_;
     my $tempo = first { $_->[0] eq 'set_tempo' } @{ $score->{Score} };
-    return $tempo->[2] / ${ $score->{Tempo} };
+    croak 'The score has no set_tempo event' unless $tempo;
+    return $tempo->[2] / ticks($score);
 }
 
 
@@ -323,12 +308,8 @@ sub scale_names {
 
 sub remove_notes {
     my ($indices, $notes) = @_;
-    my @notes;
-    for my $n (0 .. @$notes - 1) {
-        next if any { $n == $_ } @$indices;
-        push @notes, $notes->[$n];
-    }
-    return \@notes;
+    my %skip = map { $_ => 1 } @$indices;
+    return [ map { $notes->[$_] } grep { !$skip{$_} } 0 .. $#$notes ];
 }
 
 1;
@@ -345,7 +326,7 @@ MIDI::Util - MIDI and music utilities
 
 =head1 VERSION
 
-version 0.1313
+version 0.1400
 
 =head1 SYNOPSIS
 
@@ -373,7 +354,7 @@ version 0.1313
 
   my $size = dura_size('dqn'); # 1.5
 
-  my $score = setup_score( bpm => 120, etc => '...', );
+  my $score = setup_score( bpm => 120, volume => 100 );
 
   my $ticks = ticks($score);
   my $half = 'd' . ( $size / 2 * $ticks );
@@ -397,7 +378,7 @@ version 0.1313
 
   my $events = score2events($score);
 
-  my $name = scale_names();
+  my $names = scale_names();
 
   my $new_notes = remove_notes([1,2], [qw(Gs5 C5 Ds5)]);
   # [Gs5]
@@ -427,6 +408,9 @@ Set basic MIDI parameters and return a L<MIDI::Simple> object.  If
 given a B<lead_in>, play a hi-hat for that many beats.  Do not
 include a B<lead_in> by passing C<0> as its value.
 
+Unknown parameter names, or an odd number of arguments, cause an
+exception.
+
 Named parameters and defaults:
 
   lead_in:   4
@@ -455,7 +439,9 @@ Positional parameters and defaults:
   $dump = midi_dump($name);
 
 Return a hash or array reference of the following L<MIDI>,
-L<MIDI::Simple>, and L<MIDI::Event> internal lists:
+L<MIDI::Simple>, and L<MIDI::Event> internal lists. The names are not
+case sensitive. A copy is returned, so changing it does not alter the
+internal lists. An unknown name returns an empty array reference.
 
   Hashes:
     volume
@@ -480,7 +466,9 @@ L<MIDI::Simple>, and L<MIDI::Event> internal lists:
   $by_value = reverse_dump($name);
   $by_value = reverse_dump($name, $precision);
 
-Return the reversed hashref of B<midi_dump()>.
+Return the reversed hashref of B<midi_dump()>. The B<precision> only
+applies to the C<length> dump. If the dump is not a hash (an unknown
+name or one of the event lists), an empty hash reference is returned.
 
 =head2 midi_format
 
@@ -488,9 +476,12 @@ Return the reversed hashref of B<midi_dump()>.
   @formatted = midi_format($bool, @notes);
 
 Change accidentals and double-accidentals into their note
-equivalents, e.g. C<Cb> to C<B>, C<C##> to C<D>, etc.
+equivalents, e.g. C<Cb> to C<B>, C<C##> to C<D>, etc. If a note has an
+octave number, it is adjusted when the note crosses an octave boundary
+(e.g. C<B#4> to C<C5> and C<Cb4> to C<B3>). Anything that is not a
+note name is passed through unchanged.
 
-If the <bool> flag is set to C<1> (the default), change sharp C<#>
+If the B<bool> flag is set to C<1> (the default), change sharp C<#>
 and flat C<b>, in the list of named notes, to the L<MIDI::Simple>
 C<s> and C<f> respectively.
 
@@ -498,7 +489,9 @@ C<s> and C<f> respectively.
 
   set_time_signature( $score, $signature );
 
-Set the B<score> C<time_signature> based on the given string.
+Set the B<score> C<time_signature> based on the given string, like
+C<4/4>, C<6/8>, or C<7/16>. The denominator must be a power of two.
+An invalid signature causes an exception.
 
 =head2 dura_size
 
@@ -507,6 +500,7 @@ Set the B<score> C<time_signature> based on the given string.
 
 Return the B<duration> size based on the L<MIDI::Simple> C<Length>
 value (e.g. C<hn>, C<ten>) or number of ticks (if given as C<d###>).
+Ticks are not rounded, so C<d48> is C<0.5>.
 
 If a B<ppqn> value is not given, we use the MIDI::Simple value of
 C<96> ticks.
@@ -538,6 +532,8 @@ used for the timidity configuration. If not, C<timidity-midi-util.cfg>
 is used. If a soundfont is not given, a timidity configuration file is
 not rendered and used.
 
+An exception is thrown if C<timidity> cannot be run or fails.
+
 =head2 play_fluidsynth
 
   play_fluidsynth($score_obj, $midi_file, $soundfont, \@config);
@@ -545,17 +541,22 @@ not rendered and used.
 Play a given B<score> named B<midi_file> with C<fluidsynth> and a
 B<soundfont> file and optional system B<config>.
 
-For C<darwin> is is C<-a coreaudio -m coremidi>. For linux systems,
-this is C<-a alsa -m alsa_seq>.
+For C<darwin> it is C<-a coreaudio -m coremidi -i>. For linux systems,
+this is C<-a alsa -m alsa_seq -i>. For C<MSWin32> there are no
+additional options.
 
-Of course you'll need to have C<fludisynth> installed.
+If a soundfont is not given, none is passed to C<fluidsynth>.
+
+Of course you'll need to have C<fluidsynth> installed.
+
+An exception is thrown if C<fluidsynth> cannot be run or fails.
 
 =head2 get_microseconds
 
   get_microseconds($score_obj);
 
 Calculate the microseconds of a tick given a B<score>, with tempo and
-ticks.
+ticks. An exception is thrown if the score has no tempo event.
 
 =head2 score2events
 
@@ -565,15 +566,16 @@ Return the B<score> as array reference of events.
 
 =head2 scale_names
 
-  $name = scale_names();
+  $names = scale_names();
 
 Return the scale names as known to the L<Music::Scales> module.
 
 =head2 remove_notes
 
-  @new_notes = remove_notes(\@indices, \@notes);
+  $new_notes = remove_notes(\@indices, \@notes);
 
-Remove the given indices from the given chord or list of notes.
+Remove the given indices from the given chord or list of notes and
+return a new array reference. Indices that do not exist are ignored.
 
 =head1 SEE ALSO
 
@@ -590,6 +592,8 @@ L<MIDI>
 L<MIDI::Simple>
 
 L<Music::Tempo>
+
+=cut
 
 =head1 AUTHOR
 

@@ -58,7 +58,7 @@ use SNMP::Info::L2Service;
 
 our ($VERSION, %GLOBALS, %FUNCS, %MIBS, %MUNGE);
 
-$VERSION = '3.985007';
+$VERSION = '3.985008';
 
 %MIBS = (
     %SNMP::Info::MIBS,
@@ -281,6 +281,21 @@ sub model {
             " SNMP::Info::Layer3::model() - Device does not support sysObjectID\n"
             if $l3->debug();
         return;
+    }
+
+    # For the Zyxel OID reported in #716, prefer the ENTITY-MIB chassis
+    # model to the generic product identifier.
+    if ( $id =~ /^\.?1\.3\.6\.1\.4\.1\.890\.1\.15\z/ ) {
+        my $classes = $l3->e_class() || {};
+        my $models  = $l3->e_model() || {};
+        my %chassis_models;
+        foreach my $iid ( keys %$classes ) {
+            next unless ( $classes->{$iid} || '' ) eq 'chassis';
+            my $model = $models->{$iid};
+            next unless defined $model && $model =~ /\S/;
+            $chassis_models{$model} = 1;
+        }
+        return ( keys %chassis_models )[0] if keys %chassis_models == 1;
     }
 
     my $model = &SNMP::translateObj($id);
@@ -661,6 +676,10 @@ Returns the local autonomous system number
 Tries to reference $l3->id() to one of the product MIBs listed above
 
 Removes 'cisco'  from cisco devices for readability.
+
+For Zyxel C<sysObjectID> C<.1.3.6.1.4.1.890.1.15>, uses the nonblank
+F<ENTITY-MIB> chassis model when the chassis rows agree on one model.
+Otherwise retains the product MIB lookup.
 
 =item $l3->serial()
 

@@ -2,6 +2,7 @@ use v5.26;
 use warnings;
 use feature qw(signatures);
 use Test2::V0;
+use Encode ();
 use File::Spec;
 use File::Temp ();
 no warnings qw(experimental::signatures); # Test2::V0 turns all warnings on
@@ -2440,6 +2441,76 @@ my @cases = (
     $x = 'a longer string here' . $o->n
       if $c;
     OUT
+
+  ['true and false with parens are calls', <<~'IN', <<~'OUT'],
+    sub true { 1 }
+    my $x   =   true( );
+    my $y = false(1,2);
+    IN
+    sub true {
+      1;
+    }
+    my $x = true();
+    my $y = false(1, 2);
+    OUT
+
+  ['an attribute value of a blank', <<~'IN', <<~'OUT'],
+    sub f :prototype( ) {   1 }
+    IN
+    sub f :prototype( ) {
+      1;
+    }
+    OUT
+
+  ['0o octals, floats of a radix and v-strings with _', <<~'IN', <<~'OUT'],
+    my @n = (0o17,0x1.8p-4,  0b1.1p0);
+    my $v   =   v1.2_3;
+    IN
+    my @n = (0o17, 0x1.8p-4, 0b1.1p0);
+    my $v = v1.2_3;
+    OUT
+
+  [
+    'data that starts with a fat comma stays data',
+    "print   'x';\n__DATA__  \n=>   1  +  2\n",
+    "print 'x';\n__DATA__\n=>   1  +  2\n",
+  ],
+
+  ['caret variables of brackets', <<~'IN', <<~'OUT'],
+    my $old  =  $^] < 5.008;
+    IN
+    my $old = $^] < 5.008;
+    OUT
+
+  ['the > of an arrow closes no fileglob', <<~'IN', <<~'OUT'],
+    if (VER < 5.009 && $op->name) {   f() }
+    IN
+    if (VER < 5.009 && $op->name) {
+      f();
+    }
+    OUT
+
+  ['a repetition glued to its count, not a word x1', <<~'IN', <<~'OUT'],
+    my $s   =   "a" x10;
+    has x1   =>   (is => 'ro');
+    return x1   =>   1;
+    IN
+    my $s = 'a' x 10;
+    has x1 => (is => 'ro');
+    return x1 => 1;
+    OUT
+
+  ['a bareword before a spaced * multiplies', <<~'IN', <<~'OUT'],
+    my $y = K   *   (3 + 1);
+    my $z = K * @a;
+    my $v = K * 2;
+    print STDOUT *STDERR;
+    IN
+    my $y = K * (3 + 1);
+    my $z = K * @a;
+    my $v = K * 2;
+    print STDOUT *STDERR;
+    OUT
 );
 
 for my $case (@cases) {
@@ -2471,9 +2542,9 @@ for my $pair (@same) {
 }
 
 subtest 'a statement the grammar cannot parse is left as written' => sub {
-  my $in = "my \$p = _JITTER * (2 * rand() - 1);\nmy \@x = (1,2);\n";
+  my $in = "my \$p = _JITTER % (2 * rand() - 1);\nmy \@x = (1,2);\n";
   my ($got, $verbatim) = $perlier->format_text($in);
-  is $got, "my \$p = _JITTER * (2 * rand() - 1);\nmy \@x = (1, 2);\n";
+  is $got, "my \$p = _JITTER % (2 * rand() - 1);\nmy \@x = (1, 2);\n";
   is $verbatim, [['parse error', 1, 1]];
 };
 
@@ -2952,13 +3023,13 @@ subtest 'statements the grammar cannot read are left as written' => sub {
     'also unverified',
   );
 
-  # The grammar reads `N * @l` as a glob, with errors in this statement
+  # The grammar reads `N % @l` as a hash, with errors in this statement
   # and the next: the formatter keeps the first, the second verifies
   my $misread = Perlier->new->format_source(<<~'IN');
     use constant { N => 2 };
     sub f {
       my @l = (1);
-      my  $b = N * @l;
+      my  $b = N % @l;
       for my $a (grep { ref } $l[0],
         map { $_ } @l) { $b++ }
     }
@@ -2969,7 +3040,7 @@ subtest 'statements the grammar cannot read are left as written' => sub {
       use constant { N => 2 };
       sub f {
         my @l = (1);
-        my  $b = N * @l;
+        my  $b = N % @l;
         for my $a (grep { ref } $l[0], map { $_ } @l) {
           $b++;
         }
@@ -3151,7 +3222,7 @@ subtest 'a range: only the statements it touches' => sub {
   my $end = "my \$x=1;\nprint(<<EOT,\nbody\nEOT\n  1);  __END__ zz\ndata\n";
   my @at = map { index $end, $_ } 'print', '1);', '__END__', 'zz';
   my $moved = "my \$x=1;\nprint(<<EOT, 1);\nbody\nEOT\n__END__ zz\ndata\n";
-  # A body below the line of __END__: perl reads it from the next line
+  # A body below the line of __END__: a range leaves its statement
   my $late = "print(<<EOT,1); __END__\nbody\nEOT\n";
   is(
     [
@@ -3178,13 +3249,16 @@ subtest 'a range: only the statements it touches' => sub {
   );
 };
 
-subtest 'a heredoc whose body the grammar reads as data' => sub {
-  # perl reads the body from the line after __END__; the grammar takes it
-  # for data. Kept as written, without a line break added anywhere.
+subtest 'a heredoc begun on the line of __END__' => sub {
+  # perl reads the body from the line after __END__, the data from below
+  # the body: __END__ moves there, on a line of its own. A statement kept
+  # as written keeps it, the data after the body.
   my $verified = Perlier->new;
+  my $kept = "print <<EOT, \$x  = \"a\nb\"; __END__ x\nbody\nEOT\ndata\n";
   my @code = (
     "print <<EOT;__END__\nbody\nEOT\n",
     "my \$x=1;\r\nprint(<<EOT,1);  __END__ x\r\nbody\r\nEOT\r\ndata",
+    "my \$y=1;\n$kept",
   );
   is(
     [
@@ -3194,13 +3268,498 @@ subtest 'a heredoc whose body the grammar reads as data' => sub {
       } @code,
     ],
     [
-      ['unchanged', $code[0], []],
+      ['formatted', "print <<EOT;\nbody\nEOT\n__END__\n", []],
       [
         'formatted',
-        "my \$x = 1;\r\nprint(<<EOT,1);  __END__ x\r\nbody\r\nEOT\r\ndata",
+        "my \$x = 1;\r\nprint(<<EOT, 1);\r\nbody\r\nEOT\r\n__END__ x\r\ndata",
         [],
       ],
+      ['formatted', "my \$y = 1;\n$kept", []],
     ],
+  );
+};
+
+subtest 'Perl examples in POD' => sub {
+  my $p = Perlier->new(print_width => 40);
+  my $result = sub ($in, %opt) {
+    my $r = $p->format_source($in, undef, %opt);
+    return [$r->status, $r->output, [$r->kept], [$r->notes]];
+  };
+  my $in = <<~'IN';
+    =head1 SYNOPSIS
+
+        my $obj = Foo->new( name=>'x', size=>2 );
+
+
+        $obj->run( $undeclared );
+        ...
+
+    =over
+
+    =item tab
+
+    	if ($x) { $obj->go( 1 ) }
+
+    =back
+
+    =cut
+
+    1;
+    IN
+  my $out = <<~'OUT';
+    =head1 SYNOPSIS
+
+        my $obj = Foo->new(
+          name => 'x',
+          size => 2,
+        );
+
+        $obj->run($undeclared);
+        ...;
+
+    =over
+
+    =item tab
+
+    	if ($x) {
+    	  $obj->go(1);
+    	}
+
+    =back
+
+    =cut
+
+    1;
+    OUT
+  is(
+    [$result->($in), $result->($out)],
+    [['formatted', $out, [], []], ['unchanged', $out, [], []]],
+    'verbatim paragraphs in a row are one example, formatted at the ' .
+      'width beside its indentation, which stays',
+  );
+
+  my $languages = <<~'IN';
+    =for highlighter language=json
+
+      { "a":1 }
+
+      [ 1,2 ]
+
+    =for highlighter Perl
+
+      my @x = ( 1,2 );
+
+    =for highlighter line_numbers=1
+
+      my @y = ( 1,2 );
+
+    =for highlighter language=perl line_numbers=1
+
+      make test
+
+    =begin html
+
+      <pre>  my @z = ( 1,2 );</pre>
+
+    =end html
+
+    =for text
+      my @z = ( 1,2 );
+
+    =begin text
+
+    =end html
+
+      my @z = ( 1,2 );
+
+    =end text
+
+    =cut
+    IN
+  is(
+    $result->($languages),
+    [
+      'formatted',
+      $languages =~
+        s/\@x = \( 1,2 \)/\@x = (1, 2)/r =~
+        s/make test/make test;/r,
+      [],
+      [],
+    ],
+    '=for highlighter names the language of the examples after it; ' .
+      'regions for other formatters stay',
+  );
+
+  my $shell =
+    "=head1 INSTALL\n\n  perl Makefile.PL\n  make test\n\nOr:\n\n" .
+    "  my \$x = {\n\n=cut\n";
+  my $not_perl =
+    'POD block is not Perl; mark it with =for highlighter language=...';
+  is(
+    $result->($shell),
+    ['unchanged', $shell, [], [[$not_perl, 3, 4], [$not_perl, 8, 8]]],
+    'what does not read as Perl stays, with a warning',
+  );
+  my $elided = "=pod\n\n  f(\$x, ...);\n  g(1,\n    2);\n\n  a => 1,\n\n=cut\n";
+  is(
+    $result->($elided),
+    ['unchanged', $elided, [], []],
+    'so does Perl with parts left out, or a list fragment, without one',
+  );
+
+  my $after_end = "1;\n__END__\n\n=head1 X\n\n  f( 1 );\n";
+  my $data = "1;\n__DATA__\n\n=head1 X\n\n  f( 1 );\n";
+  my $read = "print <DATA>;\n__END__\n\n=head1 X\n\n  f( 1 );\n";
+  is(
+    [map { $result->($_) } $after_end, $data, $read],
+    [
+      ['formatted', $after_end =~ s/f\( 1 \)/f(1)/r, [], []],
+      ['unchanged', $data, [], []],
+      ['unchanged', $read, [], []],
+    ],
+    'after __END__, unless the code reads it as DATA',
+  );
+
+  my $crlf =
+    "my \$x = 1;\r\n\r\n=pod\r\n\r\n  f( 1 );\r\n  g( 2 );\r\n" .
+    "  \r\n  h( 3 );\r\n\r\n=cut\r\n";
+  is(
+    $result->($crlf),
+    [
+      'formatted',
+      $crlf =~ s/\( (\d) \)/($1)/gr =~ s/  \r\n  h/\r\n  h/r,
+      [],
+      [],
+    ],
+    'lines end as they did; a blank line of spaces is empty',
+  );
+
+  my $two = "=pod\n\n  f( 1 );\n\nText.\n\n  g( 2 );\n\n=cut\n";
+  my $at = index $two, 'g(';
+  is(
+    $result->($two, range => [$at, $at]),
+    ['formatted', $two =~ s/g\( 2 \)/g(2)/r, [], []],
+    'a range formats the examples it touches',
+  );
+  my $doc = <<~'POD';
+    Text before f( 1 )
+
+    =head1 NAME
+
+      f( 1 );
+
+    Or:
+
+      perlier --write lib
+
+    =cut
+
+      g( 2 );
+
+    =pod
+
+      h( 3 );
+    POD
+  my $narrow = Perlier->new(print_width => 40);
+  is(
+    [
+      map {
+        my $r = $narrow->format_source($doc, @$_);
+        [$r->status, $r->output, [$r->kept], [$r->notes]];
+      } ['m.pod'], [undef, pod => 1],
+    ],
+    [
+      ([
+        'formatted',
+        $doc =~ s/  f\( 1 \)/  f(1)/r =~ s/h\( 3 \)/h(3)/r,
+        [],
+        [[$not_perl, 9, 9]],
+      ]) x 2,
+    ],
+    'a POD document: only its examples change, as POD parsers read it',
+  );
+  my $odd =
+    "\x{FEFF}=pod\r\n\r\n  f( 1 );\r\n\r\nText.\r\n=cut\r\n\r\n  g( 2 );\r\n\r\n=pod\r\n\r\n  h( 3 );";
+  is(
+    [
+      map { $narrow->format_source(Encode::encode('UTF-8', $odd), @$_)->output }
+        ['m.pod'],
+        ['m.pm', pod => 1],
+    ],
+    [
+      (Encode::encode(
+        'UTF-8',
+        $odd =~ s/f\( 1 \)/f(1)/r =~ s/h\( 3 \)/h(3)/r,
+      )) x 2,
+    ],
+    'a POD document ends its POD at any =cut, keeps CRLF, needs no last newline',
+  );
+  is(
+    $narrow->format_source(
+      "\n\n=pod\n\n  f( 1 );\n",
+      'm.pod',
+      pod => 0,
+    )->output,
+    "=pod\n\n  f(1);\n",
+    'pod => 0 reads a .pod file as Perl',
+  );
+  is(
+    (Perlier->new->format_text($doc, pod => 1))[0],
+    $doc =~ s/  f\( 1 \)/  f(1)/r =~ s/h\( 3 \)/h(3)/r,
+    'format_text reads POD documents too',
+  );
+};
+
+subtest 'verification of POD examples' => sub {
+  my $p = Perlier->new;
+  my $differences = sub ($was, $is, %opt) {
+    return scalar Perlier::Verify->new(perlier => $p, %opt)->differences(
+      $was,
+      $is,
+      $was,
+      $is,
+    );
+  };
+  my $pod = sub ($example, $text = 'Text.') {
+    return "=pod\n\n$text\n\n$example\n\n=cut\n";
+  };
+  is(
+    [
+      $differences->($pod->('  f( 1 );'), $pod->('  f(1);')),
+      $differences->($pod->('  f( 1 );'), $pod->('  f(1);', 'Other.')),
+      $differences->($pod->('  f( 1 );'), $pod->('    f(1);')),
+      $differences->($pod->('  print OUT ("x");'), $pod->('  print OUT("x");')),
+      $differences->(
+        "=for highlighter text\n\n" . $pod->('  f( 1 );'),
+        "=for highlighter text\n\n" . $pod->('  f(1);'),
+      ),
+    ],
+    [
+      undef,
+      'pod changed',
+      'pod changed',
+      'POD example: cannot verify: an example is never compiled',
+      'pod changed',
+    ],
+    'an example may change as proven alone, nothing else in POD',
+  );
+  my $end = "print 1;\n__END__\n\n=pod\n\n  f( 1 );\n\n=cut\n\ndata\n";
+  is(
+    [
+      $differences->($end, $end =~ s/f\( 1 \)/f(1)/r, full => 1),
+      $differences->($end, $end =~ s/data/date/r),
+      $differences->("1;\n__END__ a\nb\n", "1;\n__END__ A\nb\n"),
+    ],
+    [undef, ('data after __END__ changed') x 2],
+    'after __END__, as DATA prints it, only POD may change',
+  );
+  # The data starts below the bodies of heredocs begun on its line
+  my $late = "print <<E; __END__\nbody\nE\ndata\n";
+  is(
+    [
+      $differences->($late, "print <<E;\nbody\nE\n__END__\ndata\n"),
+      $differences->($late, $late =~ s/data/date/r),
+      $differences->($late, $late =~ s/body/bodY/r),
+      $differences->($late, "print <<E;\nbody\nE\n__END__\n\ndata\n"),
+    ],
+    [
+      undef,
+      'data after __END__ changed',
+      'heredoc_content changed',
+      'data after __END__ changed',
+    ],
+    'a heredoc begun on the line of __END__ is no data',
+  );
+  my $fragment = sub ($was, $is) {
+    return $differences->($was, $is, fragment => 1);
+  };
+  is(
+    [
+      $fragment->("f( 1 );\n...\n", "f(1);\n...;\n"),
+      $fragment->("print STDOUT (\$x);\n", "print STDOUT(\$x);\n"),
+      $fragment->("# a\nf(1);\n", "# b\nf(1);\n"),
+    ],
+    [undef, 'cannot verify: an example is never compiled', 'comment changed'],
+    'an example passes by its tokens alone: it is never compiled',
+  );
+  my $document = sub ($was, $is) {
+    return $differences->($was, $is, document => 1);
+  };
+  my $pod_file = "Intro\n\n=head1 X\n\n  f( 1 );\n\n=cut\n\n  g( 2 );\n";
+  is(
+    [
+      $document->($pod_file, $pod_file =~ s/f\( 1 \)/f(1)/r),
+      $document->($pod_file, $pod_file =~ s/g\( 2 \)/g(2)/r),
+      $document->($pod_file, $pod_file =~ s/Intro/intro/r),
+    ],
+    [undef, ('text outside POD changed') x 2],
+    'a POD document: only its examples change, not what is no POD',
+  );
+  is(
+    $document->("=pod\r\n\r\nText.\r\n", "=pod\r\n\r\nText.\n"),
+    'pod changed',
+    'a POD document keeps its line endings',
+  );
+};
+
+# A grammar that takes __END__ and __DATA__ for words, as one did for
+# `__DATA__` followed by a line starting with `=>`
+package Perlier::Blind {
+  our @ISA = ('Perlier');
+  sub parse($self, $text) {
+    return $self->SUPER::parse($text =~ s/\b__(END|DATA)__\b/__$1_x/gr);
+  }
+}
+
+subtest 'data perl reads where the grammar sees code' => sub {
+  my $differences = sub ($was, $is, %opt) {
+    my $v = Perlier::Verify->new(perlier => Perlier::Blind->new, %opt);
+    return scalar $v->differences($was, $is, $was, $is);
+  };
+  my @data = (
+    ["print \"x\\n\";\n__DATA__\n=> 1 + 2;\n", '=> 1 + 2;', '=> 1+2;'],
+    ["print 1;\n__END__\n, 1;\n", ', 1;', ',1;'],
+    ["print 1;\n__DATA__\n; 1;\n", '; 1;', ';1;'],
+    ["print 1;\n__END__\n|| 1 == 2;\n", '1 == 2', '1==2'],
+    ["package Foo;\nprint 1;\n__END__\n=> 1 + 2;\n", '1 + 2', '1+2'],
+    ["package Foo;\nprint 1;\n__DATA__\n=> 1 + 2;\n", '1 + 2', '1+2'],
+    ["print 1;\r\n__DATA__\r\n=> 1 + 2;\r\n", "2;\r\n", "2;\n"],
+    ["print 1;\n__END__\n=> __LINE__;\n", '__LINE__', '0'],
+  );
+  my @changed = map {
+    my ($code, $from, $to) = @$_;
+    my $is = $code =~ s/\Q$from\E(?!.*\Q$from\E)/$to/sr;
+    [$code, $is];
+  } @data;
+  is(
+    [map { [$differences->(@$_), $differences->(@$_, full => 1)] } @changed],
+    [map { [('data after __END__ changed') x 2] } @changed],
+    'changed data is refused, by the tokens and by the op tree',
+  );
+  my $line = "my \$l  =  __LINE__;\n__END__\n__LINE__ x\n";
+  is(
+    [
+      (map { $differences->($_->[0], $_->[0], full => 1) } @changed),
+      $differences->($line, $line =~ s/  =  / = /r, full => 1),
+    ],
+    [(undef) x (@changed + 1)],
+    'unchanged data passes',
+  );
+  my $data = "print 1;\n__END__\n=> 1 + 2;\n";
+  my @tricky = (
+    "UNITCHECK { our \@d = <DATA> }\n",
+    "BEGIN { \$main::{'Aa::'} = *Nohash }\npackage Foo;\n",
+    "BEGIN { \$, = '-'; \$\\ = '+' }\n",
+    "use open qw(:std :encoding(UTF-8));\n",
+  );
+  is(
+    [
+      map {
+        my $was = "$_$data";
+        $differences->($was, $was =~ s/1 \+ 2/1+2/r, full => 1);
+      } @tricky,
+    ],
+    [
+      match(qr/reads its DATA while compiled, cannot verify/),
+      ('data after __END__ changed') x 3,
+    ],
+    'also where the code reads DATA, hides a package or sets up STDOUT',
+  );
+};
+
+subtest 'a byte order mark stays, as in Prettier' => sub {
+  my $p = Perlier->new;
+  my $bom = "\xEF\xBB\xBF";
+  is(
+    [
+      map { [$_->status, $_->output] }
+        $p->format_source("${bom}print  1;\n"),
+        $p->format_source("${bom}=pod\n\n  f( 1 );\n\n=cut\n", 'x.pod'),
+        $p->format_source(
+          "${bom}print  1;\nprint  2;\n",
+          undef,
+          range => [4, 5],
+        ),
+    ],
+    [
+      ['formatted', "${bom}print 1;\n"],
+      ['formatted', "${bom}=pod\n\n  f(1);\n\n=cut\n"],
+      ['formatted', "${bom}print 1;\nprint  2;\n"],
+    ],
+    'in code, in a POD document and in a range',
+  );
+  my $differences = sub ($was, $is, %opt) {
+    my $v = Perlier::Verify->new(perlier => $p, %opt);
+    my ($text_a, $text_b) = map { Encode::decode('UTF-8', $_) } $was, $is;
+    return scalar $v->differences($text_a, $text_b, $was, $is);
+  };
+  my $code = "print 1;\n";
+  my $doc = "=pod\n\nText.\n";
+  is(
+    [
+      $differences->("$bom$code", $code),
+      $differences->($code, "$bom$code"),
+      $differences->("$bom$code", $code, full => 1),
+      $differences->("$bom$doc", $doc, document => 1),
+      $differences->("${bom}print  1;\n", "$bom$code", full => 1),
+    ],
+    [('byte order mark changed') x 4, undef],
+    'verification sees it dropped or added',
+  );
+};
+
+subtest 'compiling that stops early proves nothing' => sub {
+  my $p = Perlier->new;
+  my $differences = sub ($was, $is) {
+    my $v = Perlier::Verify->new(perlier => $p, full => 1);
+    return scalar $v->differences($was, $is, $was, $is);
+  };
+  my $stopped =
+    'compiling stopped early (exit in BEGIN?), op tree not compared';
+  my @exits = (
+    "BEGIN { exit }\n",
+    "use Test::More skip_all => 'x';\n",
+    "BEGIN { fork and exit }\n",
+    "BEGIN { require POSIX; POSIX::_exit(0) }\n",
+  );
+  my @handles = (
+    "BEGIN { open STDOUT, '>', '/dev/null' }\n",
+    "BEGIN { close STDOUT }\n",
+    "BEGIN { select STDERR }\n",
+    "BEGIN { require POSIX; POSIX::close(\$_) for 1 .. 20 }\n",
+    "CHECK { exit }\n",
+    "BEGIN { close STDIN }\n",
+    "my \$l;\nBEGIN { \$l = <STDIN> }\n",
+    "BEGIN { umask 0777 }\n",
+  );
+  my $check = sub ($from, $to) {
+    return [
+      map { $differences->("${_}print $from;\n", "${_}print $to;\n") }
+        @exits,
+        @handles,
+    ];
+  };
+  is(
+    $check->('1 + 2', '1 - 2'),
+    [($stopped) x @exits, ('op tree differs') x @handles],
+    'a change is refused where the code exits in BEGIN or uses STDIO',
+  );
+  is(
+    $check->('1 + 2', '1+2'),
+    [($stopped) x @exits, (undef) x @handles],
+    'where it only uses STDIO, the same op tree still passes',
+  );
+  my $r = $p->format_source(
+    "use Test::More skip_all => 'x';\nmy \$x  =  1;\nprint \$x-1;\n",
+  );
+  is(
+    [$r->status, $r->output, [$r->kept]],
+    [
+      'formatted',
+      "use Test::More skip_all => 'x';\nmy \$x = 1;\nprint \$x-1;\n",
+      [[$stopped, 3, 3]],
+    ],
+    'skip_all: what the tokens prove is formatted, the rest left as written',
   );
 };
 

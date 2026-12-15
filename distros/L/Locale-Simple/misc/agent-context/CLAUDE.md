@@ -15,6 +15,15 @@ bundle drives the CPAN release, the Python bump and the Python upload; the npm
 and crates.io publishes happen asynchronously in CI after the tag push, Packagist
 and the Go module proxy pick the tag up themselves.
 
+**One version series, only changed ports.** All six packages share the Perl version
+(`0.201` → tag `v0.201.0`). A release publishes only the ports that changed since their
+last published version, and those carry this release's version; an unchanged port keeps
+its old number and jumps to the then-current one at its next change (PyPI 0.200 → 0.203).
+Go and Packagist read the git tag, so every tag is a version there. When only a non-Perl
+port changed, Getty sets the tag by hand and `$VERSION` moves one number on afterwards;
+Python is published only through `dzil release`. Details: `locale-simple-core`, "The
+release path".
+
 Project knowledge — layout, build and test commands, the release path, the
 scraper quirks, the house rules — lives in skill `locale-simple-core`.
 
@@ -26,15 +35,19 @@ yourself — the principle is a shared house rule (skilletor bundle
 
 | Task | Agent |
 |---|---|
-| Implement / refactor / debug the Perl, Python or JavaScript runtime, the scraper, the Perl code of the commands (`Locale::Simple::CLI`, `bin/*`) | `locale-simple-worker` (default) |
+| Implement / refactor / debug the Perl runtime, the scraper (it reads all six languages), the Perl code of the commands (`Locale::Simple::CLI`, `PO2JSON`, `bin/*`) | `locale-simple-worker` (default) |
+| The Python port (`python/`, the Python bump and build path) | `locale-simple-python-worker` |
+| The JavaScript port (`js/`, `publish-js.yml`) | `locale-simple-js-worker` |
 | The PHP port (`php/`, `composer.json`) | `locale-simple-php-worker` |
 | The Go port (`go/`, `go.mod`) | `locale-simple-go-worker` |
 | The Rust port (`rust/`) | `locale-simple-rust-worker` |
 | The standalone binary (packing `bin/locale-simple` with PAR, shipping it, `scripts/*binary*`, `release-binaries.yml`) | `locale-simple-binary-worker` |
-| Write/extend the tests of the six suites | `locale-simple-test-writer` |
+| Write/extend the tests of the six suites, `test.yml` | `locale-simple-test-writer` |
+| READMEs, POD prose, the six usage skills `*-localization-with-locale-simple` | `locale-simple-doc-writer` |
+| Review a diff against brief, parity and house rules (read-only) | `locale-simple-reviewer` |
 | Commits, `Changes`, card → done, pre-release audit | `locale-simple-release-manager` |
 
-The agents carry their skills via `briefing.skills` (see `.claude/agents/`); the
+The agents carry their skills via `skills:` (see `.claude/agents/`); the
 main agent delegates rather than loading them. Skill sources live under
 `.claude/skills/`.
 

@@ -3,12 +3,10 @@
 my $LENGTH = 6;
 
 print "Building generator...\n";
-system ("yagg -m -u user_code logical_expression.yg logical_expression.lg") == 0
-  or die "Generation failed";
+system("yagg -m -u user_code logical_expression.yg logical_expression.lg") == 0 or die "Generation failed";
 
 print "Building parser...\n";
-system ("cd logical_expression_parser; make") == 0
-  or die "Building failed";
+system("cd logical_expression_parser; make") == 0 or die "Building failed";
 
 print "Generating logical expressions...\n";
 

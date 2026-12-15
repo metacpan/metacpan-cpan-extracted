@@ -1,4 +1,4 @@
-[Home](index.html) &nbsp;•&nbsp; [About](EN.About_AmberDB.html) &nbsp;•&nbsp; [Quick Start](#quick-start) &nbsp;•&nbsp; [Tutorial](EN.AmberDB_User-Guide.html) &nbsp;•&nbsp; [Benchmark](EN.AmberDB-vs-SQLite_Benchmark.html) &nbsp;•&nbsp; [Locale](EN.AmberDB-Locale_User-Guide.html) &nbsp;•&nbsp; [SQL Guide](EN.AmberDB-vs-SQL_User-Guide.html) &nbsp;•&nbsp; [Changes](https://github.com/marufcetin/amberdb/blob/main/Changes) &nbsp;•&nbsp; [Wiki](https://github.com/marufcetin/amberdb/wiki) &nbsp;•&nbsp; [Türkçe](index_tr.html)
+[Home](index.html) &nbsp;•&nbsp; [About](EN.About_AmberDB.html) &nbsp;•&nbsp; [Quick Start](#quick-start) &nbsp;•&nbsp; [Tutorial](EN.AmberDB_User-Guide.html) &nbsp;•&nbsp; [Benchmark](EN.AmberDB-vs-SQLite_Benchmark.html) &nbsp;•&nbsp; [Locale](EN.AmberDB-Locale_User-Guide.html) &nbsp;•&nbsp; [SQL Guide](EN.AmberDB-vs-SQL_User-Guide.html) &nbsp;•&nbsp; [Changes](https://github.com/marufcetin/amberdb/blob/main/Changes) &nbsp;•&nbsp; [Wiki](wiki/Home.html) &nbsp;•&nbsp; [Türkçe](index_tr.html)
 
 ---
 
@@ -9,7 +9,7 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://marufcetin.github.io/amberdb/)
 [![GitHub Repository](https://img.shields.io/badge/GitHub-marufcetin%2Famberdb-181717?logo=github)](https://github.com/marufcetin/amberdb)
 
-**AmberDB** is a high-performance, schema-driven, embedded NoSQL database engine for Perl. Built on Berkeley DB (`DB_File`), it provides $O(1)$ 64-bit packed binary indexing, ACID transactions with Strict Two-Phase Locking (Strict 2PL), JSON-like nested extensible array records without relational SQL JOIN bottlenecks, faceted category filtering, and a multi-tier hot/cold junk architecture.
+**AmberDB** is a high-performance, complete, all-in-one database platform built in Perl. Rather than acting as a driver for external services, it embeds transactional ACID storage, JOIN-free cross-table search, 1-to-N repeat blocks, AJAX autocomplete, faceted filtering, hot/cold priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI into a single pure-Perl package—no external SQL, search, or cache server required.
 
 ---
 
@@ -19,11 +19,14 @@
 | :--- | :--- | :--- |
 | **About AmberDB** | Architecture overview, design philosophy, why AmberDB, and core capabilities. | [Read About AmberDB](EN.About_AmberDB.html) |
 | **Tutorial & Developer Guide** | Comprehensive manual covering CRUD operations, schemas, transactions, indexing, search, and best practices. | [Open Developer Guide](EN.AmberDB_User-Guide.html) |
+| **Cache & Staging Buffer Guide** | In-memory L1 process cache (`get_cache` / `set_cache`), internal `_cache` namespaces, and disk staging buffers (`buffer_*`). | [Open Cache Guide](EN.AmberDB-Cache_User-Guide.html) |
+| **Schema System Guide** | `.table` block definitions, 9 canonical field types, `.dbase` inheritance, hash inflate/deflate, and `use_simple`. | [Open Schema Guide](EN.AmberDB_Schema_System.html) |
+| **CLI Administration Guide** | Stateless and 4-digit token sessions, `connect.pl` user management, queries, backup, and maintenance commands. | [Open CLI Guide](EN.AmberDB_Guide-CLI.html) |
 | **AmberDB for SQL Developers** | Practical migration guide with side-by-side SQL vs. AmberDB code equivalents, relations without JOINs, and cheat sheet. | [Open SQL Guide](EN.AmberDB-vs-SQL_User-Guide.html) |
 | **Large-Scale Benchmark Report (600K Movies)** | Extensive benchmark on 600,000 real IMDb records: AmberDB vs SQLite 3 deep pagination, multi-field filtering, search, and point reads. | [Read Benchmark Report](EN.AmberDB-vs-SQLite_Benchmark.html) |
 | **AmberDB::Locale Guide** | Multilingual (10 languages with Global Base default) string processing, locale-aware case folding, accent/circumflex unfolding, and collation. | [Open Locale Guide](EN.AmberDB-Locale_User-Guide.html) |
 | **Release Changes** | Version history, recent architectural updates, and changelog. | [View Changes](https://github.com/marufcetin/amberdb/blob/main/Changes) |
-| **Project Wiki** | Method-by-method API documentation, concept deep-dives, flags, and file format references. | [Open Project Wiki](https://github.com/marufcetin/amberdb/wiki) |
+| **Project Wiki** | Method-by-method API documentation, concept deep-dives, flags, and file format references. | [Open Project Wiki](wiki/Home.html) |
 | **Türkçe Dokümantasyon** | Türkçe ana sayfa, mimari makale, geliştirici kılavuzu ve dil kütüphanesi dokümanları. | [Türkçe Sayfaya Geç](index_tr.html) |
 
 ---
@@ -32,7 +35,7 @@
 
 ### 1. Installation
 
-Install AmberDB via CPAN or build from source:
+Install AmberDB via CPAN or use the standalone Windows CLI:
 
 ```bash
 # Via cpanm (Recommended)
@@ -42,14 +45,10 @@ cpanm AmberDB
 cpan AmberDB
 ```
 
-Or install from GitHub source:
+On Windows without Perl installed, download `amberdb-win64.zip` from [GitHub Releases](https://github.com/marufcetin/amberdb/releases), extract it (e.g. `C:\amberdb`), and add it to your `PATH`:
 
-```bash
-git clone https://github.com/marufcetin/amberdb.git
-cd amberdb
-perl Makefile.PL
-make test
-make install
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
 ```
 
 ---
@@ -104,23 +103,23 @@ $adb->delete_id( "products", $id );
 
 ## Core Architecture & Capabilities
 
-### 1. JOIN-Free Hierarchical Records
-Instead of distributing data across multiple normalized tables and reassembling via costly SQL `JOIN`s, AmberDB stores records as natural, nested array tuples (including sub-arrays and sub-hashes). This matches Perl's native data structures and delivers ultra-fast retrieval.
+### 1. Custom Pure-Perl Database Architecture
+AmberDB runs directly inside your Perl application and implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold streams, and query engine in pure Perl. `DB_File` is used minimally for fast key-value reads and writes—instead of relying on B-Tree, AmberDB builds its own indexing system.
 
-### 2. 64-Bit Big-Endian Binary Indexing
+### 2. Document-Oriented & Flexible (Array-First Storage)
+Start schemaless with plain Perl arrays (recommended for faster processing, smaller storage footprint, and smooth transition when adding a schema later), while still supporting nested JSON-like hashes and lists where needed. Even with a schema attached for typed fields, validation, and multi-index querying—plus optional `inflate` / `deflate` hash mapping—AmberDB maps records to compact positional arrays internally.
+
+### 3. JOIN-Free Relationships & Repeat Blocks
+Schema `rdbm` links treat foreign tables as native blocks of the parent table across indexing and query execution, eliminating costly SQL `JOIN`s while keeping normalized references intact. For 1-to-N structures (like orders and order items), a small schema setting (`repeat_start` / `repeat_ids`) lets dynamic repeating child rows live inline inside the parent record while automatically collecting and indexing child IDs—no separate child tables or complex `JOIN`s needed.
+
+### 4. 64-Bit Big-Endian Binary Indexing
 Primary and secondary indexes use fixed 8-byte packed Big-Endian unsigned integer buffers (`Q*`). This guarantees $O(1)$ binary slicing, zero string-unpacking heuristics, and sub-millisecond pagination even across datasets scaling into millions of rows.
 
-### 3. ACID Transactions with Strict 2PL
+### 5. ACID Transactions with Strict 2PL
 Full multi-table transaction support with a disk-backed undo journal (`dbstore/journal/txn_*`) and Strict Two-Phase Locking (Strict 2PL). Abnormal terminations trigger automatic LIFO rollbacks upon recovery.
 
-### 4. High-Throughput Batch Ingestion
-Bulk ETL methods (`insert_list`, `modify_list`, `delete_list`) open master tables once and merge indexes in a single pass, delivering 50x-100x higher throughput compared to single-record loops.
-
-### 5. Multi-Tier Junk & Archiving
-Active records (`.db`) are seamlessly segregated from historical or archived rows (`.jnk`), supporting unified single-pass queries (`jnktype => 'A' | 'B' | 'AB' | 'BA'`).
-
-### 6. Faceted Category Filter Engine
-Built-in columnar facet indexing (`.fac`) with bitwise set intersections and string dictionaries (`.unq`) enables instant e-commerce filtering menus without external search appliances.
+### 6. High-Throughput Batch Ingestion, Facets & Hot/Cold Tiering
+Bulk ETL methods (`insert_list`, `modify_list`, `delete_list`) merge indexes in a single pass for 50x–100x faster imports, columnar facet indexing (`.fac`) powers instant storefront filters, and hot/cold junk tiering (`.db` / `.jnk`) supports unified priority-ranked queries (`jnktype => 'A' | 'B' | 'AB' | 'BA'`).
 
 ---
 

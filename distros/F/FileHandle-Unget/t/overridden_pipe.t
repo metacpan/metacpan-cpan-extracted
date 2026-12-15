@@ -1,12 +1,13 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use Test::More tests => 2;
 
 #-------------------------------------------------------------------------------
 
 {
-  my $out = new FileHandle::Unget;
-  my $in = new FileHandle::Unget;
+  my $out = FileHandle::Unget->new;
+  my $in = FileHandle::Unget->new;
 
   pipe $out, $in or die;
 

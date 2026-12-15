@@ -43,9 +43,9 @@
 
 ## 1. What is AmberDB?
 
-`AmberDB` is a **high-performance, schema-driven NoSQL database engine for Perl**, featuring **precomputed inverted indexing, ACID-compliant transactions with Strict Two-Phase Locking (Strict 2PL), and automatic crash recovery on top of Berkeley DB (`DB_File`)**.
+**AmberDB** is a **high-performance, complete, all-in-one database platform built in Perl**. Rather than wrapping an external database daemon, it provides an integrated, in-process engine that covers persistent ACID storage (Strict 2PL, undo journaling, crash recovery), optional object/hash hydration (`inflate` / `deflate`), schema-driven cross-table queries (`rdbm`), 1-to-N inline repeat blocks (`repeat_start` / `repeat_ids` eliminating separate child tables and complex SQL `JOIN`s), multilingual full-text search & AJAX autocomplete, faceted filtering, hot/cold ranking, TTL session/cache storage, backups, and a standalone CLI—without needing a separate SQL server, search engine, or cache service.
 
-From a developer's perspective, AmberDB eliminates the overhead of provisioning and maintaining external database servers. A single CRUD call automatically updates and synchronizes all associated full-text search, field-match, facet filter, binary sort, and bidirectional URL slug indexes in one integrated layer.
+From a developer's perspective, a single CRUD call automatically maintains all derived pure-Perl indexes (forward/reverse indexes, prefix/infix trees, sorting buffers, facets, hot/cold tiers, and URL slugs), while `DB_File` serves strictly as a minimal persistent key-value storage layer using Berkeley DB's `$DB_HASH` access method (`put`, `get`, `del`, `sync`, `seq`, and `fd`).
 
 ### Built-in Modular Architecture
 
@@ -71,6 +71,21 @@ AmberDB is self-contained and does not rely on heavy external dependencies:
 ---
 
 ## 2. Quick Start
+
+### 2.0 Installation (CPAN & Windows)
+
+```bash
+# Install via CPAN (Linux, macOS, Windows Strawberry / MSYS2)
+cpanm AmberDB
+# or
+cpan AmberDB
+```
+
+For Windows users who want to manage AmberDB databases without installing Perl, download `amberdb-win64.zip` from [GitHub Releases](https://github.com/marufcetin/amberdb/releases), extract it (e.g. `C:\amberdb`), and add it to your `PATH`:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
+```
 
 ### 2.1 Instantiating the Database Object
 
@@ -677,17 +692,11 @@ my $txn = $adb->transact_end(); # Auto-rollbacks on error, commits if clean
 
 ### 5.6 Continuous Daily Backup Logs (`recs_back`)
 
-Because text backup is schema-independent, **daily audit and continuous recovery streaming (`recs_back`)** is fully active in Simple Mode.
+Because journal backup is schema-independent, **daily audit and continuous recovery streaming (`recs_back`)** is fully active in Simple Mode.
 
-In accordance with Simple Mode's flat directory structure, no separate `backup/` or `YYYY/` subfolder is created. Every `insert_id` (`add`), `modify_id` (`edit`), and `delete_id` (`del`) operation is logged directly to **`$dbase_dir/YYYY-MM-DD.csv`** in the same directory alongside database tables:
+In accordance with Simple Mode's flat directory structure, no separate `backup/` or `YYYY/` subfolder is created. Every `insert_id`, `insert_list` (`add`), `modify_id`, `modify_list` (`edit`), `update_field`, and `delete_id`, `delete_list` (`del`) operation is logged as an 8-column Base64-TSV journal entry directly to **`$dbase_dir/YYYY-MM-DD.backup`** alongside the database tables, and can be read losslessly with `$adb->journal_read($backup_file)`:
 
-```text
-2026-08-31 14:30:00    admin    add     sessions    sess_token_99999    Active\x1f192.168.1.50
-2026-08-31 14:31:15    admin    edit    sessions    sess_token_99999    Closed\x1f192.168.1.50
-2026-08-31 14:32:00    admin    del     sessions    sess_token_99999    
-```
-
-- To disable backup logging for volatile caches, configure `cfg => { no_backup => 1 }` or `$adb->config(no_backup => 1)`.
+- To disable backup logging for volatile caches/sessions, configure `cfg => { no_backup => 1 }` or `$adb->config(no_backup => 1)` (or set `no_backup => 1` in a table schema / `.dbase` group). Note: global `use_ramdisk => 3` does not automatically disable backups; pass `no_backup => 1` explicitly for transient Simple Mode instances.
 - Custom backup targets can be set via `path => { backup_dir => "/custom/backup/path" }`.
 
 ---
@@ -739,7 +748,7 @@ Benefits of this dual-instance design:
 | **Field Matching (`field_fetch`)** | Indexed `.fld` $O(1)$ | Sequential Streaming Scan |
 | **Word Search (`search_table`)** | Inverted Index `.src` | Collation Streaming Scan |
 | **ACID Transactions (`transact_*`)** | Supported (Index Undo) | **Supported (Raw Undo)** |
-| **Continuous Daily Backup (`recs_back`)** | Supported (`backup/YYYY/`) | **Supported (Same Directory `YYYY-MM-DD.csv`)** |
+| **Continuous Daily Backup (`recs_back`)** | Supported (`backup/YYYY/*.backup`) | **Supported (Same Directory `YYYY-MM-DD.backup`)** |
 | **Secondary Indexes (`.inx, .fld, .src, .slg, .fac`)** | Generated & Maintained | **Disabled (Zero Index Cost)** |
 | **URL Slug Mapping (`.slg`)** | Auto Generated | Disabled |
 | **Audit Logs (`.aut`) & Archive (`.del`)** | Schema-Driven | Disabled |
@@ -1175,7 +1184,7 @@ The following reference table details all top-level parameters supported in `.ta
 | `view_block` | `ARRAY` | `[]` | - | Priority block numbers displayed in UI / CMS listing views. |
 | `use_menu` | `0 / 1` | `1` | - | Controls display of the table in admin panel navigation menus. |
 | `no_transact` | `0 / 1` | `0` | - | Exempts table from transactional rollback error propagation. |
-| `no_backup` | `0 / 1` | `0` | - | Disables daily CSV user audit logging for this table. |
+| `no_backup` | `0 / 1` | `0` | - | Disables daily Base64-TSV `.backup` audit logging for this table (auto-enabled for Tier 3 RAM-disk). |
 
 ---
 
@@ -1759,7 +1768,7 @@ Runtime behavior can be tuned and safely configured via the `$adb->config()` met
 # Bulk or single configuration assignment (Recommended)
 $adb->config(
     no_write     => 1,            # Read-only maintenance mode: block all writes
-    no_backup    => 1,            # Disable daily CSV audit logging for all tables
+    no_backup    => 1,            # Disable daily Base64-TSV .backup audit logging for all tables
     use_simple   => 1,            # Direct unindexed mode: bypasses secondary index generation
     keys_only    => 1,            # read_all returns IDs only
     ramdisk_size => '1024M',      # RAM-Disk (tmpfs/APFS/ImDisk) size (Default: 512M)
@@ -1980,15 +1989,15 @@ print $history_html;
 #     edit    2026-08-14 11:30    editor_user
 ```
 
-### 17.2 Continuous Recovery Stream (`YYYY-MM-DD.csv`)
-AmberDB automatically appends every `insert`, `modify`, and `delete` operation into a clean, chronological time-series stream in `backup/YYYY/YYYY-MM-DD.csv`.
+### 17.2 Continuous Recovery Stream (`YYYY-MM-DD.backup`)
+AmberDB automatically appends every single and bulk `insert`, `modify`, `update_field`, and `delete` operation into a chronological Base64-TSV journal stream in `backup/YYYY/YYYY-MM-DD.backup` (or `$dbase_dir/YYYY-MM-DD.backup` in `use_simple` mode).
 
-Each entry is tab-separated (`\t`) using the standard format:
-`[Timestamp] \t [User] \t [Action] \t [Table] \t [Record ID] \t [Packed Values]`
+Each entry uses the standard 8-column Base64-TSV journal wire format (`epoch\ttype\ttableid\tuser\tkey\taction\tpos\tbase64_abr_payload`) and can be inspected losslessly via `$adb->journal_read($backup_file)`.
 
 To disable this backup stream:
-* **In Table Schema (Per-Table):** Add `no_backup => 1` in the table schema to disable logging for that specific table only.
-* **Globally via Config (All Tables):** Set `$adb->config(no_backup => 1);` to disable logging across all tables.
+* **In Table Schema or `.dbase` Group (Per-Table):** Add `no_backup => 1` in the table schema (or parent `.dbase` group file for inheritance) to disable logging for that table/group only.
+* **Tier 3 Volatile RAM-Disk (Automatic):** Setting `use_ramdisk => 3` in a table schema automatically sets `no_backup => 1`.
+* **Globally via Config (All Tables):** Set `cfg => { no_backup => 1 }` or `$adb->config(no_backup => 1);` to disable logging across all tables (recommended for transient session/cache stores).
 
 ### 17.3 Native Database Archive (`.amberdb` Dump & Restore)
 AmberDB packages all schemas (`schema/*.table`, `schema/*.dbase`) and authoritative data files (`tables/*.db`, `tables/*.del`, `tables/*.aut`, `tables/*.cnt`) alongside cryptographically verified SHA-256 checksums in a single compressed, portable **`.amberdb`** archive file that mirrors the native physical database directory structure.

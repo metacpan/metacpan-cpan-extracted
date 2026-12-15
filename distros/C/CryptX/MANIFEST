@@ -181,6 +181,12 @@ MANIFEST			This list of files
 ppport.h
 README.md
 SECURITY.md
+src/ltc/boxes/ltc_cryptobox_create.c
+src/ltc/boxes/ltc_cryptobox_open.c
+src/ltc/boxes/ltc_sealedbox_create.c
+src/ltc/boxes/ltc_sealedbox_open.c
+src/ltc/boxes/ltc_secretbox_create.c
+src/ltc/boxes/ltc_secretbox_open.c
 src/ltc/ciphers/aes/aes.c
 src/ltc/ciphers/aes/aes_desc.c
 src/ltc/ciphers/aes/aes_tab.c
@@ -1312,6 +1318,7 @@ t/prng_rc4.t
 t/prng_sober128.t
 t/prng_yarrow.t
 t/sshkey.t
+t/sv_get_magic.t
 t/sv_nul_terminated.t
 typemap
 META.yml                                 Module YAML meta-data (added by MakeMaker)

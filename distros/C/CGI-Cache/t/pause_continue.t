@@ -1,28 +1,21 @@
+use strict;
+use warnings;
+
 use File::Temp;
 use Test::More tests => 6;
 
-use strict;
 use lib 't';
 use File::Path;
 use Test::Utils;
 use CGI::Cache;
 
-use vars qw( $VERSION );
-
-$VERSION = sprintf "%d.%02d%02d", q/0.10.0/ =~ /(\d+)/g;
-
 my $TEMPDIR = File::Temp::tempdir();
 
-# ----------------------------------------------------------------------------
-
-my $script_number = 1;
-
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Test 1-3: test pause() and continue()
 {
 my $script = <<EOF;
-use lib '../blib/lib';
 use CGI::Cache;
 
 CGI::Cache::setup({ cache_options => { cache_root => '$TEMPDIR' } });
@@ -46,18 +39,15 @@ my (undef, $test_script_name) = File::Temp::tempfile('cgi_test.cgi.XXXXX', TMPDI
 Init_For_Run($test_script_name, $script, 1);
 Run_Script($test_script_name, $expected_stdout, $expected_stderr, $expected_cached, $message);
 
-$script_number++;
-
 rmtree $TEMPDIR;
 $TEMPDIR = File::Temp::tempdir();
 }
 
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Test 4-6: test pause() and continue(). (set handles)
 {
 my $script = <<EOF;
-use lib '../blib/lib';
 use CGI::Cache;
 
 CGI::Cache::setup( { cache_options => { cache_root => '$TEMPDIR' },
@@ -84,8 +74,6 @@ my (undef, $test_script_name) = File::Temp::tempfile('cgi_test.cgi.XXXXX', TMPDI
 
 Init_For_Run($test_script_name, $script, 1);
 Run_Script($test_script_name, $expected_stdout, $expected_stderr, $expected_cached, $message);
-
-$script_number++;
 
 rmtree $TEMPDIR;
 }

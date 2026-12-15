@@ -1,5 +1,33 @@
 Revision history for Getargs-Long
 
+1.1101  2026-12-14
+  - Restyle the code: 120-column lines, two-space indents, separator
+    comments, early returns, and the argument checking split out of
+    _getargs() into smaller routines
+  - Fix typos in the documentation
+  - Fix a class name such as 'FOO' passing the type check for an object of
+    that class, and say "not a reference" in the error message instead of
+    leaving the type blank
+  - Cache cgetargs() and cxgetargs() routines per call site instead of per
+    subroutine name, so anonymous subroutines no longer share one routine,
+    and allow calling them in an eval
+  - Check the 'i' and 'n' types: 'i' now requires an integer and 'n' a
+    number, as the documentation promised, instead of any scalar
+  - Reject a reference as an argument name, which the check for it missed,
+    and fix "extend mode" in an error message
+  - Cache the parsed argument definitions instead of generating and
+    compiling Perl code for each cgetargs() and cxgetargs() call site, which
+    removes the Data::Dumper dependency and keeps code references given as
+    defaults instead of replacing them with a dummy routine
+  - Report errors with die() and Carp instead of Log::Agent, which is no
+    longer needed. Errors end in a period, as Perl's own do, warnings no
+    longer start with "WARNING:", and unknown switches are listed in sorted
+    order
+  - Modernize the tests: strict and warnings, and one test file for
+    xgetargs() and cxgetargs() instead of two copies
+  - Document the alternatives (Type::Params, Params::ValidationCompiler and
+    perl 5.44's named signature parameters) and what this module still adds
+
 1.1100  2026-12-07
   - Fix minimum perl version
   - Switch the build from Module::Install to plain ExtUtils::MakeMaker

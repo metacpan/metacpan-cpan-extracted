@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '4.1.0';
+our $VERSION = '4.1.1';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
@@ -38,7 +38,7 @@ our @ABUSE = qw(email name phone address country network validated unvalidated_s
 # error's result.
 our @MARKERS = qw(cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
-# it out: on an answer with every field to a lookup that sent one, and on no
+# it out: on an answer from a plan that answers it, to a lookup that sent one, and on no
 # other, so never on a bogon's.
 our @VERDICTS = qw(user_agent);
 
@@ -119,8 +119,8 @@ VPNDetection::Result - what a lookup answers
     $result->asn->{name};           # who runs the announcing network
     $result->hostname;              # the reverse DNS name, '' where it has none
 
-    $result->is_bot;                # 1 when an automated client uses the address, on a paid plan
-    $result->bot->{provider_name};  # whose bot, on a paid plan
+    $result->is_bot;                # 1 when an automated client uses the address, on a plan that answers it
+    $result->bot->{provider_name};  # whose bot, on a plan that answers it
     $result->is_hosting;            # 1, 0, or undef when your plan omits it
     $result->is_hosting // 0;       # read an absent field as false
     $result->has('is_hosting');     # 1 if your plan carries it at all
@@ -163,16 +163,16 @@ is C<0>. An C<undef> means "not in this answer", never "not a VPN".
 =head2 is_hosting, is_relay, is_tor, is_cdn, is_resproxy, is_dcproxy, is_mobproxy, is_ispproxy, is_pubproxy
 
 The tier-gated flags: C<1>, C<0>, or C<undef> when your plan omits the field.
-On the free plan, C<is_tor> and C<is_relay> come back beside C<is_vpn>; the Data
-plan answers every flag. C<is_ispproxy> is whether the address is one an ISP
+On the free plan, C<is_tor> and C<is_relay> come back beside C<is_vpn>; a paid
+plan answers more flags. C<is_ispproxy> is whether the address is one an ISP
 proxy service sells or runs on: a proxy server in a datacenter, on address space
 an internet service provider registers or announces. C<is_pubproxy> is whether a
-public proxy, one anyone can connect through, listens on the address or sends
-its traffic out from it.
+public proxy, one anyone can connect through, was seen listening on the address
+or sending its traffic out from it in the last 90 days.
 
 =head2 is_bot
 
-On the Data plan: C<1> when an automated client uses the address, such as a
+On a plan that answers it: C<1> when an automated client uses the address, such as a
 search engine's or an AI company's crawler, an uptime monitor, an internet
 scanner or a webhook sender, C<0> when none does, and C<undef> on the free plan's
 answer, which does not carry it.
@@ -233,7 +233,7 @@ answer. C<location> carries C<continent>, C<continent_name>, C<country>,
 C<country_name>, C<timezone>, C<currency_code>, C<currency_name>,
 C<currency_symbol>, C<flag_emoji> and C<flag_unicode>; C<asn>
 carries C<asn>, C<name>, C<domain>, C<prefix>, C<country> and C<rpki_status>,
-and on the Data plan C<type>, the kind of network the AS runs
+and on a plan that answers it C<type>, the kind of network the AS runs
 (C<isp>, C<hosting>, C<education>, C<government> or C<business>). Every key but
 C<type> is present whenever the object is: an empty string, and C<asn> 0, where
 nothing is known, and C<type> is absent from the free plan's answer, so
@@ -260,7 +260,7 @@ where no record covers the address.
 
 What the user agent sent with the lookup names, and whether the address bears it
 out, as a plain hash reference, or C<undef> on an answer that does not carry it:
-one to a lookup that sent no C<user_agent>, one without every field, and a
+one to a lookup that sent no C<user_agent>, one from a plan that does not answer it, and a
 bogon's, which is answered locally. It carries C<agent> (the agent the user agent
 names, such as C<Googlebot> or C<Chrome>, C<Unknown> where it names none),
 C<kind> (C<browser>, C<inapp>, C<automation>, C<bot>, C<ai-bot>, C<http-client>

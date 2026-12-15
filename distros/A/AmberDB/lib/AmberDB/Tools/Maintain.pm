@@ -6,7 +6,7 @@ use strict;
 use Carp qw(croak cluck);
 use File::Spec;
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2018-10-08';
 
 sub new {
@@ -52,7 +52,7 @@ sub tie2csv {
     my $i = 1;
     if ( -e "$table_path.csv" ) {
         my $day_id = $adb->day_id;
-        rename( "$table_path.csv", "$table_path-$day_id.csv" );
+        $adb->os_atomic_rename( "$table_path.csv", "$table_path-$day_id.csv" );
     }
 
     # cevirme islemlerini yap
@@ -105,7 +105,7 @@ sub csv2tie {
     # backup with timestamp if exists
     if ( -e "${table_path}.$adb->{db_ext}" ) {
         my $sec_id = $adb->second_id;
-        rename( "${table_path}.$adb->{db_ext}",
+        $adb->os_atomic_rename( "${table_path}.$adb->{db_ext}",
             "${table_path}-$sec_id.$adb->{db_ext}" );
         unlink("${table_path}.$adb->{db_ext}");
     }
@@ -197,7 +197,7 @@ sub vacuum {
         return;
     }
 
-    -e $csv_path and rename( $csv_path, $csv_back );
+    -e $csv_path and $adb->os_atomic_rename( $csv_path, $csv_back );
 
     open my $FH, ">", $csv_path or do {
         cluck "[DB_TOOL] Could not create $csv_path. Check file permissions: $!\n";
@@ -211,7 +211,7 @@ sub vacuum {
     close $FH;
 
     # Reverse operation
-    rename( $tie_path, $tie_back );
+    $adb->os_atomic_rename( $tie_path, $tie_back );
 
     open $FH, "<", $csv_path or do {
         cluck "[DB_TOOL] Could not open $csv_path for reading: $!\n";
@@ -590,8 +590,7 @@ sub dump {
                     sub {
                         my ( $k, $v ) = @_;
                         return unless $key_validator->( $k, $sfx );
-                        my $b64 = MIME::Base64::encode_base64( $v, "" );
-                        $dcontent .= "$k\t$b64\n";
+                        $dcontent .= $adb->journal_encode( $k, $v ) . "\n";
                         $valid_keys++;
                     }
                 );
@@ -820,10 +819,10 @@ sub restore {
 
                 for my $line ( split /\r?\n/, $dcontent ) {
                     next unless length $line;
-                    my ( $k, $b64 ) = split /\t/, $line, 2;
+                    my ( $k, $v ) = $adb->journal_decode( $line, 'kv' );
                     next unless defined $k;
                     next unless $key_validator->( $k, $target_sfx );
-                    my $v = defined $b64 ? MIME::Base64::decode_base64($b64) : '';
+                    $v //= '';
                     my $k_enc = $adb->utf_encode("$k");
                     $db_handle->put( $k_enc, $v );
                 }

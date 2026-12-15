@@ -1,421 +1,266 @@
-# Module yagg::Grammar
-#
-# David Coppit. This code is based on code by:
-#
-# (c) Copyright 1998-2001 Francois Desarmenien, all rights reserved.
-# (see the pod text in Parse::Yapp module for use and distribution rights)
-#
+# yagg::Grammar, based on Parse::Yapp::Grammar by Francois Desarmenien ((c) Copyright 1998-2001 Francois Desarmenien,
+# all rights reserved; see Parse::Yapp for use and distribution rights)
+
 package yagg::Grammar;
 
 use 5.008001;
 use strict;
 use warnings;
+
 use Carp;
 use Parse::Yapp::Options;
 use yagg::NonterminalParser;
 
 our @ISA = qw( Parse::Yapp::Options );
 
-###############
-# Constructor #
-###############
-sub new {
-    my($class)=shift;
-    my($values);
+#-----------------------------------------------------------------------------------------------------------------------
 
-    my($self)=$class->SUPER::new(@_);
+sub new
+{
+  my $class = shift;
 
-# use Data::Dumper; die Dumper $self;
+  my $self = $class->SUPER::new(@_);
 
-    my $parser = yagg::NonterminalParser->new;
+  croak 'No input grammar' unless defined $self->Option('input');
 
+  my $parser = yagg::NonterminalParser->new;
+  my $values = $parser->Parse($self->Option('input'));
 
-        defined($self->Option('input'))
-    or  croak "No input grammar";
+  $self->{'GRAMMAR'} = _ReduceGrammar($values);
 
-    $values = $parser->Parse($self->Option('input'));
-#    use Data::Dumper; die Dumper $values;
+  $class = ref $class if ref $class;
 
-
-    undef($parser);
-
-    $$self{GRAMMAR}=_ReduceGrammar($values);
-
-        ref($class)
-    and $class=ref($class);
-
-    bless($self, $class);
+  return bless($self, $class);
 }
 
-###########
-# Methods #
-###########
-##########################
-# Method To View Grammar #
-##########################
-sub ShowRules {
-    my($self)=shift;
-    my($rules)=$$self{GRAMMAR}{RULES};
-    my($ruleno)=-1;
-    my($text);
+#-----------------------------------------------------------------------------------------------------------------------
 
-    for (@$rules) {
-        my($lhs,$rhs)=@$_;
+# Returns a bit vector of the rules that derive a string of terminals, and a hash of the nonterminals that do
+sub _UsefulRules
+{
+  my ($rules, $nterm) = @_;
 
-        $text.=++$ruleno.":\t".$lhs." -> ";
-        if(@$rhs) {
-            $text.=join(' ',map { $_ eq chr(0) ? '$end' : $_ } @$rhs);
-        }
-        else {
-            $text.="/* empty */";
-        }
-        $text.="\n";
+  my $ufrules = pack('b' . @$rules);
+  my $ufnterm = {};
+
+  # The start rule is always useful
+  vec($ufrules, 0, 1) = 1;
+
+RULE:
+  foreach my $ruleno (1 .. $#$rules)
+  {
+    foreach my $sym (@{$rules->[$ruleno][1]})
+    {
+      next RULE if exists $nterm->{$sym};
     }
-    $text;
+
+    vec($ufrules, $ruleno, 1) = 1;
+    $ufnterm->{$rules->[$ruleno][0]}++;
+  }
+
+  my $done;
+
+  do
+  {
+    $done = 1;
+
+  RULE:
+    foreach my $ruleno (grep { vec($ufrules, $_, 1) == 0 } 1 .. $#$rules)
+    {
+      foreach my $sym (@{$rules->[$ruleno][1]})
+      {
+        next RULE if exists $nterm->{$sym} && !exists $ufnterm->{$sym};
+      }
+
+      vec($ufrules, $ruleno, 1) = 1;
+
+      unless (exists $ufnterm->{$rules->[$ruleno][0]})
+      {
+        $done = 0;
+        $ufnterm->{$rules->[$ruleno][0]}++;
+      }
+    }
+  } until ($done);
+
+  return ($ufrules, $ufnterm);
 }
 
-###########################
-# Method To View Warnings #
-###########################
-sub Warnings {
-    my($self)=shift;
-    my($text);
-    my($grammar)=$$self{GRAMMAR};
+#-----------------------------------------------------------------------------------------------------------------------
 
-        exists($$grammar{UUTERM})
-    and    do {
-            $text="Unused terminals:\n\n";
-            for (@{$$grammar{UUTERM}}) {
-                $text.="\t$$_[0], declared line $$_[1]\n";    
-            }
-        $text.="\n";
-        };
-        exists($$grammar{UUNTERM})
-    and    do {
-            $text.="Useless non-terminals:\n\n";
-            for (@{$$grammar{UUNTERM}}) {
-                $text.="\t$$_[0], declared line $$_[1]\n";    
-            }
-        $text.="\n";
-        };
-        exists($$grammar{UURULES})
-    and    do {
-            $text.="Useless rules:\n\n";
-            for (@{$$grammar{UURULES}}) {
-                $text.="\t$$_[0] -> ".join(' ',@{$$_[1]})."\n";    
-            }
-        $text.="\n";
-        };
-    $text;
+# Returns a hash of the symbols reachable from the start rule and the other start symbols, through useful rules
+sub _Reachable
+{
+  my ($rules, $nterm, $term, $ufrules, $ufnterm, $other_starts) = @_;
+
+  my $reachable = {'$start' => 1};
+  my @fifo = (0);
+
+  foreach my $other (@{$other_starts || []})
+  {
+    $reachable->{$other}++;
+    push @fifo, grep { vec($ufrules, $_, 1) } @{$nterm->{$other}};
+  }
+
+  while (@fifo)
+  {
+    my $ruleno = shift @fifo;
+
+    foreach my $sym (@{$rules->[$ruleno][1]})
+    {
+      if (exists $term->{$sym})
+      {
+        $reachable->{$sym}++;
+        next;
+      }
+
+      next if !exists $ufnterm->{$sym} || exists $reachable->{$sym};
+
+      $reachable->{$sym}++;
+      push @fifo, grep { vec($ufrules, $_, 1) } @{$nterm->{$sym}};
+    }
+  }
+
+  return $reachable;
 }
 
-######################################
-# Method to get summary about parser #
-######################################
-sub Summary {
-    my($self)=shift;
-    my($text);
+#-----------------------------------------------------------------------------------------------------------------------
 
-    $text ="Number of rules         : ".
-            scalar(@{$$self{GRAMMAR}{RULES}})."\n";
-    $text.="Number of terminals     : ".
-            scalar(keys(%{$$self{GRAMMAR}{TERM}}))."\n";
-    $text.="Number of non-terminals : ".
-            scalar(keys(%{$$self{GRAMMAR}{NTERM}}))."\n";
-    $text;
+# Adds the nonterminals that derive the empty string to the $nullable hash
+sub _SetNullable
+{
+  my ($rules, $term, $nullable) = @_;
+
+  # The rules that could be nullable: those with no terminals
+  my @nrules;
+
+RULE:
+  foreach my $rule (@$rules)
+  {
+    my ($lhs, $rhs) = @$rule;
+
+    next if exists $nullable->{$lhs};
+
+    foreach my $sym (@$rhs)
+    {
+      next RULE if exists $term->{$sym};
+    }
+
+    push @nrules, [$lhs, $rhs];
+  }
+
+  my $done;
+
+  do
+  {
+    $done = 1;
+
+  RULE:
+    foreach my $rule (@nrules)
+    {
+      my ($lhs, $rhs) = @$rule;
+
+      next if exists $nullable->{$lhs};
+
+      foreach my $sym (@$rhs)
+      {
+        next RULE unless exists $nullable->{$sym};
+      }
+
+      $done = 0;
+      $nullable->{$lhs}++;
+    }
+  } until ($done);
+
+  return;
 }
 
-###############################
-# Method to Ouput rules table #
-###############################
-sub RulesTable {
-    my($self)=shift;
-    my($inputfile)=$self->Option('inputfile');
-    my($linenums)=$self->Option('linenumbers');
-    my($rules)=$$self{GRAMMAR}{RULES};
-    my($ruleno);
-    my($text);
+#-----------------------------------------------------------------------------------------------------------------------
 
-        defined($inputfile)
-    or  $inputfile = 'unkown';
+# Removes the useless and unreachable symbols and rules from the parser's grammar, recording them in UUTERM, UUNTERM and
+# UURULES, and computes the nullable nonterminals
+sub _ReduceGrammar
+{
+  my ($values) = @_;
 
-    $text="[\n\t";
+  my $grammar = {
+    'HEAD' => $values->{'HEAD'},
+    'TAIL' => $values->{'TAIL'},
+    'EXPECT' => $values->{'EXPECT'},
+    'TYPES' => $values->{'TYPES'},
+    'UNION' => $values->{'UNION'},
+    'VALUE_TYPE' => $values->{'VALUE_TYPE'},
+    'OTHER_STARTS' => $values->{'OTHER_STARTS'},
+    'TERMINAL_VALUES' => $values->{'TERMINAL_VALUES'},
+    'ALIASES' => $values->{'ALIASES'},
+  };
+  my ($rules, $nterm, $term) = @$values{'RULES', 'NTERM', 'TERM'};
 
-    $text.=join(",\n\t",
-                map {
-                    my($lhs,$rhs,$code)=@$_[0,1,3];
-                    my($len)=scalar(@$rhs);
-                    my($text);
+  my ($ufrules, $ufnterm) = _UsefulRules($rules, $nterm);
 
-                    $text.="[#Rule ".$ruleno++."\n\t\t '$lhs', $len,";
-                    if($code) {
-                        $text.= "\nsub".
-                                (  $linenums
-                                 ? qq(\n#line $$code[1] "$inputfile"\n)
-                                 : " ").
-                                "{$$code[0]}";
-                    }
-                    else {
-                        $text.=' undef';
-                    }
-                    $text.="\n\t]";
+  die "*Fatal* Start symbol $values->{'START'} derives nothing, at eof\n" unless exists $ufnterm->{$values->{'START'}};
 
-                    $text;
-                } @$rules);
+  # Other %start symbols are kept, so that generate can start from them
+  my @other_starts = @{$values->{'OTHER_STARTS'} || []};
 
-    $text.="\n]";
+  foreach my $other (@other_starts)
+  {
+    die "*Fatal* Start symbol $other derives nothing, at eof\n" unless exists $ufnterm->{$other};
+  }
 
-    $text;
+  my $reachable = _Reachable($rules, $nterm, $term, $ufrules, $ufnterm, \@other_starts);
+
+  $grammar->{'TERM'}{chr(0)} = undef;
+
+  foreach my $sym (keys %$term)
+  {
+    if (exists $reachable->{$sym} || exists $values->{'PREC'}{$sym})
+    {
+      $grammar->{'TERM'}{$sym} = defined $term->{$sym}[0] ? $term->{$sym} : undef;
+      next;
+    }
+
+    push @{$grammar->{'UUTERM'}}, [$sym, $values->{'SYMS'}{$sym}];
+  }
+
+  $grammar->{'NTERM'}{'$start'} = [];
+
+  foreach my $sym (keys %$nterm)
+  {
+    if (exists $reachable->{$sym})
+    {
+      $grammar->{'NULLABLE'}{$sym}++ if exists $values->{'NULL'}{$sym};
+      $grammar->{'NTERM'}{$sym} = [];
+      next;
+    }
+
+    push @{$grammar->{'UUNTERM'}}, [$sym, $values->{'SYMS'}{$sym}];
+  }
+
+  foreach my $ruleno (0 .. $#$rules)
+  {
+    my $rule = $rules->[$ruleno];
+
+    if (vec($ufrules, $ruleno, 1) && exists $grammar->{'NTERM'}{$rule->[0]})
+    {
+      push @{$grammar->{'RULES'}}, $rule;
+      push @{$grammar->{'NTERM'}{$rule->[0]}}, $#{$grammar->{'RULES'}};
+      next;
+    }
+
+    my $tempref = [@{$rule}[0, 1]];
+    bless($tempref, $1) if ref($rule) =~ /^(GENERATOR|EQUIVALENCE)$/;
+
+    push @{$grammar->{'UURULES'}}, $tempref;
+  }
+
+  _SetNullable(@$grammar{'RULES', 'TERM', 'NULLABLE'});
+
+  return $grammar;
 }
-
-################################
-# Methods to get HEAD and TAIL #
-################################
-sub Head {
-    my($self)=shift;
-    my($inputfile)=$self->Option('inputfile');
-    my($linenums)=$self->Option('linenumbers');
-    my($text);
-
-        $$self{GRAMMAR}{HEAD}[0]
-    or  return '';
-
-        defined($inputfile)
-    or  $inputfile = 'unkown';
-
-    for (@{$$self{GRAMMAR}{HEAD}}) {
-            $linenums
-        and $text.=qq(#line $$_[1] "$inputfile"\n);
-        $text.=$$_[0];
-    }
-    $text
-}
-
-sub Tail {
-    my($self)=shift;
-    my($inputfile)=$self->Option('inputfile');
-    my($linenums)=$self->Option('linenumbers');
-    my($text);
-
-        $$self{GRAMMAR}{TAIL}[0]
-    or  return '';
-
-        defined($inputfile)
-    or  $inputfile = 'unkown';
-
-        $linenums
-    and $text=qq(#line $$self{GRAMMAR}{TAIL}[1] "$inputfile"\n);
-    $text.=$$self{GRAMMAR}{TAIL}[0];
-
-    $text
-}
-
-
-#################
-# Private Stuff #
-#################
-
-sub _UsefulRules {
-    my($rules,$nterm) = @_;
-    my($ufrules,$ufnterm);
-    my($done);
-
-    $ufrules=pack('b'.@$rules);
-    $ufnterm={};
-
-    vec($ufrules,0,1)=1;    #start rules IS always useful
-
-    RULE:
-    for (1..$#$rules) { # Ignore start rule
-        for my $sym (@{$$rules[$_][1]}) {
-                exists($$nterm{$sym})
-            and next RULE;
-        }
-        vec($ufrules,$_,1)=1;
-        ++$$ufnterm{$$rules[$_][0]};
-    }
-
-    do {
-        $done=1;
-
-        RULE:
-        for (grep { vec($ufrules,$_,1) == 0 } 1..$#$rules) {
-            for my $sym (@{$$rules[$_][1]}) {
-                    exists($$nterm{$sym})
-                and not exists($$ufnterm{$sym})
-                and next RULE;
-            }
-            vec($ufrules,$_,1)=1;
-                exists($$ufnterm{$$rules[$_][0]})
-            or  do {
-                $done=0;
-                ++$$ufnterm{$$rules[$_][0]};
-            };
-        }
-
-    }until($done);
-
-    ($ufrules,$ufnterm)
-
-}#_UsefulRules
-
-sub _Reachable {
-    my($rules,$nterm,$term,$ufrules,$ufnterm,$other_starts)=@_;
-    my($reachable);
-    my(@fifo)=( 0 );
-
-    $reachable={ '$start' => 1 }; #$start is always reachable
-
-    for my $other (@{ $other_starts || [] }) {
-        ++$$reachable{$other};
-        push(@fifo, grep { vec($ufrules,$_,1) } @{$$nterm{$other}});
-    }
-
-    while(@fifo) {
-        my($ruleno)=shift(@fifo);
-
-        for my $sym (@{$$rules[$ruleno][1]}) {
-
-                exists($$term{$sym})
-            and do {
-                ++$$reachable{$sym};
-                next;
-            };
-
-                (   not exists($$ufnterm{$sym})
-                 or exists($$reachable{$sym}) )
-            and next;
-
-            ++$$reachable{$sym};
-            push(@fifo, grep { vec($ufrules,$_,1) } @{$$nterm{$sym}});
-        }
-    }
-
-    $reachable
-
-}#_Reachable
-
-sub _SetNullable {
-    my($rules,$term,$nullable) = @_;
-    my(@nrules);
-    my($done);
-
-    RULE:
-    for (@$rules) {
-        my($lhs,$rhs)=@$_;
-
-            exists($$nullable{$lhs})
-        and next;
-
-        for (@$rhs) {
-                exists($$term{$_})
-            and next RULE;
-        }
-        push(@nrules,[$lhs,$rhs]);
-    }
-
-    do {
-        $done=1;
-
-        RULE:
-        for (@nrules) {
-            my($lhs,$rhs)=@$_;
-
-                    exists($$nullable{$lhs})
-                and next;
-
-                for (@$rhs) {
-                        exists($$nullable{$_})
-                    or  next RULE;
-                }
-            $done=0;
-            ++$$nullable{$lhs};
-        }
-
-    }until($done);
-}
-
-sub _ReduceGrammar {
-    my($values)=@_;
-    my($ufrules,$ufnterm,$reachable);
-    my($grammar)={ HEAD => $values->{HEAD},
-                   TAIL => $values->{TAIL},
-                   EXPECT => $values->{EXPECT},
-                   TYPES => $values->{TYPES},
-                   UNION => $values->{UNION},
-                   VALUE_TYPE => $values->{VALUE_TYPE},
-                   OTHER_STARTS => $values->{OTHER_STARTS},
-                   TERMINAL_VALUES => $values->{TERMINAL_VALUES},
-                   ALIASES => $values->{ALIASES} };
-    my($rules,$nterm,$term) =  @$values {'RULES', 'NTERM', 'TERM'};
-
-    ($ufrules,$ufnterm) = _UsefulRules($rules,$nterm);
-
-        exists($$ufnterm{$values->{START}})
-    or  die "*Fatal* Start symbol $values->{START} derives nothing, at eof\n";
-
-    # Other %start symbols are kept, so that generate can start from them
-    my @other_starts = @{ $values->{OTHER_STARTS} || [] };
-    for my $other (@other_starts) {
-            exists($$ufnterm{$other})
-        or  die "*Fatal* Start symbol $other derives nothing, at eof\n";
-    }
-
-    $reachable = _Reachable($rules,$nterm,$term,$ufrules,$ufnterm,
-                            \@other_starts);
-
-    $$grammar{TERM}{chr(0)}=undef;
-    for my $sym (keys %$term) {
-            (   exists($$reachable{$sym})
-             or exists($values->{PREC}{$sym}) )
-        and do {
-            $$grammar{TERM}{$sym}
-                = defined($$term{$sym}[0]) ? $$term{$sym} : undef;
-            next;
-        };
-        push(@{$$grammar{UUTERM}},[ $sym, $values->{SYMS}{$sym} ]);
-    }
-
-    $$grammar{NTERM}{'$start'}=[];
-    for my $sym (keys %$nterm) {
-            exists($$reachable{$sym})
-        and do {
-                exists($values->{NULL}{$sym})
-            and ++$$grammar{NULLABLE}{$sym};
-            $$grammar{NTERM}{$sym}=[];
-            next;
-        };
-        push(@{$$grammar{UUNTERM}},[ $sym, $values->{SYMS}{$sym} ]);
-    }
-
-    for my $ruleno (0..$#$rules) {
-            vec($ufrules,$ruleno,1)
-        and exists($$grammar{NTERM}{$$rules[$ruleno][0]})
-        and do {
-            push(@{$$grammar{RULES}},$$rules[$ruleno]);
-            push(@{$$grammar{NTERM}{$$rules[$ruleno][0]}},$#{$$grammar{RULES}});
-            next;
-        };
-
-        my $tempref = [ @{$$rules[$ruleno]}[0,1] ];
-        if (ref($$rules[$ruleno]) =~ /^(GENERATOR|EQUIVALENCE)$/)
-        {
-          bless($tempref,$1);
-        }
-
-        push(@{$$grammar{UURULES}}, $tempref);
-    }
-
-    _SetNullable(@$grammar{'RULES', 'TERM', 'NULLABLE'});
-
-    $grammar;
-}#_ReduceGrammar
 
 1;
 
 __END__
-
-# --------------------------------------------------------------------------
 
 =head1 NAME
 
@@ -425,17 +270,7 @@ yagg::Grammar - An internal grammar class
 
 =item new()
 
-=item ShowRules()
-
-=item Warnings()
-
-=item Summary()
-
-=item RulesTable()
-
-=item Head()
-
-=item Tail()
+Parses the grammar text given as the C<input> option and reduces it. The result is in C<< $grammar->{'GRAMMAR'} >>.
 
 =back
 

@@ -35,7 +35,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = '0.93';
+$VERSION = '0.94';
 
 =pod
 

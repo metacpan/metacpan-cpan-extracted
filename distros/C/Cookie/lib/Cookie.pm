@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Cookies API for Server & Client - ~/lib/Cookie.pm
-## Version v0.4.1
+## Version v0.5.0
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/10/08
-## Modified 2026/11/12
+## Modified 2026/12/11
 ## You can use, copy, modify and  redistribute  this  package  and  associated
 ## files under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -28,7 +28,7 @@ BEGIN
         '=='     => \&same_as,
         fallback => 1,
     );
-    our $VERSION = 'v0.4.1';
+    our $VERSION = 'v0.5.0';
     our $SUBS;
     our $COOKIE_DEBUG = 0;
     use constant CRYPTX_VERSION => '0.074';
@@ -179,12 +179,20 @@ sub as_string
     # If is_request is true, we only send the name and value
     my $opts = $self->_get_args_as_hash( @_ );
     $opts->{is_request} //= 0;
-    return( $self->{_cache_value} ) if( $self->{_cache_value} && !CORE::length( $self->{_reset} ) && !$opts->{is_request} );
+    return( $self->{_cache_value} ) if( !$self->encrypt && !$self->sign && $self->{_cache_value} && !CORE::length( $self->{_reset} ) && !$opts->{is_request} );
     my $name = $self->name;
     return( $self->error( "No cookie is name in this cookie object." ) ) if( !defined( $name ) || !length( $name ) );
     if( $name =~ m/[^a-zA-Z\-\.\_\~]/ )
     {
         $name = URI::Escape::uri_escape( $name );
+    }
+    # Validate attributes before serialising a Set-Cookie header.
+    if( !$opts->{is_request} )
+    {
+        return( $self->error( "Invalid cookie domain." ) ) if( $self->domain->defined && $self->domain =~ /[;,\x00-\x1f\x7f]/ );
+        return( $self->error( "Invalid cookie path." ) ) if( $self->path->defined && $self->path =~ /[;,\x00-\x1f\x7f]/ );
+        return( $self->error( "A prefixed cookie requires Secure." ) ) if( $name =~ /\A__(?:Secure|Host)-/i && !$self->secure );
+        return( $self->error( "A __Host- cookie requires Path=/ and must not specify Domain." ) ) if( $name =~ /\A__Host-/i && ( $self->path ne '/' || ( $self->domain->length && !$self->host_only ) ) );
     }
     my $value = $self->value;
 
@@ -192,7 +200,15 @@ sub as_string
     {
         my $key = $self->key ||
             return( $self->error( "Signature or encryption has been enabled, but no key was provided." ) );
-        if( $self->sign->is_true )
+        if( $self->encrypt )
+        {
+            # Encryption includes authentication, even when sign is also enabled.
+            $self->_load_class( 'Cookie::Crypto' ) || return( $self->pass_error );
+            my $encrypted = Cookie::Crypto->seal( "$value", "$key", "" . $self->algo, 'cookie:' . $self->name ) ||
+                return( $self->pass_error( Cookie::Crypto->error ) );
+            $value = $encrypted;
+        }
+        else
         {
             $self->_load_class( 'Crypt::Mac::HMAC', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
             # try-catch
@@ -203,28 +219,9 @@ sub as_string
             };
             if( $@ )
             {
-                return( $self->error( "An error occurred while trying to ", ( $self->sign ? 'sign' : 'encrypt' ), " cookie value: $@" ) );
+                return( $self->error( "An error occurred while trying to sign cookie value: $@" ) );
             }
             $value = "$value.$signature";
-        }
-        elsif( $self->encrypt )
-        {
-            $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-            my $algo = $self->algo;
-            my $p = $self->_encrypt_objects( $key => $algo ) || return( $self->pass_error );
-            my $crypt = $p->{crypt};
-            # $value = Crypt::Misc::encode_b64( $crypt->encrypt( "$value", $p->{key}, $p->{iv} ) );
-            # try-catch
-            local $@;
-            my $encrypted = eval
-            {
-                $crypt->encrypt( "$value", $p->{key}, $p->{iv} );
-            };
-            if( $@ )
-            {
-                return( $self->error( "An error occurred while trying to ", ( $self->sign ? 'sign' : 'encrypt' ), " cookie value: $@" ) );
-            }
-            $value = Crypt::Misc::encode_b64( $encrypted );
         }
     }
 
@@ -242,7 +239,7 @@ sub as_string
     }
     my @parts = ( "${name}=${value}" );
     return( $parts[0] ) if( $opts->{is_request} );
-    push( @parts, sprintf( 'Domain=%s', $self->domain ) ) if( $self->domain );
+    push( @parts, sprintf( 'Domain=%s', $self->domain ) ) if( $self->domain->length && !$self->host_only );
     push( @parts, sprintf( 'Port=%d', $self->port ) ) if( $self->port );
     push( @parts, sprintf( 'Path=%s', $self->path ) ) if( $self->path );
     # Could be empty. If not specified, it would be a session cookie
@@ -255,14 +252,14 @@ sub as_string
     # A zero or negative number will expire the cookie immediately.
     # If both Expires and Max-Age are set, Max-Age has precedence.
     push( @parts, sprintf( 'Max-Age=%d', $self->max_age ) ) if( CORE::length( $self->max_age ) );
-    if( $self->same_site->defined && $self->same_site =~ /^(?:lax|strict|none)/i )
+    if( $self->same_site->defined && $self->same_site =~ /\A(?:lax|strict|none)\z/i )
     {
         push( @parts, sprintf( 'SameSite=%s', ucfirst( lc( $self->same_site ) ) ) );
     }
     push( @parts, 'Secure' ) if( $self->secure );
     push( @parts, 'HttpOnly' ) if( $self->http_only );
     my $c = join( '; ', @parts );
-    $self->{_cache_value} = $c;
+    $self->{_cache_value} = ( $self->encrypt || $self->sign ) ? undef() : $c;
     CORE::delete( $self->{_reset} );
     return( $c );
 }
@@ -282,29 +279,12 @@ sub decrypt
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
     my $value = $self->value;
-    return( $value ) if( !$value->length );
-    $opts->{key} //= '';
-    $opts->{algo} //= '';
-    $opts->{iv} //= '';
-    my $key = $opts->{key} || $self->key;
-    my $algo = $opts->{algo} || $self->algo;
-    return( $self->error( "Cookie encryption was enabled, but no key was set to decrypt it." ) ) if( !defined( $key ) || !CORE::length( "$key" ) );
-    return( $self->error( "Cookie encryption was enabled, but no algorithm was set to decrypt it." ) ) if( !defined( $algo ) || !CORE::length( "$algo" ) );
-    $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-    # If IV is not provided, _encrypt_objects will generate one and save it for next time
-    my $p = $self->_encrypt_objects( $key => $algo, $opts->{iv} ) || return( $self->pass_error );
-    my $crypt = $p->{crypt};
-    # try-catch
-    local $@;
-    my $rv = eval
-    {
-        my $bin = Crypt::Misc::decode_b64( "$value" );
-        return( $crypt->decrypt( "$bin", $p->{key}, $p->{iv} ) );
-    };
-    if( $@ )
-    {
-        return( $self->error( "An error occurred while trying to decrypt cookie value: $@" ) );
-    }
+    $opts->{key} //= $self->key;
+    $opts->{algo} //= $self->algo;
+    # The IV is now carried in the authenticated envelope. The legacy iv option is ignored.
+    $self->_load_class( 'Cookie::Crypto' ) || return( $self->pass_error );
+    my $rv = Cookie::Crypto->unseal( "$value", "$opts->{key}", "$opts->{algo}", 'cookie:' . $self->name );
+    return( $self->pass_error( Cookie::Crypto->error ) ) if( !defined( $rv ) );
     return( $rv );
 }
 
@@ -493,10 +473,16 @@ sub is_valid
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
     $opts->{key} ||= $self->key || '';
+    # An encrypted value must pass authentication rather than the legacy signature check.
+    if( $self->encrypt )
+    {
+        my $value = $self->decrypt( $opts );
+        return( defined( $value ) ? $self->true : $self->false );
+    }
     return( $self->true ) if( !$self->sign && !CORE::length( $opts->{key} ) );
     return( $self->error( "Signature validation is required, but no key has been set." ) ) if( !$self->key->length && !CORE::exists( $opts->{key} ) || ( CORE::exists( $opts->{key} ) && !CORE::length( $opts->{key} ) ) );
     my $value = $self->value;
-    return( $self->true ) if( !$value->length );
+    return( $self->false ) if( !$value->length );
     if( $value->index( '.' ) == -1 )
     {
         # Not an error, so we only issue a warning if warnings are enabled
@@ -509,6 +495,7 @@ sub is_valid
     my $sig = pop( @parts );
     my $orig = join( '.', @parts );
     my $key = $opts->{key};
+
     $self->_load_class( 'Crypt::Mac::HMAC', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
     # try-catch
     local $@;
@@ -520,7 +507,8 @@ sub is_valid
     {
         return( $self->error( "An error occurred while trying to check the cookie signature validation: $@" ) );
     }
-    return( "$check" eq "$sig" );
+    $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
+    return( Crypt::Misc::slow_eq( "$check", "$sig" ) );
 }
 
 sub iv { return( shift->initialisation_vector( @_ ) ); }
@@ -536,7 +524,8 @@ sub match_host
     my $host = shift( @_ ) || return(0);
     $host = lc( $host );
     # and ours could be just example.com
-    my $dom = $self->domain;
+    my $dom = lc( $self->domain );
+    return(0) if( !CORE::length( $dom ) );
     return(1) if( $host eq $dom );
     # if our domain is longer than $host, then we are not a match as we should be a subset
     # e.g. ours www.ja.example.com vs $host ja.example.com
@@ -545,7 +534,7 @@ sub match_host
     # no need to go further.
     unless( $self->implicit )
     {
-        return( $host =~ /\.${dom}$/ ? 1 : 0 );
+        return( $host =~ /\.\Q$dom\E\z/ ? 1 : 0 );
     }
     return(0);
 }
@@ -620,11 +609,11 @@ sub name
         {
             return( $self->error( "A cookie name can only contain US ascii characters. Cookie name provided was '$name'." ) );
         }
-        if( $name =~ s/^__Secure\-// )
+        if( $name =~ /^__Secure\-/i )
         {
             $self->secure(1);
         }
-        elsif( $name =~ s/^__Host\-// )
+        elsif( $name =~ /^__Host\-/i )
         {
             $self->secure(1);
             $self->path( '/' ) if( !$self->path->length );
@@ -705,57 +694,6 @@ sub value { return( shift->reset(@_)->_set_get_scalar_as_object( 'value', @_ ) )
 
 # Deprecated. Was a version 2 cookie spec: https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie2
 sub version { return( shift->_set_get_number( 'version', @_ ) ); }
-
-sub _encrypt_objects
-{
-    my $self = shift( @_ );
-    my( $key, $algo, $iv ) = @_;
-    return( $self->error( "Key provided is empty!" ) ) if( !defined( $key ) || !CORE::length( "$key" ) );
-    return( $self->error( "No algorithm was provided to encrypt cookie value. You can choose any <NAME> for which there exists Crypt::Cipher::<NAME>" ) ) if( !defined( $algo ) || !CORE::length( "$algo" ) );
-    $iv //= '';
-
-    $self->_load_class( 'Crypt::Mode::CBC', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-    $self->_load_class( 'Bytes::Random::Secure' ) || return( $self->pass_error );
-    my $crypt = eval
-    {
-        Crypt::Mode::CBC->new( "$algo" );
-    };
-    if( $@ )
-    {
-        return( $self->error( "Error getting the encryption objects for algorithm \"$algo\": $@" ) );
-    }
-    $crypt or return( $self->error( "Unable to create a Crypt::Mode::CBC object." ) );
-    my $class = "Crypt::Cipher::${algo}";
-    $self->_load_class( $class ) || return( $self->pass_error );
-    my $key_len = $class->keysize;
-    my $block_len = $class->blocksize;
-    return( $self->error( "The size of the key provided (", CORE::length( $key ), ") does not match the minimum key size required for this algorithm \"$algo\" (${key_len})." ) ) if( CORE::length( $key ) < $key_len );
-    # Generate an "IV", i.e. Initialisation Vector based on the required block size
-    $iv ||= $self->initialisation_vector;
-    if( defined( $iv ) && CORE::length( "$iv" ) )
-    {
-        if( CORE::length( "$iv" ) != $block_len )
-        {
-            return( $self->error( "The Initialisation Vector provided for cookie encryption has a length (", CORE::length( "$iv" ), ") which does not match the algorithm ($algo) size requirement ($block_len). Please refer to the cookie documentation Cookie" ) );
-        }
-    }
-    else
-    {
-        $iv = eval
-        {
-            Bytes::Random::Secure::random_bytes( $block_len );
-        };
-        if( $@ )
-        {
-            return( $self->error( "Error getting $block_len random secure bytes for algorithm \"$algo\": $@" ) );
-        }
-        # Save it for decryption
-        $self->initialisation_vector( $iv );
-    }
-    my $key_pack = pack( 'H' x $key_len, $key );
-    my $iv_pack  = pack( 'H' x $block_len, $iv );
-    return({ 'crypt' => $crypt, key => $key_pack, iv => $iv_pack });
-}
 
 sub _header_datetime
 {
@@ -899,7 +837,7 @@ Cookie - Cookie Object with Encryption or Signature
 
 =head1 VERSION
 
-    v0.4.1
+    v0.5.0
 
 =head1 DESCRIPTION
 
@@ -1127,14 +1065,13 @@ Returns a string representation of the object.
     my $cookie_string = "$cookie";
     my-cookie="sid1234567"; Domain=example.com; Path=/; Expires=Mon, 09 Jan 2020 12:17:30 GMT; Secure; HttpOnly
 
-If encryption is enabled with L</encrypt>, the cookie value will be encrypted using the key provided with L</key> and the L<Initialisation Vector|/initialisation_vector>. If the latter was not provided, it will be generated automatically. The resulting encrypted value is then encoded in base64 and escaped. For example:
+If encryption is enabled with L</encrypt>, the cookie value is encrypted and authenticated using the key provided with L</key>. Each encryption generates a fresh random salt and initialisation vector. The versioned C<C1.> envelope contains the salt, IV, ciphertext and HMAC-SHA-256 tag encoded as Base64URL. The selected algorithm and cookie name are authenticated as well. HKDF-SHA-256 derives separate encryption and authentication keys from the supplied key.
 
-    my $cookie_value = "toc_ok=1";
-    my $key = Bytes::Random::Secure::random_bytes(32);
-    # result:
-    # session=PyJTlRJniAYVJJF6%2FswuPw%3D%3D; Path=/; SameSite=Lax; Secure; HttpOnly
+If both L</encrypt> and L</sign> are enabled, encryption takes precedence and includes authentication. The plaintext is never emitted.
 
-If cookie signature is enabled for integrity protection with L</sign>, an sha256 hmac will be generated using the key provided with L</key> and the resulting hash appended to the cookie value separated by a dot. For example:
+B<Security migration:> Encrypted values produced by earlier versions are not accepted. Reissue encrypted cookies and rotate any previously used keys. AES remains the default. Older algorithms are retained for compatibility, but should not be used for new applications. Use high-entropy, randomly generated keys, not passwords.
+
+If cookie signature alone is enabled for integrity protection with L</sign>, an sha256 hmac will be generated using the key provided with L</key> and the resulting hash appended to the cookie value separated by a dot. For example:
 
     my $cookie_value = "toc_ok=1";
     my $key = "hard to guess key";
@@ -1144,7 +1081,7 @@ If cookie signature is enabled for integrity protection with L</sign>, an sha256
     # ultimately the cookie value sent will be:
     # toc_ok%3D1.I2M4%2Frh%2FTiNV5RZDSBJkhLblBvrN5k9448G6w%2Fgp%2Fjg%3D
 
-The returned value is cached so the next time, it simply return the cached version and not re-process it. You can reset it by calling L</reset>.
+Unprotected values are cached. You can reset the cache by calling L</reset>. Protected values are serialised afresh.
 
 =head2 comment
 
@@ -1172,7 +1109,7 @@ Set or get the datetime of the cookie object created. This value is primarily us
 
 =head2 decrypt
 
-This returns the cookie decrypted value. If it used on a non-encrypted cookie, this would return C<undef> and set an L<error|Module::Generic/error>
+Returns the decrypted cookie value after successful authentication. If the value is not an authenticated encrypted envelope, or authentication or decryption fails, this returns C<undef> and sets an L<error|Module::Generic/error>. An empty decrypted value is valid.
 
 It takes an optional hash or hash reference of parameters:
 
@@ -1184,7 +1121,7 @@ The algorithm to use for encryption. Defaults to the value set with L</algo>. Se
 
 =item I<iv> string
 
-The Initialisation Vector used for encryption and decryption. Default to the value set with L</initialisation_vector>
+Retained for API compatibility. The IV is read from the authenticated envelope.
 
 =item I<key> string
 
@@ -1221,7 +1158,7 @@ See L<rfc6265|https://datatracker.ietf.org/doc/html/rfc6265#section-3.1> for mor
 
 =head2 encrypt
 
-Set or get the boolean value. If true, the this will tell L</as_string> to encrypt the cookie value.
+Set or get the boolean value. If true, this will tell L</as_string> to encrypt and authenticate the cookie value. See L</ENCRYPTED COOKIES> and L</as_string> for migration requirements.
 
 To use this feature, an encryption L<key|/key> must be set and the module L<Crypt::Cipher> must be installed.
 
@@ -1304,13 +1241,7 @@ Returns a L<Module::Generic::Boolean> object.
 
 =head2 initialisation_vector
 
-Set or get the L<Initialisation Vector|https://en.wikipedia.org/wiki/Initialization_vector> used for cookie encryption. If you do not provide one, it will be automatically generated. If you want to provide your own, make sure the size meets the encryption algorithm size requirement.
-
-To find the right size for the Initialisation Vector, for example for algorithm C<AES>, you could do:
-
-    perl -MCrypt::Cipher::AES -lE 'say Crypt::Cipher::AES->blocksize'
-
-which would yield C<16>
+Set or get the legacy Initialisation Vector property. Retained for API compatibility, but the authenticated encryption format always generates a new random IV and stores it in the envelope. This property is no longer used for encryption or decryption.
 
 =head2 is_expired
 
@@ -1340,7 +1271,7 @@ Returns a L<Module::Generic::Boolean> object.
 
 This takes an optional hash or hash reference of parameters.
 
-It returns true if the cookie was signed and the signature is valid, or false otherwise.
+It returns true if the cookie was signed and the signature is valid, or false otherwise. When L</encrypt> is enabled, it checks the authenticated encryption envelope instead.
 
 If an error occurred, this method returns C<undef> and sets an L<error|Module::Generic/error> instead, so check the return value.
 
@@ -1385,7 +1316,7 @@ You can use L<Bytes::Random::Secure/random_bytes> to generate a random key:
 
 =head2 match_host
 
-Provided with an host name and this returns true if this cookie domain either is a perfect match or if the L</implicit> flag is on and the cookie domain is a subset of the host provided.
+Provided with a host name, this returns true if the cookie domain is an exact match, or if the cookie is not host-only and the host is a subdomain of the cookie domain. Domain matching is literal and case-insensitive.
 
 Otherwise this returns false.
 
@@ -1410,6 +1341,8 @@ Sets or gets the cookie name.
 As per the L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie>, a cookie name cannot contain any of the following charadcters:
 
     \(\)\<\>\@\,\;\:\\\"\/\[\]\?\=\{\}
+
+Cookie names beginning with C<__Secure-> or C<__Host-> retain their prefix. The prefix sets Secure automatically; C<__Host-> also defaults Path to C</>. When serialising a response, an invalid combination of attributes is rejected.
 
 Returns a L<Module::Generic::Scalar> object.
 
@@ -1480,7 +1413,7 @@ So, you need to have the module L<Crypt::Mac> installed to be able to use this f
 
 Signature are used to ensure data integrity protection for content that are not secret.
 
-For more secret content, use L</encrypt>.
+For confidential content, use L</encrypt>. When both options are enabled, the authenticated encryption format is used instead of the signature-only format.
 
 You can read more about the difference between L<sign and encryption at Stackoverflow|https://stackoverflow.com/questions/41467012/what-is-the-difference-between-signed-and-encrypted-cookies-in-rails>
 
@@ -1539,9 +1472,11 @@ As shown in the L</SYNOPSIS> you can encrypt cookies effortlessly. This package 
 
 To use this feature you need to have installed L<Crypt::Mode::CBC> which is part of L<CryptX>
 
-The methods available to use for cookie encryption are: L</algo> to set the desired algorithm, L</key>, L</encrypt> to enable encryption, L</decrypt> to decrypt the cookie value, and optionally L</initialisation_vector>.
+The methods available to use for cookie encryption are: L</algo> to set the desired algorithm, L</key>, L</encrypt> to enable encryption, L</decrypt> to decrypt the cookie value, and L</is_valid> to verify the authenticated envelope. L</initialisation_vector> and L</iv> are retained for compatibility but are no longer used by encryption or decryption.
 
-Cookie encryption is performed by L<CryptX>, which is an XS module, and thus very fast.
+Cookie encryption is performed by L<CryptX> through L<Cookie::Crypto>. AES remains the default. Legacy algorithms are retained for compatibility, but should not be used for new applications.
+
+Earlier encrypted values are not accepted by the new authenticated format. Rotate affected keys and reissue encrypted cookies. Previously encrypted data must be considered potentially compromised.
 
 =head1 INSTALLATION
 
@@ -1594,7 +1529,6 @@ L<Latest tentative version of the cookie standard|https://datatracker.ietf.org/d
 
 Copyright (c) 2019-2021 DEGUEST Pte. Ltd.
 
-You can use, copy, modify and redistribute this package and associated
-files under the same terms as Perl itself.
+You can use, copy, modify and redistribute this package and associated files under the same terms as Perl itself.
 
 =cut

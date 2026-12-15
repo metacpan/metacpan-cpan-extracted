@@ -8,6 +8,7 @@ build/
 *.pyc
 __pycache__/
 dist/
+python/.release-unchanged
 *.egg-info/
 cover_db
 js/node_modules/

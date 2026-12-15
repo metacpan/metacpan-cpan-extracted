@@ -4,7 +4,7 @@
       "David Coppit <david@coppit.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "gpl_2"
    ],
@@ -32,8 +32,8 @@
       },
       "develop" : {
          "requires" : {
-            "Benchmark::Timer" : "0.7300",
-            "Statistics::PointEstimation" : "0",
+            "Benchmark::Timer" : "0.7400",
+            "Statistics::Distributions" : "0",
             "Test::CPAN::Changes" : "0.4",
             "Test::Perl::Critic" : "0",
             "Test::Pod" : "1.41",
@@ -60,9 +60,25 @@
       }
    },
    "provides" : {
+      "Grepmail::DateSpec" : {
+         "file" : "lib/Grepmail/DateSpec.pm",
+         "version" : "1.0000"
+      },
+      "Grepmail::MIME" : {
+         "file" : "lib/Grepmail/MIME.pm",
+         "version" : "1.0000"
+      },
+      "Grepmail::MaildirReader" : {
+         "file" : "lib/Grepmail/MaildirReader.pm",
+         "version" : "1.0000"
+      },
+      "Grepmail::TarArchive" : {
+         "file" : "lib/Grepmail/TarArchive.pm",
+         "version" : "1.0000"
+      },
       "grepmail" : {
          "file" : "grepmail",
-         "version" : "5.3500"
+         "version" : "5.3502"
       }
    },
    "release_status" : "stable",
@@ -76,6 +92,6 @@
          "web" : "https://github.com/coppit/grepmail"
       }
    },
-   "version" : "5.3500",
+   "version" : "5.3502",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

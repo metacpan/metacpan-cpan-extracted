@@ -1,16 +1,14 @@
+use strict;
+use warnings;
+
 use File::Temp;
 use Test::More;
 
-use strict;
 use lib 't';
 use Test::Utils;
 use File::Path;
 use CGI::Cache;
 use Benchmark::Timer;
-
-use vars qw( $VERSION );
-
-$VERSION = sprintf "%d.%02d%02d", q/0.10.2/ =~ /(\d+)/g;
 
 my $TEMPDIR = File::Temp::tempdir();
 
@@ -19,14 +17,14 @@ BEGIN
   die "Need Benchmark::Timer 0.6 or higher" unless $Benchmark::Timer::VERSION >= 0.6;
 }
 
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Time_Script
 {
   my $script = shift;
   my $expected_stdout = shift;
-  my $message = shift; 
-  
+  my $message = shift;
+
   my (undef, $test_script_name) = File::Temp::tempfile('cgi_test.cgi.XXXXX', TMPDIR=>1);
 
   my $t = Benchmark::Timer->new(skip => 1, confidence => 95, error => 5, minimum => 3);
@@ -40,12 +38,12 @@ sub Time_Script
     # Three tests in Run_Script
     Run_Script($test_script_name, $expected_stdout, '', '<SKIP>', "$message (first run)");
     $total_tests += 3;
-  
+
     $t->stop('first run');
   }
 
   my $t1 = $t->result('first run');
-    
+
   #  Second run should be short, but return output from cache
   while($t->need_more_samples('second run')) {
     Init_For_Run($test_script_name, $script, 0);
@@ -55,7 +53,7 @@ sub Time_Script
     # Three tests in Run_Script
     Run_Script($test_script_name, $expected_stdout, '', '<SKIP>', "$message (second run)");
     $total_tests += 3;
-  
+
     $t->stop('second run');
   }
 
@@ -73,7 +71,7 @@ sub Time_Script
   return $total_tests;
 }
 
-# ---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 my $total_tests = 0;
 
@@ -94,14 +92,14 @@ EOF
 rmtree $TEMPDIR;
 $TEMPDIR = File::Temp::tempdir();
 
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Test 8-14: caching with some custom attributes, and with a complex data
 # structure
 $total_tests += Time_Script(<<EOF,"Test output 2\n","Custom attributes");
 use CGI::Cache;
 
-CGI::Cache::setup( { cache_options => { 
+CGI::Cache::setup( { cache_options => {
                      cache_root => '$TEMPDIR',
                      filemode => 0666,
                      max_size => 20 * 1024 * 1024,
@@ -119,7 +117,7 @@ EOF
 rmtree $TEMPDIR;
 $TEMPDIR = File::Temp::tempdir();
 
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Test 15-21 caching with default attributes. (set handles)
 $total_tests += Time_Script(<<EOF,"Test output 1\n","Set handles");

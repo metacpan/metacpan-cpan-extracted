@@ -16,10 +16,14 @@ share/src/generator/rule/alternation_terminal_rule.cc
 share/src/generator/rule/alternation_terminal_rule.h
 share/src/generator/rule/equivalence_terminal_rule.cc
 share/src/generator/rule/equivalence_terminal_rule.h
+share/src/generator/rule/generated_nonterminal_rule.cc
+share/src/generator/rule/generated_nonterminal_rule.h
 share/src/generator/rule/nonterminal_rule.cc
 share/src/generator/rule/nonterminal_rule.h
+share/src/generator/rule/production.h
 share/src/generator/rule/rule.cc
 share/src/generator/rule/rule.h
+share/src/generator/rule/rule_type.h
 share/src/generator/rule/simple_terminal_rule.cc
 share/src/generator/rule/simple_terminal_rule.h
 share/src/generator/rule/terminal_rule.cc
@@ -33,10 +37,8 @@ share/src/generator/shared/searchable_list
 share/src/generator/utility/to_string.h
 share/src/generator/utility/utility.cc
 share/src/generator/utility/utility.h
-share/src/model/nonterminal_rules/caching_nonterminal.template.cc
-share/src/model/nonterminal_rules/caching_nonterminal.template.h
-share/src/model/nonterminal_rules/noncaching_nonterminal.template.cc
-share/src/model/nonterminal_rules/noncaching_nonterminal.template.h
+share/src/model/nonterminal_rules/nonterminal.template.cc
+share/src/model/nonterminal_rules/nonterminal.template.h
 share/src/model/terminal_rules/alternation_terminal.template.cc
 share/src/model/terminal_rules/alternation_terminal.template.h
 share/src/model/terminal_rules/simple_terminal.template.cc
@@ -99,6 +101,8 @@ t/grammars/bison_syntax.lg
 t/grammars/bison_syntax.yg
 t/grammars/cached_reset.yg
 t/grammars/cached_value.yg
+t/grammars/case_names.lg
+t/grammars/case_names.yg
 t/grammars/cpp_names.lg
 t/grammars/cpp_names.yg
 t/grammars/parser_choices.lg
@@ -152,6 +156,7 @@ t/results/cached_reset
 t/results/bison3
 t/results/bison_syntax
 t/results/cached_value
+t/results/case_names
 t/results/cpp_names
 t/results/precedence_alias
 t/results/precedence_token_value

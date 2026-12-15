@@ -31,8 +31,7 @@ WriteMakefile(
 				type => 'git',
 				url => 'https://github.com/nigelhorne/Params-Get.git',
 				web => 'https://github.com/nigelhorne/Params-Get',
-			},
-			bugtracker => {
+			}, bugtracker => {
 				web => 'https://rt.cpan.org/Public/Dist/Display.html?Name=Params-Get',
 				url => 'https://rt.cpan.org/Public/Dist/Display.html?Name=Params-Get',
 				mailto => 'bug-Params-Get@rt.cpan.org'

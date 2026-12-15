@@ -2,7 +2,7 @@ package Crypt::PK::X25519;
 
 use strict;
 use warnings;
-our $VERSION = '0.091';
+our $VERSION = '0.092';
 
 require Exporter; our @ISA = qw(Exporter); ### use Exporter 5.57 'import';
 our %EXPORT_TAGS = ( all => [qw( )] );
@@ -13,6 +13,7 @@ use Carp;
 $Carp::Internal{(__PACKAGE__)}++;
 use CryptX;
 use Crypt::PK;
+use Crypt::Digest qw(digest_data_b64u);
 use Crypt::Misc qw(read_rawfile encode_b64u decode_b64u encode_b64 decode_b64 pem_to_der der_to_pem);
 
 sub new {
@@ -90,7 +91,10 @@ sub export_key_pem {
   local $SIG{__DIE__} = \&CryptX::_croak;
   my $key = $self->export_key_der($type||'');
   return unless $key;
-  return der_to_pem($key, "PRIVATE KEY", $password, $cipher) if $type eq 'private';
+  if ($type eq 'private') {
+    croak "FATAL: export_key_pem: password-protected PEM is not supported for PKCS#8 keys yet, see the export_key_pem documentation" if defined $password;
+    return der_to_pem($key, "PRIVATE KEY");
+  }
   return der_to_pem($key, "PUBLIC KEY") if $type eq 'public';
 }
 
@@ -103,6 +107,17 @@ sub export_key_jwk {
   $hash->{x} = encode_b64u(pack("H*", $kh->{pub}));
   $hash->{d} = encode_b64u(pack("H*", $kh->{priv})) if $type && $type eq 'private' && $kh->{priv};
   return $wanthash ? $hash : CryptX::_encode_json($hash);
+}
+
+sub export_key_jwk_thumbprint {
+  my ($self, $hash_name) = @_;
+  local $SIG{__DIE__} = \&CryptX::_croak;
+  $hash_name ||= 'SHA256';
+  my $h = $self->export_key_jwk('public', 1);
+  # RFC 8037: "When calculating JWK Thumbprints, the three public key fields are
+  # included in the hash input in lexicographic order: crv, kty and x"
+  my $json = CryptX::_encode_json({crv=>$h->{crv}, kty=>$h->{kty}, x=>$h->{x}});
+  return digest_data_b64u($hash_name, $json);
 }
 
 sub CLONE_SKIP { 1 } # prevent cloning
@@ -302,21 +317,7 @@ Returns the key as a PEM-encoded string (ASCII).
  #or
  my $public_pem = $pk->export_key_pem('public');
 
-Support for password protected PEM keys
-
- my $private_pem = $pk->export_key_pem('private', $password);
- #or
- my $private_pem = $pk->export_key_pem('private', $password, $cipher);
-
- # supported ciphers: 'DES-CBC'
- #                    'DES-EDE3-CBC'
- #                    'SEED-CBC'
- #                    'CAMELLIA-128-CBC'
- #                    'CAMELLIA-192-CBC'
- #                    'CAMELLIA-256-CBC'
- #                    'AES-128-CBC'
- #                    'AES-192-CBC'
- #                    'AES-256-CBC' (DEFAULT)
+B<Password protection is not supported> for these keys.
 
 =head2 export_key_jwk
 
@@ -335,6 +336,17 @@ Also exports public/private keys as a Perl HASH with JWK structure.
  my $jwk_hash = $pk->export_key_jwk('public', 1);
 
 B<BEWARE:> For JWK support you need to have L<JSON> module installed.
+
+=head2 export_key_jwk_thumbprint
+
+I<Since: CryptX-0.092>
+
+Returns a JWK thumbprint (RFC 7638) of the public key as a base64url string.
+Per RFC 8037 the C<OKP> members included in the hash are C<crv>, C<kty> and
+C<x>, in that order.
+
+ my $thumbprint = $pk->export_key_jwk_thumbprint;           # SHA256 (DEFAULT)
+ my $thumbprint = $pk->export_key_jwk_thumbprint('SHA512');
 
 =head2 export_key_raw
 

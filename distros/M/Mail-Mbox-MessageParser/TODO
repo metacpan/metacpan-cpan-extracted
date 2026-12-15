@@ -1,6 +1,0 @@
-- Tolerate a mix of dos and unix line endings. This was observed while
-  investigating an email from Pali Rohár <pali.rohar@gmail.com>
-
-- Around December 2031, drop the support in SETUP_CACHE for programs that
-  pass a cache file name (file_name) instead of a cache directory. It only
-  warns and turns caching off, for programs written before 1.5300.

@@ -1,7 +1,7 @@
 Clone - recursively copy Perl datatypes
 =======================================
 
-[![Build Status](https://github.com/garu/Clone/actions/workflows/test.yml/badge.svg)](https://github.com/garu/Clone/actions/workflows/test.yml)
+[![Build Status](https://github.com/cpan-authors/Clone/actions/workflows/test.yml/badge.svg)](https://github.com/cpan-authors/Clone/actions/workflows/test.yml)
 [![CPAN version](https://badge.fury.io/pl/Clone.svg)](https://metacpan.org/pod/Clone)
 
 ## Synopsis
@@ -132,9 +132,13 @@ Clone properly handles circular references, preventing infinite loops:
 
 ## Limitations
 
-* **Maximum Recursion Depth**: Clone uses a recursion depth counter to prevent stack overflow. The default limit is 4000 rdepth units on Linux/macOS and 2000 on Windows/Cygwin. Each nesting level consumes approximately 2 rdepth units, so the effective limits are roughly 2000 nesting levels on Linux/macOS and 1000 on Windows/Cygwin. Exceeding the limit triggers an iterative fallback that still deep-copies arrays, hashes and all reference types (including deeply nested scalar references); it drives nested containers through a heap-allocated work queue, so its C stack usage does not grow with nesting depth. Only non-clonable types (globs, code refs, formats, IO handles) are shared past the limit, as they are at any depth. You can override the limit via `clone($data, $depth)`.
+* **Maximum Recursion Depth**: Clone uses a recursion depth counter to prevent stack overflow. The default limit is 4000 rdepth units on Linux/macOS and 2000 on Windows/Cygwin. Each nesting level consumes approximately 2 rdepth units, so the effective limits are roughly 2000 nesting levels on Linux/macOS and 1000 on Windows/Cygwin. Exceeding the limit triggers an iterative fallback that still deep-copies arrays, hashes and all reference types (including deeply nested scalar references); it drives nested containers through a heap-allocated work queue, so its C stack usage does not grow with nesting depth. Only non-clonable types (globs, code refs, formats, IO handles) are shared past the limit, as they are at any depth. The limit is a compile-time constant and cannot be raised at runtime; `clone($data, $depth)` is unrelated to it (see below).
+
+* **The `$depth` argument limits the copy, it does not extend any limit**: `clone($data, $depth)` copies at most `$depth` levels of containers and **shares** everything below, so writes through the "clone" are visible in the original. `$depth = 0` returns the argument itself; a negative or omitted `$depth` means unlimited. Dereferencing a reference does not consume a depth unit -- only hashes and arrays do. If the structure is deep enough to hit the iterative fallback above, the depth limit is silently dropped from that point down ([GH #154](https://github.com/garu/Clone/issues/154)). See `perldoc Clone` for details.
 
 * **Filehandles and IO Objects**: Filehandles and IO objects are cloned, but the underlying file descriptor is shared. Both the original and cloned filehandle will refer to the same file position. For DBI database handles and similar objects, Clone attempts to handle them safely, but behavior may vary depending on the object type.
+
+* **Objects Backed by XS Data**: Some XS classes keep their data outside Perl, and Clone cannot copy it. When the data is in extension magic (for example Math::BigInt::GMP or HTTP::XSHeaders), the clone is a blessed copy of the Perl structure without it, and methods called on it usually croak. When it is a C pointer stored in a blessed scalar (the `T_PTROBJ` typemap, for example Compress::Raw::Zlib), the clone copies only the pointer value: such objects must not be cloned with Clone. Use the class's own copy method (`$x->copy`, `$h->clone`), or Storable's `dclone()` for classes that provide Storable hooks.
 
 * **Code References**: Code references (subroutines) are cloned by reference, not by value. The cloned coderef points to the same subroutine as the original.
 
@@ -185,7 +189,7 @@ Or with verbose output:
 
 Contributions are welcome! Please:
 
-1. Fork the repository on [GitHub](https://github.com/garu/Clone)
+1. Fork the repository on [GitHub](https://github.com/cpan-authors/Clone)
 2. Create a feature branch
 3. Make your changes with tests
 4. Submit a pull request
@@ -206,8 +210,8 @@ Other modules that may be of interest:
 
 ## Support
 
-* **Bug Reports and Feature Requests**: Please report bugs on [GitHub Issues](https://github.com/garu/Clone/issues)
-* **Source Code**: Available on [GitHub](https://github.com/garu/Clone)
+* **Bug Reports and Feature Requests**: Please report bugs on [GitHub Issues](https://github.com/cpan-authors/Clone/issues)
+* **Source Code**: Available on [GitHub](https://github.com/cpan-authors/Clone)
 
 COPYRIGHT
 ---------

@@ -9,6 +9,8 @@ my %opt;
 GetOptions(\%opt,
     'with|w=s',
     'style|s=s',
+    'ansicolor=s',
+    'mode=s',
     'language|l=s',
     'list-highlighters',
     'help|h',
@@ -29,6 +31,12 @@ Usage: ansihighlight [ options ] [ file ... ]
                                  sourcehighlight (gnu), skylighting (sky)
     -s NAME  --style=NAME        style of the highlighter, or a file
                                  (-w pandoc:haddock, -w gnu:esc256)
+             --ansicolor=N       number of colors: 16, 256 or 24bit;
+                                 256, or 24bit for COLORTERM=truecolor,
+                                 by default (pandoc, skylighting)
+             --mode=MODE         background: light or dark; by
+                                 TERM_BGCOLOR by default (pandoc,
+                                 skylighting)
     -l LANG  --language=LANG     language of the text; told from the
                                  name of the file by default
              --list-highlighters highlighters, and whether the command
@@ -51,9 +59,16 @@ if ($opt{'list-highlighters'}) {
     exit;
 }
 
-my $hl = Text::ANSI::Highlight->new(
-    with => $opt{with} // '',
-    defined $opt{style} ? (style => $opt{style}) : ());
+my $hl = eval {
+    Text::ANSI::Highlight->new(
+        with => $opt{with} // '',
+        defined $opt{style} ? (style => $opt{style}) : (),
+        defined $opt{ansicolor} ? (ansicolor => $opt{ansicolor}) : (),
+        defined $opt{mode} ? (mode => $opt{mode}) : ());
+} or do {
+    warn $@ =~ s/ at .* line \d+\.\n\z/\n/r;
+    exit 2;
+};
 my %lang = defined $opt{language} ? (language => $opt{language}) : ();
 
 my $status = 0;
@@ -124,6 +139,20 @@ The style of the highlighter, which gives the colors: its name, or a
 file.  It can be written with the highlighter as well, after a colon:
 C<-w pandoc:haddock>, C<-w gnu:esc256>.  See
 L<Text::ANSI::Highlight/STYLES>.
+
+=item B<--ansicolor>=I<N>
+
+The number of colors of C<pandoc> and C<skylighting>: C<16>, C<256>
+or C<24bit>, as the option of L<greple>.  By default, 256, or 24bit
+for a terminal which has them (C<COLORTERM=truecolor>).  See
+L<Text::ANSI::Highlight/COLORS>.
+
+=item B<--mode>=I<mode>
+
+The background, C<light> or C<dark>, which tells the default style of
+C<pandoc> and C<skylighting>: C<ajisai> or C<hydrangea>.  By default,
+that of C<TERM_BGCOLOR>, dark when its luminance is under 50, and
+light without it.  See L<Text::ANSI::Highlight/STYLES>.
 
 =item B<-l> I<language>, B<--language>=I<language>
 

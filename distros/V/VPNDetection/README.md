@@ -17,7 +17,7 @@ Requires Perl 5.22 or newer. [Mojolicious](https://metacpan.org/dist/Mojolicious
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io) and pass it in. A free key answers the core answer on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup raises `quota_exceeded` until the quota resets (see [Errors](#errors)). The Data plan answers every field ([pricing](https://vpndetection.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io) and pass it in. A free key answers the core answer on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup raises `quota_exceeded` until the quota resets (see [Errors](#errors)). A paid plan answers more fields, at the volume you need ([pricing](https://vpndetection.io/pricing)).
 
 ```perl
 use VPNDetection;
@@ -30,20 +30,20 @@ print $result->location->{country};  # the ISO 3166 country code
 print $result->asn->{name};          # who runs the announcing network
 ```
 
-### On the Data plan
+### On a paid plan
 
-The Data plan answers every field: `is_hosting`, `is_cdn`, `is_bot` (whether an automated client such as a crawler or a monitor uses the address) and the five proxy flags as well (`is_ispproxy` is ISP proxies, proxy servers in datacenters on address space an internet service provider registers or announces, and its `ispproxy` detail carries the provider, `first_seen`, `last_seen` and `confidence`), the AS's `type` (the kind of network it runs), the carrier and satellite flags, the five service flags (SSH, SMTP, web, DNS resolver and BitTorrent), the `bot` detail (whose bot uses the address, the agents it serves, what they do and whether its operator vouches for it), city-level `location`, the `company` and the `abuse` contact, the provider (its ID and its name), confidence and last-seen detail behind each flag, and `user_agent`, the verdict on a user agent you send with a lookup. Paid plans differ by quota alone. A lookup raises `quota_exceeded` once a paid key's organization has spent its quota with overage off, or reached its overage cap ([Errors](#errors)).
+A paid plan answers more fields, each plan its own set ([pricing](https://vpndetection.io/pricing)): `is_hosting`, `is_cdn`, `is_bot` (whether an automated client such as a crawler or a monitor uses the address) and the five proxy flags as well (`is_ispproxy` is ISP proxies, proxy servers in datacenters on address space an internet service provider registers or announces, and its `ispproxy` detail carries the provider, `first_seen`, `last_seen` and `confidence`), the AS's `type` (the kind of network it runs), the carrier and satellite flags, the five service flags (SSH, SMTP, web, DNS resolver and BitTorrent), the `bot` detail (whose bot uses the address, the agents it serves, what they do and whether its operator vouches for it), city-level `location`, the `company` and the `abuse` contact, the provider (its ID and its name), confidence and last-seen detail behind each flag, and `user_agent`, the verdict on a user agent you send with a lookup. A lookup raises `quota_exceeded` once a paid key's organization has spent its quota with overage off, or reached its overage cap ([Errors](#errors)). A field your plan does not answer is absent from the answer.
 
 ```perl
 my $result = $client->lookup('45.83.91.1');
 print $result->is_vpn;               # 1
-print $result->is_hosting;           # 1, on the Data plan
-print $result->vpn->{provider};      # nordvpn, on the Data plan
+print $result->is_hosting;           # 1, on a plan that answers it
+print $result->vpn->{provider};      # nordvpn, on a plan that answers it
 ```
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and on the Data plan the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and on a plan that answers it, the answer says whose agent it names and whether this address bears that out:
 
 ```perl
 my $result = $client->lookup('66.249.66.1', user_agent => $request_user_agent);
@@ -68,8 +68,8 @@ Same answer `lookup` would give for that address, and the same cost against your
 
 ```perl
 my $acct = $client->my_entitlement;
-print $acct->{plan}{name};         # Data, what to show
-print $acct->{plan}{key};          # data_4, what to compare against
+print $acct->{plan}{name};         # Free, what to show
+print $acct->{plan}{key};          # free, what to compare against
 print $acct->{usage}{requests};    # 580
 print $acct->{usage}{window_end};  # when the quota resets
 ```
@@ -169,7 +169,7 @@ if (my $err = $@) {
 }
 ```
 
-`kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`.
+`kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A JSON answer over 16 MiB, counting its inflated size, is never read: it is a `server_error` carrying the status it came with, retried like any answer the client cannot read.
 
 A key whose organization has spent its quota, or a paid key past its overage cap, is refused with a `429` and no `Retry-After`, which raises `quota_exceeded` and is never retried: it lasts until the quota resets. An answer that carries `cap_reached` true raises `quota_exceeded` too, so an integration never runs on without the fields it was built on. That error has `status` 200, is never retried, says "the organization's lookups with every field are used; this answer has the basics", and carries the answer as `result`, a `VPNDetection::Result`, so catching it is the way to carry on: no option turns it off. Its `is_vpn` and the AS's `type` are absent, not false. A private address, answered locally, never raises either, and a `429` carries no `result`.
 

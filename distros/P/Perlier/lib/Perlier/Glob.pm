@@ -50,7 +50,7 @@ Perlier::Glob - glob patterns as regular expressions
 =head1 SYNOPSIS
 
   use Perlier::Glob qw(glob_regex);
-  'lib/A.pm' =~ glob_regex('lib/**/*.pm');   # true
+  'lib/A.pm' =~ glob_regex('lib/**/*.pm'); # true
 
 =head1 FUNCTIONS
 

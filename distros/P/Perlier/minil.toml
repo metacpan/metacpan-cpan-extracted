@@ -1,10 +1,10 @@
 name = "Perlier"
 module_maker = "ModuleBuild"
 
-# The tarball is for installing: the corpus, the examples, the logo and the
-# author tools stay in the repository
+# The tarball is for installing: the corpus, the examples, the logo, the
+# author tools and the grammar's source patches stay in the repository
 [FileGatherer]
-exclude_match = ['^corpus/', '^examples/', '^author/', '^logo/', '^xt/', '^\.github/']
+exclude_match = ['^corpus/', '^examples/', '^author/', '^logo/', '^xt/', '^\.github/', '^vendor/tree-sitter-perl/patches/']
 
 [no_index]
 directory = ['t', 'xt', 'builder', 'vendor', 'csrc', 'author', 'corpus', 'examples', 'logo']

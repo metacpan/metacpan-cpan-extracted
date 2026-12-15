@@ -73,10 +73,11 @@ SKIP: {
       # Now clone it
       $clone_ref = Clone::clone(\$content);
       # And inspect it with Devel::Peek.
+      # The UTF-8 cache is not copied: perl rebuilds it on demand.
       $pv = B::svref_2object( $clone_ref );
-      is ref($pv), 'B::PVMG', "clone - got a PV";
-      ok $pv->MAGIC, "clone - PV as a magic set";
-      is $pv->MAGIC->TYPE, 'w', 'clone - PERL_MAGIC_utf8';
+      ok !( $pv->isa('B::PVMG') && $pv->MAGIC ), "clone - no PERL_MAGIC_utf8 copied";
+      is $$clone_ref, $content, "clone - same content";
+      is index($$clone_ref, "\n"), 2, "clone - index rebuilds the cache";
 
       ok 1, "Dump without segfault";
   }

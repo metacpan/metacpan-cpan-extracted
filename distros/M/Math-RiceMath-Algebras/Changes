@@ -1,0 +1,5 @@
+Revision history for Math-RiceMath-Algebras
+
+v0.1.1  2026-12-14
+    - Build a standalone CPAN distribution.
+    - Include test fixtures and package metadata.

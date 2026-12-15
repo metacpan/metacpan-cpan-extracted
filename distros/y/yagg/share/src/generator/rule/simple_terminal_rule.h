@@ -3,8 +3,8 @@
 
 #include "generator/rule/terminal_rule.h"
 
-// A terminal with one value, such as "=" return EQUAL. The generated class
-// sets m_token (and its value) once, in its constructor.
+// A terminal with one value, such as "=" return EQUAL. The generated class sets m_token (and its value) once, in its
+// constructor.
 class Simple_Terminal_Rule : public Terminal_Rule
 {
 public:

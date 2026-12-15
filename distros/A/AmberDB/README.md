@@ -7,101 +7,49 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub_Pages-blue.svg)](https://marufcetin.github.io/amberdb/)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)](https://github.com/marufcetin/amberdb)
 
-**AmberDB** is a high-performance, schema-driven NoSQL database engine for Perl, featuring ACID transactions and precomputed inverted indexing on top of Berkeley DB (`DB_File`). It delivers zero-overhead schema management, extensible JSON-like block records without relational SQL JOIN bottlenecks, 8-byte packed binary indexing, intelligent locale-aware full-text search, Strict 2-Phase Locking (Strict 2PL), a 2-Pillar continuous disaster recovery and `.amberdb` native archiving architecture, and high-throughput batch operations.
+**AmberDB is a complete, all-in-one database platform built in Perl.**
+
+Contrary to common practice, where database libraries act as drivers or wrappers for external servers, AmberDB is a high-performance, complete, end-to-end database platform written in Perl. It is designed around a single goal: **satisfying every database need of an application without requiring any external database server.**
+
+With AmberDB, you don't need to install, configure, or connect a separate SQL server, search engine, session store, or cache daemon. One embedded package gives your application everything out of the box.
 
 ---
 
-## Key Features
+## What You Get in One Platform
 
-- **Ultra High-Performance**: Leverages Berkeley DB (`DB_File`) hash storage with $O(1)$ binary slicing and configurable in-memory buffers.
-- **JOIN-Free JSON-like Extensible Block Records**: Eliminates complex relational SQL `JOIN` overhead by storing hierarchical, extensible block records. Newly added blocks and attributes are automatically indexed on the fly for low-latency multi-dimensional querying.
-- **Schema-Driven Dynamic Runtime Manipulation**: Table-specific schemas govern field validations, encodings, and index mappings. Schemas and values are fully mutable and can be modified dynamically at runtime without requiring table recreation or migrations.
-- **8-Byte Packed Binary Indexing**: Primary and secondary indexes use unified 8-byte packed binary buffers (`Q>*`), enabling $O(1)$ substring slicing, sub-millisecond pagination, and memory-efficient `keys_only` scalar pipelines (with `use_simple => 1` mode for arbitrary string keys).
-- **Intelligent & Locale-Aware Accent Search**: Advanced full-text search engine (`.src`) equipped with regional language and accent intelligence, phonetic devoicing (`b/d/g -> p/t/k`), circumflex/accent unfolding (`â/î/û -> a/i/u`), apostrophe suffix stop-words, and prefix wildcard matching.
-- **Columnar Facet Indexing (`.fac`)**: High-performance multi-dimensional facet filtering with index-level bitwise intersections and bidirectional string dictionaries (`.unq`) for e-commerce, catalogs, and large categorical datasets.
-- **Multi-Tier Junk & Lifecycle Management**: Segregates active records from historical/archived data (`.db` master vs `.jnk` tier) with seamless single-pass hybrid queries (`jnktype => 'A' | 'B' | 'AB' | 'BA'`).
-- **ACID-Compliant Undo-Journal Transactions**: Full ACID multi-table transactions with disk-backed undo journaling (`dbstore/journal/txn_*`), Strict Two-Phase Locking (Strict 2PL), automatic LIFO rollback upon failure or abnormal process exit, and orphaned journal recovery.
-- **2-Pillar Disaster Recovery & Native `.amberdb` Archiving**: 
-  - **Pillar 1 (Continuous Recovery Stream):** Automatic append-only audit stream in `backup/YYYY/YYYY-MM-DD.csv` capturing every `insert`, `modify`, and `delete`.
-  - **Pillar 2 (Native Portable Archive):** Compressed, portable `.amberdb` archives containing schemas (`schema/*.table`, `schema/*.dbase`) and authoritative data files (`table/*.db`, `table/*.del`, `table/*.aut`, `table/*.cnt`, `table/*.unq`) with SHA-256 integrity verification. Derived indexes are excluded to save space and reconstructed deterministically on restore.
-- **Multi-Granularity Concurrency Control**: Non-blocking shared reads and exclusive writes at both table-level and individual record-level using OS-native `flock`.
-- **ORM & Data Hydration (`inflate` / `deflate`)**: Native transformation between flat storage arrays and schema-mapped hash structures (`$adb->inflate` and `$adb->deflate`), including automatic RDBM foreign relationship resolution and repeating child rows.
-- **Granular Field Operations**: Direct field mutation without full record rewriting via `update_field`, positional child block insertion via `insert_field`, and safe targeted child deletion via `delete_field`.
-- **Multilingual Locale Engine**: Out-of-the-box support for 10 languages (`gb` [default Global Base], `en`, `tr`, `de`, `fr`, `es`, `ja`, `ru`, `ar`, `az`) with language-specific case folding (e.g. Turkish `ı/I` and `i/İ`), cross-lingual accent folding, collation, currency, and date formatting.
-- **High-Throughput 2-Phase Batch Operations**: High-performance batch ingestion pipeline (`insert_list`, `modify_list`, `delete_list`) opens master `.db` once for batch writing and executes single-pass index merging (`.inx`, `.src`, `.fld`, `.fac`, `.slg`), delivering 50x-100x faster ETL data imports without per-record locking overhead.
-- **Transparent Physical RAM-Disk Acceleration**: Integrated cross-platform orchestration (`tmpfs` Linux, `APFS` macOS, `ImDisk` Windows) across 4 operational tiers (0: Disk, 1: Hybrid Index-only, 2: Full RAM Mirror with dual-write, 3: Volatile pure RAM-disk with sliding TTL `ramdisk_ttl`). Supports custom directory isolation (`table_dir`).
+| Application Need | What AmberDB Provides | Typically Requires |
+| :--- | :--- | :--- |
+| **ACID Transactions & Safe Physical Storage** | Atomic multi-step transactions with undo journaling, automatic rollback, crash recovery, file-locked writes, and durable disk flushing | SQL database / Transaction coordinator |
+| **Object / Hash Mapping** | Optional `inflate` / `deflate` layer maps schema fields and foreign links into Perl hashes | ORM |
+| **Cross-Table Search Without JOINs** | Schema-defined relationships allow fields from foreign tables to be searched and indexed as if they were native blocks in the parent record | SQL JOINs, application-side data merging, or denormalization |
+| **1-to-N Master-Detail Records (Repeat Blocks)** | Store dynamic repeating child rows (e.g. order items) directly inside the parent record with automatic child-ID extraction and indexing via `repeat_start` / `repeat_ids` | Separate child tables + complex SQL JOINs |
+| **Search & AJAX Autocomplete** | Built-in multilingual full-text search, instant prefix/phrase suggestions, and sorting | Elasticsearch / Meilisearch / Apache Solr |
+| **Faceted Storefront Filtering** | Sidebar filter menus with live counts, multi-field filters, and numeric ranges | Elasticsearch / Meilisearch / Apache Solr |
+| **Priority & Relevance Ranking (Hot / Cold)** | Rule-based result ordering that promotes matching records and pushes lower-priority ones to the back | Complex `ORDER BY CASE` queries or search boosts |
+| **Sessions, Caches & Ephemeral Data** | Schemaless key-value storage with automatic expiration (TTL) and RAM acceleration | Redis / Memcached |
+| **Everyday Web App Features** | Built-in URL slug generation, hit counters, soft-delete trash, and audit logs | Custom application boilerplate |
+| **Multilingual Text & Locale** | 10-language case folding, collation sorting, date/currency formatting, and accent folding | External i18n / locale libraries |
+| **Bulk Data Imports** | Fast batch insert, update, and delete for large imports | Custom ETL scripts |
+| **Backups & Recovery** | `dump` / `restore` - Single-command compressed database backups, verification, and daily audit trails | `mysqldump` + backup scripts |
+| **Standalone CLI Console** | `amberdb` - Query tables, manage users/sessions, inspect health, and run maintenance from your terminal | `mysql` / `psql` / `redis-cli` / `sqlite3` |
+
+AmberDB is built for high-performance indexed data operations. See the [600K-record SQLite benchmark](docs/EN.AmberDB-vs-SQLite_Benchmark.md) for measured real-world comparisons.
 
 ---
 
-## File System & Storage Architecture
+## Architecture & Data Model
 
-AmberDB organizes database files into a clean, deterministic physical directory structure:
 
-```text
-dbstore/
-├── schema/                     ← Database Group & Table Schemas
-│   ├── catalog.dbase           ← Database group configuration
-│   └── catalog_product.table   ← Product table schema
-├── table/                      ← Master Data & Derived Index Files
-│   ├── catalog_product.db      ← Primary key-value data table (DB_File Hash)
-│   ├── catalog_product.del     ← Soft-deleted records archive (keep_deleted)
-│   ├── catalog_product.aut     ← User audit trail log (log_owner)
-│   ├── catalog_product.cnt     ← View/hit counters (use_counter)
-│   ├── catalog_product.unq     ← Bidirectional string-to-ID dictionary
-│   ├── catalog_product.inx     ← Primary 8-byte packed ID and sort index
-│   ├── catalog_product.fld     ← Inverted exact-match field index ("$blk:$val")
-│   ├── catalog_product.src     ← Full-text keyword search index
-│   └── catalog_product.fac     ← Columnar facet filter index
-└── backup/                     ← Disaster Recovery & Archives
-    └── 2026/
-        ├── 2026-08-28.csv      ← Continuous time-series audit stream (Pillar 1)
-        └── full_backup.amberdb ← Compressed native database archive (Pillar 2)
-```
-
-### File Extension Reference
-
-AmberDB classifies physical file extensions into three operational tiers:
-
-#### Authoritative Master Data (Source of Truth — Non-Reconstructible)
-- **`.db`** — **Primary Document Table**: Berkeley DB master document storage (`DB_File` Hash).
-- **`.del`** — **Soft-Deleted Archive**: Historical archive of soft-deleted records (`keep_deleted`).
-- **`.aut`** — **User Audit Trail**: Chronological user action and modification audit log (`log_owner`).
-- **`.unq`** — **Unique & Dictionary Index**: Bidirectional string-to-foreign-key dictionary and unique constraint enforcement (`.unq`).
-
-#### Derived Secondary Indexes (Reconstructible via `set_index`)
-- **`.inx`** — **Primary & Sorted Record Index**: Binary array of active IDs, record count, highest ID, and pre-sorted order arrays (`sort_block`).
-- **`.fld`** — **Inverted Match Index**: Block-level key-to-IDs inverted index (`match_block`).
-- **`.src`** — **Full-Text Search Index**: Word-level token inverted index (`search_block`).
-- **`.fac`** — **Facet Navigation Index**: Forward bitset index for faceted filter navigation (`facet_block`).
-- **`.slg`** — **URL Slug Map**: Flat unified bidirectional slug map: `0:$rid` (ID→Slug) and `1:$slug` (Slug→ID).
-
-#### Runtime & Backup Files
-- **`.amberdb`** — **Native Database Archive**: Compressed tar archive with schemas, data files, and SHA-256 manifest.
-- **`.csv`** — **Continuous WAL Stream**: Daily chronological append-only audit stream (`backup/YYYY/YYYY-MM-DD.csv`).
-- **`.cnt`** — **View / Hit Counter**: High-throughput concurrent atomic counter store (`use_counter`).
-- **`.tmp`** — **Disk Buffer File**: Disk staging buffer file under `dbstore/buffer/` (`buffer_write`).
-- **`.lock`** — **Process Mutex Lock**: OS `flock` process synchronization lock file.
+- **Custom Pure-Perl Database Architecture:** AmberDB runs directly inside your Perl application and implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold streams, and query engine in pure Perl. `DB_File` is used minimally for fast persistent key-value reads and writes; AmberDB does not use B-Tree and builds its own indexing system.
+- **Document-Oriented & Flexible (Array-First Storage):** Start schemaless with plain Perl arrays (recommended for faster processing, smaller storage footprint, and smooth transition when adding a schema later), while still supporting nested JSON-like hashes and lists where needed. Even with a schema attached for typed fields, validation, and multi-index querying, AmberDB maps records to compact positional arrays internally.
+- **Schema-Driven Relationships Without SQL `JOIN`s:** Schema `rdbm` links treat foreign tables as native blocks of the parent table across indexing and query execution. For example, if a `books` table stores only a foreign key in its author block linked to an `authors` table, searching `books` for `"George Orwell Animal Farm"` matches `"George Orwell"` from `authors` alongside `"Animal Farm"` from `books` automatically, as if the foreign name were stored inline in that block.
+- **1-to-N Repeat Blocks Without Child Tables:** Where SQL databases require separate normalized child tables and complex `JOIN`s (such as `orders` + `order_items`), a small schema configuration (`repeat_start` and `repeat_ids`) lets a parent record carry dynamic repeating child rows inline. AmberDB automatically extracts, joins, and indexes the child IDs on every write for instant lookup and single-read retrieval.
 
 ---
 
 ## Installation
 
-### Standalone Windows Executable (`amberdb.exe`)
-
-For Windows users who do not have Perl installed, a self-contained portable executable is available:
-
-1. Download the latest **`amberdb-win64.zip`** from [GitHub Releases](https://github.com/marufcetin/amberdb/releases).
-2. Extract to a directory of your choice (e.g. `C:\amberdb`).
-3. Add `C:\amberdb` to your `PATH` via PowerShell:
-   ```powershell
-   [Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
-   ```
-   *(Or via Windows GUI: Environment Variables → Edit User `Path` → New → `C:\amberdb`)*
-4. Run `amberdb` from any terminal prompt!
-
-### Via CPAN (Recommended for Perl Environments)
-
-AmberDB can be installed directly from CPAN across Linux, macOS, and Windows (Strawberry Perl / MSYS2 / MSYS64):
+### Via CPAN (Linux, macOS, Windows Strawberry / MSYS2)
 
 ```bash
 cpanm AmberDB
@@ -109,316 +57,275 @@ cpanm AmberDB
 cpan AmberDB
 ```
 
-### Manual Build from Source
+### Standalone Windows CLI (`amberdb.exe`)
 
-```bash
-git clone https://github.com/marufcetin/amberdb.git
-cd amberdb
-perl Makefile.PL
-make
-make test
-make install
+To inspect or manage databases on Windows without installing Perl, download `amberdb-win64.zip` from [GitHub Releases](https://github.com/marufcetin/amberdb/releases), extract it (e.g. `C:\amberdb`), and add it to your `PATH`:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
 ```
-
-*(On Windows, you can also install locally via `cpanm .` or `cpan .`)*
 
 ---
 
-## Quick Start
+## What You Can Do With AmberDB
 
-### 1. Initialization
+### 1. Store and Retrieve Records Immediately
+
+No server to start, no connection pool, no SQL migrations:
 
 ```perl
 use strict;
 use warnings;
 use AmberDB;
 
-# Initialize AmberDB instance handle ($adb)
 my $adb = AmberDB->new(
-    cfg  => { user => 'admin_user', language => 'gb' },
+    cfg  => { user => 'admin', language => 'gb' },
     path => { dbase_dir => './dbstore' }
 );
-```
 
-### 2. CRUD Operations
-
-```perl
-# --- INSERT ---
-# Record structure: (ID, Title, Category, Price, CreatedDate, Status)
-# Pass ID = 0 to auto-generate a unique 64-bit ID
-my $id = $adb->insert_id("catalog_product", 0, "Wireless Headphones", "Electronics", 149.99, "2026-08-28", 1);
-print "Created Product ID: $id\n";
-
-# --- READ ---
-my @product = $adb->read_id("catalog_product", $id);
-print "Product Title: $product[1]\n";
-
-# --- UPDATE ---
-$product[3] = 129.99; # Update Price
-$adb->update_id("catalog_product", @product); # alias: modify_id
-
-# --- DELETE ---
-$adb->delete_id("catalog_product", $id);
-```
-
-### 3. Querying & Pagination
-
-> [!IMPORTANT]
-> **List Return Signature Convention:**
-> In `read_all`, `field_fetch`, and `search_table`, when `limit > 0` (paginated), the method returns **`($total_count, @records)`** where the **first scalar** is the total matched count integer. When `limit` is omitted or 0 (unpaginated), it returns **`@records`** directly.
-> Unpacking a paginated query as `my @records` causes `$records[0]` to be the integer count, throwing a fatal error on `$records[0]->[1]`.
-
-```perl
-# --- 1. Unpaginated Queries (Returns pure record or ID array) ---
-my @all_products = $adb->read_all("catalog_product");
-my @all_ids      = $adb->read_all("catalog_product", { keys_only => 1 }); # ID list (ultra low-memory)
-my @sorted_all   = $adb->read_all("catalog_product", { sort => -3 });      # Unpaginated ascending sort
-
-# --- 2. Paginated Queries (limit > 0: first element is $total_count integer) ---
-my ($total_count, @page_products) = $adb->read_all(
-    "catalog_product",
-    {
-        offset => 0,
-        limit  => 20,
-        sort   => { blk => 3, reverse => 1 }, # Sort descending by Price (field 3)
-    }
+# Create (0 = auto-generate ID: title, category, price, brand, status)
+my $id = $adb->insert_id(
+    "products", 0,
+    "Wireless Headphones", "Electronics", 149.99, "AudioTech", 1
 );
-print "Total Matching: $total_count, Page Size: " . scalar(@page_products) . "\n";
 
-# Paginated high-efficiency pipeline returning only record IDs (keys_only)
-my ($total, @page_ids) = $adb->read_all("catalog_product", { offset => 0, limit => 50, keys_only => 1 });
+# Read
+my @product = $adb->read_id( "products", $id );
+print "Title: $product[1] | Price: $product[3]\n";
+
+# Update
+$product[3] = 129.99;
+$adb->update_id( "products", @product );
+
+# Delete
+$adb->delete_id( "products", $id );
 ```
 
-### 4. Full-Text Search
+### 2. Use Named Fields & Hashes When You Want Structure
+
+Define fields for a table (either in a schema file or at runtime) to work directly with Perl hashes and type validation:
 
 ```perl
-# Search product catalog with language normalization and filtering
-my ($total, @results) = $adb->search_table(
-    "catalog_product",
-    "wireless headphone",
-    {
-        offset => 0,
-        limit  => 20,
-    }
-);
+$adb->table_attr( "products", {
+    auto_id => 1,
+    blocks  => [
+        { id => 'id',       type => 'auto_id' },
+        { id => 'title',    type => 'text'    },
+        { id => 'category', type => 'text'    },
+        { id => 'price',    type => 'num'     },
+        { id => 'brand',    type => 'text'    },
+        { id => 'status',   type => 'num'     },
+    ],
+} );
+
+my $id = $adb->insert_id( "products", {
+    id       => 0,
+    title    => "Mechanical Keyboard",
+    category => "Accessories",
+    price    => 119.50,
+    brand    => "KeyCraft",
+    status   => 1,
+} );
+
+my $item = $adb->read_id( "products", $id, inflate => 1 );
+print "$item->{title}: \$$item->{price}\n";
 ```
 
-### 5. Multi-Block Field & Facet Filtering
+### 3. Search, Filter, Sort, and Paginate
+
+> **Important:** In `read_all`, `field_fetch`, and `search_table`, passing `limit > 0` returns `($total_count, @records)` where the first item is the total match count. Without `limit` (or `limit => 0`), `@records` is returned directly. `field_filter` always returns a hashref `{ count => $total, ids => \@ids }`.
 
 ```perl
-my $res = $adb->field_filter("catalog_product", {
+# Full-text search (accent-insensitive & locale-aware)
+my ($total, @hits) = $adb->search_table( "products", "wireless headphone", {
+    offset => 0,
+    limit  => 20,
+} );
+print "Matched: $total\n";
+
+# Multi-field filtering, price range, and sorting
+my $res = $adb->field_filter( "products", {
     type   => "and",
     filter => {
-        2 => "Electronics",
-        5 => 1 # Active status
+        category => "Electronics",
+        price    => { min => 50, max => 300 },
     },
-    sort   => { blk => 3, reverse => 0 }, # Ascending price
+    sort   => { blk => "price", reverse => 0 },
     offset => 0,
-    limit  => 10,
-});
+    limit  => 20,
+} );
+print "Matched: $res->{count}\n";
 
-print "Found $res->{count} matching products.\n";
+# Fast paginated listing
+my ($count, @page) = $adb->read_all( "products", {
+    offset => 0,
+    limit  => 50,
+    sort   => -3,
+} );
+print "Matched: $count\n";
 ```
 
-### 6. ACID Transactions & Strict 2PL (Undo-Journal)
+### 4. Power AJAX Autocomplete & Faceted Storefront Filters
 
-AmberDB provides full **ACID-compliant transactions** via disk-backed undo-journaling and Strict Two-Phase Locking (Strict 2PL):
+Deliver live search-box suggestions and e-commerce sidebar filters with real item counts right from the same database:
 
 ```perl
-# Start atomic multi-table transaction
+# Live AJAX autocomplete (single-word prefixes and multi-word phrase completions)
+my @suggestions = $adb->suggest_table( "products", "wireless h" );
+
+# Faceted filter menu with live counts per category, brand, or attribute
+my $menu = $adb->facet_menu(
+    "products",
+    { 2 => "Electronics" },     # currently selected filters
+    [ { blk => 2, id => 'cat', label => 'Category' },
+      { blk => 4, id => 'brand', label => 'Brand' } ],
+    { sort => 'count' }
+);
+print "Matching products: $menu->{count}\n";
+```
+
+### 5. Rank Results Automatically With Hot / Cold Rules
+
+Automatically prioritize records in listings and search results based on rules evaluated against the record's own fields (or linked records), without writing custom sorting or scoring logic:
+
+```perl
+$adb->table_attr( "products", {
+    use_junk   => 1,
+    junk_rules => [
+        [ 3, "==", 0 ], # zero-price items pushed to the back
+        [ 5, "ne", 1 ], # out-of-stock / inactive items pushed to the back
+    ],
+} );
+
+my @ranked      = $adb->search_table( "products", "headphones", { jnktype => 'AB' } ); # sellable first, others after
+my @sellable    = $adb->search_table( "products", "headphones", { jnktype => 'A'  } ); # sellable only
+my @deprioritized = $adb->read_all( "products", { jnktype => 'B' } );                  # pushed-back items only
+```
+
+### 6. Store Sessions, Caches, and Key-Value Data
+
+Need a session store, shopping cart, or key-value cache with automatic expiration?
+
+```perl
+$adb->table_attr( "sessions", {
+    use_simple  => 1,
+    use_ramdisk => 3,     # fast in-memory storage
+    ramdisk_ttl => 1800,  # expires automatically after 30 minutes of inactivity
+} );
+
+$adb->insert_id( "sessions", "sess_abc123", { user_id => 42, role => "customer" } );
+my ( undef, $sess ) = $adb->read_id( "sessions", "sess_abc123" );
+```
+
+### 7. Keep Multi-Table Changes Atomic
+
+Protect critical workflows like checkout, invoicing, or inventory updates with automatic rollback on failure:
+
+```perl
 $adb->transact_start();
 
-# 1. Check & deduct balance (acquires record lock, writes undo log)
-my @account = $adb->read_id("user_account", $user_id);
-if ($account[2] < 100.00) {
-    $adb->transact_error("user_account", "Insufficient balance");
-} else {
+my @account = $adb->read_id( "user_account", $user_id );
+if ( $account[2] < 100.00 ) {
+    $adb->transact_error( "user_account", "Insufficient balance" );
+}
+else {
     $account[2] -= 100.00;
-    $adb->modify_id("user_account", @account);
-
-    # 2. Create order
-    my $order_id = $adb->insert_id("order_master", 0, $user_id, 100.00, "COMPLETED");
+    $adb->update_id( "user_account", @account );
+    $adb->insert_id( "order_master", 0, $user_id, 100.00, "COMPLETED" );
 }
 
-# 3. Finalize transaction (commits if clean, automatically rolls back on error)
-my $status = $adb->transact_end();
-if ($status->{status} eq 'commit') {
-    print "Order created and balance deducted successfully.\n";
-} else {
-    warn "Transaction aborted and changes rolled back automatically.\n";
-}
+my $tx = $adb->transact_end(); # commits if clean, rolls back automatically on error
 ```
 
-### 7. Native Database Backup & Restore (`.amberdb`)
+### 8. Import Large Batches & Back Up Everything
 
 ```perl
+# Batch insert
+my $created = $adb->insert_list( "products",
+    [ 0, "Mechanical Keyboard", "Accessories", 129.99, "KeyCraft",  1 ],
+    [ 0, "Ergonomic Chair",     "Furniture",   349.50, "ErgoWorks", 1 ],
+    [ 0, "4K Monitor",          "Electronics", 799.00, "ViewPro",   1 ],
+);
+
+# Backup & restore
 use AmberDB::Tools;
 
-my $tools = AmberDB::Tools->new($adb);
-
-# Create a compressed .amberdb backup archive
+my $tools   = AmberDB::Tools->new($adb);
 my $archive = $tools->dump();
-# Archive created at: dbstore/backup/2026/amberdb_2026-08-28_180000.amberdb
 
-# Restore archive with SHA-256 verification and automatic index rebuilding
-my $result = $tools->restore(
-    file    => "backup/2026/full_backup.amberdb",
-    force   => 1, # Overwrite authorization for non-empty directories
-    reindex => 1  # Automatically reconstruct .inx, .src, .fld, .fac, .slg
-);
-```
-
-### 8. High-Throughput Batch Operations (Batch ETL & Ingestion)
-
-When importing or updating hundreds or thousands of records from CSV, JSON, or external APIs, use the 2-phase batch methods (`insert_list`, `modify_list`, `delete_list`). These methods open the master `.db` file once and update all secondary indexes in a single batched pass, avoiding per-record locking and disk I/O overhead:
-
-```perl
-# --- BATCH INSERT ---
-# Array of record tuples: [ [ID (0 for auto-assign), Title, Category, Price, Date, Status], ... ]
-my @batch_products = (
-    [ 0, "Mechanical Keyboard RGB", "Accessories", 129.99, "2026-08-28", 1 ],
-    [ 0, "Ergonomic Office Chair",   "Furniture",   349.50, "2026-08-28", 1 ],
-    [ 0, "4K Ultra-Wide Monitor",    "Electronics", 799.00, "2026-08-28", 1 ],
-);
-
-# Ingest batch in a single I/O pass with automatic index compilation
-my $status = $adb->insert_list("catalog_product", @batch_products);
-# Returns hashref of created IDs: { 101 => 1, 102 => 1, 103 => 1 }
-
-# --- BATCH UPDATE ---
-my @updates = (
-    [ 101, "Mechanical Keyboard RGB v2", "Accessories", 139.99, "2026-08-28", 1 ],
-    [ 102, "Ergonomic Office Chair XL",  "Furniture",   369.50, "2026-08-28", 1 ],
-);
-$adb->modify_list("catalog_product", @updates);
-
-# --- BATCH DELETE ---
-$adb->delete_list("catalog_product", 101, 102, 103);
+$tools->restore( file => $archive, force => 1, reindex => 1 );
 ```
 
 ---
 
-## CLI Utilities & Standalone Tools
+## Built-In Command-Line Tool
 
-### Standalone Windows CLI (`amberdb.exe`)
-For Windows environments without Perl, download the self-contained `amberdb-win64.zip` from [GitHub Releases](https://github.com/marufcetin/amberdb/releases). It runs natively with **zero dependencies** (no Perl installation required):
+Query records, inspect tables, manage users, check data health, and create backups straight from your terminal:
 
-```powershell
-# Extract to C:\amberdb and add to User PATH (one-line PowerShell command):
-[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
-```
-
-After restarting your terminal, use `amberdb` from any folder:
-```cmd
-amberdb setup
+```bash
 amberdb tables
-amberdb read catalog_product 10
-amberdb search catalog_product "laptop"
-amberdb dump backup/catalog.amberdb
+amberdb read products 10 inflate=1 json
+amberdb search products "wireless" limit=10
+amberdb check products
+amberdb dump products file=backup/products.amberdb
+```
+
+Background sync service for asynchronous RAM acceleration:
+
+```bash
+amberdb_daemon.pl start
+amberdb_daemon.pl status
+amberdb_daemon.pl stop
 ```
 
 ---
 
-### 1. Unified Management CLI (`amberdb` / `amberdb.exe`)
-The consolidated administrative CLI for infrastructure provisioning, database setup, RAM-disk orchestration, backups, and maintenance:
-```bash
-# Infrastructure setup (creates physical directories and baseline config)
-amberdb setup
-amberdb setup /path/to/dbstore
+## Multilingual Text & Locale Support (`AmberDB::Locale`)
 
-# RAM-disk management (Linux tmpfs, macOS APFS, Windows ImDisk)
-amberdb setup ramdisk start 512M
-amberdb setup ramdisk status
-amberdb setup ramdisk stop
-
-# Native backup (.amberdb dump and restore)
-amberdb dump catalog file=backup/catalog.amberdb
-amberdb restore file=backup/catalog.amberdb
-
-# Storage layout & engine migrations
-amberdb update storage --all
-amberdb update version --check
-
-# Re-index secondary binary indexes (.inx, .fld, .src, .slg)
-amberdb reindex catalog
-```
-
-### 2. `bin/amberdb_daemon.pl` (Service Supervisor & Sync Daemon)
-Unified process controller, self-healing cron watchdog, and Tier 4 background write-behind sync engine:
-```bash
-# Start background write-behind sync daemon
-perl bin/amberdb_daemon.pl start
-
-# Inspect running daemon, RAM-disk status, and journal queue
-perl bin/amberdb_daemon.pl status
-
-# Synchronous flush of all pending journal events
-perl bin/amberdb_daemon.pl flush
-
-# Gracefully stop daemon process
-perl bin/amberdb_daemon.pl stop
-
-# Cron watchdog (exits in <1ms if healthy, auto-restarts if dead)
-perl bin/amberdb_daemon.pl watchdog
-```
-
----
-
-## Multilingual Locale Engine
-
-AmberDB includes a built-in localization and text processing engine (`AmberDB::Locale`):
+Built-in support for **10 languages** (`gb` default, `en`, `tr`, `de`, `fr`, `es`, `ja`, `ru`, `ar`, `az`) covering accurate casing, accent-tolerant search, sorting, dates, and currency formatting:
 
 ```perl
+use AmberDB::Locale;
 my $locale = AmberDB::Locale->new('tr');
-
-# Correct Turkish case folding
-print $locale->uc('ışık');        # "IŞIK"
-print $locale->uc('istanbul');    # "İSTANBUL"
-print $locale->lc('İZMİR');       # "izmir"
-
-# Word normalization and phonetic devoicing
-print $locale->normalize("Ahmet'in kitabı"); # "ahmet kitabi"
-
-# Currency and number formatting
-print $locale->format_currency(1250.50, 'TRY'); # "₺1.250,50"
+print $locale->uc('istanbul');                     # İSTANBUL
+print $locale->lc('IĞDIR');                        # ığdır
+print $locale->format_currency(1425.50, 'TRY');    # ₺1.425,50
+```
+or 
+```perl
+my $locale = AmberDB::Locale->new('gb');
+print $locale->normalize_word("Dostoevsky's Demons");    # dostoevsky demons (read/search mode)
+print $locale->normalize_word("Dostoevsky's Demons", 1); # dostoevsky dostoevskys demons (write/index mode)
+print $locale->format_currency(1250.50, 'USD');          # $1,250.50
 ```
 
-Supported Languages: **Global Base (`gb`)**, **English (`en`)**, **Turkish (`tr`)**, **German (`de`)**, **French (`fr`)**, **Spanish (`es`)**, **Japanese (`ja`)**, **Russian (`ru`)**, **Arabic (`ar`)**, **Azerbaijani (`az`)**.
+Because `AmberDB` inherits directly from `AmberDB::Locale`, all localization methods can also be called on an `$adb` object (`$adb->uc(...)`, `$adb->normalize_word(...)`, `$adb->format_currency(...)`) using its configured `language`.
 
 ---
 
 ## Documentation
 
-Full comprehensive guides are available in the [`docs/`](docs/) and [`wiki/`](wiki/) directories:
+For deep architectural details, internals, benchmarks, and API references, see the guides in [`docs/`](docs/) and [`wiki/`](wiki/):
 
-- **English Documentation**:
-  - [Command-Line Interface (CLI) User Guide](wiki/Guide-CLI.md)
-  - [AmberDB Database System & Architecture Guide](docs/EN.AmberDB_User-Guide.md)
-  - [AmberDB::Locale User Guide](docs/EN.AmberDB-Locale_User-Guide.md)
-  - [AmberDB vs SQL Comparison Guide](docs/EN.AmberDB-vs-SQL_User-Guide.md)
-  - [AmberDB vs SQLite Benchmark Report (600K Movies)](docs/EN.AmberDB-vs-SQLite_Benchmark.md)
-- **Türkçe Dokümantasyon**:
-  - [Komut Satırı Arayüzü (CLI) Kullanım Rehberi](wiki/TR-Guide-CLI.md)
-  - [AmberDB Veritabanı Sistemi & Mimari Rehberi](docs/TR.AmberDB_Veritabani_Sistemi.md)
-  - [AmberDB::Locale Kullanım Rehberi](docs/TR.AmberDB-Locale_Kullanim_Rehberi.md)
-  - [AmberDB vs SQL Karşılaştırmalı Kullanım Rehberi](docs/TR.AmberDB-vs-SQL_Kullanim_Rehberi.md)
-  - [AmberDB vs SQLite Kıyaslama Raporu (600K Film)](docs/TR.AmberDB-vs-SQLite_Benchmark.md)
+- [About AmberDB](docs/EN.About_AmberDB.md)
+- [AmberDB Database System & Developer Guide](docs/EN.AmberDB_User-Guide.md)
+- [In-Memory Cache & Staging Buffer Guide](docs/EN.AmberDB-Cache_User-Guide.md)
+- [Table Schema System Guide](docs/EN.AmberDB_Schema_System.md)
+- [Command-Line Interface (CLI) User Guide](docs/EN.AmberDB_Guide-CLI.md)
+- [AmberDB vs SQL Comparison Guide](docs/EN.AmberDB-vs-SQL_User-Guide.md)
+- [AmberDB vs SQLite Benchmark Report (600K Movies)](docs/EN.AmberDB-vs-SQLite_Benchmark.md)
+- [AmberDB::Locale User Guide](docs/EN.AmberDB-Locale_User-Guide.md)
 
 ---
 
 ## Running Tests
 
-AmberDB includes an exhaustive test suite covering core operations, indexing, transactions, search, facets, locales, and backups, along with multi-process concurrency stress tests:
-
 ```bash
-# Run standard unit & integration test suite (66 test files, 650+ assertions)
+# Run core unit & integration test suite
 prove -l t/
 
-# Run author & extended integration test suite (RAM-disk & multi-process stress)
+# Run extended RAM-disk & concurrency stress tests
 prove -l xt/
-# or directly:
-perl -Ilib xt/amberdb_ramdisk.t
-perl -Ilib xt/amberdb_concurrency_stress.t
 ```
 
 ---

@@ -25,6 +25,7 @@ lib/Perlier/Format/Statements.pm
 lib/Perlier/Formatter.pm
 lib/Perlier/Glob.pm
 lib/Perlier/Ignore.pm
+lib/Perlier/Pod.pm
 lib/Perlier/Printer.pm
 lib/Perlier/Tree.pm
 lib/Perlier/Tree.xs
@@ -44,7 +45,7 @@ t/printer.t
 t/scramble.t
 t/tree.t
 vendor/tree-sitter-perl/LICENSE
-vendor/tree-sitter-perl/PATCHES
+vendor/tree-sitter-perl/README
 vendor/tree-sitter-perl/REVISION
 vendor/tree-sitter-perl/src/bsearch.h
 vendor/tree-sitter-perl/src/node-types.json

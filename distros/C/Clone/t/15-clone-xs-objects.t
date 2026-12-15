@@ -1,11 +1,9 @@
 #!/usr/bin/perl
 
 # Test cloning objects that rely on XS-backed opaque data
-# See: https://github.com/garu/Clone/issues/16
-#
-# Math::BigInt with GMP backend stores data in opaque mpz_t pointers
-# via PERL_MAGIC_ext. Cloning must invoke the vtable's svt_dup callback
-# to properly duplicate the underlying C data.
+# (GH #16). Math::BigInt::GMP keeps its mpz_t in PERL_MAGIC_ext ('~').
+# Clone leaves extension magic off the clone: the clone is safe to free
+# and fails cleanly when used; the original keeps working.
 #
 # NOTE: uses SKIP blocks instead of subtest to avoid Test2::API::Context
 # global destruction warnings on older Perls (GH #78).
@@ -15,6 +13,7 @@ use warnings;
 use Test::More;
 use Clone qw(clone);
 use Scalar::Util qw(refaddr);
+use POSIX ();
 
 # --- Control tests: Clone handles Regexp and basic blessed refs fine ---
 
@@ -50,72 +49,56 @@ SKIP: {
     is($cloned->bstr(), '12345678901234567891', 'clone reflects mutation');
 }
 
-# --- Math::BigInt with GMP backend (the actual bug from issue #16) ---
+# --- Math::BigInt / Math::BigFloat with the GMP backend ---
+# Runs in a child perl: the backend must load before anything pins Calc,
+# and a memory error then reports as a failed test.
 
 SKIP: {
-    eval { require Math::BigInt::GMP };
-    skip 'Math::BigInt::GMP not available', 5 if $@;
+    eval { require Math::BigInt::GMP; 1 }
+        or skip 'Math::BigInt::GMP not available', 4;
+    require Config;
+    skip 'no fork on this platform', 4 unless $Config::Config{d_fork};
 
-    # Must use a fresh package to get a clean GMP backend binding
-    my $orig = eval q{
-        package CloneTestGMP;
-        use Math::BigInt lib => 'GMP';
-        Math::BigInt->new('42');
+    my @inc = map { "-I$_" } grep { !ref } @INC;
+    my $prog = q{
+        use strict; use warnings; use Clone qw(clone); use B;
+        $| = 1;
+        my ($int, $flt) = eval q{
+            package CloneTestGMP;
+            use Math::BigInt lib => 'GMP';
+            use Math::BigFloat lib => 'GMP';
+            (Math::BigInt->new('42'), Math::BigFloat->new('3.14159'));
+        } or die $@;
+        print "lib=", Math::BigInt->config()->{lib}, "\n";
+        for my $orig ($int, $flt) {
+            my $c = eval { clone($orig) };
+            print "clone=", ($@ ? "died" : "ok"), " class=", ref($c), "\n";
+            my $v = eval { $c->bstr };
+            print "use=", (defined $v ? "value:$v" : "croak"), "\n";
+            undef $c;
+            my @spray = map { "S" x 48 } 1 .. 200;
+            print "orig=", $orig->bstr, "\n";
+        }
     };
+    my $pid = open(my $fh, '-|');
+    die "fork: $!" unless defined $pid;
+    if (!$pid) {
+        open(STDERR, '>&', \*STDOUT);
+        exec($^X, @inc, '-e', $prog) or POSIX::_exit(99);
+    }
+    my $out = do { local $/; <$fh> };
+    close $fh;
+    my $st = $?;
+    skip 'GMP backend not active in the child', 4
+        unless $out =~ /^lib=Math::BigInt::GMP$/m;
 
-    skip "Failed to create GMP-backed BigInt: $@", 5 if $@;
-
-    # Verify we are actually using GMP backend
-    my $lib = Math::BigInt->config()->{lib} || '';
-
-    skip 'GMP backend not active despite module being installed', 5
-        unless $lib =~ /GMP/;
-
-    ok(1, "using GMP backend: $lib");
-
-    # This is the core reproduction of issue #16:
-    # clone() copies the Perl structure but the GMP mpz pointer becomes invalid
-    my $cloned = eval { clone($orig) };
-    ok(!$@, 'clone() does not die') or diag("clone() died: $@");
-
-    skip 'clone() failed', 3 unless defined $cloned;
-
-    is(ref($cloned), ref($orig), 'cloned object has same class');
-
-    # This is where the bug manifests:
-    # "failed to fetch mpz pointer"
-    my $value = eval { $cloned->bstr() };
-    ok(!$@, 'bstr() on cloned object does not die')
-        or diag("bstr() died: $@");
-
-    skip 'bstr() failed', 1 if $@;
-    is($value, '42', 'cloned value is correct');
-}
-
-# --- Math::BigFloat with GMP backend (related case) ---
-
-SKIP: {
-    eval { require Math::BigInt::GMP };
-    skip 'Math::BigFloat with GMP not available', 3 if $@;
-
-    my $orig = eval q{
-        package CloneTestGMPFloat;
-        use Math::BigFloat lib => 'GMP';
-        Math::BigFloat->new('3.14159');
-    };
-
-    skip "Failed to create GMP-backed BigFloat: $@", 3 if $@;
-
-    my $cloned = eval { clone($orig) };
-    ok(!$@, 'clone() does not die') or diag("clone() died: $@");
-
-    skip 'clone() failed', 2 unless defined $cloned;
-
-    is(ref($cloned), ref($orig), 'cloned float has same class');
-
-    my $value = eval { $cloned->bstr() };
-    ok(!$@, 'bstr() on cloned float does not die')
-        or diag("bstr() died: $@");
+    is($st, 0, 'GMP: cloning and freeing the clones exits cleanly')
+        or diag $out;
+    like($out, qr/^clone=ok class=Math::BigInt\nuse=(?:croak|value:42)\norig=42$/m,
+         'GMP BigInt: clone() succeeds and the original keeps its value');
+    like($out, qr/^clone=ok class=Math::BigFloat\nuse=(?:croak|value:3\.14159)\norig=3\.14159$/m,
+         'GMP BigFloat: clone() succeeds and the original keeps its value');
+    unlike($out, qr/WARN|free|corrupt/i, 'GMP: no memory warnings');
 }
 
 done_testing();

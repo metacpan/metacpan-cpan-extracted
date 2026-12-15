@@ -39,6 +39,13 @@ subtest "2. bin_add" => sub {
     my $buf2 = $adb->bin_add(undef, [10, 20, 20, 30]);
     ( undef, @ids ) = $adb->bin_decode($buf2, 0, 0, 'asc');
     is_deeply( \@ids, [10, 20, 30], "Adding to undef creates clean buffer [10, 20, 30]" );
+
+    # Bulk merge path (>= 16 IDs with duplicates and overlaps)
+    my $base = $adb->bin_encode([ map { $_ * 2 } 1 .. 30 ]);
+    my $bulk = $adb->bin_add($base, [ map { $_ * 3 } 1 .. 25 ]);
+    ( undef, @ids ) = $adb->bin_decode($bulk, 0, 0, 'asc');
+    my %exp = map { $_ => 1 } ( ( map { $_ * 2 } 1 .. 30 ), ( map { $_ * 3 } 1 .. 25 ) );
+    is_deeply( \@ids, [ sort { $a <=> $b } keys %exp ], "Bulk bin_add merges, deduplicates, and sorts accurately" );
 };
 
 subtest "3. bin_punch" => sub {

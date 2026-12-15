@@ -105,17 +105,6 @@ sub _after_fat_comma($n) {
   return $before && is_tok($before, '=>');
 }
 
-# 1.0.0 is a v-string to perl, "\1\0\0"; the grammar reads numbers joined
-# by `.`. A space would make them that.
-sub _v_string($left, $dot, $right) {
-  return (
-    $left->end_char == $dot->start_char &&
-    $dot->end_char == $right->start_char &&
-    $left->text =~ /\d\z/ &&
-    $right->text =~ /\A\d/
-  );
-}
-
 sub _bare_return($n) {
   return $n->type eq 'return_expression' && !return_value($n);
 }
@@ -188,7 +177,6 @@ sub binary($self, $n) {
   my @kids = grep { $_->type ne 'comment' } kids($n);
   return $self->generic($n) if @kids != 3;
   my $op = $kids[1]->text;
-  return $n->text if $op eq '.' && _v_string(@kids);
   return $n->text if _filehandle_and_sign($n, @kids);
   my $level = $PRECEDENCE{$op};
   return $self->generic($n) if !defined $level;

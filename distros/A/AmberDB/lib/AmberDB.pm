@@ -8,8 +8,11 @@ use Carp qw(croak cluck);
 use Hash::Util qw(lock_keys lock_value);
 use parent qw(
     AmberDB::Base
+    AmberDB::Base::Connect
     AmberDB::Base::Schema
     AmberDB::Base::Encoder
+    AmberDB::Base::Journal
+    AmberDB::Base::OS
     AmberDB::Base::Index
     AmberDB::Base::Facet
     AmberDB::Base::Junk
@@ -24,7 +27,7 @@ use parent qw(
 our $DB_HASH;
 our $hash_info;
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2005-01-28';
 
 
@@ -66,6 +69,11 @@ sub new {
 
     # Normalize connect parameters
     $self->{_connect}->{database} //= delete $self->{database} // delete $self->{dbase} // delete $self->{dbname} // delete $self->{db};
+    if ( defined $self->{_connect}->{database} && length $self->{_connect}->{database} ) {
+        if ( $self->{_connect}->{database} !~ /\A[A-Za-z0-9_]+\z/ ) {
+            croak "[AMBERDB_PATH_ERROR] Invalid database id '$self->{_connect}->{database}' (only ASCII [A-Za-z0-9_] allowed)";
+        }
+    }
     $self->{_connect}->{username} //= delete $self->{username} // delete $self->{user}  // delete $self->{_cfg}->{user} // "user_system";
     $self->{_connect}->{password} //= delete $self->{password} // delete $self->{pass}  // delete $self->{passwd};
     $self->{_connect}->{token}    = '';
@@ -80,15 +88,18 @@ sub new {
         $self->{_cfg}->{use_simple} //= delete $self->{_cfg}->{simple};
     }
     if ( defined $self->{_cfg}->{use_ramdisk} ) {
-        $self->{_cfg}->{use_ramdisk} = $self->_normalize_ramdisk_tier( $self->{_cfg}->{use_ramdisk} );
+        $self->{_cfg}->{use_ramdisk} = $self->normalize_ramdisk_tier( $self->{_cfg}->{use_ramdisk} );
         if ( $self->{_cfg}->{use_ramdisk} == 3 ) {
             $self->{_cfg}->{use_ramdisk} = 0;
         }
     }
 
     # data path for database.
-    $self->{_path}->{dbase_dir}  ||= ".";
-    $self->{_path}->{dbase_dir}  =~ s{[/\\]+$}{};
+    if ( !defined $self->{_path}->{dbase_dir} || !length $self->{_path}->{dbase_dir} ) {
+        my $db = $self->{_connect}->{database};
+        $self->{_path}->{dbase_dir} = ( defined $db && length $db ) ? "./.amberdb_$db" : ".";
+    }
+    $self->{_path}->{dbase_dir} = AmberDB::Base->_resolve_full_path( $self->{_path}->{dbase_dir} );
 
     # file extensions
     # -----------------------------
@@ -104,7 +115,7 @@ sub new {
     $self->{_txn} = undef;
 
     # MSYS2, MSWin32 (Strawberry), for msys or cygwin environments captures
-    if ( $^O =~ /win|msys|cygwin/i ) {
+    if ( AmberDB::Base::OS::os_is_win_shell() ) {
         $hash_info = new DB_File::HASHINFO;
         $hash_info->{cachesize} =
           32 * 1024 * 1024;    # 32 MB Cache for development environment
@@ -263,7 +274,7 @@ sub insert_id {
     (undef, @record) = $self->repeat_fields( $table_info, $rid, @record );
 
     my $use_ramdisk = $table_info->{use_ramdisk} // $table_info->{use_cache} // 0;
-    $use_ramdisk = $self->_normalize_ramdisk_tier($use_ramdisk);
+    $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
     my $ramdisk_path;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
@@ -317,7 +328,8 @@ sub insert_id {
         return;
     }
 
-    $self->recs_put( [ $target_file, $tableid ], [ $rid, @record ] );
+    my $raw_val = $self->db_encode(@record);
+    $self->recs_put( [ $target_file, $tableid ], [ $rid, $raw_val ] );
     if ($is_async_write) {
         $self->ramdisk_mark_dirty( $file_path, $rid, 1 );
     }
@@ -336,11 +348,11 @@ sub insert_id {
     $self->set_cache( $tableid, 'count', undef );
 
     unless ( $is_async_write || $use_ramdisk == 3 ) {
-        $self->recs_back( "add", $tableid, \@record );
+        $self->recs_back( "add", $tableid, [ $rid, $raw_val ] );
     }
 
     if ( $self->config('use_simple') || ( $table_info && $table_info->{use_simple} ) ) {
-        $self->_invalidate_child_ramdisk_tables($tableid);
+        $self->invalidate_child_ramdisk_tables($tableid);
         return $rid;
     }
 
@@ -377,7 +389,7 @@ sub insert_id {
 
     $self->auth_write( $tableid, $table_path, "add", $rid ) unless ( $is_async_write || $use_ramdisk == 3 );
 
-    $self->_invalidate_child_ramdisk_tables($tableid);
+    $self->invalidate_child_ramdisk_tables($tableid);
     return $rid;
 }
 
@@ -442,7 +454,7 @@ sub insert_list {
     }
 
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    $use_ramdisk = $self->_normalize_ramdisk_tier($use_ramdisk);
+    $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
     my $ramdisk_path;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
@@ -474,7 +486,7 @@ sub insert_list {
     $initial_lastid    = $cached_auto if ( defined $cached_auto && $cached_auto > $initial_lastid );
     my $running_autoid = $initial_lastid;
 
-    my ( %statu, @batch, @new_rids );
+    my ( %statu, @batch, @encoded_batch, @new_rids );
     foreach my $record (@records) {
         my $aid = $record->[0];
         if ( defined $aid && $aid ne '' && $aid ne '0' ) {
@@ -521,12 +533,13 @@ sub insert_list {
         }
 
         $statu{$rid} = 1;
-        push @new_rids, $rid;
-        push @batch,    $record;    # for indexing: $rid at [0]
+        push @new_rids,      $rid;
+        push @batch,         $record;    # for indexing: $rid at [0]
+        push @encoded_batch, [ $rid, $self->db_encode( @{$record}[ 1 .. $#$record ] ) ];
     }
 
     if (@batch) {
-        $self->recs_put( [ $target_file, $tableid ], @batch );
+        $self->recs_put( [ $target_file, $tableid ], @encoded_batch );
         if ($is_async_write) {
             foreach my $rec (@batch) {
                 $self->ramdisk_mark_dirty( $file_path, $rec->[0], 1 );
@@ -538,9 +551,14 @@ sub insert_list {
     }
     $self->table_close($file_path) unless ( $use_ramdisk == 3 || $is_async_write );
     $self->table_close($ram_file) if $ram_file;
-    $self->_invalidate_child_ramdisk_tables($tableid) if @batch;
+    $self->invalidate_child_ramdisk_tables($tableid) if @batch;
 
     return \%statu unless @batch;
+
+    unless ( $is_async_write || $use_ramdisk == 3 || $self->config('no_backup') || $table_info->{no_backup} ) {
+        $self->recs_back( "add", $tableid, @encoded_batch );
+    }
+
     return \%statu if $is_simple;
 
     my $idx_path = ( $use_ramdisk && $ramdisk_path ) ? $ramdisk_path : $table_path;
@@ -591,15 +609,9 @@ sub insert_list {
     $self->slug_add( $idx_path, $table_info, $tableid, \@batch );
     $self->suggest_add( $idx_path, $table_info, $tableid, \@batch );
 
-    unless ($is_async_write) {
-        if ( $table_info->{log_owner} ) {
-            foreach my $rec (@batch) {
-                $self->auth_write( $tableid, $table_path, "add", $rec->[0] );
-            }
-        }
-
-        unless ( $self->config('no_backup') || $table_info->{no_backup} ) {
-            $self->recs_back( "add", $tableid, @batch );
+    if ( !$is_async_write && $table_info->{log_owner} ) {
+        foreach my $rec (@batch) {
+            $self->auth_write( $tableid, $table_path, "add", $rec->[0] );
         }
     }
 
@@ -661,7 +673,7 @@ sub update_id {
     }
 
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    $use_ramdisk = $self->_normalize_ramdisk_tier($use_ramdisk);
+    $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
     my $ramdisk_path;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
@@ -726,7 +738,8 @@ sub update_id {
     }
 
     # Perform the record operation
-    $self->recs_put( [ $target_file, $tableid ], [ $rid, @record ] );
+    my $raw_val = $self->db_encode(@record);
+    $self->recs_put( [ $target_file, $tableid ], [ $rid, $raw_val ] );
     if ($is_async_write) {
         $self->ramdisk_mark_dirty( $file_path, $rid, 2 );
     }
@@ -745,12 +758,12 @@ sub update_id {
 
     # text backup record.
     unless ( $is_async_write || $use_ramdisk == 3 ) {
-        $self->recs_back( "edit", $tableid, \@new_rec )
+        $self->recs_back( "edit", $tableid, [ $rid, $raw_val ] )
           or cluck "[DB_TIE] Backup error (edit). $tableid\n";
     }
 
     if ( $self->config('use_simple') || ( $table_info && $table_info->{use_simple} ) ) {
-        $self->_invalidate_child_ramdisk_tables($tableid);
+        $self->invalidate_child_ramdisk_tables($tableid);
         return $rid;
     }
 
@@ -780,7 +793,7 @@ sub update_id {
     # Authorization
     $self->auth_write( $tableid, $table_path, "edit", $rid ) unless ( $is_async_write || $use_ramdisk == 3 );
 
-    $self->_invalidate_child_ramdisk_tables($tableid);
+    $self->invalidate_child_ramdisk_tables($tableid);
     return 1;
 }
 
@@ -830,7 +843,7 @@ sub update_list {
     my $file_path  = "$table_path.$self->{db_ext}";
 
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    $use_ramdisk = $self->_normalize_ramdisk_tier($use_ramdisk);
+    $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
     my $ramdisk_path;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
@@ -893,7 +906,7 @@ sub update_list {
             $new_record = [ $self->repeat_fields( $table_info, @$new_record ) ];
         }
 
-        push @records_to_put, $new_record;
+        push @records_to_put, [ $rid, $self->db_encode( @{$new_record}[ 1 .. $#$new_record ] ) ];
         $self->clear_cache( $tableid, $rid );
         $statu{$rid} = 1;
 
@@ -919,6 +932,11 @@ sub update_list {
     $self->table_close($ram_file) if $ram_file;
 
     return \%statu unless @pairs;
+
+    unless ( $is_async_write || $use_ramdisk == 3 || $self->config('no_backup') || $table_info->{no_backup} ) {
+        $self->recs_back( "edit", $tableid, @records_to_put );
+    }
+
     return \%statu if $is_simple;
 
     my $idx_path = ( $use_ramdisk && $ramdisk_path ) ? $ramdisk_path : $table_path;
@@ -944,10 +962,6 @@ sub update_list {
         foreach my $pair (@pairs) {
             $self->auth_write( $tableid, $table_path, "edit", $pair->[0] );
         }
-    }
-
-    unless ( $is_async_write || $self->config('no_backup') || $table_info->{no_backup} ) {
-        $self->recs_back( "edit", $tableid, map { $_->[2] } @pairs );
     }
 
     return \%statu;
@@ -1174,14 +1188,15 @@ sub update_field {
         return;
     }
 
-    $self->recs_put( [ $file_path, $tableid ], [ $rid, @fields_norm ] );
+    my $raw_val = $self->db_encode(@fields_norm);
+    $self->recs_put( [ $file_path, $tableid ], [ $rid, $raw_val ] );
 
     $self->table_close($file_path);
     unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
 
     $self->clear_cache( $tableid, $rid );
     $self->ramdisk_delete( $tableid, $rid );
-    $self->recs_back( "edit", $tableid, \@new_rec );
+    $self->recs_back( "edit", $tableid, [ $rid, $raw_val ] );
 
     ( $self->config('use_simple') || ( $table_info && $table_info->{use_simple} ) ) and return 1;
 
@@ -1318,14 +1333,15 @@ sub insert_field {
     @fields_norm = $self->enc_validate( $tableid, \@fields_norm );
     @new_rec = ( $rid, @fields_norm );
 
-    $self->recs_put( [ $file_path, $tableid ], [ $rid, @fields_norm ] );
+    my $raw_val = $self->db_encode(@fields_norm);
+    $self->recs_put( [ $file_path, $tableid ], [ $rid, $raw_val ] );
 
     $self->table_close($file_path);
     unless ($is_txn) { $self->flock_close( $tableid, $rid ); }
 
     $self->clear_cache( $tableid, $rid );
     $self->ramdisk_delete( $tableid, $rid );
-    $self->recs_back( "edit", $tableid, \@new_rec );
+    $self->recs_back( "edit", $tableid, [ $rid, $raw_val ] );
 
     ( $self->config('use_simple') || ( $table_info && $table_info->{use_simple} ) ) and return 1;
 
@@ -1463,7 +1479,7 @@ sub delete_field {
     @new_rec = ( $rid, @fields_norm );
 
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    $use_ramdisk = $self->_normalize_ramdisk_tier($use_ramdisk);
+    $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
     my $ramdisk_path;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
@@ -1473,7 +1489,8 @@ sub delete_field {
     my $is_async_write = ( $use_ramdisk == 4 && !$is_txn );
     my $target_file    = ( $is_async_write && $ramdisk_path ) ? "$ramdisk_path.$self->{db_ext}" : $file_path;
 
-    $self->recs_put( [ $target_file, $tableid ], [ $rid, @fields_norm ] );
+    my $raw_val = $self->db_encode(@fields_norm);
+    $self->recs_put( [ $target_file, $tableid ], [ $rid, $raw_val ] );
     if ($is_async_write) {
         $self->ramdisk_mark_dirty( $file_path, $rid, 2 );
     }
@@ -1487,7 +1504,7 @@ sub delete_field {
 
     $self->clear_cache( $tableid, $rid );
     unless ($is_async_write) {
-        $self->recs_back( "edit", $tableid, \@new_rec );
+        $self->recs_back( "edit", $tableid, [ $rid, $raw_val ] );
     }
 
     ( $self->config('use_simple') || ( $table_info && $table_info->{use_simple} ) ) and return 1;
@@ -1538,7 +1555,7 @@ sub delete_id {
     }
 
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    $use_ramdisk = $self->_normalize_ramdisk_tier($use_ramdisk);
+    $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
     my $ramdisk_path;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
@@ -1653,7 +1670,7 @@ sub delete_id {
     # Authorization
     $self->auth_write( $tableid, $table_path, "del", $rid ) unless ( $is_async_write || $use_ramdisk == 3 );
 
-    $self->_invalidate_child_ramdisk_tables($tableid);
+    $self->invalidate_child_ramdisk_tables($tableid);
     return 1;
 }
 
@@ -1688,7 +1705,7 @@ sub delete_list {
     return {} unless @input_rids;
 
     my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    $use_ramdisk = $self->_normalize_ramdisk_tier($use_ramdisk);
+    $use_ramdisk = $self->normalize_ramdisk_tier($use_ramdisk);
     my $ramdisk_path;
     if ($use_ramdisk) {
         $self->ramdisk_ensure($tableid);
@@ -1731,8 +1748,13 @@ sub delete_list {
 
     return \%statu unless @batch;
     $self->set_cache($tableid);
+
+    unless ( $is_async_write || $use_ramdisk == 3 || $self->config('no_backup') || $table_info->{no_backup} ) {
+        $self->recs_back( "del", $tableid, map { [ $_->[0], "" ] } @batch );
+    }
+
     if ($is_simple) {
-        $self->_invalidate_child_ramdisk_tables($tableid);
+        $self->invalidate_child_ramdisk_tables($tableid);
         return \%statu;
     }
 
@@ -1772,20 +1794,13 @@ sub delete_list {
 
     $self->slug_del( $idx_path, $table_info, $tableid, \@batch );
 
-    unless ( $is_async_write || $use_ramdisk == 3 ) {
-        # Operations: auth, backup
-        if ( $table_info->{log_owner} ) {
-            foreach my $rec (@batch) {
-                $self->auth_write( $tableid, $table_path, "del", $rec->[0] );
-            }
-        }
-
-        unless ( $self->config('no_backup') || $table_info->{no_backup} ) {
-            $self->recs_back( "del", $tableid, map { [ $_->[0], "" ] } @batch );
+    if ( $table_info->{log_owner} && !$is_async_write && $use_ramdisk != 3 ) {
+        foreach my $rec (@batch) {
+            $self->auth_write( $tableid, $table_path, "del", $rec->[0] );
         }
     }
 
-    $self->_invalidate_child_ramdisk_tables($tableid);
+    $self->invalidate_child_ramdisk_tables($tableid);
     return \%statu;
 }
 
@@ -1869,7 +1884,7 @@ sub exist_id {
     return 0 unless defined $rid && $rid ne '';
     my $file_path  = "$table_path.$self->{db_ext}";
     if ( ( $table_info->{use_ramdisk} // 0 ) == 3 ) {
-        return 0 unless $self->_check_ramdisk_ttl( $tableid, $file_path );
+        return 0 unless $self->check_ramdisk_ttl( $tableid, $file_path );
     }
     return 0 unless -e $file_path;
 
@@ -1893,7 +1908,7 @@ sub exist_list {
     my $table_path = $self->table_path($tableid);
     my $file_path  = "$table_path.$self->{db_ext}";
     if ( ( $table_info->{use_ramdisk} // 0 ) == 3 ) {
-        return $statu unless $self->_check_ramdisk_ttl( $tableid, $file_path );
+        return $statu unless $self->check_ramdisk_ttl( $tableid, $file_path );
     }
     return $statu unless -e $file_path;
 
@@ -2612,7 +2627,7 @@ sub read_id {
         $file_path = "$table_path.$self->{db_ext}";
     }
     if ( $use_ramdisk == 3 ) {
-        return unless $self->_check_ramdisk_ttl( $tableid, $file_path );
+        return unless $self->check_ramdisk_ttl( $tableid, $file_path );
         return unless -e $file_path;
     }
     -e $file_path
@@ -2704,377 +2719,6 @@ sub read_id {
     return @fields;
 }
 
-# Resolves block index from either numeric integer or schema block name/id.
-# ------------------------------------------------
-sub resolve_block_idx {
-    my ( $self, $tableid, $block ) = @_;
-    return unless defined $block && $block ne '';
-    return 0 + $block if $block =~ /^\d+$/;
-    my $info = $self->table_info($tableid);
-    if ( $info && $info->{blocks} ) {
-        if ( ref( $info->{blocks} ) eq 'ARRAY' ) {
-            for my $i ( 0 .. $#{ $info->{blocks} } ) {
-                my $b = $info->{blocks}->[$i];
-                if ( ref($b) eq 'HASH' ) {
-                    return $i if ( defined $b->{id}   && lc( $b->{id} )   eq lc($block) );
-                    return $i if ( defined $b->{name} && lc( $b->{name} ) eq lc($block) );
-                }
-                elsif ( defined $b && lc($b) eq lc($block) ) {
-                    return $i;
-                }
-            }
-        }
-        elsif ( ref( $info->{blocks} ) eq 'HASH' ) {
-            for my $k ( keys %{ $info->{blocks} } ) {
-                my $b = $info->{blocks}->{$k};
-                if ( ref($b) eq 'HASH' ) {
-                    return $k if ( defined $b->{id}   && lc( $b->{id} )   eq lc($block) );
-                    return $k if ( defined $b->{name} && lc( $b->{name} ) eq lc($block) );
-                }
-                elsif ( defined $b && lc($b) eq lc($block) ) {
-                    return $k;
-                }
-            }
-        }
-    }
-    return $block;
-}
-
-# Normalizes range specifications embedded inside filter => { block => { min => ..., max => ... } }.
-# Default min = 0 if omitted; max = undef (unbounded) if omitted.
-# ------------------------------------------------
-sub normalize_range_opts {
-    my ( $self, $tableid, $opts ) = @_;
-    return unless $opts && ref($opts) eq 'HASH';
-
-    my $filter = $opts->{filter} // $opts->{where} // $opts->{match} // $opts;
-    return unless $filter && ref($filter) eq 'HASH';
-
-    my @items;
-    for my $k ( keys %$filter ) {
-        my $v = $filter->{$k};
-        next unless defined $v && ref($v) eq 'HASH';
-        if ( exists $v->{min} || exists $v->{max} ) {
-            push @items, { block => $k, %$v };
-        }
-    }
-    return unless @items;
-
-    my @normalized;
-    for my $item (@items) {
-        my $blk = $item->{block} // $item->{blk} // $item->{field};
-        next unless defined $blk && $blk ne '';
-        my $blk_idx = $self->resolve_block_idx( $tableid, $blk );
-        next unless defined $blk_idx && $blk_idx =~ /^\d+$/;
-
-        my $min = $item->{min};
-        my $max = $item->{max};
-        push @normalized, {
-            blk => 0 + $blk_idx,
-            min => ( defined $min && $min ne '' ) ? 0 + $min : 0,
-            max => ( defined $max && $max ne '' ) ? 0 + $max : undef,
-        };
-    }
-
-    return @normalized ? \@normalized : undef;
-}
-
-# Slices sorted record IDs in numerical/chronological range [min, max] using $blk:range and $blk:keys in .inx.
-# Returns packed (Q>)* binary buffer of matching record IDs, or '' if 0 matches, or undef if sort index unavailable.
-# ------------------------------------------------
-sub range_slice {
-    my ( $self, $tableid, $blk, $min, $max, %opts ) = @_;
-
-    return undef unless defined $tableid && defined $blk;
-    my $table_info = $self->table_info($tableid);
-    return undef unless $table_info;
-
-    my $blk_idx = $self->resolve_block_idx( $tableid, $blk );
-    return undef unless defined $blk_idx;
-
-    # Check if $blk_idx is configured in sort_block
-    my $is_sort = 0;
-    if ( $table_info->{sort_block} ) {
-        for my $cfg ( @{ $table_info->{sort_block} } ) {
-            my $sblk = ref($cfg) eq 'HASH' ? ( $cfg->{blk} // $cfg->{block} // 0 ) : $cfg;
-            $sblk = $self->resolve_block_idx( $tableid, $sblk );
-            if ( defined $sblk && $sblk == $blk_idx ) {
-                $is_sort = 1;
-                last;
-            }
-        }
-    }
-    return undef unless $is_sort;
-
-    # Check if $blk_idx is also configured in match_block (required for .fld boundary lookup)
-    my $is_match = 0;
-    if ( $table_info->{match_block} ) {
-        for my $mblk ( @{ $table_info->{match_block} } ) {
-            my $res_m = $self->resolve_block_idx( $tableid, $mblk );
-            if ( defined $res_m && $res_m == $blk_idx ) {
-                $is_match = 1;
-                last;
-            }
-        }
-    }
-    return undef unless $is_match;
-
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    if ($use_ramdisk) {
-        $self->ramdisk_ensure($tableid);
-    }
-    my $table_path = $self->table_path($tableid);
-    my $idx_path   = $use_ramdisk ? $self->ramdisk_path($tableid) : $table_path;
-    my $index_path = ( -e "${idx_path}.inx" ) ? "${idx_path}.inx" : "${table_path}.inx";
-    my $field_path = ( -e "${idx_path}.fld" ) ? "${idx_path}.fld" : "${table_path}.fld";
-    return undef unless -e $index_path && -e $field_path;
-
-    my $tier = $opts{tier} // '';
-    my $pfx  = ( defined $tier && $tier =~ /^[AB]$/i ) ? uc("$tier") . ":" : "";
-
-    my ($range_raw) = $self->index_get( $index_path, "$pfx$blk_idx:vals", 'raw' );
-    ($range_raw) = $self->index_get( $index_path, "$pfx$blk_idx:range", 'raw' ) unless defined $range_raw && length($range_raw);
-    return undef unless defined $range_raw && length($range_raw);
-
-    my @vals = split /\t/, $range_raw;
-    return '' unless @vals;
-
-    my $is_num = 1;
-    my $check_limit = @vals > 20 ? 20 : $#vals;
-    for my $idx ( 0 .. $check_limit ) {
-        if ( defined $vals[$idx] && $vals[$idx] !~ /^-?[0-9]+(?:\.[0-9]+)?$/ ) {
-            $is_num = 0;
-            last;
-        }
-    }
-
-    my ($v_first, $v_last);
-
-    # Find $v_first (lowest existing value >= $min)
-    if ( defined $min && $min ne '' ) {
-        my ( $low, $high ) = ( 0, $#vals );
-        my $found_idx = -1;
-        while ( $low <= $high ) {
-            my $mid = int( ( $low + $high ) / 2 );
-            my $cmp = $is_num ? ( $vals[$mid] <=> $min ) : ( $vals[$mid] cmp $min );
-            if ( $cmp >= 0 ) {
-                $found_idx = $mid;
-                $high = $mid - 1;
-            }
-            else {
-                $low = $mid + 1;
-            }
-        }
-        return '' if $found_idx == -1;
-        $v_first = $vals[$found_idx];
-    }
-    else {
-        $v_first = $vals[0];
-    }
-
-    # Find $v_last (highest existing value <= $max)
-    if ( defined $max && $max ne '' ) {
-        my ( $low, $high ) = ( 0, $#vals );
-        my $found_idx = -1;
-        while ( $low <= $high ) {
-            my $mid = int( ( $low + $high ) / 2 );
-            my $cmp = $is_num ? ( $vals[$mid] <=> $max ) : ( $vals[$mid] cmp $max );
-            if ( $cmp <= 0 ) {
-                $found_idx = $mid;
-                $low = $mid + 1;
-            }
-            else {
-                $high = $mid - 1;
-            }
-        }
-        return '' if $found_idx == -1;
-        $v_last = $vals[$found_idx];
-    }
-    else {
-        $v_last = $vals[-1];
-    }
-
-    my $cmp_bounds = $is_num ? ( $v_first <=> $v_last ) : ( $v_first cmp $v_last );
-    return '' if $cmp_bounds > 0;
-
-    my $fld_map = $self->index_get( $field_path, [ "$pfx$blk_idx:$v_first", "$pfx$blk_idx:$v_last" ], 'raw' );
-    return undef unless $fld_map && ref($fld_map) eq 'HASH';
-
-    my $buf_first = $fld_map->{"$pfx$blk_idx:$v_first"};
-    my $buf_last  = $fld_map->{"$pfx$blk_idx:$v_last"};
-    return undef unless defined $buf_first && length($buf_first) >= 8;
-    return undef unless defined $buf_last  && length($buf_last) >= 8;
-
-    my $target_first = substr( $buf_first, 0, 8 );
-    my $target_last  = substr( $buf_last, -8, 8 );
-
-    my ($raw_keys) = $self->index_get( $index_path, "$pfx$blk_idx:keys", 'raw' );
-    return undef unless defined $raw_keys && length($raw_keys) >= 8;
-
-    my $pos_first = index( $raw_keys, $target_first );
-    while ( $pos_first != -1 && ( $pos_first % 8 != 0 ) ) {
-        $pos_first = index( $raw_keys, $target_first, $pos_first + 1 );
-    }
-    return undef if $pos_first == -1;
-
-    my $pos_last = index( $raw_keys, $target_last, $pos_first );
-    while ( $pos_last != -1 && ( $pos_last % 8 != 0 ) ) {
-        $pos_last = index( $raw_keys, $target_last, $pos_last + 1 );
-    }
-    return undef if $pos_last == -1;
-
-    return substr( $raw_keys, $pos_first, $pos_last - $pos_first + 8 );
-}
-
-# Filters a list of record IDs or records [ $id, @fields ] by numerical/chronological ranges.
-# ------------------------------------------------
-sub filter_ids_by_range {
-    my ( $self, $tableid, $ids_ref, $range_spec ) = @_;
-    return () unless $ids_ref && ref($ids_ref) eq 'ARRAY' && @$ids_ref;
-    my $ranges = ref($range_spec) eq 'ARRAY' ? $range_spec : $self->normalize_range_opts( $tableid, { range => $range_spec } );
-    return @$ids_ref unless $ranges && @$ranges;
-
-    my $table_path  = $self->table_path($tableid);
-    my $table_info  = $self->table_info($tableid);
-    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
-    if ($use_ramdisk) {
-        $self->ramdisk_ensure($tableid);
-    }
-    my $idx_path    = $use_ramdisk ? $self->ramdisk_path($tableid) : $table_path;
-    my $index_path  = ( -e "${idx_path}.inx" ) ? "${idx_path}.inx" : "${table_path}.inx";
-    my $fac_path    = ( -e "${idx_path}.fac" ) ? "${idx_path}.fac" : "${table_path}.fac";
-
-    my @survivors = @$ids_ref;
-
-    for my $rng (@$ranges) {
-        my $blk = $rng->{blk};
-        my $min = $rng->{min};
-        my $max = $rng->{max};
-        last unless @survivors;
-
-        # 0. Fast path: Try range_slice from sort_block in .inx if available
-        my $slice_raw = $self->range_slice( $tableid, $blk, $min, $max );
-        if ( defined $slice_raw && length($slice_raw) >= 8 ) {
-            my $slice_count = int( length($slice_raw) / 8 );
-            # If survivors is small compared to slice size, do direct index() lookups in slice_raw (ultra fast, zero memory allocation)
-            if ( @survivors <= 250 && $slice_count > @survivors ) {
-                my @filtered;
-                for my $item (@survivors) {
-                    my $id = ref($item) eq 'ARRAY' ? $item->[0] : $item;
-                    my $target = $self->bin_encode([$id]);
-                    my $pos = index( $slice_raw, $target );
-                    while ( $pos != -1 && ( $pos % 8 != 0 ) ) {
-                        $pos = index( $slice_raw, $target, $pos + 1 );
-                    }
-                    if ( $pos != -1 ) {
-                        push @filtered, $item;
-                    }
-                }
-                @survivors = @filtered;
-                next;
-            }
-
-            my ( undef, @m_ids ) = $self->bin_decode($slice_raw);
-            my %m_map = map { $_ => 1 } @m_ids;
-            if ( ref( $survivors[0] ) eq 'ARRAY' ) {
-                @survivors = grep { $m_map{ $_->[0] } } @survivors;
-            }
-            else {
-                @survivors = grep { $m_map{$_} } @survivors;
-            }
-            next;
-        }
-        elsif ( defined $slice_raw && length($slice_raw) == 0 ) {
-            return (); # Conclusive: 0 records match this range
-        }
-
-        if ( ref( $survivors[0] ) eq 'ARRAY' ) {
-            my @filtered;
-            for my $r (@survivors) {
-                next unless ref($r) eq 'ARRAY' && @$r > $blk && defined $r->[$blk];
-                my $raw_v = $r->[$blk];
-                my $num_v;
-                if ( $raw_v =~ /^\s*(-?\d+(?:\.\d+)?)\s*$/ ) {
-                    $num_v = 0 + $1;
-                }
-                elsif ( $raw_v =~ /(-?\d+(?:\.\d+)?)/ ) {
-                    $num_v = 0 + $1;
-                }
-                next unless defined $num_v;
-                next if defined $min && $num_v < $min;
-                next if defined $max && $num_v > $max;
-                push @filtered, $r;
-            }
-            @survivors = @filtered;
-            next;
-        }
-
-        my %val_map;
-
-        # 1. Try fetching from .fac ($blk:$rid)
-        if ( -e $fac_path ) {
-            my @req = map { "$blk:$_" } @survivors;
-            my $raw_hash = $self->index_get( $fac_path, \@req, 'raw' );
-            if ( $raw_hash && ref($raw_hash) eq 'HASH' ) {
-                for my $rid (@survivors) {
-                    my $v = $raw_hash->{"$blk:$rid"};
-                    $val_map{$rid} = $v if defined $v && $v ne '';
-                }
-            }
-        }
-
-        # 2. Try fetching from .inx ($blk:$rid) if in sort_block
-        my @missing = grep { !exists $val_map{$_} } @survivors;
-        if ( @missing && -e $index_path ) {
-            my @req = map { "$blk:$_" } @missing;
-            my $raw_hash = $self->index_get( $index_path, \@req, 'raw' );
-            if ( $raw_hash && ref($raw_hash) eq 'HASH' ) {
-                for my $rid (@missing) {
-                    my $v = $raw_hash->{"$blk:$rid"};
-                    if ( defined $v && $v ne '' ) {
-                        # If numeric sort key (offset by 1e12 in normalize_sort_key), restore raw numeric value
-                        if ( $v =~ /^\s*(\d{20}\.\d{6})\s*$/ || ( $v =~ /^\s*(\d+(?:\.\d+)?)\s*$/ && $1 >= 900_000_000_000 ) ) {
-                            $v = 0 + $v - 1_000_000_000_000;
-                        }
-                        $val_map{$rid} = $v;
-                    }
-                }
-            }
-        }
-
-        # 3. Fallback: read records for any remaining missing IDs
-        @missing = grep { !exists $val_map{$_} } @survivors;
-        if (@missing) {
-            my @recs = $self->read_list( $tableid, \@missing );
-            for my $r (@recs) {
-                if ( ref($r) eq 'ARRAY' && @$r > $blk ) {
-                    $val_map{ $r->[0] } = $r->[$blk];
-                }
-            }
-        }
-
-        my @filtered;
-        for my $rid (@survivors) {
-            next unless exists $val_map{$rid} && defined $val_map{$rid};
-            my $raw_v = $val_map{$rid};
-            my $num_v;
-            if ( $raw_v =~ /^\s*(-?\d+(?:\.\d+)?)\s*$/ ) {
-                $num_v = 0 + $1;
-            }
-            elsif ( $raw_v =~ /(-?\d+(?:\.\d+)?)/ ) {
-                $num_v = 0 + $1;
-            }
-            next unless defined $num_v;
-            next if defined $min && $num_v < $min;
-            next if defined $max && $num_v > $max;
-            push @filtered, $rid;
-        }
-        @survivors = @filtered;
-    }
-
-    return @survivors;
-}
-
 # Reads all records or range of records.
 # my @records = $adb->read_all("tableID");
 # my ($count, @records) = $adb->read_all("tableID", 0, 20);
@@ -3127,7 +2771,7 @@ sub read_all {
     my $file_path   = ( ( $use_ramdisk == 2 || $use_ramdisk == 4 ) && -e "$idx_path.$self->{db_ext}" ) ? "$idx_path.$self->{db_ext}" : "$table_path.$self->{db_ext}";
 
     if ( $use_ramdisk == 3 ) {
-        return unless $self->_check_ramdisk_ttl( $tableid, $file_path );
+        return unless $self->check_ramdisk_ttl( $tableid, $file_path );
     }
 
     return unless -e $file_path;
@@ -3344,7 +2988,7 @@ sub read_list {
         $file_path = "$table_path.$self->{db_ext}";
     }
     if ( $use_ramdisk == 3 ) {
-        return unless $self->_check_ramdisk_ttl( $tableid, $file_path );
+        return unless $self->check_ramdisk_ttl( $tableid, $file_path );
     }
     return unless -e $file_path;
 
@@ -4331,55 +3975,146 @@ sub field_filter {
         my $unified_fld = ( -e "${idx_path}.fld" ) ? "${idx_path}.fld" : "${table_path}.fld";
 
         if ( -e $unified_fld ) {
-            my @filter_groups;
-            my @all_req_keys;
             my %blk_vals_map;
-
             for my $blk ( keys %filter ) {
                 next if ref($filter{$blk}) eq 'HASH';
                 my @values = $self->field_to_list( $filter{$blk}, $idx_path, $table_info, $blk );
+                return () if $type eq 'and' && !@values;
                 $blk_vals_map{$blk} = \@values;
-                push @all_req_keys, map { "$pfx$blk:$_" } @values;
             }
+            return () unless %blk_vals_map;
 
-            my $raw_hash = $self->index_get( $unified_fld, \@all_req_keys, 'raw' );
-
-            for my $blk ( keys %filter ) {
-                next if ref($filter{$blk}) eq 'HASH';
-                my @raw_buffers;
-                my @values = @{ $blk_vals_map{$blk} || [] };
-
-                for my $val (@values) {
-                    my $k = "$pfx$blk:$val";
-                    my $raw = $raw_hash->{$k} if $raw_hash && ref($raw_hash) eq 'HASH';
-                    push @raw_buffers, $raw if defined $raw && length($raw) >= 8;
-                }
-                return () if $type eq 'and' && !@raw_buffers;
-                push @filter_groups, \@raw_buffers if @raw_buffers;
-            }
-
-            return () unless @filter_groups;
-            my @block_results;
-            for my $blk_bufs (@filter_groups) {
-                my @b_ids = $self->bin_union($blk_bufs);
-                return () if $type eq 'and' && !@b_ids;
-                push @block_results, \@b_ids if @b_ids;
-            }
-            return () unless @block_results;
             if ( $type eq 'or' ) {
+                my @all_req_keys;
+                for my $blk ( keys %blk_vals_map ) {
+                    push @all_req_keys, map { "$pfx$blk:$_" } @{ $blk_vals_map{$blk} };
+                }
+                my $raw_hash = $self->index_get( $unified_fld, \@all_req_keys, 'raw' );
                 my %seen;
-                for my $r (@block_results) {
-                    $seen{$_} = 1 for @$r;
+                for my $blk ( keys %blk_vals_map ) {
+                    my @raw_buffers;
+                    for my $val ( @{ $blk_vals_map{$blk} } ) {
+                        my $raw = $raw_hash->{"$pfx$blk:$val"} if $raw_hash && ref($raw_hash) eq 'HASH';
+                        push @raw_buffers, $raw if defined $raw && length($raw) >= 8;
+                    }
+                    if (@raw_buffers) {
+                        my @b_ids = $self->bin_union(\@raw_buffers);
+                        $seen{$_} = 1 for @b_ids;
+                    }
                 }
                 return keys %seen;
             }
-            @block_results = sort { scalar(@$a) <=> scalar(@$b) } @block_results;
-            my $accum = shift @block_results;
-            while ( @$accum && @block_results ) {
-                my $next_buf = $self->bin_encode(shift @block_results);
-                @$accum = $self->bin_crop( $next_buf, $accum, 0 );
+
+            # AND mode: sort blocks by key count ascending (1-key blocks before multi-key ranges)
+            # and fetch block-by-block. If any block yields <= 64 IDs (<= 512 bytes),
+            # skip remaining .fld reads and filter those few records directly via read_list.
+            my @sorted_blks = sort {
+                scalar(@{ $blk_vals_map{$a} }) <=> scalar(@{ $blk_vals_map{$b} }) || $a <=> $b
+            } keys %blk_vals_map;
+
+            my @sized;
+            my $SMALL_SET_BYTES = 512; # 64 * 8-byte IDs
+
+            for my $i ( 0 .. $#sorted_blks ) {
+                my $blk      = $sorted_blks[$i];
+                my @req_keys = map { "$pfx$blk:$_" } @{ $blk_vals_map{$blk} };
+                my $raw_hash = $self->index_get( $unified_fld, \@req_keys, 'raw' );
+
+                my @raw_buffers;
+                my $blk_bytes = 0;
+                for my $val ( @{ $blk_vals_map{$blk} } ) {
+                    my $raw = $raw_hash->{"$pfx$blk:$val"} if $raw_hash && ref($raw_hash) eq 'HASH';
+                    if ( defined $raw && length($raw) >= 8 ) {
+                        push @raw_buffers, $raw;
+                        $blk_bytes += length($raw);
+                    }
+                }
+                return () unless @raw_buffers;
+
+                push @sized, [ $blk_bytes, \@raw_buffers ];
+
+                # Early-exit small-set bypass when remaining blocks exist
+                if ( $blk_bytes <= $SMALL_SET_BYTES && $i < $#sorted_blks ) {
+                    my @accum = $self->bin_union(\@raw_buffers);
+                    return () unless @accum;
+
+                    # Intersect with any previously fetched (larger) blocks
+                    for my $prev ( @sized[ 0 .. $#sized - 1 ] ) {
+                        my $p_bufs = $prev->[1];
+                        if ( @$p_bufs == 1 ) {
+                            @accum = $self->bin_crop( $p_bufs->[0], \@accum, 0 );
+                        }
+                        else {
+                            my @next_accum;
+                            for my $id (@accum) {
+                                for my $buf (@$p_bufs) {
+                                    if ( $self->bin_search( $buf, $id ) >= 0 ) {
+                                        push @next_accum, $id;
+                                        last;
+                                    }
+                                }
+                            }
+                            @accum = @next_accum;
+                        }
+                        return () unless @accum;
+                    }
+
+                    # Filter remaining unfetched blocks in memory via read_list
+                    my @rem_blks = @sorted_blks[ $i + 1 .. $#sorted_blks ];
+                    my %rem_want;
+                    for my $rb (@rem_blks) {
+                        $rem_want{$rb} = { map { $_ => 1 } @{ $blk_vals_map{$rb} } };
+                    }
+
+                    my @recs = $self->read_list( $tableid, \@accum );
+                    my %rec_map = map { $_->[0] => $_ } grep { ref($_) eq 'ARRAY' } @recs;
+                    my @matched_ids;
+                    ID_LOOP: for my $id (@accum) {
+                        my $rec = $rec_map{$id} or next;
+                        for my $rb (@rem_blks) {
+                            next ID_LOOP if $rb > $#$rec || !defined $rec->[$rb];
+                            my $v    = $rec->[$rb];
+                            my $want = $rem_want{$rb};
+                            if ( !exists $want->{$v} ) {
+                                my $hit = 0;
+                                for my $tok ( split /[,;\s]+/, $v ) {
+                                    if ( exists $want->{$tok} ) { $hit = 1; last; }
+                                }
+                                next ID_LOOP unless $hit;
+                            }
+                        }
+                        push @matched_ids, $id;
+                    }
+                    return @matched_ids;
+                }
             }
-            return @$accum;
+
+            @sized = sort { $a->[0] <=> $b->[0] } @sized;
+
+            my $smallest_bufs = shift(@sized)->[1];
+            my @accum = $self->bin_union($smallest_bufs);
+            return () unless @accum;
+
+            for my $entry (@sized) {
+                my $blk_bufs = $entry->[1];
+                if ( @$blk_bufs == 1 ) {
+                    @accum = $self->bin_crop( $blk_bufs->[0], \@accum, 0 );
+                }
+                else {
+                    my @next_accum;
+                    for my $id (@accum) {
+                        for my $buf (@$blk_bufs) {
+                            if ( $self->bin_search( $buf, $id ) >= 0 ) {
+                                push @next_accum, $id;
+                                last;
+                            }
+                        }
+                    }
+                    @accum = @next_accum;
+                }
+                return () unless @accum;
+            }
+            return @accum;
         }
 
         return ();
@@ -4688,34 +4423,58 @@ sub search_table {
             }
             return () unless @word_groups;
 
-            # Normalize each word into a single packed binary buffer
-            my @word_bufs;
-            for my $wg (@word_groups) {
-                if ( @$wg == 1 ) {
-                    push @word_bufs, $wg->[0];
-                }
-                elsif ( @$wg > 1 ) {
-                    # Scalar context bin_union returns packed binary buffer ((Q>)*)
-                    my $merged_buf = $self->bin_union($wg);
-                    push @word_bufs, $merged_buf if defined $merged_buf && length($merged_buf) >= 8;
-                }
-            }
-            return () if $and_or eq "and" && @word_bufs != @word_groups;
-            return () unless @word_bufs;
-
             my @tier_recs;
             if ( $and_or eq 'and' ) {
-                # Intersect word buffers sequentially: shortest buffer first
-                @word_bufs = sort { length($a) <=> length($b) } @word_bufs;
-                my $accum_buf = shift @word_bufs;
-                while ( length($accum_buf) >= 8 && @word_bufs ) {
-                    $accum_buf = $self->bin_crop( shift @word_bufs, $accum_buf, 0 );
+                # Sort word groups by total raw bytes ascending; only unpack the smallest
+                # word group and binary-search remaining blocks directly (skipping bin_union).
+                my @sized_wgs = sort { $a->[0] <=> $b->[0] } map {
+                    my $b = 0;
+                    $b += length($_) for @$_;
+                    [ $b, $_ ];
+                } @word_groups;
+
+                my $smallest_wg = shift(@sized_wgs)->[1];
+                if ( @$smallest_wg == 1 ) {
+                    ( undef, @tier_recs ) = $self->bin_decode( $smallest_wg->[0] );
                 }
-                return () unless length($accum_buf) >= 8;
-                ( undef, @tier_recs ) = $self->bin_decode($accum_buf);
+                else {
+                    @tier_recs = $self->bin_union($smallest_wg);
+                }
+                return () unless @tier_recs;
+
+                for my $entry (@sized_wgs) {
+                    my $wg = $entry->[1];
+                    if ( @$wg == 1 ) {
+                        @tier_recs = $self->bin_crop( $wg->[0], \@tier_recs, 0 );
+                    }
+                    else {
+                        my @next_recs;
+                        for my $id (@tier_recs) {
+                            for my $buf (@$wg) {
+                                if ( $self->bin_search( $buf, $id ) >= 0 ) {
+                                    push @next_recs, $id;
+                                    last;
+                                }
+                            }
+                        }
+                        @tier_recs = @next_recs;
+                    }
+                    return () unless @tier_recs;
+                }
             }
             else {
                 # OR mode across words
+                my @word_bufs;
+                for my $wg (@word_groups) {
+                    if ( @$wg == 1 ) {
+                        push @word_bufs, $wg->[0];
+                    }
+                    elsif ( @$wg > 1 ) {
+                        my $merged_buf = $self->bin_union($wg);
+                        push @word_bufs, $merged_buf if defined $merged_buf && length($merged_buf) >= 8;
+                    }
+                }
+                return () unless @word_bufs;
                 @tier_recs = $self->bin_union( \@word_bufs );
             }
 
@@ -5006,7 +4765,7 @@ sub search_string {
     return $statu;
 }
 
-# Autocomplete / Instant Search Suggestion method (.ajw, .ajn)
+# Autocomplete / Instant Search Suggestion method (.ajx)
 # my @suggestions = $adb->suggest_table($tableid, $query, [\%options]);
 # Options:
 #   limit => 10 (default 10)
@@ -5028,7 +4787,7 @@ sub suggest_table {
     return () unless $table_info;
     return () unless $table_info->{suggest_block};
 
-    my $use_ramdisk = $table_info ? $self->_normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    my $use_ramdisk = $table_info ? $self->normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
     if ( $use_ramdisk && $self->ramdisk_is_mounted() ) {
         $self->ramdisk_ensure($tableid);
     }
@@ -5037,12 +4796,10 @@ sub suggest_table {
     my $ramdisk_path = ( $use_ramdisk && $self->ramdisk_is_mounted() ) ? $self->ramdisk_path($tableid) : undef;
     my $idx_path     = ( $use_ramdisk && $ramdisk_path ) ? $ramdisk_path : $table_path;
 
-    my $ajw_path = "${idx_path}.ajw";
-    my $ajn_path = "${idx_path}.ajn";
-    $ajw_path = "${table_path}.ajw" unless -e $ajw_path;
-    $ajn_path = "${table_path}.ajn" unless -e $ajn_path;
+    my $ajx_path = "${idx_path}.ajx";
+    $ajx_path = "${table_path}.ajx" unless -e $ajx_path;
 
-    return () unless -e $ajw_path;
+    return () unless -e $ajx_path;
 
     my $raw_query = $query;
     $raw_query =~ s/^\s+//;
@@ -5055,12 +4812,12 @@ sub suggest_table {
     my @tokens = split /\s+/, $clean_q;
     return () unless @tokens;
 
-    # 1. Single word without trailing space: prefix lookup on .ajw
+    # 1. Single word without trailing space: prefix lookup on .ajx (w:*)
     if ( @tokens == 1 && !$has_trailing_space ) {
         my $prefix = $tokens[0];
         return () if length($prefix) < 2;
 
-        my $raw = $self->index_get( $ajw_path, $prefix, 'raw' );
+        my $raw = $self->index_get( $ajx_path, "w:$prefix", 'raw' );
         return () unless defined $raw && length($raw);
         my $items = $self->db_decode($raw);
         return () unless ref($items) eq 'ARRAY' && @$items;
@@ -5073,9 +4830,7 @@ sub suggest_table {
         return @results;
     }
 
-    # 2. Multi-word or trailing space: transition lookup on .ajn
-    return () unless -e $ajn_path;
-
+    # 2. Multi-word or trailing space: transition lookup on .ajx (n:*)
     my ( $prev_norm, $filter_prefix, $user_lead );
 
     if ($has_trailing_space) {
@@ -5095,7 +4850,7 @@ sub suggest_table {
         }
     }
 
-    my $raw = $self->index_get( $ajn_path, $prev_norm, 'raw' );
+    my $raw = $self->index_get( $ajx_path, "n:$prev_norm", 'raw' );
     return () unless defined $raw && length($raw);
     my $items = $self->db_decode($raw);
     return () unless ref($items) eq 'ARRAY' && @$items;
@@ -5130,7 +4885,7 @@ sub table_count {
 
     if ( ( $table_info->{use_ramdisk} // 0 ) == 3 ) {
         my $file_path = "$table_path.$self->{db_ext}";
-        unless ( $self->_check_ramdisk_ttl( $tableid, $file_path ) ) {
+        unless ( $self->check_ramdisk_ttl( $tableid, $file_path ) ) {
             $self->set_cache( $tableid, 'count', undef );
             $self->set_cache( $tableid, 'keys',  undef );
             return 0;
@@ -5205,7 +4960,7 @@ sub table_lastid {
     my $file_path   = "$table_path.$self->{db_ext}";
 
     if ( $use_ramdisk == 3 ) {
-        unless ( $self->_check_ramdisk_ttl( $tableid, $file_path ) ) {
+        unless ( $self->check_ramdisk_ttl( $tableid, $file_path ) ) {
             $self->set_cache( $tableid, 'lastid',      undef );
             $self->set_cache( $tableid, 'last_autoid', undef );
             return $last_id;
@@ -5302,7 +5057,7 @@ sub table_keys {
     my $file_path   = "$table_path.$self->{db_ext}";
 
     if ( $use_ramdisk == 3 ) {
-        unless ( $self->_check_ramdisk_ttl( $tableid, $file_path ) ) {
+        unless ( $self->check_ramdisk_ttl( $tableid, $file_path ) ) {
             $self->set_cache( $tableid, 'keys',  undef );
             $self->set_cache( $tableid, 'count', undef );
             return ();
@@ -5375,49 +5130,6 @@ sub table_truncate {
     return 1;
 }
 
-# Automatically invalidates/truncates child volatile RAM-disk tables
-# when their parent_table receives writes or deletes.
-# ------------------------------------------------
-sub _invalidate_child_ramdisk_tables {
-    my ( $self, $parent_table ) = @_;
-    return unless $parent_table;
-
-    my %children;
-
-    # 1. Check loaded schemas in memory
-    if ( $self->{_table} && ref( $self->{_table} ) eq 'HASH' ) {
-        for my $tbl ( keys %{ $self->{_table} } ) {
-            my $info = $self->{_table}{$tbl};
-            if ( $info && ( $info->{parent_table} // '' ) eq $parent_table && ( $info->{use_ramdisk} // 0 ) == 3 ) {
-                $children{$tbl} = 1;
-            }
-        }
-    }
-
-    # 2. Check schema directory for any *.table with parent_table
-    my $schema_dir = $self->path('schema_dir');
-    if ( $schema_dir && -d $schema_dir ) {
-        if ( opendir( my $dh, $schema_dir ) ) {
-            while ( my $file = readdir($dh) ) {
-                next unless $file =~ /^([a-zA-Z0-9_]+)\.table$/;
-                my $tbl = $1;
-                next if $tbl eq $parent_table;
-                next if exists $children{$tbl};
-                my $info = $self->table_info($tbl);
-                if ( $info && ( $info->{parent_table} // '' ) eq $parent_table && ( $info->{use_ramdisk} // 0 ) == 3 ) {
-                    $children{$tbl} = 1;
-                }
-            }
-            closedir($dh);
-        }
-    }
-
-    for my $child_table ( keys %children ) {
-        $self->table_truncate($child_table);
-    }
-    return scalar keys %children;
-}
-
 
 # Sanitizes and validates a record ID according to table mode.
 # If simple mode (global simple or table use_simple): allows safe arbitrary keys (max 255 bytes, no control chars).
@@ -5442,9 +5154,18 @@ sub id_check {
         return $rid;
     }
 
-    # 2. Standard Mode: Strict positive integer numeric ID
-    $rid =~ s/\D//g;
-    return ( length($rid) > 0 && $rid > 0 ) ? $rid : undef;
+    # 2. Standard Mode: Strict positive integer numeric ID within supported binary range
+    $rid = "$rid";
+    $rid =~ s/[^0-9]//g;
+    $rid =~ s/\A0+//;
+    return unless length($rid) > 0;
+
+    my $max = $AmberDB::Base::Encoder::HAS_QUAD
+      ? '9223372036854775807'
+      : '9007199254740991';
+    return if length($rid) > length($max) || ( length($rid) == length($max) && $rid gt $max );
+
+    return $rid;
 }
 
 # Sets or gets table auto id.
@@ -5934,6 +5655,7 @@ sub recs_put {
     my $db = $self->{_db}->{$file_path};
     my $is_txn = $self->is_transact($tableid);
 
+    my @mirror_records;
     foreach my $record (@records) {
         my ( $rid, @fields ) = @{$record};    # Separate ID
         next unless defined $rid && $rid ne '';
@@ -5953,21 +5675,22 @@ sub recs_put {
         my $v   = $self->utf_encode("$val");
         my $ret = $db->put( $k, $v );
         warn "[DB_TIE] $file_path can't put $rid record.\n" if $ret < 0;
+        push @mirror_records, [ $rid, $val ];
     }
 
     # RAM-disk Tier 2 (mirror) or (Tier 4 in active transaction) dual-write
-    if ( !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
+    if ( @mirror_records && !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
         my $table_info  = eval { $self->table_info($tableid) };
-        my $use_ramdisk = $table_info ? $self->_normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+        my $use_ramdisk = $table_info ? $self->normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
         my ($ext)     = $file_path =~ m{\.([^.]+)$};
-        my $is_idx    = ( $ext && $ext =~ /^(?:inx|src|fld|fac|unq|slg|ajw|ajn)$/ ) ? 1 : 0;
+        my $is_idx    = ( $ext && $ext =~ /^(?:inx|src|fld|fac|unq|slg|ajx)$/ ) ? 1 : 0;
         my $should_mirror = ( $use_ramdisk == 2 || ( $use_ramdisk == 4 && $is_txn ) )
                          || ( $use_ramdisk == 1 && $is_idx );
         if ($should_mirror) {
             my $ram_dir   = $self->ramdisk_dir();
             my $is_in_ram = ( $ram_dir && index( $file_path, $ram_dir ) == 0 ) ? 1 : 0;
             my $mirror_file;
-            if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajw|ajn)$/ ) {
+            if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajx)$/ ) {
                 if ($is_in_ram) {
                     my $tbl_path = $self->table_path($tableid);
                     $mirror_file = "$tbl_path.$ext" if $tbl_path;
@@ -5977,7 +5700,7 @@ sub recs_put {
                     $mirror_file = "$r_path.$ext" if $r_path;
                 }
                 if ( $mirror_file && $mirror_file ne $file_path ) {
-                    $self->recs_put( [ $mirror_file, $tableid, 1 ], @records );
+                    $self->recs_put( [ $mirror_file, $tableid, 1 ], @mirror_records );
                 }
             }
         }
@@ -6033,16 +5756,16 @@ sub recs_del {
     # RAM-disk Tier 2 (mirror) or (Tier 4 in active transaction) dual-write
     if ( !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
         my $table_info  = eval { $self->table_info($tableid) };
-        my $use_ramdisk = $table_info ? $self->_normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+        my $use_ramdisk = $table_info ? $self->normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
         my ($ext)     = $file_path =~ m{\.([^.]+)$};
-        my $is_idx    = ( $ext && $ext =~ /^(?:inx|src|fld|fac|unq|slg|ajw|ajn)$/ ) ? 1 : 0;
+        my $is_idx    = ( $ext && $ext =~ /^(?:inx|src|fld|fac|unq|slg|ajx)$/ ) ? 1 : 0;
         my $should_mirror = ( $use_ramdisk == 2 || ( $use_ramdisk == 4 && $is_txn ) )
                          || ( $use_ramdisk == 1 && $is_idx );
         if ($should_mirror) {
             my $ram_dir   = $self->ramdisk_dir();
             my $is_in_ram = ( $ram_dir && index( $file_path, $ram_dir ) == 0 ) ? 1 : 0;
             my $mirror_file;
-            if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajw|ajn)$/ ) {
+            if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajx)$/ ) {
                 if ($is_in_ram) {
                     my $tbl_path = $self->table_path($tableid);
                     $mirror_file = "$tbl_path.$ext" if $tbl_path;
@@ -6219,8 +5942,7 @@ sub index_get {
             || $k eq 'lastid'
             || $table_path =~ /\.slg$/
             || $table_path =~ /\.unq$/
-            || $table_path =~ /\.ajw$/
-            || $table_path =~ /\.ajn$/
+            || $table_path =~ /\.ajx$/
             || ( $table_path =~ /\.fac$/ && $k ne 'active' ) )
         {
             return ($raw);
@@ -6338,13 +6060,13 @@ sub index_put {
         # RAM-disk Tier 1 & 2 (mirror) or (Tier 4 in active transaction) dual-write
         if ( !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
             my $table_info  = eval { $self->table_info($tableid) };
-            my $use_ramdisk = $table_info ? $self->_normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+            my $use_ramdisk = $table_info ? $self->normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
             if ( $use_ramdisk == 1 || $use_ramdisk == 2 || ( $use_ramdisk == 4 && $is_txn ) ) {
                 my $ram_dir   = $self->ramdisk_dir();
                 my $is_in_ram = ( $ram_dir && index( $table_path, $ram_dir ) == 0 ) ? 1 : 0;
                 my ($ext)     = $table_path =~ m{\.([^.]+)$};
                 my $mirror_path;
-                if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajw|ajn)$/ ) {
+                if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajx)$/ ) {
                     if ($is_in_ram) {
                         my $tbl_path = $self->table_path($tableid);
                         $mirror_path = "$tbl_path.$ext" if $tbl_path;
@@ -6421,7 +6143,7 @@ sub index_put {
     # RAM-disk Tier 2 (mirror) or (Tier 4 in active transaction) dual-write
     if ( !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
         my $table_info  = eval { $self->table_info($tableid) };
-        my $use_ramdisk = $table_info ? $self->_normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+        my $use_ramdisk = $table_info ? $self->normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
         if ( $use_ramdisk == 1 || $use_ramdisk == 2 || ( $use_ramdisk == 4 && $is_txn ) ) {
             my $ram_dir   = $self->ramdisk_dir();
             my $is_in_ram = ( $ram_dir && index( $table_path, $ram_dir ) == 0 ) ? 1 : 0;
@@ -6503,13 +6225,13 @@ sub index_del {
         # RAM-disk Tier 1 & 2 (mirror) or (Tier 4 in active transaction) dual-write
         if ( !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
             my $table_info  = eval { $self->table_info($tableid) };
-            my $use_ramdisk = $table_info ? $self->_normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+            my $use_ramdisk = $table_info ? $self->normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
             if ( $use_ramdisk == 1 || $use_ramdisk == 2 || ( $use_ramdisk == 4 && $is_txn ) ) {
                 my $ram_dir   = $self->ramdisk_dir();
                 my $is_in_ram = ( $ram_dir && index( $table_path, $ram_dir ) == 0 ) ? 1 : 0;
                 my ($ext)     = $table_path =~ m{\.([^.]+)$};
                 my $mirror_path;
-                if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajw|ajn)$/ ) {
+                if ( $ext && $ext =~ /^(?:\Q$self->{db_ext}\E|inx|src|fld|fac|unq|slg|ajx)$/ ) {
                     if ($is_in_ram) {
                         my $tbl_path = $self->table_path($tableid);
                         $mirror_path = "$tbl_path.$ext" if $tbl_path;
@@ -6558,7 +6280,7 @@ sub index_del {
     # RAM-disk Tier 2 (mirror) or (Tier 4 in active transaction) dual-write
     if ( !$no_mirror && $tableid && $self->ramdisk_is_mounted() ) {
         my $table_info  = eval { $self->table_info($tableid) };
-        my $use_ramdisk = $table_info ? $self->_normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+        my $use_ramdisk = $table_info ? $self->normalize_ramdisk_tier( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
         if ( $use_ramdisk == 1 || $use_ramdisk == 2 || ( $use_ramdisk == 4 && $is_txn ) ) {
             my $ram_dir   = $self->ramdisk_dir();
             my $is_in_ram = ( $ram_dir && index( $table_path, $ram_dir ) == 0 ) ? 1 : 0;
@@ -6583,7 +6305,7 @@ sub index_del {
     return $del_count;
 }
 
-# Writes add|edit|del operation to daily CSV backup audit stream (backup/YYYY/YYYY-MM-DD.csv).
+# Writes add|edit|del operation to daily Base64-TSV backup journal (backup/YYYY/YYYY-MM-DD.backup).
 # Exits silently if no_backup is set (globally or in table schema).
 # my $ok = $adb->recs_back("add|edit|del", $tableid, @records);
 # ------------------------------------------------
@@ -6610,33 +6332,30 @@ sub recs_back {
     my $month    = $self->month;
     my $day      = $self->day;
     my $date_iso = "$year-$month-$day";
-    my $time_str = $self->date_str;
 
     my $backup_file;
     if ( $self->config('use_simple') ) {
-        $backup_file = "$backup_base/$date_iso.csv";
+        $backup_file = "$backup_base/$date_iso.backup";
     }
     else {
         my $year_dir = "$backup_base/$year";
         $self->make_path($year_dir);
-        $backup_file = "$year_dir/$date_iso.csv";
+        $backup_file = "$year_dir/$date_iso.backup";
     }
 
-    open my $YAZ, ">>:encoding(UTF-8)", $backup_file
-      or do {
-        cluck "[DB_BACKUP] Cannot open backup file $backup_file: $!\n";
-        return;
-      };
+    my $epoch   = time();
+    my @entries = map {
+        my $rec     = ( ref($_) eq 'ARRAY' ) ? $_ : [$_];
+        my $rid     = $rec->[0];
+        my $payload = ( $action eq 'del' )
+          ? undef
+          : ( @$rec == 2 && !ref( $rec->[1] ) )
+            ? $rec->[1]
+            : $self->db_encode( @{$rec}[ 1 .. $#$rec ] );
+        [ 'backup', $tableid, $user, $rid, $action, '', $payload, $epoch ];
+    } @records;
 
-    foreach my $record (@records) {
-        ref($record) eq "ARRAY" or $record = [$record];
-        my $rid     = $record->[0];
-        my $bac_val = $self->db_encode( @{$record}[ 1 .. $#$record ] );
-        print $YAZ "$time_str\t$user\t$action\t$tableid\t$rid\t$bac_val\n";
-    }
-    close $YAZ;
-
-    return 1;
+    return $self->journal_append( $backup_file, @entries ) ? 1 : 0;
 }
 
 # my $view_pre = $adb->auth_view($tableid, $rid);
@@ -6768,7 +6487,7 @@ __END__
 
 =head1 NAME
 
-AmberDB - High-performance embedded NoSQL database engine for Perl
+AmberDB - Complete, all-in-one embedded database platform built in Perl
 
 =head1 SYNOPSIS
 
@@ -6781,7 +6500,7 @@ AmberDB - High-performance embedded NoSQL database engine for Perl
   my @record = ( 0, "John Doe", "New York", 1980, 'john@example.com' );
 
   # Insert record
-  $adb->insert_id("table_id", @record);
+  my $record_id = $record[0] = $adb->insert_id("table_id", @record);
 
   # Update record (update_id / modify_id)
   $adb->update_id("table_id", @record_updated);
@@ -6829,7 +6548,23 @@ AmberDB - High-performance embedded NoSQL database engine for Perl
 
 =head1 DESCRIPTION
 
-C<AmberDB> is a high-performance, flat-file NoSQL database engine for Perl built on top of Berkeley DB (C<DB_File>). It combines the speed of flat-file storage with enterprise features: schema-driven multi-dimensional indexing, ACID-compliant transactions with Strict Two-Phase Locking (Strict 2PL), columnar faceted navigation, multilingual locale processing, and native RAM-disk caching.
+B<AmberDB is a complete, all-in-one database platform built in Perl.>
+
+Contrary to common practice, where database libraries act as drivers or wrappers for external servers, C<AmberDB> is a high-performance, complete, end-to-end database platform written in Perl. It is designed around a single goal: B<satisfying every database need of an application without requiring any external database server.>
+
+With C<AmberDB>, you do not need to install, configure, or connect a separate SQL server, search engine (such as Elasticsearch, Meilisearch, or Apache Solr), session store, or cache daemon (such as Redis or Memcached). One embedded package gives your application everything out of the box:
+
+=over 4
+
+=item * B<Custom Pure-Perl Database Architecture:> Runs directly inside your Perl application and implements its own forward and reverse indexes (C<.inx>, C<.fld>, C<.src>, C<.fac>, C<.slg>, C<.ajx>), sorting structures, facets, hot/cold priority streams (C<use_junk>), and query engine in pure Perl. C<DB_File> is used minimally for fast persistent key-value reads and writes; C<AmberDB> does not use B-Tree and builds its own indexing system.
+
+=item * B<Document-Oriented & Flexible (Array-First Storage):> Start schemaless with plain Perl arrays (or nested hashes/lists) and attach schemas at any time for typed fields, validation, and multi-index querying, while keeping compact positional array storage internally.
+
+=item * B<Cross-Table Search Without SQL JOINs & 1-to-N Repeat Blocks:> Schema C<rdbm> links treat foreign tables as native blocks across indexing and queries, and C<repeat_start> / C<repeat_ids> embed dynamic repeating child rows (e.g. order items) directly inside parent records without child tables.
+
+=item * B<ACID Transactions, Multilingual Search, Autocomplete & RAM-Disk:> Includes Strict Two-Phase Locking (Strict 2PL) with undo-journal crash recovery, built-in AJAX query suggestion (C<suggest_table> via unified C<.ajx>), columnar faceting (C<facet_menu>), 10-language locale processing (C<AmberDB::Locale>), TTL session/cache tiers, compressed backups (C<dump>/C<restore>), and transparent RAM-disk acceleration (C<tmpfs> / C<APFS> / C<ImDisk>).
+
+=back
 
 =head1 SUBMODULE ARCHITECTURE & INHERITANCE
 
@@ -6970,7 +6705,7 @@ Furthermore, if the user truly wants to perform an operation on the list using t
 
 =head1 SIMPLE MODE (SCHEMA-LESS FLAT STORE)
 
-In addition to its schema-driven enterprise mode, AmberDB provides a lightweight B<Simple Mode> (C<use_simple =E<gt> 1>). In Simple Mode, the database operates as an ultra-fast, schemaless NoSQL key-value/document store directly on flat C<.db> (or custom extension) files without secondary binary indexes (C<.inx>, C<.src>, C<.fld>, C<.fac>, C<.slg>, C<.aut>, C<.del>).
+In addition to its schema-driven enterprise mode, AmberDB provides a lightweight B<Simple Mode> (C<use_simple =E<gt> 1>). In Simple Mode, the database operates as an ultra-fast, schemaless NoSQL key-value/document store directly on flat C<.db> (or custom extension) files without secondary binary indexes (C<.inx>, C<.src>, C<.fld>, C<.fac>, C<.slg>, C<.ajx>, C<.aut>, C<.del>).
 
 =head2 Key Characteristics of Simple Mode
 
@@ -6982,7 +6717,7 @@ In addition to its schema-driven enterprise mode, AmberDB provides a lightweight
 
 =item * B<Rich Nested Structures:> Records can store nested array and hash references (ARRAY/HASH) directly.
 
-=item * B<Continuous Daily Backup Logs:> Text-based continuous daily WAL/CSV logs (C<recs_back>) automatically record all C<add>, C<edit>, and C<del> operations directly into C<$dbase_dir/YYYY-MM-DD.csv> alongside database tables (can be silenced with C<no_backup =E<gt> 1>).
+=item * B<Continuous Daily Backup Logs:> Base64-TSV continuous daily backup journals (C<recs_back>) automatically record all C<add>, C<edit>, and C<del> operations directly into C<$dbase_dir/YYYY-MM-DD.backup> alongside database tables (can be silenced with C<no_backup =E<gt> 1>).
 
 =item * B<ACID Transactions:> Full multi-table transaction support with atomic rollback (restoring raw records in the C<.db> file).
 
@@ -7022,13 +6757,13 @@ AmberDB features a built-in, transparent physical RAM-disk acceleration engine (
 
 =head2 What is it?
 
-RAM-disk acceleration routes file I/O for database tables directly to an operating system in-memory RAM-disk filesystem (Windows ImDisk C<R:/amberdb_$dbname>, Linux tmpfs C</dev/shm/amberdb_$dbname>, or macOS APFS C</Volumes/amberdb_$dbname>). Unlike key-value network caches (such as Redis or Memcached), it works directly at the filesystem block level using AmberDB's native file architecture without requiring external server processes, network daemons, or custom serialization protocols.
+RAM-disk acceleration routes file I/O for database tables directly to an operating system in-memory RAM-disk filesystem (Windows ImDisk C<R:/amberdb_E<lt>keyE<gt>>, Linux tmpfs C</dev/shm/amberdb_E<lt>keyE<gt>>, or macOS APFS C</Volumes/amberdb_E<lt>keyE<gt>>). The C<key> is the first 12 hex characters of the SHA-256 of the canonical (absolute, symlink-resolved) C<dbase_dir> path, so two databases can never share a RAM-disk directory. The directory's identity (C<instance_id>, C<ramdisk_key>, C<ramdisk_path>) is recorded in C<config/connect.pl> and mirrored in C<.origin> on the RAM-disk: when the database directory is moved the existing RAM-disk is renamed to the new key without data loss, a copied directory gets its own fresh RAM-disk, and a RAM-disk owned by another instance is refused. Unlike key-value network caches (such as Redis or Memcached), it works directly at the filesystem block level using AmberDB's native file architecture without requiring external server processes, network daemons, or custom serialization protocols.
 
 =head2 How It Works
 
 =over 4
 
-=item * B<Native File Formats:> AmberDB stores all table data and index files on RAM-disk using their exact native file extensions (C<.db>, C<.inx>, C<.fld>, C<.src>, C<.fac>, C<.unq>, C<.slg>). No proprietary cache file format is used.
+=item * B<Native File Formats:> AmberDB stores all table data and index files on RAM-disk using their exact native file extensions (C<.db>, C<.inx>, C<.fld>, C<.src>, C<.fac>, C<.unq>, C<.slg>, C<.ajx>). No proprietary cache file format is used.
 
 =item * B<Dual-Write Synchronization:> For accelerated tables, reads are served at microsecond RAM speeds directly from RAM-disk. Writes synchronously update both the persistent disk file and the RAM-disk file, ensuring complete data durability without stale reads.
 
@@ -7044,7 +6779,7 @@ Tables can be assigned an acceleration tier via the C<use_ramdisk> schema flag o
 
 =over 4
 
-=item * B<Tier 1 (Hybrid Index-Only, C<use_ramdisk =E<gt> 1>):> Only secondary index files (C<.inx>, C<.fld>, C<.src>, C<.fac>, C<.unq>, C<.slg>) are placed in RAM-disk and synchronously dual-written to physical disk. Primary table data (C<.db>) remains on persistent disk. Lookups and filters run at memory speeds, while RAM consumption remains minimal and index integrity persists across reboots.
+=item * B<Tier 1 (Hybrid Index-Only, C<use_ramdisk =E<gt> 1>):> Only secondary index files (C<.inx>, C<.fld>, C<.src>, C<.fac>, C<.unq>, C<.slg>, C<.ajx>) are placed in RAM-disk and synchronously dual-written to physical disk. Primary table data (C<.db>) remains on persistent disk. Lookups and filters run at memory speeds, while RAM consumption remains minimal and index integrity persists across reboots.
 
 =item * B<Tier 2 (Full Table Mirror, C<use_ramdisk =E<gt> 2>):> Both primary records (C<.db>) and all index files are mirrored on RAM-disk. Reads are served directly from RAM-disk with synchronous dual-writing to permanent storage.
 
@@ -7093,6 +6828,8 @@ AmberDB provides standalone command-line utilities in its C<bin/> directory for 
 =head2 new(%options)
 
 Instantiates a new C<AmberDB> object. Accepts C<cfg>, C<path>, C<connect>, and optional C<srv> (a shared master C<AmberDB> instance for lightweight request-scoped sessions that reuse compiled locale and schema caches).
+
+Database identifiers passed via C<< connect => { database => $id } >> (or C<< database => $id >>) must contain only ASCII word characters (C<[A-Za-z0-9_]>); non-ASCII characters, hyphens, dots, and path separators croak immediately. When C<path-E<gt>{dbase_dir}> is omitted, C<dbase_dir> defaults to the full path C<./.amberdb_$id>. Relative C<dbase_dir> values are always resolved to full paths.
 
     my $adb = AmberDB->new(
         cfg  => { language => "gb" },
@@ -7388,7 +7125,7 @@ When C<$value> is omitted, counts all values indexed for that block:
 
 =head2 search_table($table_id, $query, [\%options])
 
-It performs searches matching query terms using the full-text C<.src> index (or a sorted table scan backup method if unindexed). C<search_table> uses the C<AmberDB::Locale> module. It features advanced language normalization according to the selected language (apostrophe stop words, accent normalization, phonetic silencing as in Turkish C<b/d/g -E<gt> p/t/k>, circumflex vowels C<â/î/û>), block filtering, tier mode selection (C<jnktype =E<gt> 'A' | 'AB' | 'B' | 'BA'>), sorting, pagination, and C<keys_only> features.
+It performs searches matching query terms using the full-text C<.src> index (or a sorted table scan backup method if unindexed). C<search_table> uses the C<AmberDB::Locale> module. It features advanced language normalization according to the selected language (apostrophe suffix splitting, accent normalization, word-final phonetic devoicing as in Turkish C<b$/d$/g$ -E<gt> p/t/k>, circumflex vowels C<â/î/û>), block filtering, tier mode selection (C<jnktype =E<gt> 'A' | 'AB' | 'B' | 'BA'>), sorting, pagination, and C<keys_only> features.
 
 B<IMPORTANT (Return Signature Convention):>
 When C<$limit> is passed and C<E<gt> 0> (paginated), C<search_table> returns C<($total_count, @records)> where the first scalar is the total matching count integer. When C<$limit> is omitted or C<0> (unpaginated), it returns C<@records> directly. Unpacking a paginated query into C<my @records> causes C<$records[0]> to be an integer scalar, which will crash if dereferenced as an array reference.
@@ -7415,6 +7152,14 @@ When C<$limit> is passed and C<E<gt> 0> (paginated), C<search_table> returns C<(
     # Return only scalar record IDs
     my @all_ids             = $adb->search_table("catalog_product", "headphones", { keys_only => 1 });
     my ($total_count, @ids) = $adb->search_table("catalog_product", "headphones", { offset => 0, limit => 50, keys_only => 1 });
+
+=head2 suggest_table($table_id, $query, [\%options])
+
+Returns instant autocomplete and next-word query suggestions from the unified C<.ajx> index (C<w:*> 2-to-12 character word prefixes with native Unicode + ASCII-folded keys, and C<n:*> bi-gram next-word transitions built from C<suggest_block> / C<suggest_join>). Supports C<< limit =E<gt> $n >> (default 10).
+
+    my @prefix_hits = $adb->suggest_table("catalog_books", "mun");
+    my @next_words  = $adb->suggest_table("catalog_books", "george ");
+    my @chained     = $adb->suggest_table("catalog_books", "george orwell a", { limit => 5 });
 
 =head2 field_filter($table_id, \%filter_options)
 

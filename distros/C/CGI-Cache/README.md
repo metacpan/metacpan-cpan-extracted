@@ -9,6 +9,13 @@ that later visits to such scripts don't take as much time. It captures what
 the script prints, stores it with Cache::Cache under a key you choose (such
 as the CGI parameters), and serves the stored copy on the next visit.
 
+Cache::Cache is the default because it loads quickly. Serving a cached page
+from a plain CGI script took about 50 ms with Cache::Cache and about 130 ms
+with CHI. Under FastCGI or mod_perl, where modules load only once, CHI is
+faster: about 0.2 ms per cached page, compared with about 1 ms for
+Cache::Cache. To use CHI, pass a CHI object to setup():
+`CGI::Cache::setup({ cache => CHI->new(driver => 'File') })`.
+
 ```perl
 use CGI;
 use CGI::Cache;

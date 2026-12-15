@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.3.0';
+our $VERSION = '2.3.1';
 
 our @FLAGS = qw(is_registered is_disposable has_a has_aaaa has_mx has_ns has_cname);
 # Copied as served, and paid: absent from an answer whose plan leaves them out.
@@ -81,15 +81,15 @@ On every answer: the domain, whether it is registered, and whether it has each t
 
 =head2 is_disposable, disposable
 
-Paid: whether the domain is in Disposable Domain, a throwaway email provider's,
+On a paid plan that includes them: whether the domain is in Disposable Domain, a throwaway email provider's,
 and the detail behind it, C<{}> when it is not. C<undef> when your plan omits
 them.
 
 =head2 dns, ip_ranges
 
-Paid: the records themselves (C<a>, C<aaaa>, C<mx>, C<ns> and C<cname>, each an
-array reference), and the IP ranges its organization holds. C<undef> when your
-plan omits them.
+On a paid plan that includes them: the records themselves (C<a>, C<aaaa>, C<mx>,
+C<ns> and C<cname>, each an array reference), and the IP ranges its
+organization holds. C<undef> when your plan omits them.
 
 C<ip_ranges> is a hash reference of C<domain> (the organization's domain, its
 main one where it has several), C<redirects_to>, C<total> (how many ranges it
@@ -103,20 +103,20 @@ missing.
 
 =head2 hosting, reverse_ip
 
-Paid: each address in C<dns.a> and then C<dns.aaaa> with the network announcing
-it (C<< $domain->hosting->[0]{asn}{name} >>), and the other registered domains
+On a paid plan that includes them: each address in C<dns.a> and then C<dns.aaaa>
+with the network announcing it (C<< $domain->hosting->[0]{asn}{name} >>), and the other registered domains
 on its first IPv4 address (C<ip>, C<total> and up to 10 C<domains>, the most
 popular first). C<undef> when your plan omits them.
 
 =head2 reverse_ns, reverse_mx
 
-Paid: the other registered domains using this one as their nameserver
+On a paid plan that includes them: the other registered domains using this one as their nameserver
 (C<reverse_ns>) or as their mail server (C<reverse_mx>): C<total> and up to 10
 C<domains>, the most popular first. C<undef> when your plan omits them.
 
 =head2 company
 
-Paid: the company that holds the domain, a hash reference of C<name>, C<domain>,
+On a paid plan that includes it: the company that holds the domain, a hash reference of C<name>, C<domain>,
 C<type> and C<country>, each an empty string where none is known. C<undef> when
 your plan omits it.
 
@@ -127,7 +127,7 @@ beside it, until the next major release.
 
 =head2 web, redirects, backlinks
 
-Paid: what our crawl last read of its home page (C<url>, C<title>,
+On a paid plan that includes them: what our crawl last read of its home page (C<url>, C<title>,
 C<description>, C<last_seen> and the external hosts it C<links> to), and the
 registered domains whose home page redirects or links to it (C<total> and up to
 10 C<domains>, the most popular first). C<undef> when your plan omits them.

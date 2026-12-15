@@ -4,7 +4,7 @@ use 5.016;
 use warnings;
 use Carp qw(croak cluck);
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2021-05-24';
 
 # =====================================================================
@@ -546,6 +546,25 @@ sub match_modify {
     $self->table_close($field_path);
 }
 
+sub _resolve_rdbm_val {
+    my ( $val, $rdbm_map, $disp ) = @_;
+    return '' unless defined $val && $val ne '';
+    return $val unless $rdbm_map;
+    if ( index($val, ',') < 0 && index($val, ';') < 0 ) {
+        my $tr = $rdbm_map->{$val};
+        return $tr ? ( $tr->[$disp] // '' ) : '';
+    }
+    my @parts;
+    for my $sid ( split /[,;]/, $val ) {
+        $sid =~ s/^\s+|\s+$//g if index($sid, ' ') >= 0;
+        if ( my $tr = $rdbm_map->{$sid} ) {
+            my $name = $tr->[$disp];
+            push @parts, $name if defined $name && length($name);
+        }
+    }
+    return join( ' ', @parts );
+}
+
 sub search_add {
 
     my ( $self, $table_path, $table_info, $tableid, $records, $tier ) = @_;
@@ -596,28 +615,19 @@ sub search_add {
     # 3. Tokenize words with in-memory lookup
     my %word_acc;
     foreach my $blk ( @{ $table_info->{search_block} } ) {
-        my $real_blk = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $real_blk  = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
         my $rdbm_info = $rdbm_blocks{$real_blk};
+        my $blk_pfx   = "$pfx$real_blk:";
+        my $rdbm_map  = $rdbm_info ? $rdbm_recs{ $rdbm_info->{table} } : undef;
+        my $disp      = $rdbm_info ? $rdbm_info->{display} : 1;
 
         foreach my $rec (@$records) {
             my $rid = $rec->[0];
-            my $val = $rec->[$real_blk];
-            if ( $rdbm_info && defined $val && $val ne '' ) {
-                my $target_table = $rdbm_info->{table};
-                my $disp         = $rdbm_info->{display};
-                my @parts;
-                for my $sid ( split /[,;]/, $val ) {
-                    $sid =~ s/^\s+|\s+$//g;
-                    if ( my $target_rec = $rdbm_recs{$target_table}->{$sid} ) {
-                        my $name = $target_rec->[$disp];
-                        push @parts, $name if defined $name && length($name);
-                    }
-                }
-                $val = join( ' ', @parts );
-            }
-            next unless defined $val && $val ne '';
-            my %words = $self->get_words( $val, "write", $tableid );
-            push @{ $word_acc{"$pfx$real_blk:$_"} }, $rid for keys %words;
+            my $val = _resolve_rdbm_val( $rec->[$real_blk], $rdbm_map, $disp );
+            next unless length($val);
+
+            my $words = $self->get_words( $val, "write", $tableid );
+            push @{ $word_acc{"$blk_pfx$_"} }, $rid for keys %$words;
         }
     }
 
@@ -688,31 +698,21 @@ sub search_del {
 
     # 3. Tokenize words with in-memory lookup
     my %word_acc;
+    my @tier_pfxs = map { defined $_ && $_ =~ /^[AB]$/i ? uc("$_") . ":" : "" } @tiers;
     foreach my $blk ( @{ $table_info->{search_block} } ) {
-        my $real_blk = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $real_blk  = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
         my $rdbm_info = $rdbm_blocks{$real_blk};
+        my $rdbm_map  = $rdbm_info ? $rdbm_recs{ $rdbm_info->{table} } : undef;
+        my $disp      = $rdbm_info ? $rdbm_info->{display} : 1;
 
         foreach my $rec (@$records) {
             my $rid = $rec->[0];
-            my $val = $rec->[$real_blk];
-            if ( $rdbm_info && defined $val && $val ne '' ) {
-                my $target_table = $rdbm_info->{table};
-                my $disp         = $rdbm_info->{display};
-                my @parts;
-                for my $sid ( split /[,;]/, $val ) {
-                    $sid =~ s/^\s+|\s+$//g;
-                    if ( my $target_rec = $rdbm_recs{$target_table}->{$sid} ) {
-                        my $name = $target_rec->[$disp];
-                        push @parts, $name if defined $name && length($name);
-                    }
-                }
-                $val = join( ' ', @parts );
-            }
-            next unless defined $val && $val ne '';
-            my %words = $self->get_words( $val, "write", $tableid );
-            for my $t (@tiers) {
-                my $pfx = defined $t && $t =~ /^[AB]$/i ? uc("$t") . ":" : "";
-                push @{ $word_acc{"$pfx$real_blk:$_"} }, $rid for keys %words;
+            my $val = _resolve_rdbm_val( $rec->[$real_blk], $rdbm_map, $disp );
+            next unless length($val);
+            my $words = $self->get_words( $val, "write", $tableid );
+            for my $tp (@tier_pfxs) {
+                my $blk_pfx = "$tp$real_blk:";
+                push @{ $word_acc{"$blk_pfx$_"} }, $rid for keys %$words;
             }
         }
     }
@@ -768,19 +768,20 @@ sub search_modify {
         }
     }
 
-    # 2. Collect unique foreign IDs across old and new records
+    # 2. Collect unique foreign IDs only for changed blocks
     my ( %foreign_ids, %rdbm_recs );
     if ( %rdbm_blocks ) {
         for my $pair (@$pairs) {
             my ( undef, $old_rec, $new_rec ) = @$pair;
-            for my $rec ( $old_rec, $new_rec ) {
-                next unless ref($rec) eq 'ARRAY';
-                for my $real_blk ( keys %rdbm_blocks ) {
-                    my $val = $rec->[$real_blk];
-                    next unless defined $val && $val ne '';
-                    my $target_table = $rdbm_blocks{$real_blk}->{table};
+            for my $real_blk ( keys %rdbm_blocks ) {
+                my $ov = ( ref($old_rec) eq 'ARRAY' && defined $old_rec->[$real_blk] ) ? $old_rec->[$real_blk] : '';
+                my $nv = ( ref($new_rec) eq 'ARRAY' && defined $new_rec->[$real_blk] ) ? $new_rec->[$real_blk] : '';
+                next if $ov eq $nv;
+                my $target_table = $rdbm_blocks{$real_blk}->{table};
+                for my $val ( $ov, $nv ) {
+                    next unless length($val);
                     for my $id ( split /[,;]/, $val ) {
-                        $id =~ s/^\s+|\s+$//g;
+                        $id =~ s/^\s+|\s+$//g if index($id, ' ') >= 0;
                         $foreign_ids{$target_table}->{$id} = 1 if $id =~ /^\d+$/;
                     }
                 }
@@ -794,47 +795,33 @@ sub search_modify {
         }
     }
 
-    my $resolve_val = sub {
-        my ( $rec, $real_blk ) = @_;
-        my $val = $rec->[$real_blk];
-        if ( my $rdbm_info = $rdbm_blocks{$real_blk} ) {
-            if ( defined $val && $val ne '' ) {
-                my $target_table = $rdbm_info->{table};
-                my $disp         = $rdbm_info->{display};
-                my @parts;
-                for my $sid ( split /[,;]/, $val ) {
-                    $sid =~ s/^\s+|\s+$//g;
-                    if ( my $target_rec = $rdbm_recs{$target_table}->{$sid} ) {
-                        my $name = $target_rec->[$disp];
-                        push @parts, $name if defined $name && length($name);
-                    }
-                }
-                $val = join( ' ', @parts );
-            }
-        }
-        return $val // '';
-    };
-
     my ( %del_acc, %add_acc );
 
     foreach my $blk ( @{ $table_info->{search_block} } ) {
-        my $real_blk = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $real_blk  = ref($blk) eq 'ARRAY' ? $blk->[0] : $blk;
+        my $rdbm_info = $rdbm_blocks{$real_blk};
+        my $rdbm_map  = $rdbm_info ? $rdbm_recs{ $rdbm_info->{table} } : undef;
+        my $disp      = $rdbm_info ? $rdbm_info->{display} : 1;
+        my $blk_pfx   = "$pfx$real_blk:";
 
         foreach my $pair (@$pairs) {
             my ( $rid, $old_rec, $new_rec ) = @$pair;
-            my $old_val = $resolve_val->( $old_rec, $real_blk );
-            my $new_val = $resolve_val->( $new_rec, $real_blk );
+            my $old_raw = defined $old_rec->[$real_blk] ? $old_rec->[$real_blk] : '';
+            my $new_raw = defined $new_rec->[$real_blk] ? $new_rec->[$real_blk] : '';
+            next if $old_raw eq $new_raw;
+
+            my $old_val = _resolve_rdbm_val( $old_raw, $rdbm_map, $disp );
+            my $new_val = _resolve_rdbm_val( $new_raw, $rdbm_map, $disp );
             next if $old_val eq $new_val;
 
-            my %old_words = $self->get_words( $old_val, "write", $tableid );
-            my %new_words = $self->get_words( $new_val, "write", $tableid );
+            my $old_words = length($old_val) ? $self->get_words( $old_val, "write", $tableid ) : {};
+            my $new_words = length($new_val) ? $self->get_words( $new_val, "write", $tableid ) : {};
 
-            my %diff;
-            $diff{$_} = 1 for keys %old_words;
-            for my $w ( keys %new_words ) { $diff{$w} = exists $diff{$w} ? 2 : 3 }
-            for my $w ( keys %diff ) {
-                if    ( $diff{$w} == 1 ) { push @{ $del_acc{"$pfx$real_blk:$w"} }, $rid }
-                elsif ( $diff{$w} == 3 ) { push @{ $add_acc{"$pfx$real_blk:$w"} }, $rid }
+            for my $w ( keys %$old_words ) {
+                push @{ $del_acc{"$blk_pfx$w"} }, $rid unless exists $new_words->{$w};
+            }
+            for my $w ( keys %$new_words ) {
+                push @{ $add_acc{"$blk_pfx$w"} }, $rid unless exists $old_words->{$w};
             }
         }
     }
@@ -1909,7 +1896,7 @@ sub sort_by_block_records {
 }
 
 # ------------------------------------------------
-# Autocomplete / Suggest Index Lifecycle Methods (.ajw, .ajn)
+# Autocomplete / Suggest Index Lifecycle Methods (.ajx)
 # ------------------------------------------------
 
 sub _extract_suggest_sentences {
@@ -2109,29 +2096,19 @@ sub suggest_add {
     my ( $word_freq, $transitions ) = $self->_extract_words_and_transitions( @all_sentences );
     return unless %$word_freq;
 
-    my $ajw_path = "${table_path}.ajw";
-    my $ajn_path = "${table_path}.ajn";
+    my $ajx_path = "${table_path}.ajx";
 
-    # Open .ajw and .ajn for writing
-    my $ajw_opened = 0;
-    if ( !$self->{_db}->{$ajw_path} ) {
-        $self->table_write($ajw_path) or do {
-            $self->transact_error( $ajw_path, "cannot open .ajw" );
+    # Open .ajx for writing
+    my $ajx_opened = 0;
+    if ( !$self->{_db}->{$ajx_path} ) {
+        $self->table_write($ajx_path) or do {
+            $self->transact_error( $ajx_path, "cannot open .ajx" );
             return;
         };
-        $ajw_opened = 1;
-    }
-    my $ajn_opened = 0;
-    if ( !$self->{_db}->{$ajn_path} ) {
-        $self->table_write($ajn_path) or do {
-            $self->table_close($ajw_path) if $ajw_opened;
-            $self->transact_error( $ajn_path, "cannot open .ajn" );
-            return;
-        };
-        $ajn_opened = 1;
+        $ajx_opened = 1;
     }
 
-    # 4. Update .ajw (Word prefix index, max 10 per prefix)
+    # 4. Prepare w:* prefix keys (Word prefix index, max 10 per prefix)
     my %prefixes_to_update;
     for my $norm ( keys %$word_freq ) {
         my $disp = $word_freq->{$norm}{disp};
@@ -2151,13 +2128,16 @@ sub suggest_add {
         }
     }
 
-    my @pfx_keys = keys %prefixes_to_update;
-    my $existing_ajw = @pfx_keys ? $self->recs_get( $ajw_path, @pfx_keys ) : {};
-    my @ajw_to_put;
+    my @pfx_keys     = keys %prefixes_to_update;
+    my @norm1_keys   = keys %$transitions;
+    my @fetch_keys   = ( ( map { "w:$_" } @pfx_keys ), ( map { "n:$_" } @norm1_keys ) );
+    my $existing_ajx = @fetch_keys ? $self->recs_get( $ajx_path, @fetch_keys ) : {};
+    my @ajx_to_put;
 
     for my $pfx (@pfx_keys) {
+        my $db_key = "w:$pfx";
         my %merged;
-        if ( my $raw = $existing_ajw->{$pfx} ) {
+        if ( my $raw = $existing_ajx->{$db_key} ) {
             my $old_items = $self->db_decode($raw);
             if ( ref($old_items) eq 'ARRAY' ) {
                 for my $it (@$old_items) {
@@ -2182,18 +2162,14 @@ sub suggest_add {
         } keys %merged;
         @sorted = @sorted[0 .. 9] if @sorted > 10;
         my @payload = map { $merged{$_} } @sorted;
-        push @ajw_to_put, [ $pfx, $self->db_encode(\@payload) ];
+        push @ajx_to_put, [ $db_key, $self->db_encode(\@payload) ];
     }
-    $self->recs_put( [ $ajw_path, $tableid ], @ajw_to_put ) if @ajw_to_put;
 
-    # 5. Update .ajn (Next word transitions, unlimited / up to 300)
-    my @norm1_keys = keys %$transitions;
-    my $existing_ajn = @norm1_keys ? $self->recs_get( $ajn_path, @norm1_keys ) : {};
-    my @ajn_to_put;
-
+    # 5. Prepare n:* transition keys (Next word transitions, up to 300)
     for my $norm1 (@norm1_keys) {
+        my $db_key = "n:$norm1";
         my %merged;
-        if ( my $raw = $existing_ajn->{$norm1} ) {
+        if ( my $raw = $existing_ajx->{$db_key} ) {
             my $old_items = $self->db_decode($raw);
             if ( ref($old_items) eq 'ARRAY' ) {
                 for my $it (@$old_items) {
@@ -2220,18 +2196,387 @@ sub suggest_add {
         my @payload = map {
             [ $merged{$_}{disp}, $merged{$_}{cnt}, $_ ]
         } @sorted;
-        push @ajn_to_put, [ $norm1, $self->db_encode(\@payload) ];
+        push @ajx_to_put, [ $db_key, $self->db_encode(\@payload) ];
     }
-    $self->recs_put( [ $ajn_path, $tableid ], @ajn_to_put ) if @ajn_to_put;
 
-    if ($ajw_opened) {
-        $self->table_close($ajw_path);
-    }
-    if ($ajn_opened) {
-        $self->table_close($ajn_path);
+    $self->recs_put( [ $ajx_path, $tableid ], @ajx_to_put ) if @ajx_to_put;
+
+    if ($ajx_opened) {
+        $self->table_close($ajx_path);
     }
 
     return 1;
+}
+
+# Resolves block index from either numeric integer or schema block name/id.
+# ------------------------------------------------
+sub resolve_block_idx {
+    my ( $self, $tableid, $block ) = @_;
+    return unless defined $block && $block ne '';
+    return 0 + $block if $block =~ /^\d+$/;
+    my $info = $self->table_info($tableid);
+    if ( $info && $info->{blocks} ) {
+        if ( ref( $info->{blocks} ) eq 'ARRAY' ) {
+            for my $i ( 0 .. $#{ $info->{blocks} } ) {
+                my $b = $info->{blocks}->[$i];
+                if ( ref($b) eq 'HASH' ) {
+                    return $i if ( defined $b->{id}   && lc( $b->{id} )   eq lc($block) );
+                    return $i if ( defined $b->{name} && lc( $b->{name} ) eq lc($block) );
+                }
+                elsif ( defined $b && lc($b) eq lc($block) ) {
+                    return $i;
+                }
+            }
+        }
+        elsif ( ref( $info->{blocks} ) eq 'HASH' ) {
+            for my $k ( keys %{ $info->{blocks} } ) {
+                my $b = $info->{blocks}->{$k};
+                if ( ref($b) eq 'HASH' ) {
+                    return $k if ( defined $b->{id}   && lc( $b->{id} )   eq lc($block) );
+                    return $k if ( defined $b->{name} && lc( $b->{name} ) eq lc($block) );
+                }
+                elsif ( defined $b && lc($b) eq lc($block) ) {
+                    return $k;
+                }
+            }
+        }
+    }
+    return $block;
+}
+
+# Normalizes range specifications embedded inside filter => { block => { min => ..., max => ... } }.
+# Default min = 0 if omitted; max = undef (unbounded) if omitted.
+# ------------------------------------------------
+sub normalize_range_opts {
+    my ( $self, $tableid, $opts ) = @_;
+    return unless $opts && ref($opts) eq 'HASH';
+
+    my $filter = $opts->{filter} // $opts->{where} // $opts->{match} // $opts;
+    return unless $filter && ref($filter) eq 'HASH';
+
+    my @items;
+    for my $k ( keys %$filter ) {
+        my $v = $filter->{$k};
+        next unless defined $v && ref($v) eq 'HASH';
+        if ( exists $v->{min} || exists $v->{max} ) {
+            push @items, { block => $k, %$v };
+        }
+    }
+    return unless @items;
+
+    my @normalized;
+    for my $item (@items) {
+        my $blk = $item->{block} // $item->{blk} // $item->{field};
+        next unless defined $blk && $blk ne '';
+        my $blk_idx = $self->resolve_block_idx( $tableid, $blk );
+        next unless defined $blk_idx && $blk_idx =~ /^\d+$/;
+
+        my $min = $item->{min};
+        my $max = $item->{max};
+        push @normalized, {
+            blk => 0 + $blk_idx,
+            min => ( defined $min && $min ne '' ) ? 0 + $min : 0,
+            max => ( defined $max && $max ne '' ) ? 0 + $max : undef,
+        };
+    }
+
+    return @normalized ? \@normalized : undef;
+}
+
+# Slices sorted record IDs in numerical/chronological range [min, max] using $blk:range and $blk:keys in .inx.
+# Returns packed (Q>)* binary buffer of matching record IDs, or '' if 0 matches, or undef if sort index unavailable.
+# ------------------------------------------------
+sub range_slice {
+    my ( $self, $tableid, $blk, $min, $max, %opts ) = @_;
+
+    return undef unless defined $tableid && defined $blk;
+    my $table_info = $self->table_info($tableid);
+    return undef unless $table_info;
+
+    my $blk_idx = $self->resolve_block_idx( $tableid, $blk );
+    return undef unless defined $blk_idx;
+
+    # Check if $blk_idx is configured in sort_block
+    my $is_sort = 0;
+    if ( $table_info->{sort_block} ) {
+        for my $cfg ( @{ $table_info->{sort_block} } ) {
+            my $sblk = ref($cfg) eq 'HASH' ? ( $cfg->{blk} // $cfg->{block} // 0 ) : $cfg;
+            $sblk = $self->resolve_block_idx( $tableid, $sblk );
+            if ( defined $sblk && $sblk == $blk_idx ) {
+                $is_sort = 1;
+                last;
+            }
+        }
+    }
+    return undef unless $is_sort;
+
+    # Check if $blk_idx is also configured in match_block (required for .fld boundary lookup)
+    my $is_match = 0;
+    if ( $table_info->{match_block} ) {
+        for my $mblk ( @{ $table_info->{match_block} } ) {
+            my $res_m = $self->resolve_block_idx( $tableid, $mblk );
+            if ( defined $res_m && $res_m == $blk_idx ) {
+                $is_match = 1;
+                last;
+            }
+        }
+    }
+    return undef unless $is_match;
+
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    if ($use_ramdisk) {
+        $self->ramdisk_ensure($tableid);
+    }
+    my $table_path = $self->table_path($tableid);
+    my $idx_path   = $use_ramdisk ? $self->ramdisk_path($tableid) : $table_path;
+    my $index_path = ( -e "${idx_path}.inx" ) ? "${idx_path}.inx" : "${table_path}.inx";
+    my $field_path = ( -e "${idx_path}.fld" ) ? "${idx_path}.fld" : "${table_path}.fld";
+    return undef unless -e $index_path && -e $field_path;
+
+    my $tier = $opts{tier} // '';
+    my $pfx  = ( defined $tier && $tier =~ /^[AB]$/i ) ? uc("$tier") . ":" : "";
+
+    my ($range_raw) = $self->index_get( $index_path, "$pfx$blk_idx:vals", 'raw' );
+    ($range_raw) = $self->index_get( $index_path, "$pfx$blk_idx:range", 'raw' ) unless defined $range_raw && length($range_raw);
+    return undef unless defined $range_raw && length($range_raw);
+
+    my @vals = split /\t/, $range_raw;
+    return '' unless @vals;
+
+    my $is_num = 1;
+    my $check_limit = @vals > 20 ? 20 : $#vals;
+    for my $idx ( 0 .. $check_limit ) {
+        if ( defined $vals[$idx] && $vals[$idx] !~ /^-?[0-9]+(?:\.[0-9]+)?$/ ) {
+            $is_num = 0;
+            last;
+        }
+    }
+
+    my ($v_first, $v_last);
+
+    # Find $v_first (lowest existing value >= $min)
+    if ( defined $min && $min ne '' ) {
+        my ( $low, $high ) = ( 0, $#vals );
+        my $found_idx = -1;
+        while ( $low <= $high ) {
+            my $mid = int( ( $low + $high ) / 2 );
+            my $cmp = $is_num ? ( $vals[$mid] <=> $min ) : ( $vals[$mid] cmp $min );
+            if ( $cmp >= 0 ) {
+                $found_idx = $mid;
+                $high = $mid - 1;
+            }
+            else {
+                $low = $mid + 1;
+            }
+        }
+        return '' if $found_idx == -1;
+        $v_first = $vals[$found_idx];
+    }
+    else {
+        $v_first = $vals[0];
+    }
+
+    # Find $v_last (highest existing value <= $max)
+    if ( defined $max && $max ne '' ) {
+        my ( $low, $high ) = ( 0, $#vals );
+        my $found_idx = -1;
+        while ( $low <= $high ) {
+            my $mid = int( ( $low + $high ) / 2 );
+            my $cmp = $is_num ? ( $vals[$mid] <=> $max ) : ( $vals[$mid] cmp $max );
+            if ( $cmp <= 0 ) {
+                $found_idx = $mid;
+                $low = $mid + 1;
+            }
+            else {
+                $high = $mid - 1;
+            }
+        }
+        return '' if $found_idx == -1;
+        $v_last = $vals[$found_idx];
+    }
+    else {
+        $v_last = $vals[-1];
+    }
+
+    my $cmp_bounds = $is_num ? ( $v_first <=> $v_last ) : ( $v_first cmp $v_last );
+    return '' if $cmp_bounds > 0;
+
+    my $fld_map = $self->index_get( $field_path, [ "$pfx$blk_idx:$v_first", "$pfx$blk_idx:$v_last" ], 'raw' );
+    return undef unless $fld_map && ref($fld_map) eq 'HASH';
+
+    my $buf_first = $fld_map->{"$pfx$blk_idx:$v_first"};
+    my $buf_last  = $fld_map->{"$pfx$blk_idx:$v_last"};
+    return undef unless defined $buf_first && length($buf_first) >= 8;
+    return undef unless defined $buf_last  && length($buf_last) >= 8;
+
+    my $target_first = substr( $buf_first, 0, 8 );
+    my $target_last  = substr( $buf_last, -8, 8 );
+
+    my ($raw_keys) = $self->index_get( $index_path, "$pfx$blk_idx:keys", 'raw' );
+    return undef unless defined $raw_keys && length($raw_keys) >= 8;
+
+    my $pos_first = index( $raw_keys, $target_first );
+    while ( $pos_first != -1 && ( $pos_first % 8 != 0 ) ) {
+        $pos_first = index( $raw_keys, $target_first, $pos_first + 1 );
+    }
+    return undef if $pos_first == -1;
+
+    my $pos_last = index( $raw_keys, $target_last, $pos_first );
+    while ( $pos_last != -1 && ( $pos_last % 8 != 0 ) ) {
+        $pos_last = index( $raw_keys, $target_last, $pos_last + 1 );
+    }
+    return undef if $pos_last == -1;
+
+    return substr( $raw_keys, $pos_first, $pos_last - $pos_first + 8 );
+}
+
+# Filters a list of record IDs or records [ $id, @fields ] by numerical/chronological ranges.
+# ------------------------------------------------
+sub filter_ids_by_range {
+    my ( $self, $tableid, $ids_ref, $range_spec ) = @_;
+    return () unless $ids_ref && ref($ids_ref) eq 'ARRAY' && @$ids_ref;
+    my $ranges = ref($range_spec) eq 'ARRAY' ? $range_spec : $self->normalize_range_opts( $tableid, { range => $range_spec } );
+    return @$ids_ref unless $ranges && @$ranges;
+
+    my $table_path  = $self->table_path($tableid);
+    my $table_info  = $self->table_info($tableid);
+    my $use_ramdisk = $table_info ? ( $table_info->{use_ramdisk} // $table_info->{use_cache} // 0 ) : 0;
+    if ($use_ramdisk) {
+        $self->ramdisk_ensure($tableid);
+    }
+    my $idx_path    = $use_ramdisk ? $self->ramdisk_path($tableid) : $table_path;
+    my $index_path  = ( -e "${idx_path}.inx" ) ? "${idx_path}.inx" : "${table_path}.inx";
+    my $fac_path    = ( -e "${idx_path}.fac" ) ? "${idx_path}.fac" : "${table_path}.fac";
+
+    my @survivors = @$ids_ref;
+
+    for my $rng (@$ranges) {
+        my $blk = $rng->{blk};
+        my $min = $rng->{min};
+        my $max = $rng->{max};
+        last unless @survivors;
+
+        # 0. Fast path: Try range_slice from sort_block in .inx if available
+        my $slice_raw = $self->range_slice( $tableid, $blk, $min, $max );
+        if ( defined $slice_raw && length($slice_raw) >= 8 ) {
+            my $slice_count = int( length($slice_raw) / 8 );
+            # If survivors is small compared to slice size, do direct index() lookups in slice_raw (ultra fast, zero memory allocation)
+            if ( @survivors <= 250 && $slice_count > @survivors ) {
+                my @filtered;
+                for my $item (@survivors) {
+                    my $id = ref($item) eq 'ARRAY' ? $item->[0] : $item;
+                    my $target = $self->bin_encode([$id]);
+                    my $pos = index( $slice_raw, $target );
+                    while ( $pos != -1 && ( $pos % 8 != 0 ) ) {
+                        $pos = index( $slice_raw, $target, $pos + 1 );
+                    }
+                    if ( $pos != -1 ) {
+                        push @filtered, $item;
+                    }
+                }
+                @survivors = @filtered;
+                next;
+            }
+
+            my ( undef, @m_ids ) = $self->bin_decode($slice_raw);
+            my %m_map = map { $_ => 1 } @m_ids;
+            if ( ref( $survivors[0] ) eq 'ARRAY' ) {
+                @survivors = grep { $m_map{ $_->[0] } } @survivors;
+            }
+            else {
+                @survivors = grep { $m_map{$_} } @survivors;
+            }
+            next;
+        }
+        elsif ( defined $slice_raw && length($slice_raw) == 0 ) {
+            return (); # Conclusive: 0 records match this range
+        }
+
+        if ( ref( $survivors[0] ) eq 'ARRAY' ) {
+            my @filtered;
+            for my $r (@survivors) {
+                next unless ref($r) eq 'ARRAY' && @$r > $blk && defined $r->[$blk];
+                my $raw_v = $r->[$blk];
+                my $num_v;
+                if ( $raw_v =~ /^\s*(-?\d+(?:\.\d+)?)\s*$/ ) {
+                    $num_v = 0 + $1;
+                }
+                elsif ( $raw_v =~ /(-?\d+(?:\.\d+)?)/ ) {
+                    $num_v = 0 + $1;
+                }
+                next unless defined $num_v;
+                next if defined $min && $num_v < $min;
+                next if defined $max && $num_v > $max;
+                push @filtered, $r;
+            }
+            @survivors = @filtered;
+            next;
+        }
+
+        my %val_map;
+
+        # 1. Try fetching from .fac ($blk:$rid)
+        if ( -e $fac_path ) {
+            my @req = map { "$blk:$_" } @survivors;
+            my $raw_hash = $self->index_get( $fac_path, \@req, 'raw' );
+            if ( $raw_hash && ref($raw_hash) eq 'HASH' ) {
+                for my $rid (@survivors) {
+                    my $v = $raw_hash->{"$blk:$rid"};
+                    $val_map{$rid} = $v if defined $v && $v ne '';
+                }
+            }
+        }
+
+        # 2. Try fetching from .inx ($blk:$rid) if in sort_block
+        my @missing = grep { !exists $val_map{$_} } @survivors;
+        if ( @missing && -e $index_path ) {
+            my @req = map { "$blk:$_" } @missing;
+            my $raw_hash = $self->index_get( $index_path, \@req, 'raw' );
+            if ( $raw_hash && ref($raw_hash) eq 'HASH' ) {
+                for my $rid (@missing) {
+                    my $v = $raw_hash->{"$blk:$rid"};
+                    if ( defined $v && $v ne '' ) {
+                        # If numeric sort key (offset by 1e12 in normalize_sort_key), restore raw numeric value
+                        if ( $v =~ /^\s*(\d{20}\.\d{6})\s*$/ || ( $v =~ /^\s*(\d+(?:\.\d+)?)\s*$/ && $1 >= 900_000_000_000 ) ) {
+                            $v = 0 + $v - 1_000_000_000_000;
+                        }
+                        $val_map{$rid} = $v;
+                    }
+                }
+            }
+        }
+
+        # 3. Fallback: read records for any remaining missing IDs
+        @missing = grep { !exists $val_map{$_} } @survivors;
+        if (@missing) {
+            my @recs = $self->read_list( $tableid, \@missing );
+            for my $r (@recs) {
+                if ( ref($r) eq 'ARRAY' && @$r > $blk ) {
+                    $val_map{ $r->[0] } = $r->[$blk];
+                }
+            }
+        }
+
+        my @filtered;
+        for my $rid (@survivors) {
+            next unless exists $val_map{$rid} && defined $val_map{$rid};
+            my $raw_v = $val_map{$rid};
+            my $num_v;
+            if ( $raw_v =~ /^\s*(-?\d+(?:\.\d+)?)\s*$/ ) {
+                $num_v = 0 + $1;
+            }
+            elsif ( $raw_v =~ /(-?\d+(?:\.\d+)?)/ ) {
+                $num_v = 0 + $1;
+            }
+            next unless defined $num_v;
+            next if defined $min && $num_v < $min;
+            next if defined $max && $num_v > $max;
+            push @filtered, $rid;
+        }
+        @survivors = @filtered;
+    }
+
+    return @survivors;
 }
 
 1;

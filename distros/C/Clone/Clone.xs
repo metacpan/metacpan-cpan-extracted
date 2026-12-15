@@ -74,6 +74,8 @@ typedef struct {
 static SV *hv_clone (SV *, SV *, HV *, int, int, AV *);
 static SV *av_clone (SV *, SV *, HV *, int, int, AV *);
 static SV *sv_clone (SV *, HV *, int, int, AV *);
+static void hv_store_cloned(HV *, HV *, HV *, int, int, AV *, clone_queue *);
+static void av_store_cloned(AV *, AV *, HV *, int, int, AV *, clone_queue *);
 static SV *clone_container_iterative(SV *, HV *, int, AV *);
 static SV *rv_clone_chain(SV *, HV *, int, AV *, clone_queue *);
 static SV *rv_clone_iterative(SV *, HV *, int, AV *);
@@ -106,30 +108,13 @@ hv_clone (SV * ref, SV * target, HV* hseen, int depth, int rdepth, AV * weakrefs
 {
   HV *clone = (HV *) target;
   HV *self = (HV *) ref;
-  HE *next = NULL;
-  int recur = depth ? depth - 1 : 0;
 
   assert(SvTYPE(ref) == SVt_PVHV);
 
   TRACEME(("ref = 0x%" UVxf "(%d)\n", PTR2UV(ref), SvREFCNT(ref)));
 
-  /* Pre-size the target hash to avoid incremental resizing */
-  if (HvKEYS(self) > 0)
-    hv_ksplit(clone, HvKEYS(self));
-
-  hv_iterinit (self);
-  while ((next = hv_iternext (self)))
-    {
-      I32 klen;
-      char *kpv = hv_iterkey(next, &klen);
-      SV *val = sv_clone(hv_iterval(self, next), hseen, recur, rdepth, weakrefs);
-      /* Use hv_iterkey + HeHASH to avoid allocating a mortal SV per key.
-       * Negate klen for UTF-8 keys per Perl API convention. */
-      if (HeKUTF8(next))
-        klen = -klen;
-      TRACEME(("clone item %.*s\n", (int)(klen > 0 ? klen : -klen), kpv));
-      hv_store(clone, kpv, klen, val, HeHASH(next));
-    }
+  /* NULL queue: clone each value recursively (see hv_store_cloned). */
+  hv_store_cloned(self, clone, hseen, depth, rdepth, weakrefs, NULL);
 
   TRACEME(("clone = 0x%" UVxf "(%d)\n", PTR2UV(clone), SvREFCNT(clone)));
   return (SV *) clone;
@@ -152,10 +137,11 @@ hv_clone (SV * ref, SV * target, HV* hseen, int depth, int rdepth, AV * weakrefs
  * ------------------------------------------------------------------- */
 
 /* Registered with SAVEDESTRUCTOR_X so the queue is released both on the
- * normal path (at LEAVE) and when cloning croaks — a dying __WARN__
- * handler on the depth-limit warning, or a tied FETCH, longjmps straight
- * past any explicit Safefree.  The queue itself lives on the heap because
- * the savestack is unwound after our C frame is already gone. */
+ * normal path (at LEAVE) and when cloning croaks — a
+ * dying __WARN__ handler on the depth-limit warning, or a tied FETCH,
+ * longjmps straight past any explicit Safefree.  The queue itself lives
+ * on the heap because the savestack is unwound after our C frame is
+ * already gone. */
 static void
 clone_queue_free(pTHX_ void *p)
 {
@@ -245,14 +231,45 @@ clone_elem(SV *e, HV *hseen, int rdepth, AV *weakrefs, clone_queue *q)
     return sv_clone(e, hseen, 1, rdepth, weakrefs);
 }
 
+/* ------------------------------------------------------------------- *
+ * Shared element-store loops
+ *
+ * Filling a fresh container from its source is identical on both paths --
+ * the recursive cloner (hv_clone / av_clone) and the past-MAX_DEPTH work
+ * queue (clone_drain) -- and the mechanics are not trivial: UTF-8 keys
+ * need a negated klen for hv_store, HeHASH is reused to avoid a mortal SV
+ * per key, and array slots are written straight through AvARRAY with the
+ * fill mark claimed up-front.  Keeping two copies of that let the paths
+ * drift, so both now call these.
+ *
+ * The only per-path difference is how one element is cloned, and that is
+ * the `q` argument:
+ *
+ *   q == NULL  recursive path: descend into the element immediately via
+ *              sv_clone, spending one unit of the `depth` budget.
+ *   q != NULL  iterative path: clone_elem defers nested containers to the
+ *              work queue instead of recursing.
+ *
+ * `depth` is read only on the recursive path.  The iterative one does not
+ * track the caller's depth budget at all -- clone_elem passes a fixed
+ * non-zero depth to sv_clone -- so clone_drain passes -1.  That is a
+ * pre-existing gap, not something this sharing introduced: a budget still
+ * unspent when rdepth crosses MAX_DEPTH is simply never spent.
+ * ------------------------------------------------------------------- */
+
 static void
-clone_fill_av(AV *src, AV *dst, HV *hseen, int rdepth, AV *weakrefs,
-              clone_queue *q)
+av_store_cloned(AV *src, AV *dst, HV *hseen, int depth, int rdepth,
+                AV *weakrefs, clone_queue *q)
 {
     SV **svp;
     SV **slot;
     I32 arrlen;
     I32 i;
+    /* depth is never 0 here: sv_clone returns SvREFCNT_inc(ref) on
+     * depth == 0 before dispatching to a container cloner.  depth < 0
+     * means unlimited (the XS default is -1), hence the pin at -1 rather
+     * than an unbounded decrement. */
+    int recur = depth > 0 ? depth - 1 : -1;
 
     arrlen = av_len(src);
     if (arrlen < 0)
@@ -260,37 +277,57 @@ clone_fill_av(AV *src, AV *dst, HV *hseen, int rdepth, AV *weakrefs,
 
     av_extend(dst, arrlen);
 
+    /* Claim the slots before filling them, not after: av_extend NULLs
+     * them, and free-time only walks up to AvFILLp.  Were the fill mark
+     * set afterwards, a croak mid-loop (a tied FETCH, a dying __WARN__
+     * handler) would leave every element cloned so far above the mark,
+     * unreachable and unfreeable. */
+    AvFILLp(dst) = arrlen;
+
     /* Fetch from the source (which may be magical) but write straight
-     * into the target's AvARRAY: we just created it, so it has no magic. */
+     * into the target's AvARRAY: we just created it, so it has no magic.
+     * Slots av_extend zeroed are left alone, preserving the source's
+     * holes. */
     slot = AvARRAY(dst);
     for (i = 0; i <= arrlen; i++) {
         svp = av_fetch(src, i, 0);
         if (svp)
-            slot[i] = clone_elem(*svp, hseen, rdepth, weakrefs, q);
+            slot[i] = q ? clone_elem(*svp, hseen, rdepth, weakrefs, q)
+                        : sv_clone(*svp, hseen, recur, rdepth, weakrefs);
     }
-    AvFILLp(dst) = arrlen;
 }
 
 static void
-clone_fill_hv(HV *src, HV *dst, HV *hseen, int rdepth, AV *weakrefs,
-              clone_queue *q)
+hv_store_cloned(HV *src, HV *dst, HV *hseen, int depth, int rdepth,
+                AV *weakrefs, clone_queue *q)
 {
     HE *next;
+    int recur = depth > 0 ? depth - 1 : -1;	/* see av_store_cloned */
 
-    /* Pre-size to avoid incremental resizing */
+    /* Pre-size the target hash to avoid incremental resizing */
     if (HvKEYS(src) > 0)
         hv_ksplit(dst, HvKEYS(src));
 
     hv_iterinit(src);
     while ((next = hv_iternext(src))) {
         I32 klen;
-        char *kpv = hv_iterkey(next, &klen);
-        SV *val = clone_elem(hv_iterval(src, next), hseen, rdepth,
-                             weakrefs, q);
-        /* Negate klen for UTF-8 keys per Perl API convention. */
-        if (HeKUTF8(next))
+        char *kpv;
+        SV *val = hv_iterval(src, next);
+
+        val = q ? clone_elem(val, hseen, rdepth, weakrefs, q)
+                : sv_clone(val, hseen, recur, rdepth, weakrefs);
+
+        /* Read the key after the value: a tie's FETCH may rewrite it. */
+        kpv = hv_iterkey(next, &klen);
+
+        /* hv_iterkey + HeHASH avoid a mortal SV per key.  A key read through
+         * a tie is an SV (HEf_SVKEY) with no HEK flags or hash: HeUTF8 reads
+         * its flag from that SV, and hash 0 makes hv_store compute one. */
+        if (HeUTF8(next))
             klen = -klen;
-        hv_store(dst, kpv, klen, val, HeHASH(next));
+        TRACEME(("clone item %.*s\n", (int)(klen > 0 ? klen : -klen), kpv));
+        hv_store(dst, kpv, klen, val,
+                 HeKLEN(next) == HEf_SVKEY ? 0 : HeHASH(next));
     }
 }
 
@@ -307,10 +344,15 @@ clone_drain(clone_queue *q, HV *hseen, int rdepth, AV *weakrefs)
         SV *src = q->items[i].src;
         SV *dst = q->items[i].dst;
 
+        /* Non-NULL queue: nested containers are deferred rather than
+         * recursed into, and this path does not track the caller's depth
+         * budget -- hence the -1.  See hv_store_cloned's header. */
         if (SvTYPE(src) == SVt_PVHV)
-            clone_fill_hv((HV *)src, (HV *)dst, hseen, rdepth, weakrefs, q);
+            hv_store_cloned((HV *)src, (HV *)dst, hseen, -1, rdepth,
+                            weakrefs, q);
         else
-            clone_fill_av((AV *)src, (AV *)dst, hseen, rdepth, weakrefs, q);
+            av_store_cloned((AV *)src, (AV *)dst, hseen, -1, rdepth,
+                            weakrefs, q);
     }
 }
 
@@ -328,8 +370,20 @@ clone_container_iterative(SV * ref, HV* hseen, int rdepth, AV * weakrefs)
     SAVEDESTRUCTOR_X(clone_queue_free, q);
 
     root_clone = clone_shell(ref, hseen, q);
+    /* Hand the root to the savestack for the duration of the drain, for
+     * the reason spelled out in sv_clone(): a croak while draining
+     * discards this frame's reference, and hseen releasing its own would
+     * still leave the root -- and the whole sub-graph below it -- alive
+     * and unreachable.
+     *
+     * The caller's reference is taken *before* LEAVE, so the local scope
+     * can stay: on the normal path LEAVE drops only the savestack's
+     * reference (and frees the queue, as before), while a croak during
+     * the drain unwinds this very scope and frees the root. */
+    SAVEFREESV(root_clone);
     clone_drain(q, hseen, rdepth, weakrefs);
 
+    SvREFCNT_inc_simple_NN(root_clone);
     LEAVE;
     return root_clone;
 }
@@ -501,21 +555,23 @@ rv_clone_iterative(SV * ref, HV* hseen, int rdepth, AV * weakrefs)
     SAVEDESTRUCTOR_X(clone_queue_free, q);
 
     result = rv_clone_chain(ref, hseen, rdepth, weakrefs, q);
+    /* Same ownership transfer as clone_container_iterative(). */
+    if (result)
+        SAVEFREESV(result);
     clone_drain(q, hseen, rdepth, weakrefs);
 
+    SvREFCNT_inc(result);
     LEAVE;
     return result;
 }
 
-/* Clone all magic entries from ref onto clone.
- * Returns the number of tie-magic entries cloned; the caller uses this
- * to decide whether to skip direct HV/AV element iteration (tied
- * containers are managed entirely by their tie magic). */
+/* Copy the allowlisted magic entries of ref onto clone.  Returns the
+ * number of tie-magic entries copied: the caller then skips element
+ * iteration, as a tied container's data lives behind its tie. */
 static int
 clone_magic(SV * ref, SV * clone, HV* hseen, int rdepth, AV * weakrefs)
 {
     MAGIC* mg;
-    int has_qr = 0;
     int magic_ref = 0;
 
     for (mg = SvMAGIC(ref); mg; mg = mg->mg_moremagic)
@@ -524,75 +580,29 @@ clone_magic(SV * ref, SV * clone, HV* hseen, int rdepth, AV * weakrefs)
       int obj_cloned = 0;
       TRACEME(("magic type: %c\n", mg->mg_type));
 
-      /* PERL_MAGIC_ext: opaque XS data, handle before the mg_obj check
-       * since ext magic often has mg_obj == NULL (GH #27, GH #16) */
-      if (mg->mg_type == '~')
+      /* Allowlist: copy only magic whose obj/ptr/len are plain data.
+       * Anything else (caches, process or interpreter state, internal
+       * pointers, XS extension data '~', threads::shared) is dropped. */
+      switch (mg->mg_type)
       {
-#if defined(MGf_DUP) && defined(sv_magicext)
-        /* If the ext magic has a dup callback (e.g. Math::BigInt::GMP),
-         * clone it properly via sv_magicext + svt_dup.
-         * Otherwise skip it (e.g. DBI handles have no dup).
-         * Note: we check only for svt_dup presence, not MGf_DUP flag,
-         * because some older XS modules (e.g. Math::BigInt::GMP on
-         * Perl 5.22) provide svt_dup without setting MGf_DUP. (GH #76) */
-        if (mg->mg_virtual && mg->mg_virtual->svt_dup)
-        {
-          MAGIC *new_mg;
-          new_mg = sv_magicext(clone, mg->mg_obj,
-                               mg->mg_type, mg->mg_virtual,
-                               mg->mg_ptr, mg->mg_len);
-          new_mg->mg_flags |= MGf_DUP;
-          /* CLONE_PARAMS is NULL since we are not in a thread clone.
-           * Known callers (e.g. Math::BigInt::GMP) ignore it. */
-          mg->mg_virtual->svt_dup(aTHX_ new_mg, NULL);
-        }
-#endif
-        continue;
+        case PERL_MAGIC_tied:
+        case PERL_MAGIC_tiedelem:
+        case PERL_MAGIC_tiedscalar:
+        case PERL_MAGIC_qr:
+        case PERL_MAGIC_taint:
+        case PERL_MAGIC_vstring:
+        case PERL_MAGIC_regex_global:
+        case PERL_MAGIC_uvar:
+          break;
+        default:
+          continue;
       }
 
-      /* threads::shared uses tie magic ('P') with a threads::shared::tie
-       * object, and shared_scalar magic ('n'/'N') for scalars.
-       * Cloning these produces invalid tie objects that crash on access.
-       * Strip the sharing magic so hv_clone/av_clone can iterate through
-       * the tie to read the actual data. (GH #18) */
-      if (mg->mg_type == PERL_MAGIC_shared_scalar
-          || mg->mg_type == PERL_MAGIC_shared)
-        continue;
-
-      /* Some mg_obj's can be null, don't bother cloning */
-      if ( mg->mg_obj != NULL )
-      {
-        switch (mg->mg_type)
-        {
-          case 'r':	/* PERL_MAGIC_qr  */
-            obj = mg->mg_obj;
-            has_qr = 1;
-            break;
-          case 't':	/* PERL_MAGIC_taint */
-          case '<': /* PERL_MAGIC_backref */
-          case '@':  /* PERL_MAGIC_arylen_p */
-            continue; /* resumes the outer magic iteration loop */
-          case 'P': /* PERL_MAGIC_tied */
-          case 'p': /* PERL_MAGIC_tiedelem */
-          case 'q': /* PERL_MAGIC_tiedscalar */
-            /* threads::shared::tie objects are not real tie objects --
-             * skip them so the clone becomes a plain unshared copy.
-             * The data will be read through the tie during hv_clone/av_clone. */
-            if (is_threads_shared_tie(mg->mg_obj))
-              continue;
-	          magic_ref++;
-	    /* fall through */
-          default:
-            obj = sv_clone(mg->mg_obj, hseen, -1, rdepth, weakrefs);
-            obj_cloned = 1;
-        }
-      } else {
-        TRACEME(("magic object for type %c in NULL\n", mg->mg_type));
-      }
-
+      /* Validate mg_ptr before cloning mg_obj: the croak below would
+       * otherwise orphan the cloned obj, held only by a C local. */
       { /* clone the mg_ptr pv */
         char *mg_ptr = mg->mg_ptr; /* default */
-        U32 obj_rc = obj_cloned ? SvREFCNT(obj) : 0;
+        U32 obj_rc;
 
         if (mg->mg_len >= 0) {
           /* sv_magic() with non-negative namlen calls savepvn()
@@ -601,16 +611,45 @@ clone_magic(SV * ref, SV * clone, HV* hseen, int rdepth, AV * weakrefs)
            * mg_ptr through.  (fixes 20-year-old memory leak) */
         } else if (mg->mg_len == HEf_SVKEY) {
           /* mg_ptr is an SV*; sv_magic() below will SvREFCNT_inc it */
-        } else if (mg->mg_len == -1 && mg->mg_type == PERL_MAGIC_utf8) { /* copy the cache */
-          if (mg->mg_ptr) {
-            STRLEN *cache;
-            Newxz(cache, PERL_MAGIC_UTF8_CACHESIZE * 2, STRLEN);
-            mg_ptr = (char *) cache;
-            Copy(mg->mg_ptr, mg_ptr, PERL_MAGIC_UTF8_CACHESIZE * 2, STRLEN);
-          }
         } else if ( mg->mg_ptr != NULL) {
           croak("Unsupported magic_ptr clone");
         }
+
+        /* Some mg_obj's can be null, don't bother cloning */
+        if ( mg->mg_obj != NULL )
+        {
+          switch (mg->mg_type)
+          {
+            case 'r':	/* PERL_MAGIC_qr  */
+#if PERL_VERSION < 11
+              /* mg_obj is a REGEXP* that sv_magic() does not reference: take
+               * one here; the kept vtable releases it when the clone is freed. */
+              { REGEXP *rx = (REGEXP *) mg->mg_obj; obj = (SV *) ReREFCNT_inc(rx); }
+#else
+              obj = mg->mg_obj;
+#endif
+              break;
+            case 't':	/* PERL_MAGIC_taint */
+              continue; /* resumes the outer magic iteration loop */
+            case 'P': /* PERL_MAGIC_tied */
+            case 'p': /* PERL_MAGIC_tiedelem */
+            case 'q': /* PERL_MAGIC_tiedscalar */
+              /* threads::shared::tie objects are not real tie objects --
+               * skip them so the clone becomes a plain unshared copy.
+               * The data will be read through the tie during hv_clone/av_clone. */
+              if (is_threads_shared_tie(mg->mg_obj))
+                continue;
+              magic_ref++;
+              /* fall through */
+            default:
+              obj = sv_clone(mg->mg_obj, hseen, -1, rdepth, weakrefs);
+              obj_cloned = 1;
+          }
+        } else {
+          TRACEME(("magic object for type %c in NULL\n", mg->mg_type));
+        }
+
+        obj_rc = obj_cloned ? SvREFCNT(obj) : 0;
 
         sv_magic(clone,
                  obj,
@@ -618,67 +657,45 @@ clone_magic(SV * ref, SV * clone, HV* hseen, int rdepth, AV * weakrefs)
                  mg_ptr,
                  mg->mg_len);
 
-        /* sv_magic() usually takes its own SvREFCNT_inc on obj (setting
-         * MGf_REFCOUNTED), in which case the caller reference returned
-         * by sv_clone() must be released -- otherwise the cloned mg_obj
-         * leaks one refcount per clone (DESTROY never fires on the
-         * cloned tie object).
-         * But it stores mg_obj *unreferenced* in several cases: a
-         * self-referential obj, arylen ('#') / regdata ('D') /
-         * regdatum ('d') / symtab (':') magic, and glob-slot
-         * back-pointers.  That list has changed across perl releases,
-         * so instead of mirroring it here, observe whether the refcount
-         * actually went up.  Decrementing when perl took no reference
-         * would free an SV the magic still points at. */
+        /* Release the sv_clone() reference only if sv_magic() took its
+         * own: it stores a self-referential obj unreferenced. */
         if (obj_cloned && SvREFCNT(obj) > obj_rc)
           SvREFCNT_dec(obj);
+
+        /* pos() keeps its byte-offset and zero-length-match flags. */
+        if (mg->mg_type == PERL_MAGIC_regex_global) {
+          MAGIC *nmg = mg_find(clone, PERL_MAGIC_regex_global);
+          if (nmg) {
+#ifdef MGf_BYTES
+            nmg->mg_flags |= mg->mg_flags & MGf_BYTES;
+#endif
+#ifdef MGf_MINMATCH
+            nmg->mg_flags |= mg->mg_flags & MGf_MINMATCH;
+#endif
+          }
+        }
       }
     }
-    /* Null the qr vtable -- avoid mg_find traversal if we already know */
-    if (has_qr && (mg = mg_find(clone, 'r')))
-      mg->mg_virtual = (MGVTBL *) NULL;
-
     return magic_ref;
 }
 
 static SV *
 av_clone (SV * ref, SV * target, HV* hseen, int depth, int rdepth, AV * weakrefs)
 {
-    AV *clone;
-    AV *self;
-    SV **svp;
-    SV **dst;
-    I32 arrlen = 0;
-    I32 i;
-    int recur;
+    AV *clone = (AV *) target;
+    AV *self = (AV *) ref;
 
-    /* Note: depth is never 0 here.  sv_clone() returns SvREFCNT_inc(ref) on
-     * depth == 0 before dispatching to av_clone.  depth < 0 means unlimited
-     * (the XS default is -1), which is why recur pins at -1 below instead of
-     * decrementing.  Deep structures do not reach here either -- sv_clone's
+    /* Note: deep structures do not reach here -- sv_clone's
      * rdepth > MAX_DEPTH guard hands them to clone_container_iterative. */
-
-    clone = (AV *) target;
-    self = (AV *) ref;
-    recur = depth > 0 ? depth - 1 : -1;
 
     assert(SvTYPE(ref) == SVt_PVAV);
 
     TRACEME(("ref = 0x%" UVxf "(%d)\n", PTR2UV(ref), SvREFCNT(ref)));
 
-    arrlen = av_len(self);
-    av_extend(clone, arrlen);
-
-    /* Use av_fetch on the source (may be magical/tied) but write
-     * directly to the target's AvARRAY (we just created it, no magic). */
-    dst = AvARRAY(clone);
-    for (i = 0; i <= arrlen; i++) {
-        svp = av_fetch(self, i, 0);
-        if (svp) {
-            dst[i] = sv_clone(*svp, hseen, recur, rdepth, weakrefs);
-        }
-    }
-    AvFILLp(clone) = arrlen;
+    /* NULL queue: clone each element recursively (see av_store_cloned).
+     * The fill mark is claimed there before the slots are filled, so a
+     * croak mid-loop cannot orphan the elements cloned so far. */
+    av_store_cloned(self, clone, hseen, depth, rdepth, weakrefs, NULL);
 
     TRACEME(("clone = 0x%" UVxf "(%d)\n", PTR2UV(clone), SvREFCNT(clone)));
     return (SV *) clone;
@@ -950,6 +967,37 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
      * chocolateboy: 2001-05-29
      */
 
+  /* A plain, non-magical scalar leaf is already finished: none of the
+   * work below applies to it (no magic to clone, no elements, no
+   * referent), so hand our reference straight back.  SvTYPE >= SVt_PVAV
+   * means AV, HV or (5.38+) PVOBJ here -- the share-only CV/GV/FM/IO
+   * types returned at `ref == clone` just above. */
+  if (!SvMAGICAL(ref) && !SvROK(ref) && SvTYPE(ref) < SVt_PVAV)
+      return clone;
+
+  /* Everything past this point recurses, and a croak down there -- a
+   * tied FETCH, a dying __WARN__ handler on the depth-limit warning, an
+   * unclonable type -- longjmps out of every active sv_clone() frame at
+   * once.  A reference held only in a C local is simply lost when that
+   * happens: the clone, and the whole sub-graph already built beneath
+   * it, leak.  hseen does not help, even for the clones it holds: its
+   * reference is its own, and releasing it still leaves this frame's
+   * orphaned one behind.
+   *
+   * So give the reference away.  The savestack owns the clone while the
+   * sub-graph is built, and the caller gets a fresh reference at the
+   * bottom of this function -- a reference that a longjmp from in
+   * between never creates, leaving the savestack as the sole owner, to
+   * free during unwinding.
+   *
+   * The registration gets a scope of its own so the savestack cost stays
+   * O(nesting depth) rather than O(graph size): this frame's entry is
+   * released at LEAVE, as soon as its sub-graph is complete and the
+   * caller's reference (taken just before) exists.  A croak anywhere in
+   * between unwinds this scope along with every enclosing one. */
+  ENTER;
+  SAVEFREESV(clone);
+
     /* 1: TIED / MAGIC */
   if (SvMAGICAL(ref))
       magic_ref = clone_magic(ref, clone, hseen, rdepth, weakrefs);
@@ -975,24 +1023,42 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
             int recur = depth > 0 ? depth - 1 : -1;
             SSize_t fi;
 
-            Newx(dst_fields, maxfield + 1, SV *);
+            /* Attach the (zeroed) field array to the clone before
+             * filling it, so the clone owns every field already cloned
+             * if sv_clone() croaks part-way: free-time walks the fields
+             * up to ObjectMAXFIELD and tolerates NULL slots.  Filling
+             * first and attaching afterwards would orphan both the
+             * buffer and its contents. */
+            Newxz(dst_fields, maxfield + 1, SV *);
+            ObjectFIELDS(clone) = dst_fields;
+            ObjectMAXFIELD(clone) = maxfield;
             for (fi = 0; fi <= maxfield; fi++)
               {
                 dst_fields[fi] = src_fields[fi]
                   ? sv_clone(src_fields[fi], hseen, recur, rdepth, weakrefs)
                   : newSV(0);
               }
-            ObjectFIELDS(clone) = dst_fields;
-            ObjectMAXFIELD(clone) = maxfield;
           }
       }
 #endif /* PERL_VERSION >= 38 */
     /* 3: REFERENCE (inlined for speed) */
     else if (SvROK (ref))
       {
+        /* newSVsv() left `clone` pointing at the *source's* referent,
+         * with a reference of its own.  Release that reference before
+         * recursing -- holding it would inflate the referent's refcount
+         * and make sv_clone() below treat an unshared referent as
+         * visible -- but empty the slot as well.  The clone belongs to
+         * the savestack now, and freeing a still-ROK clone while
+         * unwinding from a croak inside the recursion would decrement
+         * the source's referent a second time. */
+        SV *old_referent = SvRV(clone);
         TRACEME(("clone = 0x%" UVxf "(%d)\n", PTR2UV(clone), SvREFCNT(clone)));
-        SvREFCNT_dec(SvRV(clone));
-        SvRV(clone) = sv_clone (SvRV(ref), hseen, depth, rdepth, weakrefs); /* Clone the referent */
+        SvROK_off(clone);
+        SvRV_set(clone, NULL);
+        SvREFCNT_dec(old_referent);
+        SvRV_set(clone, sv_clone (SvRV(ref), hseen, depth, rdepth, weakrefs)); /* Clone the referent */
+        SvROK_on(clone);
         if (SvOBJECT(SvRV(ref)))
         {
 #if PERL_VERSION >= 38
@@ -1024,6 +1090,12 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
   }
 
   TRACEME(("clone = 0x%" UVxf "(%d)\n", PTR2UV(clone), SvREFCNT(clone)));
+  /* The savestack owns the reference this frame created; hand the caller
+   * one of its own, then close the scope that held ours.  Reaching here
+   * means nothing croaked, and the caller stores the clone into its
+   * parent container without running any perl code in between. */
+  SvREFCNT_inc_simple_NN(clone);
+  LEAVE;
   return clone;
 }
 
@@ -1040,6 +1112,14 @@ clone(self, depth=-1)
 	HV *hseen;
 	AV *weakrefs;
 	PPCODE:
+	/* Open an explicit scope so everything handed to the savestack
+	 * while cloning — hseen, weakrefs, and the references sv_clone()
+	 * registers for the clones it has in flight — is released when
+	 * this call returns, instead of lingering until the caller's
+	 * block exits.  A croak part-way through unwinds the very same
+	 * scope and frees the very same set, which is what keeps a
+	 * half-built clone graph from leaking. */
+	ENTER;
 	hseen = newHV();
 	weakrefs = newAV();
 	/* Register for automatic cleanup on scope exit.  If sv_clone()
@@ -1063,6 +1143,14 @@ clone(self, depth=-1)
 	        }
 	    }
 	}
-	/* hseen and weakrefs are freed automatically via SAVEFREESV */
+	/* Frees hseen and weakrefs (and, on a croak, whatever clone
+	 * references were still in flight).  `clone` keeps the reference
+	 * sv_clone() returned, and the rest of the graph hangs off it. */
+	LEAVE;
+	/* Cloning can run perl code (a tied FETCH, a DESTROY), and that
+	 * may have reallocated the argument stack, leaving the SP cached
+	 * on entry pointing into freed memory.  ax is an index, so it
+	 * still locates the mark SP has to be restored to. */
+	SP = PL_stack_base + ax - 1;
 	EXTEND(SP,1);
 	PUSHs(sv_2mortal(clone));

@@ -3,7 +3,7 @@ package Database::BI::I18N::en_us;
 use strict;
 use warnings;
 
-our $VERSION = '0.026.0';
+our $VERSION = '0.026.1';
 
 use Readonly;
 
@@ -39,7 +39,7 @@ Database::BI::I18N::en_us - The application's messages in American English
 
 =head1 VERSION
 
-0.026.0
+0.026.1
 
 =head1 DESCRIPTION
 

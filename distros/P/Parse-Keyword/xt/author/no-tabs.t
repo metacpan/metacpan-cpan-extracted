@@ -25,7 +25,6 @@ my @files = (
     't/fun/slurpy.t',
     't/fun/state.t',
     't/keyword-name.t',
-    't/lexical.t',
     't/lib/My/Parser.pm',
     't/peek.t',
     't/scope-inject.t',

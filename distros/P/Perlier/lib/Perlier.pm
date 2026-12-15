@@ -5,7 +5,7 @@ use feature qw(signatures);
 no warnings qw(experimental::signatures);
 
 use version;
-our $VERSION = version->declare('1.2.0');
+our $VERSION = version->declare('1.3.1');
 
 use Encode ();
 use List::Util ();
@@ -14,17 +14,20 @@ use Perlier::Config;
 use Perlier::Format::Node ();
 use Perlier::Format::Statements ();
 use Perlier::Formatter;
+use Perlier::Pod qw(examples code indented);
 use Perlier::Printer qw(print_doc columns);
 use Perlier::Tree;
 use Perlier::Verify;
 
 sub new($class, %arg) {
-  my ($inc, $verify, $stable) = delete @arg{qw(inc verify check_stable)};
+  my ($inc, $verify, $stable, $examples) =
+    delete @arg{qw(inc verify check_stable examples)};
   return bless {
     options => { Perlier::Config::layout(%arg) },
     inc => $inc // [],
     verify => $verify // !!1,
     check_stable => $stable // !!1,
+    examples => $examples // !!1,
   }, $class;
 }
 
@@ -43,27 +46,41 @@ sub parse($self, $text) {
   return Perlier::Tree->parse($text);
 }
 
-# Text in, text out (decoded characters), no checks. range, tab_width: see
-# format_source.
+# Text in, text out (decoded characters), no checks. range, tab_width, pod:
+# see format_source.
 sub format_text($self, $text, %opt) {
+  if ($opt{pod}) {
+    my $plan = $self->_document_plan($text, \%opt, !!0);
+    return ($self->_format_examples($text, $plan), []);
+  }
   my $root = $self->parse($text)->root_node;
   my $range = _range($root, $text, $opt{range}, $opt{tab_width});
-  return $self->_render($text, $root, $range, [_unreadable($root, $range)]);
+  my $examples = $self->_examples($text, $root, $range && $opt{range}, !!0);
+  return $self->_render(
+    $text,
+    $root,
+    $range,
+    [_unreadable($root, $range)],
+    $examples,
+  );
 }
 
 # The text with the statements of $range (see _range; all if undef)
-# formatted, except the units of @$kept
-sub _render($self, $text, $root, $range, $kept) {
+# formatted, except the units of @$kept, and the POD examples of $examples
+# (see _examples)
+sub _render($self, $text, $root, $range, $kept, $examples) {
   my $keep = _keys(map { $_->{node} } @$kept);
-  return $self->_format($text, $root, $keep) if !$range;
   my %kept = map { $_->{id} => 1 } @$kept;
-  return $self->_format_range(
-    $text,
-    $root,
-    [grep { !$kept{$_->{id}} } @{$range->{units}}],
-    $keep,
-    $range->{tab_width},
-  );
+  my ($out, $verbatim) = !$range
+    ? $self->_format($text, $root, $keep)
+    : $self->_format_range(
+      $text,
+      $root,
+      [grep { !$kept{$_->{id}} } @{$range->{units}}],
+      $keep,
+      $range->{tab_width},
+    );
+  return ($self->_format_examples($out, $examples), $verbatim);
 }
 
 # $keep: the statements to leave as written, by Perlier::Format::Node::key
@@ -79,8 +96,10 @@ sub _print($self, $doc, %at) {
 sub _format($self, $text, $root, $keep) {
   my $f = $self->_formatter($text, $keep);
   my $out = $self->_print($f->format_tree($root));
-  # Data and POD are not code: their bytes stay
-  $out = _line_endings($out, $text) . ($f->tail // '');
+  # Data and POD are not code: their bytes stay. So does a byte order mark,
+  # as in Prettier; tree-sitter skips it, as perl does.
+  my $bom = $text =~ /\A\x{FEFF}/ ? "\x{FEFF}" : '';
+  $out = $bom . _line_endings($out, $text) . ($f->tail // '');
   return ($out, [$f->verbatim_regions]);
 }
 
@@ -203,8 +222,8 @@ sub _span($text, $run) {
   $end--
     while $end > $kids[$from]->start_char && substr($text, $end - 1, 1) =~ /\s/;
   # Printed, a body above the line of __END__ moves below the code there:
-  # __END__ goes on a line of its own. Not where the grammar put the body
-  # after __END__: perl reads it from the next line, which a break moves.
+  # __END__ goes on a line of its own. A body below that line is not in
+  # the span, which leaves its statement as written.
   my $next = $kids[$to + 1];
   my $before_end =
     $next &&
@@ -267,33 +286,49 @@ sub _line_endings($out, $text) {
 # indentation the range keeps, 2 by default.
 sub format_source($self, $bytes, $file = undef, %opt) {
   my ($text, $encoding) = _decode($bytes);
+  return $self->_format_document($text, $encoding, $bytes, %opt)
+    if $opt{pod} // is_pod_document($file);
   my $root = $self->parse($text)->root_node;
+  my $range = _range($root, $text, $opt{range}, $opt{tab_width});
   my $source = {
     text => $text,
     root => $root,
-    range => _range($root, $text, $opt{range}, $opt{tab_width}),
+    range => $range,
+    examples => $self->_examples(
+      $text,
+      $root,
+      $range && $opt{range},
+      $self->{verify},
+    ),
     bytes => $bytes,
     encoding => $encoding,
     verify => Perlier::Verify->new(
       perlier => $self,
       inc => $self->{inc},
       file => $file,
+      encoding => $encoding,
     ),
   };
   my $try = $self->_try($source, []);
+  # Examples are proven when planned: one that fails here stays as written
+  # with all others, rather than the file's statements
+  if (defined $try->{why} && $try->{why} =~ /\A(?:POD example|pod changed)/) {
+    $source->{examples} = { %{$source->{examples}}, format => [] };
+    $try = $self->_try($source, []);
+  }
   if (defined $try->{why} && !Perlier::Verify->about_original($try->{why})) {
     $try = $self->_keep($source, $try);
   }
   $try = $self->_again($try, $file) if !$opt{_again} && !$source->{range};
+  my @kept = map {
+    [$_->{why}, Perlier::Format::Node::lines($text, $_->{node})]
+  } @{$try->{kept}};
   my %res = (
     input => $bytes,
     output => $try->{output},
     verbatim => $try->{verbatim},
-    kept => [
-      map {
-        [$_->{why}, Perlier::Format::Node::lines($text, $_->{node})]
-      } @{$try->{kept}},
-    ],
+    kept => \@kept,
+    notes => $source->{examples}{notes},
   );
   return Perlier::Result->new(
     %res,
@@ -305,6 +340,45 @@ sub format_source($self, $bytes, $file = undef, %opt) {
     %res,
     status => $try->{output} eq $bytes ? 'unchanged' : 'formatted',
   );
+}
+
+# Whether the file at $path is a POD document, as a .pod file is: only its
+# Perl examples are formatted
+sub is_pod_document($path) {
+  return !!(defined $path && $path =~ /\.pod\z/);
+}
+
+# The examples of POD document $text to format (see _examples). tab_width
+# is checked as for Perl, though no tab is measured.
+sub _document_plan($self, $text, $opt, $prove) {
+  Perlier::Config::valid_width(tab_width => $opt->{tab_width})
+    if defined $opt->{tab_width};
+  return $self->_examples($text, undef, $opt->{range}, $prove);
+}
+
+# A POD document, such as a .pod file: only its Perl examples change
+sub _format_document($self, $text, $encoding, $bytes, %opt) {
+  my $plan = $self->_document_plan($text, \%opt, $self->{verify});
+  my $formatted = $self->_format_examples($text, $plan);
+  my $out = Encode::encode($encoding, $formatted);
+  my %res = (
+    input => $bytes,
+    output => $out,
+    verbatim => [],
+    notes => $plan->{notes},
+  );
+  return Perlier::Result->new(%res, status => 'unchanged') if $out eq $bytes;
+  my $why = !$self->{verify}
+    ? undef
+    : Perlier::Verify->new(perlier => $self, document => 1)->differences(
+      $text,
+      $formatted,
+      $bytes,
+      $out,
+    );
+  return Perlier::Result->new(%res, status => 'refused', reason => $why)
+    if defined $why;
+  return Perlier::Result->new(%res, status => 'formatted');
 }
 
 # What was left as written is found anew by the next run, which must come
@@ -320,7 +394,13 @@ sub _again($self, $try, $file) {
 # why it fails, if it does
 sub _try($self, $source, $kept) {
   my ($text, $bytes, $range) = @$source{qw(text bytes range)};
-  my ($out, $verbatim) = $self->_render($text, $source->{root}, $range, $kept);
+  my ($out, $verbatim) = $self->_render(
+    $text,
+    $source->{root},
+    $range,
+    $kept,
+    $source->{examples},
+  );
   my $out_bytes = Encode::encode($source->{encoding}, $out);
   my %try = (output => $out_bytes, verbatim => $verbatim, kept => $kept);
   return \%try if $out_bytes eq $bytes || !$self->{verify};
@@ -334,7 +414,13 @@ sub _try($self, $source, $kept) {
     my $root = $self->parse($out)->root_node;
     my ($same_range, $same_kept) = _same($root, $range, $kept);
     return { %try, why => 'not idempotent' } if !$same_kept;
-    my ($again) = $self->_render($out, $root, $same_range, $same_kept);
+    my ($again) = $self->_render(
+      $out,
+      $root,
+      $same_range,
+      $same_kept,
+      $source->{examples},
+    );
     return { %try, why => 'not idempotent', second => $again }
       if $again ne $out;
   }
@@ -548,13 +634,7 @@ sub _range($root, $text, $ranges, $tab_width) {
   Perlier::Config::valid_width(tab_width => $tab_width);
   return undef if !$ranges;
   my $length = length $text;
-  my @ranges = map {
-    my ($from, $to) = @$_;
-    $from //= 0;
-    $to //= $length;
-    die "the range ends before it starts\n" if $to < $from;
-    [map { $_ < 0 ? 0 : $_ > $length ? $length : $_ } $from, $to];
-  } ref $ranges->[0] ? @$ranges : ($ranges);
+  my @ranges = _ranges($length, $ranges);
   return undef if grep { $_->[0] == 0 && $_->[1] == $length } @ranges;
 
   # Each range touches statements by itself, a position as a position
@@ -591,6 +671,17 @@ sub _range($root, $text, $ranges, $tab_width) {
       map { _in_list($all[$_], $k) } sort { $a <=> $b } keys %{$l->{touched}};
   }
   return { lists => \@out, units => \@units, tab_width => $tab_width };
+}
+
+# $ranges (see _range) as a list of [$start, $end], within the text
+sub _ranges($length, $ranges) {
+  return map {
+    my ($from, $to) = @$_;
+    $from //= 0;
+    $to //= $length;
+    die "the range ends before it starts\n" if $to < $from;
+    [map { $_ < 0 ? 0 : $_ > $length ? $length : $_ } $from, $to];
+  } ref $ranges->[0] ? @$ranges : ($ranges);
 }
 
 my %STATEMENT_BLOCK = map { $_ => 1 } qw(else elsif);
@@ -672,6 +763,211 @@ sub _node_at($root, $path) {
   return $node;
 }
 
+# --- POD examples ---------------------------------------------------------
+
+# The Perl examples of the POD of $text that formatting changes, those
+# that $ranges (see _range; all if undef) touch, and why others stay as
+# written, where their authors should know:
+#   { document, pods => how many, format => [[pod, example], ...],
+#     notes => [[why, first line, last line], ...], prove => $prove }
+# $root: the text's syntax tree; undef for a POD document, such as a .pod
+# file, where all is POD or ignored. $prove: whether a change must be
+# verified (see _example).
+sub _examples($self, $text, $root, $ranges, $prove) {
+  my %plan = (
+    document => !$root,
+    format => [],
+    notes => [],
+    prove => $prove,
+  );
+  return \%plan if !$self->{examples};
+  my @ranges = $ranges ? _ranges(length $text, $ranges) : ();
+  my @pods = _pods($text, $root);
+  $plan{pods} = @pods;
+  my @examples = examples(map { $_->{text} } @pods);
+  for my $i (grep { $pods[$_]{editable} } 0 .. $#pods) {
+    my $pod = $pods[$i];
+    for my $j (0 .. $#{$examples[$i]}) {
+      my $e = $examples[$i][$j];
+      next if !_formattable($e);
+      my ($from, $to) = map { $pod->{start} + $_ } @$e{qw(from to)};
+      next
+        if @ranges &&
+          !grep {
+            $_->[0] == $_->[1]
+              ? $from <= $_->[0] && $_->[0] <= $to
+              : $from < $_->[1] && $_->[0] < $to
+          } @ranges;
+      my $example = substr $pod->{text}, $e->{from}, $e->{to} - $e->{from};
+      my $done = $self->_example($example, $e, $prove);
+      push @{$plan{format}}, [$i, $j] if defined $done->{out};
+      next if !$done->{note};
+      my $first = $pod->{row} + $e->{row} + 1;
+      push @{$plan{notes}}, [
+        $done->{note},
+        $first,
+        $first + ($example =~ tr/\n//),
+      ];
+    }
+  }
+  return \%plan;
+}
+
+# The POD of $text, whose syntax tree is $root, or which is a POD document
+# without one (see Perlier::Pod)
+sub _pods($text, $root) {
+  return $root ? Perlier::Pod::pods($root) : Perlier::Pod::document_pods($text);
+}
+
+# Whether perlier may format example $e: Perl, and indented on every line,
+# as it will be again
+sub _formattable($e) {
+  return $e->{perl} && length $e->{indent};
+}
+
+# $out with the examples of $plan (see _examples) formatted. Its POD is that
+# of the text the plan was made for, the same examples in the same places.
+sub _format_examples($self, $out, $plan) {
+  return $out if !@{$plan->{format}};
+  my @pods = _pods(
+    $out,
+    $plan->{document} ? undef : $self->parse($out)->root_node,
+  );
+  return $out if @pods != $plan->{pods};
+  my @examples = examples(map { $_->{text} } @pods);
+  my @edits;
+  for my $at (@{$plan->{format}}) {
+    my ($i, $j) = @$at;
+    my ($pod, $e) = ($pods[$i], $examples[$i][$j]);
+    next if !$e || !_formattable($e) || !$pod->{editable};
+    my $example = substr $pod->{text}, $e->{from}, $e->{to} - $e->{from};
+    my $new = $self->_example($example, $e, $plan->{prove})->{out} // next;
+    push @edits, [
+      $pod->{start} + $e->{from},
+      length $example,
+      indented($new =~ s/\r?\n\z//r, $e->{indent}),
+    ];
+  }
+  # From the end, so that the positions before stay where they were
+  substr $out, $_->[0], $_->[1], $_->[2]
+    for sort { $b->[0] <=> $a->[0] } @edits;
+  return $out;
+}
+
+my $NOT_PERL =
+  'POD block is not Perl; mark it with =for highlighter language=...';
+
+# Below that, a line holds too little code: deep examples overflow instead
+use constant EXAMPLE_WIDTH => 20;
+
+# Example $e (see Perlier::Pod), $text in its POD, formatted:
+#   { out => its code formatted, if that changes it, or else
+#     note => why it stays as written, where its author should know, or
+#     left => why it stays as written otherwise }
+# Its code is formatted as a file of its own, at the width left beside its
+# indentation (tabs to 8 columns, as Pod::Simple expands them). $prove: the
+# result must be verified (see _example_differences), else it stays.
+sub _example($self, $text, $e, $prove) {
+  my $width = $self->{options}{print_width};
+  $width = List::Util::max(
+    $width - columns($e->{indent}, 8),
+    List::Util::min($width, EXAMPLE_WIDTH),
+  );
+  my $code = code($text, $e->{indent});
+  my $key = join "\0", $width, $e->{explicit} ? 1 : 0, $prove ? 1 : 0, $code;
+  return $self->{example}{$key} //= do {
+    my $perlier =
+      $self->{nested}{$width} //= Perlier->new(
+        %{$self->{options}},
+        print_width => $width,
+        examples => !!0,
+      );
+    $self->_format_example($perlier, $code, $e->{explicit}, $prove);
+  };
+}
+
+sub _format_example($self, $perlier, $code, $explicit, $prove) {
+  my $root = $perlier->parse($code)->root_node;
+  if ($root->has_error) {
+    # Perl with parts left out: no other language reads so
+    my $elided =
+      !$perlier
+        ->parse($code =~ s/\.\.\./___/gr)
+        ->root_node
+        ->has_error;
+    return $explicit || $elided
+      ? { left => 'parse error' }
+      : { note => $NOT_PERL };
+  }
+  return { left => 'a list fragment' } if _list_fragment($root);
+  my ($out) = $perlier->format_text($code);
+  return { left => 'unchanged' } if $out eq $code;
+  return { note => $NOT_PERL } if !$explicit && !_looks_like_perl($root);
+  my ($again) = $perlier->format_text($out);
+  return { left => 'not idempotent' } if $again ne $out;
+  my $why = $prove ? $self->_example_differences($code, $out) : undef;
+  return defined $why ? { left => $why } : { out => $out };
+}
+
+# Whether the code ends a statement with a comma, as items of a list do,
+# such as `key => sub { ... },`: formatted, the comma would become `;`
+sub _list_fragment($root) {
+  my @kids = $root->child_nodes;
+  for my $i (0 .. $#kids) {
+    next if $kids[$i]->type ne 'expression_statement';
+    next if $i < $#kids && $kids[$i + 1]->type eq ';';
+    my $last = $kids[$i];
+    $last = ($last->child_nodes)[-1] while $last->child_count;
+    return !!1 if $last->type eq ',';
+  }
+  return !!0;
+}
+
+my %PERLISH = map { $_ => 1 } qw(
+  -> => scalar array hash glob arraylen block function_call_expression yadayada
+  use_statement package_statement subroutine_declaration_statement
+);
+
+# Whether code that parses as Perl is likely Perl: each of its statements
+# ends with a semicolon, or has a variable, an arrow, a block, a call
+# with parentheses or `...`. Shell commands, prose and module names also parse,
+# and would gain a semicolon.
+sub _looks_like_perl($root) {
+  my @kids = $root->child_nodes;
+  for my $i (0 .. $#kids) {
+    my $k = $kids[$i];
+    next
+      if !$k->is_named ||
+        $k->type =~ /\A(?:comment|pod|eof_marker|data_section)\z/;
+    next if $i < $#kids && $kids[$i + 1]->type eq ';';
+    return !!0 if !_holds_perlish($k);
+  }
+  return !!1;
+}
+
+sub _holds_perlish($node) {
+  my @todo = ($node);
+  while (my $n = shift @todo) {
+    return !!1 if $PERLISH{$n->type};
+    push @todo, $n->child_nodes;
+  }
+  return !!0;
+}
+
+# Undef if the code of an example, $is, reads as $was does by the tokens
+# (see Perlier::Verify, fragment), else why not; never compiled
+sub _example_differences($self, $was, $is) {
+  ($was, $is) = map { s/\r(?=\n|\z)//gr } $was, $is;
+  my $proven =
+    $self->{proven}{"$was\0$is"} //= do {
+      my $verify = Perlier::Verify->new(perlier => $self, fragment => 1);
+      my ($was_bytes, $is_bytes) =
+        map { Encode::encode('UTF-8', $_) } $was, $is;
+      [$verify->differences($was, $is, $was_bytes, $is_bytes)];
+    };
+  return $proven->[0];
+}
+
 sub _decode($bytes) {
   my $copy = $bytes;
   my $text = eval { Encode::decode('UTF-8', $copy, Encode::FB_CROAK()) };
@@ -712,6 +1008,11 @@ sub verbatim($self) {
 sub kept($self) {
   return @{$self->{kept} // []};
 }
+# POD examples left as written that their authors should mark as another
+# language: [reason, first line, last line]
+sub notes($self) {
+  return @{$self->{notes} // []};
+}
 sub second($self) {
   return $self->{second};
 }
@@ -734,7 +1035,11 @@ Perlier - an opinionated formatter for Perl, in the spirit of Prettier
 
 =head1 SYNOPSIS
 
+=for highlighter language=shell
+
   perlier --write lib t
+
+=for highlighter perl
 
   use Perlier;
   my $result = Perlier->for_file($path)->format_source($bytes, $path);
@@ -747,6 +1052,14 @@ was laid out. Each result is verified: the original and the formatted code
 must compile to the same op tree (L<B::Deparse>), keep every comment, POD and
 heredoc, and format to themselves again. A statement that fails is left as
 written, and the rest formatted; a file that fails even so is left alone.
+
+The Perl examples in POD, its verbatim paragraphs, are formatted too, each
+by itself, and only where the tokens prove it: an example is never
+compiled. C<=for highlighter> names the language of those after it
+(L<Pod::Simple::XHTML::WithHighlightConfig>, as MetaCPAN reads it), Perl
+until then. An example that does not read as Perl is left as written,
+with a note. In a POD document, such as a F<.pod> file, only the examples
+change.
 
 See L<perlier> for the command line, and the README at
 L<https://github.com/pmb0/perlier> for examples.
@@ -776,6 +1089,7 @@ editors do with values they cannot read.
 C<%options>: see L</OPTIONS>. C<inc>: library paths for compiling the code
 to verify it. C<verify>: whether to verify (default true). C<check_stable>:
 whether a verified result must also format to itself (default true).
+C<examples>: whether to format the Perl examples in POD (default true).
 
 =head2 for_file
 
@@ -792,9 +1106,14 @@ C<%arguments> win.
 C<$path> (optional) is the file the code was read from: verification
 compiles the code as if it ran from there (C<$0>, C<__FILE__>, L<FindBin>).
 Returns a result with C<status> (C<formatted>, C<unchanged> or C<refused>),
-C<output> (bytes), if refused, C<reason>, and C<kept>: the statements left
-as written because they failed formatted, each as C<[reason, first line,
-last line]>.
+C<output> (bytes), if refused, C<reason>, C<kept>: the statements left as
+written because they failed formatted, and C<notes>: the POD examples left
+as written because they do not read as Perl; each as C<[reason, first
+line, last line]>.
+
+C<pod>: whether the bytes are a POD document, as a C<$path> ending in
+F<.pod> is by default. Then only its Perl examples change, and nothing is
+compiled.
 
 C<range>: format only the statements that the characters from C<$start>
 (inclusive) to C<$end> (exclusive) touch, counted in Unicode code points
@@ -804,8 +1123,9 @@ into the text as given; the statements any of them touches are
 formatted, those of overlapping ranges together. A range is
 widened to whole statements of the innermost block that holds it, each
 printed at the indentation of the line it starts on, with that line's
-whitespace as written, tabs or spaces; the rest of the text
-stays byte for byte. The result is verified as a whole.
+whitespace as written, tabs or spaces; so are the POD examples a range
+touches. The rest of the text stays byte for byte. The result is
+verified as a whole.
 
 C<tab_width>: how many columns a tab in that whitespace counts for when
 measuring lines against the width, 2 by default; perlier never writes
@@ -813,12 +1133,19 @@ tabs. The command line takes it from F<.editorconfig>, as editors do:
 C<tab_width>, else a numeric C<indent_size>, else 2; C<--print-width> does
 not change it.
 
+=head2 is_pod_document
+
+  Perlier::is_pod_document($path);
+
+Whether C<format_source> reads the file at C<$path> as a POD document by
+default: a F<.pod> file.
+
 =head2 format_text
 
   my ($text, $verbatim) = $perlier->format_text($text, range => [$start, $end]);
 
-Characters in, characters out, without verification; C<range> and
-C<tab_width> as for C<format_source>.
+Characters in, characters out, without verification; C<range>,
+C<tab_width> and C<pod> as for C<format_source>.
 
 =head1 LICENSE
 

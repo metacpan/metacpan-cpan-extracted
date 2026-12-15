@@ -20,13 +20,14 @@ WriteMakefile(
 
   PREREQ_PM => {
     'Cache::Cache' => 0,
-    'File::Path'   => 0,
     'File::Spec'   => 0,
+    'Scalar::Util' => 0,
     'Storable'     => 0,
     'Tie::Restore' => 0,
   },
 
   TEST_REQUIRES => {
+    'File::Path' => 0,
     'Test::More' => 0,
   },
 

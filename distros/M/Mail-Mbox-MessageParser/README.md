@@ -26,7 +26,7 @@ while (!$folder_reader->end_of_file()) {
 
 ## Dependencies
 
-To use this module, you need perl 5.8.1 or newer and FileHandle::Unget.
+To use this module, you need perl 5.8.1 or newer, and FileHandle::Unget on perls older than 5.10.
 
 To read compressed mailboxes, you need the matching program: bzip2, gzip, lzip
 or xz. The module looks for them in your PATH when it is loaded. To use a

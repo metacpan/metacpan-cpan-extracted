@@ -1,0 +1,25 @@
+CHANGELOG.md
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+LICENSE
+Makefile.PL
+MANIFEST
+README.md
+ROADMAP.md
+SECURITY.md
+lib/LicenseChain/ApiClient.pm
+lib/LicenseChain/Configuration.pm
+lib/LicenseChain/Exceptions.pm
+lib/LicenseChain/LicenseAssertion.pm
+lib/LicenseChain/SDK.pm
+lib/LicenseChain/Services/LicenseService.pm
+lib/LicenseChain/Services/ProductService.pm
+lib/LicenseChain/Services/UserService.pm
+lib/LicenseChain/Services/WebhookService.pm
+lib/LicenseChain/Utils.pm
+lib/LicenseChain/WebhookHandler.pm
+t/hwuid_hash_spec.t
+examples/basic_usage.pl
+examples/jwks_only.pl
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

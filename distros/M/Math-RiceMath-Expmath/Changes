@@ -1,0 +1,6 @@
+Revision history for Math-RiceMath-Expmath
+
+v0.1.1 2026-12-14
+    - First CPAN release as a standalone tarball.
+    - Use a strict version string.
+    - Bundle the test fixtures.

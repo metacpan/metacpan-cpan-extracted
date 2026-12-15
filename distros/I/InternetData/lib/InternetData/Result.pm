@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.3.0';
+our $VERSION = '2.3.1';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn
@@ -39,8 +39,8 @@ our %MEMBERS = (
 # quota_exceeded from the client.
 our @MARKERS = qw(cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
-# it out: on an answer on the Data plan to a lookup that sent one, and on no
-# other, so never on a bogon's.
+# it out: on an answer on a paid plan that includes it to a lookup that sent one,
+# and on no other, so never on a bogon's.
 our @VERDICTS = qw(user_agent);
 
 my %KNOWN = map { $_ => 1 } 'ip', 'is_bogon', @FLAGS, @DETAILS, @OBJECTS, @VERDICTS, @MARKERS;
@@ -116,7 +116,7 @@ InternetData::Result - what an address lookup answers
     $result->is_anycast;            # 0
     $result->location->{country};   # the ISO 3166 country code
     $result->asn->{name};           # who runs the announcing network
-    ($result->company // {})->{name};   # who holds the address, on the Data plan
+    ($result->company // {})->{name};   # who holds the address, on a paid plan that includes it
 
     $result->is_hosting;            # 1, 0, or undef when your plan omits it
     $result->is_hosting // 0;       # read an absent field as false
@@ -163,14 +163,14 @@ The paid flags: C<1>, C<0>, or C<undef> when your plan omits the field.
 
 =head2 is_ispproxy
 
-On the Data plan: C<1>, C<0>, or C<undef> on an answer of the basics, which does
+On a paid plan that includes it: C<1>, C<0>, or C<undef> on an answer of the basics, which does
 not carry it. An ISP proxy is a proxy server in a datacenter, on address space an
 internet service provider registers or announces, so you can treat it apart from
 a datacenter proxy (C<is_dcproxy>).
 
 =head2 is_bot, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent
 
-On the Data plan: C<1>, C<0>, or C<undef> on an answer of the basics, which does
+On a paid plan that includes them: C<1>, C<0>, or C<undef> on an answer of the basics, which does
 not carry them.
 
 =head2 vpn, tor, relay, resproxy, dcproxy, mobproxy, ispproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent
@@ -191,13 +191,13 @@ empty when C<is_ispproxy> is false.
 
 On every answer. C<location> and C<asn> are plain hash references whose paid
 members are absent on the basics: C<location> carries the country there and the
-city, coordinates and the rest on the Data plan, and C<asn> its C<type> likewise.
+city, coordinates and the rest on a paid plan, and C<asn> its C<type> likewise.
 C<hostname> is the reverse-DNS name, an empty string where there is none.
 
 =head2 company, abuse
 
-The company that uses the address and where to report abuse from it, on the Data
-plan, as plain hash references, or C<undef> on an answer of the basics, which
+The company that uses the address and where to report abuse from it, on a paid
+plan that includes them, as plain hash references, or C<undef> on an answer of the basics, which
 does not carry them: C<has('company')> says which.
 A served one always carries C<name> and C<domain>, or C<email>, and the rest of
 each is a paid member as inside C<location>. A bogon's carries every member
@@ -207,7 +207,7 @@ empty.
 
 =head2 whois, rwhois, reverse_ip
 
-Paid: the WHOIS and RWHOIS records for the range, and how many domains point at
+On a paid plan that includes them: the WHOIS and RWHOIS records for the range, and how many domains point at
 the address with the 10 most popular (C<< {total => 4, domains => [...]} >>), or
 C<undef> when your plan omits them.
 
@@ -220,8 +220,8 @@ beside it, until the next major release.
 
 What the user agent sent with the lookup names, and whether the address bears it
 out, as a plain hash reference, or C<undef> on an answer that does not carry it:
-one to a lookup that sent no C<user_agent>, one on a free key, and a bogon's,
-which is answered locally. It carries C<agent> (the agent the user agent
+one to a lookup that sent no C<user_agent>, one on a plan that does not include it
+(a free key's among them), and a bogon's, which is answered locally. It carries C<agent> (the agent the user agent
 names, such as C<Googlebot> or C<Chrome>, C<Unknown> where it names none),
 C<kind> (C<browser>, C<inapp>, C<automation>, C<bot>, C<ai-bot>, C<http-client>
 or C<unknown>) and C<verdict>: C<verified> when the agent's operator vouches for

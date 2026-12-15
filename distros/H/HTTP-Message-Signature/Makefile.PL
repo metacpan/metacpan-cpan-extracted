@@ -19,7 +19,7 @@ my %WriteMakefileArgs = (
   "PREREQ_PM" => {
     "B" => 0,
     "Carp" => 0,
-    "Crypt::Digest" => 0,
+    "Crypt::Digest" => "0.067",
     "Crypt::PK::Ed25519" => 0,
     "Crypt::PK::RSA" => 0,
     "HTTP::Message" => "6.41",
@@ -59,7 +59,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "v0.2.2",
+  "VERSION" => "v0.2.3",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -69,7 +69,7 @@ my %WriteMakefileArgs = (
 my %FallbackPrereqs = (
   "B" => 0,
   "Carp" => 0,
-  "Crypt::Digest" => 0,
+  "Crypt::Digest" => "0.067",
   "Crypt::PK::Ed25519" => 0,
   "Crypt::PK::RSA" => 0,
   "Data::Dumper" => 0,

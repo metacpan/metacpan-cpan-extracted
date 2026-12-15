@@ -1,0 +1,5 @@
+Revision history for Math-RiceMath-Dimensional
+
+v0.1.1  2026-12-14
+    - Build a standalone distribution with test fixtures.
+    - Use strict versions and include CPAN metadata and licenses.

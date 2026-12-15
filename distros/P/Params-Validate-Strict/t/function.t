@@ -81,16 +81,20 @@ subtest '_number_of_characters: non-ASCII counted with \X grapheme clusters' => 
 	is(Params::Validate::Strict::_number_of_characters($eleve), 5,
 		'élève: 5 grapheme clusters');
 
-	# ZWJ family emoji — 5 code points, 1 grapheme cluster under Unicode 9.0+
-	# Perl 5.26+ ships Unicode 9.0 so \X correctly collapses this to 1.
-	my $family = "\x{1F468}\x{200D}\x{1F469}\x{200D}\x{1F467}";
-	is(Params::Validate::Strict::_number_of_characters($family), 1,
-		'ZWJ family emoji: 1 grapheme cluster');
+	SKIP: {
+		skip 'emoji sequences are one grapheme cluster only from Perl 5.26', 2 if($] < 5.026);
 
-	# Skin-tone modifier — 2 code points, 1 grapheme cluster under Unicode 8.0+
-	my $thumbs = "\x{1F44D}\x{1F3FD}";
-	is(Params::Validate::Strict::_number_of_characters($thumbs), 1,
-		'skin-tone thumbs-up: 1 grapheme cluster');
+		# ZWJ family emoji — 5 code points, 1 grapheme cluster under Unicode 9.0+
+		# Perl 5.26+ ships Unicode 9.0 so \X correctly collapses this to 1.
+		my $family = "\x{1F468}\x{200D}\x{1F469}\x{200D}\x{1F467}";
+		is(Params::Validate::Strict::_number_of_characters($family), 1,
+			'ZWJ family emoji: 1 grapheme cluster');
+
+		# Skin-tone modifier — 2 code points, 1 grapheme cluster under Unicode 8.0+
+		my $thumbs = "\x{1F44D}\x{1F3FD}";
+		is(Params::Validate::Strict::_number_of_characters($thumbs), 1,
+			'skin-tone thumbs-up: 1 grapheme cluster');
+	}
 
 	# 3 plain emoji — 3 grapheme clusters
 	my $plain3 = "\x{1F600}\x{1F601}\x{1F602}";

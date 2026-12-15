@@ -1,38 +1,53 @@
-#!/usr/bin/perl -w
+#!/usr/bin/perl
 
-# Modules to use
 use 5.008001;
 use strict;
 use warnings;
+
+# Bison searches for counterexamples only when it reports this many conflicts or fewer, since the search can take
+# seconds per conflict
+my $MAX_COUNTEREXAMPLE_CONFLICTS = 10;
 
 use yagg::Grammar;
 use yagg::TerminalParser;
 use yagg::Config;
 use Text::Template;
 use IPC::Open3;
-use FileHandle;
+use Symbol ();
 use URI;
+use URI::Escape ();
 use Cwd;
 use Getopt::Std;
 use File::Temp;
 use File::Path;
 use File::Basename;
 use File::Copy ();
+use File::Find ();
+use File::Spec;
 
-our $VERSION = '2.0000';
+our $VERSION = '2.0100';
 
-# Make unbuffered
 $| = 1;
 
 our %opts;
 
-my $AUTO_GENERATED_ENUM_VALUE = 257;
-my $VIRTUAL_TERMINAL_NUMBER = 1;
-# Bison searches for counterexamples only when it reports this many conflicts
-# or fewer, since the search can take seconds per conflict
-my $MAX_COUNTEREXAMPLE_CONFLICTS = 10;
+# The output directory whose files Copy_File backdates before it changes one
+our $backdate_dir;
 
-############################################################################
+# The number of the next token that the .yg file doesn't number itself. Bison numbers them from 257.
+my $next_token_number = 257;
+
+# The number in the name of the next VIRTUAL_TERMINAL_<n>, made for each literal token in the grammar's rules
+my $next_virtual_terminal = 1;
+
+# How many terminals or nonterminals are implemented in each generated .cc file
+my $RULES_PER_FILE = 50;
+
+# The base name of each terminal's header in src/model/terminal_rules and each nonterminal's in
+# src/model/nonterminal_rules. See Rule_File_Names.
+my %rule_file_name;
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub dprint;
 sub report_and_exit;
@@ -42,26 +57,21 @@ sub report_and_exit;
 
   my ($grammar_filename, $terminal_filename) = Get_Options_And_Arguments();
 
-  Print_Debug_Information($grammar_filename,$terminal_filename);
+  Print_Debug_Information($grammar_filename, $terminal_filename);
 
   Initialize();
 
   print "Parsing grammars...\n";
 
-  my $grammar =
-    Build_Nonterminal_Grammar($grammar_filename);
-  my $terminal_data =
-    Build_Terminal_Grammar($terminal_filename,$grammar);
+  my $grammar = Build_Nonterminal_Grammar($grammar_filename);
+  my $terminal_data = Build_Terminal_Grammar($terminal_filename, $grammar);
 
   dprint "Post-processed nonterminal grammar:\n";
-  dprint map { "  $_\n" } split /\n/, Dumper($grammar)
-    if $opts{'d'};
+  dprint map { "  $_\n" } split /\n/, Dumper($grammar) if $opts{'d'};
   dprint "Terminal information:\n";
-  dprint map { "  $_\n" } split /\n/, Dumper($terminal_data)
-    if $opts{'d'};
+  dprint map { "  $_\n" } split /\n/, Dumper($terminal_data) if $opts{'d'};
 
-  Write_Cpp_Generator_code($grammar,$terminal_data,$grammar_filename,
-    $terminal_filename);
+  Write_Cpp_Generator_code($grammar, $terminal_data, $grammar_filename, $terminal_filename);
 
   Build_Code() if $opts{'m'};
 
@@ -88,10 +98,9 @@ sub report_and_exit;
   exit 0;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Print a nice error message before exiting
-
 sub report_and_exit
 {
   my $message = shift;
@@ -101,16 +110,14 @@ sub report_and_exit
   exit 1;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Outputs debug messages with the -D flag. Be sure to return 1 so code like
-# 'dprint "blah\n" and exit' works.
-
+# Outputs debug messages with the -D flag. Be sure to return 1 so code like 'dprint "blah\n" and exit' works.
 sub dprint
 {
   return 1 unless $opts{'d'};
 
-  my $message = join '',@_;
+  my $message = join '', @_;
 
   foreach my $line (split /\n/, $message)
   {
@@ -120,7 +127,7 @@ sub dprint
   return 1;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Print_Debug_Information
 {
@@ -142,12 +149,11 @@ sub Print_Debug_Information
   dprint "Command line was (special characters not escaped):";
   dprint "  $command_line";
 
-  dprint "Text::Template VERSION: $Text::Template::VERSION"
-    if defined $Text::Template::VERSION;
-  dprint "Parse::Yapp VERSION: $Parse::Yapp::VERSION"
-    if defined $Parse::Yapp::VERSION;
+  dprint "Text::Template VERSION: $Text::Template::VERSION" if defined $Text::Template::VERSION;
+  dprint "Parse::Yapp VERSION: $Parse::Yapp::VERSION" if defined $Parse::Yapp::VERSION;
 
   dprint "Options are:";
+
   foreach my $i (sort keys %opts)
   {
     if (defined $opts{$i})
@@ -161,6 +167,7 @@ sub Print_Debug_Information
   }
 
   dprint "INC is:";
+
   foreach my $i (@INC)
   {
     dprint "  $i";
@@ -172,21 +179,25 @@ sub Print_Debug_Information
   $terminal_filename = '<NONE>' unless defined $terminal_filename;
   dprint "Terminal specification file:";
   dprint "  $terminal_filename";
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Check_Help_Or_Usage
 {
   print usage() and exit if $#ARGV >= 0 && $ARGV[0] eq '--help';
   print "$VERSION\n" and exit if $#ARGV >= 0 && $ARGV[0] eq '--version';
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub usage
 {
-<<EOF;
+  return <<EOF;
 usage: $0 [--help|--version] [-X] [-bcdfFm]
   [-o <output directory>] [-u <input user code directory>]
   [-C "<compiler flags>"] [-L "<linker flags>"]
@@ -213,7 +224,7 @@ EOF
 
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Get_Options_And_Arguments
 {
@@ -246,7 +257,7 @@ sub Get_Options_And_Arguments
   # Make sure no unknown flags were given
   foreach my $option (keys %opts)
   {
-    unless (grep {/^$option$/} @valid_options)
+    unless (grep { /^$option$/ } @valid_options)
     {
       report_and_exit("Invalid option \"$option\".\n\n" . usage());
     }
@@ -255,27 +266,23 @@ sub Get_Options_And_Arguments
   report_and_exit("-n needs a positive number of strings.\n\n" . usage())
     if defined $opts{'n'} && $opts{'n'} !~ /^[1-9][0-9]*$/;
 
-  report_and_exit("-n only makes sense with -r.\n\n" . usage())
-    if defined $opts{'n'} && !defined $opts{'r'};
+  report_and_exit("-n only makes sense with -r.\n\n" . usage()) if defined $opts{'n'} && !defined $opts{'r'};
 
-  report_and_exit("-S needs a number.\n\n" . usage())
-    if defined $opts{'S'} && $opts{'S'} !~ /^[0-9]+$/;
+  report_and_exit("-S needs a number.\n\n" . usage()) if defined $opts{'S'} && $opts{'S'} !~ /^[0-9]+$/;
 
-  report_and_exit("-R only makes sense with -r, and not with -n.\n\n" .
-      usage())
+  report_and_exit("-R only makes sense with -r, and not with -n.\n\n" . usage())
     if $opts{'R'} && (!defined $opts{'r'} || defined $opts{'n'});
 
   report_and_exit("-S only makes sense with -n or -R.\n\n" . usage())
     if defined $opts{'S'} && !defined $opts{'n'} && !$opts{'R'};
 
   report_and_exit("Invalid arguments.\n\n" . usage())
-    unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i ||
-           $#ARGV == 1 && $ARGV[0] =~ /\.yg$/i && $ARGV[1] =~ /\.lg$/i;
+    unless $#ARGV == 0 && $ARGV[0] =~ /\.yg$/i || $#ARGV == 1 && $ARGV[0] =~ /\.yg$/i && $ARGV[1] =~ /\.lg$/i;
 
-  return ($ARGV[0],$ARGV[1]);
+  return ($ARGV[0], $ARGV[1]);
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Initialize
 {
@@ -285,20 +292,17 @@ sub Initialize
   {
     if (-e $opts{'u'})
     {
-      report_and_exit "Input $opts{'u'} exists but is not a directory\n"
-        unless -d $opts{'u'};
+      report_and_exit "Input $opts{'u'} exists but is not a directory\n" unless -d $opts{'u'};
     }
     else
     {
-      report_and_exit "Input directory $opts{'u'} does not exist\n"
-        unless -d $opts{'u'};
+      report_and_exit "Input directory $opts{'u'} does not exist\n" unless -d $opts{'u'};
     }
   }
 
   if ($opts{'d'})
   {
-    eval { require Data::Dumper; 1 }
-      or report_and_exit "Couldn't load Data::Dumper: $@";
+    eval { require Data::Dumper; 1 } or report_and_exit "Couldn't load Data::Dumper: $@";
     Data::Dumper->import;
     $Data::Dumper::Sortkeys = 1;
     # To prevent warning about variable being used only once
@@ -310,9 +314,11 @@ sub Initialize
   $opts{'o'} = Parse_Output_Flag($opts{'o'});
 
   Check_Programs();
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Stop before doing any work if a program that this run needs is missing
 sub Check_Programs
@@ -334,14 +340,12 @@ sub Check_Programs
 
   return unless @missing;
 
-  my $message = "yagg can't find these programs in your PATH: @missing\n" .
-    "Install them, or set the YAGG_<NAME> environment variable (for example\n" .
-    "YAGG_MAKE or YAGG_CXX) to the program's path. yagg needs GNU make.\n";
-
-  report_and_exit $message;
+  report_and_exit "yagg can't find these programs in your PATH: @missing\n"
+    . "Install them, or set the YAGG_<NAME> environment variable (for example YAGG_MAKE or YAGG_CXX) to the program's\n"
+    . "path. yagg needs GNU make.\n";
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Parse_Output_Flag
 {
@@ -365,7 +369,7 @@ sub Parse_Output_Flag
   }
   elsif ($unparsed_path =~ /::/)
   {
-    if($unparsed_path_with_protocol =~ /::\//)
+    if ($unparsed_path_with_protocol =~ /::\//)
     {
       $need_to_drop_slash = 0;
       $unparsed_path_with_protocol =~ s!::!!;
@@ -379,7 +383,7 @@ sub Parse_Output_Flag
   }
   elsif ($unparsed_path =~ /:/)
   {
-    if($unparsed_path_with_protocol =~ /:\//)
+    if ($unparsed_path_with_protocol =~ /:\//)
     {
       $need_to_drop_slash = 0;
       $unparsed_path_with_protocol =~ s!:!!;
@@ -393,16 +397,19 @@ sub Parse_Output_Flag
   }
   else
   {
-    $unparsed_path_with_protocol = "file:$unparsed_path_with_protocol";
+    # A local path is used as it is: as a URI, its spaces and % characters would be escaped
+    $parsed{'scheme'} = 'file';
+    $parsed{'path'} = $unparsed_path;
+
+    return \%parsed;
   }
 
   my $uri = URI->new($unparsed_path_with_protocol);
 
   $parsed{'scheme'} = $uri->scheme;
-  $parsed{'path'} = $uri->path;
+  $parsed{'path'} = URI::Escape::uri_unescape($uri->path);
   $parsed{'user'} = $uri->user if $uri->can('user');
-  $parsed{'host'} = $uri->host
-    if $uri->can('host') && defined $uri->host && $uri->host ne '';
+  $parsed{'host'} = $uri->host if $uri->can('host') && defined $uri->host && $uri->host ne '';
   $parsed{'port'} = $uri->port if $uri->can('port');
 
   $parsed{'path'} =~ s/^\/// if $need_to_drop_slash;
@@ -410,11 +417,9 @@ sub Parse_Output_Flag
   return \%parsed;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Reads grammars from one or more files, creating a grammar data structure
-# which is then returned.
-
+# Reads grammars from one or more files, creating a grammar data structure which is then returned.
 sub Build_Nonterminal_Grammar
 {
   my $filename = shift;
@@ -423,11 +428,11 @@ sub Build_Nonterminal_Grammar
 
   {
     local $/ = undef;
-    open my $grammar_fh, '<', $filename or report_and_exit $!;
+    open my $grammar_fh, '<', $filename or report_and_exit "Can't read $filename: $!\n";
     $grammar_text = <$grammar_fh>;
     close $grammar_fh;
   }
-  
+
   # Parse the grammar
   my $raw_grammar = yagg::Grammar->new(input => $grammar_text);
 
@@ -437,7 +442,7 @@ sub Build_Nonterminal_Grammar
   return $grammar;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Returns a hash containing:
 # - TERMINALS: the terminals of the grammar, as a list
@@ -453,21 +458,19 @@ sub Build_Nonterminal_Grammar
 #     was specified (undo code, line number)
 # - RETURN_TYPES: A mapping from nonterminal names to return types, or
 #   undef if there isn't one in the union
-
 sub Post_Process_Grammar
 {
   my $yapp_grammar = shift;
 
   my $grammar = $yapp_grammar->{GRAMMAR};
 
-  # Compute the starting nonterminal, storing it in the hash as
-  # STARTING_RULE. Then delete all references to it in the $grammar
-  # object.
+  # Compute the starting nonterminal, storing it in the hash as STARTING_RULE. Then delete all references to it in the
+  # $grammar object.
   {
     my $starting_rule;
 
     # Delete the $start grammar rule
-    for (my $i=0; $i <= $#{$grammar->{'RULES'}}; $i++)
+    for (my $i = 0; $i <= $#{$grammar->{'RULES'}}; $i++)
     {
       if ($grammar->{'RULES'}[$i][0] eq '$start')
       {
@@ -483,7 +486,7 @@ sub Post_Process_Grammar
     # Subtract 1 from the NTERM list
     foreach my $nonterminal (keys %{$grammar->{'NTERM'}})
     {
-      foreach my $i (0..$#{$grammar->{'NTERM'}{$nonterminal}})
+      foreach my $i (0 .. $#{$grammar->{'NTERM'}{$nonterminal}})
       {
         $grammar->{'NTERM'}{$nonterminal}[$i]--;
       }
@@ -493,39 +496,34 @@ sub Post_Process_Grammar
   }
 
   # The grammar as written, for the ambiguity check, which gives it to bison
-  $grammar->{'BISON_RULES'} =
-    [ map { [ $_->[0], [ @{ $_->[1] } ], $_->[2] ] } @{ $grammar->{'RULES'} } ];
-  $grammar->{'BISON_TOKENS'} = { map { $_ => 1 }
-    grep { !/(^\0|^error$)/ } keys %{ $grammar->{'TERM'} } };
-  $grammar->{'BISON_PRECEDENCE'} = { map { $_ => $grammar->{'TERM'}{$_} }
-    grep { defined $grammar->{'TERM'}{$_} } keys %{ $grammar->{'TERM'} } };
+  $grammar->{'BISON_RULES'} = [map { [$_->[0], [@{$_->[1]}], $_->[2]] } @{$grammar->{'RULES'}}];
+  $grammar->{'BISON_TOKENS'} = {map { $_ => 1 } grep { !/(^\0|^error$)/ } keys %{$grammar->{'TERM'}}};
+  $grammar->{'BISON_PRECEDENCE'} =
+    {map { $_ => $grammar->{'TERM'}{$_} } grep { defined $grammar->{'TERM'}{$_} } keys %{$grammar->{'TERM'}}};
 
   Specialize_For_Parser($grammar);
 
-  # Compute the terminals and nonterminals
-  # A token that no rule uses, such as one that only names a precedence level
-  # for %prec, needs no values
-  my %used = map { $_ => 1 } map { @{ $_->[1] } } @{ $grammar->{'RULES'} };
-  $grammar->{'TERMINALS'} = [grep { !/(^\0|^error$)/ && $used{$_} }
-    keys %{$grammar->{'TERM'}}];
+  # Compute the terminals and nonterminals. A token that no rule uses, such as one that only names a precedence level
+  # for %prec, needs no values.
+  my %used = map { $_ => 1 } map { @{$_->[1]} } @{$grammar->{'RULES'}};
+  $grammar->{'TERMINALS'} = [grep { !/(^\0|^error$)/ && $used{$_} } keys %{$grammar->{'TERM'}}];
   $grammar->{'NONTERMINALS'} = [sort keys %{$grammar->{'NTERM'}}];
 
-  # Remove any error rules, and any rules with empty productions that result
-  # from them
-  for (my $i=0; $i <= $#{ $grammar->{'RULES'} }; $i++)
+  # Remove any error rules, and any rules with empty productions that result from them
+  for (my $i = 0; $i <= $#{$grammar->{'RULES'}}; $i++)
   {
-    if (scalar (grep { $_ eq 'error' } @{ $grammar->{'RULES'}[$i][1] }) > 0)
+    if (scalar(grep { $_ eq 'error' } @{$grammar->{'RULES'}[$i][1]}) > 0)
     {
       splice(@{$grammar->{'RULES'}}, $i, 1);
       $i--;
     }
   }
 
-  # Drop tokens that no rule uses, such as one declared only for %prec, as
-  # in "%left NEG". They are never generated, so they need no .lg definition.
+  # Drop tokens that no rule uses, such as one declared only for %prec, as in "%left NEG". They are never generated, so
+  # they need no .lg definition.
   {
-    my %used = map { map { $_ => 1 } @{ $_->[1] } } @{ $grammar->{'RULES'} };
-    $grammar->{'TERMINALS'} = [grep { $used{$_} } @{ $grammar->{'TERMINALS'} }];
+    my %used = map { map { $_ => 1 } @{$_->[1]} } @{$grammar->{'RULES'}};
+    $grammar->{'TERMINALS'} = [grep { $used{$_} } @{$grammar->{'TERMINALS'}}];
   }
 
   # Delete old stuff we don't need
@@ -552,16 +550,14 @@ sub Post_Process_Grammar
     }
   }
 
-  # %define api.value.type: variant or union (a <tag> is a type), or
-  # {type}, the type of every value
+  # %define api.value.type: variant or union (a <tag> is a type), or {type}, the type of every value
   my $value_type = $grammar->{'VALUE_TYPE'};
 
-  # The <member> each symbol was given by %token, %type, %left, %right or
-  # %nonassoc, as the parser found them
+  # The <member> each symbol was given by %token, %type, %left, %right or %nonassoc, as the parser found them
   {
     my %return_types;
 
-    foreach my $symbol (keys %{ $grammar->{'TYPES'} })
+    foreach my $symbol (keys %{$grammar->{'TYPES'}})
     {
       my $member = $grammar->{'TYPES'}{$symbol};
 
@@ -574,8 +570,7 @@ sub Post_Process_Grammar
         $return_types{$symbol} = 'int';
       }
       # With %define api.value.type variant or union, a <tag> is a type
-      elsif (defined $value_type &&
-        ($value_type eq 'variant' || $value_type eq 'union'))
+      elsif (defined $value_type && ($value_type eq 'variant' || $value_type eq 'union'))
       {
         $return_types{$symbol} = $member;
       }
@@ -594,20 +589,17 @@ sub Post_Process_Grammar
 
   # With %define api.value.type {type}, every nonterminal has that type
   my $default_type;
-  $default_type = $1
-    if defined $value_type && $value_type =~ /^\{\s*(.*?)\s*\}$/s;
+  $default_type = $1 if defined $value_type && $value_type =~ /^\{\s*(.*?)\s*\}$/s;
 
-  # Without %union or %define api.value.type, every value has type YYSTYPE,
-  # as in yacc: int, unless the grammar's code says "#define YYSTYPE double"
-  # or the like. The generated code defines it as int if the code doesn't.
-  # Only nonterminals whose values are used get it, since one without a
-  # type can share its strings (see Generate_Nonterminals).
+  # Without %union or %define api.value.type, every value has type YYSTYPE, as in yacc: int, unless the grammar's code
+  # says "#define YYSTYPE double" or the like. The generated code defines it as int if the code doesn't. Only
+  # nonterminals whose values are used get it, since one without a type can share its strings (see
+  # Generate_Nonterminals).
   if (!defined $value_type && !defined $union)
   {
     foreach my $nonterminal (Nonterminals_With_Used_Values($grammar))
     {
-      ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = 'YYSTYPE'
-        unless exists ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
+      ${$grammar->{'RETURN_TYPES'}}{$nonterminal} = 'YYSTYPE' unless exists ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
     }
   }
 
@@ -617,33 +609,29 @@ sub Post_Process_Grammar
       unless exists ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
   }
 
-  # A mid-rule action's value needs a type, from <type>{ ... }, $<type>$ in
-  # the action, or $<type>n in an action after it
+  # A mid-rule action's value needs a type, from <type>{ ... }, $<type>$ in the action, or $<type>n in an action after
+  # it
   {
-    my %mid_rule_lines = map { $_->[0] => $_->[3][1] }
-      grep { defined $_->[4] } @{ $grammar->{'RULES'} };
+    my %mid_rule_lines = map { $_->[0] => $_->[3][1] } grep { defined $_->[4] } @{$grammar->{'RULES'}};
 
-    foreach my $rule (@{ $grammar->{'RULES'} })
+    foreach my $rule (@{$grammar->{'RULES'}})
     {
       next unless defined $rule->[3] && defined $rule->[3][0];
 
       my @uses;
-      push @uses, $rule->[0]
-        if defined $rule->[4] && $rule->[3][0] =~ /\$\$/;
+      push @uses, $rule->[0] if defined $rule->[4] && $rule->[3][0] =~ /\$\$/;
       my $symbols = defined $rule->[4] ? Previous_Symbols($rule) : $rule->[1];
       foreach my $n ($rule->[3][0] =~ /\$(\d+)\b/g)
       {
-        push @uses, $symbols->[$n-1]
-          if $n >= 1 && defined $symbols->[$n-1] &&
-             exists $mid_rule_lines{$symbols->[$n-1]};
+        push @uses, $symbols->[$n - 1]
+          if $n >= 1 && defined $symbols->[$n - 1] && exists $mid_rule_lines{$symbols->[$n - 1]};
       }
 
       foreach my $mid_rule (@uses)
       {
-        report_and_exit "The mid-rule action at line " .
-          "$mid_rule_lines{$mid_rule} has no type, but the action at line " .
-          "$rule->[3][1] uses its value.\nGive it one with <type>{ ... }, " .
-          "\$<type>\$ in the action, or \$<type>n where it is used.\n"
+        report_and_exit "The mid-rule action at line $mid_rule_lines{$mid_rule} has no type, but the action at line "
+          . "$rule->[3][1] uses its value.\n"
+          . "Give it one with <type>{ ... }, \$<type>\$ in the action, or \$<type>n where it is used.\n"
           unless defined $grammar->{'RETURN_TYPES'}{$mid_rule};
       }
     }
@@ -653,8 +641,7 @@ sub Post_Process_Grammar
 
   Compute_Production_Lengths($grammar);
 
-  # Sort everything so that it's easier to compare the grammars during
-  # debugging
+  # Sort everything so that it's easier to compare the grammars during debugging
   {
     @{$grammar->{'NONTERMINALS'}} = sort @{$grammar->{'NONTERMINALS'}};
     @{$grammar->{'TERMINALS'}} = sort @{$grammar->{'TERMINALS'}};
@@ -663,20 +650,18 @@ sub Post_Process_Grammar
   return $grammar;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# The nonterminals whose values an action uses: as $$ in their own rules, as
-# $n in a rule that uses them, or through the default action $$ = $1 of one
-# of those.
-
+# The nonterminals whose values an action uses: as $$ in their own rules, as $n in a rule that uses them, or through the
+# default action $$ = $1 of one of those.
 sub Nonterminals_With_Used_Values
 {
   my $grammar = shift;
 
-  my %is_nonterminal = map { $_ => 1 } @{ $grammar->{'NONTERMINALS'} };
+  my %is_nonterminal = map { $_ => 1 } @{$grammar->{'NONTERMINALS'}};
   my %used;
 
-  foreach my $rule (@{ $grammar->{'RULES'} })
+  foreach my $rule (@{$grammar->{'RULES'}})
   {
     my ($lhs, $rhs, undef, $action) = @$rule;
     my $code = ref $action ? $action->[0] : undef;
@@ -698,7 +683,7 @@ sub Nonterminals_With_Used_Values
   {
     $changed = 0;
 
-    foreach my $rule (@{ $grammar->{'RULES'} })
+    foreach my $rule (@{$grammar->{'RULES'}})
     {
       my ($lhs, $rhs, undef, $action) = @$rule;
 
@@ -711,50 +696,44 @@ sub Nonterminals_With_Used_Values
     }
   }
 
-  return grep { $used{$_} } @{ $grammar->{'NONTERMINALS'} };
+  return grep { $used{$_} } @{$grammar->{'NONTERMINALS'}};
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# The nonterminal that each nonterminal made by Specialize_For_Parser was
-# made from, so that messages can use the grammar's own names
+# The nonterminal that each nonterminal made by Specialize_For_Parser was made from, so that messages can use the
+# grammar's own names
 my %precedence_original;
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Bison chooses one parse where the grammar allows several: by precedence and
-# associativity, by %prec, and in an unresolved conflict by shifting or by
-# reducing the earliest rule. The generator should print only the trees that
-# bison's parser builds. This rewrites the grammar so that it derives exactly
-# those trees, using Parse::Yapp's LALR(1) tables, which are bison's.
+# Bison chooses one parse where the grammar allows several: by precedence and associativity, by %prec, and in an
+# unresolved conflict by shifting or by reducing the earliest rule. The generator should print only the trees that
+# bison's parser builds. This rewrites the grammar so that it derives exactly those trees, using Parse::Yapp's LALR(1)
+# tables, which are bison's.
 #
-# Each nonterminal A becomes copies A(p, f, L): the subtrees of A that the
-# parser builds starting in state p, whose first token is f (or that are
-# empty), when the token after them is L. A copy has a production only where
-# every shift and reduce the parser does over it is the one the tree needs.
-# The parser can choose differently from the tree only at a conflict point,
-# a state and token where bison discarded an action, so only those are
-# checked. Tokens that act alike at every conflict point are one class, and
-# f and L are tracked only for copies whose trees they can change. Copies
-# that derive the same trees are then merged, as in DFA minimization. A
-# grammar without conflicts is left as it is.
-
+# Each nonterminal A becomes copies A(p, f, L): the subtrees of A that the parser builds starting in state p, whose
+# first token is f (or that are empty), when the token after them is L. A copy has a production only where every shift
+# and reduce the parser does over it is the one the tree needs. The parser can choose differently from the tree only at
+# a conflict point, a state and token where bison discarded an action, so only those are checked. Tokens that act alike
+# at every conflict point are one class, and f and L are tracked only for copies whose trees they can change. Copies
+# that derive the same trees are then merged, as in DFA minimization. A grammar without conflicts is left as it is.
 sub Specialize_For_Parser
 {
   my $grammar = shift;
 
-  my @starts = ($grammar->{'STARTING_RULE'}, @{ $grammar->{'OTHER_STARTS'} || [] });
+  my @starts = ($grammar->{'STARTING_RULE'}, @{$grammar->{'OTHER_STARTS'} || []});
 
-  my @rules = @{ $grammar->{'RULES'} };
+  my @rules = @{$grammar->{'RULES'}};
   my %rules_of;
-  push @{ $rules_of{ $rules[$_][0] } }, $_ foreach 0 .. $#rules;
+  push @{$rules_of{$rules[$_][0]}}, $_ foreach 0 .. $#rules;
 
-  my %term = %{ $grammar->{'TERM'} || {} };
+  my %term = %{$grammar->{'TERM'} || {}};
   my %is_term = map { $_ => 1 } keys %term;
 
-  my %copies;      # copy name => [ [ rule index, [ symbols ] ], ... ]
-  my %original;    # copy name => nonterminal
-  my %root_copies; # start => [ copy names ]
+  my %copies;  # copy name => [ [ rule index, [ symbols ] ], ... ]
+  my %original;  # copy name => nonterminal
+  my %root_copies;  # start => [ copy names ]
 
   foreach my $run (0 .. $#starts)
   {
@@ -767,8 +746,8 @@ sub Specialize_For_Parser
     # No conflict reachable from this start symbol: nothing to do for it
     next unless %$cp;
 
-    my $result = Specialized_Copies($grammar, \@rules, \%rules_of, \%is_term,
-      $start, $states, $cp, $yapp_rule_of, $eof, "r$run");
+    my $result =
+      Specialized_Copies($grammar, \@rules, \%rules_of, \%is_term, $start, $states, $cp, $yapp_rule_of, $eof, "r$run");
 
     my ($copies, $roots) = @$result;
     foreach my $name (keys %$copies)
@@ -776,46 +755,45 @@ sub Specialize_For_Parser
       $copies{$name} = $copies->{$name};
       ($original{$name}) = $name =~ /^(.*?)\0/;
     }
+
     $root_copies{$start} = $roots;
   }
 
   return 0 unless %copies;
 
-  # Merge copies that derive the same trees: refine a partition of them
-  # until copies in one class have the same productions, up to the classes
-  # of their children
+  # Merge copies that derive the same trees: refine a partition of them until copies in one class have the same
+  # productions, up to the classes of their children
   my %class = map { $_ => $original{$_} } keys %copies;
-  my $count = scalar keys %{{ reverse %class }};
+  my $count = scalar keys %{{reverse %class}};
   while (1)
   {
     my (%id_of_signature, %new_class);
     foreach my $copy (sort keys %copies)
     {
-      my $signature = join "\n", $class{$copy}, sort map {
-        join ' ', $_->[0], map { exists $class{$_} ? "<$class{$_}>" : $_ }
-          @{ $_->[1] } } @{ $copies{$copy} };
-      $id_of_signature{$signature} = scalar keys %id_of_signature
-        unless exists $id_of_signature{$signature};
+      my @productions =
+        map { join ' ', $_->[0], map { exists $class{$_} ? "<$class{$_}>" : $_ } @{$_->[1]} } @{$copies{$copy}};
+      my $signature = join "\n", $class{$copy}, sort @productions;
+      $id_of_signature{$signature} = scalar keys %id_of_signature unless exists $id_of_signature{$signature};
       $new_class{$copy} = $id_of_signature{$signature};
     }
+
     %class = %new_class;
     my $new_count = scalar keys %id_of_signature;
     last if $new_count == $count;
     $count = $new_count;
   }
 
-  # Name each class. The start symbol's root copies become the start symbol
-  # itself, with all their productions. Otherwise the first class of a
-  # nonterminal, in the order the copies were made, keeps its name, and the
-  # others get a numbered one.
-  my %names_in_use = map { $_ => 1 } keys %{ $grammar->{'NTERM'} }, keys %term;
+  # Name each class. The start symbol's root copies become the start symbol itself, with all their productions.
+  # Otherwise the first class of a nonterminal, in the order the copies were made, keeps its name, and the others get a
+  # numbered one.
+  my %names_in_use = map { $_ => 1 } keys %{$grammar->{'NTERM'}}, keys %term;
   my %name_of_class;
   my %number;
 
   foreach my $start (@starts)
   {
     next unless $root_copies{$start};
-    $name_of_class{ $class{$_} } = $start foreach @{ $root_copies{$start} };
+    $name_of_class{$class{$_}} = $start foreach @{$root_copies{$start}};
   }
 
   my %named;
@@ -836,6 +814,7 @@ sub Specialize_For_Parser
       } while $names_in_use{$name};
       $precedence_original{$name} = $nonterminal;
     }
+
     $named{$nonterminal} = 1;
     $name_of_class{$class} = $name;
   }
@@ -845,19 +824,17 @@ sub Specialize_For_Parser
   my %done;
   foreach my $copy (sort { Copy_Order($a, $b) } keys %copies)
   {
-    my $name = $name_of_class{ $class{$copy} };
+    my $name = $name_of_class{$class{$copy}};
 
-    foreach my $production (@{ $copies{$copy} })
+    foreach my $production (@{$copies{$copy}})
     {
       my ($rule_index, $symbols) = @$production;
-      my @rhs = map { exists $class{$_} ? $name_of_class{ $class{$_} } : $_ }
-        @$symbols;
+      my @rhs = map { exists $class{$_} ? $name_of_class{$class{$_}} : $_ } @$symbols;
 
-      next if $done{$name}{ join ' ', $rule_index, @rhs }++;
+      next if $done{$name}{join ' ', $rule_index, @rhs}++;
 
       my $rule = $rules[$rule_index];
-      push @{ $new_rules_of{ $original{$copy} } },
-        [ $name, \@rhs, undef, @{$rule}[3 .. $#$rule] ];
+      push @{$new_rules_of{$original{$copy}}}, [$name, \@rhs, undef, @{$rule}[3 .. $#$rule]];
     }
   }
 
@@ -868,24 +845,24 @@ sub Specialize_For_Parser
     my $nonterminal = $rule->[0];
     if ($new_rules_of{$nonterminal})
     {
-      push @all, @{ $new_rules_of{$nonterminal} }
-        unless $placed{$nonterminal}++;
+      push @all, @{$new_rules_of{$nonterminal}} unless $placed{$nonterminal}++;
       next;
     }
+
     push @all, $rule;
   }
-  @{ $grammar->{'RULES'} } = @all;
 
-  # A mid-rule action's rule refers to its enclosing rule, for the symbols
-  # before it. Point each copy of one at a copy of the enclosing rule that
-  # uses it, whose symbols have the same types.
+  @{$grammar->{'RULES'}} = @all;
+
+  # A mid-rule action's rule refers to its enclosing rule, for the symbols before it. Point each copy of one at a copy
+  # of the enclosing rule that uses it, whose symbols have the same types.
   {
     my %mid_rule_rules;
     foreach my $rules (values %new_rules_of)
     {
       foreach my $rule (@$rules)
       {
-        push @{ $mid_rule_rules{ $rule->[0] } }, $rule if defined $rule->[4];
+        push @{$mid_rule_rules{$rule->[0]}}, $rule if defined $rule->[4];
       }
     }
 
@@ -893,11 +870,11 @@ sub Specialize_For_Parser
     {
       foreach my $rule (@$rules)
       {
-        foreach my $k (0 .. $#{ $rule->[1] })
+        foreach my $k (0 .. $#{$rule->[1]})
         {
           my $symbol = $rule->[1][$k];
           next unless $mid_rule_rules{$symbol};
-          $_->[4] = [ $rule, $k ] foreach @{ $mid_rule_rules{$symbol} };
+          $_->[4] = [$rule, $k] foreach @{$mid_rule_rules{$symbol}};
         }
       }
     }
@@ -912,15 +889,19 @@ sub Specialize_For_Parser
       if $grammar->{'TYPES'} && exists $grammar->{'TYPES'}{$nonterminal};
   }
 
-  dprint "Specialized for the parser: " . scalar(keys %copies) .
-    " copies merged into " . scalar(keys %{{ reverse %name_of_class }}) .
-    " nonterminals, " . scalar(@all) . " rules (was " . scalar(@rules) . ")";
+  my $copy_count = keys %copies;
+  my $class_count = keys %{{reverse %name_of_class}};
+  my ($new_rule_count, $old_rule_count) = (scalar @all, scalar @rules);
+
+  dprint "Specialized for the parser: $copy_count copies merged into $class_count nonterminals, $new_rule_count rules "
+    . "(was $old_rule_count)";
 
   return 1;
 }
 
-# Copies in the order they were made: by run, then by their number
+#-----------------------------------------------------------------------------------------------------------------------
 
+# Copies in the order they were made: by run, then by their number
 sub Copy_Order
 {
   my ($a, $b) = @_;
@@ -929,28 +910,26 @@ sub Copy_Order
   return $ra cmp $rb || $na <=> $nb;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Parse::Yapp's LALR(1) tables for the grammar, with the given start symbol
-# and the grammar's precedence. Returns the states, the conflict points
-# (state => { token => 1 }), and for each of Parse::Yapp's rule numbers the
-# index of the grammar's rule. Undef if Parse::Yapp can't build them.
-
+# Parse::Yapp's LALR(1) tables for the grammar, with the given start symbol and the grammar's precedence. Returns the
+# states, the conflict points (state => { token => 1 }), and for each of Parse::Yapp's rule numbers the index of the
+# grammar's rule. Undef if Parse::Yapp can't build them.
 sub Parser_Tables
 {
   my $grammar = shift;
   my $start = shift;
 
-  my %term = %{ $grammar->{'TERM'} || {} };
+  my %term = %{$grammar->{'TERM'} || {}};
 
-  # Parse::Yapp has no "string" literals, so they get names of their own in
-  # its grammar, and back in its tables
+  # Parse::Yapp has no "string" literals, so they get names of their own in its grammar, and back in its tables
   my (%yapp_name, %name_of);
   my $literals = 0;
   my $yapp = sub
   {
     my $symbol = shift;
     return $symbol unless $symbol =~ /^"/;
+
     unless (exists $yapp_name{$symbol})
     {
       my $name = 'YAGG_LITERAL_' . ++$literals;
@@ -958,27 +937,28 @@ sub Parser_Tables
       $yapp_name{$symbol} = $name;
       $name_of{$name} = $symbol;
     }
+
     return $yapp_name{$symbol};
   };
 
   my $text = '';
-  my @tokens = map { $yapp->($_) }
-    sort grep { !/^\0/ && $_ ne 'error' && !/^'/ } keys %term;
+  my @tokens = map { $yapp->($_) } sort grep { !/^\0/ && $_ ne 'error' && !/^'/ } keys %term;
   $text .= "%token @tokens\n" if @tokens;
 
-  # Precedence levels, lowest first, and a token for each level for %prec.
-  # %precedence has no associativity: bison shifts on a tie.
+  # Precedence levels, lowest first, and a token for each level for %prec. %precedence has no associativity: bison
+  # shifts on a tie.
   my %by_level;
   foreach my $token (sort keys %term)
   {
     next unless defined $term{$token};
-    push @{ $by_level{ $term{$token}[1] } }, $token;
+    push @{$by_level{$term{$token}[1]}}, $token;
   }
+
   my %token_of_level;
   foreach my $level (sort { $a <=> $b } keys %by_level)
   {
-    my @level_tokens = @{ $by_level{$level} };
-    my $assoc = $term{ $level_tokens[0] }[0];
+    my @level_tokens = @{$by_level{$level}};
+    my $assoc = $term{$level_tokens[0]}[0];
     @level_tokens = map { $yapp->($_) } @level_tokens;
     $token_of_level{$level} = $level_tokens[0];
     $assoc = 'RIGHT' if $assoc eq 'PRECEDENCE';
@@ -987,42 +967,37 @@ sub Parser_Tables
 
   $text .= "%start $start\n%%\n";
 
-  # Parse::Yapp wants each nonterminal's rules together, so a nonterminal's
-  # rules all come where its first one is. That changes which rule wins a
-  # reduce/reduce conflict only when the rules of two nonterminals are
-  # interleaved.
+  # Parse::Yapp wants each nonterminal's rules together, so a nonterminal's rules all come where its first one is. That
+  # changes which rule wins a reduce/reduce conflict only when the rules of two nonterminals are interleaved.
   my (%indices_of_rule, %alternatives, @order);
-  foreach my $i (0 .. $#{ $grammar->{'RULES'} })
+  foreach my $i (0 .. $#{$grammar->{'RULES'}})
   {
-    my ($lhs, $rhs, $level) = @{ $grammar->{'RULES'}[$i] };
+    my ($lhs, $rhs, $level) = @{$grammar->{'RULES'}[$i]};
     push @order, $lhs unless $alternatives{$lhs};
     my @yapp_rhs = map { $yapp->($_) } @$rhs;
-    push @{ $alternatives{$lhs} }, "@yapp_rhs" .
-      (defined $level ? " %prec $token_of_level{$level}" : '');
-    push @{ $indices_of_rule{ join ' ', $lhs, @yapp_rhs } }, $i;
+    push @{$alternatives{$lhs}}, "@yapp_rhs" . (defined $level ? " %prec $token_of_level{$level}" : '');
+    push @{$indices_of_rule{join ' ', $lhs, @yapp_rhs}}, $i;
   }
-  $text .= "$_ : " . join("\n  | ", @{ $alternatives{$_} }) . " ;\n"
-    foreach @order;
+
+  $text .= "$_ : " . join("\n  | ", @{$alternatives{$_}}) . " ;\n" foreach @order;
   $text .= "%%\n";
 
   require Parse::Yapp::Lalr;
   my $parser = eval { Parse::Yapp::Lalr->new(input => $text) };
   unless (defined $parser)
   {
-    warn "yagg: warning: Parse::Yapp couldn't build the parser's tables, " .
-      "so strings that bison's parser rejects or parses differently may be " .
-      "generated: $@";
+    warn "yagg: warning: Parse::Yapp couldn't build the parser's tables, "
+      . "so strings that bison's parser rejects or parses differently may be generated: $@";
     return undef;  ## no critic (ProhibitExplicitReturnUndef)
   }
 
-  # Parse::Yapp drops useless rules, so its rules are matched to the
-  # grammar's by their symbols, in order
+  # Parse::Yapp drops useless rules, so its rules are matched to the grammar's by their symbols, in order
   my @yapp_rule_of;
   my $yapp_rules = $parser->{'GRAMMAR'}{'RULES'};
   foreach my $n (1 .. $#$yapp_rules)
   {
-    my ($lhs, $rhs) = @{ $yapp_rules->[$n] };
-    $yapp_rule_of[$n] = shift @{ $indices_of_rule{ join ' ', $lhs, @$rhs } };
+    my ($lhs, $rhs) = @{$yapp_rules->[$n]};
+    $yapp_rule_of[$n] = shift @{$indices_of_rule{join ' ', $lhs, @$rhs}};
   }
 
   # The literals' own names in the tables
@@ -1032,43 +1007,37 @@ sub Parser_Tables
     foreach my $state (@$states)
     {
       my $actions = $state->{'ACTIONS'} or next;
-      $state->{'ACTIONS'} = { map { (exists $name_of{$_} ? $name_of{$_} : $_)
-        => $actions->{$_} } keys %$actions };
+      $state->{'ACTIONS'} = {map { (exists $name_of{$_} ? $name_of{$_} : $_) => $actions->{$_} } keys %$actions};
     }
   }
+
   my $grammar_name = sub { exists $name_of{$_[0]} ? $name_of{$_[0]} : $_[0] };
 
   my %cp;
   my $conflicts = $parser->{'CONFLICTS'};
-  foreach my $state (keys %{ $conflicts->{'SOLVED'} })
+  foreach my $state (keys %{$conflicts->{'SOLVED'}})
   {
-    $cp{$state}{ $grammar_name->($_->[1]) } = 1
-      foreach @{ $conflicts->{'SOLVED'}{$state} };
-  }
-  foreach my $state (keys %{ $conflicts->{'FORCED'}{'DETAIL'} })
-  {
-    $cp{$state}{ $grammar_name->($_->[0]) } = 1
-      foreach @{ $conflicts->{'FORCED'}{'DETAIL'}{$state}{'LIST'} || [] };
+    $cp{$state}{$grammar_name->($_->[1])} = 1 foreach @{$conflicts->{'SOLVED'}{$state}};
   }
 
-  return [ $states, \%cp, \@yapp_rule_of,
-    $yapp_rules->[0][1][-1] ];
+  foreach my $state (keys %{$conflicts->{'FORCED'}{'DETAIL'}})
+  {
+    $cp{$state}{$grammar_name->($_->[0])} = 1 foreach @{$conflicts->{'FORCED'}{'DETAIL'}{$state}{'LIST'} || []};
+  }
+
+  return [$states, \%cp, \@yapp_rule_of, $yapp_rules->[0][1][-1]];
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# The copies of the nonterminals reachable from a start symbol, as
-# [ { copy name => [ [ rule index, [ symbols ] ], ... ] }, [ root copies ] ].
-# A copy's name is its nonterminal's, a NUL, the run and a NUL and its
-# number, in the order the copies are made.
-
+# The copies of the nonterminals reachable from a start symbol, as [ { copy name => [ [ rule index, [ symbols ] ], ... ]
+# }, [ root copies ] ]. A copy's name is its nonterminal's, a NUL, the run and a NUL and its number, in the order the
+# copies are made.
 sub Specialized_Copies
 {
-  my ($grammar, $rules, $rules_of, $is_term, $start, $states, $cp,
-    $yapp_rule_of, $eof, $run) = @_;
+  my ($grammar, $rules, $rules_of, $is_term, $start, $states, $cp, $yapp_rule_of, $eof, $run) = @_;
 
-  # What the parser does in state s with lookahead t: 's' to shift, a rule
-  # index to reduce, or undef for an error
+  # What the parser does in state s with lookahead t: 's' to shift, a rule index to reduce, or undef for an error
   my $action = sub
   {
     my ($s, $t) = @_;
@@ -1092,11 +1061,13 @@ sub Specialized_Copies
   {
     my ($s, $x) = @_;
     return undef unless defined $s;  ## no critic (ProhibitExplicitReturnUndef)
+
     if ($is_term->{$x})
     {
       my $a = $states->[$s]{'ACTIONS'}{$x};
       return defined $a && $a > 0 ? $a : undef;
     }
+
     return $states->[$s]{'GOTOS'}{$x};
   };
 
@@ -1105,24 +1076,23 @@ sub Specialized_Copies
   {
     my ($p, $r) = @_;
     my @q = ($p);
-    push @q, $next_state->($q[-1], $_) foreach @{ $rules->[$r][1] };
+    push @q, $next_state->($q[-1], $_) foreach @{$rules->[$r][1]};
     return @q;
   };
 
   my @terms = sort grep { $_ ne 'error' } keys %$is_term, $eof;
   my @cp_states = sort { $a <=> $b } keys %$cp;
 
-  # Tokens that act alike at every conflict point are one class, named by
-  # the first of them
+  # Tokens that act alike at every conflict point are one class, named by the first of them
   my (%class_of_signature, %cls);
   foreach my $t (@terms)
   {
-    my $signature = join ',', map { $cp->{$_}{$t} ?
-      (defined $action->($_, $t) ? $action->($_, $t) : 'e') : '-' } @cp_states;
-    $class_of_signature{$signature} = $t
-      unless exists $class_of_signature{$signature};
+    my $signature = join ',',
+      map { $cp->{$_}{$t} ? (defined $action->($_, $t) ? $action->($_, $t) : 'e') : '-' } @cp_states;
+    $class_of_signature{$signature} = $t unless exists $class_of_signature{$signature};
     $cls{$t} = $class_of_signature{$signature};
   }
+
   my @lookaheads = sort values %class_of_signature;
 
   # The (nonterminal, state) pairs reachable from the start
@@ -1132,10 +1102,11 @@ sub Specialized_Copies
   {
     my ($A, $p) = @$w;
     next if $reach{$A}{$p}++;
-    foreach my $r (@{ $rules_of->{$A} || [] })
+
+    foreach my $r (@{$rules_of->{$A} || []})
     {
       my $q = $p;
-      foreach my $x (@{ $rules->[$r][1] })
+      foreach my $x (@{$rules->[$r][1]})
       {
         push @work, [$x, $q] unless $is_term->{$x};
         $q = $next_state->($q, $x);
@@ -1149,51 +1120,56 @@ sub Specialized_Copies
   while ($changed)
   {
     $changed = 0;
+
     foreach my $rule (@$rules)
     {
-      next if $nullable{ $rule->[0] };
-      next if grep { $is_term->{$_} || !$nullable{$_} } @{ $rule->[1] };
-      $nullable{ $rule->[0] } = 1;
+      next if $nullable{$rule->[0]};
+      next if grep { $is_term->{$_} || !$nullable{$_} } @{$rule->[1]};
+      $nullable{$rule->[0]} = 1;
       $changed = 1;
     }
   }
 
-  # Whether the token after A's subtree from state p can change which trees
-  # the parser builds (Lrel): when a reduction along A's right edge, through
-  # children that can be empty, happens in a state with a conflict point.
-  # Whether A's first token can (Frel): when it is the token after an
-  # earlier sibling whose Lrel holds, or A starts a parent whose Frel holds.
+  # Whether the token after A's subtree from state p can change which trees the parser builds (Lrel): when a reduction
+  # along A's right edge, through children that can be empty, happens in a state with a conflict point. Whether A's
+  # first token can (Frel): when it is the token after an earlier sibling whose Lrel holds, or A starts a parent whose
+  # Frel holds.
   my (%Lrel, %Frel);
   $changed = 1;
   while ($changed)
   {
     $changed = 0;
+
     foreach my $A (keys %reach)
     {
-      foreach my $p (keys %{ $reach{$A} })
+      foreach my $p (keys %{$reach{$A}})
       {
         next if $Lrel{$A}{$p};
-        RULE: foreach my $r (@{ $rules_of->{$A} })
+      RULE: foreach my $r (@{$rules_of->{$A}})
         {
           my @q = $states_of->($p, $r);
           next unless defined $q[-1];
-          if ($cp->{ $q[-1] })
+
+          if ($cp->{$q[-1]})
           {
             $Lrel{$A}{$p} = 1;
             $changed = 1;
             last;
           }
-          my @x = @{ $rules->[$r][1] };
+
+          my @x = @{$rules->[$r][1]};
           for (my $k = $#x; $k >= 0; $k--)
           {
-            last if $is_term->{ $x[$k] };
-            if ($Lrel{ $x[$k] }{ $q[$k] })
+            last if $is_term->{$x[$k]};
+
+            if ($Lrel{$x[$k]}{$q[$k]})
             {
               $Lrel{$A}{$p} = 1;
               $changed = 1;
               last RULE;
             }
-            last unless $nullable{ $x[$k] };
+
+            last unless $nullable{$x[$k]};
           }
         }
       }
@@ -1204,32 +1180,34 @@ sub Specialized_Copies
   while ($changed)
   {
     $changed = 0;
+
     foreach my $A (keys %reach)
     {
-      foreach my $p (keys %{ $reach{$A} })
+      foreach my $p (keys %{$reach{$A}})
       {
-        foreach my $r (@{ $rules_of->{$A} })
+        foreach my $r (@{$rules_of->{$A}})
         {
           my @q = $states_of->($p, $r);
           next unless defined $q[-1];
-          my @x = @{ $rules->[$r][1] };
+          my @x = @{$rules->[$r][1]};
           my $all_empty_before = 1;
           for (my $k = 0; $k <= $#x; $k++)
           {
             my $need = $all_empty_before && $Frel{$A}{$p};
             for (my $j = $k - 1; $j >= 0 && !$need; $j--)
             {
-              last if $is_term->{ $x[$j] };
-              $need = 1 if $Lrel{ $x[$j] }{ $q[$j] };
-              last unless $nullable{ $x[$j] };
+              last if $is_term->{$x[$j]};
+              $need = 1 if $Lrel{$x[$j]}{$q[$j]};
+              last unless $nullable{$x[$j]};
             }
-            if (!$is_term->{ $x[$k] } && $need && !$Frel{ $x[$k] }{ $q[$k] })
+
+            if (!$is_term->{$x[$k]} && $need && !$Frel{$x[$k]}{$q[$k]})
             {
-              $Frel{ $x[$k] }{ $q[$k] } = 1;
+              $Frel{$x[$k]}{$q[$k]} = 1;
               $changed = 1;
             }
-            $all_empty_before = 0
-              if $is_term->{ $x[$k] } || !$nullable{ $x[$k] };
+
+            $all_empty_before = 0 if $is_term->{$x[$k]} || !$nullable{$x[$k]};
           }
         }
       }
@@ -1239,51 +1217,50 @@ sub Specialized_Copies
   my $fkey = sub { my ($A, $p, $f) = @_; $Frel{$A}{$p} ? $f : '*' };
   my $lkey = sub { my ($A, $p, $L) = @_; $Lrel{$A}{$p} ? $L : '*' };
 
-  # FL{A}{p}{f}{L}: A from state p has a tree whose yield starts with f (''
-  # if empty) that the parser builds when the next token is L
+  # FL{A}{p}{f}{L}: A from state p has a tree whose yield starts with f ('' if empty) that the parser builds when the
+  # next token is L
   my %FL;
 
-  # The ways to finish rule r of A from state p, given the token L after
-  # A: [ first token class, [ symbols ] ], where a symbol is a terminal or
-  # a copy [ B, q, f, L ]. Without $want_symbols, only the distinct firsts.
+  # The ways to finish rule r of A from state p, given the token L after A: [ first token class, [ symbols ] ], where a
+  # symbol is a terminal or a copy [ B, q, f, L ]. Without $want_symbols, only the distinct firsts.
   my $suffixes = sub
   {
     my ($A, $p, $r, $L, $want_symbols) = @_;
-    my @x = @{ $rules->[$r][1] };
+    my @x = @{$rules->[$r][1]};
     my @q = $states_of->($p, $r);
     return () unless defined $q[-1];
     return () unless $ok->($q[-1], $L, $r);
 
-    my @suffixes = ([ '', [] ]);
+    my @suffixes = (['', []]);
     for (my $k = $#x; $k >= 0; $k--)
     {
       my (%seen, @new);
       foreach my $suffix (@suffixes)
       {
         my ($first, $symbols) = @$suffix;
-        if ($is_term->{ $x[$k] })
+        if ($is_term->{$x[$k]})
         {
-          next unless defined $cls{ $x[$k] } && $ok->($q[$k], $x[$k], 's');
-          my $f = $cls{ $x[$k] };
+          next unless defined $cls{$x[$k]} && $ok->($q[$k], $x[$k], 's');
+          my $f = $cls{$x[$k]};
           next if !$want_symbols && $seen{$f}++;
-          push @new, [ $f, $want_symbols ? [ $x[$k], @$symbols ] : [] ];
+          push @new, [$f, $want_symbols ? [$x[$k], @$symbols] : []];
         }
         else
         {
           my $B = $x[$k];
           my $lookahead = $first ne '' ? $first : $L;
-          my $fl = $FL{$B}{ $q[$k] } or next;
+          my $fl = $FL{$B}{$q[$k]} or next;
           my $l = $lkey->($B, $q[$k], $lookahead);
           foreach my $f (sort keys %$fl)
           {
             next unless $fl->{$f}{$l};
             my $new_first = $f ne '' ? $f : $first;
             next if !$want_symbols && $seen{$new_first}++;
-            push @new, [ $new_first,
-              $want_symbols ? [ [ $B, $q[$k], $f, $l ], @$symbols ] : [] ];
+            push @new, [$new_first, $want_symbols ? [[$B, $q[$k], $f, $l], @$symbols] : []];
           }
         }
       }
+
       @suffixes = @new;
       last unless @suffixes;
     }
@@ -1295,11 +1272,12 @@ sub Specialized_Copies
   while ($changed)
   {
     $changed = 0;
+
     foreach my $A (sort keys %reach)
     {
-      foreach my $p (sort { $a <=> $b } keys %{ $reach{$A} })
+      foreach my $p (sort { $a <=> $b } keys %{$reach{$A}})
       {
-        foreach my $r (@{ $rules_of->{$A} })
+        foreach my $r (@{$rules_of->{$A}})
         {
           foreach my $L ($Lrel{$A}{$p} ? @lookaheads : ('*'))
           {
@@ -1320,14 +1298,13 @@ sub Specialized_Copies
   my $name = sub
   {
     my $key = join "\0", @_;
-    $name_of{$key} = "$_[0]\0$run\0" . $number++
-      unless exists $name_of{$key};
+    $name_of{$key} = "$_[0]\0$run\0" . $number++ unless exists $name_of{$key};
     return $name_of{$key};
   };
 
   my (@todo, @roots, %copies);
   my $end = $lkey->($start, 0, $cls{$eof});
-  foreach my $f (sort keys %{ $FL{$start}{0} || {} })
+  foreach my $f (sort keys %{$FL{$start}{0} || {}})
   {
     next unless $FL{$start}{0}{$f}{$end};
     push @todo, [$start, 0, $f, $end];
@@ -1341,27 +1318,28 @@ sub Specialized_Copies
     next if exists $copies{$copy};
     $copies{$copy} = [];
 
-    foreach my $r (@{ $rules_of->{$A} })
+    foreach my $r (@{$rules_of->{$A}})
     {
       foreach my $suffix ($suffixes->($A, $p, $r, $L eq '*' ? $cls{$eof} : $L, 1))
       {
         next unless $fkey->($A, $p, $suffix->[0]) eq $F;
-        my @symbols = map { ref $_ ? do { push @todo, $_; $name->(@$_) } : $_ }
-          @{ $suffix->[1] };
-        push @{ $copies{$copy} }, [ $r, \@symbols ];
+        my @symbols = map {
+          ref $_
+            ? do { push @todo, $_; $name->(@$_) }
+            : $_
+        } @{$suffix->[1]};
+        push @{$copies{$copy}}, [$r, \@symbols];
       }
     }
   }
 
-  return [ \%copies, \@roots ];
+  return [\%copies, \@roots];
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# A symbol's name in the user's grammar, and the same for each word of a
-# string of symbols. A mid-rule action's nonterminal is shown as bison
-# shows it, $@N.
-
+# A symbol's name in the user's grammar, and the same for each word of a string of symbols. A mid-rule action's
+# nonterminal is shown as bison shows it, $@N.
 sub User_Names
 {
   my $text = shift;
@@ -1375,26 +1353,22 @@ sub User_Names
   return $text;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# The lengths of the strings of each nonterminal's productions, in the order
-# of its rules, as PRODUCTION_LENGTHS: "=n" when all the strings of a
-# production have n tokens, and ">=n" otherwise, where n is the length of its
-# shortest string. The generator skips a production at lengths where it has
-# no strings. Both are computed to a fixed point, so recursion through other
-# nonterminals is handled exactly: expr : expr '*' expr | NUMBER gives ">=3"
-# for the first production.
-
+# The lengths of the strings of each nonterminal's productions, in the order of its rules, as PRODUCTION_LENGTHS: "=n"
+# when all the strings of a production have n tokens, and ">=n" otherwise, where n is the length of its shortest string.
+# The generator skips a production at lengths where it has no strings. Both are computed to a fixed point, so recursion
+# through other nonterminals is handled exactly: expr : expr '*' expr | NUMBER gives ">=3" for the first production.
 sub Compute_Production_Lengths
 {
   my $grammar = shift;
 
-  my %shortest = map { $_ => 1 } @{ $grammar->{'TERMINALS'} };
+  my %shortest = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
   # The one length of all of a nonterminal's strings, if they have one
   my %exact = %shortest;
 
   my %rules_of;
-  push @{ $rules_of{ $_->[0] } }, $_ foreach @{ $grammar->{'RULES'} };
+  push @{$rules_of{$_->[0]}}, $_ foreach @{$grammar->{'RULES'}};
 
   # The sum of the symbols' lengths, or undef if one isn't known (yet)
   my $sum = sub
@@ -1406,6 +1380,7 @@ sub Compute_Production_Lengths
       return undef unless defined $length_of->{$symbol};  ## no critic (ProhibitExplicitReturnUndef)
       $total += $length_of->{$symbol};
     }
+
     return $total;
   };
 
@@ -1414,26 +1389,28 @@ sub Compute_Production_Lengths
   {
     $changed = 0;
 
-    foreach my $rule (@{ $grammar->{'RULES'} })
+    foreach my $rule (@{$grammar->{'RULES'}})
     {
       my $length = $sum->(\%shortest, $rule->[1]);
       next unless defined $length;
 
-      if (!defined $shortest{ $rule->[0] } || $length < $shortest{ $rule->[0] })
+      if (!defined $shortest{$rule->[0]} || $length < $shortest{$rule->[0]})
       {
-        $shortest{ $rule->[0] } = $length;
+        $shortest{$rule->[0]} = $length;
         $changed = 1;
       }
     }
 
-    # A nonterminal has one length once all its productions are known to
-    # have the same one. Recursion through a token never gets there.
+    # A nonterminal has one length once all its productions are known to have the same one. Recursion through a token
+    # never gets there.
     foreach my $nonterminal (keys %rules_of)
     {
       next if defined $exact{$nonterminal};
 
-      my %lengths = map { my $length = $sum->(\%exact, $_->[1]);
-        (defined $length ? $length : 'unknown') => 1 } @{ $rules_of{$nonterminal} };
+      my %lengths = map {
+        my $length = $sum->(\%exact, $_->[1]);
+        (defined $length ? $length : 'unknown') => 1
+      } @{$rules_of{$nonterminal}};
       my @lengths = keys %lengths;
       next unless @lengths == 1 && $lengths[0] ne 'unknown';
 
@@ -1442,10 +1419,10 @@ sub Compute_Production_Lengths
     }
   }
 
-  foreach my $nonterminal (@{ $grammar->{'NONTERMINALS'} })
+  foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
     my @lengths;
-    foreach my $rule (@{ $rules_of{$nonterminal} || [] })
+    foreach my $rule (@{$rules_of{$nonterminal} || []})
     {
       my $exact = $sum->(\%exact, $rule->[1]);
       if (defined $exact)
@@ -1454,21 +1431,21 @@ sub Compute_Production_Lengths
         next;
       }
 
-      # A production with a symbol that has no strings has none either: any
-      # bound is right for it
+      # A production with a symbol that has no strings has none either: any bound is right for it
       my $shortest = 0;
-      $shortest += $shortest{$_} || 0 foreach @{ $rule->[1] };
+      $shortest += $shortest{$_} || 0 foreach @{$rule->[1]};
       push @lengths, ">=$shortest";
     }
 
     $grammar->{'PRODUCTION_LENGTHS'}{$nonterminal} = \@lengths;
   }
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Reads terminal grammar, creating a data structure which is then returned.
-
 sub Build_Terminal_Grammar
 {
   my $terminal_filename = shift;
@@ -1482,7 +1459,7 @@ sub Build_Terminal_Grammar
 
     {
       local $/ = undef;
-      open my $grammar_fh, '<', $terminal_filename or report_and_exit $!;
+      open my $grammar_fh, '<', $terminal_filename or report_and_exit "Can't read $terminal_filename: $!\n";
       $file_text = <$grammar_fh>;
       close $grammar_fh;
     }
@@ -1492,85 +1469,68 @@ sub Build_Terminal_Grammar
   }
   else
   {
-    $raw_terminal_data = {
-      'TERMINALS' => {},
-      'OPTIONS' => {},
-      'TAIL' => undef,
-      'HEAD' => []
-    };
+    $raw_terminal_data = {'TERMINALS' => {}, 'OPTIONS' => {}, 'TAIL' => undef, 'HEAD' => []};
   }
 
   # Do some post-processing
   my $terminal_data;
-  ($terminal_data,$grammar) =
-    Post_Process_Terminals($raw_terminal_data,$grammar);
+  ($terminal_data, $grammar) = Post_Process_Terminals($raw_terminal_data, $grammar);
 
   return $terminal_data;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Post_Process_Terminals
 {
   my $terminal_data = shift;
   my $grammar = shift;
 
-  $terminal_data->{'OPTIONS'}{'prefix'} = "yy"
-    unless defined $terminal_data->{'OPTIONS'}{'prefix'};
+  $terminal_data->{'OPTIONS'}{'prefix'} = 'yy' unless defined $terminal_data->{'OPTIONS'}{'prefix'};
 
   # Values given with %token in the grammar file, as in %token VAR [x|y]
   my $grammar_values = delete $grammar->{'TERMINAL_VALUES'} || {};
   foreach my $terminal (sort keys %$grammar_values)
   {
-    report_and_exit "Terminal $terminal has values in both the .yg and the " .
-      ".lg file\n" if exists $terminal_data->{'TERMINALS'}{$terminal};
+    report_and_exit "Terminal $terminal has values in both the .yg and the .lg file\n"
+      if exists $terminal_data->{'TERMINALS'}{$terminal};
 
     $terminal_data->{'TERMINALS'}{$terminal} = $grammar_values->{$terminal};
     $terminal_data->{'TERMINALS'}{$terminal}{'in_grammar_file'} = 1;
   }
 
-  # A token that gets no values from either file prints its alias, as in
-  # %token PLUS "+"
+  # A token that gets no values from either file prints its alias, as in %token PLUS "+"
   my $aliases = delete $grammar->{'ALIASES'} || {};
   foreach my $alias (sort keys %$aliases)
   {
     my $terminal = $aliases->{$alias};
     next if exists $terminal_data->{'TERMINALS'}{$terminal};
-    $terminal_data->{'TERMINALS'}{$terminal} =
-      { 'type' => 'simple', 'data' => $alias };
+    $terminal_data->{'TERMINALS'}{$terminal} = {'type' => 'simple', 'data' => $alias};
   }
 
-  ($grammar,$terminal_data) =
-    Create_Virtual_Terminals($grammar, $terminal_data);
+  ($grammar, $terminal_data) = Create_Virtual_Terminals($grammar, $terminal_data);
 
-
-  # Check that all the terminals have been properly defined in the terminal
-  # file
+  # Check that all the terminals have been properly defined in the terminal file
   foreach my $terminal (@{$grammar->{'TERMINALS'}})
   {
-    report_and_exit "Terminal $terminal is not defined in the .lg file, " .
-      "or with values in a %token declaration\n"
+    report_and_exit "Terminal $terminal is not defined in the .lg file, or with values in a %token declaration\n"
       unless exists $terminal_data->{'TERMINALS'}{$terminal};
   }
 
-
-  # Make all the terminal strings arrays, including those of tokens that the
-  # grammar uses only to name a precedence level for %prec
+  # Make all the terminal strings arrays, including those of tokens that the grammar uses only to name a precedence
+  # level for %prec
   foreach my $terminal (keys %{$terminal_data->{'TERMINALS'}})
   {
-    $terminal_data->{'TERMINALS'}{$terminal}{'data'} =
-      [ $terminal_data->{'TERMINALS'}{$terminal}{'data'} ]
+    $terminal_data->{'TERMINALS'}{$terminal}{'data'} = [$terminal_data->{'TERMINALS'}{$terminal}{'data'}]
       unless ref $terminal_data->{'TERMINALS'}{$terminal}{'data'};
   }
 
+  ($grammar, $terminal_data) = Infer_Terminal_Return_Types($grammar, $terminal_data);
 
-  ($grammar,$terminal_data) =
-    Infer_Terminal_Return_Types($grammar, $terminal_data);
-
-  return ($terminal_data,$grammar);
+  return ($terminal_data, $grammar);
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Infer_Terminal_Return_Types
 {
@@ -1581,7 +1541,7 @@ sub Infer_Terminal_Return_Types
 
   foreach my $terminal (@{$grammar->{'TERMINALS'}})
   {
-    my @strings = @{ $terminal_data->{'TERMINALS'}{$terminal}{'data'} };
+    my @strings = @{$terminal_data->{'TERMINALS'}{$terminal}{'data'}};
 
     if (exists ${$grammar->{'RETURN_TYPES'}}{$terminal})
     {
@@ -1589,8 +1549,7 @@ sub Infer_Terminal_Return_Types
       next;
     }
 
-    # The user's class supplies values of the terminal's declared type, or
-    # strings
+    # The user's class supplies values of the terminal's declared type, or strings
     if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} =~ /class$/)
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'string';
@@ -1602,14 +1561,12 @@ sub Infer_Terminal_Return_Types
     if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} eq 'range')
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} =
-        $terminal_data->{'TERMINALS'}{$terminal}{'kind'} eq 'int' ?
-        'long long' : 'double';
+        $terminal_data->{'TERMINALS'}{$terminal}{'kind'} eq 'int' ? 'long long' : 'double';
       dprint "  $terminal => ${$grammar->{'RETURN_TYPES'}}{$terminal} (a range)";
       next;
     }
 
-    # Try to infer the return type from the strings given by the user. See
-    # the Perl FAQ
+    # Try to infer the return type from the strings given by the user. See the Perl FAQ
     if (scalar(grep { /^'([^'\\]|\\.)'$/ } @strings) == scalar(@strings))
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'char';
@@ -1618,26 +1575,22 @@ sub Infer_Terminal_Return_Types
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'string';
     }
-    # We could check the length and assign a smaller data type, but memory
-    # is cheap
+    # We could check the length and assign a smaller data type, but memory is cheap
     elsif (scalar(grep { /^\d+$/ } @strings) == scalar(@strings))
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'unsigned long int';
     }
-    # We could check the length and assign a smaller data type, but memory
-    # is cheap
+    # We could check the length and assign a smaller data type, but memory is cheap
     elsif (scalar(grep { /^[+-]?\d+$/ } @strings) == scalar(@strings))
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'long int';
     }
-    # We could check the length and assign a smaller data type, but memory
-    # is cheap
+    # We could check the length and assign a smaller data type, but memory is cheap
     elsif (scalar(grep { /^(?=\d|\.\d)\d*(\.\d*)?([Ee]([+-]?\d+))?$/ } @strings) == scalar(@strings))
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'double';
     }
-    # We could check the length and assign a smaller data type, but memory
-    # is cheap
+    # We could check the length and assign a smaller data type, but memory is cheap
     elsif (scalar(grep { /^([+-]?)(?=\d|\.\d)\d*(\.\d*)?([Ee]([+-]?\d+))?$/ } @strings) == scalar(@strings))
     {
       ${$grammar->{'RETURN_TYPES'}}{$terminal} = 'double';
@@ -1651,10 +1604,10 @@ sub Infer_Terminal_Return_Types
     dprint "  $terminal => ${$grammar->{'RETURN_TYPES'}}{$terminal} (inferred from @strings)\n";
   }
 
-  return ($grammar,$terminal_data);
+  return ($grammar, $terminal_data);
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Create_Virtual_Terminals
 {
@@ -1667,53 +1620,45 @@ sub Create_Virtual_Terminals
 
   foreach my $terminal (@{$grammar->{'TERMINALS'}})
   {
-    # Create a virtual terminal if the user provided a constant string or
-    # number in the .yg file.
-    if ($terminal =~ /^'([^'\\]|\\.)+'$/ ||
-        $terminal =~ /^"[^"]*"$/)
+    # Create a virtual terminal if the user provided a constant string or number in the .yg file.
+    if ($terminal =~ /^'([^'\\]|\\.)+'$/ || $terminal =~ /^"[^"]*"$/)
     {
       dprint "  Creating virtual terminal for $terminal";
 
-      $virtual_terminal_map{$terminal} =
-        "VIRTUAL_TERMINAL_$VIRTUAL_TERMINAL_NUMBER";
+      $virtual_terminal_map{$terminal} = "VIRTUAL_TERMINAL_$next_virtual_terminal";
 
-      $terminal_data->{'TERMINALS'}{"VIRTUAL_TERMINAL_$VIRTUAL_TERMINAL_NUMBER"} =
-        {
-          'type' => 'simple',
-          'data' => $terminal,
-        };
+      $terminal_data->{'TERMINALS'}{"VIRTUAL_TERMINAL_$next_virtual_terminal"} =
+        {'type' => 'simple', 'data' => $terminal,};
 
-      $VIRTUAL_TERMINAL_NUMBER++;
+      $next_virtual_terminal++;
     }
   }
 
-  for (my $i=0; $i <= $#{ $grammar->{'TERMINALS'} }; $i++)
+  for (my $i = 0; $i <= $#{$grammar->{'TERMINALS'}}; $i++)
   {
     if (exists $virtual_terminal_map{$grammar->{'TERMINALS'}[$i]})
     {
-      $grammar->{'TERMINALS'}[$i] =
-        $virtual_terminal_map{$grammar->{'TERMINALS'}[$i]};
+      $grammar->{'TERMINALS'}[$i] = $virtual_terminal_map{$grammar->{'TERMINALS'}[$i]};
     }
   }
 
   foreach my $constant_terminal (keys %virtual_terminal_map)
   {
-    for (my $i=0; $i <= $#{ $grammar->{'RULES'} }; $i++)
+    for (my $i = 0; $i <= $#{$grammar->{'RULES'}}; $i++)
     {
-      for (my $j=0; $j <= $#{ $grammar->{'RULES'}[$i][1] }; $j++)
+      for (my $j = 0; $j <= $#{$grammar->{'RULES'}[$i][1]}; $j++)
       {
         next unless $grammar->{'RULES'}[$i][1][$j] eq $constant_terminal;
 
-        $grammar->{'RULES'}[$i][1][$j] =
-          $virtual_terminal_map{$constant_terminal};
+        $grammar->{'RULES'}[$i][1][$j] = $virtual_terminal_map{$constant_terminal};
       }
     }
   }
 
-  return ($grammar,$terminal_data);
+  return ($grammar, $terminal_data);
 }
 
-############################################################################
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Write_Cpp_Generator_code
 {
@@ -1722,13 +1667,13 @@ sub Write_Cpp_Generator_code
   my $grammar_filename = shift;
   my $terminal_filename = shift;
 
-  my $tempdir = File::Temp::tempdir( 'yagg-XXXXX', TMPDIR => 1,
-    CLEANUP => 1);
+  my $tempdir = File::Temp::tempdir('yagg-XXXXX', TMPDIR => 1, CLEANUP => 1);
+
+  %rule_file_name = Rule_File_Names($grammar, $tempdir);
 
   print "Copying generator files...\n";
 
-  Mirror_Directory($yagg::Config{'template_path'},
-    $tempdir, ['*.template.*']);
+  Mirror_Directory($yagg::Config{'template_path'}, $tempdir, ['*.template.*']);
 
   print "Updating generator makefile...\n";
 
@@ -1736,25 +1681,24 @@ sub Write_Cpp_Generator_code
 
   print "Generating code for terminals...\n";
 
-  Generate_Terminals($tempdir,$grammar,$terminal_data);
+  Generate_Terminals($tempdir, $grammar, $terminal_data);
 
   print "Generating code for nonterminals...\n";
 
-  Generate_Nonterminals($tempdir,$grammar,$grammar_filename, $terminal_data);
+  Generate_Nonterminals($tempdir, $grammar, $grammar_filename, $terminal_data);
 
   print "Generating global utility code...\n";
 
-  Generate_Utilities($tempdir,$grammar,$terminal_data,$grammar_filename,
-    $terminal_filename);
+  Generate_Utilities($tempdir, $grammar, $terminal_data, $grammar_filename, $terminal_filename);
 
   print "Generating main program...\n";
 
-  Generate_Main_Program($tempdir,$grammar);
+  Generate_Main_Program($tempdir, $grammar);
 
   if ($opts{'b'})
   {
     print "Generating bison checker...\n";
-    Generate_Bison_Checker($tempdir,$grammar,$terminal_data);
+    Generate_Bison_Checker($tempdir, $grammar, $terminal_data);
   }
 
   if (defined $opts{'u'})
@@ -1767,13 +1711,108 @@ sub Write_Cpp_Generator_code
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
   print "...\n";
 
-
   Mirror_Directory($tempdir, $opts{'o'}{'unparsed'}, [], $opts{'f'});
 
   rmtree $tempdir;
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Each rule's header is named for the rule. On a case-insensitive file system, though, rules whose names differ only in
+# case, such as expr and EXPR, would share one file. So when the temporary or output directory is on such a file system
+# and two terminals, or two nonterminals, collide, every name in that directory is escaped: each "_" becomes "__", and
+# each capital letter gets a "_" before it, so that EXPR's header is _E_X_P_R.h. Escaping every name, and not just the
+# colliding ones, keeps an escaped name from matching another rule's real name, such as a rule named _E_X_P_R.
+sub Rule_File_Names
+{
+  my $grammar = shift;
+  my $tempdir = shift;
+
+  my $case_insensitive = Case_Insensitive_Directory($tempdir);
+
+  # Only probe the output directory if the answer can change. A remote one costs a round trip.
+  if (!$case_insensitive)
+  {
+    $case_insensitive =
+      $opts{'o'}{'scheme'} eq 'file'
+      ? Case_Insensitive_Directory($opts{'o'}{'path'})
+      : Case_Insensitive_Remote_Directory($opts{'o'}{'path'});
+  }
+
+  my %names;
+
+  foreach my $symbols ($grammar->{'TERMINALS'}, $grammar->{'NONTERMINALS'})
+  {
+    my %seen;
+    my $escape = $case_insensitive && grep { $seen{lc $_}++ } @$symbols;
+
+    foreach my $symbol (@$symbols)
+    {
+      my $name = $symbol;
+
+      if ($escape)
+      {
+        $name =~ s/_/__/g;
+        $name =~ s/([A-Z])/_$1/g;
+        dprint "Naming the header of $symbol $name.h, since another rule's name differs only in case";
+      }
+
+      $names{$symbol} = $name;
+    }
+  }
+
+  return %names;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Whether names that differ only in case are the same file in the directory, or in its closest existing parent. A
+# directory that can't be written to is assumed to be case-insensitive, since then the names are escaped needlessly at
+# worst.
+sub Case_Insensitive_Directory
+{
+  my $directory = shift;
+
+  $directory = dirname($directory) until -d $directory || $directory eq dirname($directory);
+
+  my $probe = "$directory/yagg-case-probe-$$";
+  open(my $probe_fh, '>', $probe) or return 1;
+  close $probe_fh;
+
+  my $case_insensitive = -e "$directory/YAGG-CASE-PROBE-$$";
+
+  unlink $probe;
+
+  return $case_insensitive;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Case_Insensitive_Directory for the remote output directory, run through the same remote shell as the build. If the
+# shell fails, the directory is assumed to be case-insensitive.
+sub Case_Insensitive_Remote_Directory
+{
+  my $directory = shift;
+
+  my $rsh = $yagg::Config{'programs'}{'ssh'};
+  $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
+
+  my $script = 'd=' . Shell_Quote($directory) . '; while [ ! -d "$d" ] && [ "$d" != "`dirname "$d"`" ]; do'
+    . ' d=`dirname "$d"`; done; p="$d/yagg-case-probe-$$";'
+    . ' if touch "$p" 2>/dev/null; then if [ -e "$d/YAGG-CASE-PROBE-$$" ]; then echo 1; else echo 0; fi; rm -f "$p";'
+    . ' else echo 1; fi';
+
+  dprint "Remote case check command:";
+  dprint "  $rsh $opts{'o'}{'host'} " . Shell_Quote($script);
+
+  my $answer = `$rsh $opts{'o'}{'host'} @{[Shell_Quote($script)]}`;
+
+  return !(defined $answer && $answer =~ /^0$/m);
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Mirror_Directory
 {
@@ -1781,7 +1820,7 @@ sub Mirror_Directory
   my $out_dir = shift;
 
   my @exclusions;
-  @exclusions = @{ shift @_ } if defined $_[0];
+  @exclusions = @{shift @_} if defined $_[0];
 
   my $delete_destination = shift;
   $delete_destination = 0 unless defined $delete_destination;
@@ -1790,14 +1829,11 @@ sub Mirror_Directory
   {
     Rsync_Directory($in_dir, $out_dir, \@exclusions, $delete_destination);
 
-    # Remove generated files left over from an earlier grammar, so that they
-    # aren't compiled
-    Rsync_Directory("$in_dir/src", "$out_dir/src", \@exclusions, 1)
-      if !$delete_destination && -d "$in_dir/src";
+    # Remove generated files left over from an earlier grammar, so that they aren't compiled
+    Rsync_Directory("$in_dir/src", "$out_dir/src", \@exclusions, 1) if !$delete_destination && -d "$in_dir/src";
 
-    # We chmod immediately in case the script exits early and File::Find
-    # tries to clean up the temporary directory. If there are read-only
-    # files,
+    # rsync keeps the permissions of the installed templates, which may be read-only, so make the copies writable for
+    # the next run
     Run_Chmod($out_dir);
 
     return;
@@ -1805,11 +1841,13 @@ sub Mirror_Directory
 
   my $excluded = Exclusion_Regex(@exclusions);
 
+  # Files built from an earlier run's code may be redone below; see Backdate_Recent_Files
+  local $backdate_dir = $opts{'o'}{'path'} if $out_dir eq $opts{'o'}{'unparsed'} && -d $opts{'o'}{'path'};
+
   my %copied = Copy_Tree($in_dir, $out_dir, $excluded);
 
-  # -f: remove everything that isn't part of the generated code. Otherwise
-  # just remove generated files left over from an earlier grammar, so that
-  # they aren't compiled, keeping compiled files for reuse.
+  # -f: remove everything that isn't part of the generated code. Otherwise just remove generated files left over from an
+  # earlier grammar, so that they aren't compiled, keeping compiled files for reuse.
   if ($delete_destination)
   {
     Remove_Extra_Files($out_dir, '', \%copied, undef);
@@ -1818,17 +1856,21 @@ sub Mirror_Directory
   {
     Remove_Extra_Files($out_dir, 'src', \%copied, $excluded);
   }
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Exclusion_Regex
 {
-  # Files that are never copied: version control and editor files, and
-  # compiled files. (The same as rsync's --cvs-exclude, more or less.)
-  my @patterns = ( qw( RCS SCCS CVS CVS.adm .svn .git .hg .bzr *~ ), '#*',
-    '.#*', qw( *.old *.bak *.BAK *.orig *.rej *.o *.obj *.a *.so *.exe core
-    .*swp ), @_ );
+  # Files that are never copied: version control and editor files, and compiled files. (The same as rsync's
+  # --cvs-exclude, more or less.)
+  my @patterns = (
+    qw( RCS SCCS CVS CVS.adm .svn .git .hg .bzr *~ ), '#*', '.#*',
+    qw( *.old *.bak *.BAK *.orig *.rej *.o *.obj *.a *.so *.exe core
+      .*swp ), @_
+  );
 
   my @regexes;
   foreach my $pattern (@patterns)
@@ -1843,12 +1885,10 @@ sub Exclusion_Regex
   return qr/^(?:@regexes)$/;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Copy the files in $in_dir to $out_dir, leaving files whose contents are
-# already the same untouched, so that make doesn't rebuild them. Returns the
-# relative paths of the files and directories in $in_dir that were copied.
-
+# Copy the files in $in_dir to $out_dir, leaving files whose contents are already the same untouched, so that make
+# doesn't rebuild them. Returns the relative paths of the files and directories in $in_dir that were copied.
 sub Copy_Tree
 {
   my $in_dir = shift;
@@ -1868,8 +1908,7 @@ sub Copy_Tree
   }
 
   opendir my $dir, $from or report_and_exit "Couldn't read directory $from: $!\n";
-  my @entries = sort grep { $_ ne '.' && $_ ne '..' && $_ !~ $excluded }
-    readdir $dir;
+  my @entries = sort grep { $_ ne '.' && $_ ne '..' && $_ !~ $excluded } readdir $dir;
   closedir $dir;
 
   foreach my $entry (@entries)
@@ -1889,15 +1928,15 @@ sub Copy_Tree
   return %copied;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Copy_File
 {
   my $from = shift;
   my $to = shift;
 
-  # The source's permissions, less the umask, and always readable and
-  # writable by the user (the installed templates are read-only)
+  # The source's permissions, less the umask, and always readable and writable by the user (the installed templates are
+  # read-only)
   ## no critic (Bitwise ProhibitLeadingZeros)
   my $mode = ((stat $from)[2] & 07777 & ~umask) | 0600;
 
@@ -1908,14 +1947,49 @@ sub Copy_File
   }
   ## use critic
 
+  if (defined $backdate_dir)
+  {
+    Backdate_Recent_Files($backdate_dir);
+    $backdate_dir = undef;
+  }
+
   unlink $to if -e $to && !-w $to;
 
-  File::Copy::copy($from, $to)
-    or report_and_exit "Couldn't copy $from to $to: $!\n";
+  File::Copy::copy($from, $to) or report_and_exit "Couldn't copy $from to $to: $!\n";
   chmod $mode, $to;
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
+
+# A make that keeps only whole seconds of a file's modification time, such as macOS's make 3.81, thinks that an object
+# file built in the same second as a source file copied over it later is up to date, and links the earlier grammar's
+# code. So before the first changed file is copied into an output directory that already exists, move the files there
+# from the current second back to the one before. Then every file copied now is newer than them. At worst make rebuilds
+# a file it didn't need to.
+sub Backdate_Recent_Files
+{
+  my $dir = shift;
+
+  my $now = time;
+
+  File::Find::find({
+      no_chdir => 1,
+      wanted => sub
+      {
+        return if -l $File::Find::name || !-f _;
+        my $mtime = (stat _)[9];
+        utime $now - 1, $now - 1, $File::Find::name if $mtime >= $now;
+      },
+    },
+    $dir
+  );
+
+  return;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Same_Contents
 {
@@ -1933,11 +2007,9 @@ sub Same_Contents
   return <$fh1> eq <$fh2>;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Remove the files and directories under $out_dir/$relative that aren't in
-# %$copied, except those matching $excluded
-
+# Remove the files and directories under $out_dir/$relative that aren't in %$copied, except those matching $excluded
 sub Remove_Extra_Files
 {
   my $out_dir = shift;
@@ -1948,8 +2020,7 @@ sub Remove_Extra_Files
   my $dir_path = $relative eq '' ? $out_dir : "$out_dir/$relative";
   return unless -d $dir_path;
 
-  opendir my $dir, $dir_path
-    or report_and_exit "Couldn't read directory $dir_path: $!\n";
+  opendir my $dir, $dir_path or report_and_exit "Couldn't read directory $dir_path: $!\n";
   my @entries = grep { $_ ne '.' && $_ ne '..' } readdir $dir;
   closedir $dir;
 
@@ -1959,7 +2030,15 @@ sub Remove_Extra_Files
 
     my $path = $relative eq '' ? $entry : "$relative/$entry";
 
-    if (!exists $copied->{$path})
+    my $copied_name = Copied_Name_Of_Same_File($out_dir, $path, $copied);
+
+    if (defined $copied_name)
+    {
+      # Give the file the copied name's case, so that compilers don't warn that an #include's case differs from it
+      rename "$out_dir/$path", "$out_dir/$copied_name"
+        or report_and_exit "Couldn't rename $out_dir/$path to $out_dir/$copied_name: $!\n";
+    }
+    elsif (!exists $copied->{$path})
     {
       dprint "Removing $out_dir/$path";
       rmtree("$out_dir/$path");
@@ -1969,15 +2048,42 @@ sub Remove_Extra_Files
       Remove_Extra_Files($out_dir, $path, $copied, $excluded);
     }
   }
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
+
+# The copied file that $out_dir/$path is, under a name that differs only in case, or undef. On a case-insensitive file
+# system, such as macOS's, "A.h" from an earlier grammar and "a.h" from this one are the same file, so removing "A.h"
+# would remove the file just copied.
+sub Copied_Name_Of_Same_File
+{
+  my $out_dir = shift;
+  my $path = shift;
+  my $copied = shift;
+
+  return undef if exists $copied->{$path};    ## no critic (ProhibitExplicitReturnUndef)
+
+  my ($device, $inode) = stat "$out_dir/$path";
+  return undef unless defined $inode;    ## no critic (ProhibitExplicitReturnUndef)
+
+  foreach my $match (grep { lc $_ eq lc $path } keys %$copied)
+  {
+    my ($match_device, $match_inode) = stat "$out_dir/$match";
+    return $match if defined $match_inode && $match_device == $device && $match_inode == $inode;
+  }
+
+  return undef;    ## no critic (ProhibitExplicitReturnUndef)
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Rsync_Directory
 {
   my $in_dir = shift;
   my $out_dir = shift;
-  my @exclusions = @{ shift @_ };
+  my @exclusions = @{shift @_};
   my $delete_destination = shift;
 
   $in_dir =~ s/ /\\ /g;
@@ -1990,11 +2096,15 @@ sub Rsync_Directory
   my $deletions = '';
   $deletions = ' --delete' if $delete_destination;
 
-  system("$yagg::Config{'programs'}{'rsync'} --checksum --cvs-exclude --recursive$exclusions$deletions $in_dir/. $out_dir") == 0
+  system(
+    "$yagg::Config{'programs'}{'rsync'} --checksum --cvs-exclude --recursive$exclusions$deletions $in_dir/. $out_dir")
+    == 0
     or report_and_exit "rsync failed\n";
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Run_Chmod
 {
@@ -2006,11 +2116,12 @@ sub Run_Chmod
   dprint "Remote chmod command:";
   dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'";
 
-  system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'") == 0
-    or report_and_exit "chmod failed\n";
+  system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && chmod -R u+rw *'") == 0 or report_and_exit "chmod failed\n";
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Update_Makefile
 {
@@ -2018,22 +2129,24 @@ sub Update_Makefile
 
   Update_Makefile_Programs($tempdir);
   Update_Makefile_Flags($tempdir);
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Update_Makefile_Programs
 {
   my $tempdir = shift;
 
   my $filename = "$tempdir/GNUmakefile";
-  my %locations = %{ $yagg::Config{'programs'} };
+  my %locations = %{$yagg::Config{'programs'}};
 
   my $code = Read_File($filename);
 
   foreach my $program (keys %locations)
   {
-    $locations{$program} = "NONE" unless defined $locations{$program};
+    $locations{$program} = 'NONE' unless defined $locations{$program};
   }
 
   my %symbol_lookup = (
@@ -2062,29 +2175,26 @@ sub Update_Makefile_Programs
 
     next unless exists $symbol_lookup{$symbol};
 
-    if ($opts{'o'}{'scheme'} eq 'file' &&
-        exists $locations{ $symbol_lookup{$symbol} })
+    if ($opts{'o'}{'scheme'} eq 'file' && exists $locations{$symbol_lookup{$symbol}})
     {
       my $old_pos = pos $code;
-      substr($code,pos($code) - length($value), length($value)) =
-        $locations{ $symbol_lookup{$symbol} };
-      pos($code) = $old_pos - length($value) +
-        length($locations{ $symbol_lookup{$symbol} });
+      substr($code, pos($code) - length($value), length($value)) = $locations{$symbol_lookup{$symbol}};
+      pos($code) = $old_pos - length($value) + length($locations{$symbol_lookup{$symbol}});
     }
     else
     {
       my $old_pos = pos $code;
-      substr($code,pos($code) - length($value), length($value)) =
-        $symbol_lookup{$symbol};
-      pos($code) = $old_pos - length($value) +
-        length( $symbol_lookup{$symbol} );
+      substr($code, pos($code) - length($value), length($value)) = $symbol_lookup{$symbol};
+      pos($code) = $old_pos - length($value) + length($symbol_lookup{$symbol});
     }
   }
 
   Write_File($filename, $code);
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Update_Makefile_Flags
 {
@@ -2107,7 +2217,7 @@ sub Update_Makefile_Flags
       my $new_value = $opts{'C'};
       $new_value = " $new_value" unless $middle =~ / $/;
 
-      substr($code,pos($code) - length($value), length($value)) = $new_value;
+      substr($code, pos($code) - length($value), length($value)) = $new_value;
       pos($code) = $old_pos - length($value) + length($new_value);
     }
 
@@ -2118,15 +2228,17 @@ sub Update_Makefile_Flags
       my $new_value = $opts{'L'};
       $new_value = " $new_value" unless $middle =~ / $/;
 
-      substr($code,pos($code) - length($value), length($value)) = $new_value;
+      substr($code, pos($code) - length($value), length($value)) = $new_value;
       pos($code) = $old_pos - length($value) + length($new_value);
     }
   }
 
   Write_File($filename, $code);
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Read_File
 {
@@ -2134,28 +2246,28 @@ sub Read_File
 
   local $/ = undef;
 
-  open my $source_fh, '<', $filename
-    or report_and_exit "Couldn't open file \"$filename\": $!";
+  open my $source_fh, '<', $filename or report_and_exit "Couldn't open file \"$filename\": $!";
   my $code = <$source_fh>;
   close $source_fh;
 
   return $code;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Write_File
 {
   my $filename = shift;
   my $code = shift;
 
-  open my $source_fh, '>', $filename
-    or report_and_exit "Couldn't open file \"$filename\": $!";
+  open my $source_fh, '>', $filename or report_and_exit "Couldn't open file \"$filename\": $!";
   print $source_fh $code;
   close $source_fh;
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Generate_Terminals
 {
@@ -2167,36 +2279,35 @@ sub Generate_Terminals
 
   dprint "Generating terminals";
 
+  my @implementations;
+
   foreach my $terminal (@{$grammar->{'TERMINALS'}})
   {
     my $terminal_type = $terminal_data->{'TERMINALS'}{$terminal}{'type'};
     my $return_type = ${$grammar->{'RETURN_TYPES'}}{$terminal};
-    my @strings = @{ $terminal_data->{'TERMINALS'}{$terminal}{'data'} };
+    my @strings = @{$terminal_data->{'TERMINALS'}{$terminal}{'data'}};
 
-    # Under -std=c++11, "??=" in a string literal is the trigraph for "#",
-    # so PHP's "'??='" would print as '#'. Escaping the second question
-    # mark of each pair keeps the text as written.
+    # Under -std=c++11, "??=" in a string literal is the trigraph for "#", so PHP's "'??='" would print as '#'. Escaping
+    # the second question mark of each pair keeps the text as written.
     s/\?(?=\?)/?\\/g foreach grep { /^"/ } @strings;
 
     local $" = ', ';
     dprint "  $terminal => @strings";
 
-    # A simple terminal has its own template. Every other kind numbers its
-    # values from 0 and shares one template, which only says what the
-    # values are (see generator/rule/alternation_terminal_rule.h).
-    my $template_name =
-      $terminal_type eq 'simple' ? 'simple_terminal' : 'alternation_terminal';
+    # A simple terminal has its own template. Every other kind numbers its values from 0 and shares one template, which
+    # only says what the values are (see generator/rule/alternation_terminal_rule.h).
+    my $template_name = $terminal_type eq 'simple' ? 'simple_terminal' : 'alternation_terminal';
 
     my %parameters = (
       terminal => $terminal,
+      rule_file_name => \%rule_file_name,
       strings => \@strings,
       return_type => $return_type,
       nonpointer_return_type => Get_Nonpointer_Type($return_type),
       equivalence => $terminal_type =~ /^equivalence/ ? 1 : 0,
       class => $terminal_data->{'TERMINALS'}{$terminal}{'class'},
       # A reference to a reference: Text::Template makes a hash of a plain one
-      range => \($terminal_type eq 'range' ?
-        $terminal_data->{'TERMINALS'}{$terminal} : undef),
+      range => \($terminal_type eq 'range' ? $terminal_data->{'TERMINALS'}{$terminal} : undef),
       # A class named in the .yg file is defined in its code
       class_in_grammar_file => $terminal_data->{'TERMINALS'}{$terminal}{'in_grammar_file'} ? 1 : 0,
       generator_prefix => undef,
@@ -2205,51 +2316,48 @@ sub Generate_Terminals
 
     if ($terminal_type eq 'equivalence generator')
     {
-      @parameters{'generator_prefix', 'generator_suffix'} =
-        $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+      @parameters{'generator_prefix', 'generator_suffix'} = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
     }
 
     report_and_exit "Unknown terminal type \"$terminal_type\" for template."
       unless $terminal_type =~ /^(simple|alternation|class|range|equivalence (alternation|generator|class))$/;
 
-    foreach my $extension ('h', 'cc')
-    {
-      Write_Terminal_File($tempdir, $terminal, $extension,
-        "$yagg::Config{'template_path'}/src/model/terminal_rules/$template_name.template.$extension",
-        \%parameters);
-    }
+    Write_File("$tempdir/src/model/terminal_rules/$rule_file_name{$terminal}.h",
+      Fill_Terminal_Template("$template_name.template.h", \%parameters));
+
+    push @implementations, Fill_Terminal_Template("$template_name.template.cc", \%parameters);
+  }
+
+  Write_Grouped_Files("$tempdir/src/model/terminal_rules", 'terminals', \@implementations);
+
+  return;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+{
+  # The templates, compiled once for all terminals
+  my %templates;
+
+  sub Fill_Terminal_Template
+  {
+    my $template_name = shift @_;
+    my $parameters = shift @_;
+
+    my $template_file = "$yagg::Config{'template_path'}/src/model/terminal_rules/$template_name";
+
+    $templates{$template_name} ||= Text::Template->new(SOURCE => $template_file, DELIMITERS => ['[[[', ']]]'])
+      or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
+
+    my $code = $templates{$template_name}->fill_in(HASH => $parameters);
+
+    report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR" unless defined $code;
+
+    return $code;
   }
 }
 
-# --------------------------------------------------------------------------
-
-sub Write_Terminal_File
-{
-  my $tempdir = shift @_;
-  my $terminal = shift @_;
-  my $extension = shift @_;
-  my $template_file = shift @_;
-  my $parameters = shift @_;
-
-  open (my $out_fh, '>', "$tempdir/src/model/terminal_rules/$terminal.$extension")
-    or report_and_exit $!;
-
-  my $template =
-    Text::Template->new(SOURCE => $template_file,
-    DELIMITERS => ['[[[',']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
-
-  my $code = $template->fill_in(HASH => $parameters);
-
-  report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR"
-    unless defined $code;
-
-  print $out_fh $code;
-
-  close $out_fh;
-}
-
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Generate_Nonterminals
 {
@@ -2264,9 +2372,10 @@ sub Generate_Nonterminals
 
   my $forest_nonterminals = Find_Forest_Nonterminals($grammar, $terminal_data);
 
-  # Each production that forks gets a number, so that the generator can count
-  # its forks
+  # Each production that forks gets a number, so that the generator can count its forks
   my $production_index = 0;
+
+  my @implementations;
 
   foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
@@ -2278,54 +2387,55 @@ sub Generate_Nonterminals
       if ($rule->[0] eq $nonterminal)
       {
         push @productions,
-          { 'rules'       => $rule->[1],
-            'action code' => Generate_Action_Code($nonterminal, $rule->[3][0],
-              $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
-              $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data,
-              Previous_Symbols($rule)),
-            'action line' => $rule->[3][1],
-            'unaction code' => $opts{'F'} ? undef :
-              Generate_Action_Code($nonterminal, $rule->[3][2],
-              $rule->[3][1], $rule->[1], $grammar->{'RETURN_TYPES'},
-              $grammar->{'TERMINALS'}, $grammar_filename, $terminal_data,
-              Previous_Symbols($rule)),
-            'unaction line' => $rule->[3][3],
-            'length constraint' => shift @length_constraints,
-            'previous symbols' => Previous_Symbols($rule),
+          {
+          'rules' => $rule->[1],
+          'action code' => Generate_Action_Code(
+            $nonterminal, $rule->[3][0], $rule->[3][1],
+            $rule->[1], $grammar->{'RETURN_TYPES'}, $grammar->{'TERMINALS'},
+            $grammar_filename, $terminal_data, Previous_Symbols($rule)
+          ),
+          'action line' => $rule->[3][1],
+          'unaction code' => $opts{'F'} ? undef : Generate_Action_Code(
+            $nonterminal, $rule->[3][2], $rule->[3][1],
+            $rule->[1], $grammar->{'RETURN_TYPES'}, $grammar->{'TERMINALS'},
+            $grammar_filename, $terminal_data, Previous_Symbols($rule)
+          ),
+          'unaction line' => $rule->[3][3],
+          'length constraint' => shift @length_constraints,
+          'previous symbols' => Previous_Symbols($rule),
           };
 
-        # Like bison, a production with no action block passes up the value
-        # of its first symbol: $$ = $1. It reads the value when asked for it
-        # instead of copying it in an action, so it has no side effects and
-        # needs no fork. As in bison, it only applies when $1 has $$'s type.
+        # Like bison, a production with no action block passes up the value of its first symbol: $$ = $1. It reads the
+        # value when asked for it instead of copying it in an action, so it has no side effects and needs no fork. As in
+        # bison, it only applies when $1 has $$'s type.
         my $return_type = $grammar->{'RETURN_TYPES'}{$nonterminal};
         my $first_rule = $rule->[1][0];
-        if (!defined $productions[-1]{'action code'} &&
-            defined $return_type && defined $first_rule &&
-            defined $grammar->{'RETURN_TYPES'}{$first_rule} &&
-            $grammar->{'RETURN_TYPES'}{$first_rule} eq $return_type)
+        if (!defined $productions[-1]{'action code'}
+          && defined $return_type
+          && defined $first_rule
+          && defined $grammar->{'RETURN_TYPES'}{$first_rule}
+          && $grammar->{'RETURN_TYPES'}{$first_rule} eq $return_type)
         {
-          $productions[-1]{'default value'} =
-            "((yagg_${first_rule}*)(*this)[0])->Get_Value()";
+          $productions[-1]{'default value'} = "((yagg_${first_rule}*)(*this)[0])->Get_Value()";
         }
 
-        # An action with side effects needs a way to be undone. Without an
-        # YAGG_UNDO block, the generator forks before running it, unless the
-        # user said with YAGG_PURE that it changes nothing but $$. -F ignores
-        # both, so that users can check them and measure what they save.
-        if (defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/ &&
-            ($opts{'F'} || !defined $rule->[3][2] && !$rule->[3][4]))
+        # An action with side effects needs a way to be undone. Without an YAGG_UNDO block, the generator forks before
+        # running it, unless the user said with YAGG_PURE that it changes nothing but $$. -F ignores both, so that users
+        # can check them and measure what they save.
+        if ( defined $rule->[3][0]
+          && $rule->[3][0] !~ /^\s*$/
+          && ($opts{'F'} || !defined $rule->[3][2] && !$rule->[3][4]))
         {
           $productions[-1]{'needs fork'} = 1;
           $productions[-1]{'production index'} = $production_index++;
           $productions[-1]{'description'} =
-            Describe_Production($grammar_filename, $rule->[3][1],
-              $nonterminal, $rule->[1]);
+            Describe_Production($grammar_filename, $rule->[3][1], $nonterminal, $rule->[1]);
         }
       }
     }
 
     dprint "  $nonterminal (" . scalar(@productions) . " productions):";
+
     foreach my $production (@productions)
     {
       local $" = ", ";
@@ -2334,53 +2444,72 @@ sub Generate_Nonterminals
 
     my $return_type = ${$grammar->{'RETURN_TYPES'}}{$nonterminal};
 
-    my $nonterminal_type;
-    # Equivalence terminals are context-sensitive in that their value depends
-    # on the previous rules. Similarly, if any sub-rule of the nonterminal has
-    # an action block, that action block may test some context-sensitive
-    # condition and call yyerror. Any other nonterminal's strings are the
-    # same wherever it is used, so they can be kept as a shared forest (see
-    # generator/forest/forest.h) instead of searched for. A nonterminal with
-    # a return type isn't cached, though: an action can read its value, which
-    # a string from the forest doesn't have. It still builds its forest, for
-    # the nonterminals above it. -c turns caching off everywhere, so that
-    # users can check that it doesn't change the strings.
+    # Equivalence terminals are context-sensitive in that their value depends on the previous rules. Similarly, if any
+    # sub-rule of the nonterminal has an action block, that action block may test some context-sensitive condition and
+    # call yyerror. Any other nonterminal's strings are the same wherever it is used, so they can be kept as a shared
+    # forest (see generator/forest/forest.h) instead of searched for. A nonterminal with a return type isn't cached,
+    # though: an action can read its value, which a string from the forest doesn't have. It still builds its forest, for
+    # the nonterminals above it. -c turns caching off everywhere, so that users can check that it doesn't change the
+    # strings.
     my $has_forest = !$opts{'c'} && $forest_nonterminals->{$nonterminal};
 
-    if (!$has_forest || defined $grammar->{'RETURN_TYPES'}{$nonterminal})
-    {
-       $nonterminal_type = 'noncaching';
-    }
-    else
-    {
-       $nonterminal_type = 'caching';
-    }
+    my $base_class =
+        defined $return_type ? "Valued_Nonterminal_Rule<$return_type>"
+      : $has_forest ? 'Caching_Nonterminal_Rule'
+      : 'Generated_Nonterminal_Rule';
 
-    # Every nonterminal describes its productions as a Forest_Symbol, so
-    # that generate -n can count and sample its derivations
-    my $forest_code = Forest_Code($nonterminal, \@productions, $grammar);
+    Describe_Production_Types($nonterminal, \@productions, $return_type);
 
-    Write_Nonterminal_Header_File($tempdir,$nonterminal,\@productions,
-      $nonterminal_type,$return_type,1);
-    Write_Nonterminal_Implementation_File($tempdir,$nonterminal,\@productions,
-      $grammar,$nonterminal_type,$return_type,$forest_code);
+    Write_File("$tempdir/src/model/nonterminal_rules/$rule_file_name{$nonterminal}.h",
+      Fill_Nonterminal_Template('h', $nonterminal, \@productions, $grammar, $base_class, $return_type));
+
+    push @implementations,
+      Fill_Nonterminal_Template('cc', $nonterminal, \@productions, $grammar, $base_class, $return_type);
   }
+
+  Write_Grouped_Files("$tempdir/src/model/nonterminal_rules", 'nonterminals', \@implementations);
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Describe a production for the generator's fork report, as a C string
-# literal's contents, e.g. grammar.yg:12 (expr: expr "+" term)
+# Write the implementations of rules into files of $RULES_PER_FILE rules each: compiling a file costs about as much for
+# the headers it includes as for one rule, so a file per rule made the build several times slower
+sub Write_Grouped_Files
+{
+  my $directory = shift;
+  my $name = shift;
+  my $implementations = shift;
 
+  my $number = 1;
+  for (my $first = 0; $first < @$implementations; $first += $RULES_PER_FILE)
+  {
+    my $last = $first + $RULES_PER_FILE - 1;
+    $last = $#$implementations if $last > $#$implementations;
+
+    # A line of = between rules, where the generated code uses lines of -
+    my $separator = "\n//" . ('=' x 118) . "\n\n";
+    Write_File("$directory/${name}_$number.cc", join($separator, @{$implementations}[$first .. $last]));
+    $number++;
+  }
+
+  return;
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Describe a production for the generator's fork report, as a C string literal's contents, e.g. grammar.yg:12 (expr:
+# expr "+" term)
 sub Describe_Production
 {
   my $grammar_filename = shift;
   my $line_number = shift;
   my $nonterminal = shift;
-  my @rules = @{ shift @_ };
+  my @rules = @{shift @_};
 
-  my $description = basename($grammar_filename) . ":$line_number" .
-    User_Names(" ($nonterminal: " . join(' ', @rules) . ')');
+  my $description =
+    basename($grammar_filename) . ":$line_number" . User_Names(" ($nonterminal: " . join(' ', @rules) . ')');
 
   $description =~ s/([\\"])/\\$1/g;
   $description =~ s/[^ -~]/?/g;
@@ -2388,32 +2517,30 @@ sub Describe_Production
   return $description;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# For a mid-rule action's rule, the symbols before the action in the
-# enclosing rule. undef for other rules.
-
+# For a mid-rule action's rule, the symbols before the action in the enclosing rule. undef for other rules.
 sub Previous_Symbols
 {
   my $rule = shift;
 
   return undef unless defined $rule->[4];  ## no critic (ProhibitExplicitReturnUndef)
 
-  my ($enclosing_rule, $count) = @{ $rule->[4] };
+  my ($enclosing_rule, $count) = @{$rule->[4]};
 
-  return [ @{ $enclosing_rule->[1] }[0 .. $count - 1] ];
+  return [@{$enclosing_rule->[1]}[0 .. $count - 1]];
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Generate_Action_Code
 {
   my $nonterminal = shift;
   my $code = shift;
   my $line_number = shift;
-  my @rules = @{ shift @_ };
-  my %return_types = %{ shift @_ };
-  my @terminals = @{ shift @_ };
+  my @rules = @{shift @_};
+  my %return_types = %{shift @_};
+  my @terminals = @{shift @_};
   my $grammar_filename = shift;
   my $terminal_data = shift;
   # For a mid-rule action, the symbols before it in the enclosing rule
@@ -2421,41 +2548,35 @@ sub Generate_Action_Code
 
   return undef unless defined $code;  ## no critic (ProhibitExplicitReturnUndef)
 
-  # A mid-rule action's nonterminal has no symbols of its own. $n is a symbol
-  # before it in the enclosing rule: the rule just before it is its previous
-  # rule, and so on back.
+  # A mid-rule action's nonterminal has no symbols of its own. $n is a symbol before it in the enclosing rule: the rule
+  # just before it is its previous rule, and so on back.
   @rules = @$previous_symbols if defined $previous_symbols;
 
   unless ($opts{'X'})
   {
-    $grammar_filename = getcwd . "/$grammar_filename"
-      unless $grammar_filename =~ m!^/!;
+    $grammar_filename = File::Spec->rel2abs($grammar_filename);
 
-    $code =<<"EOF";
+    $code = <<"EOF";
 #line $line_number "$grammar_filename"
 $code
 EOF
   }
 
-  $code =
-    Escape_Macros($code, \@terminals, $terminal_data->{'OPTIONS'}{'prefix'});
+  $code = Escape_Macros($code, \@terminals, $terminal_data->{'OPTIONS'}{'prefix'});
 
   $code =~ s/\$\$/dollar_dollar/g;
   $code =~ s/^\n+//s;
   $code =~ s/\s+$//s;
 
-  for(my $i = scalar @rules; $i != 0; $i--)
+  for (my $i = scalar @rules; $i != 0; $i--)
   {
     my $return_type;
-    $return_type = 'int'
-      if grep { $_ eq $rules[$i-1] } @terminals;
-    $return_type = $return_types{$rules[$i-1]}
-      if exists $return_types{$rules[$i-1]};
+    $return_type = 'int' if grep { $_ eq $rules[$i - 1] } @terminals;
+    $return_type = $return_types{$rules[$i - 1]} if exists $return_types{$rules[$i - 1]};
 
     if ($code =~ /\$$i\b/)
     {
-      report_and_exit User_Names("Don't know return type for nonterminal " .
-        "$nonterminal, rule \$$i\n($rules[$i-1])\n")
+      report_and_exit User_Names("Don't know return type for nonterminal $nonterminal, rule \$$i\n($rules[$i-1])\n")
         unless defined $return_type;
 
       my $nonpointer_return_type = Get_Nonpointer_Type($return_type);
@@ -2468,8 +2589,7 @@ EOF
       # Make a copy for any code that needs the raw pointer
       $code =~ s/\*\s+\$$i\b/\*\$$i/g;
       $code =~ s/\$$i\s+->/\$$i->/g;
-      $code =~ s/(?<!\*)\$$i\b(?!->)/new $nonpointer_return_type(*\$$i)/g
-        if defined $nonpointer_return_type;
+      $code =~ s/(?<!\*)\$$i\b(?!->)/new $nonpointer_return_type(*\$$i)/g if defined $nonpointer_return_type;
 
       my $i_minus_1 = $i - 1;
 
@@ -2477,8 +2597,7 @@ EOF
       if (defined $previous_symbols)
       {
         my $distance = scalar(@rules) + 1 - $i;
-        $rule_expression =
-          'm_previous_rule' . ('->Get_Previous_Rule()' x ($distance - 1));
+        $rule_expression = 'm_previous_rule' . ('->Get_Previous_Rule()' x ($distance - 1));
       }
 
       $code =~ s/\$$i\b/((yagg_$rules[$i-1]*)($rule_expression))->Get_Value()/g;
@@ -2487,10 +2606,9 @@ EOF
 
   return undef if $code eq '';  ## no critic (ProhibitExplicitReturnUndef)
 
-  # yacc's YYERROR and YYABORT, and bison's YYNOMEM, make the parse fail, so
-  # they drop the string, as a call to yyerror() does, and skip the rest of
-  # the action. YYACCEPT makes the parse succeed, so it only skips the rest
-  # of the action.
+  # yacc's YYERROR and YYABORT, and bison's YYNOMEM, make the parse fail, so they drop the string, as a call to
+  # yyerror() does, and skip the rest of the action. YYACCEPT makes the parse succeed, so it only skips the rest of the
+  # action.
   if ($code =~ /\b(YYERROR|YYABORT|YYNOMEM|YYACCEPT)\b/)
   {
     my $yyerror = "$terminal_data->{'OPTIONS'}{'prefix'}error";
@@ -2504,7 +2622,7 @@ EOF
   return $code;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Get_Nonpointer_Type
 {
@@ -2519,12 +2637,12 @@ sub Get_Nonpointer_Type
   return $nonpointer_type;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Escape_Macros
 {
   my $code = shift;
-  my @terminals = @{ shift @_ };
+  my @terminals = @{shift @_};
   my $prefix = shift;
 
   my $terminal_pattern;
@@ -2535,7 +2653,6 @@ sub Escape_Macros
 
   return $code unless $code =~ /$terminal_pattern/;
 
-
   my $flags = '';
   foreach my $terminal (@terminals)
   {
@@ -2543,23 +2660,18 @@ sub Escape_Macros
   }
 
   # Ignore SIGPIPE; we'll catch errors on exit.
-  local $SIG{PIPE} =
-    sub
-    {
-      report_and_exit "Could not execute " .
-        "$yagg::Config{'programs'}{'cpp'}\n";
-    };
+  local $SIG{PIPE} = sub
+  {
+    report_and_exit "Could not execute $yagg::Config{'programs'}{'cpp'}\n";
+  };
 
+  # open3 sends standard error to standard output unless its handle is already a glob
+  my ($input, $output);
+  my $error = Symbol::gensym;
 
-  my $input = FileHandle->new;
-  my $output = FileHandle->new;
-  my $error = FileHandle->new;
+  my $pid = eval { open3($input, $output, $error, "$yagg::Config{'programs'}{'cpp'} -P -C -CC -w -undef$flags") };
 
-  my $pid = eval { open3($input, $output, $error,
-    "$yagg::Config{'programs'}{'cpp'} -P -C -CC -w -undef$flags") };
-
-  report_and_exit "Could not execute " .
-    "$yagg::Config{'programs'}{'cpp'}: $@\n" if $@;
+  report_and_exit "Could not execute $yagg::Config{'programs'}{'cpp'}: $@\n" if $@;
 
   my $escaped_code = $code;
   $escaped_code =~ s/#/awoeifunawefiwkmed/g;
@@ -2574,8 +2686,7 @@ sub Escape_Macros
   my $errors = <$error>;
   close $error;
 
-  # Check how cpp exited only now: $? before this was left over from some
-  # earlier command, which made this fail on macOS
+  # Check how cpp exited only now: $? before this was left over from some earlier command, which made this fail on macOS
   waitpid($pid, 0);
   if ($?)
   {
@@ -2590,9 +2701,11 @@ sub Escape_Macros
   return $code;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 my %equivalences;
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Has_Equivalence_Terminal
 {
@@ -2610,15 +2723,14 @@ sub Has_Equivalence_Terminal
   {
     $equivalences{$node} = 0;
 
-    $equivalences{$node} = 1
-      if $terminal_data->{'TERMINALS'}{$node}{'type'} =~ /^equivalence/;
+    $equivalences{$node} = 1 if $terminal_data->{'TERMINALS'}{$node}{'type'} =~ /^equivalence/;
 
     return $equivalences{$node};
   }
-  
+
   $equivalences{$node} = undef;
 
-  foreach my $rule (grep { $_->[0] eq $node } @{ $grammar->{'RULES'} })
+  foreach my $rule (grep { $_->[0] eq $node } @{$grammar->{'RULES'}})
   {
     foreach my $product (@{$rule->[1]})
     {
@@ -2634,9 +2746,11 @@ sub Has_Equivalence_Terminal
   return $equivalences{$node};
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 my %action_blocks;
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Has_Action_Block
 {
@@ -2655,12 +2769,12 @@ sub Has_Action_Block
     $action_blocks{$node} = 0;
     return $action_blocks{$node};
   }
-  
-  $action_blocks{$node} = undef;
-  
+
   $action_blocks{$node} = undef;
 
-  foreach my $rule (grep { $_->[0] eq $node } @{ $grammar->{'RULES'} })
+  $action_blocks{$node} = undef;
+
+  foreach my $rule (grep { $_->[0] eq $node } @{$grammar->{'RULES'}})
   {
     if (defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/)
     {
@@ -2670,8 +2784,7 @@ sub Has_Action_Block
 
     foreach my $product (@{$rule->[1]})
     {
-      if (!exists $terminal_data->{'TERMINALS'}{$node} &&
-        Has_Action_Block($product, $grammar, $terminal_data))
+      if (!exists $terminal_data->{'TERMINALS'}{$node} && Has_Action_Block($product, $grammar, $terminal_data))
       {
         $action_blocks{$node} = 1;
         return $action_blocks{$node};
@@ -2683,12 +2796,10 @@ sub Has_Action_Block
   return $action_blocks{$node};
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# The nonterminals whose strings can be kept as a shared forest: those with
-# no action and no equivalence terminal in any production, whose nonterminals
-# can be too. Returns a hash of their names.
-
+# The nonterminals whose strings can be kept as a shared forest: those with no action and no equivalence terminal in any
+# production, whose nonterminals can be too. Returns a hash of their names.
 sub Find_Forest_Nonterminals
 {
   my $grammar = shift;
@@ -2697,12 +2808,11 @@ sub Find_Forest_Nonterminals
   my %productions;
   my %forest = map { $_ => 1 } @{$grammar->{'NONTERMINALS'}};
 
-  foreach my $rule (@{ $grammar->{'RULES'} })
+  foreach my $rule (@{$grammar->{'RULES'}})
   {
-    push @{ $productions{$rule->[0]} }, $rule->[1];
+    push @{$productions{$rule->[0]}}, $rule->[1];
 
-    delete $forest{$rule->[0]}
-      if defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/;
+    delete $forest{$rule->[0]} if defined $rule->[3][0] && $rule->[3][0] !~ /^\s*$/;
   }
 
   my $changed = 1;
@@ -2710,9 +2820,9 @@ sub Find_Forest_Nonterminals
   {
     $changed = 0;
 
-    NONTERMINAL: foreach my $nonterminal (keys %forest)
+  NONTERMINAL: foreach my $nonterminal (keys %forest)
     {
-      foreach my $rules (@{ $productions{$nonterminal} || [] })
+      foreach my $rules (@{$productions{$nonterminal} || []})
       {
         foreach my $rule (@$rules)
         {
@@ -2740,151 +2850,71 @@ sub Find_Forest_Nonterminals
   return \%forest;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# The Symbol function of a nonterminal that keeps its strings as a lazy
-# shared forest: its productions, in the order Initialize adds their rule
-# lists, with the same length constraints.
-
-sub Forest_Code
+# The C++ class of each production's rule list: Rule_List, or a class from generator/rule/production.h that keeps its
+# value. A production with an action, an unaction or a fork gets a class of its own, derived from that one.
+sub Describe_Production_Types
 {
   my $nonterminal = shift;
-  my @productions = @{ shift @_ };
-  my $grammar = shift;
+  my $productions = shift;
+  my $return_type = shift;
 
-  my %terminals = map { $_ => 1 } @{$grammar->{'TERMINALS'}};
+  my $nonpointer_return_type = Get_Nonpointer_Type($return_type);
 
-  my $code = <<"END_CODE";
-const Forest_Symbol& yagg_${nonterminal}::Symbol()
-{
-  static Forest_Symbol symbol((type_index(typeid(yagg_$nonterminal))));
-  // Its rules' symbols may need this one while their productions are added
-  static bool adding = false;
-
-  if (symbol.filled || adding)
-    return symbol;
-
-  adding = true;
-END_CODE
-
-  foreach my $production (@productions)
+  foreach my $production (@$productions)
   {
-    my $exact = $production->{'length constraint'} =~ /^=/ ? 'true' : 'false';
-    my ($number) = $production->{'length constraint'} =~ /(\d+)/;
+    $production->{'type'} =
+        !defined $return_type ? 'Rule_List'
+      : defined $production->{'default value'} ? "Passed_Value<$return_type, yagg_$production->{'rules'}[0]>"
+      : defined $nonpointer_return_type ? "Owned_Value<$nonpointer_return_type>"
+      : "Stored_Value<$return_type>";
 
-    my @symbols = map { $terminals{$_} ? "&Terminal_Symbol<yagg_$_>()" :
-      "&yagg_${_}::Symbol()" } @{ $production->{'rules'} };
-
-    local $" = ",\n      ";
-    my ($declaration, $children) = @symbols ?
-      ("    const Forest_Symbol *children[] = {\n      @symbols };\n",
-       'vector<const Forest_Symbol*>(children, children + ' .
-         scalar(@symbols) . ')') :
-      ('', 'vector<const Forest_Symbol*>()');
-
-    $code .= <<"END_CODE";
-
-  {
-$declaration    symbol.Add_Production(
-#ifndef DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-      $exact, $number,
-#else
-      false, 0,
-#endif // DISABLE_PRODUCTION_LENGTH_OPTIMIZATION
-      $children);
-  }
-END_CODE
+    $production->{'has class'} =
+      defined $production->{'action code'} || defined $production->{'unaction code'} || $production->{'needs fork'};
   }
 
-  $code .= <<"END_CODE";
-
-  symbol.filled = true;
-
-  return symbol;
-}
-END_CODE
-
-  return $code;
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-sub Write_Nonterminal_Header_File
 {
-  my $tempdir = shift @_;
-  my $nonterminal = shift @_;
-  my @productions = @{ shift @_ };
-  my $nonterminal_type = shift @_;
-  my $return_type = shift @_;
-  my $has_forest = shift @_;
+  # The templates, compiled once for all nonterminals
+  my %templates;
 
-  my %templates = (
-    'noncaching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/noncaching_nonterminal.template.h",
-    'caching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/caching_nonterminal.template.h",
-  );
+  sub Fill_Nonterminal_Template
+  {
+    my $extension = shift @_;
+    my $nonterminal = shift @_;
+    my $productions = shift @_;
+    my $grammar = shift @_;
+    my $base_class = shift @_;
+    my $return_type = shift @_;
 
-  report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
-    unless exists $templates{$nonterminal_type};
+    my $template_file = "$yagg::Config{'template_path'}/src/model/nonterminal_rules/nonterminal.template.$extension";
 
-  open (my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.h")
-    or report_and_exit $!;
+    $templates{$extension} ||= Text::Template->new(SOURCE => $template_file, DELIMITERS => ['[[[', ']]]'])
+      or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  my $template =
-    Text::Template->new(SOURCE => $templates{$nonterminal_type},
-    DELIMITERS => ['[[[',']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
+    my $code = $templates{$extension}->fill_in(
+      HASH => {
+        nonterminal => $nonterminal,
+        rule_file_name => \%rule_file_name,
+        productions => $productions,
+        grammar => \$grammar,
+        base_class => $base_class,
+        return_type => $return_type,
+        nonpointer_return_type => Get_Nonpointer_Type($return_type),
+      });
 
-  print $out_fh $template->fill_in(HASH => {
-    nonterminal => $nonterminal,
-    productions => \@productions,
-    return_type => $return_type,
-    has_forest => $has_forest,
-  });
+    report_and_exit "Couldn't fill in template $template_file: $Text::Template::ERROR" unless defined $code;
 
-  close $out_fh;
+    return $code;
+  }
 }
 
-# --------------------------------------------------------------------------
-
-sub Write_Nonterminal_Implementation_File
-{
-  my $tempdir = shift @_;
-  my $nonterminal = shift @_;
-  my @productions = @{ shift @_};
-  my $grammar = shift @_;
-  my $nonterminal_type = shift @_;
-  my $return_type = shift @_;
-  my $forest_code = shift @_;
-
-  my %templates = (
-    'noncaching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/noncaching_nonterminal.template.cc",
-    'caching' => "$yagg::Config{'template_path'}/src/model/nonterminal_rules/caching_nonterminal.template.cc",
-  );
-
-  report_and_exit "Unknown nonterminal type \"$nonterminal_type\" for template."
-    unless exists $templates{$nonterminal_type};
-
-  open (my $out_fh, '>', "$tempdir/src/model/nonterminal_rules/$nonterminal.cc")
-    or report_and_exit $!;
-
-  my $template =
-    Text::Template->new(SOURCE => $templates{$nonterminal_type},
-    DELIMITERS => ['[[[',']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
-
-  print $out_fh $template->fill_in(HASH => {
-    nonterminal => $nonterminal,
-    productions => \@productions,
-    grammar => \$grammar,
-    return_type => $return_type,
-    nonpointer_return_type => Get_Nonpointer_Type($return_type),
-    forest_code => $forest_code,
-  });
-
-  close $out_fh;
-}
-
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Generate_Utilities
 {
@@ -2894,23 +2924,22 @@ sub Generate_Utilities
   my $grammar_filename = shift @_;
   my $terminal_filename = shift @_;
 
-  my @terminals = @{ $grammar->{'TERMINALS'} };
+  my @terminals = @{$grammar->{'TERMINALS'}};
 
-  Generate_Utility_Files($tempdir,$grammar,$terminal_data,'nonterminal',
-    \@terminals,$grammar_filename);
-  Generate_Utility_Files($tempdir,$grammar,$terminal_data,'terminal',
-    \@terminals,$terminal_filename);
+  Generate_Utility_Files($tempdir, $grammar, $terminal_data, 'nonterminal', \@terminals, $grammar_filename);
+  Generate_Utility_Files($tempdir, $grammar, $terminal_data, 'terminal', \@terminals, $terminal_filename);
 
   # An infinitely ambiguous grammar already gets its own warning
-  my @cycle = Generate_Grammar_Properties($tempdir,$grammar);
+  my @cycle = Generate_Grammar_Properties($tempdir, $grammar);
 
   Check_For_Ambiguity($grammar, $terminal_data) unless @cycle;
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Facts about the grammar that the generator's own code needs
-
 sub Generate_Grammar_Properties
 {
   my $tempdir = shift @_;
@@ -2918,18 +2947,17 @@ sub Generate_Grammar_Properties
 
   my @cycle = Find_Same_Length_Cycle($grammar);
 
-  # Such a grammar is infinitely ambiguous: a string has infinitely many
-  # derivations, so there is no right answer to generating all of them
+  # Such a grammar is infinitely ambiguous: a string has infinitely many derivations, so there is no right answer to
+  # generating all of them
   if (@cycle)
   {
     local $" = ' -> ';
-    warn User_Names("yagg: warning: $cycle[0] can derive itself without " .
-      "using up any input (@cycle), so the grammar is infinitely " .
-      "ambiguous. The generator may repeat strings or never finish.\n");
+    warn User_Names("yagg: warning: $cycle[0] can derive itself without using up any input (@cycle), so the grammar "
+        . "is infinitely ambiguous. The generator may repeat strings or never finish.\n");
   }
 
   # Why generate -n can't sample the grammar, if it can't
-  my $unsupported = 'NULL';
+  my $unsupported = 'nullptr';
   if (@cycle)
   {
     $unsupported = '"the grammar is infinitely ambiguous"';
@@ -2962,14 +2990,12 @@ EOF
   return @cycle;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Deciding whether a grammar is ambiguous is undecidable, but bison's conflict
-# report is a strong hint, and its unifying counterexamples are proof: strings
-# with two parse trees, which the generator prints more than once. Bison
-# gets the grammar as written, with its precedence declarations, which
-# Specialize_For_Parser follows. Skipped when bison isn't installed.
-
+# Deciding whether a grammar is ambiguous is undecidable, but bison's conflict report is a strong hint, and its unifying
+# counterexamples are proof: strings with two parse trees, which the generator prints more than once. Bison gets the
+# grammar as written, with its precedence declarations, which Specialize_For_Parser follows. Skipped when bison isn't
+# installed.
 sub Check_For_Ambiguity
 {
   my $grammar = shift;
@@ -2992,31 +3018,29 @@ sub Check_For_Ambiguity
 
   dprint "bison output:\n$output";
 
-  # Bison 3 says "warning: 2 shift/reduce conflicts", and older ones say
-  # "conflicts: 2 shift/reduce, 1 reduce/reduce"
+  # Bison 3 says "warning: 2 shift/reduce conflicts", and older ones say "conflicts: 2 shift/reduce, 1 reduce/reduce"
   my @conflicts = $output =~ /warning: (\d+ (?:shift|reduce)\/reduce) conflicts?/g;
   if (!@conflicts && $output =~ /conflicts: (.*)/)
   {
     @conflicts = $1 =~ /(\d+ (?:shift|reduce)\/reduce)/g;
   }
+
   return unless @conflicts;
 
   my $total = 0;
   $total += $_ foreach map { /^(\d+)/ } @conflicts;
 
-  # Bison 3.7 and later can search for counterexamples. The search can take
-  # seconds a conflict, and hours for a grammar with hundreds of conflicts,
-  # so only a few conflicts get one.
+  # Bison 3.7 and later can search for counterexamples. The search can take seconds a conflict, and hours for a grammar
+  # with hundreds of conflicts, so only a few conflicts get one.
   if ($total <= $MAX_COUNTEREXAMPLE_CONFLICTS)
   {
     my $examples_output = Run_Bison($bison, $dir, '-Wcounterexamples');
     $output = $examples_output if defined $examples_output;
   }
 
-  # A unifying counterexample is one "Example:" line with two derivations
-  # from the same nonterminal. Nonunifying ones have "First example:" and
-  # "Second example:", and a reduce/reduce conflict can have an "Example:"
-  # whose two derivations make different nonterminals, which proves nothing.
+  # A unifying counterexample is one "Example:" line with two derivations from the same nonterminal. Nonunifying ones
+  # have "First example:" and "Second example:", and a reduce/reduce conflict can have an "Example:" whose two
+  # derivations make different nonterminals, which proves nothing.
   my %seen;
   my @examples;
   foreach my $block (split /^(?=\S)/m, $output)
@@ -3032,35 +3056,32 @@ sub Check_For_Ambiguity
     push @examples, $example unless $seen{$example}++;
   }
 
-
-  my $message = "yagg: warning: bison reports " . join(' and ', @conflicts) .
-    ($total == 1 ? ' conflict' : ' conflicts') . " in the grammar.";
+  my $conflict_list = join(' and ', @conflicts) . ($total == 1 ? ' conflict' : ' conflicts');
+  my $message = "yagg: warning: bison reports $conflict_list in the grammar.";
 
   if (@examples)
   {
     my $shown = @examples > 5 ? 5 : @examples;
-    $message .= " The grammar is ambiguous. Like bison's parser, the " .
-      "generator follows bison's choice in each conflict, a shift or the " .
-      "earlier rule, and leaves out the other parse trees. Each of these " .
-      "strings has two:\n" . join('', map { "  $_\n" } @examples[0..$shown-1]);
-    $message .= "  (and " . (@examples - $shown) . " more)\n"
-      if @examples > $shown;
+    $message .=
+        " The grammar is ambiguous. Like bison's parser, the generator follows bison's choice in each "
+      . "conflict, a shift or the earlier rule, and leaves out the other parse trees. Each of these strings has two:\n"
+      . join('', map { "  $_\n" } @examples[0 .. $shown - 1]);
+    $message .= "  (and " . (@examples - $shown) . " more)\n" if @examples > $shown;
   }
   else
   {
-    $message .= " The grammar may be ambiguous. Like bison's parser, the " .
-      "generator follows bison's choice in each conflict, a shift or the " .
-      "earlier rule.\n";
+    $message .= " The grammar may be ambiguous. Like bison's parser, the generator follows bison's choice in each "
+      . "conflict, a shift or the earlier rule.\n";
   }
 
   warn $message;
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Runs bison on grammar.y in the directory, returning what it printed, or
-# undef if it couldn't run or failed
-
+# Runs bison on grammar.y in the directory, returning what it printed, or undef if it couldn't run or failed
 sub Run_Bison
 {
   my $bison = shift;
@@ -3071,11 +3092,7 @@ sub Run_Bison
 
   # With no error handle, open3 sends stderr to the output handle too
   my ($in, $out);
-  my $pid = eval
-  {
-    open3($in, $out, undef, $bison, @flags, '-o', "$dir/grammar.c",
-      "$dir/grammar.y");
-  };
+  my $pid = eval { open3($in, $out, undef, $bison, @flags, '-o', "$dir/grammar.c", "$dir/grammar.y"); };
   return undef unless defined $pid;  ## no critic (ProhibitExplicitReturnUndef)
 
   close $in;
@@ -3087,13 +3104,11 @@ sub Run_Bison
   return $? == 0 ? $output : undef;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# The grammar as bison sees it: the rules as written, before
-# Specialize_For_Parser, with their precedence declarations, but without actions.
-# A named terminal with one constant value is declared with the value as its
-# alias, so that bison's examples show the value.
-
+# The grammar as bison sees it: the rules as written, before Specialize_For_Parser, with their precedence declarations,
+# but without actions. A named terminal with one constant value is declared with the value as its alias, so that bison's
+# examples show the value.
 sub Bison_Grammar
 {
   my $grammar = shift;
@@ -3101,14 +3116,16 @@ sub Bison_Grammar
 
   my $declarations = '';
 
-  foreach my $terminal (sort keys %{ $grammar->{'BISON_TOKENS'} })
+  foreach my $terminal (sort keys %{$grammar->{'BISON_TOKENS'}})
   {
     next if $terminal =~ /^['"]/;
 
     my $data = $terminal_data->{'TERMINALS'}{$terminal};
 
-    if (defined $data && $data->{'type'} eq 'simple' &&
-        @{ $data->{'data'} } == 1 && $data->{'data'}[0] =~ /^(['"])(.*)\1$/s)
+    if ( defined $data
+      && $data->{'type'} eq 'simple'
+      && @{$data->{'data'}} == 1
+      && $data->{'data'}[0] =~ /^(['"])(.*)\1$/s)
     {
       my $text = $2;
       $text =~ s/\\(.)/$1/gs;
@@ -3123,41 +3140,36 @@ sub Bison_Grammar
     }
   }
 
-  # Precedence declarations, lowest first, and a token for each level, for
-  # %prec
-  my %precedence = %{ $grammar->{'BISON_PRECEDENCE'} };
+  # Precedence declarations, lowest first, and a token for each level, for %prec
+  my %precedence = %{$grammar->{'BISON_PRECEDENCE'}};
   my %by_level;
-  push @{ $by_level{$precedence{$_}[1]} }, $_ foreach sort keys %precedence;
+  push @{$by_level{$precedence{$_}[1]}}, $_ foreach sort keys %precedence;
   my %token_of_level;
   foreach my $level (sort { $a <=> $b } keys %by_level)
   {
-    my @tokens = @{ $by_level{$level} };
+    my @tokens = @{$by_level{$level}};
     $token_of_level{$level} = $tokens[0];
     $declarations .= '%' . lc($precedence{$tokens[0]}[0]) . " @tokens\n";
   }
 
   my $rules = '';
-  foreach my $rule (@{ $grammar->{'BISON_RULES'} })
+  foreach my $rule (@{$grammar->{'BISON_RULES'}})
   {
     my ($lhs, $rhs, $level) = @$rule;
-    $rules .= "$lhs : " . (@$rhs ? "@$rhs" : '/* empty */') .
-      (defined $level ? " %prec $token_of_level{$level}" : '') . " ;\n";
+    $rules .=
+      "$lhs : " . (@$rhs ? "@$rhs" : '/* empty */') . (defined $level ? " %prec $token_of_level{$level}" : '') . " ;\n";
   }
 
   return "$declarations%start $grammar->{'STARTING_RULE'}\n%%\n$rules";
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# With -b: progs/check, a bison parser of the grammar that reads the
-# generator's output and reports the strings that bison's parser rejects.
-# The grammar is the one bison sees (Bison_Grammar's rules, without
-# actions), with each named token renamed so that it can't clash with C++.
-# The lexer knows each terminal's values as the generator prints them, and
-# matches the longest one, so values with spaces work. Values from a range
-# or a generator such as "id_#" are matched by pattern, and values from a
-# class by any word that nothing else matches.
-
+# With -b: progs/check, a bison parser of the grammar that reads the generator's output and reports the strings that
+# bison's parser rejects. The grammar is the one bison sees (Bison_Grammar's rules, without actions), with each named
+# token renamed so that it can't clash with C++. The lexer knows each terminal's values as the generator prints them,
+# and matches the longest one, so values with spaces work. Values from a range or a generator such as "id_#" are matched
+# by pattern, and values from a class by any word that nothing else matches.
 sub Generate_Bison_Checker
 {
   my $tempdir = shift;
@@ -3165,25 +3177,23 @@ sub Generate_Bison_Checker
   my $terminal_data = shift;
 
   my $bison = $yagg::Config{'programs'}{'bison'};
-  report_and_exit "-b needs bison, which wasn't found. Set YAGG_BISON to " .
-    "its path.\n" unless defined $bison;
+  report_and_exit "-b needs bison, which wasn't found. Set YAGG_BISON to its path.\n" unless defined $bison;
 
-  warn "yagg: warning: the grammar has several start symbols, and progs/check " .
-    "parses the strings of $grammar->{'STARTING_RULE'} only (generate " .
-    "$grammar->{'STARTING_RULE'} <length>)\n"
-    if @{ $grammar->{'OTHER_STARTS'} || [] };
+  my $start = $grammar->{'STARTING_RULE'};
 
-  # The bison symbol of each terminal, and the C++ expression for its token
-  # code in the lexer
+  warn "yagg: warning: the grammar has several start symbols, and progs/check parses the strings of $start only "
+    . "(generate $start <length>)\n"
+    if @{$grammar->{'OTHER_STARTS'} || []};
+
+  # The bison symbol of each terminal, and the C++ expression for its token code in the lexer
   my %code_of_symbol;
   my %name_of_symbol;
   my $count = 0;
   my $declarations = '';
 
-  my @symbols = (sort(grep { !/^['"]/ } keys %{ $grammar->{'BISON_TOKENS'} }));
-  my %in_rules = map { $_ => 1 } map { @{ $_->[1] } } @{ $grammar->{'BISON_RULES'} };
-  push @symbols, sort grep { /^"/ && !$grammar->{'BISON_TOKENS'}{$_} }
-    keys %in_rules;
+  my @symbols = (sort(grep { !/^['"]/ } keys %{$grammar->{'BISON_TOKENS'}}));
+  my %in_rules = map { $_ => 1 } map { @{$_->[1]} } @{$grammar->{'BISON_RULES'}};
+  push @symbols, sort grep { /^"/ && !$grammar->{'BISON_TOKENS'}{$_} } keys %in_rules;
 
   foreach my $symbol (@symbols)
   {
@@ -3200,81 +3210,72 @@ sub Generate_Bison_Checker
     return exists $name_of_symbol{$symbol} ? $name_of_symbol{$symbol} : $symbol;
   };
 
-  # Precedence declarations, lowest first, and a token for each level, for
-  # %prec
-  my %precedence = %{ $grammar->{'BISON_PRECEDENCE'} };
+  # Precedence declarations, lowest first, and a token for each level, for %prec
+  my %precedence = %{$grammar->{'BISON_PRECEDENCE'}};
   my %by_level;
-  push @{ $by_level{$precedence{$_}[1]} }, $_ foreach sort keys %precedence;
+  push @{$by_level{$precedence{$_}[1]}}, $_ foreach sort keys %precedence;
   my %token_of_level;
   foreach my $level (sort { $a <=> $b } keys %by_level)
   {
-    my @tokens = map { $rename->($_) } @{ $by_level{$level} };
+    my @tokens = map { $rename->($_) } @{$by_level{$level}};
     $token_of_level{$level} = $tokens[0];
-    $declarations .= '%' . lc($precedence{ $by_level{$level}[0] }[0]) .
-      " @tokens\n";
+    $declarations .= '%' . lc($precedence{$by_level{$level}[0]}[0]) . " @tokens\n";
   }
 
   my $rules = '';
-  foreach my $rule (@{ $grammar->{'BISON_RULES'} })
+  foreach my $rule (@{$grammar->{'BISON_RULES'}})
   {
     my ($lhs, $rhs, $level) = @$rule;
-    $rules .= "$lhs : " .
-      (@$rhs ? join(' ', map { $rename->($_) } @$rhs) : '/* empty */') .
-      (defined $level ? " %prec $token_of_level{$level}" : '') . " ;\n";
+    $rules .=
+        "$lhs : "
+      . (@$rhs ? join(' ', map { $rename->($_) } @$rhs) : '/* empty */')
+      . (defined $level ? " %prec $token_of_level{$level}" : '') . " ;\n";
   }
 
-  # The lexer's table: literal values, patterns, and terminals that take
-  # any word
+  # The lexer's table: literal values, patterns, and terminals that take any word
   my $table = '';
   my %headers;
-  foreach my $terminal (sort keys %{ $terminal_data->{'TERMINALS'} })
+  foreach my $terminal (sort keys %{$terminal_data->{'TERMINALS'}})
   {
     my $data = $terminal_data->{'TERMINALS'}{$terminal};
     my $type = $data->{'type'};
 
     # A virtual terminal is a literal in the grammar: its value is its symbol
-    my $symbol = $terminal =~ /^VIRTUAL_TERMINAL_\d+$/ ?
-      (ref $data->{'data'} ? $data->{'data'}[0] : $data->{'data'}) : $terminal;
+    my $symbol =
+      $terminal =~ /^VIRTUAL_TERMINAL_\d+$/ ? (ref $data->{'data'} ? $data->{'data'}[0] : $data->{'data'}) : $terminal;
     next unless $in_rules{$symbol};
 
-    my $code = exists $code_of_symbol{$symbol} ? $code_of_symbol{$symbol} :
-      $symbol =~ /^'/ ? $symbol : undef;
+    my $code = exists $code_of_symbol{$symbol} ? $code_of_symbol{$symbol} : $symbol =~ /^'/ ? $symbol : undef;
     next unless defined $code;
 
-    my @strings = ref $data->{'data'} ? @{ $data->{'data'} } :
-      defined $data->{'data'} ? ($data->{'data'}) : ();
+    my @strings = ref $data->{'data'} ? @{$data->{'data'}} : defined $data->{'data'} ? ($data->{'data'}) : ();
     s/\?(?=\?)/?\\/g foreach grep { /^"/ } @strings;
 
     if ($type eq 'range')
     {
       # The generator's own class for the terminal says what its values are
-      my $pattern = $data->{'kind'} eq 'int' ? '-?[0-9]+' :
-        '-?[0-9]+(\\\\.[0-9]+)?';
-      $headers{"terminal_rules/$terminal"} = 1;
+      my $pattern = $data->{'kind'} eq 'int' ? '-?[0-9]+' : '-?[0-9]+(\\\\.[0-9]+)?';
+      $headers{"terminal_rules/$rule_file_name{$terminal}"} = 1;
       $table .= "  Add_Range< Values_Of<yagg_$terminal> >(\"$pattern\", $code);\n";
     }
     elsif ($type eq 'equivalence generator')
     {
       my ($prefix, $suffix) = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
-      $table .= "  Add_Pattern(Quote(\"$prefix\") + \"[0-9]+\" + " .
-        "Quote(\"$suffix\"), $code);\n";
+      $table .= "  Add_Pattern(Quote(\"$prefix\") + \"[0-9]+\" + Quote(\"$suffix\"), $code);\n";
     }
     elsif ($type =~ /class$/)
     {
       # The user's class, from the code of the file that names it
-      $headers{'utility/' . ($data->{'in_grammar_file'} ? 'nonterminal' : 'terminal') .
-        '_utility'} = 1;
+      $headers{'utility/' . ($data->{'in_grammar_file'} ? 'nonterminal' : 'terminal') . '_utility'} = 1;
       $table .= "  { $data->{'class'} values; Add_Values(values, $code); }\n";
     }
     else
     {
-      $table .= "  { ostringstream value; value << $_; " .
-        "Add_Literal(value.str(), $code); }\n" foreach @strings;
+      $table .= "  { ostringstream value; value << $_; Add_Literal(value.str(), $code); }\n" foreach @strings;
     }
   }
 
-  my $includes = join '', map { "#include \"model/$_.h\"\n" }
-    sort keys %headers;
+  my $includes = join '', map { "#include \"model/$_.h\"\n" } sort keys %headers;
 
   my $bison_grammar = <<"EOF";
 %{
@@ -3307,13 +3308,12 @@ $rules%%
 EOF
 
   $bison_grammar .= <<'EOF';
-// The values of the terminals, as the generator prints them, by their first
-// word, and the patterns that a word of some terminals' values matches
+// The values of the terminals, as the generator prints them, by their first word, and the patterns that a word of some
+// terminals' values matches
 static unordered_map< string, vector< pair<string, int> > > literals;
 static vector< pair<regex, int> > patterns;
 
-// The first word of a value: up to a space, or through a newline, after
-// which the generator prints no space
+// The first word of a value: up to a space, or through a newline, after which the generator prints no space
 static string First_Word(const string &in_text,
   const string::size_type in_position)
 {
@@ -3342,8 +3342,8 @@ static inline void Add_Pattern(const string &in_pattern, const int in_code)
   patterns.push_back(make_pair(regex(in_pattern), in_code));
 }
 
-// The values of a user's class. An equivalence class may have no end, but a
-// string can't use more of its values than it has words.
+// The values of a user's class. An equivalence class may have no end, but a string can't use more of its values than it
+// has words.
 template <class T>
 static inline void Add_Values(Terminal_Values<T> &in_values, const int in_code)
 {
@@ -3374,7 +3374,7 @@ static inline void Add_Range(const string &in_pattern, const int in_code)
   for (unsigned int i = 0; i < 100000; i++)
   {
     const string *value = values.Value(i);
-    if (value == NULL)
+    if (value == nullptr)
       return;
     Add_Literal(*value, in_code);
   }
@@ -3394,16 +3394,14 @@ static string::size_type position;
 static bool had_error;
 static string error_message;
 
-// When terminals share a value, each reading of the string is tried in turn:
-// for each shared value that the lexer has met, which of its terminals it
-// returns, and how many there are
+// When terminals share a value, each reading of the string is tried in turn: for each shared value that the lexer has
+// met, which of its terminals it returns, and how many there are
 static vector<size_t> choices;
 static vector<size_t> choice_counts;
 static size_t shared_values_seen;
 
-// A value ends at the end of the string, before the space that separates it
-// from the next one, or with a newline, after which the generator prints no
-// space
+// A value ends at the end of the string, before the space that separates it from the next one, or with a newline, after
+// which the generator prints no space
 static bool Ends_Value(const string::size_type in_end, const string &in_value)
 {
   return in_end == text.size() || text[in_end] == ' ' ||
@@ -3502,8 +3500,7 @@ static void Check(const string &in_string, unsigned long &io_checked,
 {
   io_checked++;
 
-  // Each reading of the string, until one parses. Error recovery can still
-  // accept: that's a rejection too.
+  // Each reading of the string, until one parses. Error recovery can still accept: that's a rejection too.
   choices.clear();
   choice_counts.clear();
   string first_error;
@@ -3525,8 +3522,7 @@ static void Check(const string &in_string, unsigned long &io_checked,
     if (readings == 0)
       first_error = error_message;
 
-    // The next reading: the last shared value that can be read another way
-    // is, and those after it start again
+    // The next reading: the last shared value that can be read another way is, and those after it start again
     choices.resize(shared_values_seen);
     choice_counts.resize(shared_values_seen);
     while (!choices.empty() && choices.back() + 1 == choice_counts.back())
@@ -3540,8 +3536,7 @@ static void Check(const string &in_string, unsigned long &io_checked,
   }
   error_message = first_error;
 
-  // A string with a value that terminals share can be printed once for each
-  // reading
+  // A string with a value that terminals share can be printed once for each reading
   if (find_duplicates && !(accepted && shared_values_seen > 0) &&
       !seen.insert(hash<string>()(in_string)).second)
   {
@@ -3560,11 +3555,9 @@ static void Check(const string &in_string, unsigned long &io_checked,
     cout << in_string << endl;
 }
 
-// Reads the generator's output: each string follows a line "--", and may
-// have newlines of its own. Prints the strings that bison's parser rejects,
-// and a summary. With -a it prints only the strings that the parser accepts.
-// With -d it also prints the strings that it has seen before. With -s it
-// prints the start symbol, whose strings it checks.
+// Reads the generator's output: each string follows a line "--", and may have newlines of its own. Prints the strings
+// that bison's parser rejects, and a summary. With -a it prints only the strings that the parser accepts. With -d it
+// also prints the strings that it has seen before. With -s it prints the start symbol, whose strings it checks.
 int main(int argc, char *argv[])
 {
   bool print_accepted = false;
@@ -3635,24 +3628,22 @@ EOF
   my $output = `"$bison" --no-lines -o "$tempdir/src/progs/check.cc" "$tempdir/check.y" 2>&1`;
   report_and_exit "bison couldn't build progs/check:\n$output" if $?;
   unlink "$tempdir/check.y";
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# A nonterminal that can derive itself at the same length, as the list of
-# nonterminals around the cycle, or an empty list if there is none. It goes
-# through
-# productions whose other symbols can all be empty, as in a : b ; b : a | ...
-# The generator cuts such a cycle when it comes back to a nonterminal it is
-# already resetting at that length, so whether a rule is valid at a length
-# then depends on which rules are being reset around it, and the valid
-# allocations found in one place can't be reused in another.
-
+# A nonterminal that can derive itself at the same length, as the list of nonterminals around the cycle, or an empty
+# list if there is none. It goes through productions whose other symbols can all be empty, as in a : b ; b : a | ... The
+# generator cuts such a cycle when it comes back to a nonterminal it is already resetting at that length, so whether a
+# rule is valid at a length then depends on which rules are being reset around it, and the valid allocations found in
+# one place can't be reused in another.
 sub Find_Same_Length_Cycle
 {
   my $grammar = shift;
 
-  my %is_nonterminal = map { $_ => 1 } @{ $grammar->{'NONTERMINALS'} };
+  my %is_nonterminal = map { $_ => 1 } @{$grammar->{'NONTERMINALS'}};
 
   # The nonterminals that can derive the empty string
   my %nullable;
@@ -3661,11 +3652,11 @@ sub Find_Same_Length_Cycle
   {
     $changed = 0;
 
-    foreach my $rule (@{ $grammar->{'RULES'} })
+    foreach my $rule (@{$grammar->{'RULES'}})
     {
       next if $nullable{$rule->[0]};
 
-      next if grep { !$nullable{$_} } @{ $rule->[1] };
+      next if grep { !$nullable{$_} } @{$rule->[1]};
 
       $nullable{$rule->[0]} = 1;
       $changed = 1;
@@ -3674,15 +3665,15 @@ sub Find_Same_Length_Cycle
 
   # Which nonterminals each one can derive at its own length
   my %same_length;
-  foreach my $rule (@{ $grammar->{'RULES'} })
+  foreach my $rule (@{$grammar->{'RULES'}})
   {
-    my @symbols = @{ $rule->[1] };
+    my @symbols = @{$rule->[1]};
 
-    for my $i (0..$#symbols)
+    for my $i (0 .. $#symbols)
     {
       next unless $is_nonterminal{$symbols[$i]};
 
-      next if grep { !$nullable{$symbols[$_]} } grep { $_ != $i } 0..$#symbols;
+      next if grep { !$nullable{$symbols[$_]} } grep { $_ != $i } 0 .. $#symbols;
 
       $same_length{$rule->[0]}{$symbols[$i]} = 1;
     }
@@ -3698,8 +3689,8 @@ sub Find_Same_Length_Cycle
 
     if (($state{$node} || '') eq 'visiting')
     {
-      my ($start) = grep { $path[$_] eq $node } 0..$#path;
-      @path = (@path[$start..$#path], $node);
+      my ($start) = grep { $path[$_] eq $node } 0 .. $#path;
+      @path = (@path[$start .. $#path], $node);
       return 1;
     }
 
@@ -3708,7 +3699,7 @@ sub Find_Same_Length_Cycle
     $state{$node} = 'visiting';
     push @path, $node;
 
-    foreach my $next (sort keys %{ $same_length{$node} || {} })
+    foreach my $next (sort keys %{$same_length{$node} || {}})
     {
       return 1 if $visit->($next);
     }
@@ -3719,7 +3710,7 @@ sub Find_Same_Length_Cycle
     return 0;
   };
 
-  foreach my $nonterminal (@{ $grammar->{'NONTERMINALS'} })
+  foreach my $nonterminal (@{$grammar->{'NONTERMINALS'}})
   {
     if ($visit->($nonterminal))
     {
@@ -3732,43 +3723,37 @@ sub Find_Same_Length_Cycle
   return ();
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# This function processes the tail block, creating extern declarations in the
-# head for any function definitions it finds. It then processes the head
-# block, making any declarations into "extern" declarations, and moving the
-# real declaration to the tail. The head is then put into a header file, and
-# the tail into an implementation file.
-
-# TODO: We really should parse the C/C++. For now we just try to figure it out
-# in Perl.
-
+# This function processes the tail block, creating extern declarations in the head for any function definitions it
+# finds. It then processes the head block, making any declarations into "extern" declarations, and moving the real
+# declaration to the tail. The head is then put into a header file, and the tail into an implementation file. The C++
+# isn't parsed, just scanned with regular expressions.
 sub Generate_Utility_Files
 {
   my $tempdir = shift @_;
   my $grammar = shift @_;
   my $terminal_data = shift @_;
   my $file_type = shift @_;
-  my @terminals = @{ shift @_ };
+  my @terminals = @{shift @_};
   my $filename = shift @_;
 
-  my ($head,$tail);
+  my ($head, $tail);
 
   # Every %{ %} and %code block, in order, each with its own #line
-  my $blocks = $file_type eq 'nonterminal' ? $grammar->{'HEAD'} :
-    $terminal_data->{'HEAD'};
+  my $blocks = $file_type eq 'nonterminal' ? $grammar->{'HEAD'} : $terminal_data->{'HEAD'};
 
   $head = '';
 
-  foreach my $block (@{ $blocks || [] })
+  foreach my $block (@{$blocks || []})
   {
     my ($code, $line_number) = @$block;
 
     unless ($opts{'X'})
     {
-      $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+      $filename = File::Spec->rel2abs($filename);
 
-      $code =<<"EOF";
+      $code = <<"EOF";
 #line $line_number "$filename"
 $code
 EOF
@@ -3787,10 +3772,10 @@ EOF
 
       unless ($opts{'X'})
       {
-        $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+        $filename = File::Spec->rel2abs($filename);
         $tail_line_number = $grammar->{'TAIL'}[1];
 
-        $tail =<<"EOF";
+        $tail = <<"EOF";
 #line $tail_line_number "$filename"
 $tail
 EOF
@@ -3809,10 +3794,10 @@ EOF
 
       unless ($opts{'X'})
       {
-        $filename = getcwd . "/$filename" unless $filename =~ m!^/!;
+        $filename = File::Spec->rel2abs($filename);
         $tail_line_number = $terminal_data->{'TAIL'}[1];
 
-        $tail =<<"EOF";
+        $tail = <<"EOF";
 #line $tail_line_number "$filename"
 $tail
 EOF
@@ -3825,8 +3810,7 @@ EOF
   }
 
   # Prepend macros using cpp
-  $tail = Escape_Macros($tail, $grammar->{'TERMINALS'},
-    $terminal_data->{'OPTIONS'}{'prefix'})
+  $tail = Escape_Macros($tail, $grammar->{'TERMINALS'}, $terminal_data->{'OPTIONS'}{'prefix'})
     if $file_type eq 'nonterminal';
 
   my $append_to_head = '';
@@ -3834,11 +3818,9 @@ EOF
 
   # Make any declarations extern
   {
-    # Comments are skipped on their own, so that a declaration after one is
-    # still found. A class, struct, union, enum or namespace is skipped
-    # whole, braces and all, so that the statements in its member functions
-    # aren't taken for declarations.
-    # (Braces are matched by hand: recursive patterns need perl 5.10.)
+    # Comments are skipped on their own, so that a declaration after one is still found. A class, struct, union, enum or
+    # namespace is skipped whole, braces and all, so that the statements in its member functions aren't taken for
+    # declarations. (Braces are matched by hand: recursive patterns need perl 5.10.)
     while (1)
     {
       if ($head =~ /\G((?:template\s*<[^>]*>\s*)?(?:class|struct|union|enum|namespace)\b[^;{]*\{)/gc)
@@ -3859,8 +3841,7 @@ EOF
       my $definition = $1;
 
       next if $definition =~ /^#/ || $definition =~ /^\s+$/s;
-      # A static declaration is meant to be copied into every file, and a
-      # typedef declares nothing to share
+      # A static declaration is meant to be copied into every file, and a typedef declares nothing to share
       next if $definition =~ /^\s*(extern|static|typedef|using|class|struct|union|enum|namespace|template)\b/s;
       next if $definition =~ /^\s*(\/\/|\/\*)/s;
 
@@ -3872,11 +3853,9 @@ EOF
 
         my $old_pos = pos $head;
 
-        substr($head,$old_pos - length $definition,length $definition) =
-          "extern $variable;";
+        substr($head, $old_pos - length $definition, length $definition) = "extern $variable;";
 
-        pos($head) =
-          $old_pos - length($definition) + length("extern $variable;");
+        pos($head) = $old_pos - length($definition) + length("extern $variable;");
 
         $prepend_to_tail .= "$definition";
       }
@@ -3884,7 +3863,7 @@ EOF
       {
         my $old_pos = pos $head;
 
-        substr($head,$old_pos - length $definition,0) = 'extern ';
+        substr($head, $old_pos - length $definition, 0) = 'extern ';
 
         pos($head) = $old_pos + length 'extern ';
 
@@ -3894,7 +3873,7 @@ EOF
   }
 
   # For yyrestart and yyerror below
-  $append_to_head .=<<EOF;
+  $append_to_head .= <<EOF;
 
 #include <string>
 #include <cstdio>
@@ -3902,28 +3881,24 @@ EOF
 using namespace std;
 EOF
 
-  # A yacc grammar's epilogue often has a main() that calls yyparse(). The
-  # generator has its own main, so rename the grammar's, and give it a
-  # yyparse that does nothing.
+  # A yacc grammar's epilogue often has a main() that calls yyparse(). The generator has its own main, so rename the
+  # grammar's, and give it a yyparse that does nothing.
   if ($file_type eq 'nonterminal')
   {
     $tail =~ s/^((?:\w+[\s*]+)+)main(\s*\()/$1yagg_grammar_main$2/mg;
 
-    if ($tail =~ /\byyparse\b/ &&
-      $tail !~ /^(?:\w+[\s*]+)+yyparse\s*\([^;{]*\)\s*\{/m)
+    if ($tail =~ /\byyparse\b/ && $tail !~ /^(?:\w+[\s*]+)+yyparse\s*\([^;{]*\)\s*\{/m)
     {
       $append_to_head .= "int yyparse();\n";
       $prepend_to_tail .= "int yyparse() { return 0; }\n";
     }
 
-    # Its yyerror, such as yyerror(const char *s), would be called instead of
-    # the generator's yyerror(string), so make it reject the string too, and
-    # return before it prints anything
+    # Its yyerror, such as yyerror(const char *s), would be called instead of the generator's yyerror(string), so make
+    # it reject the string too, and return before it prints anything
     if ($tail =~ /^\s*((?:\w+[\s*]+)+?)yyerror\s*\([^;{]*\)\s*\{/mg)
     {
       my $return_type = $1;
-      my $return = $return_type =~ /^\s*(static\s+)?void\s*$/ ?
-        'return;' : 'return 0;';
+      my $return = $return_type =~ /^\s*(static\s+)?void\s*$/ ? 'return;' : 'return 0;';
 
       substr($tail, pos $tail, 0) = " Utility::yyerror(); $return";
 
@@ -3933,24 +3908,26 @@ EOF
 
   # Make any function definitions extern
   {
-    while($tail =~ /^((\w+ )+\w+\(.*\))\s*{/mg)
+    while ($tail =~ /^((\w+ )+\w+\(.*\))\s*{/mg)
     {
       $append_to_head .= "extern $1;\n";
     }
   }
 
   $append_to_head .= "\n";
+
   if ($file_type eq 'nonterminal')
   {
     $prepend_to_tail .= "\n";
+
     foreach my $terminal (@terminals)
     {
-      $append_to_head .= "const int $terminal_data->{'OPTIONS'}{'prefix'}$terminal = $AUTO_GENERATED_ENUM_VALUE;\n";
-      $AUTO_GENERATED_ENUM_VALUE++;
+      $append_to_head .= "const int $terminal_data->{'OPTIONS'}{'prefix'}$terminal = $next_token_number;\n";
+      $next_token_number++;
     }
   }
 
-  $append_to_head .=<<EOF;
+  $append_to_head .= <<EOF;
 
 extern int $terminal_data->{'OPTIONS'}{'prefix'}lineno;
 extern void yyrestart(FILE* in_input_file);
@@ -3959,7 +3936,7 @@ EOF
 
   if ($file_type eq 'terminal')
   {
-    $prepend_to_tail =<<"EOF";
+    $prepend_to_tail = <<"EOF";
 #include "generator/utility/utility.h"
 
 int $terminal_data->{'OPTIONS'}{'prefix'}lineno = 0;
@@ -3976,7 +3953,7 @@ EOF
     {
       if ($opts{'X'})
       {
-        substr($tail,pos $tail,0) =<<"EOF";
+        substr($tail, pos $tail, 0) = <<"EOF";
   Utility::yyerror();
   return;
 
@@ -3984,10 +3961,10 @@ EOF
       }
       else
       {
-        my $number_of_lines = 1 + substr($tail,0,pos $tail) =~ y/\n//;
+        my $number_of_lines = 1 + substr($tail, 0, pos $tail) =~ y/\n//;
         my $line_number = $tail_line_number + $number_of_lines - 2;
 
-        substr($tail,pos $tail,0) =<<"EOF";
+        substr($tail, pos $tail, 0) = <<"EOF";
   Utility::yyerror();
   return;
 
@@ -3997,7 +3974,7 @@ EOF
     }
     else
     {
-      $prepend_to_tail .=<<"EOF";
+      $prepend_to_tail .= <<"EOF";
 void $terminal_data->{'OPTIONS'}{'prefix'}error(string error_string)
 {
   Utility::yyerror();
@@ -4006,14 +3983,16 @@ void $terminal_data->{'OPTIONS'}{'prefix'}error(string error_string)
 EOF
     }
   }
-    
+
   $tail = "$prepend_to_tail\n$tail";
   $head .= "\n$append_to_head";
 
-  Write_Utility_Files($tempdir,$head,$tail,$file_type);
+  Write_Utility_Files($tempdir, $head, $tail, $file_type);
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Write_Utility_Files
 {
@@ -4036,45 +4015,36 @@ sub Write_Utility_Files
   );
 
   report_and_exit "Unknown file type \"$file_type\" for template."
-    unless exists $header_templates{$file_type} && exists
-    $implementation_templates{$file_type};
+    unless exists $header_templates{$file_type} && exists $implementation_templates{$file_type};
 
   {
-    open (my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.h")
-      or report_and_exit $!;
+    open(my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.h")
+      or report_and_exit "Can't write $tempdir/src/model/utility/${file_type}_utility.h: $!\n";
 
-    my $template =
-      Text::Template->new(SOURCE => $header_templates{$file_type},
-      DELIMITERS => ['[[[',']]]'])
+    my $template = Text::Template->new(SOURCE => $header_templates{$file_type}, DELIMITERS => ['[[[', ']]]'])
       or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-    print $out_fh $template->fill_in(HASH => {
-      head => $head,
-      file_type => $file_type,
-    });
+    print $out_fh $template->fill_in(HASH => {head => $head, file_type => $file_type,});
 
     close $out_fh;
   }
 
   {
-    open (my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.cc")
-      or report_and_exit $!;
+    open(my $out_fh, '>', "$tempdir/src/model/utility/${file_type}_utility.cc")
+      or report_and_exit "Can't write $tempdir/src/model/utility/${file_type}_utility.cc: $!\n";
 
-    my $template =
-      Text::Template->new(SOURCE => $implementation_templates{$file_type},
-      DELIMITERS => ['[[[',']]]'])
+    my $template = Text::Template->new(SOURCE => $implementation_templates{$file_type}, DELIMITERS => ['[[[', ']]]'])
       or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-    print $out_fh $template->fill_in(HASH => {
-      tail => $tail,
-      file_type => $file_type,
-    });
+    print $out_fh $template->fill_in(HASH => {tail => $tail, file_type => $file_type,});
 
     close $out_fh;
   }
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Generate_Main_Program
 {
@@ -4087,12 +4057,13 @@ sub Generate_Main_Program
 
   my %minimum_lengths;
 
-  foreach my $rule ( @{$grammar->{'NONTERMINALS'}} )
+  foreach my $rule (@{$grammar->{'NONTERMINALS'}})
   {
     my $minimum_length;
     foreach my $length (@{$grammar->{'PRODUCTION_LENGTHS'}{$rule}})
     {
       $length =~ s/(=|>=)//;
+
       unless (defined $minimum_length)
       {
         $minimum_length = $length;
@@ -4105,79 +4076,78 @@ sub Generate_Main_Program
     $minimum_lengths{$rule} = $minimum_length;
   }
 
-  open (my $out_fh, '>', "$tempdir/src/progs/generate.cc")
-    or report_and_exit $!;
+  open(my $out_fh, '>', "$tempdir/src/progs/generate.cc")
+    or report_and_exit "Can't write $tempdir/src/progs/generate.cc: $!\n";
 
-  my $template =
-    Text::Template->new( SOURCE =>
-    "$yagg::Config{'template_path'}/src/progs/generate.template.cc",
-    DELIMITERS => ['[[[',']]]'])
-    or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
+  my $template = Text::Template->new(
+    SOURCE => "$yagg::Config{'template_path'}/src/progs/generate.template.cc",
+    DELIMITERS => ['[[[', ']]]']) or report_and_exit "Couldn't construct template: $Text::Template::ERROR";
 
-  print $out_fh $template->fill_in(HASH => {
-    grammar => \$grammar,
-    starting_rule => $starting_rule,
-    minimum_lengths => \%minimum_lengths,
-  });
+  print $out_fh $template->fill_in(
+    HASH => {
+      grammar => \$grammar,
+      starting_rule => $starting_rule,
+      minimum_lengths => \%minimum_lengths,
+      rule_file_name => \%rule_file_name,
+    });
 
   close $out_fh;
+
+  return;
 }
 
-############################################################################
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Build_Code
 {
   my $rsh = $yagg::Config{'programs'}{'ssh'};
   $rsh = $ENV{'RSYNC_RSH'} if defined $ENV{'RSYNC_RSH'};
 
-  print "Running \"make 1>make.stdout\" in $opts{'o'}{'path'}";
+  print "Running \"make progs 1>make.stdout\" in $opts{'o'}{'path'}";
   print " on $opts{'o'}{'host'}" if $opts{'o'}{'scheme'} ne 'file';
   print "...\n";
 
   if ($opts{'o'}{'scheme'} ne 'file')
   {
     dprint "Remote build command:";
-    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} 1>make.stdout'";
+    dprint "  $rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} progs 1>make.stdout'";
 
-    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} 1>make.stdout'") == 0
+    system("$rsh $opts{'o'}{'host'} 'cd $opts{'o'}{'path'} && make $opts{'M'} progs 1>make.stdout'") == 0
       or report_and_exit "Compilation failed\n";
 
-    # A makefile that finds no source files builds nothing and still
-    # succeeds
+    # A makefile that finds no source files builds nothing and still succeeds
     system("$rsh $opts{'o'}{'host'} 'test -x $opts{'o'}{'path'}/progs/generate'") == 0
       or report_and_exit "make didn't build progs/generate. See make.stdout.\n";
   }
   else
   {
     my $cwd = getcwd;
-    chdir $opts{'o'}{'path'};
+    chdir $opts{'o'}{'path'} or report_and_exit "Can't change to directory $opts{'o'}{'path'}: $!\n";
 
-    # When yagg runs under another make, such as a Perl module's "make
-    # disttest", that make passes its variables (LD=cc, for example) to
-    # child makes through the environment. Keep them out of this build.
+    # When yagg runs under another make, such as a Perl module's "make disttest", that make passes its variables (LD=cc,
+    # for example) to child makes through the environment. Keep them out of this build.
     my %make_environment;
     foreach my $variable (qw( MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES ))
     {
-      $make_environment{$variable} = delete $ENV{$variable}
-        if exists $ENV{$variable};
+      $make_environment{$variable} = delete $ENV{$variable} if exists $ENV{$variable};
     }
 
-    my $status = system("$yagg::Config{'programs'}{'make'} $opts{'M'} 1>make.stdout");
+    my $status = system("$yagg::Config{'programs'}{'make'} $opts{'M'} progs 1>make.stdout");
 
     @ENV{keys %make_environment} = values %make_environment;
 
     $status == 0 or report_and_exit "Compilation failed\n";
 
-    # A makefile that finds no source files builds nothing and still
-    # succeeds
-    -x 'progs/generate'
-      or report_and_exit "make didn't build progs/generate. See make.stdout.\n";
+    # A makefile that finds no source files builds nothing and still succeeds
+    -x 'progs/generate' or report_and_exit "make didn't build progs/generate. See make.stdout.\n";
 
     chdir $cwd;
   }
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Run_Generator
 {
@@ -4203,12 +4173,26 @@ sub Run_Generator
   }
   else
   {
-    system("$opts{'o'}{'path'}/progs/generate $arguments") == 0
+    system(Shell_Quote("$opts{'o'}{'path'}/progs/generate") . " $arguments") == 0
       or report_and_exit "Generation failed\n";
   }
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Quote a word for the shell
+sub Shell_Quote
+{
+  my $word = shift;
+
+  $word =~ s/'/'\\''/g;
+
+  return "'$word'";
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 =head1 NAME
 
@@ -4322,7 +4306,9 @@ by default.
 
 =item B<-m>
 
-Run "make" in the output directory after completing the generation.
+Run "make progs" in the output directory after completing the generation,
+which builds the generator, F<progs/generate>. Run "make" there yourself to
+also build the test programs for the generator's library.
 
 If -o specifies a remote directory, this command will be run remotely using
 B<ssh>, or whatever the I<RSYNC_RSH> environment variable is set to.
@@ -4428,9 +4414,18 @@ F<src/progs/generate.cc> file for the main program.
 The class for each rule and token is its name with a C<yagg_> prefix, so a
 rule named C<expr> is the class C<yagg_expr> in
 F<src/model/nonterminal_rules/expr.h>. That way no grammar symbol can clash
-with a C++ keyword, a library name or one of yagg's own classes. The
-classes are internal to the generator and may change; to test a rule, run
-C<generate> with the rule's name, as the fault_trees example's tests do.
+with a C++ keyword, a library name or one of yagg's own classes. On a
+case-insensitive file system, such as macOS's default one, two rules whose
+names differ only in case, such as C<expr> and C<EXPR>, can't each have their
+own file. If yagg's temporary directory or the output directory (checked
+over ssh when it is remote) is on such a file system, and two terminals or
+two nonterminals collide this way, then yagg escapes every header name in
+their directory: each C<_> becomes C<__>, and each capital letter gets a C<_>
+before it, so C<EXPR>'s header is F<_E_X_P_R.h>. Their code is in files of
+50 rules each, such as
+F<src/model/nonterminal_rules/nonterminals_1.cc>. The classes are internal to
+the generator and may change; to test a rule, run C<generate> with the rule's
+name, as the fault_trees example's tests do.
 
 =item B<-X>
 
@@ -5046,6 +5041,45 @@ YAGG_CPP, YAGG_FIND or YAGG_RSYNC. An empty value marks the program as
 unavailable.
 
 RSYNC_RSH sets the remote shell used with a remote B<-o> output location.
+
+=head1 ALTERNATIVES
+
+Grammar-based test generators have multiplied since yagg was written, but as of 2026 none does what yagg does: generate
+every string of a grammar up to a length, exactly once, while running the grammar's actions and undoing them as it
+backtracks, so that only the strings that the actions accept come out.
+
+=over 4
+
+=item Grammarinator (L<https://github.com/renatahodovan/grammarinator>)
+
+Generates random tests from ANTLR v4 grammars, limited by derivation depth, in Python or C++. It supports semantic
+predicates and actions, but it samples, so it can't show that every string up to a length was produced.
+
+=item Hypothesis C<from_lark> (L<https://hypothesis.readthedocs.io/>)
+
+Draws random strings from a Lark grammar inside property-based tests, and shrinks failing ones. It has no actions, and
+it can't use a grammar that needs custom lexing.
+
+=item The Fuzzing Book's grammar fuzzers (L<https://www.fuzzingbook.org/html/GrammarCoverageFuzzer.html>)
+
+Python fuzzers that produce random strings from a grammar, steering towards expansions that haven't been covered. They
+aim at coverage of the grammar, not at all of its strings.
+
+=item EnumerateCFG (L<https://github.com/eplusx/EnumerateCFG>)
+
+A Python program that enumerates the strings of a context-free grammar up to a number of words, as yagg does for a
+grammar without actions or precedence.
+
+=item Feat and LeanCheck (L<https://hackage.haskell.org/package/testing-feat>)
+
+Haskell libraries that enumerate every value of a data type up to a size. They work on types, not on grammars, so the
+language has to be written as an algebraic data type first, and there are no actions.
+
+=back
+
+Use one of the random generators above when the language is too large to enumerate at useful lengths. Use yagg when a
+bound on length is meaningful and you want every case up to it, or when the grammar's actions decide which strings are
+valid.
 
 =head1 LICENSE
 

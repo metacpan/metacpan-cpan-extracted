@@ -1,5 +1,12 @@
 Revision history for Perl extension App-nup
 
+2.01 2026-12-14T15:42:35Z
+
+    - The colors of the highlight are those of Text::ANSI::Highlight
+      0.05 for the background: ajisai on a light one, and hydrangea,
+      ajisai in light colors, on a dark one, by TERM_BGCOLOR.  Requires
+      Text::ANSI::Highlight 0.05
+
 2.00 2026-12-08T15:56:00Z
 
     - In file view, the options after the file names are those of nup

@@ -4,36 +4,29 @@
 
 # Hakkında
 
-AmberDB, JSON benzeri iç içe ve karmaşık yapıları destekleyen Array tabanlı kayıtları işleyen, Perl için gömülü bir NoSQL veritabanı motorudur. Şema tanımlarıyla oluşturulan özel indeksleri sayesinde blok eşleştirme, sorgulama, tam metin arama, filtreleme ve sıralama işlemlerini hızlı bir şekilde gerçekleştirirken şemasız ve indexsiz de aynı arama sorgulama kalitesini koruyabilir.
+**AmberDB**, Perl ile geliştirilmiş yüksek performanslı, eksiksiz ve hepsi-bir-arada bir veritabanı platformudur.
 
-Standart Perl paketinin sağladığı Berkeley DB (DB_File)'nin C kodu üzerine inşa edilmiştir ve başka bir veritabanı motoru kullanmamaktadır. DB_File, Berkeley DB'nin Perl üzerinden anahtar-değer erişimi sağlayan düşük seviyeli arayüzüdür. AmberDB bunun üzerinde bir veri modeli, indeksleme, sorgulama, transaction ve yedekleme katmanı oluşturur.
+Çoğu veritabanı kütüphanesi harici bir sunucuya bağlanan ince bir sürücü ya da sarmalayıcı (wrapper) olarak çalışır. AmberDB ise tam tersi bir yaklaşım izler: ayrı bir SQL sunucusu, arama motoru, oturum deposu veya önbellek servisi kurup yönetmek zorunda kalmamanız için tüm veri altyapısını doğrudan Perl uygulamanızın içine gömer.
+
+Arka planda ileri ve ters indekslerini, önek/iç-ek ağaçlarını, sıralama yapılarını, facet'lerini, sıcak/soğuk öncelik akışlarını, transaction yöneticisini ve sorgu motorunu tamamen saf Perl ile çalıştırır. `DB_File`'ı hızlı yazma/okuma amacıyla minimal düzeyde kullanır; B-Tree yerine kendi indeks sistemini oluşturur.
 
 ## Neden AmberDB?
 
-AmberDB, tek bir Perl veritabanı motorunda çeşitli yetenekleri bir araya getirir:
+Modern bir uygulamanın normalde birden fazla harici servisten topladığı yetenekler tek bir gömülü Perl paketinde sunulur:
 
-- Hiçbir harici veritabanı sunucusu kullanmaz
-- Uygulamanın içine bir obje olarak dahil edilir
-- Veritabanı kayıtları iç içe yapıları destekleyen bir Array (liste)dir. 
-- Tüm CRUD işlemlerini yapar, 
-- Hem indexli hem de indexsiz çalışır
-- Index için ayrı bir kurulum gerektirmez
-- Tam metin arama (hem indexli hem indexsiz)
-- Sıralama ve çok yönlü sorgular
-- İlişkisel ve tekrarlanan veri bloklarını otomatik yönetme
-- Çok tablolu ilişkisel işlemleri yönetme
-- ACID uyumlu transaction
-- Alışveriş sitelerindeki gibi facet filtreleme oluşturma
-- Ayrı sunucu gerektirmeyen gömülü RAM-Disk hızlandırma katmanı
-- Yüksek verimli toplu kayıt işleme
-- Kullanıcıların her kayıt için yaptığı işlemleri loglama
-- Tablo tanımına özgü yumuşak silme, (silinen kaydı bir yerde saklar)
-- Bir tablo için otomatik olarak seo/slug oluşturabilme
-- Taşınabilir veritabanı arşivleri ve geri yükleme araçları
+- **Harici Sunucu Gerektirmez:** Ayrı bir servis, soket veya bağlantı havuzu olmadan doğrudan uygulama içinde çalışır.
+- **ACID İşlemler ve Çökme Kurtarma:** Çok tablolu geri alma günlüğü (undo journal), otomatik LIFO rollback, Strict 2PL dosya kilitleme ve kalıcı disk senkronizasyonu.
+- **Dizi Öncelikli Belge Depolama ve Hash Eşleme:** Düz Perl dizileriyle (JSON benzeri iç içe liste ve hash destekli) şemasız başlayın veya tipli alan doğrulaması ile isteğe bağlı `inflate` / `deflate` hash eşlemesi için şema bağlayın.
+- **SQL `JOIN` Olmadan Tablolar Arası Arama:** Şema `rdbm` bağlantıları sayesinde yabancı tablolardaki alanlar, ana kaydın kendi bloklarıymış gibi indekslenip aranabilir.
+- **Alt Tablosuz 1'e Çok Repeat Bloklar:** SQL sunucularında olduğu gibi ana-detay verileri (sipariş ve sipariş kalemleri gibi) birden fazla tabloya bölüp karmaşık `JOIN`'ler yazmak yerine, şema üzerindeki küçük bir yapılandırmayla (`repeat_start` / `repeat_ids`) tekrar eden alt satırlar doğrudan ana kayıt içinde tutulur ve alt ID'ler otomatik indekslenir. Böylece blokları genişleyen tablolar da otomatik olarak indexlenir.
+- **Dahili Tam Metin Arama ve AJAX Otomatik Tamamlama:** Çok dilli, aksan duyarsız arama, anlık önek/ifade önerileri ve çok alanlı aralık/sıralama sorguları.
+- **Facet Filtreleme ve Sıcak/Soğuk Öncelik Sıralaması:** Canlı kayıt sayılarına sahip kategori filtre menüleri ile eşleşen aktif kayıtları öne çıkaran kural tabanlı katmanlama (`.db` / `.jnk`).
+- **Oturumlar, Önbellekler ve Web Uygulaması Araçları:** Otomatik süre dolumu (TTL) ve işletim sistemi düzeyinde RAM-Disk hızlandırmalı (`tmpfs`, `APFS`, `ImDisk`) anahtar-değer depolama; otomatik URL slug, hit sayacı, yumuşak silme ve denetim kayıtları.
+- **10 Dilde Yerelleştirme, Toplu ETL ve Taşınabilir Yedekler:** Dahili `AmberDB::Locale`, tek geçişli toplu aktarım (`insert_list`, `modify_list`, `delete_list`), SHA-256 doğrulamalı `.amberdb` yedekleri (`dump`/`restore`) ve bağımsız `amberdb` CLI konsolu.
 
 AmberDB, basit bir ilke üzerine kurulmuştur:
 
-Veritabanı, yaygın uygulama veri işlemlerini basit, hızlı ve tahmin edilebilir hale getirmelidir.
+Tek bir gömülü platform; depolama, arama, filtreleme, önbellekleme ve transaction işlemlerini basit, hızlı ve öngörülebilir biçimde çözmelidir.
 
 Kısa bir giriş örneğine bakalım:
 
@@ -213,7 +206,7 @@ Bir veritabanı, yetkili veritabanı durumunu ve şemasını içeren taşınabil
 
 ## Sonsöz
 
-AmberDB PostgreSQL+ElasticSearch+Redis'e yakın bir deneyim sunar ve bunları çok düşük bir maliyet ile oluşturur. Ayrı bir sunucu kurulumu gerektirmez, uygulamanıza gömülür. Sistem kaynaklarını çok az kullanır. Arama ve sorgulamalarda çok hızlıdır ve milyonlara varan büyük veri dosyalarında da dar boğaz yaratmaz. Çok küçük işlerde de, çok büyük ve karmaşık projelerde de uygundur. 
+AmberDB, Perl ile geliştirilmiş eksiksiz, hepsi-bir-arada bir veritabanı platformudur; ACID işlem depolamasını, tam metin aramayı, AJAX otomatik tamamlamayı, facet filtrelemeyi, öncelik sıralamasını, TTL oturum/önbellek yönetimini, yerelleştirmeyi, yedeklemeyi ve bağımsız CLI konsolunu çok düşük bir maliyet ve ayak iziyle tek bir gömülü pakette sunar. Ayrı bir sunucu kurulumu gerektirmez, uygulamanıza doğrudan gömülür, sistem kaynaklarını çok az kullanır ve hem çok küçük işlerde hem de milyonlara varan karmaşık projelerde darboğaz yaratmadan çalışır. 
 
 AmberDB, Artistic License 2.0 altında yayınlanmıştır. Kaynak kod, dokümantasyon ve örnekler CPAN'da ve Github'ta mevcuttur ve sürekli güncellenmektedir. 
 

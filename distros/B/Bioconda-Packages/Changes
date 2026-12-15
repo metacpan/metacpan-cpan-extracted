@@ -1,5 +1,8 @@
 Revision history for Bioconda-Packages
 
+2026.12.3  2026-12-15
+      - Database update: rebuilt from bioconda-recipes 7a7eb874.
+
 2026.12.2  2026-12-04
       - Database update: rebuilt from bioconda-recipes b2f4cba7.
 

@@ -6,7 +6,7 @@ use Carp ();
 
 require Exporter;
 
-our $VERSION = '1.02';
+our $VERSION = '1.10';
 
 our @ISA = qw(Exporter);
 our @EXPORT_OK = qw(
@@ -16,11 +16,13 @@ our @EXPORT_OK = qw(
   resample_quantiles
   select_kth
   quantile
+  quantiles
   median
   median_absolute_deviation
   first_quartile
   third_quartile
   mean
+  trimmed_mean
   simple_confidence_limits_from_samples
   median_simple_confidence_limits
   basic_confidence_limits_from_samples
@@ -31,6 +33,10 @@ our @EXPORT_OK = qw(
   mean_percentile_confidence_limits
   mean_bca_confidence_limits
   mean_studentized_confidence_limits
+  trimmed_mean_percentile_confidence_limits
+  trimmed_mean_bca_confidence_limits
+  bootstrap_ci
+  compare_samples_bootstrap
   approx_erf
   approx_erf_inv
   nsigma_to_alpha
@@ -459,6 +465,69 @@ prefer L</"median_exact_confidence_limits(SAMPLE, CONFIDENCE)"> or
 L</"median_percentile_confidence_limits(SAMPLE, CONFIDENCE, [NSAMPLES])">
 for medians.
 
+=head2 trimmed_mean_percentile_confidence_limits(SAMPLE, CONFIDENCE, [NSAMPLES, [TRIM_FRAC]])
+
+All-in-C two-sided percentile bootstrap confidence limits for the symmetric
+trimmed mean of I<SAMPLE> (with default C<TRIM_FRAC = 0.05>). I<NSAMPLES>
+defaults to C<1000>. Returns C<($lower_cl, $trimmed_mean, $upper_cl)>.
+
+=head2 trimmed_mean_bca_confidence_limits(SAMPLE, CONFIDENCE, [NSAMPLES, [TRIM_FRAC]])
+
+All-in-C two-sided bias-corrected and accelerated (BCa) bootstrap confidence
+limits for the symmetric trimmed mean of I<SAMPLE> (default C<TRIM_FRAC = 0.05>).
+Uses an C<O(n log n)> leave-one-out jackknife and automatically falls back to
+percentile bounds if the jackknife variance collapses. Returns
+C<($lower_cl, $trimmed_mean, $upper_cl)>.
+
+=head2 bootstrap_ci(SAMPLE, [\%OPTIONS])
+
+Unified C-accelerated confidence-interval dispatcher returning a hashref:
+
+  {
+    estimate => $est,
+    ci_low   => $lo,
+    ci_high  => $hi,
+    method   => $actual_method, # 'exact', 'percentile', 'bca', or 'bca_fallback_percentile'
+    bias_z0  => $z0,
+    accel_a  => $a,
+  }
+
+Supported options:
+
+=over 4
+
+=item * C<estimator =E<gt> 'mean' | 'median' | 'trimmed_mean'> (default C<'mean'>)
+
+=item * C<method =E<gt> 'auto' | 'exact' | 'bca' | 'percentile'> (default C<'auto'>)
+
+In C<'auto'> mode, C<'median'> uses C<'exact'> binomial intervals (because
+leave-one-out jackknife is inconsistent for non-smooth medians), while
+C<'mean'> and C<'trimmed_mean'> use C<'bca'> with automatic fallback to
+percentile if jackknife variance collapses.
+
+=item * C<confidence =E<gt> 0.95> (in C<(0, 1)>)
+
+=item * C<resamples =E<gt> 10000> (in C<1..100000000>)
+
+=item * C<trim =E<gt> 0.05> (in C<[0, 0.5)>, used for C<'trimmed_mean'>)
+
+=back
+
+=head2 compare_samples_bootstrap(SAMPLE_A, SAMPLE_B, [\%OPTIONS])
+
+Computes two-sample bootstrap percentile confidence intervals for both the
+difference (C<est(B) - est(A)>) and ratio (C<est(B) / est(A)>), returning:
+
+  {
+    diff  => { estimate => ..., ci_low => ..., ci_high => ..., method => 'percentile', ... },
+    ratio => { estimate => ..., ci_low => ..., ci_high => ..., method => 'percentile', ... },
+  }
+
+Supported options: C<estimator> (default C<'median'>), C<paired =E<gt> 0|1>
+(default C<0>; when true, resamples C<(A[i], B[i])> pairs together and requires
+equal sample lengths), C<confidence> (default C<0.95>), C<resamples> (default
+C<10000>), and C<trim> (default C<0.05>).
+
 =head1 OTHER FUNCTIONS
 
 =head2 approx_erf($x)
@@ -488,6 +557,12 @@ Inverse of C<nsigma_to_alpha()> for C<$alpha> in C<(0, 1]>.
 Calculates the arithmetic mean of a sample using compensated summation
 (and overflow-safe scaling for extreme magnitudes).
 
+=head2 trimmed_mean(ARRAYREF, [TRIM_FRAC])
+
+Calculates the symmetric trimmed mean of a sample, discarding
+C<floor(N * TRIM_FRAC)> observations from each tail (default C<0.05>;
+C<TRIM_FRAC> must be in C<[0, 0.5)>).
+
 =head2 quantile(ARRAYREF, P)
 
 Calculates the sample quantile for probability I<P> in C<[0, 1]> in
@@ -495,6 +570,11 @@ C<O(n)> expected time (C<O(n log n)> worst case) using Hyndman-Fan
 Type 7 linear interpolation (the default in R, NumPy, and Julia). At
 C<P = 0.5>, this computes the exact median, averaging the two middle
 elements when N is even.
+
+=head2 quantiles(ARRAYREF, PROBS_ARRAYREF)
+
+Calculates multiple Hyndman-Fan Type 7 sample quantiles in a single sort pass
+and returns an array reference of the resulting values.
 
 =head2 median(ARRAYREF)
 
@@ -552,6 +632,36 @@ Temporarily localizes C<$Statistics::CaseResampling::Rnd> to a fresh
 deterministic generator initialized from a scalar 32-bit seed or non-empty
 array reference of 32-bit seed words, executes C<\&code> preserving caller
 context, and restores the prior RNG state on return or exception.
+
+=head1 ALGORITHMS AND REFERENCES
+
+=over 4
+
+=item *
+
+B<BCa and Percentile Bootstrap Intervals:> Bias-corrected and accelerated (BCa)
+intervals adjust percentile endpoints using the median-bias constant C<z0> and
+jackknife acceleration C<a>; when jackknife variance collapses (e.g. tied or
+quantized samples), C<bootstrap_ci()> falls back cleanly to percentile limits.
+See Efron, B. (1987), "Better Bootstrap Confidence Intervals", I<Journal of
+the American Statistical Association>, 82(397), 171-185, and Efron, B. &
+Tibshirani, R. J. (1993), I<An Introduction to the Bootstrap>, Chapman & Hall/CRC.
+
+=item *
+
+B<Sample Quantiles:> Uses Hyndman-Fan Type 7 linear interpolation on order
+statistics. See Hyndman, R. J. & Fan, Y. (1996), "Sample Quantiles in
+Statistical Packages", I<The American Statistician>, 50(4), 361-365.
+
+=item *
+
+B<PRNG and Bounded Sampling:> Uses Mersenne Twister MT19937 with Lemire's
+unbiased bounded integer sampling. See Matsumoto, M. & Nishimura, T. (1998),
+"Mersenne Twister: A 623-dimensionally equidistributed uniform pseudo-random
+number generator", I<ACM TOMACS>, 8(1), 3-30, and Lemire, D. (2019), "Fast
+Random Integer Generation in an Interval", I<ACM TOMACS>, 29(1), Article 3.
+
+=back
 
 =head1 TODO
 

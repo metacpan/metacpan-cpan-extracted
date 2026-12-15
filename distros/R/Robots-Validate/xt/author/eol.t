@@ -25,7 +25,8 @@ my @files = (
     't/21-cache_failure-default.t',
     't/22-matcher-state-reset.t',
     't/30-web-bot-auth.t',
-    't/31-web-bot-auth-cached.t'
+    't/31-web-bot-auth-cached.t',
+    't/32-web-bot-auth-by-sig-agent.t'
 );
 
 eol_unix_ok($_, { trailing_whitespace => 1 }) foreach @files;

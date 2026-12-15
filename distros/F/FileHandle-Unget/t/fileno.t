@@ -1,4 +1,5 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 1;
@@ -9,7 +10,7 @@ close $tmp;
 
 # Test "print" and "syswrite" to write/append a file, close $fh
 {
-  my $fh = new FileHandle::Unget(">" . $tmp->filename);
+  my $fh = FileHandle::Unget->new(">" . $tmp->filename);
   print $fh "first line\n";
 
   # 1

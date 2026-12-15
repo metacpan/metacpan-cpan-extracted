@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use File::Spec;
 use parent 'AmberDB::Base';
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2026-09-06';
 
 # Whitelist of inheritable group-level configuration keys from .dbase to member tables
@@ -417,11 +417,11 @@ sub normalize_blocks {
     # Pipeline Step 1: Global Configuration Inheritance
     # ------------------------------------------------------------------------
     if ( defined $schema->{use_ramdisk} ) {
-        $schema->{use_ramdisk} = $self->_normalize_ramdisk_tier( $schema->{use_ramdisk} );
+        $schema->{use_ramdisk} = $self->normalize_ramdisk_tier( $schema->{use_ramdisk} );
     }
     elsif ( !defined $schema->{use_cache} ) {
         my $global_ram = $self->config('use_ramdisk');
-        $global_ram = $self->_normalize_ramdisk_tier($global_ram);
+        $global_ram = $self->normalize_ramdisk_tier($global_ram);
         $global_ram = 0 if $global_ram == 3;
         $schema->{use_ramdisk} = $global_ram;
     }
@@ -597,6 +597,10 @@ sub table_info {
     return {} unless $arg;
     return {} if $self->config('use_simple');
 
+    if ( !ref($arg) && $self->{_table}->{$arg} && %{ $self->{_table}->{$arg} } ) {
+        return { %{ $self->{_table}->{$arg} } };
+    }
+
     my ( $table, $table_path ) = $self->schema_arg( $arg, "table" );
     $table && $table_path or return {};
 
@@ -650,6 +654,54 @@ sub table_info {
     }
 
     return {};
+}
+
+# Preloads all .dbase, .table, and .norm schemas into memory (_dbase, _table, _norm)
+# for persistent applications (e.g. PSGI, daemons).
+# Usage:
+#   my $loaded = $adb->load_schemas();
+#   my $loaded = $adb->load_schemas(@schema_dirs);
+# ------------------------------------------------
+sub load_schemas {
+    my ( $self, @dirs ) = @_;
+
+    my %count = ( dbase => 0, table => 0, norm => 0 );
+    return \%count if $self->config('use_simple');
+
+    unless (@dirs) {
+        my $schema_dir = $self->path('schema_dir')
+          || ( $self->path('dbase_dir') ? $self->path('dbase_dir') . "/schema" : "schema" );
+        @dirs = ($schema_dir);
+    }
+    elsif ( @dirs == 1 && ref( $dirs[0] ) eq 'ARRAY' ) {
+        @dirs = @{ $dirs[0] };
+    }
+
+    my @valid_dirs = grep { defined $_ && length $_ && -d $_ } @dirs;
+    return \%count unless @valid_dirs;
+
+    # Load .dbase files first so group inheritance resolves across all directories
+    my @specs = (
+        [ 'dbase', '_dbase', 'dbase_info', qr{[\\/]_dbase_scheme\.dbase$} ],
+        [ 'table', '_table', 'table_info', qr{[\\/]_table_scheme\.table$} ],
+        [ 'norm',  '_norm',  'norm_info',  undef ],
+    );
+
+    for my $spec (@specs) {
+        my ( $ext, $cache_key, $loader, $skip_re ) = @$spec;
+        for my $dir (@valid_dirs) {
+            for my $file ( $self->dir_files( $dir, "*.$ext" ) ) {
+                next if $skip_re && $file =~ $skip_re;
+                my ($id) = $self->schema_arg( $file, $ext );
+                next unless defined $id && length $id;
+                my $existed = ( $self->{$cache_key}->{$id} && %{ $self->{$cache_key}->{$id} } ) ? 1 : 0;
+                my $info = $self->$loader($file);
+                $count{$ext}++ if !$existed && $info && ref($info) eq 'HASH' && %$info;
+            }
+        }
+    }
+
+    return \%count;
 }
 
 # Checks if a table has defined schema blocks (.table file with blocks).
@@ -866,7 +918,7 @@ sub table_attr {
     foreach my $key ( keys %attrs ) {
         my $val = $attrs{$key};
         if ( $key eq 'use_ramdisk' ) {
-            $val = $self->_normalize_ramdisk_tier($val);
+            $val = $self->normalize_ramdisk_tier($val);
         }
         $self->{_table}->{$table}->{$key} = $val;
         $needs_path_refresh = 1 if $key =~ /^(year|section|lang|table_dir|use_ramdisk)$/;

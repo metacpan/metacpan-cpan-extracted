@@ -5,8 +5,12 @@ use warnings;
 use Carp qw(croak cluck);
 use Cwd qw(abs_path);
 use Digest::MD5 qw(md5_hex);
+use Digest::SHA qw(sha256_hex);
+use File::Spec ();
+use Fcntl qw(:flock);
+use AmberDB::Base::OS;
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2026-08-11';
 
 our %RAMDISK_TIERS = (
@@ -52,7 +56,7 @@ our %RM_DIR = (
 	macos   => "/Volumes",
 );
 
-sub _normalize_ramdisk_tier {
+sub normalize_ramdisk_tier {
     my ( $self, $val ) = @_;
     return 0 unless defined $val && length $val;
     my $key = lc("$val");
@@ -114,9 +118,205 @@ sub ramdisk_is_mounted {
     return $is_mounted;
 }
 
+# Pure, side-effect-free path canonicalization and 12-hex RAM-disk key derivation.
+# Used by both ramdisk_resolve() and read-only get_path() class/instance calls.
+# ------------------------------------------------
+sub _ramdisk_canonical_key {
+    my ( $self, $raw_dir ) = @_;
+
+    require AmberDB::Base unless AmberDB::Base->can('_resolve_full_path');
+    my $dbase_dir = AmberDB::Base->_resolve_full_path($raw_dir);
+    my $path      = abs_path($dbase_dir);
+    if ( !defined $path ) {
+        my $probe = $dbase_dir;
+        my @tail;
+        while ( length $probe && !-e $probe ) {
+            my $parent = $probe;
+            $parent =~ s{[/\\][^/\\]+$}{};
+            last if $parent eq $probe;
+            my $leaf = substr( $probe, length($parent) );
+            $leaf =~ s{^[/\\]+}{};
+            unshift @tail, $leaf if length $leaf;
+            $probe = length $parent ? $parent : '/';
+            $probe .= '/' if $probe =~ m{^[A-Za-z]:$};
+        }
+        my $base = ( length $probe && -e $probe ) ? abs_path($probe) : undef;
+        croak "[AMBERDB_RAMDISK_ERROR] dbase_dir not found: $dbase_dir" unless defined $base;
+        $base =~ s{(?<=[^:/\\])[/\\]+$}{};
+        $path = @tail ? ( $base =~ m{[/\\]$} ? $base . join( '/', @tail ) : join( '/', $base, @tail ) ) : $base;
+    }
+    $path = Cygwin::posix_to_win_path($path) if AmberDB::Base::OS::os_is_msys();
+    $path =~ tr{\\}{/};
+    $path =~ s{(?<=.)/+$}{};
+    $path = lc $path if AmberDB::Base::OS::os_is_win_shell();
+
+    my $key = substr( sha256_hex($path), 0, 12 );
+    return wantarray ? ( $path, $key ) : $key;
+}
+
+# Pure, read-only RAM-disk root resolver (never creates dirs, .origin, or connect.pl).
+# Returns resolved RAM-disk root path when mounted/test-enabled, or '' otherwise.
+# ------------------------------------------------
+sub _ramdisk_dir_readonly {
+    my ( $self, $dbase_dir, $opts ) = @_;
+    $opts = {} unless ref($opts) eq 'HASH';
+
+    my $os = AmberDB::Base::OS::os_platform();
+
+    if ( defined $ENV{AMBERDB_TEST_RAMDISK} && $ENV{AMBERDB_TEST_RAMDISK} eq '0' ) {
+        return '';
+    }
+    elsif ( $ENV{AMBERDB_TEST_RAMDISK} ) {
+        my $rdir = '';
+        if ( $ENV{AMBERDB_TEST_RAMDISK} ne '1' ) {
+            $rdir = $ENV{AMBERDB_TEST_RAMDISK};
+        }
+        elsif ( defined $opts->{ramdisk_dir} && length $opts->{ramdisk_dir} ) {
+            $rdir = $opts->{ramdisk_dir};
+        }
+        else {
+            my $rm_base  = $opts->{ramdisk_base};
+            my $chk_base = $rm_base;
+            $chk_base .= '/' if defined $chk_base && $os eq 'windows' && $chk_base =~ /^[a-zA-Z]:$/;
+            $rm_base = File::Spec->tmpdir() unless defined $rm_base && length $rm_base && -d $chk_base;
+            my ( undef, $key ) = $self->_ramdisk_canonical_key($dbase_dir);
+            $rdir = "$rm_base/amberdb_$key";
+        }
+        $rdir =~ s{[\\/]+$}{} if length $rdir;
+        return $rdir;
+    }
+
+    my $_path_is_ram = sub {
+        my ($p) = @_;
+        return 0 unless defined $p && length $p;
+        if ( $os eq 'windows' ) {
+            my $chk = $p;
+            $chk .= '/' if $chk =~ /^[a-zA-Z]:$/;
+            return ( $p =~ /^[rR]:/i || $p =~ m{^/[rR]/}i ) && -d $chk;
+        }
+        elsif ( $os eq 'linux' ) {
+            return ( $p =~ m{^/dev/shm(?:/|$)} ) && -d $p;
+        }
+        elsif ( $os eq 'macos' ) {
+            return ( $p =~ m{^/Volumes/} ) && -d $p;
+        }
+        return 0;
+    };
+
+    my $configured_rdir = $opts->{ramdisk_dir} // '';
+    if ( length $configured_rdir && $configured_rdir ne $dbase_dir ) {
+        if ( $_path_is_ram->($configured_rdir) ) {
+            $configured_rdir =~ s{[\\/]+$}{};
+            return $configured_rdir;
+        }
+        return '';
+    }
+
+    my $rm_base = $opts->{ramdisk_base} || $RM_DIR{$os};
+    if ( defined $rm_base && length $rm_base ) {
+        my $rm_base_check = $rm_base;
+        $rm_base_check .= '/' if $os eq 'windows' && $rm_base_check =~ /^[a-zA-Z]:$/;
+        if ( $os eq 'macos' ) {
+            my ( undef, $key ) = $self->_ramdisk_canonical_key($dbase_dir);
+            my $target_rdir = "$rm_base/amberdb_$key";
+            if ( -d $target_rdir && -w $target_rdir ) {
+                $target_rdir =~ s{[\\/]+$}{};
+                return $target_rdir;
+            }
+        }
+        elsif ( -d $rm_base_check ) {
+            my ( undef, $key ) = $self->_ramdisk_canonical_key($dbase_dir);
+            my $target_rdir = "$rm_base/amberdb_$key";
+            $target_rdir =~ s{[\\/]+$}{};
+            return $target_rdir;
+        }
+    }
+
+    return '';
+}
+
+# my $dir = $adb->ramdisk_resolve($rm_base);
+# Returns the RAM-disk directory of this database: "$rm_base/amberdb_<12 hex of sha256(canonical dbase_dir)>".
+# Identity is path based, so databaseid is not needed and one path can never share a RAM-disk with another.
+# - config/connect.pl keeps instance_id, ramdisk_key and ramdisk_path (only when config/ is writable).
+# - "$dir/.origin" on the RAM-disk keeps the same instance_id and path as a cross-check.
+# - Directory moved: the old RAM-disk dir (same instance_id) is renamed to the new key, nothing is lost.
+# - Directory copied (original still alive with same instance_id): copy gets a new instance_id and a fresh RAM-disk.
+# - A RAM-disk dir that belongs to another instance (stale or colliding) croaks, never reused.
+# ------------------------------------------------
+sub ramdisk_resolve {
+    my ( $self, $rm_base ) = @_;
+
+    my ( $path, $key ) = $self->_ramdisk_canonical_key( $self->path('dbase_dir') );
+    my $target = "$rm_base/amberdb_$key";
+
+    require JSON::PP;
+    my $read = sub {
+        my ($file) = @_;
+        open my $fh, '<', $file or return {};
+        local $/;
+        my $data = eval { JSON::PP::decode_json( scalar <$fh> ) };
+        return ref($data) eq 'HASH' ? $data : {};
+    };
+
+    my $id  = '';
+    my $cfg = {};
+    my ($cfg_dir) = $self->_connect_file() =~ m{^(.+)[/\\][^/\\]+$};
+    my $persist   = -d $cfg_dir && -w $cfg_dir;
+    my $lock;
+
+    if ($persist) {
+        open $lock, '>>', "$cfg_dir/instance.lock" or croak "[AMBERDB_RAMDISK_ERROR] cannot open $cfg_dir/instance.lock: $!";
+        flock( $lock, LOCK_EX );
+
+        $cfg = $self->_load_connect_config() || {};
+        $id  = $cfg->{instance_id} || unpack( 'H*', AmberDB::Base::Connect::_random_bytes(16) );
+
+        my $old = $cfg->{ramdisk_key} // '';
+        my $old_dir = "$rm_base/amberdb_$old";
+        if ( length $old && $old ne $key && -d $old_dir && !-e $target && ( $read->("$old_dir/.origin")->{instance_id} // '' ) eq $id ) {
+            my $old_path = $cfg->{ramdisk_path} // '';
+            if ( length $old_path && ( $read->("$old_path/config/connect.pl")->{instance_id} // '' ) eq $id ) {
+                $id = unpack( 'H*', AmberDB::Base::Connect::_random_bytes(16) );
+            }
+            else {
+                $self->os_atomic_rename( $old_dir, $target ) or croak "[AMBERDB_RAMDISK_ERROR] cannot rename $old_dir to $target: $!";
+            }
+        }
+    }
+
+    my $mark = $read->("$target/.origin");
+    if ( keys %$mark ) {
+        my $same = length( $mark->{instance_id} // '' ) && length $id
+          ? $mark->{instance_id} eq $id
+          : ( $mark->{path} // '' ) eq $path;
+        croak "[AMBERDB_RAMDISK_ERROR] $target belongs to another database ($mark->{path}); remove it if it is stale" unless $same;
+    }
+
+    if ($persist) {
+        my %want = ( instance_id => $id, ramdisk_key => $key, ramdisk_path => $path );
+        if ( grep { ( $cfg->{$_} // '' ) ne $want{$_} } keys %want ) {
+            @{$cfg}{ keys %want } = values %want;
+            $self->_save_connect_config($cfg) or croak "[AMBERDB_RAMDISK_ERROR] cannot write " . $self->_connect_file();
+        }
+    }
+
+    my $old_umask = umask(0000);
+    my $made      = eval { $self->make_path($target); chmod 0777, $target; 1 };
+    umask($old_umask);
+
+    if ( $made && ( ( $mark->{instance_id} // '' ) ne $id || ( $mark->{path} // '' ) ne $path ) ) {
+        open my $fh, '>', "$target/.origin" or croak "[AMBERDB_RAMDISK_ERROR] cannot write $target/.origin: $!";
+        print $fh JSON::PP->new->utf8->canonical->encode( { instance_id => $id, path => $path, database => $self->{_connect}->{database} // '' } );
+        close $fh;
+    }
+
+    return $target;
+}
+
 # my $info = $adb->ramdisk_setup([$tableid], [%opts]);
 # Sets up RAM-disk paths, mount diagnostics, and creates subdirectories in RAM-disk.
-# Evaluates %RM_DIR and database name isolation.
+# Evaluates %RM_DIR; the RAM-disk directory is keyed by the canonical dbase_dir path (see ramdisk_resolve).
 # When unmounted, sets ramdisk_dir and all *_rdir to empty strings (strict zero-fallback).
 # Sets is_mounted (1 or 0) and stores mount status.
 # If optional $tableid is provided and mounted, preloads/ensures the table on RAM-disk.
@@ -139,9 +339,7 @@ sub ramdisk_setup {
     }
 
     my $dbase_dir = $self->path('dbase_dir') || ".";
-    my $os        = ( $^O eq 'MSWin32' || $^O eq 'msys' || $^O eq 'cygwin' ) ? 'windows'
-                  : ( $^O eq 'darwin' )                                      ? 'macos'
-                  : 'linux';
+    my $os        = AmberDB::Base::OS::os_platform();
     my $bin_dir   = "$dbase_dir/../bin";
     my $helper_pl = "$bin_dir/amberdb_cli.pl";
     my $disk_size = $self->config('ramdisk_size') // '512M';
@@ -153,9 +351,6 @@ sub ramdisk_setup {
           ? "Run as Administrator: bin\\setup_windows.bat start $disk_size"
           : "Linux (/dev/shm) and macOS (/Volumes) use in-memory RAM storage automatically",
     };
-
-    my $dbname = $self->{_connect}->{database};
-    $dbname = '' if !defined $dbname || $dbname eq '.' || $dbname eq 'dbstore';
 
     my $is_mounted  = 0;
     my $mount_desc  = "Local Storage (No RAM-disk active)";
@@ -175,18 +370,11 @@ sub ramdisk_setup {
             $ramdisk_dir = $opts{ramdisk_dir} || $self->path('ramdisk_dir');
         }
         else {
-            my $test_target = ( length $dbname && $dbname ne '.' && $dbname ne 'dbstore' )
-                ? "amberdb_$dbname"
-                : "amberdb_test";
             my $rm_base = $opts{ramdisk_base};
             my $chk_base = $rm_base;
             $chk_base .= '/' if defined $chk_base && $os eq 'windows' && $chk_base =~ /^[a-zA-Z]:$/;
-            if ( defined $rm_base && length $rm_base && -d $chk_base ) {
-                $ramdisk_dir = "$rm_base/$test_target";
-            }
-            else {
-                $ramdisk_dir = File::Spec->catdir( File::Spec->tmpdir(), $test_target );
-            }
+            $rm_base = File::Spec->tmpdir() unless defined $rm_base && length $rm_base && -d $chk_base;
+            $ramdisk_dir = $self->ramdisk_resolve($rm_base);
         }
         if ( length $ramdisk_dir ) {
             $ramdisk_dir =~ s{[\\/]+$}{};
@@ -198,13 +386,7 @@ sub ramdisk_setup {
             $mount_desc = "Local Storage (No RAM-disk active)";
         }
     }
-    # 2. Database name check: if dbname is empty/missing, direct fallback to local storage
-    elsif ( !length $dbname ) {
-        $ramdisk_dir = '';
-        $is_mounted  = 0;
-        $mount_desc  = "Local Storage (No RAM-disk active)";
-    }
-    # 3. Check explicit ramdisk_dir or OS RAM-disk mount base from %RM_DIR
+    # 2. Check explicit ramdisk_dir or OS RAM-disk mount base from %RM_DIR
     else {
         my $rm_base = $opts{ramdisk_base} || $RM_DIR{$os};
         my $configured_rdir = $opts{ramdisk_dir} || $self->path('ramdisk_dir');
@@ -240,14 +422,14 @@ sub ramdisk_setup {
                 # On macOS, /Volumes is root-owned and holds mount points.
                 # An APFS/HFS+ RAM-disk is only considered mounted if the volume
                 # directory already exists and is writable.
-                my $target_rdir = "$rm_base/amberdb_$dbname";
+                my $target_rdir = $self->ramdisk_resolve($rm_base);
                 if ( -d $target_rdir && -w $target_rdir ) {
                     $ramdisk_dir = $target_rdir;
                     $is_mounted  = 1;
                 }
             }
             elsif ( -d $rm_base_check ) {
-                $ramdisk_dir = "$rm_base/amberdb_$dbname";
+                $ramdisk_dir = $self->ramdisk_resolve($rm_base);
                 $is_mounted  = 1;
             }
         }
@@ -461,7 +643,7 @@ sub ramdisk_file_for {
 # Checks TTL expiration on ramdisk file.
 # Strictly evaluated ONLY for Tier 3 (use_ramdisk => 3). Tiers 1 and 2 never expire.
 # Unlinks expired file and returns 0.
-sub _check_ramdisk_ttl {
+sub check_ramdisk_ttl {
     my ( $self, $tableid, $file_path ) = @_;
     return 1 unless -e $file_path;
 
@@ -512,7 +694,7 @@ sub ramdisk_ensure {
     if ( $use_ramdisk == 3 ) {
         my $db_ext = $self->{db_ext} // 'db';
         my $ram_db = "$ramdisk_path.$db_ext";
-        $self->_check_ramdisk_ttl( $tableid, $ram_db );
+        $self->check_ramdisk_ttl( $tableid, $ram_db );
         delete $RAMDISK_ENSURING{$tableid};
         return $ramdisk_path;
     }
@@ -533,7 +715,7 @@ sub ramdisk_ensure {
 
     # For use_ramdisk >= 1: ensure all secondary & lookup index files are present
     unless ($needs_preload) {
-        for my $ext ( qw( inx fld src fac unq slg ajw ajn ) ) {
+        for my $ext ( qw( inx fld src fac unq slg ajx ) ) {
             my $src_file = "$table_path.$ext";
             my $ram_file = "$ramdisk_path.$ext";
             if ( -e $src_file && !-e $ram_file ) {
@@ -569,7 +751,7 @@ sub ramdisk_read {
     my $ramdisk_file = $self->ramdisk_file_for( $tableid, $key, $type ) or return;
     return unless -e $ramdisk_file;
 
-    return unless $self->_check_ramdisk_ttl( $tableid, $ramdisk_file );
+    return unless $self->check_ramdisk_ttl( $tableid, $ramdisk_file );
 
     my $res = $self->recs_get( $ramdisk_file, $key );
     return unless $res && defined $res->{$key} && $res->{$key} ne '';
@@ -627,7 +809,7 @@ sub ramdisk_delete {
         my $ramdisk_path = $self->ramdisk_path($tableid) or return;
         my $db_ext       = $self->{db_ext} // 'db';
 
-        foreach my $ext ( $db_ext, qw( inx fld src fac unq slg ajw ajn ) ) {
+        foreach my $ext ( $db_ext, qw( inx fld src fac unq slg ajx ) ) {
             my $file = "$ramdisk_path.$ext";
             if ( -e $file ) {
                 $self->table_close($file);
@@ -679,7 +861,7 @@ sub ramdisk_preload {
         if ( File::Copy::copy( $src_file, $tmp_dst ) ) {
             $self->table_close($dst_file) if -e $dst_file && $self->{_db}->{$dst_file};
             unlink $dst_file if -e $dst_file;
-            rename $tmp_dst, $dst_file;
+            $self->os_atomic_rename( $tmp_dst, $dst_file );
         }
     };
 
@@ -690,9 +872,9 @@ sub ramdisk_preload {
         $_copy_atomic->( $src_db, $dst_db );
     }
 
-    # 2. Preload index & lookup files (.inx, .fld, .src, .fac, .unq, .slg) for use_ramdisk >= 1 and != 3
+    # 2. Preload index & lookup files (.inx, .fld, .src, .fac, .unq, .slg, .ajx) for use_ramdisk >= 1 and != 3
     if ( $use_ramdisk >= 1 && $use_ramdisk != 3 ) {
-        foreach my $ext ( qw( inx fld src fac unq slg ajw ajn ) ) {
+        foreach my $ext ( qw( inx fld src fac unq slg ajx ) ) {
             my $src_file = "$table_path.$ext";
             my $dst_file = "$ramdisk_path.$ext";
             $_copy_atomic->( $src_file, $dst_file );
@@ -711,6 +893,69 @@ sub ramdisk_preload {
 sub ramdisk_sync_db_path {
     my ($self) = @_;
     return $self->journal_slot("sync_ramdisk");
+}
+
+# Returns the canonical Tier 4 sync daemon PID/lock file under lock_dir.
+# ------------------------------------------------
+sub ramdisk_daemon_pid_file {
+    my ($self) = @_;
+    return $self->get_path( 'lock', { type => 'ram', make => 1 } ) . '/amberdb_daemon.pid';
+}
+
+my %_LAST_DAEMON_CHECK;
+
+# Ensures the Tier 4 background sync daemon is running using a ~0.05ms flock probe.
+# Only spawns amberdb_daemon.pl when the daemon lock is NOT held.
+# ------------------------------------------------
+sub ramdisk_ensure_daemon {
+    my ( $self, %opts ) = @_;
+
+    my $pid_file = $self->ramdisk_daemon_pid_file();
+    my $now      = time();
+    if ( !$opts{force} && ( $now - ( $_LAST_DAEMON_CHECK{$pid_file} // 0 ) ) < 5 ) {
+        return 1;
+    }
+    $_LAST_DAEMON_CHECK{$pid_file} = $now;
+
+    require AmberDB::Base::OS;
+    return 1 if AmberDB::Base::OS::os_is_pid_locked($pid_file);
+
+    my $script = $opts{daemon_script};
+    my $lib_dir;
+    if ( !$script && defined $INC{'AmberDB.pm'} ) {
+        require File::Basename;
+        $lib_dir = File::Basename::dirname( $INC{'AmberDB.pm'} );
+        my $cand = File::Spec->catfile( File::Basename::dirname($lib_dir), 'bin', 'amberdb_daemon.pl' );
+        $script  = $cand if -e $cand;
+    }
+    return 0 unless defined $script && length $script && -e $script;
+
+    my @cmd = (
+        $^X,
+        ( defined $lib_dir && -d $lib_dir ? ( '-I' . $lib_dir ) : () ),
+        $script,
+        'run',
+        '--dbase_dir', $self->path('dbase_dir'),
+        '--interval',  ( $opts{interval} // 1 ),
+    );
+    if ( $self->ramdisk_is_mounted() ) {
+        my $rdir = $self->path('ramdisk_dir');
+        push @cmd, ( '--ramdisk_dir', $rdir ) if defined $rdir && length $rdir;
+    }
+
+    my $devnull = File::Spec->devnull();
+    open my $in_fh,  '<', $devnull;
+    open my $out_fh, '>', $devnull;
+    my $pid = AmberDB::Base::OS::os_spawn_process(
+        \@cmd,
+        stdin  => $in_fh,
+        stdout => $out_fh,
+        stderr => $out_fh,
+    );
+    close $in_fh  if $in_fh;
+    close $out_fh if $out_fh;
+
+    return $pid;
 }
 
 # Marks a record dirty in the RAM-disk sync events journal.
@@ -747,6 +992,9 @@ sub ramdisk_mark_dirty {
     }
 
     $self->journal_append( 'sync_ramdisk', [ 'recs', $tableid, $file_path, $rid, $norm_action, $pos // '', $raw, time() ] );
+    if ( $self->config('ramdisk_auto_daemon') && !$ENV{AMBERDB_TEST_RAMDISK} ) {
+        eval { $self->ramdisk_ensure_daemon() };
+    }
     return 1;
 }
 
@@ -1062,6 +1310,49 @@ sub del_shmem {
     my $file = "$shm_dir/$key.shm";
     return unlink $file if -e $file;
     return 0;
+}
+
+# Automatically invalidates/truncates child volatile RAM-disk tables
+# when their parent_table receives writes or deletes.
+# ------------------------------------------------
+sub invalidate_child_ramdisk_tables {
+    my ( $self, $parent_table ) = @_;
+    return unless $parent_table;
+
+    my %children;
+
+    # 1. Check loaded schemas in memory
+    if ( $self->{_table} && ref( $self->{_table} ) eq 'HASH' ) {
+        for my $tbl ( keys %{ $self->{_table} } ) {
+            my $info = $self->{_table}{$tbl};
+            if ( $info && ( $info->{parent_table} // '' ) eq $parent_table && ( $info->{use_ramdisk} // 0 ) == 3 ) {
+                $children{$tbl} = 1;
+            }
+        }
+    }
+
+    # 2. Check schema directory for any *.table with parent_table
+    my $schema_dir = $self->path('schema_dir');
+    if ( $schema_dir && -d $schema_dir ) {
+        if ( opendir( my $dh, $schema_dir ) ) {
+            while ( my $file = readdir($dh) ) {
+                next unless $file =~ /^([a-zA-Z0-9_]+)\.table$/;
+                my $tbl = $1;
+                next if $tbl eq $parent_table;
+                next if exists $children{$tbl};
+                my $info = $self->table_info($tbl);
+                if ( $info && ( $info->{parent_table} // '' ) eq $parent_table && ( $info->{use_ramdisk} // 0 ) == 3 ) {
+                    $children{$tbl} = 1;
+                }
+            }
+            closedir($dh);
+        }
+    }
+
+    for my $child_table ( keys %children ) {
+        $self->table_truncate($child_table);
+    }
+    return scalar keys %children;
 }
 
 1;

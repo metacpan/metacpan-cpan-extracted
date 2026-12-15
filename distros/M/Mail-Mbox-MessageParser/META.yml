@@ -9,7 +9,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
 license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -21,14 +21,17 @@ no_index:
     - inc
 requires:
   Carp: '0'
+  Cwd: '0'
+  Digest::MD5: '0'
+  File::Path: '0'
   File::Spec: '0'
   File::Temp: '0'
-  FileHandle::Unget: '0'
-  IPC::Cmd: '0'
+  POSIX: '0'
+  Scalar::Util: '0'
   Storable: '0'
   perl: '5.008001'
 resources:
   bugtracker: https://github.com/coppit/mail-mbox-messageparser/issues
   repository: https://github.com/coppit/mail-mbox-messageparser.git
-version: '1.5300'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: '1.5302'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

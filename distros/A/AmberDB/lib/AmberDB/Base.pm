@@ -6,10 +6,10 @@ use Encode qw(is_utf8 encode decode);
 use Carp qw(croak cluck);
 use File::Spec;
 use Fcntl qw(:DEFAULT :flock);
-use Digest::SHA qw(sha256_hex);
+use AmberDB::Base::OS;
 use parent qw(AmberDB::Locale AmberDB::Array);
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2014-12-20';
 
 # ------------------------------------------------
@@ -84,86 +84,117 @@ sub get_words {
     }
 
     my $is_write = ( $action && ( $action eq "write" || $action eq "1" ) ) ? 1 : 0;
+    my $tbl_key  = defined $table ? "$table" : '';
+    my $cache    = ( $self->{_cache} ||= {} );
 
-    # 1. En basta kelimeleri split et
+    # 1. Tam ifade (string) bazinda cache kontrolu (orn: "George Orwell", "2015")
+    my $gws_bucket = ( $cache->{gws}{"$is_write:$tbl_key"} ||= {} );
+    if ( my $cached_words = $gws_bucket->{$string} ) {
+        return wantarray ? %$cached_words : $cached_words;
+    }
+
+    # 2. Kelimeleri split et
     my @tokens = split /\s+/, $string;
     return () unless @tokens;
 
-    my %words;
-    my ( $minchar, %jump, $has_meta );
+    # Tablo bazli min_char ve stop_word meta bilgisini 1 kez hazirla/cachele
+    my $meta;
+    if ( $tbl_key ne '' ) {
+        $meta = $cache->{gw_meta}{$tbl_key};
+        if ( !$meta ) {
+            my $table_info = $self->table_info($table);
+            my %jump;
+            if ( $table_info && $table_info->{stop_word} ) {
+                my $stop_word = lc( $self->trim_space( $self->to_ascii( $table_info->{stop_word} ) ) );
+                %jump = map { $_ => 1 } split /\s+/, $stop_word;
+            }
+            my $minchar = ( $table_info && $table_info->{min_char} ) ? $table_info->{min_char} : 2;
+            $meta = $cache->{gw_meta}{$tbl_key} = { minchar => $minchar, jump => \%jump, has_jump => scalar(keys %jump) ? 1 : 0 };
+        }
+    }
+    else {
+        $meta = { minchar => 2, jump => {}, has_jump => 0 };
+    }
 
+    my $minchar  = $meta->{minchar};
+    my $jump     = $meta->{jump};
+    my $has_jump = $meta->{has_jump};
+    my $gw_cache = ( $cache->{gw} ||= {} );
+    my $prules   = $self->{_phonetic_rules};
+
+    my %words;
     foreach my $str (@tokens) {
         next unless length $str;
 
-        # 2. Kelime bazinda cache kontrolu: $self->get_cache('gw', $rawword) => islenmis
-        my $str_val = $self->get_cache( 'gw', $str );
+        # 3. Kelime bazinda cache kontrolu
+        my $str_val = $gw_cache->{$str};
 
         if ( !defined $str_val ) {
-            # Cache'in altina alinan minchar ve stop_word ayarlari
-            if ( !$has_meta ) {
-                if ($table) {
-                    my $table_info = $self->table_info($table);
-                    if ( $table_info && $table_info->{stop_word} ) {
-                        my $stop_word = $self->to_ascii( $table_info->{stop_word} );
-                        $stop_word = $self->trim_space($stop_word);
-                        $stop_word = lc($stop_word);
-                        %jump      = map { $_ => 1 } split /\s+/, $stop_word;
-                    }
-                    $minchar = ( $table_info && $table_info->{min_char} ) ? $table_info->{min_char} : 2;
-                }
-                else {
-                    $minchar = 2;
-                }
-                $has_meta = 1;
-            }
-
-            # Eger kelime minchar'dan kisa ise bosluk olarak cachele
             if ( $minchar && length($str) < $minchar ) {
-                $self->set_cache( 'gw', $str, '' );
+                $gw_cache->{$str} = '';
                 next;
             }
 
-            $str_val = $self->normalize_word( $str, $is_write );
-
-            # mincharlari islerken onlari da bosluk olarak cachele
-            my @sub;
-            foreach my $w ( split /\s+/, $str_val ) {
-                next unless length $w;
-                if ( $minchar && length($w) < $minchar ) {
-                    $self->set_cache( 'gw', $w, '' );
+            if ( $str =~ /\A[a-zA-Z0-9]+\z/ ) {
+                $str_val = CORE::lc($str);
+                if ($prules) {
+                    foreach my $rule (@$prules) {
+                        my ( $re, $sub ) = @$rule;
+                        $str_val =~ s/$re/$sub/g;
+                    }
+                }
+                if ( $minchar && length($str_val) < $minchar ) {
+                    $gw_cache->{$str} = '';
                     next;
                 }
-                push @sub, $w;
+                $gw_cache->{$str} = $str_val;
             }
-            $str_val = join( " ", @sub );
-            $self->set_cache( 'gw', $str, $str_val );
+            else {
+                $str_val = $self->normalize_word( $str, $is_write );
+
+                my @sub;
+                foreach my $w ( split /\s+/, $str_val ) {
+                    next unless length $w;
+                    if ( $minchar && length($w) < $minchar ) {
+                        $gw_cache->{$w} = '';
+                        next;
+                    }
+                    push @sub, $w;
+                }
+                $str_val = join( " ", @sub );
+                $gw_cache->{$str} = $str_val;
+            }
         }
 
         next unless length $str_val;
 
-        if ( $table && !$has_meta ) {
-            my $table_info = $self->table_info($table);
-            if ( $table_info && $table_info->{stop_word} ) {
-                my $stop_word = $self->to_ascii( $table_info->{stop_word} );
-                $stop_word = $self->trim_space($stop_word);
-                $stop_word = lc($stop_word);
-                %jump      = map { $_ => 1 } split /\s+/, $stop_word;
+        if ( index($str_val, ' ') >= 0 ) {
+            foreach my $w ( split /\s+/, $str_val ) {
+                next unless length $w;
+                if ( $has_jump && $jump->{$w} ) {
+                    $gw_cache->{$w} = '';
+                    $gw_cache->{$str} = '' if $str eq $w;
+                    next;
+                }
+                $words{$w} = $w;
             }
-            $has_meta = 1;
         }
-
-        foreach my $w ( split /\s+/, $str_val ) {
-            next unless length $w;
-            if ( $jump{$w} ) {
-                $self->set_cache( 'gw', $w, '' );
-                $self->set_cache( 'gw', $str, '' ) if $str eq $w;
+        else {
+            if ( $has_jump && $jump->{$str_val} ) {
+                $gw_cache->{$str_val} = '';
+                $gw_cache->{$str} = '' if $str eq $str_val;
                 next;
             }
-            $words{$w} = $w;
+            $words{$str_val} = $str_val;
         }
     }
 
-    return %words;
+    # Tam ifadeyi sinirli (<= 50K kayit, <= 256 byte) olarak cachele
+    if ( length($string) <= 256 && scalar(keys %$gws_bucket) < 50_000 ) {
+        $gws_bucket->{$string} = \%words;
+    }
+
+    return wantarray ? %words : \%words;
 }
 
 # ============================================================================
@@ -254,10 +285,51 @@ sub db_sortid {
 
 # $self->set_datadir("/path/to/dbase")
 # ------------------------------------------------
+sub _resolve_full_path {
+    my ( $self, $path ) = @_;
+
+    return '.' if !defined $path || $path eq '' || $path eq '.';
+
+    $path =~ s{(?<=[^:/\\])[/\\]+$}{};
+    return '.' if $path eq '.';
+
+    if ( File::Spec->file_name_is_absolute($path) && $path !~ m{(?:^|[/\\])\.\.?(?:[/\\]|$)} ) {
+        return $path;
+    }
+
+    my $abs    = File::Spec->file_name_is_absolute($path) ? $path : File::Spec->rel2abs($path);
+    my $sep    = ( AmberDB::Base::OS::os_is_win32() && $abs =~ m{\\} && $abs !~ m{/} ) ? '\\' : '/';
+    my $prefix = '';
+    if ( $abs =~ s{^([A-Za-z]:[/\\]?)}{} ) {
+        $prefix = $1;
+        $prefix .= $sep unless $prefix =~ m{[/\\]$};
+    }
+    elsif ( $abs =~ s{^(//[^/]+/[^/]+/?)}{} ) {
+        $prefix = $1;
+        $prefix .= '/' unless $prefix =~ m{/$};
+    }
+    elsif ( $abs =~ s{^[/\\]+}{} ) {
+        $prefix = $sep;
+    }
+
+    my @parts;
+    for my $seg ( split m{[/\\]+}, $abs ) {
+        next if $seg eq '' || $seg eq '.';
+        if ( $seg eq '..' ) {
+            pop @parts if @parts;
+        }
+        else {
+            push @parts, $seg;
+        }
+    }
+    return $prefix . join( $sep, @parts );
+}
+
 sub set_datadir {
     my ( $self, $dbase_dir ) = @_;
 
     $dbase_dir or return;
+    $dbase_dir = $self->_resolve_full_path($dbase_dir);
 
     # declarations (persistent storage only; ramdisk directories are dynamically provisioned on mount)
     my @dirs = qw(
@@ -299,10 +371,8 @@ sub set_datadir {
     $self->{_path}->{config_dir}  = "$dbase_dir/config";
 
     # Auto-load connect.pl if present in datadir
-    my $conn_file = "$dbase_dir/config/connect.pl";
-    if ( -f $conn_file ) {
-        my $target = ( $conn_file =~ m{^(?:\./|[a-zA-Z]:|/|\\)} ) ? $conn_file : "./$conn_file";
-        my $cfg = do $target;
+    if ( -f "$dbase_dir/config/connect.pl" ) {
+        my $cfg = $self->_load_connect_config();
         if ( $cfg && ref($cfg) eq 'HASH' && $cfg->{database} ) {
             $self->{_connect}->{database} = $cfg->{database};
         }
@@ -395,7 +465,7 @@ sub config {
         },
         use_ramdisk => sub {
             my $val = shift;
-            my $tier = $self->_normalize_ramdisk_tier($val);
+            my $tier = $self->normalize_ramdisk_tier($val);
             if ( $tier == 3 ) {
                 $tier = 0;
             }
@@ -447,6 +517,94 @@ sub path {
     return $self;
 }
 
+# my $path = $adb->get_path($sub, \%opts);
+# my $path = AmberDB->get_path($sub, { type => 'disk'|'ram', dbase_dir => ... });
+# Authoritative path resolver for persistent storage ('disk') or RAM-disk ('ram',
+# with automatic fallback to 'disk' when RAM-disk is unmounted). Safe as both
+# an instance method and a side-effect-free pre-new() class method.
+# ------------------------------------------------
+sub get_path {
+    my ( $self, @args ) = @_;
+
+    my ( $sub, $opts );
+    if ( @args == 1 && ref( $args[0] ) eq 'HASH' ) {
+        $sub  = '';
+        $opts = $args[0];
+    }
+    else {
+        $sub  = shift @args // '';
+        $opts = ( @args && ref( $args[0] ) eq 'HASH' ) ? $args[0] : ( @args ? {@args} : {} );
+    }
+
+    my $type = lc( $opts->{type} // 'disk' );
+    if ( $type ne 'disk' && $type ne 'ram' ) {
+        croak "[AMBERDB_PATH_ERROR] Invalid get_path type '$type' (expected 'disk' or 'ram')";
+    }
+
+    if ( defined $sub && length $sub ) {
+        if ( $sub !~ /\A[A-Za-z0-9_-]+\z/ ) {
+            croak "[AMBERDB_PATH_ERROR] Invalid directory name '$sub' in get_path (single ASCII [A-Za-z0-9_-] name required)";
+        }
+    }
+    else {
+        $sub = '';
+    }
+
+    my $db = $opts->{database}
+      // ( ref( $opts->{connect} ) eq 'HASH' ? $opts->{connect}{database} : undef );
+    if ( defined $db && length $db ) {
+        if ( $db !~ /\A[A-Za-z0-9_]+\z/ ) {
+            croak "[AMBERDB_PATH_ERROR] Invalid database id '$db' (only ASCII [A-Za-z0-9_] allowed)";
+        }
+    }
+
+    my $explicit_dir = $opts->{dbase_dir}
+      // ( ref( $opts->{path} ) eq 'HASH' ? $opts->{path}{dbase_dir} : undef );
+    my $has_explicit = defined $explicit_dir && length $explicit_dir;
+
+    my $dbase_dir;
+    if ($has_explicit) {
+        $dbase_dir = AmberDB::Base->_resolve_full_path($explicit_dir);
+    }
+    elsif ( ref($self) ) {
+        $dbase_dir = $self->path('dbase_dir');
+        $dbase_dir = AmberDB::Base->_resolve_full_path('.')
+          unless defined $dbase_dir && length $dbase_dir;
+    }
+    else {
+        $dbase_dir = ( defined $db && length $db )
+          ? AmberDB::Base->_resolve_full_path("./.amberdb_$db")
+          : AmberDB::Base->_resolve_full_path('.');
+    }
+
+    my $base;
+    if ( $type eq 'disk' ) {
+        $base = $dbase_dir;
+    }
+    else {
+        my $has_ram_override = ( defined $opts->{ramdisk_base} && length $opts->{ramdisk_base} )
+          || ( defined $opts->{ramdisk_dir} && length $opts->{ramdisk_dir} );
+        if ( ref($self) && !$has_explicit && !$has_ram_override ) {
+            $base = $self->path('ramdisk_dir') if $self->ramdisk_is_mounted();
+        }
+        else {
+            require AmberDB::Base::Ramdisk;
+            $base = AmberDB::Base::Ramdisk->_ramdisk_dir_readonly( $dbase_dir, $opts );
+        }
+        $base = $dbase_dir unless defined $base && length $base;
+    }
+
+    $base =~ s{(?<=[^:/])[/\\]+$}{} unless $base eq '.';
+    my $result = length($sub) ? "$base/$sub" : $base;
+
+    if ( $opts->{make} && !$^C && !-d $result ) {
+        require File::Path;
+        File::Path::make_path($result);
+    }
+
+    return $result;
+}
+
 # Invalidate cached table paths if global path-affecting configurations change
 # ------------------------------------------------
 sub _invalidate_table_paths {
@@ -462,427 +620,6 @@ sub _invalidate_table_paths {
 
 # ============================================================================
 # AUTHENTICATION & PASSWORD CRYPTOGRAPHY (Salted SHA-256)
-# ============================================================================
-
-# my $shadow = $adb->hash_password($password, [$salt]);
-# ---------------------------------------------------------------------
-sub hash_password {
-    my ( $self, $password, $salt ) = @_;
-    return '' unless defined $password && length $password;
-
-    # 16-character cryptographically secure hex salt
-    $salt //= sprintf( "%08x%08x", int( rand(0xFFFFFFFF) ), int( rand(0xFFFFFFFF) ) );
-
-    my $hash = sha256_hex( $salt . $password );
-    return "sha256\$$salt\$$hash";
-}
-
-# my $ok = $adb->verify_password($password, $stored_shadow);
-# ---------------------------------------------------------------------
-sub verify_password {
-    my ( $self, $password, $stored_shadow ) = @_;
-    # Passwordless allowed if stored shadow is empty or undef
-    return 1 if !defined $stored_shadow || !length $stored_shadow;
-    $password //= '';
-
-    my ( $algo, $salt, $expected ) = split /\$/, $stored_shadow;
-    return 0 unless defined $algo && defined $salt && defined $expected;
-
-    if ( $algo eq 'sha256' ) {
-        my $computed = sha256_hex( $salt . $password );
-        return lc($computed) eq lc($expected) ? 1 : 0;
-    }
-    return $stored_shadow eq $password ? 1 : 0;
-}
-
-# ============================================================================
-# DATABASE CONNECTION & CLIENT AUTH PROFILE (connect.pl)
-# ============================================================================
-
-sub _connect_file {
-    my ($self) = @_;
-    my $config_dir = $self->path('config_dir') || ( ( $self->path('dbase_dir') || "." ) . "/config" );
-    return "$config_dir/connect.pl";
-}
-
-sub _load_connect_config {
-    my ($self) = @_;
-    my $file = $self->_connect_file();
-    return undef unless -f $file;
-
-    my $target = ( $file =~ m{^(?:\./|[a-zA-Z]:|/|\\)} ) ? $file : "./$file";
-    my $data = do $target;
-    return undef unless ref($data) eq 'HASH';
-
-    # Auto-upgrade: if any user entry or top-level entry has plain 'password', hash into 'shadow' and delete 'password'
-    my $modified = 0;
-    if ( defined $data->{password} && length $data->{password} ) {
-        $data->{shadow} = $self->hash_password( delete $data->{password} );
-        $modified = 1;
-    }
-    if ( $data->{users} && ref( $data->{users} ) eq 'HASH' ) {
-        for my $u ( keys %{ $data->{users} } ) {
-            my $u_info = $data->{users}->{$u};
-            next unless ref($u_info) eq 'HASH';
-            if ( defined $u_info->{password} && length $u_info->{password} ) {
-                $u_info->{shadow} = $self->hash_password( delete $u_info->{password} );
-                $modified = 1;
-            }
-        }
-    }
-    if ($modified) {
-        $self->_save_connect_config($data);
-    }
-
-    return $data;
-}
-
-sub _save_connect_config {
-    my ( $self, $data ) = @_;
-    my $file = $self->_connect_file();
-    return unless defined $file && ref($data) eq 'HASH';
-
-    my ($dir) = $file =~ m{^(.+)[/\\][^/\\]+$};
-    $self->make_path($dir) if $dir && !$self->dir_exist($dir);
-
-    require Data::Dumper;
-    local $Data::Dumper::Terse    = 1;
-    local $Data::Dumper::Indent   = 1;
-    local $Data::Dumper::Sortkeys = 1;
-    my $dump = Data::Dumper::Dumper($data);
-    $dump =~ s/^\s+|\s+$//g;
-
-    if ( open my $fh, '>', $file ) {
-        print $fh "# AmberDB Database Connection & Client Auth Profile\n";
-        print $fh "return " . $dump . ";\n";
-        close $fh;
-        return 1;
-    }
-    return 0;
-}
-
-# my $sess_path = $adb->session_file($token);
-# ---------------------------------------------------------------------
-sub session_file {
-    my ( $self, $token ) = @_;
-    return '' unless defined $token && length $token;
-    my $session_dir = $self->path('session_dir') || ( ( $self->path('dbase_dir') || "." ) . "/session" );
-    return "$session_dir/cli_$token";
-}
-
-# my $token = $adb->generate_token();
-# ---------------------------------------------------------------------
-sub generate_token {
-    my ($self) = @_;
-    for ( 1 .. 1000 ) {
-        my $token = sprintf( "%04d", int( rand(9000) ) + 1000 );
-        my $sf = $self->session_file($token);
-        next if $sf && -f $sf;
-        my $cf = ".amberdb/session/sess_$token";
-        next if -f $cf;
-        return $token;
-    }
-    return sprintf( "%04d", int( rand(9000) ) + 1000 );
-}
-
-sub _load_session {
-    my ( $self, $token ) = @_;
-    return undef unless defined $token && length $token;
-    my @files = ( $self->session_file($token), ".amberdb/session/sess_$token" );
-
-    for my $sf (@files) {
-        next unless $sf && -f $sf;
-        my $target = ( $sf =~ m{^(?:\./|[a-zA-Z]:|/|\\)} ) ? $sf : "./$sf";
-        my $data = do $target;
-        return $data if ref($data) eq 'HASH';
-
-        if ( open my $fh, '<', $sf ) {
-            local $/;
-            my $raw = <$fh>;
-            close $fh;
-            if ( $raw && $raw =~ /^\s*\{/ ) {
-                require JSON::PP;
-                my $jdata = eval { JSON::PP::decode_json($raw) };
-                return $jdata if $jdata && ref($jdata) eq 'HASH';
-            }
-        }
-    }
-    return undef;
-}
-
-sub _save_session {
-    my ( $self, $token, $data ) = @_;
-    return unless defined $token && length $token;
-    my $sf = $self->session_file($token);
-    return unless $sf;
-
-    my ($dir) = $sf =~ m{^(.+)[/\\][^/\\]+$};
-    $self->make_path($dir) if $dir && !$self->dir_exist($dir);
-
-    require Data::Dumper;
-    local $Data::Dumper::Terse    = 1;
-    local $Data::Dumper::Indent   = 1;
-    local $Data::Dumper::Sortkeys = 1;
-    my $dump = Data::Dumper::Dumper($data);
-    $dump =~ s/^\s+|\s+$//g;
-
-    if ( open my $fh, '>', $sf ) {
-        print $fh "# AmberDB Active CLI Session Token: $token\n";
-        print $fh "return " . $dump . ";\n";
-        close $fh;
-    }
-
-    # Also sync local .amberdb/session/sess_$token
-    my $local_dir = ".amberdb/session";
-    $self->make_path($local_dir) unless -d $local_dir;
-    my $local_file = "$local_dir/sess_$token";
-    if ( open my $lfh, '>', $local_file ) {
-        require JSON::PP;
-        print $lfh JSON::PP::encode_json($data);
-        close $lfh;
-    }
-
-    return 1;
-}
-
-sub _delete_session {
-    my ( $self, $token ) = @_;
-    return unless defined $token && length $token;
-    my $sf = $self->session_file($token);
-    unlink $sf if $sf && -f $sf;
-    my $local_file = ".amberdb/session/sess_$token";
-    unlink $local_file if -f $local_file;
-}
-
-# my $val_or_token = $adb->connect([$key | %args]);
-# ---------------------------------------------------------------------
-sub connect {
-    my ( $self, @args ) = @_;
-
-    # 1. Single scalar argument: attribute getter -> $adb->connect('database')
-    if ( @args == 1 && !ref( $args[0] ) ) {
-        my $k = $args[0];
-        $k = 'database' if $k eq 'dbase' || $k eq 'dbname';
-        $k = 'username' if $k eq 'user'  || $k eq 'usr';
-        $k = 'password' if $k eq 'pass'  || $k eq 'passwd';
-        return $self->{_connect}->{$k} // '';
-    }
-
-    # If called with no args and already connected with valid token, return active token
-    if ( !@args && defined $self->{_connect}->{token} && length $self->{_connect}->{token} ) {
-        return $self->{_connect}->{token};
-    }
-
-    # 2. Connection / Authentication Action -> $adb->connect(%args) or $adb->connect()
-    my %opts = ( @args == 1 && ref( $args[0] ) eq 'HASH' ) ? %{ $args[0] } : @args;
-
-    my $token    = delete $opts{token}    // delete $opts{tok};
-    my $database = delete $opts{database} // delete $opts{dbase} // delete $opts{dbname} // delete $opts{db} // $self->{_connect}->{database};
-    my $username = delete $opts{username} // delete $opts{user}  // delete $opts{usr}    // $self->{_connect}->{username};
-    my $password = delete $opts{password} // delete $opts{pass}  // delete $opts{passwd}  // $self->{_connect}->{password};
-
-    # Sub-case A: Resume session via token
-    if ( defined $token && length $token ) {
-        my $sess = $self->_load_session($token);
-        if ( $sess && ref($sess) eq 'HASH' ) {
-            $self->{_connect}->{token}    = $token;
-            $self->{_connect}->{database} = $sess->{connect}->{database} // $sess->{database} // $self->{_connect}->{database} // '';
-            $self->{_connect}->{username} = $sess->{connect}->{username} // $sess->{username} // $self->{_connect}->{username} // 'user_system';
-            $self->{_connect}->{password} = $sess->{connect}->{password} // $sess->{password} // '';
-            $self->{_cfg}->{user}         = $self->{_connect}->{username};
-            return $token;
-        }
-        return undef;
-    }
-
-    # Sub-case B: Authenticate credentials & generate session token
-    my $connect_cfg = $self->_load_connect_config();
-
-    # Database default if not specified in connect
-    if ( !defined $database || !length $database ) {
-        if ( $connect_cfg && $connect_cfg->{database} ) {
-            $database = $connect_cfg->{database};
-        }
-        else {
-            $database = 'amberdb';
-        }
-    }
-
-
-    $username //= 'cli';
-    $password //= '';
-
-    # Bootstrap connect.pl on first connection if missing or empty
-    if ( !$connect_cfg || !ref($connect_cfg->{users}) || !keys %{ $connect_cfg->{users} } ) {
-        $connect_cfg = {
-            database   => $database,
-            created_at => time(),
-            users      => {
-                $username => {
-                    shadow => ( defined $password && length $password ) ? $self->hash_password($password) : '',
-                    role   => 'admin',
-                },
-                web => {
-                    shadow => '',
-                    role   => 'web',
-                },
-                cli => {
-                    shadow => '',
-                    role   => 'cli',
-                },
-            },
-        };
-        $self->_save_connect_config($connect_cfg);
-    }
-    else {
-        # Check database mismatch if specified
-        if ( $connect_cfg->{database} && $database && lc($connect_cfg->{database}) ne lc($database) ) {
-            croak "[AMBERDB_AUTH_ERROR] Database mismatch: requested '$database' but store is '$connect_cfg->{database}'";
-        }
-        $database = $connect_cfg->{database} if $connect_cfg->{database};
-
-        # Check user
-        my $user_info = $connect_cfg->{users}->{$username};
-        if ( !$user_info ) {
-            croak "[AMBERDB_AUTH_ERROR] User '$username' not authorized for database '$database'";
-        }
-
-        # Auto-upgrade plain text password in connect.pl to shadow if present
-        if ( exists $user_info->{password} && defined $user_info->{password} && length $user_info->{password} ) {
-            my $plain = delete $user_info->{password};
-            $user_info->{shadow} = $self->hash_password($plain);
-            $self->_save_connect_config($connect_cfg);
-        }
-
-        # Password check:
-        # If both shadow and password are empty/missing: passwordless access allowed (local trust / backwards compat)
-        my $shadow = $user_info->{shadow} // '';
-        if ( length $shadow ) {
-            if ( !defined $password || !length $password ) {
-                croak "[AMBERDB_AUTH_ERROR] Password required for user '$username'";
-            }
-            if ( !$self->verify_password( $password, $shadow ) ) {
-                croak "[AMBERDB_AUTH_ERROR] Invalid password for user '$username'";
-            }
-        }
-    }
-
-    # Authentication successful: issue token
-    my $new_token = $self->generate_token();
-    $self->{_connect}->{database} = $database;
-    $self->{_connect}->{username} = $username;
-    $self->{_connect}->{password} = $password;
-    $self->{_connect}->{token}    = $new_token;
-    $self->{_cfg}->{user}         = $username;
-
-    # Save session
-    my $sess_data = {
-        token      => $new_token,
-        created_at => time(),
-        updated_at => time(),
-        connect    => {
-            database => $database,
-            username => $username,
-        },
-        path       => { %{ $self->path() } },
-        cfg        => { %{ $self->config() } },
-    };
-    $self->_save_session( $new_token, $sess_data );
-
-    return $new_token;
-}
-
-sub disconnect {
-    my ( $self, $token ) = @_;
-    $token //= $self->{_connect}->{token};
-    if ( defined $token && length $token ) {
-        $self->_delete_session($token);
-    }
-    $self->{_connect}->{token}    = '';
-    $self->{_connect}->{password} = '';
-    return 1;
-}
-
-# ============================================================================
-# USER MANAGEMENT METHODS (connect.pl API)
-# ============================================================================
-
-sub user_add {
-    my ( $self, $username, $password, %opts ) = @_;
-    croak "Username required" unless defined $username && length $username;
-
-    my $cfg = $self->_load_connect_config() // { database => $self->connect('database') || 'amberdb', users => {} };
-    $cfg->{users} //= {};
-
-    my $shadow = ( defined $password && length $password ) ? $self->hash_password($password) : '';
-    $cfg->{users}->{$username} = {
-        shadow     => $shadow,
-        role       => $opts{role} // 'user',
-        created_at => time(),
-    };
-    $self->_save_connect_config($cfg);
-    return 1;
-}
-
-sub user_passwd {
-    my ( $self, $username, $password ) = @_;
-    croak "Username required" unless defined $username && length $username;
-
-    my $cfg = $self->_load_connect_config();
-    croak "Database connection config not found" unless $cfg && $cfg->{users}->{$username};
-
-    $cfg->{users}->{$username}->{shadow} = ( defined $password && length $password ) ? $self->hash_password($password) : '';
-    $cfg->{users}->{$username}->{updated_at} = time();
-    $self->_save_connect_config($cfg);
-    return 1;
-}
-
-sub user_del {
-    my ( $self, $username ) = @_;
-    croak "Username required" unless defined $username && length $username;
-
-    my $cfg = $self->_load_connect_config();
-    return 0 unless $cfg && exists $cfg->{users}->{$username};
-
-    delete $cfg->{users}->{$username};
-    $self->_save_connect_config($cfg);
-    return 1;
-}
-
-sub user_list {
-    my ($self) = @_;
-    my $cfg = $self->_load_connect_config();
-    return () unless $cfg && ref($cfg->{users}) eq 'HASH';
-
-    my @list;
-    for my $u ( sort keys %{ $cfg->{users} } ) {
-        my $ud = $cfg->{users}->{$u};
-        push @list, {
-            username     => $u,
-            role         => $ud->{role} // 'user',
-            has_password => ( defined $ud->{shadow} && length $ud->{shadow} ) ? 1 : 0,
-            created_at   => $ud->{created_at} // 0,
-        };
-    }
-    return @list;
-}
-
-sub user_verify {
-    my ( $self, $username, $password ) = @_;
-    return 0 unless defined $username && length $username;
-
-    my $cfg = $self->_load_connect_config();
-    return 0 unless $cfg && ref($cfg->{users}) eq 'HASH';
-
-    my $ud = $cfg->{users}->{$username};
-    return 0 unless $ud;
-
-    my $shadow = $ud->{shadow} // '';
-    return 1 if !length($shadow);    # Passwordless allowed
-    return 0 unless defined $password && length $password;
-    return $self->verify_password( $password, $shadow );
-}
-
 # my ($count, @records) = $adb->recs_cutting($offset, $limit, @records);
 # ------------------------------------------------
 sub recs_cutting {
@@ -930,204 +667,6 @@ sub init_date {
     }
 
     return $self->{date};
-}
-
-# ============================================================================
-# JOURNAL FILE OPERATIONS (Streaming Append, Safe Read, Atomic Rotate)
-# Default Directory: $dbase_dir/journal/
-# File Naming:
-#   Active Queue:  dbstore/journal/sync_ramdisk
-#   Rotated Queue: dbstore/journal/sync_ramdisk_1741512300
-#   Transaction:   dbstore/journal/txn_1741512300_1_4820
-# ============================================================================
-
-sub journal_dir {
-    my ($self) = @_;
-    my $dir = $self->path('journal_dir')
-           || ( ( $self->path('dbase_dir') || "." ) . "/journal" );
-    $dir =~ s{[\\/]+$}{};
-    unless ( -d $dir ) {
-        $self->make_path($dir);
-    }
-    return $dir;
-}
-
-sub journal_slot {
-    my ( $self, $name ) = @_;
-    $name //= 'journal';
-
-    my $jdir = $self->journal_dir();
-
-    my $prefix = '';
-    if ( $self->config('use_section') ) {
-        $prefix = ( $self->config('section') // "center" ) . "-";
-    }
-
-    my $file_name = "${prefix}${name}";
-    return wantarray ? ( $jdir, $file_name ) : "$jdir/$file_name";
-}
-
-sub _resolve_journal_path {
-    my ( $self, $target ) = @_;
-    return unless defined $target && length $target;
-
-    if ( $target =~ m{[/\\]} ) {
-        return $target;
-    }
-    return $self->journal_slot($target);
-}
-
-sub journal_append {
-    my ( $self, $slot_or_path, @entries ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return unless defined $target_path && length $target_path;
-    return unless @entries;
-
-    my $lock_file = "${target_path}.lock";
-    open my $lfh, '>>', $lock_file or do {
-        cluck "[DB_JOURNAL] Cannot open lock file $lock_file: $!\n";
-        return;
-    };
-    flock( $lfh, LOCK_EX );
-
-    open my $fh, '>>', $target_path or do {
-        flock( $lfh, LOCK_UN );
-        close $lfh;
-        cluck "[DB_JOURNAL] Cannot open $target_path for append: $!\n";
-        return;
-    };
-
-    foreach my $item (@entries) {
-        my $line;
-        if ( ref($item) eq 'ARRAY' ) {
-            $line = $self->journal_encode( @$item );
-        }
-        else {
-            $line = "$item";
-        }
-        chomp $line;
-        print $fh "$line\n";
-    }
-
-    $fh->flush;
-    close $fh;
-
-    flock( $lfh, LOCK_UN );
-    close $lfh;
-
-    return 1;
-}
-
-sub journal_read {
-    my ( $self, $slot_or_path ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return () unless defined $target_path && -e $target_path;
-
-    my $lock_file = "${target_path}.lock";
-    my $lfh;
-    if ( -e $lock_file ) {
-        open $lfh, '<', $lock_file;
-        flock( $lfh, LOCK_SH ) if $lfh;
-    }
-
-    open my $fh, '<', $target_path or do {
-        if ($lfh) { flock( $lfh, LOCK_UN ); close $lfh; }
-        cluck "[DB_JOURNAL] Cannot open $target_path for read: $!\n";
-        return ();
-    };
-
-    my @lines = <$fh>;
-    close $fh;
-
-    if ($lfh) {
-        flock( $lfh, LOCK_UN );
-        close $lfh;
-    }
-
-    my @records;
-    for my $line (@lines) {
-        my $rec = $self->journal_decode($line);
-        push @records, $rec if $rec;
-    }
-
-    return @records;
-}
-
-sub journal_rotate {
-    my ( $self, $slot_or_path, $epoch ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return unless defined $target_path && -e $target_path && -s $target_path;
-
-    my $lock_file = "${target_path}.lock";
-    open my $lfh, '>>', $lock_file or return;
-    flock( $lfh, LOCK_EX );
-
-    unless ( -e $target_path && -s $target_path ) {
-        flock( $lfh, LOCK_UN );
-        close $lfh;
-        return;
-    }
-
-    $epoch //= time();
-    my $base_rotated = "${target_path}_${epoch}";
-    my $rotated_path = $base_rotated;
-    my $counter = 1;
-    while ( -e $rotated_path ) {
-        $rotated_path = "${base_rotated}_${counter}";
-        $counter++;
-    }
-
-    my $ok = rename( $target_path, $rotated_path );
-
-    flock( $lfh, LOCK_UN );
-    close $lfh;
-
-    return $ok ? $rotated_path : undef;
-}
-
-sub journal_delete {
-    my ( $self, $slot_or_path ) = @_;
-
-    my $target_path = $self->_resolve_journal_path($slot_or_path);
-    return unless defined $target_path;
-
-    if ( -e $target_path ) {
-        unlink $target_path;
-    }
-    my $lock_file = "${target_path}.lock";
-    if ( -e $lock_file ) {
-        unlink $lock_file;
-    }
-    return 1;
-}
-
-sub journal_scan {
-    my ( $self, $prefix ) = @_;
-    $prefix //= 'sync_ramdisk_';
-
-    my $jdir = $self->journal_dir();
-    return () unless -d $jdir;
-
-    my $sec_prefix = '';
-    if ( $self->config('use_section') ) {
-        $sec_prefix = ( $self->config('section') // "center" ) . "-";
-    }
-    my $full_prefix = "${sec_prefix}${prefix}";
-
-    opendir my $dh, $jdir or return ();
-    my @found;
-    while ( my $f = readdir($dh) ) {
-        next if $f eq '.' || $f eq '..' || $f =~ /\.lock$/;
-        if ( index($f, $full_prefix) == 0 && $f =~ /_\d+(?:_\d+)?$/ ) {
-            push @found, "$jdir/$f";
-        }
-    }
-    closedir $dh;
-
-    return sort @found;
 }
 
 1;

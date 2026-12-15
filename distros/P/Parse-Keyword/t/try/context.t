@@ -3,12 +3,6 @@ use warnings;
 use Test::More;
 use lib 't/try/lib';
 
-BEGIN {
-    if (!eval { require Try::Tiny }) {
-        plan skip_all => "This test requires Try::Tiny";
-    }
-}
-
 use Try;
 
 my $ctx_index = {

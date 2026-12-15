@@ -51,7 +51,7 @@ foreach my $name (sort keys %mailboxes)
 
   write_binary($mailbox_filename, join('', @emails));
 
-  my $file_handle = FileHandle::Unget->new($mailbox_filename);
+  my $file_handle = FileHandle->new($mailbox_filename);
   my $folder_reader = Mail::Mbox::MessageParser->new({
     'file_name'    => $mailbox_filename,
     'file_handle'  => $file_handle,

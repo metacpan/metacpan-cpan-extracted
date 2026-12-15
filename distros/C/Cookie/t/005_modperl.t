@@ -93,7 +93,13 @@ subtest 'basic' => sub
     {
         diag( "extract returned an error: ", $jar->error ) if( $DEBUG );
     };
-    ok( $jar->exists( 'csrf_token' => $mp_host ), 'server cookie received' );
+    # Cookie scope follows the request URI, not the Host header used for Apache routing.
+    ok( $jar->exists( 'csrf_token' => $host ), 'server cookie received' );
+    SKIP:
+    {
+        skip( 'The routing host matches the request URI host', 1 ) if( lc( $host ) eq lc( $mp_host ) );
+        ok( !$jar->exists( 'csrf_token' => $mp_host ), 'Host header does not change cookie scope' );
+    };
     
     # test 3
     $req = HTTP::Request->new( GET => "${proto}://${hostport}/tests/test03" );
@@ -126,7 +132,7 @@ subtest 'basic' => sub
     {
         diag( "extract returned an error: ", $jar->error ) if( $DEBUG );
     };
-    ok( $jar->exists( 'site_prefs' => $mp_host ), 'sites_prefs cookie received' );
+    ok( $jar->exists( 'site_prefs' => $host ), 'sites_prefs cookie received' );
     
     # test 5
     $req = HTTP::Request->new( GET => "${proto}://${hostport}/tests/test05" );
@@ -159,7 +165,7 @@ subtest 'basic' => sub
         diag( "extract returned an error: ", $jar->error ) if( $DEBUG );
     };
     is( $resp->code, Apache2::Const::HTTP_OK, 'server received all 3 cookies' );
-    my $csrf_cookie = $jar->get( 'csrf_token' => $mp_host );
+    my $csrf_cookie = $jar->get( 'csrf_token' => $host );
     ok( $csrf_cookie, 'found csrf_token cookie' );
     SKIP:
     {

@@ -1,75 +1,97 @@
-# ========================================================================
-# t/99_errors.t - test fatal and warn error cases
-# Andrew Ho (andrew@zeuscat.com)
-#
-# In this test we exercise fatal conditions and check that they really
-# do die with an error status.
-#
-# This script is intended to be run as a target of Test::Harness.
-#
-# Last modified April 20, 2001
-# ========================================================================
-
 use strict;
-use Test::More tests => 6;
+use warnings;
+
+use Test::More;
+
 use Benchmark::Timer;
 
-# ------------------------------------------------------------------------
-# Check fatal condition where you call stop() but start() has NEVER run
+#-----------------------------------------------------------------------------------------------------------------------
 
-eval {
-    my $t = Benchmark::Timer->new;
-    $t->stop;
-};
-
-# 1
-like($@, qr/must call/, 'Must call start first');
-
-# ------------------------------------------------------------------------
-# Check fatal out of sync condition
-
-eval {
-    my $t = Benchmark::Timer->new;
-    $t->start('tag');
-    $t->stop;
-    $t->stop;
-};
-
-# 2
-like($@, qr/out of sync/, 'Out of sync');
-
-# ------------------------------------------------------------------------
-# Check fatal bad skip argument handling
-
-eval { my $t = Benchmark::Timer->new( skip => undef ) };
-
-# 3
-like($@, qr/argument skip/, 'Argument skip 1');
-
-eval { my $t = Benchmark::Timer->new( skip => 'foo' ) };
-
-# 4
-like($@, qr/argument skip/, 'Argument skip 2');
-
-eval { my $t = Benchmark::Timer->new( skip => -1 ) };
-
-# 5
-like($@, qr/argument skip/, 'Argument skip 3');
-
-# ------------------------------------------------------------------------
-# Check warning on unrecognized arguments
-
-use vars qw($last_warning);
-undef $last_warning;
+# A short description of a value, for test names
+sub describe
 {
-    local $SIG{__WARN__} = sub { $last_warning = shift };
-    my $weird_arg = '__this_is_not_a_valid_argument__';
-    my $t = Benchmark::Timer->new( $weird_arg => undef );
+  my $value = shift;
 
-    # 6
-    like($last_warning, qr/skipping unknown/, 'Invalid argument');
+  return defined $value ? "'$value'" : 'undef';
 }
 
+#-----------------------------------------------------------------------------------------------------------------------
 
-# ========================================================================
-__END__
+eval { Benchmark::Timer->new->stop };
+like($@, qr/must call/, 'stop() before start()');
+
+eval
+{
+  my $t = Benchmark::Timer->new;
+  $t->start('tag');
+  $t->stop;
+  $t->stop;
+};
+like($@, qr/out of sync/, 'More stops than starts');
+
+foreach my $bad (undef, '', 'foo', -1, 1.5)
+{
+  eval { Benchmark::Timer->new(skip => $bad) };
+  like($@, qr/argument skip/, 'Bad skip ' . describe($bad));
+}
+
+foreach my $bad (undef, '', 'foo', -1, 1.5)
+{
+  eval { Benchmark::Timer->new(minimum => $bad) };
+  like($@, qr/argument minimum/, 'Bad minimum ' . describe($bad));
+}
+
+eval { Benchmark::Timer->new(skip => 2, minimum => 1) };
+is($@, '', 'Minimum smaller than skip');
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Bad or unpaired confidence and error arguments are fatal, rather than leaving need_more_samples() asking for samples
+# forever
+
+foreach my $bad (undef, '', '.', 'x', 0, 100, 150)
+{
+  foreach my $name ('confidence', 'error')
+  {
+    my @warnings;
+    local $SIG{'__WARN__'} = sub { push @warnings, @_ };
+
+    eval { Benchmark::Timer->new(confidence => 95, error => 2, $name => $bad) };
+    like($@, qr/argument $name/, "Bad $name " . describe($bad));
+    is("@warnings", '', "No warning for bad $name " . describe($bad));
+  }
+}
+
+# Confidence and error without Statistics::Distributions croak, rather than failing later
+{
+  local @INC = (sub { die "Hidden for the test\n" if $_[1] eq 'Statistics/Distributions.pm'; return }, @INC);
+  local %INC = %INC;
+  delete $INC{'Statistics/Distributions.pm'};
+
+  eval { Benchmark::Timer->new(confidence => 95, error => 2) };
+  like($@, qr/need the Statistics::Distributions module/, 'Confidence and error without Statistics::Distributions');
+}
+
+eval { Benchmark::Timer->new(confidence => 95) };
+like($@, qr/both confidence and error/, 'Confidence without error');
+
+eval
+{
+  my $t = Benchmark::Timer->new;
+  $t->start('tag');
+  $t->stop('tag');
+  $t->need_more_samples('tag');
+};
+like($@, qr/must set the confidence and error/, 'need_more_samples() without confidence and error');
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+{
+  my @warnings;
+  local $SIG{__WARN__} = sub { push @warnings, shift };
+
+  Benchmark::Timer->new('__this_is_not_a_valid_argument__' => undef);
+  like($warnings[0], qr/skipping unknown/, 'Unknown argument');
+}
+
+done_testing();

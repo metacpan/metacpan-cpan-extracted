@@ -42,7 +42,9 @@
       },
       "runtime" : {
          "requires" : {
+            "File::Share" : "0.27",
             "IO::Factotum" : "0.05",
+            "Term::ANSIColor::Concise" : "3.07",
             "perl" : "v5.16.0"
          }
       },
@@ -56,7 +58,7 @@
    "provides" : {
       "Text::ANSI::Highlight" : {
          "file" : "lib/Text/ANSI/Highlight.pm",
-         "version" : "0.04"
+         "version" : "0.05"
       },
       "Text::ANSI::Highlight::Block::embedz" : {
          "file" : "lib/Text/ANSI/Highlight/Block/embedz.pm"
@@ -86,7 +88,7 @@
          "web" : "https://github.com/tecolicom/Text-ANSI-Highlight"
       }
    },
-   "version" : "0.04",
+   "version" : "0.05",
    "x_authority" : "cpan:UTASHIRO",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>"

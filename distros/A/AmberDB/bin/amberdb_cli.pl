@@ -33,6 +33,7 @@ BEGIN {
 }
 
 use AmberDB;
+use AmberDB::Base::OS;
 use AmberDB::Tools;
 
 $| = 1;
@@ -132,6 +133,7 @@ sub set_session_path {
             } );
         }
         close $fh;
+        chmod 0600, $file;
     }
 }
 
@@ -205,7 +207,7 @@ $adb->set_datadir($target_db);
 # Auto-detect database name for CLI context (connect.pl -> core.conf -> path pattern)
 my $detected_dbname;
 if ( -f "$target_db/config/connect.pl" ) {
-    my $c_data = do "$target_db/config/connect.pl";
+    my $c_data = $adb->_load_connect_config();
     $detected_dbname = $c_data->{database} if ref($c_data) eq 'HASH' && $c_data->{database};
 }
 if ( !$detected_dbname && -f "$target_db/config/core.conf" ) {
@@ -240,14 +242,14 @@ my $has_path_updates = 0;
 sub generate_token {
     # 4-digit session token (e.g. 1000..9999) with collision avoidance
     for ( 1 .. 1000 ) {
-        my $token = sprintf( "%04d", int( rand(9000) ) + 1000 );
+        my $token = sprintf( "%04d", AmberDB::Base::Connect::_random_int(9000) + 1000 );
         my $sf = session_file($token);
         next if defined $sf && -f $sf;
         my $cf = cli_session_file($token);
         next if defined $cf && -f $cf;
         return $token;
     }
-    return sprintf( "%04d", int( rand(9000) ) + 1000 );
+    return sprintf( "%04d", AmberDB::Base::Connect::_random_int(9000) + 1000 );
 }
 
 sub session_file {
@@ -278,6 +280,7 @@ sub save_session {
     if ( open my $dfh, '>', $db_file ) {
         print $dfh encode_json($data);
         close $dfh;
+        chmod 0600, $db_file;
     }
 }
 
@@ -1535,7 +1538,7 @@ if ( defined $opt_action && ( $opt_action eq 'setup' || $opt_action eq 'ramdisk'
         my $size  = delete $method_args{size}  // shift @pos_args // '512M';
         my $drive = delete $method_args{drive} // shift @pos_args // 'R:';
 
-        my $is_win = ( $^O eq 'MSWin32' || $^O eq 'msys' || $^O eq 'cygwin' );
+        my $is_win = AmberDB::Base::OS::os_is_win_shell();
 
         if ($is_win) {
             my $script_bin = eval { abs_path(dirname(__FILE__)) } // dirname(__FILE__) // '.';

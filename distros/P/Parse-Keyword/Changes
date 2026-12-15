@@ -1,5 +1,14 @@
 Revision history for Parse-Keyword
 
+0.11  2026-12-15
+      - use Sub::Util in tests rather than Sub::Name
+      - run try/catch tests without needing Try::Tiny
+      - re-add given/when tests since they are no longer being removed or
+        deprecated
+      - fix error message matching in test for new perl
+      - clean up documentation regarding deprecation/discouragement
+      - fix $VERSION handling when testing from git checkout
+
 0.10  2024-08-26
       - Skip given/when tests on new perl versions that don't support them
 

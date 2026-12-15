@@ -6,7 +6,14 @@
 #define NEED_sv_2pvbyte_GLOBAL
 #define NEED_sv_2pv_flags_GLOBAL
 #define NEED_newRV_noinc_GLOBAL
+#define NEED_grok_number
+#define NEED_grok_numeric_radix
 #include "ppport.h"
+
+/* Perl 5.6 uses the original name for this UTF-8 conversion. */
+#if !defined(uvchr_to_utf8) && defined(uv_to_utf8)
+# define uvchr_to_utf8 uv_to_utf8
+#endif
 
 /* assert_not_ROK is broken in 5.8.1 */
 #if PERL_VERSION == 8 && PERL_SUBVERSION == 1
@@ -19,7 +26,14 @@
 #endif
 
 /* HACK: https://github.com/DCIT/perl-CryptX/issues/105 (replacement for SvPOK(sv) suggestet by Leont) */
-#define SvPOK_spec(sv) (SvOK(sv) && (!SvROK(sv) || SvAMAGIC(sv)))
+/* SvGETMAGIC first: SvOK() is a plain flag test and does not fetch get-magic, so
+   without it a magical SV - the lvalue scalar substr() yields when passed straight
+   into a call, a tied scalar - reads as undefined although its value is fine.
+   Both are NULL-tolerant so that an omitted optional argument is "no value".
+   SvOK_spec  .. was an argument supplied at all (undef/omitted = no)
+   SvPOK_spec .. and can we take a byte string out of it */
+#define SvOK_spec(sv)  ((sv) != NULL && (SvGETMAGIC(sv), SvOK(sv)))
+#define SvPOK_spec(sv) (SvOK_spec(sv) && (!SvROK(sv) || SvAMAGIC(sv)))
 
 #undef LTC_SOURCE
 #include "tomcrypt.h"
@@ -751,6 +765,36 @@ typedef struct rsa_struct {             /* used by Crypt::PK::RSA */
   IV last_pid;
   rsa_key key;
 } *Crypt__PK__RSA;
+
+#define CRYPTX_RSA_MAX_EXPONENT_BYTES 128
+
+STATIC unsigned long cryptx_rsa_hex_to_bin(pTHX_ const char *name, const char *hex,
+                                           unsigned char *out, unsigned long capacity)
+{
+  int rv;
+  unsigned long len = capacity;
+  if (!hex) croak("FATAL: missing RSA component %s", name);
+  hex += strspn(hex, "0");
+  if (*hex == '-') croak("FATAL: expected unsigned hex for RSA component %s", name);
+  /* The radix reader stops at CR/LF. Bound the significant digits before it runs. */
+  if (strcspn(hex, "\r\n") > 2 * capacity)
+    croak("FATAL: RSA component %s exceeds %lu bytes", name, capacity);
+  rv = radix_to_bin(hex, 16, out, &len);
+  if (rv != CRYPT_OK) croak("FATAL: radix_to_bin(%s) failed: %s", name, error_to_string(rv));
+  return len;
+}
+
+STATIC void cryptx_rsa_install_key(pTHX_ Crypt__PK__RSA self, rsa_key *key)
+{
+  const mp_int *e = key->e;
+  if (mp_ubin_size(e) > CRYPTX_RSA_MAX_EXPONENT_BYTES ||
+      mp_cmp_d(e, 3) == MP_LT || !mp_isodd(e) || mp_cmp(e, key->N) != MP_LT) {
+    rsa_free(key);
+    croak("FATAL: invalid RSA public exponent");
+  }
+  if (self->key.type != -1) rsa_free(&self->key);
+  self->key = *key;
+}
 
 typedef struct dsa_struct {             /* used by Crypt::PK::DSA */
   prng_state pstate;

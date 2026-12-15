@@ -41,7 +41,7 @@
             "Scalar::Util" : "0",
             "constant" : "0",
             "overload" : "0",
-            "perl" : "5.026",
+            "perl" : "5.010",
             "strict" : "0",
             "warnings" : "0"
          }
@@ -54,7 +54,7 @@
             "Test::Compile" : "0",
             "Test::DescribeMe" : "0",
             "Test::Memory::Cycle" : "0",
-            "Test::Mockingbird" : "0.13",
+            "Test::Mockingbird" : "0.15",
             "Test::Most" : "0",
             "Test::Needs" : "0"
          }
@@ -75,6 +75,6 @@
          "x_repository" : "https://github.com/nigelhorne/Params-Validate-Strict"
       }
    },
-   "version" : "0.43",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.44",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

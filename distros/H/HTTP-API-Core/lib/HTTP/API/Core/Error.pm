@@ -78,10 +78,22 @@ sub attempts { $_[0]->{_diagnostic_attempts} }
 sub retry_history { [ map { +{%$_} } @{ $_[0]->{_diagnostic_history} || [] } ] }
 
 sub diagnostic {
-    my ($self, %opts) = @_;
+    my $self = shift;
+    die "diagnostic options must be key/value pairs\n" if @_ % 2;
+    for (my $i = 0; $i < @_; $i += 2) {
+        die "diagnostic option names must be scalars\n"
+            if !defined($_[$i]) || ref($_[$i]) ne '';
+    }
+    my %opts = @_;
+    my %known = map { $_ => 1 }
+        qw(include_url include_body include_request_id max_body);
+    die "unknown diagnostic option: $_\n" for sort grep { !$known{$_} } keys %opts;
+    for my $flag (qw(include_url include_body include_request_id)) {
+        die "$flag must be a scalar\n" if ref($opts{$flag}) ne '';
+    }
     my $max = exists $opts{max_body} ? $opts{max_body} : 4096;
     die "max_body must be an integer between 0 and 65536\n"
-        if !defined($max) || ref($max) || $max !~ /\A[0-9]{1,5}\z/ || $max > 65536;
+        if !defined($max) || ref($max) ne '' || $max !~ /\A[0-9]{1,5}\z/ || $max > 65536;
     my @lines = ($self->log_summary);
     for my $name (qw(attempts elapsed)) {
         my $v = $self->$name();
@@ -187,6 +199,11 @@ Returns multiline diagnostic information with safe metadata by default.
 C<include_url>, C<include_body> and C<include_request_id> explicitly expose
 potentially sensitive data. Use only in protected logs. C<max_body> limits
 body characters before control-character escaping (default 4096, maximum 65536).
+Pass these options as key/value pairs. Option names must be defined scalars;
+unknown options are rejected. The C<include_*> flags accept scalars, with false
+values (including C<undef>) leaving details disabled. C<max_body> accepts one
+to five ASCII digits from 0 through 65536. Invalid options fail before optional
+details are read, without Perl warnings.
 
 =head2 pagination_context
 

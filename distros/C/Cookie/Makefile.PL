@@ -6,7 +6,7 @@ sub MY::distsignature
 {
     return << 'EOT';
 distsignature : distmeta
-	$(NOECHO) ./dev/cleanup.pl
+	$(NOECHO) $(ABSPERLRUN) ./dev/cleanup.pl
 	$(NOECHO) cd $(DISTVNAME) && $(ABSPERLRUN) -MExtUtils::Manifest=maniadd -e 'eval { maniadd({q{SIGNATURE} => q{Public-key signature (added by MakeMaker)}}) }' \
 	  -e '	  or die "Could not add SIGNATURE to MANIFEST: $${'\''@'\''}"' --
 	$(NOECHO) cd $(DISTVNAME) && $(TOUCH) SIGNATURE
@@ -23,17 +23,18 @@ my %WriteMakefileArgs = (
     PREREQ_PM           => {
         'constant'                      => 0,
         'lib'                           => 0,
-        'overload'                      => '1.22',
-        'overloading'                   => '0.02',
+        'overload'                      => 0,
+        'overloading'                   => 0,
         'parent'                        => 0,
         'strict'                        => 0,
         'vars'                          => 0,
         'version'                       => 0,
         'warnings'                      => 0,
-        'DateTime::Lite'                => 'v0.10.0',
+        'CryptX'                        => '0.074',
+        'DateTime::Lite'                => 'v0.11.0',
         'DateTime::Format::Lite'        => 'v0.1.3',
         'JSON'                          => '4.03',
-        'Module::Generic'               => 'v1.8.1',
+        'Module::Generic'               => 'v1.9.0',
         'Net::IDN::Encode'              => '2.500',
         'Scalar::Util'                  => '1.50',
         'URI::Escape'                   => '5.09',
@@ -46,6 +47,7 @@ my %WriteMakefileArgs = (
         'Bytes::Random::Secure' => '0.29',
         'File::Find'            => 0,
         'File::Spec'            => 0,
+        'File::Temp'            => 0,
         'File::Which'           => 0,
         'HTTP::Request'         => '6.22',
         'HTTP::Response'        => '6.22',
@@ -75,15 +77,10 @@ my %WriteMakefileArgs = (
 );
 
 # The rest below is for tests under Apache/modperl2
-eval
-{
-    require Apache::TestMM;
-};
-
 my @scripts = ();
 
 my $MY_DEBUG = $ENV{COOKIES_DEBUG};
-if( !$@ && !$ENV{NO_MOD_PERL} )
+if( !$ENV{NO_MOD_PERL} && eval{ require Apache::TestMM; 1 } )
 {
     print( STDERR "Generating Makefile including modperl\n" ) if( $MY_DEBUG );
     Apache::TestMM->import( qw(test clean) ); #enable 'make test'

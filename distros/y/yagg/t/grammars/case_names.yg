@@ -1,0 +1,10 @@
+// Rules and tokens whose names differ only in case. On a case-insensitive file
+// system yagg escapes their header names, so that each gets its own file. The
+// rule named _E_X_P_R is what EXPR's header name escapes to.
+%token num NUM
+
+%%
+expr : Expr | EXPR | _E_X_P_R ;
+Expr : num ;
+EXPR : NUM num ;
+_E_X_P_R : NUM NUM ;

@@ -4,34 +4,30 @@
 
 # About
 
-**AmberDB** is an embedded NoSQL database engine for Perl that processes Array-based records supporting JSON-like nested and complex structures. Thanks to custom indexes generated through schema definitions, it performs block matching, querying, full-text search, filtering, and sorting operations swiftly, while also preserving the same search and querying quality in a schemaless and indexless setup.
+**AmberDB** is a high-performance, complete, all-in-one database platform built in Perl.
 
-It is built on the C code of Berkeley DB (`DB_File`) provided by the standard Perl package and does not use any other database engine. `DB_File` is Berkeley DB's low-level interface that provides key-value access via Perl. AmberDB constructs a data model, indexing, querying, transaction, and backup layer on top of it.
+Most database libraries only act as thin drivers or wrappers around an external database server. AmberDB takes the opposite path: it embeds the entire data stack directly inside your Perl application so you don't need to install, wire up, or maintain separate SQL servers, search engines, session stores, or cache daemons.
+
+Under the hood, AmberDB implements its own forward and reverse indexes, prefix/infix trees, sorting structures, facets, hot/cold priority streams, transaction manager, and query engine in pure Perl. `DB_File` is used minimally for fast persistent key-value reads and writes, while AmberDB builds its own indexing system rather than using B-Tree.
 
 ---
 
 ## Why AmberDB?
 
-AmberDB brings together diverse capabilities within a single Perl database engine:
+Everything a modern application normally pieces together from multiple services comes built into one embedded Perl package:
 
-* **No External Database Server:** Embedded directly into the application as an in-process object.
-* **Array-Based Records:** Database records are Arrays (lists) supporting JSON-like nested structures.
-* **Full CRUD Operations:** Fast, direct insert, read, update, and delete methods.
-* **Flexible Indexing:** Operates seamlessly both with and without indexes. Requires no separate setup for indexing.
-* **Full-Text Search:** High-performance search (both indexed and unindexed).
-* **Sorting & Versatile Queries:** Multi-field sorting, range queries, and regex filtering.
-* **Nested & Repeating Blocks:** Automatic management of relational and repeating data blocks.
-* **Multi-Table Relational Transactions:** ACID-compliant transaction management with Strict 2-Phase Locking (Strict 2PL).
-* **Faceted Filtering:** Dynamic faceted filtering generation, just like on modern e-commerce sites.
-* **RAM-to-Disk Tiering:** Embedded OS-level RAM-Disk acceleration layer without external cache daemons.
-* **High-Throughput Batch Processing:** Dedicated bulk ingestion and index-merge pipeline.
-* **Audit Logging:** Built-in logging of user operations on each record.
-* **Soft Deletes:** Table-definition-specific soft delete (stores deleted records in an archive tier).
-* **Automatic SEO Slugs:** Automatic URL slug generation for catalog tables.
-* **Portable Backups:** Portable `.amberdb` database archives and restore tools with SHA-256 verification.
+* **Zero External Servers:** Runs in-process with no daemon, socket, or connection pool to manage.
+* **ACID Transactions & Crash Recovery:** Multi-table undo journaling, automatic LIFO rollback, Strict 2PL file locking, and durable disk flushing.
+* **Array-First Document Storage & Hash Mapping:** Start schemaless with compact Perl arrays (supporting nested JSON-like lists and hashes), or attach schemas for typed validation and optional `inflate` / `deflate` hash mapping.
+* **Cross-Table Search Without SQL `JOIN`s:** Schema `rdbm` links let fields from foreign tables be indexed and searched as if they were native blocks of the parent record.
+* **1-to-N Repeat Blocks Without Child Tables:** Instead of splitting master-detail records (such as orders and order items) across separate tables with complex SQL `JOIN`s, a small schema configuration (`repeat_start` / `repeat_ids`) stores dynamic repeating child rows inline in the parent record and automatically indexes child IDs.
+* **Built-In Full-Text Search & AJAX Autocomplete:** Multilingual accent-tolerant search, instant prefix/phrase suggestions, and multi-field range/sorting queries.
+* **Faceted Storefront Filtering & Hot/Cold Ranking:** Live-count category filters plus rule-based priority tiering (`.db` / `.jnk`) that promotes active matches and pushes lower-priority records back.
+* **Sessions, Caches & Everyday Web App Tools:** Schemaless key-value storage with TTL expiration and OS-level RAM-Disk acceleration (`tmpfs`, `APFS`, `ImDisk`), alongside automatic URL slugs, hit counters, soft-delete trash, and audit logs.
+* **10-Language Localization, Bulk ETL & Portable Backups:** Built-in `AmberDB::Locale` (10 languages), single-pass batch ingestion (`insert_list`, `modify_list`, `delete_list`), SHA-256 verified `.amberdb` backups (`dump`/`restore`), and a standalone `amberdb` CLI console.
 
 > **Core Principle:**  
-> The database should make common application data operations simple, fast, and predictable.
+> One embedded platform should handle storage, search, filtering, caching, and transactions simply, fast, and predictably.
 
 ---
 
@@ -218,7 +214,7 @@ A database can be exported into a portable `.amberdb` archive containing the aut
 
 ## Epilogue
 
-AmberDB provides an experience close to **PostgreSQL + Elasticsearch + Redis**, achieving this at an extremely low footprint and cost. It requires no standalone server installation and embeds directly into your application. It consumes minimal system resources, delivers rapid search and querying performance, and prevents bottlenecks even with large data files reaching into millions of records. It fits both tiny workloads and extensive, complex projects alike.
+AmberDB is a complete, all-in-one database platform built in Perl—delivering transactional storage, full-text search, AJAX autocomplete, faceted filtering, priority ranking, TTL sessions/caches, localization, backups, and a standalone CLI in a single embedded package with minimal footprint and cost. It requires no standalone server installation, embeds directly into your application, consumes minimal system resources, and scales cleanly from tiny workloads to multi-million-record projects.
 
 AmberDB is released under the **Artistic License 2.0**. Source code, documentation, and examples are available and actively maintained on CPAN and GitHub.
 

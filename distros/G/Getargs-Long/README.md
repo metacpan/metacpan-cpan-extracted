@@ -27,9 +27,7 @@ draw(-x => 10, -y => 20);
 
 ## Dependencies
 
-To use this module, you need perl 5.8.1 or newer and this module:
-
-- Log::Agent
+To use this module, you need perl 5.8.1 or newer.
 
 ## Installation
 

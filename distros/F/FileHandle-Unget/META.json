@@ -4,7 +4,7 @@
       "David Coppit <david@coppit.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "gpl_2"
    ],
@@ -61,6 +61,6 @@
          "web" : "https://github.com/coppit/filehandle-unget"
       }
    },
-   "version" : "0.1701",
+   "version" : "0.1703",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

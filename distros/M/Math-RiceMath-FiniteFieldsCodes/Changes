@@ -1,0 +1,6 @@
+Revision history for Math-RiceMath-FiniteFieldsCodes
+
+v0.1.1  2026-12-14
+    - Build a standalone CPAN distribution.
+    - Include generated test fixtures and license texts.
+    - Use a strict version and CPAN metadata spec 2.

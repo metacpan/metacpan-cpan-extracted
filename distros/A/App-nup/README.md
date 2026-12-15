@@ -50,7 +50,7 @@ nup - n-up, multi-column paged output for commands and files
 
 # VERSION
 
-Version 1.27
+Version 2.00
 
 # DESCRIPTION
 
@@ -287,9 +287,12 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
 - **-w** _N_, **--width**=_N_
 
-    Set the output width in characters.  It is given to `ansicolumn`.
-    To set the width when no terminal is available, the `COLUMNS`
-    environment variable works as well; see ["Terminal Size"](#terminal-size).
+    Set the width of the output in characters, in place of that of the
+    terminal: the panes are made in it as in the terminal, and with `-L`,
+    a pane is this width divided by the number of panes.  The pager
+    still scrolls by the screen of the terminal.  When no terminal is
+    available, the `COLUMNS` environment variable gives the width as
+    well; see ["Terminal Size"](#terminal-size).
 
 - **--ac** _OPTIONS_ ... **--**, **--column-opts** _OPTIONS_ ... **--**
 
@@ -388,8 +391,11 @@ to `ansicolumn` as they were; give them by `--ac` now.
         brew install skylighting
 
     A style of the highlighter can be given after the name and a colon,
-    a name of its own or a file: `--highlight=pandoc:breezedark` for a
-    dark screen, `--hi=gnu:esc256`.  See ["STYLES" in Text::ANSI::Highlight](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AHighlight#STYLES).
+    a name of its own or a file: `--highlight=pandoc:haddock`,
+    `--hi=gnu:esc256`.  Without it, the style is that of
+    [Text::ANSI::Highlight](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AHighlight) for the background: `ajisai` on a light
+    one, and `hydrangea`, `ajisai` in light colors, on a dark one, which
+    is told by `TERM_BGCOLOR`.  See ["STYLES" in Text::ANSI::Highlight](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AHighlight#STYLES).
 
     Set the one to use in `NUP_OPTS`:
 
@@ -472,8 +478,9 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
     For a paper, the size is that of a sheet, which follows `-T`, `-o`,
     `-P`, `-w`, the number of rows and `--pdf-opts`.  For the terminal,
-    it is the size of the terminal.  This is for a program that formats
-    text before giving it to `nup`, as [mdee(1)](https://metacpan.org/pod/App%3A%3Amdee) does.
+    it is the size of the terminal, or the width given by `-w`.  This
+    is for a program that formats text before giving it to `nup`, as
+    [mdee(1)](https://metacpan.org/pod/App%3A%3Amdee) does.
 
 - **--pdf-opts**=_OPTIONS_
 
@@ -502,6 +509,8 @@ width (default 80), and `LINES` gives the height (default 24) used
 to split the screen when the number of rows is set, as in `-C2,2`:
 
     COLUMNS=170 nup -C2 file1.txt file2.txt
+
+The `-w` option gives the width in place of the terminal.
 
 # LESS INTEGRATION
 

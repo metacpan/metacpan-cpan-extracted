@@ -8,10 +8,9 @@ README.md
 lib/Getargs/Long.pm
 
 # Tests
-t/cache.t
 t/case.t
 t/getargs.t
-t/nocache.t
+t/xgetargs.t
 
 # Author tests
 xt/author/changes.t

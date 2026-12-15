@@ -7,7 +7,7 @@ using namespace std;
 #include "generator/rule_list/rule_list.h"
 #include "generator/rule/terminal_rule.h"
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 class ZERO : public Terminal_Rule
 {
@@ -22,7 +22,7 @@ protected:
   string return_value;
 };
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 ZERO::ZERO()
 {
@@ -33,14 +33,14 @@ ZERO::ZERO()
   strings.push_back(return_value);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const list<string>& ZERO::Get_String() const
 {
   return strings;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const string& ZERO::Get_Value()
 {
@@ -49,24 +49,24 @@ const string& ZERO::Get_Value()
   return return_value;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
-  list< list< string > > results;
+  list<list<string>> results;
 
   {
     ZERO start;
 
     start.Initialize(1);
 
-    while(start.Check_For_String())
-      results.push_back( start.Get_String() );
+    while (start.Check_For_String())
+      results.push_back(start.Get_String());
   }
 
   bool error = false;
 
-  list< list< string > > expected_results;
+  list<list<string>> expected_results;
   list<string> temp_string_list;
 
   temp_string_list.push_back("zero");
@@ -78,10 +78,9 @@ int main(int argc, char *argv[])
 
     {
       cout << endl << "Expected:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = expected_results.begin();
-          a_list != expected_results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = expected_results.begin(); a_list != expected_results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }
@@ -89,10 +88,9 @@ int main(int argc, char *argv[])
 
     {
       cout << endl << "Actual:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = results.begin();
-          a_list != results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = results.begin(); a_list != results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }

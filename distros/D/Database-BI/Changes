@@ -1,5 +1,14 @@
 Revision history for Database-BI
 
+0.026.1	Mon Dec 14 07:31:35 AM EST 2026
+	[ Tests ]
+	- The CodeQL4Perl baseline now accepts three findings in t/function.t:
+	  the test file gives 'test-key' and a fake path to constants called
+	  $API_KEY and $SECRET, and the analyser now treats a
+	  `Readonly my $X => 'literal'` line as an assignment.  The values are
+	  test data, so they are accepted in .github/codeql4perl-baseline.sarif
+	  rather than renamed or changed.
+
 0.026.0	Fri Dec 11 08:09:32 PM EST 2026
 	[ Enhancements ]
 	- A cookbook: worked examples in the manual, the tutorial and the

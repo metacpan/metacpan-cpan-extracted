@@ -1,0 +1,7 @@
+Revision history for Math-RiceMath-Padic
+
+v0.1.1 2026-12-14
+    - Use a strict version string (v0.1.1) in all modules.
+    - Add AUTHOR, resources, Changes, README.md and LICENSE.
+    - Bundle the test fixtures in t/fixtures/.
+    - Run the tests outside the git repository.

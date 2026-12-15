@@ -3,7 +3,7 @@
 This is the Security Policy for Clone.
 
 The latest version of the Security Policy can be found in the
-[git repository for Clone](https://github.com/garu/Clone/blob/master/SECURITY.md).
+[git repository for Clone](https://github.com/cpan-authors/Clone/blob/master/SECURITY.md).
 
 This text is based on the CPAN Security Group's Guidelines for Adding
 a Security Policy to Perl Distributions (version 1.3.0)

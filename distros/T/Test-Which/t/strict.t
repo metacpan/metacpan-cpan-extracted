@@ -3,9 +3,14 @@
 use strict;
 use warnings;
 
-use Test::DescribeMe qw(author);
+BEGIN {
+	require Test::More;
+	Test::More::plan(skip_all => 'Author test: set AUTHOR_TESTING to run it') unless $ENV{AUTHOR_TESTING};
+}
+
 use Test::Needs 'Test::Strict';
 
 Test::Strict->import();
-all_perl_files_ok();
+# Named folders, so that the generated stubs in xt/ are not checked
+all_perl_files_ok('lib', 't');
 warnings_ok('lib/Test/Which.pm');

@@ -2346,8 +2346,15 @@ domain=[
 ]
 
 [baidu]
+## About: http://www.baidu.com/search/spider.html
+## About: https://help.baidu.com/question?prod_id=99&class=476&id=2996
+## About: https://help.baidu.com/question?prod_id=99&class=476&id=3001
+
 agents="Baiduspider"
-domain=".crawl.baidu.com"
+domain=[
+  ".baidu.com",
+  ".baidu.jp",
+]
 
 [bakenbot]
 ## Date: 2026-11-06
@@ -2540,6 +2547,12 @@ network=[
 agents="Bytespider"
 domain=".crawl.bytedance.com"
 
+[cartographerbot]
+## About: https://cartographer.so/bot
+
+agents="CartographerBot"
+auth="cartographer.so"
+
 [ccbot]
 ## Date: 2026-11-25
 ## About: https://commoncrawl.org/ccbot
@@ -2606,6 +2619,7 @@ network=[
 ## Network: https://openai.com/gptbot.json
 
 agents="GPTBot"
+auth="chatgpt.com"
 network=[
   "132.196.86.0/24",
   "172.182.202.0/25",
@@ -2633,6 +2647,7 @@ network=[
 ## Network: https://openai.com/chatgpt-user.json
 
 agents="ChatGPT-User"
+auth="chatgpt.com"
 network=[
   "104.208.184.192/28",
   "104.210.139.192/28",
@@ -3002,6 +3017,10 @@ network=[
   "9.234.96.192/28",
   "9.234.97.96/28",
 ]
+
+[chattinglybot]
+agents="ChattinglyBot"
+auth="chattingly.com"
 
 [cialloso]
 ## About: https://ciallo.so/about#spider
@@ -7495,6 +7514,25 @@ network=[
   "157.90.179.241",
 ]
 
+[mirendilbot]
+## Date: 2026-12-13
+## About: https://crawler.mirendil.dev/bot
+## Network: https://crawler.mirendil.dev/ips.json
+
+agents="MirendilBot"
+auth="crawler.mirendil.dev"
+network=[
+  "35.208.179.253/32",
+  "35.208.214.72/32",
+  "35.209.13.83/32",
+  "35.209.41.169/32",
+  "35.209.89.12/32",
+  "35.209.107.131/32",
+  "35.209.166.210/32",
+  "35.209.192.98/32",
+]
+
+
 [mistral-user]
 ## Date: 2026-11-25
 ## About: https://docs.mistral.ai/robots
@@ -7834,6 +7872,40 @@ network=[
 
 agents="PipericBot"
 domain=".piperic.com"
+
+[pircrawl]
+## Date: 2026-12-13
+## About: https://swlee.me/pircrawl/
+## Network: https://swlee.me/pircrawl/ips.txt
+
+agents=[ "pircrawl/", "stylecrawl-pilot/" ]
+network=[
+  "35.206.87.178",
+  "35.206.97.182",
+  "35.208.1.49",
+  "35.208.13.152",
+  "35.208.61.48",
+  "35.208.62.184",
+  "35.208.85.22",
+  "35.208.88.64",
+  "35.208.102.155",
+  "35.208.135.230",
+  "35.208.170.114",
+  "35.208.194.229",
+  "35.208.211.17",
+  "35.208.225.17",
+  "35.209.35.91",
+  "35.209.59.196",
+  "35.209.112.71",
+  "35.209.122.166",
+  "35.209.129.155",
+  "35.209.131.214",
+  "35.209.167.8",
+  "35.209.174.237",
+  "35.209.184.92",
+  "35.209.201.200",
+  "35.209.242.52",
+]
 
 [plytikbot]
 ## About: https://www.plytik.com/bot
@@ -9292,8 +9364,16 @@ network=[
 ]
 
 [sogou]
+## About: https://www.sogou.com/docs/help/webmasters.htm?v=1#07
 agents="Sogou"
 domain=".crawl.sogou.com"
+auth="zhanzhang.sogou.com"
+
+[spairbot]
+## About: https://spair.ai/bot
+
+agents="SpairBot"
+auth="spair.ai"
 
 [spboucherbot]
 ## Date: 2026-12-01
@@ -9414,28 +9494,32 @@ network=[
   "199.47.82.0/28",
 ]
 
-[webxtrendbot]
-## About: https://webxtrend.com/crawler
-
-agents="webXtrendBot"
-domain=".webxtrend.com"
-
-[wikimedia]
-## About: https://wikitech.wikimedia.org/wiki/Citoid
-
-domain=".wikimedia.org"
-network="208.80.152.0/22"
-agents=[
-  "Citoid",
-  "ZoteroTranslationServer",
-]
-
 [twitter]
 agents="Twitterbot"
 domain=".twttr.com"
 network=[
   "192.133.76.0/22",
   "199.16.156.0/22",
+]
+
+[ukonisbot]
+## Date: 2026-12-13
+## About: https://ukonis.com/bot/
+## Network: https://ukonis.com/bot/ips.json
+
+agents="UkonisBot"
+network=[
+  "92.113.148.46",
+]
+
+[ukonisimageproxy]
+## Date: 2026-12-13
+## About: https://ukonis.com/bot/
+## Network: https://ukonis.com/bot/image-proxy-ips.json
+
+agents="UkonisImageProxy"
+network=[
+  "78.47.195.23",
 ]
 
 [umaibot]
@@ -9547,6 +9631,39 @@ network=[
 agents="WebtelemetryBot"
 domain=".webtelemetry.dev"
 
+[webxtrendbot]
+## Date: 2026-12-13
+## About: https://webxtrend.com/crawler
+## Network: https://webxtrend.com/webxtrendbot.json
+
+agents="webXtrendBot"
+domain=".webxtrend.com"
+auth="webxtrend.com"
+network=[
+  "46.228.199.158/32",
+  "62.141.44.236/32",
+  "109.199.118.129/32",
+  "157.173.122.176/32",
+  "217.160.202.182/32",
+  "31.70.172.251/32",
+  "2001:4ba0:cafe:b2c::1/128",
+  "2001:4ba0:cafe:c13::1/128",
+  "2a02:2479:2:7000::1/128",
+  "2a02:c206:3015:63::1/128",
+  "2a02:c206:3015:2326::1/128",
+  "2a02:2479:121:9b00::1/128",
+]
+
+[wikimedia]
+## About: https://wikitech.wikimedia.org/wiki/Citoid
+
+domain=".wikimedia.org"
+network="208.80.152.0/22"
+agents=[
+  "Citoid",
+  "ZoteroTranslationServer",
+]
+
 [woxabot]
 ## Date: 2026-12-08
 ## About: https://woxa.com/bot
@@ -9576,6 +9693,17 @@ network=[
 agents="WRTNBot"
 network=[
   "3.34.59.0/24",
+]
+
+[wwwdatabot]
+## Date: 2026-12-14
+## About: https://wwwdata.co/bot/
+## Network: https://wwwdata.co/wwwdata-bot-ip-ranges.json
+
+agents="wwwdata-bot"
+domain=".wwwdata.co"
+network=[
+  "51.159.13.200/32",
 ]
 
 [yahoo]

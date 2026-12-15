@@ -296,6 +296,8 @@ subtest 'highlight' => sub {
             'file view asks up.pm for it, pandoc by default';
         like nup_highlight('--highlight script/nup'),
             qr/--highlight=pandoc /, '--highlight without a name';
+        like nup_highlight('--highlight=pandoc script/nup'),
+            qr/--highlight=pandoc /, '--highlight=pandoc in its own style';
         like nup_highlight('--highlight=sourcehighlight script/nup'),
             qr/--highlight=sourcehighlight /, '--highlight=sourcehighlight';
         like nup_highlight('script/nup cpanfile -w 100'),

@@ -1,5 +1,17 @@
 Revision history for MIDI-Util
 
+0.1400 2026-12-14 19:51:25
+    - Fix Exporting - ugh. :\
+    - `dura_size()` rounds correctly, now.
+    - `set_time_signature()` now handles any power-of-two denominator and croaks on invalid input.
+    - `reverse_dump()` now returns {} instead of dying on unknown names or event lists.
+    - `midi_format()` now covers every double accidental and adjusts octaves.
+    - `get_microseconds()` now croaks clearly when the score has no tempo event.
+    - The `play_*()` functions now report why a command failed.
+    - `midi_dump()` is now a dispatch table and returns copies.
+    - `remove_notes()` now uses a hash lookup.
+    - Improve tests!
+
 0.1313 2026-11-20 10:04:26
     - Improve documentation.
 

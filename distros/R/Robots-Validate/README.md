@@ -25,28 +25,42 @@ if ( my $res = $rs->validate( $env ) ) {
 
 This module allows one to validate a robot user-agent string against the IP addresses or web-bot-auth signature.
 
+Validation works as follows:
+
+If the request has a Signature-Agent header, and the agent is specified in the ["config"](#config),  then it will check the signature.
+
+Otherwise, the User-Agent will be checked for matching strings, and corresponding rules will be checked
+as per the ["validation\_mode"](#validation_mode).
+
+If a rule has network addresses, they the IP address be checked first.
+
+If a rule has a domain, then the IP address will be checked with DNS.
+
+Finally, the signature will be checked if there is one.
+(This is redundant but will be useful for cached signature-agents in the future.)
+
 # RECENT CHANGES
 
-Changes for version v0.5.3 (2026-12-10)
+Changes for version v0.6.0 (2026-12-14)
 
 - Enhancements
+    - Use the Signature-Agent header to identify bots before the User-Agent header, GH#12.
     - Added or updated the robot rules for the following:
-        - AgentReadinessScanner
-        - firmscouter-crawler (fixed typo in rule name)
-        - GoldorankBot
-        - KyprosaBot
-        - MapTheNetBot
-        - MonsidoUptime
-        - MyceliumBot
-        - SightSiteBot
-        - StackRadarBot
-        - StackStratumBot
-        - tphotobot
-        - WOXABot
-        - ZandKBot
+        - Baiduspider (add domain)
+        - CartographerBot
+        - ChatGPT / ChatGPT-User (added auth)
+        - ChattinglyBot
+        - MirendilBot
+        - pircrawl / stylecrawl-pilot
+        - Sogou web spider (added auth)
+        - SpairBot
+        - UkonisBot and UkonisImageProxy
+        - webXtrendBot (added auth and network)
+        - wwwdata-bot
 - Documentation
-    - Fixed typo in AI\_POLICY.md.
-    - Updated KNOWN ISSUES, and added a workaround for crawlers that connectfrom cloud services but use web-bot-auth.
+    - Described how validation works.
+- Toolchain
+    - Updated recommended version of Module::Load.
 
 See the `Changes` file for more details.
 
@@ -69,6 +83,7 @@ This module lists the following modules as runtime dependencies:
 - [PerlX::Maybe](https://metacpan.org/pod/PerlX%3A%3AMaybe)
 - [Ref::Util](https://metacpan.org/pod/Ref%3A%3AUtil)
 - [Scalar::Util](https://metacpan.org/pod/Scalar%3A%3AUtil) version 1.18 or later
+- [String::Util](https://metacpan.org/pod/String%3A%3AUtil)
 - [Sub::Util](https://metacpan.org/pod/Sub%3A%3AUtil) version 1.40 or later
 - [TOML::Tiny](https://metacpan.org/pod/TOML%3A%3ATiny) version 0.20 or later
 - [Try::Tiny](https://metacpan.org/pod/Try%3A%3ATiny)

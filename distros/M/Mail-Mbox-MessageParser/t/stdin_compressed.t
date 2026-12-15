@@ -3,6 +3,7 @@
 # Test that we can pipe compressed data to the module
 
 use strict;
+use warnings;
 
 use File::Temp qw(tempfile);
 use Test::More;
@@ -94,7 +95,7 @@ die unless @ARGV == 1;
 
 my $output_filename = shift @ARGV;
 
-my $fileHandle = new FileHandle;
+my $fileHandle = FileHandle->new;
 $fileHandle->open('-');
 
 ParseFile($output_filename);
@@ -107,14 +108,14 @@ sub ParseFile
 {
   my $output_filename = shift;
 
-  my $file_handle = new FileHandle;
+  my $file_handle = FileHandle->new;
   $file_handle->open('-') or die $!;
 
-  my $output_file_handle = new FileHandle(">$output_filename");
+  my $output_file_handle = FileHandle->new(">$output_filename");
   binmode $output_file_handle;
 
   my $folder_reader =
-      new Mail::Mbox::MessageParser( {
+      Mail::Mbox::MessageParser->new( {
         'file_name' => undef,
         'file_handle' => $file_handle,
         'enable_cache' => 0,

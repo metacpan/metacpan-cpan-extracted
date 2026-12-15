@@ -180,5 +180,18 @@ subtest 'Table single HASH and deep nested structures roundtrip' => sub {
     is_deeply( $read_up[1], $updated_doc, "Updated single HASH record restored intact" );
 };
 
+# 7. Truncated / malformed 7-byte ABR header guard
+subtest 'Truncated 7-byte ABR mode 0x00 header guard' => sub {
+    plan tests => 2;
+
+    my @warnings;
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+
+    my $bad_buf = "\x00ABR\x05\x00X";
+    my @res = $adb->db_decode($bad_buf);
+    is_deeply( \@res, [], 'Truncated 7-byte ABR mode 0x00 returns empty list without crash' );
+    is( scalar(@warnings), 0, 'No uninitialized value warnings on 7-byte ABR header' );
+};
+
 done_testing();
 

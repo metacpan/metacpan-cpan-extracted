@@ -1,7 +1,7 @@
 package Data::HashMap::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.25';
+our $VERSION = '0.26';
 
 require XSLoader;
 XSLoader::load('Data::HashMap::Shared', $VERSION);
@@ -506,6 +506,13 @@ was attached at, to detect a file replaced under its path. A context pins
 each mapping it uses until it is freed or C<shm_ctx_release_all> returns
 its pins and reader slots; operations must return before a context is
 freed or reused.
+
+C<shm_ctx_new> takes a lock-wait budget in milliseconds. Zero selects
+C<SHM_API_DEFAULT_TIMEOUT_MS>. In C API version 6,
+C<shm_ctx_set_timeout_ns(ctx, timeout_ns)> sets the budget in nanoseconds
+for each subsequent key operation on that lane. Zero restores its creation
+budget. A negative value or a NULL context returns C<SHM_INVALID> and leaves
+the budget unchanged. Otherwise the call returns C<SHM_OK>.
 
 Strings and integers are copied into caller-owned buffers.
 C<SHM_TOO_LARGE> reports a short output buffer, oversized byte keys or

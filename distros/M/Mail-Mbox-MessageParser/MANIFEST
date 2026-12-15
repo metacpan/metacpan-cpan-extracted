@@ -3,7 +3,6 @@ LICENSE
 MANIFEST
 Makefile.PL
 README.md
-TODO
 
 # A utility program for bug reporting
 anonymize_mailbox
@@ -25,12 +24,15 @@ t/bzip2.t
 t/cache_directory.t
 t/cache_reuse.t
 t/chunk_boundary.t
+t/content_length.t
+t/decompress_end_blocks.t
 t/dos_chunk_boundary.t
 t/endline.t
 t/filehandle_compressed.t
 t/filehandle_noncompressed.t
 t/filename_compressed.t
 t/filename_noncompressed.t
+t/find_program.t
 t/grep.t
 t/gzip.t
 t/length.t
@@ -58,6 +60,7 @@ t/mailboxes/separators2.sep
 t/no_warnings.t
 t/number.t
 t/offset.t
+t/options.t
 t/prologue.t
 t/reset.t
 t/separators.t
@@ -65,6 +68,7 @@ t/speed.pl
 t/stdin_compressed.t
 t/stdin_uncompressed.t
 t/undef_return_value.t
+t/unget_handles.t
 t/unterminated_multipart.t
 t/xz.t
 't/mailboxes/mailbox with space.txt'

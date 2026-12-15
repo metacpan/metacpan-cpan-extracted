@@ -10,7 +10,7 @@ no warnings qw(experimental::signatures);
 use Exporter 'import';
 our @EXPORT_OK = qw(
   key kids is_tok last_row written lines inside modifier_condition
-  line_directive filehandle_operator
+  line_directive filehandle_operator data_start last_body_after
 );
 
 # What names a node across formatters of the same source
@@ -41,6 +41,22 @@ my %TAKES_FILEHANDLE = map { $_ => 1 } qw(print printf say exec system);
 # functions that take a filehandle before their list
 sub filehandle_operator($name) {
   return $TAKES_FILEHANDLE{$name =~ s/\ACORE:://r};
+}
+
+# The last body of the heredocs begun on the line of __END__ or __DATA__
+# $eof, which perl reads before the data; undef without
+sub last_body_after($eof) {
+  my ($body) = reverse grep {
+    $_->type eq 'heredoc_content' && $_->start_char > $eof->start_char
+  } $eof->parent->child_nodes;
+  return $body;
+}
+
+# Where the data after $eof starts in $text: on the line after it or after
+# last_body_after; the length of $text where no line follows
+sub data_start($eof, $text) {
+  my $nl = index $text, "\n", (last_body_after($eof) // $eof)->end_char;
+  return $nl < 0 ? length $text : $nl + 1;
 }
 
 sub last_row($n) {

@@ -41,6 +41,17 @@ t/29-depth-zero-boundary.t
 t/30-edge-cases.t
 t/31-depth-parameter.t
 t/32-tied-mgobj-leak.t
+t/33-croak-cleanup.t
+t/33-perl58-syntax.t
+t/34-element-store-parity.t
+t/34-stack-realloc.t
+t/35-utf8-cache.t
+t/36-process-magic.t
+t/37-internal-magic.t
+t/38-magic-allowlist.t
+t/39-xs-ext-magic.t
+t/40-qr-lifetime.t
+t/41-shared-hash-utf8-keys.t
 t/dclone.t
 t/dump.pl
 t/tied.pl

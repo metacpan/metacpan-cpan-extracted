@@ -122,4 +122,86 @@ void cs_mean_studentized_confidence_limits(
   double* lower_out, double* mean_out, double* upper_out
 );
 
+typedef enum {
+  CS_EST_MEAN = 0,
+  CS_EST_MEDIAN = 1,
+  CS_EST_TRIMMED_MEAN = 2
+} cs_estimator_t;
+
+typedef enum {
+  CS_CI_EXACT = 0,
+  CS_CI_PERCENTILE = 1,
+  CS_CI_BCA = 2,
+  CS_CI_BCA_FALLBACK_PERCENTILE = 3
+} cs_ci_method_t;
+
+typedef struct {
+  double estimate;
+  double ci_low;
+  double ci_high;
+  double bias_z0;
+  double accel_a;
+  cs_ci_method_t method;
+} cs_ci_t;
+
+typedef struct {
+  cs_ci_t ratio_ci;
+  cs_ci_t diff_ci;
+} cs_compare_ci_t;
+
+double cs_trimmed_mean_sorted(const double* sorted, I32 n, double trim_frac);
+double cs_trimmed_mean(double* sample, I32 n, double trim_frac);
+
+void cs_quantiles(
+  double* sample, I32 n,
+  const double* probs, I32 n_probs,
+  double* out_quantiles
+);
+
+void cs_bca_confidence_limits_ex(
+  double statistic,
+  double* boot, I32 n_boot,
+  double* jack, I32 n_jack,
+  double confidence,
+  cs_ci_t* out
+);
+
+void cs_trimmed_mean_percentile_confidence_limits(
+  double* sample, I32 n,
+  double confidence, I32 runs, double trim_frac, struct mt* rnd,
+  cs_ci_t* out
+);
+
+void cs_trimmed_mean_bca_confidence_limits(
+  double* sample, I32 n,
+  double confidence, I32 runs, double trim_frac, struct mt* rnd,
+  cs_ci_t* out
+);
+
+void cs_bootstrap_ci(
+  double* sample, I32 n,
+  I32 runs, double confidence,
+  cs_estimator_t estimator, double trim_frac,
+  int method_pref,
+  struct mt* rnd,
+  cs_ci_t* out
+);
+
+void cs_compare_bootstrap_unpaired(
+  double* a, I32 n_a,
+  double* b, I32 n_b,
+  I32 runs, double confidence,
+  cs_estimator_t estimator, double trim_frac,
+  struct mt* rnd,
+  cs_compare_ci_t* out
+);
+
+void cs_compare_bootstrap_paired(
+  double* a, double* b, I32 n,
+  I32 runs, double confidence,
+  cs_estimator_t estimator, double trim_frac,
+  struct mt* rnd,
+  cs_compare_ci_t* out
+);
+
 #endif

@@ -15,6 +15,7 @@ t/02stats.t
 t/03_security.t
 t/04_statistics.t
 t/05_coverage.t
+t/06_modern_stats.t
 typemap
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

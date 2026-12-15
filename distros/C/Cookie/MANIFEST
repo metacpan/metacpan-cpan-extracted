@@ -1,6 +1,7 @@
 CHANGES
 CONTRIBUTING.md
 lib/Cookie.pm
+lib/Cookie/Crypto.pm
 lib/Cookie/Domain.pm
 lib/Cookie/Jar.pm
 lib/Cookie/public_suffix_list.txt
@@ -18,6 +19,9 @@ t/004_cookies.t
 t/005_modperl.t
 t/006_cookies_sqlite.t
 t/007_autosave.t
+t/008_authenticated_encryption.t
+t/009_security.t
+t/010_mozilla_save.t
 t/090_coverage.t
 t/091_pod.t
 t/092_manifest.t

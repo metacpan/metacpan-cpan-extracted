@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # PODNAME: po2json
 # ABSTRACT: Convert a PO file to the JSON data for Locale::Simple in the browser
-our $VERSION = '0.200';
+our $VERSION = '0.201';
 
 use strict;
 use warnings;
@@ -52,7 +52,7 @@ po2json - Convert a PO file to the JSON data for Locale::Simple in the browser
 
 =head1 VERSION
 
-version 0.200
+version 0.201
 
 =head1 SYNOPSIS
 
@@ -95,7 +95,7 @@ Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2026 by Torsten Raudssus L<https://raudssus.de/>.
+This software is Copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software, licensed under:
 

@@ -20,7 +20,7 @@ void Unindent();
 
 string to_string(const Rule_List &in_rule_list, const bool &in_show_lengths = true);
 
-string readable_type_name(type_info const& typeinfo);
+string readable_type_name(type_info const &typeinfo);
 
 void yyerror();
 

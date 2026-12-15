@@ -1,77 +1,65 @@
 use strict;
-use Test::More tests => 10;
+use warnings;
+
+use Test::More;
+
 use Benchmark::Timer;
 
-# Empty trials are far shorter than the clock can time well, so hide the
-# warning about that
+# Empty trials set off the clock resolution warning, which t/05_measure_trim.t tests
 $SIG{__WARN__} = sub { warn @_ unless $_[0] =~ /^Trials of / };
 
-# ------------------------------------------------------------------------
-# Basic tests of the Benchmark::Timer library.
+#-----------------------------------------------------------------------------------------------------------------------
 
-my $t = Benchmark::Timer->new;
+{
+  my $t = Benchmark::Timer->new;
 
-my ($report, %reports);
+  $t->start('tag1');
+  $t->stop;
+  like($t->report, qr/^1 trial of tag1 \(.* total\)\n$/, 'Report of one trial');
 
-$t->start('tag1');
-$t->stop;
+  $t->start('tag1');
+  $t->stop;
+  like($t->report, qr/^2 trials of tag1 \(.* total\), .*\/trial\n$/, 'Report of two trials');
 
-#1
-ok(1, 'Start/stop a tag');
+  $t->start('tag2');
+  $t->stop;
+  like($t->report, qr/^1 trial of tag2 \(.* total\)\n$/, 'report() defaults to the last tag');
 
-$report = $t->report;
+  like(scalar $t->reports, qr/^2 trials of tag1 \(.* total\), .*\/trial\n1 trial of tag2 \(.* total\)\n$/,
+       'reports() in scalar context, in tag order');
 
-#2
-like($report, qr/^1 trial of tag1 \(.* total\)\n$/,
-  'Single timing report');
+  my @reports = $t->reports;
+  is_deeply([@reports[0, 2]], ['tag1', 'tag2'], 'reports() in list context, in tag order');
+  like($reports[1], qr/^2 trials of tag1 /, 'reports() in list context, first report');
+  like($reports[3], qr/^1 trial of tag2 /, 'reports() in list context, second report');
+}
 
-$t->start('tag1');
-$t->stop;
+#-----------------------------------------------------------------------------------------------------------------------
 
-$report = $t->report;
+# A tag with no finished trials keeps its place in the list of reports and results, so that the tags and values still
+# pair up
+{
+  my @warnings;
+  local $SIG{__WARN__} = sub { push @warnings, shift };
 
-#3
-like($report, qr/^2 trials of tag1 \(.* total\), .*\/trial\n$/,
-  'Multiple timing report');
+  my $t = Benchmark::Timer->new(skip => 1);
+  $t->start('skipped');
+  $t->stop('skipped');
+  $t->start('done');
+  $t->stop('done');
+  $t->start('done');
+  $t->stop('done');
 
-$report = $t->reports;
+  my %reports = $t->reports;
+  ok(exists $reports{'skipped'} && !defined $reports{'skipped'}, 'Reports of a tag with no finished trials');
+  like($reports{'done'}, qr/^1 trial of done /, 'Reports of the next tag');
 
-#4
-like($report, qr/^2 trials of tag1 \(.* total\), .*\/trial\n$/,
-  'Multiple timing report--scalar');
+  my %results = $t->results;
+  ok(exists $results{'skipped'} && !defined $results{'skipped'} && defined $results{'done'},
+     'Results of a tag with no finished trials');
 
-%reports = $t->reports;
+  like(scalar $t->reports, qr/^1 trial of done [^\n]*\n$/, 'Scalar reports skip a tag with no finished trials');
+  is(scalar(grep { /uninitialized/ } @warnings), 0, 'No uninitialized warnings');
+}
 
-#4
-is(scalar keys %reports, 1,
-  'Multiple timing report--hash');
-
-$t->start('tag2');
-$t->stop;
-
-$report = $t->report;
-
-#6
-like($report, qr/^1 trial of tag2 \(.* total\)\n$/,
-  'Single timing report--last tag used');
-
-$report = $t->reports;
-
-#7
-like($report, qr/^2 trials of tag1 \(.* total\), .*\/trial\n1 trial of tag2 \(.* total\)\n$/,
-  'Multiple timing report--scalar');
-
-%reports = $t->reports;
-
-#8
-is(scalar keys %reports, 2,
-  'Multiple timing report--hash');
-
-#9
-like($reports{'tag1'}, qr/^2 trials of tag1 \(.* total\), .*\/trial\n$/,
-  'Multiple timing report--hash element 1');
-
-#10
-like($reports{'tag2'}, qr/^1 trial of tag2 \(.* total\)\n$/,
-  'Multiple timing report--hash element 2');
-
+done_testing();

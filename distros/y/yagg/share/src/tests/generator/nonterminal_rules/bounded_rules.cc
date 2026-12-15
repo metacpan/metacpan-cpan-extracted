@@ -9,7 +9,7 @@ using namespace std;
 #include "generator/rule/nonterminal_rule.h"
 #include "generator/rule/terminal_rule.h"
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 class IDENTIFIER : public Terminal_Rule
 {
@@ -23,7 +23,7 @@ protected:
   string return_value;
 };
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const bool IDENTIFIER::Check_For_String()
 {
@@ -59,14 +59,14 @@ const bool IDENTIFIER::Check_For_String()
   return true;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const list<string>& IDENTIFIER::Get_String() const
 {
   return strings;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const string* IDENTIFIER::Get_Value()
 {
@@ -75,24 +75,22 @@ const string* IDENTIFIER::Get_Value()
   return &return_value;
 }
 
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 class identifier_list : public Nonterminal_Rule
 {
 public:
-  virtual void Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule);
-
+  virtual void Initialize(const unsigned int in_allowed_length, const Rule* in_previous_rule);
 };
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-void identifier_list::Initialize(const unsigned int in_allowed_length, const Rule *in_previous_rule = NULL)
+void identifier_list::Initialize(const unsigned int in_allowed_length, const Rule* in_previous_rule = nullptr)
 {
   list<Rule_List*>::iterator a_rule_list;
-  for(a_rule_list = m_rule_lists.begin();
-      a_rule_list != m_rule_lists.end();
-      a_rule_list++)
+
+  for (a_rule_list = m_rule_lists.begin(); a_rule_list != m_rule_lists.end(); a_rule_list++)
     delete *a_rule_list;
 
   m_rule_lists.clear();
@@ -107,29 +105,29 @@ void identifier_list::Initialize(const unsigned int in_allowed_length, const Rul
     m_rule_lists.push_back(rule_list);
   }
 
-  Nonterminal_Rule::Initialize(in_allowed_length,in_previous_rule);
+  Nonterminal_Rule::Initialize(in_allowed_length, in_previous_rule);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
-  list< list< string > > results;
+  list<list<string>> results;
 
   {
     identifier_list start;
 
     start.Initialize(3);
 
-    while(start.Check_For_String())
+    while (start.Check_For_String())
     {
-      results.push_back( start.Get_String() );
+      results.push_back(start.Get_String());
     }
   }
 
   bool error = false;
 
-  list< list< string > > expected_results;
+  list<list<string>> expected_results;
 
   {
     list<string> temp_string_list;
@@ -171,16 +169,15 @@ int main(int argc, char *argv[])
     expected_results.push_back(temp_string_list);
   }
 
-  if(results != expected_results)
+  if (results != expected_results)
   {
     cout << "Lists do not match" << endl;
 
     {
       cout << endl << "Expected:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = expected_results.begin();
-          a_list != expected_results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = expected_results.begin(); a_list != expected_results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }
@@ -188,10 +185,9 @@ int main(int argc, char *argv[])
 
     {
       cout << endl << "Actual:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = results.begin();
-          a_list != results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = results.begin(); a_list != results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }

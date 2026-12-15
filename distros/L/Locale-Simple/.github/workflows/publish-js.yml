@@ -14,24 +14,74 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Check whether js/ changed since the published version
+        id: changed
+        env:
+          RELEASE_REF: ${{ github.sha }}
+        run: |
+          set -u
+          errf=$(mktemp)
+          if published=$(npm view locale-simple version 2>"$errf"); then
+            :
+          elif grep -q 'E404' "$errf"; then
+            echo "js: locale-simple never published on npm, publishing"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          else
+            echo "::error::npm view locale-simple version failed: $(cat "$errf")"
+            exit 1
+          fi
+          if ! printf '%s' "$published" | grep -Eqx '[0-9]+\.[0-9]+(\.[0-9]+)?' \
+             || [ "$(printf '%s\n' "$published" | wc -l)" -ne 1 ]; then
+            echo "::error::unreadable npm version: $published"
+            exit 1
+          fi
+          case "$published" in
+            *.*.*) ptag="v$published" ;;
+            *)     ptag="v$published.0" ;;
+          esac
+          if ! git rev-parse -q --verify "refs/tags/$ptag^{commit}" >/dev/null; then
+            echo "js: tag $ptag of published version $published missing in repo, publishing"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          rc=0
+          git diff --quiet "$ptag" "$RELEASE_REF" -- js/ || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "js: unchanged since $published, no upload"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 1 ]; then
+            echo "js: changed since $published, publishing"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::git diff failed (exit $rc)"
+            exit 1
+          fi
+
       - name: Compute npm version from tag
+        if: steps.changed.outputs.publish == 'true'
         id: ver
         run: echo "npm_version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Bump package.json
+        if: steps.changed.outputs.publish == 'true'
         working-directory: js
         run: npm version "${{ steps.ver.outputs.npm_version }}" --no-git-tag-version --allow-same-version
 
       - name: Copy Changes into js/CHANGELOG.md
+        if: steps.changed.outputs.publish == 'true'
         run: cp Changes js/CHANGELOG.md
 
       - name: Install + build + test
+        if: steps.changed.outputs.publish == 'true'
         working-directory: js
         run: |
           npm install --no-audit --no-fund
@@ -39,5 +89,6 @@ jobs:
           npm run build
 
       - name: Publish
+        if: steps.changed.outputs.publish == 'true'
         working-directory: js
         run: npm publish --provenance --access public

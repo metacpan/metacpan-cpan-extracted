@@ -553,7 +553,7 @@ static void expect_ss(ShmCtx *ctx, ShmMapping *m, const char *key, const char *v
 }
 
 static void check_observe(const char *dir) {
-    CHECK(shm_api_version() == 5);
+    CHECK(shm_api_version() == 6);
     char path[PATH_MAX];
     int n = snprintf(path, sizeof(path), "%s/obs-lru", dir);
     CHECK(n > 0 && (size_t)n < sizeof(path));
@@ -666,26 +666,27 @@ static void check_observe_timeout(const char *path) {
     uint32_t seq = __atomic_load_n(&m->hdr->seq, __ATOMIC_ACQUIRE);
     uint32_t wlock = __atomic_load_n(&m->hdr->wlock, __ATOMIC_ACQUIRE);
     CHECK(seq & 1);
-    /* 1 ms ends while the reader still spins, 20 ms while it sleeps. */
-    static const uint32_t budgets[] = { 1, 20 };
+    /* Short deadlines exercise the spin loop, longer ones also exercise sleep. */
+    static const int64_t budgets[] = { 500000, 1000000, 20000000 };
     enum { TRIES = 21 };
     int64_t value;
+    ShmCtx *ctx = shm_ctx_new(0);
+    CHECK(ctx);
     for (size_t b = 0; b < sizeof(budgets) / sizeof(budgets[0]); b++) {
-        uint64_t over[TRIES], budget_ns = budgets[b] * 1000000ull;
+        uint64_t over[TRIES], budget_ns = budgets[b];
+        CHECK(shm_ctx_set_timeout_ns(ctx, budgets[b]) == SHM_OK);
         for (int i = 0; i < TRIES; i++) {
-            ShmCtx *ctx = shm_ctx_new(budgets[b]);
-            CHECK(ctx);
             uint64_t t0 = shm_monotonic_ns();
             expect_status("get", shm_get_copy(ctx, m, int_value(1), &value, sizeof(value), NULL, NULL), "timeout");
             uint64_t spent = shm_monotonic_ns() - t0;
             CHECK(spent >= budget_ns);
             over[i] = spent - budget_ns;
-            shm_ctx_free(ctx);
         }
         qsort(over, TRIES, sizeof(over[0]), cmp_u64);
         printf("%s%llu", b ? " " : "", (unsigned long long)over[TRIES / 2]);
     }
     printf("\n");
+    shm_ctx_free(ctx);
     CHECK(__atomic_load_n(&m->hdr->seq, __ATOMIC_ACQUIRE) == seq);
     CHECK(__atomic_load_n(&m->hdr->wlock, __ATOMIC_ACQUIRE) == wlock);
     shm_detach(m);
@@ -986,7 +987,7 @@ static void check_state_churn(ShmMapping *m) {
 }
 
 static void check_lock_tools(const char *dir) {
-    CHECK(shm_api_version() == 5);
+    CHECK(shm_api_version() == 6);
     check_route_index(dir, "tools-split", SHM_SS, 0);
     check_route_index(dir, "tools-legacy", SHM_II, 4);
 
@@ -1132,6 +1133,15 @@ static void check_late_lock(const char *path) {
     }
     int64_t value;
     CHECK(shm_incr_by(late, m, int_value(1), 5, &value) == SHM_OK && value == 5);
+    CHECK(shm_ctx_set_timeout_ns(late, 500001) == SHM_OK);
+    uint64_t before = shm_monotonic_ns();
+    CHECK(start_op(late, m, int_value(1), SHM_OP_READ, NULL, &h) == SHM_OK);
+    CHECK(before + 500001 <= h->ctx.deadline_ns && h->ctx.deadline_ns <= shm_monotonic_ns() + 500001);
+    CHECK(shm_ctx_set_timeout_ns(late, INT64_MAX) == SHM_OK);
+    CHECK(shm_get_copy(late, m, int_value(1), &value, sizeof(value), NULL, NULL) == SHM_OK && value == 5);
+    CHECK(h->ctx.deadline_ns >= (uint64_t)INT64_MAX);
+    CHECK(deadline_after(UINT64_MAX - INT64_MAX + 1, INT64_MAX) == UINT64_MAX);
+    CHECK(shm_ctx_set_timeout_ns(late, 0) == SHM_OK);
     shm_ctx_free(holder);
     shm_ctx_free(late);
     shm_detach(m);
@@ -1140,14 +1150,19 @@ static void check_late_lock(const char *path) {
 static void hold_lock(const char *path, int write) {
     ShmMapping *map;
     CHECK(shm_attach(path, SHM_II, NULL, &map) == SHM_OK);
-    ShmCtx *ctx = shm_ctx_new(0);
-    ShmHandle *h;
-    CHECK(ctx && start_op(ctx, map, int_value(1), write ? SHM_OP_WRITE : SHM_OP_READ, NULL, &h) == SHM_OK);
-    if (write) {
-        CHECK(shm_rwlock_wrlock(h));
-        shm_seqlock_write_begin(&map->hdr->seq);
-    } else {
-        CHECK(shm_rwlock_rdlock(h));
+    /* Many occupied slots exercise the writer's /proc probe loop after its
+     * drain futex times out. Leave slots for the waiting process. */
+    unsigned lanes = write ? 1 : SHM_READER_SLOTS * 3 / 4;
+    for (unsigned i = 0; i < lanes; i++) {
+        ShmCtx *ctx = shm_ctx_new(0);
+        ShmHandle *h;
+        CHECK(ctx && start_op(ctx, map, int_value(1), write ? SHM_OP_WRITE : SHM_OP_READ, NULL, &h) == SHM_OK);
+        if (write) {
+            CHECK(shm_rwlock_wrlock(h));
+            shm_seqlock_write_begin(&map->hdr->seq);
+        } else {
+            CHECK(shm_rwlock_rdlock(h));
+        }
     }
     puts("ready");
     CHECK(fflush(stdout) == 0);
@@ -1161,6 +1176,35 @@ static void hold_attachment(const char *path) {
     CHECK(fflush(stdout) == 0);
     CHECK(getchar() == EOF);
     shm_detach(map);
+}
+
+enum TimeoutOp { TIME_GET, TIME_EXISTS, TIME_PUT, TIME_ADD, TIME_DELETE, TIME_INCR, TIME_CAS };
+
+static void check_timed_op(ShmCtx *ctx, ShmMapping *map, enum TimeoutOp op, uint64_t budget) {
+    enum { TRIES = 21 };
+    uint64_t elapsed[TRIES];
+    ShmValue key = int_value(1);
+    int64_t value;
+    for (int i = 0; i < TRIES; i++) {
+        uint64_t start = shm_monotonic_ns();
+        ShmStatus status;
+        switch (op) {
+        case TIME_GET:    status = shm_get_copy(ctx, map, key, &value, sizeof(value), NULL, NULL); break;
+        case TIME_EXISTS: status = shm_exists(ctx, map, key); break;
+        case TIME_PUT:    status = shm_put_ttl(ctx, map, key, int_value(99), 0); break;
+        case TIME_ADD:    status = shm_add_ttl(ctx, map, int_value(5), int_value(99), 0); break;
+        case TIME_DELETE: status = shm_delete(ctx, map, key); break;
+        case TIME_INCR:   status = shm_incr_by(ctx, map, int_value(5), 1, &value); break;
+        case TIME_CAS:    status = shm_cas_i64(ctx, map, key, 17, 99); break;
+        default: abort();
+        }
+        elapsed[i] = shm_monotonic_ns() - start;
+        CHECK(status == SHM_TIMEOUT);
+    }
+    qsort(elapsed, TRIES, sizeof(elapsed[0]), cmp_u64);
+    CHECK(elapsed[0] >= budget);
+    printf(" %llu %llu", (unsigned long long)(elapsed[TRIES / 2] - budget),
+           (unsigned long long)(elapsed[TRIES - 1] - budget));
 }
 
 static void check_timeout(const char *path, int writer) {
@@ -1180,14 +1224,34 @@ static void check_timeout(const char *path, int writer) {
     }
     CHECK(shm_put_ttl(ctx, map, key, int_value(99), 0) == SHM_TIMEOUT);
     CHECK(shm_add_ttl(ctx, map, int_value(5), int_value(99), 0) == SHM_TIMEOUT);
+    const int64_t budgets[] = { 500000, 2000000 };
+    for (size_t b = 0; b < sizeof(budgets) / sizeof(budgets[0]); b++) {
+        CHECK(shm_ctx_set_timeout_ns(ctx, budgets[b]) == SHM_OK);
+        if (!writer) {
+            CHECK(shm_get_copy(ctx, map, key, &value, sizeof(value), NULL, NULL) == SHM_OK && value == 17);
+            CHECK(shm_exists(ctx, map, key) == SHM_OK);
+        }
+        for (int op = writer ? TIME_GET : TIME_PUT; op <= TIME_CAS; op++)
+            check_timed_op(ctx, map, op, budgets[b]);
+    }
     if (writer) {
+        CHECK(shm_ctx_set_timeout_ns(ctx, 1000000) == SHM_OK);
+        CHECK(shm_ctx_set_timeout_ns(ctx, -1) == SHM_INVALID);
+        CHECK(shm_ctx_set_timeout_ns(NULL, 0) == SHM_INVALID);
+        check_timed_op(ctx, map, TIME_GET, 1000000);
+        CHECK(shm_ctx_set_timeout_ns(ctx, 0) == SHM_OK);
+        uint64_t start = shm_monotonic_ns();
+        CHECK(shm_get_copy(ctx, map, key, &value, sizeof(value), NULL, NULL) == SHM_TIMEOUT);
+        uint64_t spent = shm_monotonic_ns() - start;
+        CHECK(spent >= 200000000 && spent < 2500000000ull);
         CHECK(__atomic_load_n(&map->hdr->wlock, __ATOMIC_ACQUIRE) == held_wlock);
-        CHECK(__atomic_load_n(&map->hdr->seq, __ATOMIC_ACQUIRE) == held_seq);
     } else {
         CHECK(__atomic_load_n(&map->hdr->wlock, __ATOMIC_ACQUIRE) == 0);
         CHECK(shm_get_copy(ctx, map, key, &value, sizeof(value), NULL, NULL) == SHM_OK && value == 17);
         CHECK(shm_exists(ctx, map, int_value(5)) == SHM_MISS);
     }
+    CHECK(__atomic_load_n(&map->hdr->seq, __ATOMIC_ACQUIRE) == held_seq);
+    puts("");
     CHECK(shm_ctx_release_all(ctx) == SHM_OK);
     shm_ctx_free(ctx);
     shm_detach(map);

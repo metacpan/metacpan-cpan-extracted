@@ -4,7 +4,7 @@
       "David Coppit <david@coppit.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "perl_5"
    ],
@@ -40,9 +40,10 @@
       },
       "runtime" : {
          "requires" : {
-            "Data::Dumper" : "0",
+            "Carp" : "0",
             "Exporter" : "0",
-            "Log::Agent" : "0.105",
+            "Scalar::Util" : "0",
+            "Storable" : "0",
             "perl" : "5.008001"
          }
       },
@@ -63,6 +64,6 @@
          "web" : "https://github.com/coppit/getargs-long"
       }
    },
-   "version" : "1.1100",
+   "version" : "1.1101",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

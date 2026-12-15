@@ -20,8 +20,8 @@ no_index:
     - t
     - inc
 resources:
-  bugtracker: https://github.com/garu/Clone/issues
+  bugtracker: https://github.com/cpan-authors/Clone/issues
   license: https://dev.perl.org/licenses/
-  repository: https://github.com/garu/Clone
-version: '0.51'
+  repository: https://github.com/cpan-authors/Clone
+version: '0.52'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

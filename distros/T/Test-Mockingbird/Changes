@@ -1,5 +1,21 @@
 Revision history for Test::Mockingbird - Advanced mocking library for Perl with support for dependency injection and spies
 
+0.15	Mon Dec 14 08:23:24 PM EST 2026
+  [ Enhancements ]
+  - The minimum Perl is now 5.010 (was 5.016003).
+  - Test::Vars is no longer a test prerequisite; no test used it.
+  - The tests use Class::Accessor instead of Class::Simple, which does not
+    install on a clean 5.10.
+
+  [ Bug Fixes ]
+  Failures on older perls, first reported in GH#6:
+  - Before 5.16, mocking a constant sub warned "Constant subroutine
+    redefined".
+  - Before 5.16, calling through to an inherited method with a non-ASCII
+    package name died with "Undefined subroutine".
+  - Before 5.14, mock_core() of tie, tied or untie did nothing, because
+    perl ignores the override.  It now croaks.
+
 0.14	Mon Sep 28 07:23:18 PM EDT 2026
   [ Bug Fixes]
   - Fixed GH#14: mocking a method that a class only inherits broke it once

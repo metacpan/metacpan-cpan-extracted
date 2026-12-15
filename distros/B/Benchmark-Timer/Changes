@@ -1,5 +1,65 @@
 Revision history for Benchmark-Timer
 
+0.7401  2026-12-15
+  - Replace the Free Software Foundation's old postal address in LICENSE with
+    its web addresses, as in the FSF's current license text. Thanks to
+    pghmcfc for the report.
+    https://github.com/coppit/filehandle-unget/issues/9
+
+0.7400  2026-12-14
+  - Add Benchmark::Timer::Compare, which times two or more versions of some
+    code in turn and stops once each one's difference from a baseline is
+    clear: settled when it is known to within 20% of itself, or when the
+    versions are within 1% of each other, or undecided at an optional time
+    or trial limit. It gives a noisy or quick version more trials than a
+    steady or slow one, reports differences that look real early,
+    describes results in plain words ("new seems 6-12% slower than old",
+    then "new is 9% slower than old (7.6-10%)") and draws the versions'
+    confidence intervals as text bars. Each version can have its own batch
+    size, and compare() can choose them (batch_size => 'auto').
+  - A confidence or error of '' or '.' no longer warns "isn't numeric"
+    before being rejected
+
+0.7301  2026-12-14
+  - report() no longer shows whole times as "30.000s" on perls built with
+    long doubles (https://github.com/coppit/benchmark-timer/issues/4)
+  - Move the TODO item to a GitHub issue and remove the TODO file
+  - Document that the module never prints, and how to send its reports and
+    warnings to a logger such as mod_perl's
+    (https://github.com/coppit/benchmark-timer/issues/6)
+  - Restyle the code: 120-column lines, two-space indents, separator comments,
+    early returns, every object field set in reset(), and start() no longer
+    returns a meaningless value
+  - Fix reports() and results() in list context dropping the value of a tag
+    with no finished trials, which paired every later tag with the wrong
+    value, and reports() in scalar context warning about an uninitialized
+    value for such a tag. The warning now says the tag has no finished
+    trials instead of calling it still running
+  - Fix a tag named "0" being treated as no tag
+  - Bad confidence and error values, or only one of them, are now fatal like
+    the other arguments, instead of being ignored with a warning
+  - need_more_samples() croaks when the timer has no confidence and error,
+    instead of warning and asking for more samples forever
+  - Fix skip and minimum accepting an empty string
+  - Allow a minimum smaller than skip. The minimum counts only the trials
+    that are kept, so the two don't constrain each other
+  - Round times under a millisecond to the nearest microsecond in report(),
+    instead of truncating 15us to 14us
+  - Fix delta.pl, which called a function that no longer exists
+  - Compute the confidence interval directly with Statistics::Distributions
+    instead of through Statistics::PointEstimation and its dependencies.
+    It stays optional: new() croaks if confidence and error are given
+    without it
+  - Time wall time with the monotonic clock where the system has one, so
+    changes to the system time don't distort it
+  - Show times under a microsecond in nanoseconds in report()
+  - Test that the examples in the SYNOPSIS run
+  - Modernize the tests, and drop the statistical test that slept for a
+    second per trial, which t/05_measure_trim.t covers with a scripted clock
+  - Remove announce.sample, a leftover from SourceForge announcements
+  - Rewrite the description in the documentation, and add an ALTERNATIVES
+    section comparing Benchmark, Dumbbench and hyperfine
+
 0.7300  2026-12-07
   - Add a "measure" option: measure => 'cpu' times the CPU used by the
     process and its children instead of wall time, for steadier numbers on

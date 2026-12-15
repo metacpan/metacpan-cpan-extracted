@@ -1,0 +1,58 @@
+{
+   "abstract" : "walk a chain of methods, hash keys and array indexes, stopping at the first undef",
+   "author" : [
+      "Miller Hall <tmhall@cpan.org>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Data-Dig",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "t",
+         "xt"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Exporter::Tiny" : "1.000000",
+            "perl" : "5.008001"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/tmhall/perl-Data-Dig/issues"
+      },
+      "repository" : {
+         "url" : "https://github.com/tmhall/perl-Data-Dig.git"
+      }
+   },
+   "version" : "0.026",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

@@ -7,15 +7,12 @@ use strict;
 use warnings;
 
 use Test::More;
+use Storable ();
 use lib 't';
 use Test::Utils;
 use File::Temp;
 use Mail::Mbox::MessageParser;
 use Mail::Mbox::MessageParser::MetaInfo;
-
-eval { require Storable; };
-
-plan skip_all => 'Storable not installed' unless defined $Storable::VERSION;
 
 plan tests => 86;
 

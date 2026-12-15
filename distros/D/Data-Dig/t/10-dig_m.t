@@ -1,0 +1,207 @@
+use strict;
+use warnings;
+
+use Test::More tests => 4;
+
+use FindBin ();
+
+use Data::Dig ();
+
+use lib "$FindBin::Bin/lib";
+use Local::Fixture::BlessedArray;
+use Local::Fixture::OverloadsArrayDeref;
+use Local::Fixture::Record;
+use Local::Test::Dig qw(dig_m_is dig_m_dies);
+use Local::TestData;
+
+# What each step does depends only on the step
+
+subtest 'dig_m(..., integer step, ...) returns' => sub {
+    plan tests => 6;
+
+    my $test_data = Local::TestData->new;
+
+    my $first_def = $test_data->define_object(
+        name  => 'first',
+        class => 'Local::Fixture::Record',
+        new   => { name => 'first' },
+    );
+    my $second_def = $test_data->define_object(
+        name  => 'second',
+        class => 'Local::Fixture::Record',
+        new   => { name => 'second' },
+    );
+    my $items_def = $test_data->define_data(
+        name  => 'items',
+        value => [ $first_def, $second_def ],
+    );
+    my $blessed_array_def = $test_data->define_object(
+        name  => 'blessed_array',
+        class => 'Local::Fixture::BlessedArray',
+        new   => [ 'a', 'b' ],
+    );
+    my $overloads_array_deref_def = $test_data->define_object(
+        name  => 'overloads_array_deref',
+        class => 'Local::Fixture::OverloadsArrayDeref',
+        new   => { array_ref => [ 'a', 'b' ] },
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'an index into an array reference',
+        start_def         => $items_def,
+        steps             => [qw(1 name)],
+        expected_returned => ['second'],
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'a negative index counts from the end',
+        start_def         => $items_def,
+        steps             => [qw(-2 name)],
+        expected_returned => ['first'],
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'an index past the end part-way stops the walk',
+        start_def         => $items_def,
+        steps             => [qw(5 name)],
+        expected_returned => [],
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'an index past the end as the last step gives undef',
+        start_def         => $items_def,
+        steps             => [5],
+        expected_returned => [undef],
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'an index into a blessed array',
+        start_def         => $blessed_array_def,
+        steps             => [1],
+        expected_returned => ['b'],
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'an index into an object that overloads @{}',
+        start_def         => $overloads_array_deref_def,
+        steps             => [0],
+        expected_returned => ['a'],
+    );
+};
+
+subtest 'dig_m(..., integer step, ...) throws' => sub {
+    plan tests => 3;
+
+    my $test_data = Local::TestData->new;
+
+    my $record_def = $test_data->define_object(
+        name  => 'record',
+        class => 'Local::Fixture::Record',
+    );
+
+    dig_m_dies(
+        test_data          => $test_data,
+        why                => 'an index into an unblessed hash',
+        start_def          => { 0 => 'zero' },
+        steps              => [0],
+        expected_exception => q{dig_m: step 1, '0': Not an ARRAY reference},
+    );
+
+    dig_m_dies(
+        test_data          => $test_data,
+        why                => 'an index into a hash-based object',
+        start_def          => $record_def,
+        steps              => [0],
+        expected_exception => q{dig_m: step 1, '0': Not an ARRAY reference},
+    );
+
+    dig_m_dies(
+        test_data          => $test_data,
+        why                => 'an index into a string',
+        start_def          => 'Local::Fixture::Record',
+        steps              => [0],
+        expected_exception =>
+            q{dig_m: step 1, '0': Can't use string ("Local::Fixture::Record") as an ARRAY ref while "strict refs" in use},
+    );
+};
+
+subtest 'dig_m(..., other step, ...) returns' => sub {
+    plan tests => 3;
+
+    my $test_data = Local::TestData->new;
+
+    my $customer_def = $test_data->define_object(
+        name  => 'customer',
+        class => 'Local::Fixture::Record',
+        new   => { city => 'Oakland' },
+    );
+    my $order_def = $test_data->define_object(
+        name  => 'order',
+        class => 'Local::Fixture::Record',
+        new   => { customer => $customer_def },
+    );
+    my $blessed_array_def = $test_data->define_object(
+        name  => 'blessed_array',
+        class => 'Local::Fixture::BlessedArray',
+        new   => [ 'a', 'b' ],
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'each step is a method call',
+        start_def         => $order_def,
+        steps             => [qw(customer city)],
+        expected_returned => ['Oakland'],
+    );
+
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'a class name as the start calls a class method',
+        start_def         => 'Local::Fixture::Record',
+        steps             => ['describe'],
+        expected_returned => ['the Local::Fixture::Record class'],
+    );
+
+    # Indexing would numify the step to 0 and return 'a'
+    dig_m_is(
+        test_data         => $test_data,
+        why               => 'a step that is not an integer is a method call, even on a blessed array',
+        start_def         => $blessed_array_def,
+        steps             => ['second_element'],
+        expected_returned => ['b'],
+    );
+};
+
+subtest 'dig_m(..., other step, ...) throws' => sub {
+    plan tests => 2;
+
+    my $test_data = Local::TestData->new;
+
+    my $customer_def = $test_data->define_object(
+        name  => 'customer',
+        class => 'Local::Fixture::Record',
+        new   => { unblessed_hash => { zip => '94612' } },
+    );
+
+    dig_m_dies(
+        test_data          => $test_data,
+        why                => 'a method call on an unblessed hash',
+        start_def          => $customer_def,
+        steps              => [qw(unblessed_hash zip)],
+        expected_exception => q{dig_m: step 2, 'zip': Can't call method "zip" on unblessed reference},
+    );
+
+    dig_m_dies(
+        test_data          => $test_data,
+        why                => 'a method call on an unblessed array',
+        start_def          => [],
+        steps              => ['name'],
+        expected_exception => q{dig_m: step 1, 'name': Can't call method "name" on unblessed reference},
+    );
+};

@@ -310,6 +310,28 @@ SH
     is($out->('--lateral'), $plain, '--lateral is ignored with -o');
 };
 
+# -w (--width) is the width of the screen: the panes are made in it, as
+# in that of the terminal, with --lateral too
+subtest 'width by -w' => sub {
+    my @cmd = ('--', 'perl', '-e', 'print "$_\n" for 1..40');
+    my @opt = ('--no-pager', '--bs=none', '-P8');
+    my $width = sub {
+        my $out = optex('-Mup', @_)->run->stdout;
+        my($max) = sort { $b <=> $a } map length, split /\n/, $out;
+        (($out =~ tr/\n//), $max // 0);
+    };
+    is_deeply([ $width->('--lateral', '-C2', '-w', '60', @opt, @cmd) ], [ 8, 150 ],
+              '--lateral -C2 -w 60: five panes of 30 in one row');
+    is_deeply([ $width->('--lateral', '-C2', '--width=60', @opt, @cmd) ], [ 8, 150 ],
+              '--width=60');
+    is_deeply([ $width->('--lateral', '-C4', '-w80', @opt, @cmd) ], [ 8, 100 ],
+              '--lateral -C4 -w80: five panes of 20');
+    is_deeply([ $width->('-S20', '-w', '60', @opt, @cmd) ], [ 16, 60 ],
+              '-S20 -w 60: three panes in a row');
+    like(run('-Mup --geometry -w 100 -- true')->stdout, qr/^100 \d+ tty$/,
+         '--geometry shows the width given by -w');
+};
+
 # Test PDF output: a device other than tty is a paper, printed by ansi2pdf
 subtest 'device and output' => sub {
     plan skip_all => 'ansi2pdf is not available'
@@ -428,8 +450,8 @@ subtest 'highlight' => sub {
     unlike run("-Mup '--highlight=a b' --no-pager -- ansicolumn FILE")->stdout,
         qr/highlight/, 'not a name';
     like run('-Mup --highlight=pandoc --no-pager -- ansicolumn FILE -w 100')->stdout,
-        qr/\A\[--highlight=pandoc\]\[--bs=.*\[FILE\]\[-w\]\[100\]\z/,
-        'ansicolumn gets --highlight';
+        qr/\A\[--highlight=pandoc\]\[--bs=.*\[-w100\]\[-C1\]\[FILE\]\z/,
+        'ansicolumn gets --highlight, and the panes in -w of it';
     like run('-Mup --highlight=gnu --no-pager -- ansicolumn FILE')->stdout,
         qr/\A\[--highlight=gnu\]/, 'the name is given as it is';
     unlike run('-Mup --highlight=a/b --no-pager -- ansicolumn FILE')->stdout,

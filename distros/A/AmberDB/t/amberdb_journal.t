@@ -77,4 +77,61 @@ subtest '2. Journal append, read, rotate, and scan' => sub {
     ok( !-e $rotated, 'Rotated journal deleted successfully' );
 };
 
+subtest '3. KV Base64-TSV codec (binary, tabs/newlines, undef, empty)' => sub {
+    my $raw_bin = "Tab\tNewline\nCR\r\0Nul\x01\xff";
+    my $kv_line = $adb->journal_encode( 'row_1', $raw_bin );
+    my ( $dk, $dv ) = $adb->journal_decode( $kv_line, 'kv' );
+    is( $dk, 'row_1',  'KV key preserved' );
+    is( $dv, $raw_bin, 'KV binary payload with tabs/newlines/NUL round-tripped cleanly' );
+    ok( !defined $adb->journal_decode($kv_line), '2-col KV line does not mis-decode as 8-col event' );
+
+    my ( $nk, $nv ) = $adb->journal_decode( $adb->journal_encode( 'row_2', undef ), 'kv' );
+    is( $nk, 'row_2', 'Null KV key preserved' );
+    ok( !defined $nv, 'Null KV value decoded as undef' );
+
+    my ( $ek, $ev ) = $adb->journal_decode( $adb->journal_encode( 'row_3', '' ), 'kv' );
+    is( $ek, 'row_3', 'Empty KV key preserved' );
+    is( $ev, '',      'Empty string KV value decoded as empty string (not undef)' );
+
+    my $abr_raw = $adb->db_encode( 'a', 'b' );
+    is( $adb->db_encode($abr_raw), $abr_raw, 'db_encode is idempotent on already-encoded ABR payload' );
+};
+
+subtest '4. Torn-tail crash safety, streaming scan, compact, and lock preservation' => sub {
+    my $jpath = $adb->journal_slot('crash_test');
+    $adb->journal_append( 'crash_test', [ 'recs', 't1', '/db/t1.db', 10, 'add', '', 'ValidPayload', 1741512400 ] );
+
+    # Append invalid base64 line and incomplete torn tail (no trailing \n)
+    open my $raw_fh, '>>', $jpath or die "open $jpath: $!";
+    binmode($raw_fh);
+    print {$raw_fh} "1741512401\trecs\tt1\t/db/t1.db\t11\tadd\t\t!!!BAD_B64!!!\n";
+    print {$raw_fh} "1741512402\trecs\tt1\t/db/t1.db\t12\tadd\t\tVGVzdA";
+    close $raw_fh;
+
+    my @scanned;
+    my $cnt = $adb->journal_scan_records( 'crash_test', sub { push @scanned, $_[0] } );
+    is( $cnt, 1, 'journal_scan_records skipped corrupt Base64 and torn tail without newline' );
+    is( $scanned[0]->{key}, 10, 'valid record decoded intact before torn tail' );
+
+    my $ok_compact = $adb->journal_compact(
+        'crash_test',
+        sub {
+            my ($emit) = @_;
+            for my $rec (@scanned) {
+                $emit->( [ $rec->{type}, $rec->{tableid}, $rec->{file_path}, $rec->{key}, $rec->{action}, $rec->{pos}, $rec->{payload}, $rec->{epoch} ] );
+            }
+        }
+    );
+    ok( $ok_compact, 'journal_compact succeeded atomically' );
+
+    my @after_compact = $adb->journal_read('crash_test');
+    is( scalar(@after_compact), 1, 'compact preserved only valid live record' );
+    is( $after_compact[0]->{payload}, 'ValidPayload', 'compacted payload intact' );
+
+    ok( -e "${jpath}.lock", '.lock sidecar exists after operations' );
+    $adb->journal_delete('crash_test');
+    ok( !-e $jpath, 'journal_delete removed journal file' );
+    ok( -e "${jpath}.lock", 'journal_delete preserved .lock sidecar to avoid lock-inode races' );
+};
+
 done_testing();

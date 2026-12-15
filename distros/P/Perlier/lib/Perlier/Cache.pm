@@ -5,21 +5,23 @@ use feature qw(signatures);
 no warnings qw(experimental::signatures);
 
 # Which file contents are already formatted: their output is their input.
-# That depends on the bytes, the layout options and perlier's code alone,
-# not on the path, the time or other files, so entries are digests of
-# contents. Renames, branch switches and fresh clones keep their hits, and
-# a stale entry cannot exist: changed bytes are other bytes. Only fixed
-# points are kept; a file perlier changes or refuses is formatted each time.
-# A fixed point may have statements left as written: their lines and why
-# are kept with it, so the warnings come again without the verifications
-# that found them (which also run the file's BEGIN blocks and use). Those
-# depend on the modules the file loads too: they hold for the library
-# paths they were found with, and a module that changes in place is not
-# noticed. At worst, a statement perlier could now format stays as written.
+# That depends on the bytes, what they are read as (Perl or a POD
+# document), the layout options and perlier's code alone, not on the path,
+# the time or other files, so entries are digests of contents and kind.
+# Renames, branch switches and fresh clones keep their hits, and a stale
+# entry cannot exist: changed bytes are other bytes. Only fixed points are
+# kept; a file perlier changes or refuses is formatted each time.
+# A fixed point may have statements left as written, and POD examples that
+# are not Perl: their lines and why are kept with it, so the warnings come
+# again without the verifications that found them (which also run the
+# file's BEGIN blocks and use). The statements depend on the modules the
+# file loads too: they hold for the library paths they were found with,
+# and a module that changes in place is not noticed. At worst, a statement
+# perlier could now format stays as written.
 #
 # One file per profile (perlier's code and options), of 32-byte SHA-256
-# digests with the day each was last used and the statements left as
-# written. Writers merge with what is on disk and rename into place, so
+# digests with the day each was last used, the statements left as written
+# and the notes. Writers merge with what is on disk and rename into place, so
 # parallel runs lose at most some entries. A cache that fails only costs
 # time.
 
@@ -28,7 +30,7 @@ use File::Spec;
 use File::Temp ();
 
 # Files of other formats, such as version 1's, read as empty
-my $MAGIC = "perlier-cache 3\n";
+my $MAGIC = "perlier-cache 4\n";
 my $RECORD = 'a32 N N/a*';
 my $KEEP_DAYS = 30;
 
@@ -56,8 +58,10 @@ sub default_dir($class) {
   return File::Spec->catdir($base, 'perlier');
 }
 
-sub digest($self, $bytes) {
-  return Digest::SHA::sha256($bytes);
+# $kind: what the bytes are read as, such as 'pod' for a POD document;
+# empty for Perl
+sub digest($self, $bytes, $kind = '') {
+  return Digest::SHA::sha256(length $kind ? "$kind\0$bytes" : $bytes);
 }
 
 # A name for perlier's code and these layout options, or undef when the
@@ -83,33 +87,38 @@ sub _code_identity() {
   return $sha->hexdigest;
 }
 
-# Undef for contents not known to be formatted; else the statements left
-# as written in them, as Perlier::Result->kept gives them. @$inc: the
-# library paths of the verification.
+# Undef for contents not known to be formatted; else what was left as
+# written in them, as Perlier::Result gives it: { kept => [...], notes =>
+# [...] }. @$inc: the library paths of the verification.
 sub known($self, $profile, $digest, $inc) {
   my $entry = $self->_entries($profile)->{$digest} // return undef;
-  my ($paths, @kept) = split /\n/, $entry->{kept};
-  return undef if defined $paths && $paths ne _paths($inc);
+  my ($paths, @lines) = split /\n/, $entry->{kept};
+  return undef if length($paths // '') && $paths ne _paths($inc);
   $self->_use($profile, $digest, $entry->{kept});
-  return [
-    map {
-      my ($first, $last, $why) = split /\t/;
-      [$why, $first, $last];
-    } @kept,
-  ];
+  my %known = (kept => [], notes => []);
+  for (@lines) {
+    my ($kind, $first, $last, $why) = split /\t/;
+    push @{$known{$kind eq 'n' ? 'notes' : 'kept'}}, [$why, $first, $last];
+  }
+  return \%known;
 }
 
-# @kept: as Perlier::Result->kept gives them, found with the library paths
-# @$inc
-sub add($self, $profile, $digest, $inc, @kept) {
+# $kept, $notes: as Perlier::Result->kept and ->notes give them, the
+# statements kept found with the library paths @$inc; notes depend on the
+# bytes alone
+sub add($self, $profile, $digest, $inc, $kept, $notes = []) {
+  my $line = sub ($kind, $item) {
+    my ($why, $first, $last) = @$item;
+    return join "\t", $kind, $first, $last, $why =~ s/[\t\n]/ /gr;
+  };
+  my @lines = (
+    (map { $line->('k', $_) } @$kept),
+    (map { $line->('n', $_) } @$notes),
+  );
   $self->_use(
     $profile,
     $digest,
-    join '',
-      map { "$_\n" } @kept ? _paths($inc) : (), map {
-        my ($why, $first, $last) = @$_;
-        join "\t", $first, $last, $why =~ s/[\t\n]/ /gr;
-      } @kept,
+    join '', map { "$_\n" } !@lines ? () : (@$kept ? _paths($inc) : ''), @lines,
   );
   return;
 }

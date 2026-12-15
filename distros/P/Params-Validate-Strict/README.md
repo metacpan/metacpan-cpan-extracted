@@ -4,7 +4,7 @@ Params::Validate::Strict - Validates a set of parameters against a schema
 
 ## Version
 
-Version 0.43
+Version 0.44
 
 ## Synopsis
 

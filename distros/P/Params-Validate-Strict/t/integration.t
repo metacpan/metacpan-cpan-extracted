@@ -260,6 +260,7 @@ subtest 'grapheme clusters: mixed ASCII and non-ASCII' => sub {
 };
 
 subtest 'grapheme clusters: ZWJ emoji family counts as 1 cluster' => sub {
+	plan skip_all => 'emoji sequences are one grapheme cluster only from Perl 5.26' if($] < 5.026);
 	# U+1F468 ZWJ U+1F469 ZWJ U+1F467 — 5 code points, 1 grapheme cluster
 	my $family = "\x{1F468}\x{200D}\x{1F469}\x{200D}\x{1F467}";
 	my $r = validate_strict(
@@ -270,6 +271,7 @@ subtest 'grapheme clusters: ZWJ emoji family counts as 1 cluster' => sub {
 };
 
 subtest 'grapheme clusters: skin-tone modifier counts as 1 cluster' => sub {
+	plan skip_all => 'emoji sequences are one grapheme cluster only from Perl 5.26' if($] < 5.026);
 	# U+1F44D U+1F3FD — thumbs-up + medium skin tone, 1 grapheme cluster
 	my $thumbs = "\x{1F44D}\x{1F3FD}";
 	my $r = validate_strict(

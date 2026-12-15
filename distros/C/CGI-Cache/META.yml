@@ -4,11 +4,12 @@ author:
   - 'David Coppit <david@coppit.org>'
 build_requires:
   ExtUtils::MakeMaker: '0'
+  File::Path: '0'
   Test::More: '0'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
 license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -20,13 +21,13 @@ no_index:
     - inc
 requires:
   Cache::Cache: '0'
-  File::Path: '0'
   File::Spec: '0'
+  Scalar::Util: '0'
   Storable: '0'
   Tie::Restore: '0'
   perl: '5.008001'
 resources:
   bugtracker: https://github.com/coppit/cgi-cache/issues
   repository: https://github.com/coppit/cgi-cache.git
-version: '1.4300'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: '1.4401'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

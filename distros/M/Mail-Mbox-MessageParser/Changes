@@ -1,5 +1,54 @@
 Revision history for Mail-Mbox-MessageParser
 
+1.5302  2026-12-14
+  - Read file handles directly and push characters back with perl's own
+    ungetc on perl 5.10 and newer, instead of through FileHandle::Unget's
+    tied handle. Searching a 10 MB mailbox of small emails with grepmail
+    takes about 13% less time. FileHandle::Unget is now needed only on
+    perls older than 5.10, and a FileHandle::Unget passed in still works.
+  - Load File::Temp and POSIX only when they are needed (for decompressing
+    on Windows, writing the cache, and ending the decompression child).
+    Loading them took about 8 ms, which is 10-20% of reading a 10 MB
+    mailbox.
+  - Compile the patterns that depend on the line ending once, and check the
+    buffer before the file handle in end_of_file.
+  - Look for the decompressors in the PATH with a few lines of our own instead
+    of IPC::Cmd, which took about 25 ms to load. IPC::Cmd is no longer a
+    prerequisite.
+  - Replace the Free Software Foundation's old postal address in LICENSE with
+    its web addresses, as in the FSF's current license text. Thanks to
+    pghmcfc for the report.
+    https://github.com/coppit/filehandle-unget/issues/9
+
+1.5301  2026-12-14
+  - Move the TODO items to GitHub issues and remove the TODO file
+  - Restyle the code: 120-column lines, separator comments, one module per
+    "use" line, early returns, every object field set in the constructor,
+    and comments without history
+  - Fix the examples in the documentation, which used indirect object syntax
+    and had a stray semicolon after "while"
+  - Fix new() changing and blessing the caller's options hash, which made
+    a second parser created with the same hash read the first one's file
+    handle
+  - Count the Content-Length of a multipart email that has no closing
+    boundary from the start of the body, not the start of the email
+  - When decompressing a file handle, end the child process that feeds the
+    decompressor without running the program's END blocks, or returning
+    into the program if the decompressor can't be run
+  - Fix a mailbox that grows while it is read with a read_chunk_size of 0:
+    the email being read was dropped
+  - Return an error from new() when it gets neither a file name nor a file
+    handle, and from SETUP_CACHE() when it gets no directory, instead of
+    warning and going on with a stream of "uninitialized value" warnings
+  - Drop the checks for Storable, which comes with perl, and list every
+    module the code uses as a prerequisite
+  - Modernize the tests: "use warnings", no indirect object syntax, spaces
+    instead of tabs, and no checks for Storable
+  - Remove parse_test.pl and announce.sample, leftovers from development
+    and SourceForge announcements
+  - Rewrite the description in the documentation, and add an ALTERNATIVES
+    section comparing Email::Folder::Mbox, Mail::Box and Mail::MboxParser
+
 1.5300  2026-12-08
   - Ignore a cache made by a different version of the module, so that a fix
     to the parsing isn't hidden by an old cache.

@@ -1,5 +1,10 @@
 Revision history for GO-TermFinder group of modules.
 
+0.94  2026-12-14
+
+    - Keep the recorded Graphviz fixture off an integer pixel boundary so
+      its exact link rectangle test passes on double and long-double Perl.
+
 0.93  2026-12-08
 
     - Show only connecting paths in ancestor views, excluding sibling

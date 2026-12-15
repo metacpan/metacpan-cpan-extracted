@@ -1,6 +1,6 @@
 package Text::ANSI::Highlight;
 
-our $VERSION = "0.04";
+our $VERSION = "0.05";
 
 use v5.16;
 use warnings;
@@ -88,6 +88,16 @@ sub new {
     undef $style if defined $style and $style eq '';
     # background => 0: the colors of the background are taken out
     my $background = exists $arg{background} ? delete $arg{background} : 1;
+    # ansicolor: the number of colors, 16, 256 or 24bit, or undef for
+    # those of the terminal
+    my $ansicolor = delete $arg{ansicolor};
+    croak "$ansicolor: invalid ansicolor"
+        if defined $ansicolor and $ansicolor !~ /\A(?:16|256|24bit)\z/;
+    # mode: light or dark, the background, or undef for that of
+    # TERM_BGCOLOR
+    my $mode = delete $arg{mode};
+    croak "$mode: invalid mode"
+        if defined $mode and $mode !~ /\A(?:light|dark)\z/;
     $name = $HIGHLIGHTER if not defined $name or $name eq '';
     $name = $SHORT{$name} // $name;
     croak join(', ', sort keys %arg) . ': unknown parameter' if %arg;
@@ -99,19 +109,42 @@ sub new {
         croak "$name: no such highlighter";
     }
     bless { name => $name, module => $module, style => $style,
-            background => $background }, $class;
+            background => $background, ansicolor => $ansicolor,
+            mode => $mode }, $class;
 }
 
-sub name  { $_[0]{name} }
-sub style { $_[0]{style} }
+sub name      { $_[0]{name} }
+sub style     { $_[0]{style} }
+sub ansicolor { $_[0]{ansicolor} }
+sub mode      { $_[0]{mode} }
 
-# The functions of the highlighter.  The style is given in the
-# variable $STYLE of its package, for the time of the call: the
-# highlighter makes the option of its command from it.
+# The background of the terminal, light or dark, by TERM_BGCOLOR: dark
+# when its luminance is under 50.  The forms and the luminance are
+# those of Getopt::EX::termcolor: #RRGGBB (# can be left out), #RGB,
+# R,G,B and 555 of the 216 colors.  Light without it, or for a form
+# which is not one of them.
+sub background_mode {
+    my $bg = $ENV{TERM_BGCOLOR} // '';
+    my @rgb =
+        $bg =~ /\A#?([\da-f]{2})([\da-f]{2})([\da-f]{2})\z/i ? map { hex } $1, $2, $3
+      : $bg =~ /\A#([\da-f])([\da-f])([\da-f])\z/i         ? map { 0x11 * hex } $1, $2, $3
+      : $bg =~ /\A([0-5])([0-5])([0-5])\z/                 ? map { 0x33 * $_ } $1, $2, $3
+      : $bg =~ /\A(\d+),(\d+),(\d+)\z/                     ? ($1, $2, $3)
+      : return 'light';
+    use integer;
+    ($rgb[0] * 30 + $rgb[1] * 59 + $rgb[2] * 11) / 255 < 50 ? 'dark' : 'light';
+}
+
+# The functions of the highlighter.  The style, the number of colors
+# and the mode are given in the variables $STYLE, $ANSICOLOR and $MODE
+# of its package, for the time of the call: the highlighter makes the
+# options of its command from them.
 sub _call {
     my($obj, $func) = splice @_, 0, 2;
     no strict 'refs';
     local ${"$obj->{module}::STYLE"} = $obj->{style};
+    local ${"$obj->{module}::ANSICOLOR"} = $obj->{ansicolor};
+    local ${"$obj->{module}::MODE"} = $obj->{mode} // background_mode();
     $obj->{module}->can($func)->(@_);
 }
 
@@ -225,22 +258,30 @@ sub _run {
 # with colons 48:5:N, 48:2::R:G:B), and 49, which puts the default
 # one back.
 # A sequence which has nothing left is gone.
+#
+# A text has thousands of sequences of a few kinds: each kind is made
+# once, and kept.
+my %NO_BACKGROUND;
 sub _no_background {
-    $_[0] =~ s{\e\[([\d;:]*)m}{
-        my @in = split /;/, $1, -1;
-        my @out;
-        while (@in) {
-            my $p = shift @in;
-            # the color after 38 and 48: 5;N or 2;R;G;B.  With colons
-            # it is in the parameter itself, as 48:2::R:G:B
-            my $n = $p =~ /\A[34]8\z/
-                ? { 5 => 2, 2 => 4 }->{ $in[0] // '' } // 0 : 0;
-            my @color = splice @in, 0, $n;
-            next if $p =~ /\A(?:4[0-9]|10[0-7])(?::|\z)/;
-            push @out, $p, @color;
-        }
-        @out || $1 eq '' ? "\e[" . join(';', @out) . 'm' : '';
-    }ger;
+    $_[0] =~ s{\e\[([\d;:]*)m}{ $NO_BACKGROUND{$1} //= _no_background_sgr($1) }ger;
+}
+
+# A sequence without the background, by its parameters
+sub _no_background_sgr {
+    my $param = shift;
+    my @in = split /;/, $param, -1;
+    my @out;
+    while (@in) {
+        my $p = shift @in;
+        # the color after 38 and 48: 5;N or 2;R;G;B.  With colons it
+        # is in the parameter itself, as 48:2::R:G:B
+        my $n = $p =~ /\A[34]8\z/
+            ? { 5 => 2, 2 => 4 }->{ $in[0] // '' } // 0 : 0;
+        my @color = splice @in, 0, $n;
+        next if $p =~ /\A(?:4[0-9]|10[0-7])(?::|\z)/;
+        push @out, $p, @color;
+    }
+    @out || $param eq '' ? "\e[" . join(';', @out) . 'm' : '';
 }
 
 # Make a text ready for the highlighter: bytes, and LF for CR LF.
@@ -535,7 +576,7 @@ Text::ANSI::Highlight - syntax highlight for the terminal, by a highlighter of y
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 DESCRIPTION
 
@@ -562,11 +603,13 @@ the command of the highlighter is not installed or fails.
 
 =item B<pandoc>
 
-L<pandoc|https://pandoc.org/>, by its C<ansi> writer.  It is the
-default.  All the texts of a call are given to C<pandoc> in one run,
-each in a code block of its own in a Markdown text.  C<pandoc> has
-the library of C<skylighting> in it, and the C<skylighting> command
-is not used.  The C<ansi> writer came with C<pandoc> 3.4.
+L<pandoc|https://pandoc.org/>, by its C<html> writer, whose tokens
+are colored here by the colors of the style, and by its C<ansi>
+writer for 16 colors (see L</COLORS>).  It is the default.  All the
+texts of a call are given to C<pandoc> in one run, each in a code
+block of its own in a Markdown text.  C<pandoc> has the library of
+C<skylighting> in it, and the C<skylighting> command is not used.
+The C<ansi> writer came with C<pandoc> 3.4.
 
 =item B<sourcehighlight>, B<gnu>
 
@@ -583,8 +626,23 @@ of its own.  The command runs once for each text.
 
 =back
 
-The colors of C<pandoc> and C<skylighting> are the 16 colors of the
-terminal, without background by default.
+=head1 COLORS
+
+The colors of C<pandoc> and C<skylighting> are those of the style, in
+256 colors, or in 24bit colors for a terminal which has them, as
+L<Term::ANSIColor::Concise> tells: by C<COLORTERM=truecolor> or
+C<ANSICOLOR_RGB24>.  C<ansicolor> of B<new> gives the number of
+colors: C<16>, C<256> or C<24bit>, as the option of L<greple>.
+
+C<pandoc> gives the 16 colors of the terminal alone, for the terminal:
+the nearest ones to those of the style.  So the code is written in
+HTML, whose tokens have their classes, and the colors of the style are
+put on them here, by L<Term::ANSIColor::Concise>.  C<skylighting>
+gives them by itself, by its option C<-C>.  In 16 colors, they are
+those which the two give.
+
+The background of a style is there, as that of C<tango>, unless
+C<< background => 0 >>.
 
 =head1 STYLES
 
@@ -596,11 +654,38 @@ is given by its name, or by a file.
 
 =item B<pandoc>, B<skylighting>
 
-The styles are C<pygments> (default), C<haddock>, C<tango>, C<kate>,
-C<espresso>, C<zenburn>, C<breezedark> and C<monochrome>
+The style is C<ajisai> by default, the one of this module: it is
+C<pygments> without yellow.  C<pygments>, the default of C<pandoc>,
+has two colors which are yellow in the 16 colors of the terminal, of
+the attributes (a value of YAML) and of the preprocessor (C<#include>
+of C), hard to read on a light background.  They are magenta in
+C<ajisai>, in any number of colors.
+
+On a dark background, the style is C<hydrangea> by default, the
+English name of C<ajisai>: it is C<ajisai> in light colors, whose
+luminance is 80 with the hue kept, and has no background.
+
+In 16 colors, it is C<ajisai> on either background: they are the
+colors of the terminal, which are for its background, and the light
+colors of C<hydrangea> are all gray in them.
+
+The background is dark when C<mode> of B<new> says so, or, without it,
+when the luminance of C<TERM_BGCOLOR> is under 50: C<#RRGGBB>,
+C<#RGB>, C<R,G,B> or C<555> of the 216 colors, as
+L<Getopt::EX::termcolor> takes it, which can set it in the startup
+file of the shell:
+
+    export TERM_BGCOLOR=`perl -MGetopt::EX::termcolor=bgcolor -e bgcolor`
+
+A style which is given is used on either background.
+
+The styles of C<pandoc> are C<pygments>, C<haddock>, C<tango>,
+C<kate>, C<espresso>, C<zenburn>, C<breezedark> and C<monochrome>
 (C<pandoc --list-highlight-styles>).  C<haddock> has fewer colors.
-Some of them have a background color.  A file is a theme of KDE, in JSON, as
-C<pandoc --print-highlight-style=haddock> prints.
+Some of them have a background color.  A file is a theme of KDE, in
+JSON, as C<pandoc --print-highlight-style=haddock> prints; that of
+C<ajisai> is F<theme/ajisai.theme> in the share directory of this
+distribution, and that of C<hydrangea> is F<theme/hydrangea.theme>.
 
 =item B<sourcehighlight>
 
@@ -652,7 +737,7 @@ C<@INC>.
 
 =item B<new>(I<name>)
 
-=item B<new>(B<with> => I<name>, B<style> => I<style>, B<background> => 0)
+=item B<new>(B<with> => I<name>, B<style> => I<style>, B<background> => 0, B<ansicolor> => I<colors>, B<mode> => I<mode>)
 
 Make an object which colors with the highlighter of the name, or of
 the short name (C<gnu>, C<sky>).  The
@@ -673,6 +758,17 @@ option:
 C<< background => 0 >> takes the colors of the background, and what
 puts the default one back (C<49>), out of what the highlighter gives, for a program which has the background of its
 own: a style for a dark screen, as C<breezedark> of pandoc, has one.
+
+C<ansicolor> is the number of colors of C<pandoc> and C<skylighting>:
+C<16>, C<256> or C<24bit>, as the option of L<greple>.  Without it,
+the colors are 256, or 24bit for a terminal which has them, as
+L<Term::ANSIColor::Concise> tells (C<COLORTERM=truecolor>).  See
+L</COLORS>.  It dies for another value.
+
+C<mode> is the background, C<light> or C<dark>, which tells the
+default style of C<pandoc> and C<skylighting>: C<ajisai> or
+C<hydrangea>.  Without it, it is that of C<TERM_BGCOLOR>, and light
+without that.  See L</STYLES>.  It dies for another value.
 
 =item B<highlighter>(I<name>)
 

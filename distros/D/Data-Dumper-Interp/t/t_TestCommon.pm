@@ -114,7 +114,8 @@ use Capture::Tiny qw/capture capture_merged tee_merged/;
 use Env qw/@PATH @PERL5LIB/;  # ties @PATH, @PERL5LIB
 use Config;
 
-use feature 'signatures';
+#use feature 'signatures';
+use experimental 'signatures';
 
 BEGIN {
   unless (Cwd::abs_path(__FILE__) =~ /Data-Dumper-Interp/) {

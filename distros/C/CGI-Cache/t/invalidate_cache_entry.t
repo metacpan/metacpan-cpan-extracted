@@ -1,23 +1,17 @@
+use strict;
+use warnings;
+
 use File::Temp;
 use Test::More tests => 6;
 
-use strict;
 use lib 't';
 use File::Path;
 use Test::Utils;
 use CGI::Cache;
 
-use vars qw( $VERSION );
-
-$VERSION = sprintf "%d.%02d%02d", q/0.10.0/ =~ /(\d+)/g;
-
 my $TEMPDIR = File::Temp::tempdir();
 
-# ----------------------------------------------------------------------------
-
-my $script_number = 1;
-
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Test 1-6: test that invalidate_cache_entry() removes the cache entry
 {
@@ -25,7 +19,6 @@ my $script_number = 1;
 # Do the first run to set up the cached data
 {
   my $script = <<EOF;
-use lib '../blib/lib';
 use CGI::Cache;
 
 CGI::Cache::setup({ cache_options => { cache_root => '$TEMPDIR' } });
@@ -52,7 +45,6 @@ EOF
 # printing new cached content
 {
   my $script = <<EOF;
-use lib '../blib/lib';
 use CGI::Cache;
 
 CGI::Cache::setup( { cache_options => {
@@ -78,8 +70,6 @@ EOF
   Init_For_Run($test_script_name, $script, 1);
   Run_Script($test_script_name, $expected_stdout, $expected_stderr, $expected_cached, $message);
 }
-
-$script_number++;
 
 rmtree $TEMPDIR;
 }

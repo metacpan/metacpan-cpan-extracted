@@ -4,14 +4,14 @@ use warnings;
 use 5.014;
 # ABSTRACT: DEPRECATED: write syntax extensions in perl
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 use Devel::CallParser;
 use XSLoader;
 
 XSLoader::load(
     __PACKAGE__,
-    exists $Parse::Keyword::{VERSION} ? ${ $Parse::Keyword::{VERSION} } : (),
+    $VERSION,
 );
 
 
@@ -67,7 +67,7 @@ Parse::Keyword - DEPRECATED: write syntax extensions in perl
 
 =head1 VERSION
 
-version 0.10
+version 0.11
 
 =head1 SYNOPSIS
 
@@ -98,19 +98,6 @@ version 0.10
   }
 
 =head1 DESCRIPTION
-
-=head2 DO NOT USE!
-
-This module has fundamental errors in the way it handles closures, which are
-not fixable. Runtime keywords will never be able to work properly with the
-current design of this module. There are certain cases where this module is
-still safe to use (keywords that only have effect at compile time, or keywords
-that never call any of the C<parse_*> functions), but that is limiting enough
-to make this module mostly worthless, and I likely won't be continuing to
-maintain it. Be warned!
-
-B<< NOTE: The API of this module is still in flux. I may make
-backwards-incompatible changes as I figure out how it should look. >>
 
 This module allows you to write keyword-based syntax extensions without
 requiring you to write any C code yourself. It is similar to L<Devel::Declare>,
@@ -189,6 +176,19 @@ Returns the name of the package that the keyword which is currently being
 parsed was called in. This should be used instead of C<caller> if you want to
 do something like install a subroutine in the calling package.
 
+=head1 DO NOT USE!
+
+This module has fundamental errors in the way it handles closures, which are
+not fixable. Runtime keywords will never be able to work properly with the
+current design of this module. There are certain cases where this module may
+be safe to use (keywords that only have effect at compile time, or keywords
+that never call any of the C<parse_*> functions), but that is limiting enough
+to make this module mostly worthless.
+
+This module is only getting minimal maintenance to keep it functioning in its
+current form with new perl releases. If a new perl release requires more than
+a trivial fix to this module, it will remain broken.
+
 =head1 BUGS
 
 Peeking into the next line is currently (as of 5.19.2) broken in perl if the
@@ -203,9 +203,8 @@ This module also inherits the limitation from L<Devel::CallParser> that custom
 parsing is only triggered if the keyword is called by its unqualified name
 (C<try>, not C<Try::try>, for instance).
 
-This module doesn't yet work with lexical subs, such as via
-L<Exporter::Lexical>. This will hopefully be fixed in the future, but will
-likely require modifications to perl.
+This module doesn't work with lexical subs, such as via
+L<Exporter::Lexical>.
 
 =head1 SEE ALSO
 

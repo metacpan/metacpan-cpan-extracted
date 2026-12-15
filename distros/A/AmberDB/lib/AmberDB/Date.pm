@@ -6,7 +6,7 @@ use Carp qw(croak cluck);
 use Encode;         # Encoding management if needed
 use Time::Local;    # Core module for time operations
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2008-02-07';
 
 # Default English Month Names
@@ -392,9 +392,9 @@ sub dateid2str {
 # ------------------------------------------------
 sub time2str {
     my ( $self, $time ) = @_;
-    $time //= ( ref $self ? ( $self->{time} //= time() ) : time() );
+    $time //= ( $self->{time} //= time() );
 
-    if ( ref $self && exists $self->{_date}{time2str}{$time} ) {
+    if ( exists $self->{_date}{time2str}{$time} ) {
         return $self->{_date}{time2str}{$time};
     }
 
@@ -558,7 +558,7 @@ sub offset2date {
     my ( $self, $string ) = @_;
     return unless defined $string && length($string);
 
-    my $today = ref $self ? $self->day_id : undef;
+    my $today = $self->day_id;
     my $cache_key = defined $today ? "$today:$string" : undef;
 
     if ( $cache_key && exists $self->{_date}{offset2date}{$cache_key} ) {
@@ -584,7 +584,7 @@ sub offset2date {
           ( $mm * $unit->{month} ) +
           ( $yy * $unit->{year} ) );
 
-    my $base_time = ref $self ? ( $self->{time} //= time() ) : time();
+    my $base_time = $self->{time} //= time();
     my ( $second, $minute, $hour, $day, $month, $year, $dnumber ) =
       ( localtime( $base_time + $all_diff ) )[ 0, 1, 2, 3, 4, 5, 6 ];
 
@@ -611,7 +611,7 @@ sub MonthDaysInYear {
     my ( $self, $year_offset ) = @_;
     $year_offset //= 0;
 
-    my $cur_year = ref $self ? $self->year : ( (localtime)[5] + 1900 );
+    my $cur_year = $self->year;
     my $cache_key = "$cur_year:$year_offset";
 
     if ( ref $self && exists $self->{_date}{monthdays}{$cache_key} ) {
@@ -625,7 +625,7 @@ sub MonthDaysInYear {
     # Approximate year offset calculation
     my $yy_time = ( ( $day * 365 ) + ( $hour * 6 ) ) * $year_offset;
 
-    my $base_time = ref $self ? ( $self->{time} //= time() ) : time();
+    my $base_time = $self->{time} //= time();
     my ( $yy_month, $yy_year ) = ( localtime( $base_time + $yy_time ) )[ 4, 5 ];
 
     my @MonthDays = ( 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 );

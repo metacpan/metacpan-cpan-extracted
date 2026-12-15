@@ -1,4 +1,5 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 7;
@@ -15,7 +16,7 @@ my $tmp = File::Temp->new();
 
 # Test normal semantics for input record separators
 {
-  my $fh1 = new FileHandle::Unget($tmp->filename);
+  my $fh1 = FileHandle::Unget->new($tmp->filename);
 
   local $/ = "\n";
   my $line1 = <$fh1>;
@@ -34,7 +35,7 @@ my $tmp = File::Temp->new();
 
 # Test per-filehandle input record separator for 1 filehandle
 {
-  my $fh1 = new FileHandle::Unget($tmp->filename);
+  my $fh1 = FileHandle::Unget->new($tmp->filename);
 
   local $/ = "\n";
   my $line1 = <$fh1>;
@@ -63,8 +64,8 @@ my $tmp = File::Temp->new();
 
 # Test per-filehandle input record separator for 2 filehandles
 {
-  my $fh1 = new FileHandle::Unget($tmp->filename);
-  my $fh2 = new FileHandle::Unget($tmp->filename);
+  my $fh1 = FileHandle::Unget->new($tmp->filename);
+  my $fh2 = FileHandle::Unget->new($tmp->filename);
 
   local $/ = ' ';
 

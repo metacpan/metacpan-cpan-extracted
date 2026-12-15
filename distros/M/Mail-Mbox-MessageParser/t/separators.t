@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 
 use strict;
+use warnings;
 
 use File::Temp qw(tempfile);
 use Test::More;
@@ -10,8 +11,6 @@ use Mail::Mbox::MessageParser::Config;
 use File::Spec::Functions qw(:ALL);
 use Test::Utils;
 use FileHandle;
-
-eval 'require Storable;';
 
 my %tests = (
   "t/mailboxes/separators1.sep" => 4,
@@ -26,8 +25,6 @@ foreach my $filename (keys %tests)
 
   SKIP:
   {
-    skip('Storable not installed',2) unless defined $Storable::VERSION;
-
     InitializeCache($filename);
 
     TestImplementation($filename,$tests{$filename},1,0);
@@ -66,7 +63,7 @@ sub TestImplementation
     if $enable_cache;
 
   my $folder_reader =
-      new Mail::Mbox::MessageParser( {
+      Mail::Mbox::MessageParser->new( {
         'file_name' => $filename,
         'file_handle' => undef,
         'enable_cache' => $enable_cache,

@@ -216,19 +216,32 @@ is system(@runner, $probe, 'invalid-mutators', "$dir/lru"), 0,
 
 for my $mode (qw(writer reader)) {
     my $path = "$dir/live-$mode";
-    my $map = Data::HashMap::Shared::II->new($path, 16);
+    # TTL makes incr and CAS take the write lock behind the reader. The plain
+    # map exercises their read-lock fast path behind the writer.
+    my $map = Data::HashMap::Shared::II->new($path, 16, 0, $mode eq 'reader' ? 300 : 0);
     $map->put(1, 17);
     my $pid = open(my $child, '-|', @runner, $probe, $mode, $path);
     BAIL_OUT("cannot fork $mode probe: $!") unless defined $pid;
     my $ready = read_probe_line($child, 45);
     is $ready, "ready\n", "foreign process holds the $mode lock";
     if (defined $ready && $ready eq "ready\n") {
-        is system(@runner, $probe, "$mode-timeout", $path), 0,
+        my ($timings, $status) = probe_line("$mode-timeout", $path);
+        is $status, 0,
             "foreign acquisition times out behind a live $mode";
+        my @overshoot = split ' ', $timings // '';
+        my @ops = ($mode eq 'writer' ? qw(get exists) : (), qw(put add delete incr cas));
+        for my $us (500, 2000, $mode eq 'writer' ? 1000 : ()) {
+            for my $op ($us == 1000 ? 'get after invalid setter' : @ops) {
+                my $what = "$op with a ${us} us budget behind a $mode";
+                within(shift @overshoot, 1_500_000, "$what has median overshoot below 1.5 ms");
+                within(shift @overshoot, 5_000_000, "$what has worst overshoot below 5 ms");
+            }
+        }
         if ($mode eq 'writer') {
             my ($line, $rc) = probe_line('observe-timeout', $path);
             is $rc, 0, 'an observer times out behind a live writer and leaves its lock alone';
-            my ($spinning, $sleeping) = split ' ', $line // '';
+            my ($sub_ms, $spinning, $sleeping) = split ' ', $line // '';
+            within($sub_ms, 300_000, 'a 500 us observer ends within 0.3 ms of its deadline');
             within($spinning, 300_000, 'a 1 ms observer ends within 0.3 ms of its deadline');
             within($sleeping, 300_000, 'a 20 ms observer ends within 0.3 ms of its deadline');
         }

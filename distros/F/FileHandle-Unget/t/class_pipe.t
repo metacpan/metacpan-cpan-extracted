@@ -1,4 +1,5 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use Test::More tests => 2;
 

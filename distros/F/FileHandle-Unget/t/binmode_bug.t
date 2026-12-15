@@ -1,4 +1,5 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 2;
@@ -34,7 +35,7 @@ TODO:
 
   # Test eof followed by binmode for streams (fails under Windows)
   {
-    my $fh = new FileHandle::Unget("$path_to_perl -e \"open F, '" . $tmp->filename .
+    my $fh = FileHandle::Unget->new("$path_to_perl -e \"open F, '" . $tmp->filename .
       "';binmode STDOUT;print <F>\" |");
 
     print '' if eof($fh);

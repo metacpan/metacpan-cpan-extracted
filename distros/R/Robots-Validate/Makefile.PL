@@ -37,6 +37,7 @@ my %WriteMakefileArgs = (
     "PerlX::Maybe" => 0,
     "Ref::Util" => 0,
     "Scalar::Util" => "1.18",
+    "String::Util" => 0,
     "Sub::Util" => "1.40",
     "TOML::Tiny" => "0.20",
     "Try::Tiny" => 0,
@@ -65,7 +66,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "v0.5.3",
+  "VERSION" => "v0.6.0",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -95,6 +96,7 @@ my %FallbackPrereqs = (
   "PerlX::Maybe" => 0,
   "Ref::Util" => 0,
   "Scalar::Util" => "1.18",
+  "String::Util" => 0,
   "Sub::Util" => "1.40",
   "TOML::Tiny" => "0.20",
   "Test2::Require::Module" => 0,

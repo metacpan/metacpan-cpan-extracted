@@ -18,7 +18,7 @@ Requires Perl 5.22 or newer. [Mojolicious](https://metacpan.org/dist/Mojolicious
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([When your quota is spent](#when-your-quota-is-spent)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup raises `quota_exceeded` until the quota resets ([When your quota is spent](#when-your-quota-is-spent)). A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```perl
 use InternetData;
@@ -31,24 +31,24 @@ print $result->location->{country};  # the ISO 3166 country code
 print $result->is_anycast;           # 0
 ```
 
-### Every field
+### A paid plan's fields
 
-The Data plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address (`reverse_ip`), `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup. A free key's answer leaves each of them out:
+A paid plan answers more: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address (`reverse_ip`), `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup, each on a plan that includes it. A free key's answer leaves each of them out:
 
 ```perl
 my $result = $client->lookup('146.70.116.130');
-print $result->is_vpn;                # 1, on the Data plan
-print $result->vpn->{provider_name};  # Mullvad, on the Data plan
-print $result->location->{city};      # Vienna, on the Data plan
-print $result->company->{name};       # M247 LTD Vienna Infrastructure, on the Data plan
-print $result->abuse->{email};        # where to report abuse from the address, on the Data plan
+print $result->is_vpn;                # 1, on a paid plan
+print $result->vpn->{provider_name};  # Mullvad, on a paid plan
+print $result->location->{city};      # Vienna, on a paid plan
+print $result->company->{name};       # M247 LTD Vienna Infrastructure, on a paid plan that includes it
+print $result->abuse->{email};        # where to report abuse from the address, on a paid plan that includes it
 ```
 
-`is_ispproxy` and `ispproxy` are on the Data plan too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy (`is_dcproxy`). `ispproxy` names the proxy network where one is known and how sure we are (`confidence`: `high`, `medium` or `low`), and is `{}` when `is_ispproxy` is false.
+`is_ispproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy (`is_dcproxy`). `ispproxy` names the proxy network where one is known and how sure we are (`confidence`: `high`, `medium` or `low`), and is `{}` when `is_ispproxy` is false.
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and on the Data plan the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and on a paid plan that includes it the answer says whose agent it names and whether this address bears that out:
 
 ```perl
 my $result = $client->lookup('66.249.66.1', user_agent => $request_user_agent);
@@ -66,7 +66,7 @@ my $answers = $client->lookup_batch(\@ips, user_agents => { '66.249.66.1' => $re
 my $as = $client->lookup_asn(9009);
 print $as->name;        # M247 Europe SRL
 print $as->registry;    # ripe
-print $as->type;        # hosting, on the Data plan
+print $as->type;        # hosting, on a paid plan
 
 my $domain = $client->lookup_domain('example.com');
 print $domain->is_registered;   # 1
@@ -75,7 +75,7 @@ print $domain->has_mx;          # 1 or 0
 
 The AS number is sent as given, so `9009` and `'AS9009'` both work. Neither call is cached or batched, and `lookup_asn_p` and `lookup_domain_p` are the non-blocking forms. They return an `InternetData::AsnResult` and an `InternetData::DomainResult`, which read like a lookup's result. `lookup` takes an address alone, and refuses anything else as a `bad_request` before sending it.
 
-On the Data plan an AS's answer carries `reverse_asn` and a domain's carries `reverse_ip`, `reverse_ns`, `reverse_mx` and `company`, each a plain hash reference. `hosted_domains` is deprecated for `reverse_ip` on an address and `reverse_asn` on an AS, and `cohosted_domains` for `reverse_ip` on a domain: each is served as the same object and stays until the next major release.
+On a paid plan that includes them, an AS's answer carries `reverse_asn` and a domain's carries `reverse_ip`, `reverse_ns`, `reverse_mx` and `company`, each a plain hash reference. `hosted_domains` is deprecated for `reverse_ip` on an address and `reverse_asn` on an AS, and `cohosted_domains` for `reverse_ip` on a domain: each is served as the same object and stays until the next major release.
 
 ### Your own address
 
@@ -186,7 +186,7 @@ if (my $err = $@) {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. `message` is a lookup refusal's explanation, or a database call's own result code, so a 403 from a download tells you whether it was `NOT_LICENSED`, `LICENSE_EXPIRED` or `IP_NOT_ALLOWED`, a call from an address the key or its organization does not allow.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; a 429 without `Retry-After` is a spent quota, `quota_exceeded`, which the library never retries. An answer with `cap_reached` true (none does today) raises a `quota_exceeded` too, with status 200 and a `result` ([above](#when-your-quota-is-spent)). The database API has no quota, so you won't see `quota_exceeded` from it. Nothing else in the 4xx range is retried at all: a misspelled database ID is a 404, and asking for it three times gets the same answer three times.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; a 429 without `Retry-After` is a spent quota, `quota_exceeded`, which the library never retries. An answer with `cap_reached` true (none does today) raises a `quota_exceeded` too, with status 200 and a `result` ([above](#when-your-quota-is-spent)). The database API has no quota, so you won't see `quota_exceeded` from it. Nothing else in the 4xx range is retried at all: a misspelled database ID is a 404, and asking for it three times gets the same answer three times. A JSON answer over 16 MiB, counting its inflated size, is never read: it is a `server_error` carrying the status it came with, retried like any answer the client cannot read.
 
 ### When your quota is spent
 
@@ -360,11 +360,11 @@ my $registration = $client->oauth->register(
     ['http://127.0.0.1:8765/callback'], client_name => 'Your App');
 ```
 
-Each redirect URI must be https on a public host name, or http on a loopback address, which then matches any port. Nothing is kept until a person approves the client, so an app with no client ID saved can simply register again.
+Each redirect URI must be https on a public host name, or http on a loopback address, which then matches any port. Nothing is kept until a person approves the client, so an app with no client ID saved can register again.
 
 ### Absent is not false
 
-A free key's answers are the basics, which leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags (`is_ispproxy` among them) and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, the detail behind them (`bot` says whose bot uses the address), `company` and `abuse`, and the paid members inside `location` and `asn`, such as `location->{city}`. Every answer carries `cap_reached`, which is always false and stays for the clients that read it; a true one is raised as `quota_exceeded`, so you read it only from that error's `result`. `user_agent` is there only when the lookup sent one, on the Data plan. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
+A free key's answers are the basics, which leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags (`is_ispproxy` among them) and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, the detail behind them (`bot` says whose bot uses the address), `company` and `abuse`, and the paid members inside `location` and `asn`, such as `location->{city}`. Every answer carries `cap_reached`, which is always false and stays for the clients that read it; a true one is raised as `quota_exceeded`, so you read it only from that error's `result`. `user_agent` is there only when the lookup sent one, on a paid plan that includes it. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
 
 ```perl
 if ($result->is_hosting // 0) { ... }          # absent counts as false

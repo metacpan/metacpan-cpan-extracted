@@ -75,6 +75,7 @@ my %WriteMakefileArgs = (
     "bigint" => 0,
     "bignum" => 0,
     "bigrat" => "0.65",
+    "experimental" => 0,
     "indirect" => 0,
     "lib" => 0,
     "multidimensional" => 0,
@@ -82,7 +83,7 @@ my %WriteMakefileArgs = (
     "threads" => 0,
     "threads::shared" => 0
   },
-  "VERSION" => "8.003",
+  "VERSION" => "8.004",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -138,6 +139,7 @@ my %FallbackPrereqs = (
   "bignum" => 0,
   "bigrat" => "0.65",
   "constant" => 0,
+  "experimental" => 0,
   "feature" => 0,
   "if" => 0,
   "indirect" => 0,

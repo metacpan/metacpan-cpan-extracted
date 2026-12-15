@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-use Test::More tests => 5;
+use Test::More tests => 6;
 use File::Temp qw(tempdir);
 use File::Spec;
 use Archive::Tar;
@@ -19,10 +19,10 @@ my $adb = AmberDB->new(
 ok( defined $adb, "AmberDB instance created for backup tests" );
 
 # =========================================================================
-# SUBTEST 1: recs_back Daily WAL CSV Stream (backup/YYYY/YYYY-MM-DD.csv)
+# SUBTEST 1: recs_back Daily Base64-TSV Backup Stream (backup/YYYY/YYYY-MM-DD.backup)
 # =========================================================================
-subtest "1. Continuous Recovery Stream (recs_back -> YYYY-MM-DD.csv)" => sub {
-    plan tests => 6;
+subtest "1. Continuous Recovery Stream (recs_back -> YYYY-MM-DD.backup)" => sub {
+    plan tests => 13;
 
     # Create a test table
     my $schema = {
@@ -46,24 +46,28 @@ subtest "1. Continuous Recovery Stream (recs_back -> YYYY-MM-DD.csv)" => sub {
     # Verify backup directory structure
     my $year = $adb->{date}->{year};
     my $date_iso = "$adb->{date}->{year}-$adb->{date}->{month}-$adb->{date}->{day}";
-    my $csv_file = "$tmpdir/backup/$year/$date_iso.csv";
+    my $backup_file = "$tmpdir/backup/$year/$date_iso.backup";
 
     ok( -d "$tmpdir/backup/$year", "Year directory backup/$year created" );
-    ok( -e $csv_file, "Daily CSV stream file $csv_file created" );
+    ok( -e $backup_file, "Daily backup journal file $backup_file created" );
 
-    # Read CSV lines
-    open my $fh, "<:encoding(UTF-8)", $csv_file or die "Cannot open $csv_file: $!";
-    my @lines = <$fh>;
-    close $fh;
+    my @recs = $adb->journal_read($backup_file);
+    ok( scalar(@recs) >= 3, "Backup journal contains at least 3 entries (add, edit, del)" );
 
-    ok( scalar(@lines) >= 3, "CSV contains at least 3 log entries (add, edit, del)" );
+    my ( $add_rec, $edit_rec, $del_rec ) = @recs[ -3 .. -1 ];
+    is( $add_rec->{type},      'backup',      'Add entry type is backup' );
+    is( $add_rec->{file_path}, 'admin',       'Add entry user recorded in file_path slot' );
+    is( $add_rec->{tableid},   'audit_items', 'Add entry tableid matches' );
+    is( $add_rec->{key},       $rid,          'Add entry key matches rid' );
+    my @add_vals = $adb->db_decode( $add_rec->{payload} );
+    is( $add_vals[0], 'Keyboard', 'Add entry ABR payload decodes losslessly' );
 
-    # Check line format: timestamp \t user \t action \t table \t rid \t values
-    my $last_line = $lines[-1];
-    chomp $last_line;
-    my @cols = split /\t/, $last_line;
-    is( $cols[1], 'admin', "Col 1 is username 'admin'" );
-    is( $cols[2], 'del', "Col 2 is action 'del'" );
+    my @edit_vals = $adb->db_decode( $edit_rec->{payload} );
+    is( $edit_rec->{action}, 'edit',                'Edit entry action is edit' );
+    is( $edit_vals[0],       'Mechanical Keyboard', 'Edit entry ABR payload decodes losslessly' );
+
+    is( $del_rec->{action}, 'del', 'Last entry action is del' );
+    ok( !defined $del_rec->{payload}, 'Del entry has null (__NULL__) payload' );
 };
 
 # =========================================================================
@@ -206,4 +210,62 @@ subtest "4. Database Restore and Index Reconstruction" => sub {
     is( scalar(@search_results), 1, "search_table('Laptop') returns 1 result" );
     is( $search_results[0]->[0], 1, "search_table returned record ID 1" );
     is( $search_results[0]->[1], 'Laptop Pro', "search_table returned matching product name" );
+};
+
+# =========================================================================
+# SUBTEST 5: no_backup Exclusion (Per-Table Schema & Global Config)
+# =========================================================================
+subtest "5. no_backup Exclusion (Per-Table Schema & Global Config)" => sub {
+    plan tests => 6;
+
+    my $tbl_dir = tempdir( CLEANUP => 1 );
+    $tbl_dir =~ s{\\}{/}g;
+
+    my $tbl_adb = AmberDB->new(
+        path => { dbase_dir => $tbl_dir },
+        cfg  => { user => "auditor", language => "en" },
+    );
+
+    $tbl_adb->table_attr( 'temp_logs',        { name => 'temp_logs',        no_backup => 1, no_transact => 1 } );
+    $tbl_adb->table_attr( 'persistent_audit', { name => 'persistent_audit', record_index => 1 } );
+
+    my $rid_tmp = $tbl_adb->insert_id( 'temp_logs', undef, 'ephemeral', '1' );
+    ok( $rid_tmp, "Per-table no_backup table allows single insert" );
+    $tbl_adb->modify_id( 'temp_logs', $rid_tmp, 'ephemeral2', '2' );
+    $tbl_adb->delete_id( 'temp_logs', $rid_tmp );
+    $tbl_adb->insert_list( 'temp_logs', [ 10, 'b1', '10' ], [ 11, 'b2', '11' ] );
+    $tbl_adb->modify_list( 'temp_logs', [ 10, 'b1x', '100' ] );
+    $tbl_adb->delete_list( 'temp_logs', 10, 11 );
+
+    my $year        = $tbl_adb->{date}->{year};
+    my $date_iso    = "$year-$tbl_adb->{date}->{month}-$tbl_adb->{date}->{day}";
+    my $backup_file = "$tbl_dir/backup/$year/$date_iso.backup";
+
+    ok( !-e $backup_file, "Per-table no_backup => 1 creates no daily backup across single & bulk CRUD" );
+
+    my $rid_perm = $tbl_adb->insert_id( 'persistent_audit', undef, 'important', '99' );
+    ok( -e $backup_file, "Normal table in same DB still creates daily backup file" );
+
+    my @recs = $tbl_adb->journal_read($backup_file);
+    my @tmp_recs  = grep { $_->{tableid} eq 'temp_logs' } @recs;
+    my @perm_recs = grep { $_->{tableid} eq 'persistent_audit' && $_->{key} eq $rid_perm } @recs;
+    is( scalar(@tmp_recs),  0, "Zero temp_logs entries exist in shared backup journal" );
+    is( scalar(@perm_recs), 1, "persistent_audit entry recorded normally" );
+
+    my $glob_dir = tempdir( CLEANUP => 1 );
+    $glob_dir =~ s{\\}{/}g;
+    my $glob_adb = AmberDB->new(
+        path => { dbase_dir => $glob_dir },
+        cfg  => { no_backup => 1, user => "auditor" },
+    );
+    $glob_adb->table_attr( 'orders', { name => 'orders', record_index => 1 } );
+    my $gid = $glob_adb->insert_id( 'orders', undef, 'A', '10' );
+    $glob_adb->modify_id( 'orders', $gid, 'B', '20' );
+    $glob_adb->delete_id( 'orders', $gid );
+    $glob_adb->insert_list( 'orders', [ 2, 'C', '30' ] );
+    $glob_adb->modify_list( 'orders', [ 2, 'D', '40' ] );
+    $glob_adb->delete_list( 'orders', 2 );
+
+    ok( !-d "$glob_dir/backup/$year" && !-e "$glob_dir/backup/$year/$date_iso.backup",
+        "Global cfg no_backup => 1 creates no daily backup across single & bulk CRUD" );
 };

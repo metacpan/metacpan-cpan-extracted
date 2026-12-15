@@ -7,7 +7,8 @@ use t_TestCommon ':silent', # Test2::V0 etc.
                   qw/bug displaystr timed_run
                      mycheckeq_literal mycheck @quotes
                      $debug/;
-use feature qw/signatures/;
+#use feature qw/signatures/;
+use experimental qw/signatures/;
 
 use t_DDITestUtil qw/test_addrvis test_addrvis_result parse_addrvis_result
                      get_addrvis_ndigits set_addrvis_ndigits

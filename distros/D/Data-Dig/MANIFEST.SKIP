@@ -1,0 +1,24 @@
+# Version control
+^\.git
+
+# Build output
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^blib/
+^pm_to_blib$
+^Data-Dig-
+\.bak$
+\.DS_Store$
+
+# Development only: lint, hooks and CI
+^\.githooks/
+^\.github/
+^\.perlcriticrc$
+^\.perltidyrc$
+^AGENTS\.md$
+^CLAUDE\.md$
+^tools/
+
+# Research kept for reference
+^docs/

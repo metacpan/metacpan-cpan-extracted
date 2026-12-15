@@ -15,7 +15,8 @@ use strict;
 use warnings;
 
 {
-    package Cookie::Jar::AutosaveProbe;
+    package
+        Cookie::Jar::AutosaveProbe;
     use parent -norequire, 'Cookie::Jar';
 
     sub file { return( shift->{file} ); }
@@ -42,6 +43,7 @@ sub make_probe
     }, 'Cookie::Jar::AutosaveProbe' ) );
 }
 
+# NOTE: Successful save is performed once
 subtest 'Successful save is performed once' => sub
 {
     my $calls = 0;
@@ -54,6 +56,7 @@ subtest 'Successful save is performed once' => sub
     is( $calls, 1, 'The save handler is called only once' );
 };
 
+# NOTE: Failed save can be retried
 subtest 'Failed save can be retried' => sub
 {
     my $calls = 0;
@@ -67,6 +70,7 @@ subtest 'Failed save can be retried' => sub
     is( $calls, 2, 'Save handler is called twice' );
 };
 
+# NOTE: No save for a jar not ready for autosave
 subtest 'No save for a jar not ready for autosave' => sub
 {
     my $calls = 0;
@@ -78,6 +82,7 @@ subtest 'No save for a jar not ready for autosave' => sub
     ok( !$jar->{_autosaved}, 'The jar remains unsaved' );
 };
 
+# NOTE: Autosave disabled or missing filename
 subtest 'Autosave disabled or missing filename' => sub
 {
     my $calls = 0;
@@ -91,6 +96,7 @@ subtest 'Autosave disabled or missing filename' => sub
     ok( !$disabled->{_autosaved} && !$no_file->{_autosaved}, 'Neither jar is marked as saved' );
 };
 
+# NOTE: Encrypted autosave passes existing options
 subtest 'Encrypted autosave passes existing options' => sub
 {
     my( $calls, @args ) = ( 0 );
@@ -99,9 +105,10 @@ subtest 'Encrypted autosave passes existing options' => sub
     my $jar = make_probe( encrypt => 1, algo => 'AES', secret => 'secret' );
     ok( $jar->_autosave, 'Encrypted autosave succeeds' );
     is( $calls, 1, 'Save handler is invoked' );
-    is_deeply( [ @args[2..$#args] ], [ algo => 'AES', key => 'secret' ], 'Encryption options are preserved' );
+    is_deeply( [ @args[2..$#args] ], [ encrypt => 1, algo => 'AES', key => 'secret' ], 'Encryption options are preserved' );
 };
 
+# NOTE: Normal destruction cleans up the weak registry
 subtest 'Normal destruction cleans up the weak registry' => sub
 {
     my $calls = 0;
@@ -116,6 +123,7 @@ subtest 'Normal destruction cleans up the weak registry' => sub
     ok( !exists( $Cookie::Jar::LIVE_JARS->{ $addr } ), 'Registry entry was deleted' );
 };
 
+# NOTE: END saves live jars in an isolated Perl interpreter
 subtest 'END saves live jars in an isolated Perl interpreter' => sub
 {
     my $directory = tempdir( CLEANUP => 1 );
@@ -144,3 +152,5 @@ subtest 'END saves live jars in an isolated Perl interpreter' => sub
 };
 
 done_testing();
+
+__END__

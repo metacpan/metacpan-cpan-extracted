@@ -58,27 +58,27 @@
    "provides" : {
       "Locale::Simple" : {
          "file" : "lib/Locale/Simple.pm",
-         "version" : "0.200"
+         "version" : "0.201"
       },
       "Locale::Simple::CLI" : {
          "file" : "lib/Locale/Simple/CLI.pm",
-         "version" : "0.200"
+         "version" : "0.201"
       },
       "Locale::Simple::PO2JSON" : {
          "file" : "lib/Locale/Simple/PO2JSON.pm",
-         "version" : "0.200"
+         "version" : "0.201"
       },
       "Locale::Simple::Scraper" : {
          "file" : "lib/Locale/Simple/Scraper.pm",
-         "version" : "0.200"
+         "version" : "0.201"
       },
       "Locale::Simple::Scraper::Parser" : {
          "file" : "lib/Locale/Simple/Scraper/Parser.pm",
-         "version" : "0.200"
+         "version" : "0.201"
       },
       "Locale::Simple::Scraper::ParserShortcuts" : {
          "file" : "lib/Locale/Simple/Scraper/ParserShortcuts.pm",
-         "version" : "0.200"
+         "version" : "0.201"
       }
    },
    "release_status" : "stable",
@@ -93,7 +93,7 @@
          "web" : "https://github.com/Getty/locale-simple"
       }
    },
-   "version" : "0.200",
+   "version" : "0.201",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -123,7 +123,7 @@
          {
             "class" : "Dist::Zilla::Plugin::GatherAgentContext",
             "name" : "@Author::GETTY/GatherAgentContext",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::ManifestSkip",
@@ -176,19 +176,24 @@
             "version" : "6.040"
          },
          {
-            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
-            "name" : "@Author::GETTY/@Filter/ConfirmRelease",
-            "version" : "6.040"
-         },
-         {
             "class" : "Dist::Zilla::Plugin::UploadToCPAN",
             "name" : "@Author::GETTY/@Filter/UploadToCPAN",
             "version" : "6.040"
          },
          {
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::InstallCheck",
+            "name" : "@Author::GETTY/Author::GETTY::InstallCheck",
+            "version" : "0.330"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
+            "name" : "@Author::GETTY/ConfirmRelease",
+            "version" : "6.040"
+         },
+         {
             "class" : "Dist::Zilla::Plugin::LicenseFile",
             "name" : "@Author::GETTY/LicenseFile",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::Run::BeforeRelease",
@@ -399,9 +404,9 @@
                         "version" : "4.022"
                      },
                      {
-                        "class" : "Pod::Weaver::Section::GenerateSection",
+                        "class" : "Pod::Weaver::Section::Author::GETTY::Support",
                         "name" : "@GETTY/Support",
-                        "version" : "4.022"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Section::GenerateSection",
@@ -416,7 +421,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Legal",
                         "name" : "@GETTY/Legal",
-                        "version" : "0.328"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
@@ -514,7 +519,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "v0.200.0",
+                  "tag" : "v0.201.0",
                   "tag_format" : "v%v.0",
                   "tag_message" : "v%V"
                },
@@ -566,7 +571,8 @@
                   ],
                   "allow_dirty_match" : [
                      "(?^:^bin/)",
-                     "(?^:^lib/.*\\.pm$)"
+                     "(?^:^lib/.*\\.pm$)",
+                     "(?^:^script/)"
                   ],
                   "changelog" : "Changes"
                },
@@ -599,9 +605,9 @@
             "version" : "2.052"
          },
          {
-            "class" : "Dist::Zilla::Plugin::GitHub::CreateRelease",
-            "name" : "@Author::GETTY/GitHub::CreateRelease",
-            "version" : "0.0012"
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::GitHubRelease",
+            "name" : "@Author::GETTY/Author::GETTY::GitHubRelease",
+            "version" : "0.330"
          },
          {
             "class" : "Dist::Zilla::Plugin::Encoding",

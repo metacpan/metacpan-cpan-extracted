@@ -336,6 +336,82 @@ SKIP: {
 }
 
 {
+  # A POD example that is not Perl stays, with a warning that leaves the
+  # exit code alone; it comes again from the cache
+  my $d = tempdir(CLEANUP => 1);
+  open my $fh, '>', "$d/p.pm" or die;
+  print {$fh} "1;\n__END__\n\n=pod\n\n  f( 1 );\n\nOr:\n\n  make test\n";
+  close $fh;
+  my $warn =
+    "[warn] $d/p.pm:10: POD block is not Perl; mark it with " .
+    "=for highlighter language=...\n";
+  my @runs = map {
+    run3 [$^X, 'script/perlier', @$_, "$d/p.pm"], undef, \my $out, \my $err;
+    [$out, $err, $? >> 8];
+  } ['--check'], ['--write'], ['--check'], ['--check'];
+  my $passes =
+    "Checking formatting...\nAll matched files use perlier code style!\n";
+  is(
+    [@runs, slurp("$d/p.pm")],
+    [
+      [
+        "Checking formatting...\n",
+        $warn .
+          "[warn] $d/p.pm\n" .
+          "[warn] Code style issues found in the above file. Run perlier --write to fix.\n",
+        1,
+      ],
+      ["$d/p.pm\n", $warn, 0],
+      ([$passes, $warn, 0]) x 2,
+      "1;\n__END__\n\n=pod\n\n  f(1);\n\nOr:\n\n  make test\n",
+    ],
+    'POD examples: formatted, or a warning for what is not Perl',
+  );
+}
+
+{
+  # A .pod file is POD alone: its Perl examples change, nothing else; a
+  # directory has it, and stdin may stand for one
+  my $d = tempdir(CLEANUP => 1);
+  my $pod = "Intro f( 1 )\n\n=head1 X\n\n  f( 1 );\n\n=cut\n\n  g( 2 );\n";
+  open my $fh, '>', "$d/m.pod" or die;
+  print {$fh} $pod;
+  close $fh;
+  my $formatted = $pod =~ s/  f\( 1 \)/  f(1)/r;
+  run3 [$^X, 'script/perlier', '--stdin-filepath', 'x.pod'], \$pod, \my $out;
+  my @runs = map {
+    run3 [$^X, 'script/perlier', @$_, $d], undef, \my $o, \my $err;
+    [$o, $err, $? >> 8];
+  } ['--write'], ['--check'];
+  is(
+    [$out, @runs, slurp("$d/m.pod")],
+    [
+      $formatted,
+      ["$d/m.pod\n", '', 0],
+      [
+        "Checking formatting...\nAll matched files use perlier code style!\n",
+        '',
+        0,
+      ],
+      $formatted,
+    ],
+    '.pod files: only the Perl examples change',
+  );
+
+  # The same bytes as Perl are not formatted: the cache keeps them apart
+  my $code = "my  \$z = 1;\n";
+  for my $name ('c.pod', 'c.pm') {
+    open my $fh, '>', "$d/$name" or die;
+    print {$fh} $code;
+  }
+  my @checks = map {
+    run3 [$^X, 'script/perlier', '--check', "$d/$_"], undef, \my $o, \my $e;
+    $? >> 8;
+  } 'c.pod', 'c.pod', 'c.pm';
+  is(\@checks, [0, 0, 1], 'the cache tells a .pod file from a .pm one');
+}
+
+{
   # --range-start/--range-end: only the statements the range touches
   my $d = tempdir(CLEANUP => 1);
   my $code = "my  \$a=1;\nmy  \$b=2;\nmy  \$c=3;\n";
@@ -568,12 +644,14 @@ subtest 'the cache: formatted contents are not formatted again' => sub {
   # A long list of them fits a record
   my $big = Perlier::Cache->new(dir => "$d/big");
   my @kept = map { ['op tree differs', $_, $_] } 1 .. 5000;
-  $big->add('p' x 64, 'd' x 32, ["$d/inc"], @kept);
+  my @notes = (['POD block is not Perl', 3, 4]);
+  $big->add('p' x 64, 'd' x 32, ["$d/inc"], \@kept, \@notes);
   $big->save;
   is(
     Perlier::Cache->new(dir => "$d/big")->known('p' x 64, 'd' x 32, ["$d/inc"]),
-    \@kept,
-    'all of a long list of statements left as written is remembered',
+    { kept => \@kept, notes => \@notes },
+    'all of a long list of statements left as written is remembered, ' .
+      'apart from the notes on POD',
   );
 };
 

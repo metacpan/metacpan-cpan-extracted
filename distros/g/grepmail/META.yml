@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
 license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -19,9 +19,21 @@ no_index:
     - t
     - inc
 provides:
+  Grepmail::DateSpec:
+    file: lib/Grepmail/DateSpec.pm
+    version: '1.0000'
+  Grepmail::MIME:
+    file: lib/Grepmail/MIME.pm
+    version: '1.0000'
+  Grepmail::MaildirReader:
+    file: lib/Grepmail/MaildirReader.pm
+    version: '1.0000'
+  Grepmail::TarArchive:
+    file: lib/Grepmail/TarArchive.pm
+    version: '1.0000'
   grepmail:
     file: grepmail
-    version: '5.3500'
+    version: '5.3502'
 recommends:
   Date::Manip: '6.97'
   Digest::MD5: '0'
@@ -34,5 +46,5 @@ requires:
 resources:
   bugtracker: https://github.com/coppit/grepmail/issues
   repository: https://github.com/coppit/grepmail.git
-version: '5.3500'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: '5.3502'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

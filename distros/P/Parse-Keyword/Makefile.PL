@@ -32,12 +32,13 @@ my %WriteMakefileArgs = (
     "Exporter" => 0,
     "File::Find" => 0,
     "File::Temp" => 0,
+    "Sub::Util" => "1.40",
     "Test::More" => "0.88",
     "base" => 0,
     "if" => 0,
     "lib" => 0
   },
-  "VERSION" => "0.10",
+  "VERSION" => "0.11",
   "clean" => {
     "FILES" => "callparser1.h"
   },
@@ -52,6 +53,7 @@ my %FallbackPrereqs = (
   "Exporter" => 0,
   "File::Find" => 0,
   "File::Temp" => 0,
+  "Sub::Util" => "1.40",
   "Test::More" => "0.88",
   "XSLoader" => 0,
   "base" => 0,

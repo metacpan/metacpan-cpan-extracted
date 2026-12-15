@@ -1,0 +1,11 @@
+Revision history for WebService-Kavel
+
+0.20  2026-12-15
+      - Add Streamable HTTP JSON-RPC 2.0 MCP client methods (mcp_rpc, mcp_initialize, mcp_list_tools, mcp_call)
+      - Add build_veo_prompt() helper for Veo 3.1 4K audio-video shot specs
+      - Add parse_lrc_cues() parser for timed LRC subtitle/lyric cues
+      - Expand unit test coverage in t/01-mcp-and-lrc.t
+      - Update repository metadata to github.com/CodeByJJ/kavel-perl
+
+0.01  2026-10-02
+      - Initial release with anonymous generate, edit, and credits methods

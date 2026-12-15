@@ -41,6 +41,14 @@ WriteMakefile(
     'meta-spec' => { version => 2 },
     provides => {
       grepmail => { file => 'grepmail', version => $version },
+      'Grepmail::MIME' => { file => 'lib/Grepmail/MIME.pm',
+        version => MM->parse_version('lib/Grepmail/MIME.pm') },
+      'Grepmail::MaildirReader' => { file => 'lib/Grepmail/MaildirReader.pm',
+        version => MM->parse_version('lib/Grepmail/MaildirReader.pm') },
+      'Grepmail::TarArchive' => { file => 'lib/Grepmail/TarArchive.pm',
+        version => MM->parse_version('lib/Grepmail/TarArchive.pm') },
+      'Grepmail::DateSpec' => { file => 'lib/Grepmail/DateSpec.pm',
+        version => MM->parse_version('lib/Grepmail/DateSpec.pm') },
     },
     prereqs => {
       runtime => {
@@ -54,9 +62,9 @@ WriteMakefile(
       },
       develop => {
         requires => {
-          # For "make testspeed"
-          'Benchmark::Timer'    => '0.7300',
-          'Statistics::PointEstimation' => 0,
+          # For "make testspeed", which needs Benchmark::Timer::Compare
+          'Benchmark::Timer'    => '0.7400',
+          'Statistics::Distributions' => 0,
           'Test::CPAN::Changes' => '0.4',
           'Test::Perl::Critic'  => 0,
           'Test::Pod'           => '1.41',

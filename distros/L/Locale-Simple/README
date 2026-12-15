@@ -1,9 +1,9 @@
 This archive contains the distribution Locale-Simple,
-version 0.200:
+version 0.201:
 
   Short gettext helpers with one API for Perl, Python, JavaScript, PHP, Go and Rust
 
-This software is Copyright (c) 2026 by Torsten Raudssus L<https://raudssus.de/>.
+This software is Copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software, licensed under:
 

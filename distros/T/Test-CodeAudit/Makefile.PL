@@ -6,7 +6,7 @@ use ExtUtils::MakeMaker;
 
 my %args = (
     NAME             => 'Test::CodeAudit',
-    AUTHOR           => 'Miller Hall',
+    AUTHOR           => 'Miller Hall <tmhall@cpan.org>',
     VERSION_FROM     => 'lib/Test/CodeAudit.pm',
     ABSTRACT_FROM    => 'lib/Test/CodeAudit.pm',
     LICENSE          => 'perl_5',

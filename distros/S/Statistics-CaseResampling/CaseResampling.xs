@@ -289,6 +289,79 @@ get_rnd(pTHX)
   return rnd;
 }
 
+static const char*
+cs_ci_method_name(cs_ci_method_t m)
+{
+  switch (m) {
+    case CS_CI_EXACT: return "exact";
+    case CS_CI_PERCENTILE: return "percentile";
+    case CS_CI_BCA: return "bca";
+    case CS_CI_BCA_FALLBACK_PERCENTILE: return "bca_fallback_percentile";
+    default: return "percentile";
+  }
+}
+
+static HV*
+cs_ci_to_hv(pTHX_ const cs_ci_t* ci)
+{
+  HV* hv = newHV();
+  const char* mname = cs_ci_method_name(ci->method);
+  hv_stores(hv, "estimate", newSVnv(ci->estimate));
+  hv_stores(hv, "ci_low",   newSVnv(ci->ci_low));
+  hv_stores(hv, "ci_high",  newSVnv(ci->ci_high));
+  hv_stores(hv, "bias_z0",  newSVnv(ci->bias_z0));
+  hv_stores(hv, "accel_a",  newSVnv(ci->accel_a));
+  hv_stores(hv, "method",   newSVpv(mname, 0));
+  return hv;
+}
+
+static cs_estimator_t
+cs_parse_estimator(pTHX_ SV* sv)
+{
+  STRLEN len;
+  const char* s;
+  if (!SvOK(sv))
+    croak("estimator must be defined");
+  s = SvPV(sv, len);
+  if (len == 4 && strEQ(s, "mean"))
+    return CS_EST_MEAN;
+  if (len == 6 && strEQ(s, "median"))
+    return CS_EST_MEDIAN;
+  if (len == 12 && strEQ(s, "trimmed_mean"))
+    return CS_EST_TRIMMED_MEAN;
+  croak("Invalid estimator '%s' (expected 'mean', 'median', or 'trimmed_mean')", s);
+  return CS_EST_MEAN;
+}
+
+static int
+cs_parse_ci_method(pTHX_ SV* sv)
+{
+  STRLEN len;
+  const char* s;
+  if (!SvOK(sv))
+    croak("method must be defined");
+  s = SvPV(sv, len);
+  if (len == 4 && strEQ(s, "auto"))
+    return -1;
+  if (len == 5 && strEQ(s, "exact"))
+    return CS_CI_EXACT;
+  if (len == 10 && strEQ(s, "percentile"))
+    return CS_CI_PERCENTILE;
+  if (len == 3 && strEQ(s, "bca"))
+    return CS_CI_BCA;
+  croak("Invalid CI method '%s' (expected 'auto', 'exact', 'percentile', or 'bca')", s);
+  return -1;
+}
+
+static double
+cs_require_trim_frac(pTHX_ SV* sv)
+{
+  double t = cs_require_double(aTHX_ sv, "Trim fraction");
+  if (!CS_ISFINITE(t) || t < 0.0 || t >= 0.5)
+    croak("Trim fraction must be in [0, 0.5)");
+  return t;
+}
+
 
 MODULE = Statistics::CaseResampling		PACKAGE = Statistics::CaseResampling
 PROTOTYPES: DISABLE
@@ -1037,5 +1110,244 @@ nsigma_to_alpha(x_sv)
     if (!(x >= 0.))
       croak("nsigma must be >= 0; got %f", x);
     RETVAL = cs_nsigma_to_alpha(x);
+  OUTPUT: RETVAL
+
+
+double
+trimmed_mean(sample, ...)
+    AV* sample
+  PREINIT:
+    I32 nelem;
+    double trim_frac = 0.05;
+    double* csample = NULL;
+  CODE:
+    if (items == 2)
+      trim_frac = cs_require_trim_frac(aTHX_ ST(1));
+    else if (items != 1)
+      croak("Usage: trimmed_mean(\\@sample, [$trim_frac])");
+    avToCAry(aTHX_ sample, &csample, &nelem);
+    if (nelem == 0) {
+      Safefree(csample);
+      croak("Cannot compute trimmed mean of empty sample");
+    }
+    RETVAL = cs_trimmed_mean(csample, nelem, trim_frac);
+    Safefree(csample);
+  OUTPUT: RETVAL
+
+
+AV*
+quantiles(sample, probs)
+    AV* sample
+    AV* probs
+  PREINIT:
+    I32 nelem, nprobs, i;
+    double *csample = NULL, *cprobs = NULL, *cout = NULL;
+  CODE:
+    if (cs_av_len_i32(aTHX_ sample) == 0)
+      croak("Cannot compute quantiles of empty sample");
+    nprobs = cs_av_len_i32(aTHX_ probs);
+    if (nprobs == 0) {
+      RETVAL = newAV();
+      sv_2mortal((SV*)RETVAL);
+    }
+    else {
+      ENTER;
+      avToCAry(aTHX_ sample, &csample, &nelem);
+      SAVEFREEPV(csample);
+      avToCAry(aTHX_ probs, &cprobs, &nprobs);
+      SAVEFREEPV(cprobs);
+      for (i = 0; i < nprobs; ++i) {
+        if (!(cprobs[i] >= 0.0 && cprobs[i] <= 1.0))
+          croak("Quantile probability p must be in [0, 1]");
+      }
+      Newx(cout, nprobs, double);
+      SAVEFREEPV(cout);
+      cs_quantiles(csample, nelem, cprobs, nprobs, cout);
+      cAryToAV(aTHX_ cout, &RETVAL, nprobs);
+      sv_2mortal((SV*)RETVAL);
+      LEAVE;
+    }
+  OUTPUT: RETVAL
+
+
+void
+trimmed_mean_percentile_confidence_limits(sample, confidence_sv, ...)
+    AV* sample
+    SV* confidence_sv
+  PREINIT:
+    I32 runs = 1000, nelem;
+    double trim_frac = 0.05;
+    double *csample = NULL;
+    struct mt* rnd;
+    double confidence;
+    cs_ci_t ci;
+  PPCODE:
+    if (items < 2 || items > 4)
+      croak("Usage: ($lower, $est, $upper) = trimmed_mean_percentile_confidence_limits(\\@sample, $confidence, [$nruns, [$trim_frac]]);");
+    if (items >= 3 && SvOK(ST(2)))
+      runs = cs_require_runs(aTHX_ ST(2));
+    if (items >= 4 && SvOK(ST(3)))
+      trim_frac = cs_require_trim_frac(aTHX_ ST(3));
+    confidence = cs_require_double(aTHX_ confidence_sv, "Confidence level");
+    if (!(confidence > 0. && confidence < 1.))
+      croak("Confidence level has to be in (0, 1)");
+    rnd = get_rnd(aTHX);
+    avToCAry(aTHX_ sample, &csample, &nelem);
+    if (nelem == 0) {
+      Safefree(csample);
+      croak("Cannot compute confidence limits of empty sample");
+    }
+    cs_trimmed_mean_percentile_confidence_limits(csample, nelem, confidence, runs, trim_frac, rnd, &ci);
+    Safefree(csample);
+    EXTEND(SP, 3);
+    mPUSHn(ci.ci_low);
+    mPUSHn(ci.estimate);
+    mPUSHn(ci.ci_high);
+
+
+void
+trimmed_mean_bca_confidence_limits(sample, confidence_sv, ...)
+    AV* sample
+    SV* confidence_sv
+  PREINIT:
+    I32 runs = 1000, nelem;
+    double trim_frac = 0.05;
+    double *csample = NULL;
+    struct mt* rnd;
+    double confidence;
+    cs_ci_t ci;
+  PPCODE:
+    if (items < 2 || items > 4)
+      croak("Usage: ($lower, $est, $upper) = trimmed_mean_bca_confidence_limits(\\@sample, $confidence, [$nruns, [$trim_frac]]);");
+    if (items >= 3 && SvOK(ST(2)))
+      runs = cs_require_runs(aTHX_ ST(2));
+    if (items >= 4 && SvOK(ST(3)))
+      trim_frac = cs_require_trim_frac(aTHX_ ST(3));
+    confidence = cs_require_double(aTHX_ confidence_sv, "Confidence level");
+    if (!(confidence > 0. && confidence < 1.))
+      croak("Confidence level has to be in (0, 1)");
+    rnd = get_rnd(aTHX);
+    avToCAry(aTHX_ sample, &csample, &nelem);
+    if (nelem == 0) {
+      Safefree(csample);
+      croak("Cannot compute confidence limits of empty sample");
+    }
+    cs_trimmed_mean_bca_confidence_limits(csample, nelem, confidence, runs, trim_frac, rnd, &ci);
+    Safefree(csample);
+    EXTEND(SP, 3);
+    mPUSHn(ci.ci_low);
+    mPUSHn(ci.estimate);
+    mPUSHn(ci.ci_high);
+
+
+SV*
+bootstrap_ci(sample, ...)
+    AV* sample
+  PREINIT:
+    I32 runs = 10000, nelem;
+    double confidence = 0.95;
+    double trim_frac = 0.05;
+    cs_estimator_t estimator = CS_EST_MEAN;
+    int method_pref = -1;
+    double* csample = NULL;
+    struct mt* rnd;
+    cs_ci_t ci;
+    HV* out_hv;
+  CODE:
+    if (items > 2)
+      croak("%s", "Usage: bootstrap_ci(\\@sample, [\\%opts])");
+    if (items == 2 && SvOK(ST(1))) {
+      HV* opts;
+      SV** val;
+      if (!SvROK(ST(1)) || SvTYPE(SvRV(ST(1))) != SVt_PVHV)
+        croak("bootstrap_ci: second argument must be a hash reference");
+      opts = (HV*)SvRV(ST(1));
+      if ((val = hv_fetchs(opts, "estimator", 0)) != NULL)
+        estimator = cs_parse_estimator(aTHX_ *val);
+      if ((val = hv_fetchs(opts, "method", 0)) != NULL)
+        method_pref = cs_parse_ci_method(aTHX_ *val);
+      if ((val = hv_fetchs(opts, "confidence", 0)) != NULL) {
+        confidence = cs_require_double(aTHX_ *val, "Confidence level");
+        if (!(confidence > 0. && confidence < 1.))
+          croak("Confidence level has to be in (0, 1)");
+      }
+      if ((val = hv_fetchs(opts, "resamples", 0)) != NULL)
+        runs = cs_require_runs(aTHX_ *val);
+      if ((val = hv_fetchs(opts, "trim", 0)) != NULL)
+        trim_frac = cs_require_trim_frac(aTHX_ *val);
+    }
+    if (method_pref == CS_CI_EXACT && estimator != CS_EST_MEDIAN)
+      croak("Exact binomial confidence limits are only supported for estimator => 'median'");
+    rnd = get_rnd(aTHX);
+    avToCAry(aTHX_ sample, &csample, &nelem);
+    if (nelem == 0) {
+      Safefree(csample);
+      croak("Cannot compute confidence limits of empty sample");
+    }
+    cs_bootstrap_ci(csample, nelem, runs, confidence, estimator, trim_frac, method_pref, rnd, &ci);
+    Safefree(csample);
+    out_hv = cs_ci_to_hv(aTHX_ &ci);
+    RETVAL = newRV_noinc((SV*)out_hv);
+  OUTPUT: RETVAL
+
+
+SV*
+compare_samples_bootstrap(a_av, b_av, ...)
+    AV* a_av
+    AV* b_av
+  PREINIT:
+    I32 runs = 10000, n_a, n_b;
+    double confidence = 0.95;
+    double trim_frac = 0.05;
+    cs_estimator_t estimator = CS_EST_MEDIAN;
+    int paired = 0;
+    double *ca = NULL, *cb = NULL;
+    struct mt* rnd;
+    cs_compare_ci_t cmp;
+    HV *out_hv, *diff_hv, *ratio_hv;
+  CODE:
+    if (items > 3)
+      croak("%s", "Usage: compare_samples_bootstrap(\\@a, \\@b, [\\%opts])");
+    if (items == 3 && SvOK(ST(2))) {
+      HV* opts;
+      SV** val;
+      if (!SvROK(ST(2)) || SvTYPE(SvRV(ST(2))) != SVt_PVHV)
+        croak("compare_samples_bootstrap: third argument must be a hash reference");
+      opts = (HV*)SvRV(ST(2));
+      if ((val = hv_fetchs(opts, "estimator", 0)) != NULL)
+        estimator = cs_parse_estimator(aTHX_ *val);
+      if ((val = hv_fetchs(opts, "paired", 0)) != NULL)
+        paired = SvTRUE(*val) ? 1 : 0;
+      if ((val = hv_fetchs(opts, "confidence", 0)) != NULL) {
+        confidence = cs_require_double(aTHX_ *val, "Confidence level");
+        if (!(confidence > 0. && confidence < 1.))
+          croak("Confidence level has to be in (0, 1)");
+      }
+      if ((val = hv_fetchs(opts, "resamples", 0)) != NULL)
+        runs = cs_require_runs(aTHX_ *val);
+      if ((val = hv_fetchs(opts, "trim", 0)) != NULL)
+        trim_frac = cs_require_trim_frac(aTHX_ *val);
+    }
+    rnd = get_rnd(aTHX);
+    ENTER;
+    avToCAry(aTHX_ a_av, &ca, &n_a);
+    SAVEFREEPV(ca);
+    avToCAry(aTHX_ b_av, &cb, &n_b);
+    SAVEFREEPV(cb);
+    if (n_a == 0 || n_b == 0)
+      croak("Cannot compare empty sample(s)");
+    if (paired && n_a != n_b)
+      croak("Paired comparison requires samples of equal length (got %d and %d)", (int)n_a, (int)n_b);
+    if (paired)
+      cs_compare_bootstrap_paired(ca, cb, n_a, runs, confidence, estimator, trim_frac, rnd, &cmp);
+    else
+      cs_compare_bootstrap_unpaired(ca, n_a, cb, n_b, runs, confidence, estimator, trim_frac, rnd, &cmp);
+    LEAVE;
+    diff_hv = cs_ci_to_hv(aTHX_ &cmp.diff_ci);
+    ratio_hv = cs_ci_to_hv(aTHX_ &cmp.ratio_ci);
+    out_hv = newHV();
+    hv_stores(out_hv, "diff",  newRV_noinc((SV*)diff_hv));
+    hv_stores(out_hv, "ratio", newRV_noinc((SV*)ratio_hv));
+    RETVAL = newRV_noinc((SV*)out_hv);
   OUTPUT: RETVAL
 

@@ -1,0 +1,63 @@
+{
+   "abstract" : "Perl Streamable HTTP MCP, LRC cue, and 4K AI video/image client for Kavel",
+   "author" : [
+      "Kavel Studio <support@kavel.ai>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "WebService-Kavel",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "HTTP::Tiny" : "0.056",
+            "IO::Socket::SSL" : "1.56",
+            "JSON::PP" : "0",
+            "Net::SSLeay" : "1.49",
+            "Time::HiRes" : "0",
+            "perl" : "5.014"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.98"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/CodeByJJ/kavel-perl/issues"
+      },
+      "homepage" : "https://www.kavel.ai/video/veo-3-1",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/CodeByJJ/kavel-perl.git",
+         "web" : "https://github.com/CodeByJJ/kavel-perl"
+      }
+   },
+   "version" : "0.20",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

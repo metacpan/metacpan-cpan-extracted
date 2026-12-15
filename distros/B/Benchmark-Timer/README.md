@@ -22,17 +22,26 @@ while ($t->need_more_samples('tag')) {
 print $t->report;
 ```
 
+Benchmark::Timer::Compare runs two or more versions of some code in turn
+until it is clear which is faster and by roughly how much, or that they take
+the same time:
+
+```perl
+use Benchmark::Timer::Compare qw(compare);
+my $comparison = compare({ old => \&old_version, new => \&new_version },
+                         baseline => 'old');
+print $comparison->summary;
+# new is 31% faster than old (27-35%), after 19 and 17 trials
+```
+
 ## Dependencies
 
 To use this module, you need perl 5.8.1 or newer.
 
-The statistical features also need Statistics::PointEstimation. CPAN clients
-list it as a recommended module; with cpanm, add `--with-recommends` to
-install it.
-
-The statistical test runs only if Statistics::PointEstimation is installed,
-and can take a few seconds, depending on how accurate `sleep(1)` is on your
-system.
+The statistical features (the confidence and error options, and
+`need_more_samples()`) and Benchmark::Timer::Compare also need
+Statistics::Distributions. CPAN clients list
+it as a recommended module; with cpanm, add `--with-recommends` to install it.
 
 ## Installation
 

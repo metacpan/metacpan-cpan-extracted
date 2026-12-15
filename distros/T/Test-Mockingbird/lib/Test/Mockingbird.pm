@@ -2,7 +2,7 @@ package Test::Mockingbird;
 
 use strict;
 use warnings;
-use 5.016003;
+use 5.010;
 
 # ---------------------------------------------------------------------------
 # Roadmap -- future work
@@ -149,11 +149,11 @@ async Future mocking
 
 =head1 VERSION
 
-Version 0.14
+Version 0.15
 
 =cut
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =head1 SYNOPSIS
 
@@ -366,7 +366,7 @@ sub mock {
 		# we suppress the warning here.
 		no warnings 'redefine', 'prototype';
 		no strict 'refs';    ## no critic (ProhibitNoStrict)
-		*{$full_method} = $replacement;
+		_set_slot($full_method, $replacement);
 	}
 
 	push @{ $mock_meta{$full_method} }, {
@@ -804,7 +804,7 @@ sub spy {
 	{
 		no warnings 'redefine', 'prototype';
 		no strict 'refs';    ## no critic (ProhibitNoStrict)
-		*{$full_method} = $wrapper;
+		_set_slot($full_method, $wrapper);
 	}
 
 	push @{ $mock_meta{$full_method} }, {
@@ -874,7 +874,7 @@ sub inject {
 	{
 		no warnings 'redefine';
 		no strict 'refs';    ## no critic (ProhibitNoStrict)
-		*{$full} = $wrapper;
+		_set_slot($full, $wrapper);
 	}
 
 	# inject() respects $TYPE so that inject_all() or any future wrapper
@@ -1059,6 +1059,10 @@ sub mock_core {
 	croak 'mock_core requires a builtin name and a replacement coderef'
 		unless defined $name && ref($replacement) eq 'CODE';
 
+	# Perl ignores an override of these before 5.14
+	croak "mock_core: CORE::$name cannot be overridden before Perl 5.14"
+		if $] < 5.014 && $name =~ /\A(?:tie|tied|untie)\z/;
+
 	$name =~ s/^CORE:://;    # tolerate an optional 'CORE::' prefix
 
 	croak "mock_core: '$name' is not a valid identifier"
@@ -1101,7 +1105,7 @@ sub mock_core {
 	{
 		no warnings 'redefine', 'prototype';
 		no strict 'refs';    ## no critic (ProhibitNoStrict)
-		*{$full} = $wrapper;
+		_set_slot($full, $wrapper);
 	}
 
 	push @{ $mock_meta{$full} }, {
@@ -1583,6 +1587,32 @@ sub _capture_slot {
 	return ($existed, $saved);
 }
 
+# _set_slot -- Private helper
+#
+# Purpose:      Install a sub, quietly replacing any there already.
+# Entry:        $_[0] -- Str, fully-qualified sub name
+#               $_[1] -- CodeRef
+# Exit:         undef
+# Notes:        Older perls give "Constant subroutine redefined" whatever
+#               'no warnings' says, so that one message is filtered out and
+#               the rest go to the caller's handler.
+sub _set_slot {
+	my ($full, $code) = @_;
+
+	my $outer = $SIG{__WARN__};
+	local $SIG{__WARN__} = sub {
+		return if $_[0] =~ /^Constant subroutine \S+ redefined/;
+		return $outer->(@_) if ref($outer) eq 'CODE';
+		warn @_;
+	};
+
+	no warnings 'redefine', 'prototype';
+	no strict 'refs';    ## no critic (ProhibitNoStrict)
+	*{$full} = $code;
+
+	return;
+}
+
 # _restore_slot -- Private helper
 #
 # Purpose:      Put a saved CODE slot back (the inverse of _capture_slot).
@@ -1600,7 +1630,7 @@ sub _restore_slot {
 
 	if (defined $prev) {
 		no warnings 'redefine', 'prototype';
-		*{$full} = $prev;
+		_set_slot($full, $prev);
 	} elsif ($full =~ /^CORE::GLOBAL::([^:]+)$/) {
 		# No prior CORE::GLOBAL override existed (mock_core pushed undef).
 		# Delete the stash entry entirely so Perl's builtin lookup falls back
@@ -1671,6 +1701,8 @@ sub _inherited_method {
 
 	no strict 'refs';    ## no critic (ProhibitNoStrict)
 	for my $class (@ancestors) {
+		# Before 5.16 get_linear_isa() gives non-ASCII names back as bytes
+		utf8::decode($class) if $] < 5.016;
 		return \&{"${class}::${method}"} if defined &{"${class}::${method}"};
 	}
 

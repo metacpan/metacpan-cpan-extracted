@@ -156,6 +156,10 @@ static inline bool tsp_is_fileglob(const char *content, size_t clen,
   /* The empty diamond `<>` (rare here; usually handled before us). */
   if (clen == 0) return true;
 
+  /* (0) the `>` ends an arrow or a fat comma (`CONST < 5.009 && $op->name`,
+   * `CONST < 1, a => 2`): it closes nothing. */
+  if (content[clen - 1] == '-' || content[clen - 1] == '=') return false;
+
   /* (1) operator-word inside the content => relational expression, not glob. */
   if (tsp_rl_content_has_infix_op(content, clen)) return false;
 

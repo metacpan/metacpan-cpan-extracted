@@ -4,7 +4,7 @@
       "David Coppit <david@coppit.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "gpl_3"
    ],
@@ -73,7 +73,7 @@
    "provides" : {
       "yagg" : {
          "file" : "yagg",
-         "version" : "2.0000"
+         "version" : "2.0100"
       }
    },
    "release_status" : "stable",
@@ -87,6 +87,6 @@
          "web" : "https://github.com/coppit/yagg"
       }
    },
-   "version" : "2.0000",
+   "version" : "2.0100",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

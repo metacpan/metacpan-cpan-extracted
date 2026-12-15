@@ -2,6 +2,7 @@
 #define yagg_[[[$terminal]]]_h
 
 #include "generator/rule/simple_terminal_rule.h"
+#include "generator/rule/rule_type.h"
 #include <deque>
 #include <string>
 #include "model/utility/terminal_utility.h"
@@ -9,6 +10,9 @@
 class yagg_[[[$terminal]]] : public Simple_Terminal_Rule
 {
 public:
+  // How the nonterminals that use this terminal make it
+  static const Rule_Type type;
+
   yagg_[[[$terminal]]]();
 
 [[[

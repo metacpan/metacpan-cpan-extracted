@@ -17,8 +17,10 @@ WriteMakefile(
         # 9.47 (CVE-2026-14803). 9.48 fixes two advisories in the CSRF helpers
         # (CPANSA-Mojolicious-2026-15747, -2026-77568), which this client never
         # calls; the floor still moves past them, as cpanm keeps any installed
-        # copy that satisfies it.
-        'Mojolicious' => '9.48',
+        # copy that satisfies it. 9.55 counts a gzipped answer's inflated bytes
+        # against max_response_size, where 9.54 counted the compressed ones, so
+        # it is what bounds a JSON answer.
+        'Mojolicious' => '9.55',
         # Mojolicious makes TLS optional; the API is HTTPS only, so we do not.
         'IO::Socket::SSL' => '2.009',
         # The PKCE verifier's random bytes, which core perl has no secure source

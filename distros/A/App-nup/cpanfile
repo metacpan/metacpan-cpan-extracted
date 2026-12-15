@@ -1,7 +1,7 @@
 requires 'perl', '5.016';
 requires 'App::optex', '1.07';
 requires 'App::ansicolumn', '1.73';
-requires 'Text::ANSI::Highlight', '0.03';
+requires 'Text::ANSI::Highlight', '0.05';
 requires 'App::optex::textconv', '1.07';
 requires 'Getopt::EX', '4.00';
 requires 'Getopt::EX::Config', '1.01';

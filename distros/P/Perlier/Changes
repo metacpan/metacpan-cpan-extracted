@@ -1,5 +1,55 @@
 Revision history for Perlier
 
+1.3.1 2026-12-15T09:42:56Z
+
+    [Fixed]
+    - Statements the grammar misread are formatted, where they were left
+      as written: a call `true(...)` or `false(...)`; an attribute value
+      of blanks, as in `sub f :prototype( ) {...}`; numbers as `0o17`,
+      `0x1.8p-4` and `v1.2_3`; the variables `$^]`, `$^[` and `$^\`;
+      `K < 1.5 && $o->m`, where the grammar took the arrow's `>` for the
+      end of a fileglob; `$s x10`, a repetition glued to its count;
+      a constant times a term, `K * (3 + 1)` or `K * @a`.
+    - `K * 2`, a bareword K and a blank after the `*`, is no longer printed
+      `K *2`, as a call of K with the glob `*2`. `K*2` still is.
+    - A statement with a heredoc begun on the line of `__END__` is
+      formatted, `__END__` below the bodies, as perl reads them before the
+      data; it was left as written.
+    - A data section that starts with `=>` is no longer formatted as code:
+      the grammar read `__DATA__` as a key of it. That changed what the
+      DATA handle reads, which verification did not see.
+    - Verification compares the data after `__END__` or `__DATA__` byte for
+      byte from where perl finds it, also where the grammar takes the
+      marker for code: misread data can no longer change unseen. Only
+      the proven Perl examples in its POD may change, as before.
+    - Verification proved nothing for code that exits or touches STDIN or
+      STDOUT while compiled (`use Test::More skip_all => ...`, `exit` or a
+      redirect in BEGIN): both versions compared equal. It now counts only
+      when compiling reached the end; else what the tokens prove is
+      formatted and the rest left as written with a warning.
+    - A UTF-8 byte order mark at the start of a file stays, as in Prettier;
+      it was dropped, and verification did not see it.
+
+1.3.0 2026-12-15T01:33:25Z
+
+    [New]
+    - The examples in POD, its verbatim paragraphs, are formatted as Perl,
+      as Prettier formats code in Markdown: those in a row as one, at the
+      line width beside their indentation, which stays. Each is proven
+      by itself, by its tokens alone: an example is never compiled, as
+      compiling would run code (use, BEGIN). Else it stays as written.
+      `=for highlighter language=NAME` (as MetaCPAN reads it) marks the
+      examples after it as another language, which stay byte for byte,
+      as do those in =begin regions. An unmarked example that does not
+      read as Perl stays too, with a warning `[warn] FILE:LINE: POD
+      block is not Perl; ...` that leaves the exit code alone.
+    - .pod files are formatted too: their Perl examples, nothing else.
+      A directory includes them.
+    - Perlier::Result->notes lists the POD examples that do not read as
+      Perl; kept lists only statements perlier could not prove.
+    - A program that prints its own POD, as with pod2usage, prints the
+      formatted examples.
+
 1.2.0 2026-12-13T07:46:50Z
 
     [Incompatible changes]

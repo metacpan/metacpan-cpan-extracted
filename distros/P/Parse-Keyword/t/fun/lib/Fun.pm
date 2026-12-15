@@ -3,7 +3,7 @@ use strict;
 use warnings;
 
 use Parse::Keyword { fun => \&fun_parser };
-use Sub::Name 'subname';
+use Sub::Util 'set_subname';
 
 use Exporter 'import';
 
@@ -66,7 +66,7 @@ sub fun_parser {
         my $full_name = join('::', compiling_package, $name);
         {
             no strict 'refs';
-            *$full_name = subname $full_name, $body;
+            *$full_name = set_subname $full_name, $body;
         }
         return (sub {}, 1);
     }

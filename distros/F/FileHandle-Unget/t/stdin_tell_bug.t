@@ -1,11 +1,12 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 3;
 use Config;
 use File::Temp;
-use lib 't/lib';
-use TestHelpers qw( read_text );
+use lib 't';
+use Test::Utils qw( read_text );
 
 # -------------------------------------------------------------------------------
 
@@ -91,7 +92,7 @@ __DATA__
 use strict;
 use FileHandle::Unget;
 
-my $fh = new FileHandle::Unget(\*STDIN);
+my $fh = FileHandle::Unget->new(\*STDIN);
 
 print 'Starting at position ', tell($fh), "\n";
 

@@ -18,6 +18,7 @@ use Net::IP::LPM;
 use PerlX::Maybe qw( maybe );
 use Ref::Util qw( is_plain_arrayref is_plain_hashref is_regexpref );
 use Scalar::Util 1.18 qw( refaddr );
+use String::Util qw( unquote );
 use Sub::Util 1.40 qw( set_subname );
 use TOML::Tiny 0.20 ();
 use Try::Tiny;
@@ -32,7 +33,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.5.3';
+our $VERSION = 'v0.6.0';
 
 
 has resolver => (
@@ -70,6 +71,13 @@ has networks => (
 sub _build_networks($self) {
     return Net::IP::LPM->new;
 }
+
+has _signers => (
+    is       => 'ro',
+    isa      => HashRef,
+    init_arg => undef,
+    builder  => sub($self) { return {} },
+);
 
 has _validators => (
     is       => 'ro',
@@ -288,17 +296,32 @@ sub _cache_compute( $self, $ip, $agent, $opts ) {
     return $value;
 }
 
-sub _revalidate( $self, @args ) {
+sub _revalidate( $self, $ip, $agent, $opts ) {
+
+    $self->_agents; # ensure agents and rules are instantiated
+
+    my $env = $opts->{env};
+    if ( my $signer = $env && $env->{HTTP_SIGNATURE_AGENT} ) {
+
+        my $auth = URI->new( unquote($signer) )->authority;
+        if ( my $check = $self->_signers->{$auth} ) {
+            my $res = $check->( $ip, $opts );
+            my $rule = $res && $self->index->{$res};
+            if ( $rule && $rule->{ignore} ) {
+                return undef;
+            }
+            return $res && [ $res => $auth, 'signature-agent' ];
+        }
+    }
+
     my $mode = $self->validation_mode;
     my $method = $self->can("_${mode}_revalidate") or die "Unsupported mode: '${mode}'";
-    return $self->$method(@args);
+    return $self->$method( $ip, $agent, $opts );
 }
 
 sub _first_revalidate( $self, $ip, $agent, $opts ) {
 
     if ( $agent ne "" ) {
-
-        $self->_agents; # ensure agents are instantiated
 
         if ( my $str = $self->_first_match( lc $agent ) ) {
             my $res = $self->_validators->{$str}->( $ip, $opts );
@@ -324,8 +347,6 @@ sub _first_revalidate( $self, $ip, $agent, $opts ) {
 sub _relaxed_revalidate( $self, $ip, $agent, $opts ) {
 
     if ( $agent ne "" ) {
-
-        $self->_agents; # ensure agents are instantiated
 
         my %seen;
         my $fails = 0;
@@ -364,8 +385,6 @@ sub _relaxed_revalidate( $self, $ip, $agent, $opts ) {
 sub _strict_revalidate( $self, $ip, $agent, $opts ) {
 
     if ( $agent ne "" ) {
-
-        $self->_agents;    # ensure agents are instantiated
 
         my %seen;
         my @checks;
@@ -461,8 +480,9 @@ sub _add_rule( $self, $rule ) {
        if (my $auth = $rule->{auth}) {
 
            my $fn = sub( $, $opts ) { $self->_check_signature( $name, $auth, $opts ) };
-           push @fns, set_subname "_check_signature_${name}", $fn;
+           $self->_signers->{$auth} = set_subname "_check_signature_${name}", $fn;
 
+           push @fns, $self->_signers->{$auth};
        }
 
     }
@@ -671,7 +691,7 @@ __END__
 
 =encoding UTF-8
 
-=for stopwords Aho CIDR Corasick GoogleBot TOML dotless googlebot iMessage superstrings validator yacybot auth
+=for stopwords Aho ChatGPT CIDR Corasick GoogleBot TOML dotless googlebot iMessage superstrings validator yacybot auth
 
 =head1 NAME
 
@@ -679,7 +699,7 @@ Robots::Validate - Validate that IP addresses are associated with known robots
 
 =head1 VERSION
 
-version v0.5.3
+version v0.6.0
 
 =head1 SYNOPSIS
 
@@ -701,6 +721,20 @@ version v0.5.3
 =head1 DESCRIPTION
 
 This module allows one to validate a robot user-agent string against the IP addresses or web-bot-auth signature.
+
+Validation works as follows:
+
+If the request has a Signature-Agent header, and the agent is specified in the L</config>,  then it will check the signature.
+
+Otherwise, the User-Agent will be checked for matching strings, and corresponding rules will be checked
+as per the L</validation_mode>.
+
+If a rule has network addresses, they the IP address be checked first.
+
+If a rule has a domain, then the IP address will be checked with DNS.
+
+Finally, the signature will be checked if there is one.
+(This is redundant but will be useful for cached signature-agents in the future.)
 
 =head1 UPGRADING
 
@@ -947,7 +981,7 @@ but false value.
 
 An unknown user-agent returns C<undef>.
 
-Successful checks return an array reference containing the C<name> and the matching substring.
+Successful checks return an array reference containing the C<name>, and the matching substring (for domain or IP matches) or the signature-agent authority (for signatures).
 
 The rule can be looked up from the L</index> attribute.
 
@@ -1017,6 +1051,10 @@ The networks used by some crawlers do not consistently support reverse DNS looku
 Many crawlers use cloud services, which are often blocked.
 For crawlers that use web-bot-auth in lieu of published lists of IP addresses,
 a workaround is to allow requests for F<robots.txt>, and then temporarily allow the remote address when the signature is verified.
+
+Some bots that use web-bot-auth signatures may specify a different user agent based on the actual software they are making the request with.
+For example, ChatGPT might make the request with the user-agent "python-requests/2.32.3" but sign it.
+If unwanted user agents are blocked, such requests may not be validated.
 
 =head1 SECURITY CONSIDERATIONS
 

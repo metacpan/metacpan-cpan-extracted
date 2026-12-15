@@ -20,10 +20,15 @@ WriteMakefile(
 
   PREREQ_PM => {
     'Carp'              => 0,
+    'Cwd'               => 0,
+    'Digest::MD5'       => 0,
+    'File::Path'        => 0,
     'File::Spec'        => 0,
     'File::Temp'        => 0,
-    'FileHandle::Unget' => 0,
-    'IPC::Cmd'          => 0,
+    # Perl's own ungetc is used from 5.10 on
+    ($] < 5.010 ? ('FileHandle::Unget' => 0) : ()),
+    'POSIX'             => 0,
+    'Scalar::Util'      => 0,
     'Storable'          => 0,
   },
 

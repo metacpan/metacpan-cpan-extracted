@@ -46,7 +46,7 @@
       "runtime" : {
          "requires" : {
             "IO::Socket::SSL" : "2.009",
-            "Mojolicious" : "9.48",
+            "Mojolicious" : "9.55",
             "Net::SSLeay" : "1.46",
             "perl" : "5.022"
          }
@@ -69,6 +69,6 @@
          "web" : "https://github.com/vpndetection-io/sdk-perl"
       }
    },
-   "version" : "v4.1.0",
+   "version" : "v4.1.1",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

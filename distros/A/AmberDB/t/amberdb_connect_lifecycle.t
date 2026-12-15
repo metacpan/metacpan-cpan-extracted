@@ -1,9 +1,10 @@
 use 5.016;
 use strict;
 use warnings;
-use Test::More tests => 37;
+use Test::More tests => 43;
 use File::Temp qw(tempdir);
 use File::Path qw(make_path remove_tree);
+use JSON::PP qw(decode_json);
 
 use AmberDB;
 
@@ -18,7 +19,7 @@ make_path($db_dir);
     my $adb = AmberDB->new( path => { dbase_dir => $db_dir } );
     my $plain = 'MyS3cretP@ss';
     my $shadow = $adb->hash_password($plain);
-    like( $shadow, qr/^sha256\$[0-9a-fA-F]{16}\$[0-9a-fA-F]{64}$/, "hash_password generates salted sha256 shadow format" );
+    like( $shadow, qr/^pbkdf2_sha256\$\d+\$[0-9a-fA-F]{32}\$[0-9a-fA-F]{64}$/, "hash_password generates salted PBKDF2-HMAC-SHA256 shadow format" );
 
     ok( $adb->verify_password( $plain, $shadow ), "verify_password matches correct password" );
     ok( !$adb->verify_password( "WrongPass", $shadow ), "verify_password rejects incorrect password" );
@@ -28,6 +29,13 @@ make_path($db_dir);
     ok( $adb->verify_password( "", "" ), "verify_password accepts empty password when shadow is empty (passwordless)" );
     ok( $adb->verify_password( "any", "" ), "verify_password accepts any password when shadow is empty" );
     ok( $adb->verify_password( "", undef ), "verify_password accepts empty password when shadow is undef" );
+
+    # Legacy sha256$ verification backward compatibility
+    require Digest::SHA;
+    my $legacy_salt = '0123456789abcdef';
+    my $legacy_shadow = 'sha256$' . $legacy_salt . '$' . Digest::SHA::sha256_hex( $legacy_salt . 'OldPass!' );
+    ok( $adb->verify_password( 'OldPass!', $legacy_shadow ), "verify_password accepts legacy sha256\$ format" );
+    ok( !$adb->verify_password( 'WrongPass', $legacy_shadow ), "verify_password rejects wrong password for legacy sha256\$ format" );
 }
 
 # 2. Auto-Upgrade Plain-Text Passwords to Salted Shadow in connect.pl
@@ -36,23 +44,23 @@ make_path($db_dir);
     make_path($conf_dir);
     my $conn_file = "$conf_dir/connect.pl";
 
-    my $initial_content = <<'PERL';
-return {
-    database => 'testdb',
-    users => {
-        legacy_admin => {
-            password   => 'admin_plain_pass',
-            role       => 'admin',
-            created_at => 1234567890,
+    my $initial_content = <<'JSON';
+{
+    "database": "testdb",
+    "users": {
+        "legacy_admin": {
+            "password": "admin_plain_pass",
+            "role": "admin",
+            "created_at": 1234567890
         },
-        passwordless_web => {
-            shadow     => '',
-            role       => 'web',
-            created_at => 1234567890,
-        },
-    },
-};
-PERL
+        "passwordless_web": {
+            "shadow": "",
+            "role": "web",
+            "created_at": 1234567890
+        }
+    }
+}
+JSON
     open my $fh, '>', $conn_file or die $!;
     print $fh $initial_content;
     close $fh;
@@ -61,14 +69,28 @@ PERL
     my $cfg = $adb->_load_connect_config();
 
     is( $cfg->{users}->{legacy_admin}->{password}, undef, "Plain-text password removed from in-memory config" );
-    like( $cfg->{users}->{legacy_admin}->{shadow}, qr/^sha256\$/, "Plain-text password upgraded to shadow in memory" );
+    like( $cfg->{users}->{legacy_admin}->{shadow}, qr/^pbkdf2_sha256\$/, "Plain-text password upgraded to PBKDF2 shadow in memory" );
 
-    # Check that connect.pl on disk was updated
-    my $disk_cfg = do $conn_file;
+    # Check that connect.pl on disk was updated as pure JSON (zero Perl code execution)
+    open my $dfh, '<', $conn_file or die $!;
+    local $/;
+    my $disk_raw = <$dfh>;
+    close $dfh;
+    like( $disk_raw, qr/^\s*\{/, "connect.pl is stored as JSON" );
+    my $disk_cfg = decode_json($disk_raw);
     is( $disk_cfg->{users}->{legacy_admin}->{password}, undef, "Plain-text password deleted from connect.pl file on disk" );
-    like( $disk_cfg->{users}->{legacy_admin}->{shadow}, qr/^sha256\$/, "Salted shadow saved to connect.pl file on disk" );
+    like( $disk_cfg->{users}->{legacy_admin}->{shadow}, qr/^pbkdf2_sha256\$/, "Salted PBKDF2 shadow saved to connect.pl file on disk" );
 
     ok( $adb->verify_password( 'admin_plain_pass', $disk_cfg->{users}->{legacy_admin}->{shadow} ), "Upgraded shadow verifies against original password" );
+
+    # Non-JSON Perl payload in connect.pl must not be executed
+    my $evil_dir = "$tmp/evil_db";
+    make_path("$evil_dir/config");
+    open my $efh, '>', "$evil_dir/config/connect.pl" or die $!;
+    print $efh "die 'CONNECT_RCE_EXECUTED'; { database => 'evil' };";
+    close $efh;
+    my $evil_adb = AmberDB->new( path => { dbase_dir => $evil_dir } );
+    is( $evil_adb->_load_connect_config(), undef, "connect.pl loader refuses non-JSON Perl code execution" );
 }
 
 # 3. Connection Lifecycle, Authentication & Token Generation
@@ -90,9 +112,23 @@ PERL
     like( $token, qr/^\d{4}$/, "connect() returns 4-digit session token" );
     is( $adb->connect('token'), $token, "connect('token') matches returned session token" );
 
-    # Session file verification
+    # Session file verification (pure JSON, no Perl code execution)
     my $sess_file = $adb->session_file($token);
     ok( -f $sess_file, "Session file created in database session directory" );
+    open my $sfh, '<', $sess_file or die $!;
+    local $/;
+    my $sess_raw = <$sfh>;
+    close $sfh;
+    like( $sess_raw, qr/^\s*\{/, "Session file stored as JSON" );
+
+    # Non-JSON Perl payload in session file must not be executed
+    my $evil_tok = '9998';
+    my $evil_sf  = $adb->session_file($evil_tok);
+    open my $efh, '>', $evil_sf or die $!;
+    print $efh "die 'RCE_EXECUTED'; { token => '9998' };";
+    close $efh;
+    is( $adb->connect( token => $evil_tok ), undef, "Session loader refuses non-JSON Perl code execution" );
+    unlink $evil_sf;
 
     # Resuming session with another AmberDB instance
     my $adb2 = AmberDB->new( path => { dbase_dir => $db_dir } );

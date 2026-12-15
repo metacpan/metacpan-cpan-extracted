@@ -82,7 +82,6 @@ Cookie::Jar - Cookie Jar Class for Server & Client
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
     # Load cookies from encrypted file
@@ -90,31 +89,30 @@ Cookie::Jar - Cookie Jar Class for Server & Client
     {
         decrypt => 1,
         key => $key,
-        iv  => $iv,
         algo => 'AES'
     }) || die( $jar->error );
 
     # Merge repository
     $jar->merge( $jar2 ) || die( $jar->error );
-    
+
     # For autosave
     my $jar = Cookie::Jar->new(
         file => '/some/where/cookies.json',
         # True by default
         autosave => 1,
         encrypt => 1,
-        secret => 'My big secret',
+        secret => $key,
         algo => 'AES',
     ) || die( Cookie::Jar->error );
 
     say "There are ", $jar->length, " cookies in the repository.";
-    
+
     # Take a string from a Set-Cookie header and get a Cookie object
     my $c = $jar->extract_one( $cookie_string );
 
 # VERSION
 
-    v0.3.1
+    v0.5.0
 
 # DESCRIPTION
 
@@ -128,25 +126,25 @@ This module supports modperl and uses a [Apache2::RequestRec](https://metacpan.o
 
 This module is also compatible with [LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent), so you can use like this:
 
-       use LWP::UserAgent;
-       use Cookie::Jar;
-    
-       my $ua = LWP::UserAgent->new(
-           cookie_jar => Cookie::Jar->new
-       );
+    use LWP::UserAgent;
+    use Cookie::Jar;
+
+    my $ua = LWP::UserAgent->new(
+        cookie_jar => Cookie::Jar->new
+    );
 
 It is also compatible with [HTTP::Promise](https://metacpan.org/pod/HTTP%3A%3APromise), such as:
 
     use HTTP::Promise;
     my $ua = HTTP::Promise->new( cookie_jar => Cookie::Jar->new );
 
-This module does not die upon error, but instead returns `undef` and sets an [error](https://metacpan.org/pod/Module%3A%3AGeneric#error), so you should always check the return value of a method.
+This module does not die upon error, but instead sets an [error](https://metacpan.org/pod/Module%3A%3AGeneric#error) and returns `undef` in scalar context or an empty list in list context, so you should always check the return value of a method.
 
 # METHODS
 
 ## new
 
-This initiates the package and takes the following parameters:
+This instantiates a new package object and accepts the following options:
 
 - `request`
 
@@ -155,7 +153,7 @@ This initiates the package and takes the following parameters:
         package MyApacheHandler;
         use Apache2::Request ();
         use Cookie::Jar;
-        
+
         sub handler : method
         {
             my( $class, $r ) = @_;
@@ -198,7 +196,7 @@ This is an alias for ["add\_request\_header"](#add_request_header) for backward 
 
 ## add\_request\_header
 
-Provided with a request object, such as, but not limited to [HTTP::Request](https://metacpan.org/pod/HTTP%3A%3ARequest) and this will add all relevant cookies in the repository into the `Cookie` http request header. The object method needs to have the `header` method in order to get, or set the `Cookie` or `Set-Cookie` headers and the `uri` method.
+Provided with a request object, such as, but not limited to [HTTP::Request](https://metacpan.org/pod/HTTP%3A%3ARequest) and this will add all relevant cookies in the repository into the `Cookie` `HTTP` request header. The object method needs to have the `header` method in order to get, or set the `Cookie` or `Set-Cookie` headers and the `uri` method.
 
 As long as the object provided supports the `uri` and `header` method, you can provide any class of object you want.
 
@@ -229,12 +227,12 @@ If no response, nor Apache2 object were set, then this will simply return a list
 
 Be careful not to do the following:
 
-    # get cookies sent by the http client
+    # get cookies sent by the HTTP client
     $jar->fetch || die( $jar->error );
     # set the response headers with the cookies from our repository
     $jar->add_response_header;
 
-Why? Well, because ["fetch"](#fetch) retrieves the cookies sent by the http client and store them into the repository. However, cookies sent by the http client only contain the cookie name and value, such as:
+Why? Well, because ["fetch"](#fetch) retrieves the cookies sent by the HTTP client and store them into the repository. However, cookies sent by the HTTP client only contain the cookie name and value, such as:
 
     GET /my/path/ HTTP/1.1
     Host: www.example.org
@@ -244,9 +242,9 @@ As you can see, 3 cookies were sent: `session_token`, `csrf_token` and `site_pre
 
 So, when ["fetch"](#fetch) creates an object for each one and store them, those cookies have no `path` value and no other attribute, and when ["add\_response\_header"](#add_response_header) is then called, it stringifies the cookies and create a `Set-Cookie` header for each one, but only with their value and no other attribute.
 
-The http client, when receiving those cookies will derive the  missing cookie path to be `/my/path`, i.e. the current uri path, and will create a duplicate cookie from the previously stored cookie with the same name for that host, but that had the path set to `/`
+The HTTP client, when receiving those cookies will derive the  missing cookie path to be `/my/path`, i.e. the current URI path, and will create a duplicate cookie from the previously stored cookie with the same name for that host, but that had the path set to `/`
 
-So you can create a repository and use it to store the cookies sent by the http client using ["fetch"](#fetch), but in preparation of the server response, either use a separate repository with, for example, `my $jar_out = Cookie::Jar->new` or use ["set"](#set) which will not add the cookie to the repository, but rather only set the `Set-Cookie` header for that cookie.
+So you can create a repository and use it to store the cookies sent by the HTTP client using ["fetch"](#fetch), but in preparation of the server response, either use a separate repository with, for example, `my $jar_out = Cookie::Jar->new` or use ["set"](#set) which will not add the cookie to the repository, but rather only set the `Set-Cookie` header for that cookie.
 
     # Add Set-Cookie header for that cookie, but do not add cookie to repository
     $jar->set( $cookie_object );
@@ -258,6 +256,10 @@ String. Sets or gets the algorithm to use when loading or saving the cookie jar.
 ## autosave
 
 Boolean. Sets or gets the boolean value for automatically saving the cookie jar to the given file specified with ["file"](#file)
+
+The cookie jar is saved upon object destruction, or, if it still exists, when the program exits, in an `END` block, before the Perl global destruction. This ensures that all the cookie objects are still intact when they are saved.
+
+If the cookie jar file could not be loaded upon instantiation, such as when the decryption key was wrong, the cookie jar will **not** be automatically saved, to avoid overwriting the existing file with an empty cookie jar.
 
 ## delete
 
@@ -277,15 +279,15 @@ It returns an [array object](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3AA
     printf( "%d cookie(s) removed.\n", $arr->length );
     print( "Cookie value removed was: ", $arr->first->value, "\n" );
 
-If you are interested in telling the http client to remove all your cookies, you can set the `Clear-Site-Data` header:
+If you are interested in telling the HTTP client to remove all your cookies, you can set the `Clear-Site-Data` header:
 
     Clear-Site-Data: "cookies"
 
-You can instruct the http client to remove other data like local storage:
+You can instruct the HTTP client to remove other data like local storage:
 
     Clear-Site-Data: "cookies", "cache", "storage", "executionContexts"
 
-Although this is widely supported, there is no guarantee the http client will actually comply with this request.
+Although this is widely supported, there is no guarantee the HTTP client will actually comply with this request.
 
 See [Mozilla documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Clear-Site-Data) for more information.
 
@@ -310,7 +312,7 @@ If the code return `undef`, it will end the loop, and if the code returns true, 
 
 Boolean. Sets or gets the boolean value for whether to encrypt or not the cookie jar when saving it, or whether to decrypt it when loading cookies from it.
 
-This defaults to false.
+This defaults to false. Encryption is supported for JSON and LWP jars. The option is honoured when automatically loading and saving the jar. Earlier encrypted files cannot be loaded with the new authenticated format. See ["save"](#save).
 
 ## exists
 
@@ -324,7 +326,7 @@ Provided with a response object, such as, but not limited to [HTTP::Response](ht
 
 As per the [rfc6265, section 5.3.11 specifications](https://datatracker.ietf.org/doc/html/rfc6265#section-5.3) if there are duplicate cookies for the same domain and path, only the last one will be retained.
 
-If the cookie received does not contain any `Domain` specification, then, in line with rfc6265 specifications, it will take the root of the current domain as the default domain value. Since finding out what is the root for a domain name is a non-trivial exercise, this method relies on [Cookie::Domain](https://metacpan.org/pod/Cookie%3A%3ADomain).
+If the cookie received does not contain any `Domain` specification, it is restricted to the exact request host, in accordance with RFC 6265. Explicit domain attributes are checked against the request host and the public suffix list provided by [Cookie::Domain](https://metacpan.org/pod/Cookie%3A%3ADomain).
 
 ## extract\_cookies
 
@@ -340,7 +342,7 @@ The following options are supported:
 
 - `host`
 
-    If provided, it will be used to find out the host's root domain, and to set the cookie object `domain` property if none is specified in the cookie string.
+    If provided, it is used to validate an explicit domain attribute, or to set the exact host as the cookie domain when the attribute is omitted.
 
 - `path`
 
@@ -354,11 +356,11 @@ The following options are supported:
 
 This method does the equivalent of ["extract"](#extract), but for the server.
 
-It retrieves all possible cookies from the http request received from the web browser.
+It retrieves all possible cookies from the HTTP request received from the web browser.
 
 It takes an optional hash or hash reference of parameters, such as `host`. If it is not provided, the value set with ["host"](#host) is used instead.
 
-If the parameter `request` containing an http request object, such as, but not limited to [HTTP::Request](https://metacpan.org/pod/HTTP%3A%3ARequest), is provided, it will use it to get the `Cookie` header value. The object method needs to have the `header` method in order to get, or set the `Cookie` or `Set-Cookie` headers.
+If the parameter `request` containing an HTTP request object, such as, but not limited to [HTTP::Request](https://metacpan.org/pod/HTTP%3A%3ARequest), is provided, it will use it to get the `Cookie` header value. The object method needs to have the `header` method in order to get, or set the `Cookie` or `Set-Cookie` headers.
 
 Alternatively, if a value for ["request"](#request) has been set, it will use it to get the `Cookie` header value from Apache modperl.
 
@@ -414,11 +416,15 @@ Provided with a host and an optional hash or hash reference of parameters, and t
 
 If a `sort` parameter has been provided and its value is true, this will sort the cookies by path alphabetically. If the sort value exists, but is false, this will sort the cookies by path but in a reverse alphabetical order.
 
-By default, the cookies are sorted.
+By default, the cookies are sorted. Set `with_subdomain` to true to include applicable parent-domain cookies. Host-only cookies are always restricted to their exact host.
 
 ## host
 
 Sets or gets the default host. This is especially useful for cookies repository used on the server side.
+
+## iv
+
+Sets or gets the legacy initialisation vector property. This property is retained for API compatibility but is no longer used for encryption or decryption. Each encryption generates a fresh random IV, which is stored in the authenticated envelope.
 
 ## key
 
@@ -441,7 +447,6 @@ Read-only. Returns the size of the Cookie repository as a [number object](https:
     {
         decrypt => 1,
         key => $key,
-        iv  => $iv,
         algo => 'AES'
     }) || die( $jar->error );
 
@@ -461,7 +466,7 @@ Supported options are:
 
 - `iv` string
 
-    Set the [Initialisation Vector](https://en.wikipedia.org/wiki/Initialization_vector) used for file encryption and decryption. This must be the same value used for encryption. See ["save"](#save)
+    Retained for API compatibility. The authenticated encryption envelope contains its own IV. See ["save"](#save).
 
 - `key` string
 
@@ -479,9 +484,8 @@ Supported options are:
     # or loading an encrypted file
     $jar->load_as_lwp( '/home/joe/cookies_encrypted_lwp.txt',
     {
-        encrypt => 1,
+        decrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -535,7 +539,6 @@ Supported options are:
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -611,9 +614,9 @@ Upon success this will return the current object, and if there was an error, thi
 
 ## parse
 
-This method is used by ["fetch"](#fetch) to parse cookies sent by http client. Parsing is much simpler than for http client receiving cookies from server.
+This method is used by ["fetch"](#fetch) to parse cookies sent by HTTP client. Parsing is much simpler than for HTTP client receiving cookies from server.
 
-It takes the raw `Cookie` string sent by the http client, and returns an hash reference (possibly empty) of cookie name to cookie value pairs.
+It takes the raw `Cookie` string sent by the HTTP client, and returns an hash reference (possibly empty) of cookie name to cookie value pairs.
 
     my $cookies = $jar->parse( 'foo=bar; site_prefs=lang%3Den-GB' );
     # You can safely do as well:
@@ -658,7 +661,6 @@ Set or get the [Apache2::RequestRec](https://metacpan.org/pod/Apache2%3A%3AReque
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -672,7 +674,7 @@ Supported options are:
 
 - `algo` string
 
-    Algorithm to use to encrypt the cookie file.
+    Algorithm to use to encrypt the cookie file. AES is used if no algorithm is specified. Legacy algorithms are retained for compatibility, but should not be used for new applications.
 
     It can be any of [AES](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3AAES), [Anubis](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3AAnubis), [Blowfish](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ABlowfish), [CAST5](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ACAST5), [Camellia](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ACamellia), [DES](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ADES), [DES\_EDE](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ADES_EDE), [KASUMI](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3AKASUMI), [Khazad](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3AKhazad), [MULTI2](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3AMULTI2), [Noekeon](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ANoekeon), [RC2](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ARC2), [RC5](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ARC5), [RC6](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ARC6), [SAFERP](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASAFERP), [SAFER\_K128](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASAFER_K128), [SAFER\_K64](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASAFER_K64), [SAFER\_SK128](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASAFER_SK128), [SAFER\_SK64](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASAFER_SK64), [SEED](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASEED), [Skipjack](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASkipjack), [Twofish](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ATwofish), [XTEA](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3AXTEA), [IDEA](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3AIDEA), [Serpent](https://metacpan.org/pod/Crypt%3A%3ACipher%3A%3ASerpent) or simply any <NAME> for which there exists Crypt::Cipher::<NAME>
 
@@ -682,13 +684,7 @@ Supported options are:
 
 - `iv` string
 
-    Set the [Initialisation Vector](https://en.wikipedia.org/wiki/Initialization_vector) used for file encryption. If you do not provide one, it will be automatically generated. If you want to provide your own, make sure the size meets the encryption algorithm size requirement. You also need to keep this to decrypt the cookies file.
-
-    To find the right size for the Initialisation Vector, for example for algorithm `AES`, you could do:
-
-        perl -MCrypt::Cipher::AES -lE 'say Crypt::Cipher::AES->blocksize'
-
-    which would yield `16`
+    Retained for API compatibility. A fresh random IV is generated for every encryption and stored in the authenticated envelope.
 
 - `key` string
 
@@ -709,7 +705,7 @@ Supported options are:
         # will generate a 32 bytes-long key
         my $key = Bytes::Random::Secure::random_bytes(32);
 
-When encrypting the cookies file, this method will encode the encrypted data in base64 before saving it to file.
+When encrypting the cookies file, this method writes a versioned, authenticated Base64URL envelope. Earlier encrypted files are not accepted. Discard or recreate them and rotate previously used keys. JSON and LWP support encryption; Mozilla and Netscape files do not.
 
 ## save\_as\_lwp
 
@@ -721,7 +717,6 @@ When encrypting the cookies file, this method will encode the encrypted data in 
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -834,7 +829,7 @@ String. Sets or gets the secret string to use for decrypting or encrypting the c
 
 ## set
 
-Given a cookie object, and an optional hash or hash reference of parameters, and this will add the cookie to the outgoing http headers using the `Set-Cookie` http header. To do so, it uses the [Apache2::RequestRec](https://metacpan.org/pod/Apache2%3A%3ARequestRec) value set in ["request"](#request), if any, or a [HTTP::Response](https://metacpan.org/pod/HTTP%3A%3AResponse) compatible response object provided with the `response` parameter.
+Given a cookie object, and an optional hash or hash reference of parameters, and this will add the cookie to the outgoing HTTP headers using the `Set-Cookie` HTTP header. To do so, it uses the [Apache2::RequestRec](https://metacpan.org/pod/Apache2%3A%3ARequestRec) value set in ["request"](#request), if any, or a [HTTP::Response](https://metacpan.org/pod/HTTP%3A%3AResponse) compatible response object provided with the `response` parameter.
 
     $jar->set( $c, response => $http_response_object ) ||
         die( $jar->error );
@@ -883,7 +878,11 @@ And of course, if you are using [Cookie::Jar](https://metacpan.org/pod/Cookie%3A
 
 # ENCRYPTION
 
-This package supports encryption and decryption of cookies file, and also the cookies values themselve.
+This package supports authenticated encryption of JSON and LWP cookie jars and individual cookie values. Mozilla and Netscape files do not support encryption.
+
+The authenticated `C1.` format uses HKDF-SHA-256, a fresh random salt and IV, CBC encryption and HMAC-SHA-256. AES is recommended for new applications. Legacy algorithms remain available for compatibility, but should not be used for new applications.
+
+Earlier encrypted cookies and jars are incompatible with this format and must be considered potentially compromised. Rotate affected keys, invalidate old cookies and recreate affected jars from trusted data. Do not fall back to legacy decryption. The legacy IV options and accessors remain accepted but are ignored. Recreate jars containing host-only cookies stored under the earlier registrable-domain behaviour, since their original host cannot be recovered.
 
 See methods ["save"](#save) and ["load"](#load) for encryption options and the [Cookie](https://metacpan.org/pod/Cookie) package for options to encrypt or sign cookies value.
 
@@ -940,5 +939,4 @@ Jacques Deguest <`jack@deguest.jp`>
 
 Copyright (c) 2019-2019 DEGUEST Pte. Ltd.
 
-You can use, copy, modify and redistribute this package and associated
-files under the same terms as Perl itself.
+You can use, copy, modify and redistribute this package and associated files under the same terms as Perl itself.

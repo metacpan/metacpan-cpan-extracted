@@ -3,12 +3,10 @@
 my $LENGTH = 6;
 
 print "Building generator...\n";
-system ("yagg -m ab_check_constrained.yg") == 0
-  or die "Generation failed";
+system("yagg -m ab_check_constrained.yg") == 0 or die "Generation failed";
 
 print "Building parser...\n";
-system ("cd ab_parser; make") == 0
-  or die "Building failed";
+system("cd ab_parser; make") == 0 or die "Building failed";
 
 print "Generating strings...\n";
 
@@ -23,8 +21,7 @@ foreach my $expression (@expressions)
   print TEMP $expression;
   close TEMP;
 
-  system("./ab_parser/progs/ab_parser temp_input_file.txt") == 0
-    or die "Parsing check failed. See temp_input_file.txt";
+  system("./ab_parser/progs/ab_parser temp_input_file.txt") == 0 or die "Parsing check failed. See temp_input_file.txt";
 
   unlink 'temp_input_file.txt';
 }

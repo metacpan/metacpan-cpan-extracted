@@ -3,7 +3,7 @@
 # t/002_generate.t - check scales are ok
 
 use Test::Simple tests => 7;
-use Music::Scales;
+use Music::Scales qw(get_scale_notes get_scale_nums);
 
 ok(join(" ",get_scale_notes('C',1)) eq "C D E F G A B");
 ok(join(" ",get_scale_notes('D',1)) eq "D E F# G A B C#");

@@ -81,7 +81,7 @@ subtest 'Facet Rules Evaluation' => sub {
 # SUBTEST: bin_encode / bin_decode birim testi
 # ------------------------------------------------------------------
 subtest 'bin_encode / bin_decode unit round-trip & id_check' => sub {
-    plan tests => 12;
+    plan tests => 21;
 
     my $adb = AmberDB->new();
     my @ids = ( 1, 2, 3, 4, 5 );
@@ -117,6 +117,28 @@ subtest 'bin_encode / bin_decode unit round-trip & id_check' => sub {
 
     my $clean_invalid = $adb->id_check( 'num_tbl', 'non_numeric' );
     ok( !defined $clean_invalid, 'id_check rejects non-numeric ID in standard mode' );
+
+    is( $adb->id_check( 'num_tbl', '00042' ), '42', 'id_check strips leading zeros' );
+    ok( !defined $adb->id_check( 'num_tbl', '000' ), 'id_check rejects zero-only ID' );
+    is( $adb->id_check( 'num_tbl', '9223372036854775807' ), '9223372036854775807', 'id_check accepts 2^63-1 on 64-bit' );
+    ok( !defined $adb->id_check( 'num_tbl', '9223372036854775808' ), 'id_check rejects > 2^63-1 on 64-bit' );
+
+    {
+        no warnings 'once';
+        local $AmberDB::Base::Encoder::HAS_QUAD = 0;
+        is( $adb->id_check( 'num_tbl', '9007199254740991' ), '9007199254740991', 'id_check accepts 2^53-1 in 32-bit mode' );
+        ok( !defined $adb->id_check( 'num_tbl', '9007199254740992' ), 'id_check rejects > 2^53-1 in 32-bit mode' );
+
+        my $packed32 = AmberDB::Base::Encoder::_pack_ids('9007199254740991');
+        my ($unpacked32) = AmberDB::Base::Encoder::_unpack_ids($packed32);
+        is( $unpacked32, 9007199254740991, '32-bit fallback packs/unpacks 2^53-1 safely' );
+
+        eval { AmberDB::Base::Encoder::_unpack_ids( pack( 'NN', 2097152, 0 ) ) };
+        like( $@, qr/32-bit Perl safe range/, '_unpack_ids croaks when ID exceeds 32-bit safe range' );
+    }
+
+    eval { AmberDB::Base::Encoder::_unpack_ids('abc') };
+    like( $@, qr/Invalid ID buffer length/, '_unpack_ids croaks on non-8-byte buffer length' );
 };
 
 # ------------------------------------------------------------------

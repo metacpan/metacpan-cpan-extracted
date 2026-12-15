@@ -309,13 +309,14 @@ subtest 'Recorded DOT layout variants from the old compatibility fixes' => sub {
             push @drawn_labels, $args{name};
             return $draw_name->($gd, %args);
         };
+        # Keep decimal coordinates away from integer pixel boundaries.
         local *GraphViz::as_text = sub { return <<'DOT' };
 digraph test {
     graph [bb="0,0,164.25,180.75",
         ratio=fill];
     node1 [height=0.5,
         label="biological_process\nGO:0008150",
-        pos="82.125,148.25",
+        pos="82.125,148.5",
         width=1.75];
     node2 [width="2.25",
         label="Test process with wrapped \

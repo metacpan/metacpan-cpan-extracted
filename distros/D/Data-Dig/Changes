@@ -1,0 +1,25 @@
+Revision history for Data-Dig
+
+0.026  2026-12-15
+    [Changed]
+    - Add SUPPORT and SOURCE sections to the POD, and link to the Perl
+      licenses from COPYRIGHT AND LICENSE (#54)
+    [Fixed]
+    - Expect Perl's own error for a method called on 0 as the Perl running
+      the tests words it, so they pass on blead's new wording (#53)
+    [Internal]
+    - Ship a short CONTRIBUTING.md, with a paragraph on AI use, and add
+      AGENTS.md and CLAUDE.md for coding agents, which don't ship (#58)
+    - Test every Perl on each push, and merge reviewed pull requests by
+      GitHub's auto-merge in place of the merge-when-green label, now the
+      repository is public (#59)
+    - Run prove with -r in CONTRIBUTING.md and AGENTS.md, as CI does (#62)
+
+0.025_01  2026-12-12
+    [Added]
+    - First release, a trial: dig and dig_m walk a chain of methods, hash
+      keys and array indexes, stopping at the first undef, with
+      Data::Dig::FromRuby on where dig differs from Ruby's (#50)
+    [Internal]
+    - Versions 0.001 to 0.024 were never released; their history is in git
+      and the GitHub issues (#50)

@@ -103,7 +103,7 @@ $Mail::Mbox::MessageParser::Config{'max_multipart_lookahead'} =
 
   write_binary($mailbox_filename, $mailbox);
 
-  my $file_handle = FileHandle::Unget->new($mailbox_filename);
+  my $file_handle = FileHandle->new($mailbox_filename);
   my $folder_reader = new_reader($mailbox_filename, $file_handle);
 
   my $email = $folder_reader->read_next_email();
@@ -135,7 +135,7 @@ sub read_emails
 {
   my $filename = shift;
 
-  my $file_handle = FileHandle::Unget->new($filename);
+  my $file_handle = FileHandle->new($filename);
   my $folder_reader = new_reader($filename, $file_handle);
 
   my @read;

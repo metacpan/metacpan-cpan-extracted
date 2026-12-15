@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define SHM_API_VERSION 5u
+#define SHM_API_VERSION 6u
 #define SHM_API_LAYOUT_VERSION 10u
 #define SHM_API_DEFAULT_TIMEOUT_MS 5000u
 #define SHM_API_DEFAULT_TTL UINT32_MAX
@@ -104,6 +104,10 @@ ShmStatus shm_mapping_file(const ShmMapping *map, uint64_t *dev, uint64_t *ino);
 /* Each lane uses its own context serially. Zero selects the default lock-wait
  * budget. A context pins every mapping it uses until it is freed. */
 ShmCtx *shm_ctx_new(uint32_t timeout_ms);
+/* Set the lock-wait budget for subsequent calls on this lane. Zero restores
+ * its creation budget. A negative budget or NULL ctx returns SHM_INVALID
+ * without changing the budget. Otherwise returns SHM_OK. */
+ShmStatus shm_ctx_set_timeout_ns(ShmCtx *ctx, int64_t timeout_ns);
 void shm_ctx_free(ShmCtx *ctx);
 /* Release an idle lane's reader slots and mapping pins. SHM_AGAIN indicates
  * a held writer or an active guard. Recovery of a stuck lane requires exit. */

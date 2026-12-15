@@ -1167,7 +1167,7 @@ static inline int shm_rwlock_wrlock(ShmHandle *h) {
         /* ACQUIRE, or ARM64 may read it after the scan below and wait on a
          * bump it has already missed, until the timeout. */
         uint32_t v = __atomic_load_n(&hdr->drain_seq, __ATOMIC_ACQUIRE);
-        int busy = 0;
+        int busy = 0, probed = 0;
         for (uint32_t w = 0; w < SHM_OCC_WORDS; w++) {
             uint64_t word = __atomic_load_n(&h->mapping->occ[w], __ATOMIC_SEQ_CST);
             while (word) {
@@ -1177,12 +1177,21 @@ static inline int shm_rwlock_wrlock(ShmHandle *h) {
                 if (rd == 0) continue;
                 uint32_t pid = __atomic_load_n(&h->mapping->reader_slots[i].pid, __ATOMIC_ACQUIRE);
                 if (pid == 0) continue;                     /* stale rdepth on a freed slot */
-                if (probe && !shm_pid_alive(pid)) {
-                    /* Dead reader: drop its pid; leave the occ bit, not to race a claimant. */
-                    uint32_t ep = pid;
-                    __atomic_compare_exchange_n(&h->mapping->reader_slots[i].pid, &ep, 0,
-                            0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
-                    continue;
+                if (probe) {
+                    /* Even a short wait gets to reclaim a dead reader. Check the
+                     * deadline between /proc probes when many slots are busy. */
+                    if (probed && shm_wait_expired(h)) {
+                        shm_rwlock_wrunlock(h);
+                        return 0;
+                    }
+                    probed = 1;
+                    if (!shm_pid_alive(pid)) {
+                        /* Dead reader: drop its pid; leave the occ bit, not to race a claimant. */
+                        uint32_t ep = pid;
+                        __atomic_compare_exchange_n(&h->mapping->reader_slots[i].pid, &ep, 0,
+                                0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
+                        continue;
+                    }
                 }
                 busy = 1;
             }
@@ -1272,7 +1281,7 @@ static inline uint32_t shm_seqlock_read_begin(ShmHandle *h) {
                     if (shm_wait_expired(h)) return s;
                     continue;
                 }
-                shm_recover_stale_lock(h, val);
+                if (!shm_recover_stale_lock(h, val) && shm_wait_expired(h)) return s;
                 spin = 0;
                 continue;
             }
@@ -3909,7 +3918,7 @@ static int SHM_FN(get)(ShmHandle *h,
             uint32_t local_vl = SHM_STR_LEN(local_vlen_packed);
             uint32_t local_voff = __atomic_load_n(&nodes[local_idx].val_off, __ATOMIC_RELAXED);
             if (h->ctx.deadline_ns && local_vl > h->ctx.copy_limit) {
-                if (shm_seqlock_read_retry(&hdr->seq, seq)) continue;
+                if (shm_seqlock_read_retry(&hdr->seq, seq)) goto torn;
                 *out_len = local_vl;
                 h->ctx.error = ENOBUFS;
                 SHM_GET_RETURN(0);
@@ -3923,7 +3932,7 @@ static int SHM_FN(get)(ShmHandle *h,
             } else {
                 if (local_voff < SHM_ARENA_MIN_ALLOC || (uint64_t)local_voff + local_vl > arena_cap) {
                     /* Retry only if seq moved (torn); stable corruption reads as zeros. */
-                    if (shm_seqlock_read_retry(&hdr->seq, seq)) continue;
+                    if (shm_seqlock_read_retry(&hdr->seq, seq)) goto torn;
                     if (h->ctx.deadline_ns) {
                         h->ctx.error = EILSEQ;
                         SHM_GET_RETURN(0);
@@ -3950,7 +3959,7 @@ static int SHM_FN(get)(ShmHandle *h,
                 if (local_vl >= SHM_READ_TORN_BIG && pass < SHM_READ_TRIES_UNLOCKED - 1)
                     pass = SHM_READ_TRIES_UNLOCKED - 1;
 #endif
-                continue;
+                goto torn;
             }
 
             shm_lru_mark(h, local_idx);
@@ -3964,8 +3973,11 @@ static int SHM_FN(get)(ShmHandle *h,
             SHM_GET_RETURN(1);
         }
 
-        if (shm_seqlock_read_retry(&hdr->seq, seq)) continue;
-        SHM_GET_RETURN(0);
+        if (!shm_seqlock_read_retry(&hdr->seq, seq)) SHM_GET_RETURN(0);
+torn:
+        /* A live read can spend its budget before the read-lock fallback.
+         * Buffer-growth retries above do not imply contention. */
+        if (!h->ctx.readonly && shm_wait_expired(h)) SHM_GET_RETURN(0);
     }
 #undef SHM_GET_RETURN
 }
@@ -4000,7 +4012,6 @@ static int SHM_FN(exists)(ShmHandle *h,
             if (!shm_rwlock_rdlock(h)) return 0;
             locked = 1;
         }
-        if (pass && h->ctx.readonly && shm_wait_expired(h)) return 0;
         uint32_t seq = shm_seqlock_read_begin(h);
         if (h->ctx.error) {
             if (locked) shm_rwlock_rdunlock(h);
@@ -4020,9 +4031,9 @@ static int SHM_FN(exists)(ShmHandle *h,
             if (exp != 0 && shm_now() >= exp) found = 0;
         }
 
-        if (shm_seqlock_read_retry(&hdr->seq, seq)) continue;
+        if (shm_seqlock_read_retry(&hdr->seq, seq) && !shm_wait_expired(h)) continue;
         if (locked) shm_rwlock_rdunlock(h);
-        return found;
+        return !h->ctx.error && found;
     }
 }
 

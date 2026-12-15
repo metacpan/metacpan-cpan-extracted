@@ -4,6 +4,7 @@
 # files.
 
 use strict;
+use warnings;
 
 use File::Temp qw(tempfile);
 use Test::More;
@@ -12,8 +13,6 @@ use Mail::Mbox::MessageParser;
 use Mail::Mbox::MessageParser::Config;
 use Test::Utils;
 use FileHandle;
-
-eval 'require Storable;';
 
 my @files = <t/mailboxes/mailarc-1*.txt>;
 
@@ -27,8 +26,6 @@ foreach my $filename (@files)
 
   SKIP:
   {
-    skip('Storable not installed',2) unless defined $Storable::VERSION;
-
     InitializeCache($filename);
 
     TestImplementation($filename,1,0);
@@ -58,7 +55,7 @@ sub TestImplementation
     if $enable_cache;
 
   my $folder_reader =
-      new Mail::Mbox::MessageParser( {
+      Mail::Mbox::MessageParser->new( {
         'file_name' => $filename,
         'file_handle' => undef,
         'enable_cache' => $enable_cache,

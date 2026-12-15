@@ -15,8 +15,6 @@ use Mail::Mbox::MessageParser::Config;
 use Test::Utils;
 use FileHandle;
 
-eval { require Storable; };
-
 my @files = grep { $_ ne 't/mailboxes/vm-emacs.txt' } <t/mailboxes/*.txt>;
 
 plan (tests => 3 * scalar (@files));
@@ -27,8 +25,6 @@ foreach my $filename (@files)
 
   SKIP:
   {
-    skip('Storable not installed', 1) unless defined $Storable::VERSION;
-
     InitializeCache($filename);
 
     TestImplementation($filename, 1, 0);

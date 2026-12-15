@@ -43,9 +43,9 @@
 
 ## 1. AmberDB Nedir?
 
-`AmberDB`, Perl için geliştirilmiş; **Berkeley DB (`DB_File`) üzerinde çalışan, şema güdümlü (schema-driven), önceden hesaplanmış ters indekslemeye (precomputed inverted indexing), ACID uyumlu işlem (transaction) motoruna ve Strict 2PL kilit desteğine sahip** yüksek başarımlı bir NoSQL veritabanı motorudur.
+**AmberDB**, **Perl ile geliştirilmiş yüksek performanslı, eksiksiz ve hepsi-bir-arada bir veritabanı platformudur**. Harici bir veritabanı servisini sarmalamak yerine; Strict 2PL destekli kalıcı ACID işlemleri (undo günlüğü ve çökme kurtarma), isteğe bağlı nesne/hash eşlemeyi (`inflate` / `deflate`), şema güdümlü tablolar arası sorgulamayı (`rdbm`), ayrı alt tablo ve karmaşık SQL `JOIN`'leri gerektirmeden küçük bir şema ayarıyla çözülen 1'e çok tekrar eden blokları (`repeat_start` / `repeat_ids`), çok dilli tam metin arama ile AJAX otomatik tamamlamayı, facet filtrelemeyi, sıcak/soğuk öncelik sıralamasını, TTL oturum/önbellek depolamayı, yedeklemeyi ve bağımsız CLI konsolunu ayrı bir SQL, arama veya önbellek sunucusu gerektirmeden uygulama içi tek bir motorda birleştirir.
 
-Geliştirici açısından AmberDB, harici bir veritabanı sunucusu kurulumu ve bakımı gerektirmeyen; tek bir satır CRUD çağrısıyla tüm ilişkili arama, eşleştirme, facet filtreleme, sıralama ve URL slug eşleşmelerini senkronize eden bütünleşik bir veri katmanıdır.
+Geliştirici açısından tek bir CRUD çağrısı, saf Perl ile uygulanan tüm türetilmiş indeksleri (ileri/ters indeksler, önek/iç-ek ağaçları, sıralama tamponları, facet'ler, sıcak/soğuk katmanlar ve URL slug eşleşmeleri) otomatik olarak senkronize eder. `DB_File`, yalnızca Berkeley DB'nin `$DB_HASH` erişim yöntemini (`put`, `get`, `del`, `sync`, `seq` ve `fd`) kullanan minimal bir kalıcı anahtar-değer depolama katmanı olarak görev yapar; B-Tree veya yerleşik indeksleme mekanizmaları kullanılmaz.
 
 ### Dahili Mimari
 
@@ -71,6 +71,21 @@ AmberDB, harici üçüncü parti kütüphanelere bağımlı olmaksızın kendi i
 ---
 
 ## 2. Hızlı Başlangıç
+
+### 2.0 Kurulum (CPAN ve Windows)
+
+```bash
+# CPAN üzerinden kurulum (Linux, macOS, Windows Strawberry / MSYS2)
+cpanm AmberDB
+# veya
+cpan AmberDB
+```
+
+Windows ortamında Perl kurulu olmadan doğrudan terminalden çalışmak için [GitHub Releases](https://github.com/marufcetin/amberdb/releases) üzerinden `amberdb-win64.zip` paketini indirip bir dizine (ör. `C:\amberdb`) açabilir ve kullanıcı `PATH` değişkenine ekleyebilirsiniz:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", $env:Path + ";C:\amberdb", "User")
+```
 
 ### 2.1 Nesne Oluşturma
 
@@ -682,17 +697,11 @@ my $txn = $adb->transact_end(); # Hata varsa otomatik rollback, yoksa commit
 
 ### 5.6 Günlük Sürekli Yedekleme Günlükleri (Daily Backup Logs - `recs_back`)
 
-Basit mod şemadan bağımsız olduğundan, **metin tabanlı sürekli denetim ve kurtarma akışı (`recs_back`)** basit modda da varsayılan olarak devrededir.
+Basit mod şemadan bağımsız olduğundan, **sürekli denetim ve kurtarma akışı (`recs_back`)** basit modda da varsayılan olarak devrededir.
 
-Basit modun düz dizin yapısı gereği ayrı bir `backup/` veya `YYYY/` alt klasörü oluşturulmaz; yapılan her `insert_id` (`add`), `update_id` (`edit`) ve `delete_id` (`del`) işlemi doğrudan tablolarla aynı dizinde bulunan **`$dbase_dir/YYYY-MM-DD.csv`** günlük dosyasına CSV formatında işlenir:
+Basit modun düz dizin yapısı gereği ayrı bir `backup/` veya `YYYY/` alt klasörü oluşturulmaz; yapılan her `insert_id`, `insert_list` (`add`), `update_id`, `update_list` (`edit`), `update_field` ve `delete_id`, `delete_list` (`del`) işlemi doğrudan tablolarla aynı dizinde bulunan **`$dbase_dir/YYYY-MM-DD.backup`** günlük dosyasına 8 sütunlu Base64-TSV journal formatında işlenir ve `$adb->journal_read($backup_file)` ile kayıpsız çözülebilir:
 
-```text
-2026-08-31 14:30:00    admin    add     sessions    sess_token_99999    Aktif\x1f192.168.1.50
-2026-08-31 14:31:15    admin    edit    sessions    sess_token_99999    Kapali\x1f192.168.1.50
-2026-08-31 14:32:00    admin    del     sessions    sess_token_99999    
-```
-
-- İstenirse `cfg => { no_backup => 1 }` veya `$adb->config(no_backup => 1)` ile yedekleme günlükleri devre dışı bırakılabilir.
+- İstenirse `cfg => { no_backup => 1 }` veya `$adb->config(no_backup => 1)` ile (ya da tablo şeması / `.dbase` grubunda `no_backup => 1` vererek) yedekleme günlükleri devre dışı bırakılabilir. Not: Global `use_ramdisk => 3` ayarı yedeklemeyi otomatik kapatmaz; geçici oturum/önbellek instance'larında `no_backup => 1` açıkça verilmelidir.
 - Özel bir yedek dizini tanımlanmak istendiğinde `path => { backup_dir => "/harici/yedek/yolu" }` verilebilir.
 
 ---
@@ -744,7 +753,7 @@ Bu çift nesneli mimari sayesinde:
 | **Alana Göre Filtre (`field_fetch`)** | `.fld` İndeksli $O(1)$ | Sıralı Dosya Taraması |
 | **Tam Metin Arama (`search_table`)** | `.src` Ters İndeksli | Sıralı Dosya Taraması (Türkçe Normalizasyonlu) |
 | **ACID İşlemler (`transact_*`)** | Desteklenir (İndeks Geri Alma Dahil) | **Desteklenir (Ham Veri Geri Alma)** |
-| **Sürekli Yedekleme Akışı (`recs_back`)** | Desteklenir (`backup/YYYY/`) | **Desteklenir (Aynı Dizinde `YYYY-MM-DD.csv`)** |
+| **Sürekli Yedekleme Akışı (`recs_back`)** | Desteklenir (`backup/YYYY/*.backup`) | **Desteklenir (Aynı Dizinde `YYYY-MM-DD.backup`)** |
 | **İkincil İndeksler (`.inx, .fld, .src, .fac`)** | Oluşturulur ve Güncellenir | **Oluşturulmaz (Sıfır İndeks Maliyeti)** |
 | **URL Slug Rewrite (`.slg`)** | Otomatik Üretilir | Devre Dışı |
 | **Denetim İzi (`.aut`) ve Arşiv (`.del`)** | Şema Kuralına Göre Tutulur | Devre Dışı |
@@ -1758,7 +1767,7 @@ AmberDB'nin çalışma modunu değiştirmek ve yapılandırma bayraklarını gü
 # Toplu veya tekli yapılandırma ataması (Önerilen)
 $adb->config(
     no_write     => 1,            # Bakım modu: Tüm yazma işlemlerini engelle
-    no_backup    => 1,            # Tüm tablolar için günlük CSV denetim yedeklerini kapat
+    no_backup    => 1,            # Tüm tablolar için günlük Base64-TSV .backup denetim yedeklerini kapat
     use_simple   => 1,            # İndekssiz doğrudan yazım modu (İkincil indeksler devre dışı bırakılır)
     keys_only    => 1,            # read_all çağrılarında sadece ID'leri döndür
     ramdisk_size => '1024M',      # RAM-Disk (tmpfs/APFS/ImDisk) boyutu (Varsayılan: 512M)
@@ -1979,15 +1988,15 @@ print $gecmis_html;
 #     edit    2026-08-14 11:30    editor_ali
 ```
 
-### 17.2 Sürekli Değişiklik Akışı (Continuous Recovery Stream - `YYYY-MM-DD.csv`)
-AmberDB yapılan her `insert`, `modify` ve `delete` işlemini kronolojik zaman-serisi olarak `backup/YYYY/YYYY-MM-DD.csv` dosyasına otomatik olarak ekler (append-only).
+### 17.2 Sürekli Değişiklik Akışı (Continuous Recovery Stream - `YYYY-MM-DD.backup`)
+AmberDB yapılan her tekli ve toplu `insert`, `modify`, `update_field` ve `delete` işlemini kronolojik zaman-serisi olarak `backup/YYYY/YYYY-MM-DD.backup` (veya `use_simple` modunda `$dbase_dir/YYYY-MM-DD.backup`) dosyasına Base64-TSV journal formatında otomatik olarak ekler (append-only).
 
-Her satır tab ayrılmış (`\t`) olarak şu sütun yapısında yazılır:
-`[Zaman Damgası] \t [Kullanıcı] \t [İşlem] \t [Tablo] \t [Kayıt ID] \t [Paketlenmiş Değerler]`
+Her satır 8 sütunlu standart journal biçiminde (`epoch\ttype\ttableid\tuser\tkey\taction\tpos\tbase64_abr_payload`) yazılır ve `$adb->journal_read($backup_file)` ile okunabilir.
 
 Bu akışı devre dışı bırakmak için:
-* **Tablo Şemasında (Tablo Bazlı):** Şema dosyasına `no_backup => 1` eklenirse sadece o tablo için yedekleme kapatılır.
-* **Genel Düzeyde (Tüm Tablolar):** `$adb->config(no_backup => 1);` tanımlanırsa tüm tablolar için yedekleme kapatılır.
+* **Tablo Şemasında veya `.dbase` Grubunda (Tablo Bazlı):** Tablo şemasına (veya üst `.dbase` grup şemasına kalıtım için) `no_backup => 1` eklenirse sadece o tablo/grup için yedekleme kapatılır.
+* **Kademe 3 Uçucu RAM-Disk (Otomatik):** Tablo şemasında `use_ramdisk => 3` tanımlanması otomatik olarak `no_backup => 1` uygular.
+* **Genel Düzeyde (Tüm Tablolar):** `cfg => { no_backup => 1 }` veya `$adb->config(no_backup => 1);` tanımlanırsa tüm tablolar için yedekleme kapatılır (oturum/önbellek depoları için önerilir).
 
 ### 17.3 Native Veritabanı Arşivi (`.amberdb` Dump & Restore)
 AmberDB, tüm şemaları (`schema/*.table`, `schema/*.dbase`) ve otoriter veri dosyalarını (`tables/*.db`, `tables/*.del`, `tables/*.aut`, `tables/*.cnt`) SHA-256 doğrulama özetleriyle birlikte fiziksel dizin yapısıyla birebir örtüşen sıkıştırılmış tek bir **`.amberdb`** arşiv dosyası olarak yedekler ve geri yükler.

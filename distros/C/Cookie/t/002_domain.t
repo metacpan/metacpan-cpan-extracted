@@ -7,7 +7,7 @@ BEGIN
     use open ':std' => ':utf8';
     use Test::More;
     use vars qw( $DEBUG );
-    use_ok( 'Cookie::Domain' );
+    use_ok( 'Cookie::Domain' ) || BAIL_OUT( 'Unable to load Cookie::Domain' );
     our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
     require( "./t/env.pl" ) if( -e( "t/env.pl" ) );
 };

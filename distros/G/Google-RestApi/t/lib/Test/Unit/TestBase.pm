@@ -32,8 +32,11 @@ sub startup : Tests(startup) {
 
   if ($ENV{GOOGLE_RESTAPI_LOGGER} && (my $appender = Log::Log4perl->appender_by_name('UnitTestCapture'))) {
     $appender->file_switch($exchange_path);
+    $self->{capture_path} = $exchange_path;
     $self->capture_exchanges;
-  } elsif (-f $exchange_path) {
+  } elsif (-s $exchange_path) {
+    # -s, not -f: classes that never call the api capture an empty file, and
+    # YAML::Syck dies loading one, so empty is treated as missing (rt #176374).
     # normalize the exchanges that we previously collected.
     for (LoadFile($exchange_path)) {
       my $source = delete $_->{source};
@@ -82,6 +85,10 @@ sub shutdown : Tests(shutdown) {
   my $self = shift;
   eval { $self->delete_mock_spreadsheets unless $self->dont_create_mock_spreadsheets; };
   $self->_sub_restore();
+  # a class that never called the api captured nothing, so don't leave an
+  # empty exchanges file behind to be shipped.
+  my $capture_path = delete $self->{capture_path};
+  unlink $capture_path if $capture_path && -z $capture_path;
   return;
 }
 

@@ -1,0 +1,109 @@
+---
+abstract: 'AWS Lambda durable functions in Perl.'
+author:
+  - 'ICHINOSE Shogo <shogo82148@gmail.com>'
+build_requires:
+  Plack: '1.0047'
+  Test::Deep: '1.128'
+  Test::More: '0.98'
+  Test::TCP: '2.19'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.1.29, CPAN::Meta::Converter version 2.150013'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: AWS-Lambda-DurableExecution
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  AWS::Lambda::DurableExecution:
+    file: lib/AWS/Lambda/DurableExecution.pm
+    version: v0.1.0
+  AWS::Lambda::DurableExecution::BatchResult:
+    file: lib/AWS/Lambda/DurableExecution/BatchResult.pm
+  AWS::Lambda::DurableExecution::Callback:
+    file: lib/AWS/Lambda/DurableExecution/Callback.pm
+  AWS::Lambda::DurableExecution::Client:
+    file: lib/AWS/Lambda/DurableExecution/Client.pm
+  AWS::Lambda::DurableExecution::Context:
+    file: lib/AWS/Lambda/DurableExecution/Context.pm
+  AWS::Lambda::DurableExecution::Error:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::Callback:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::Checkpoint:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::ChildContext:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::Execution:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::GetExecutionState:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::Invocation:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::Invoke:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::NonDeterministic:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::Step:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::StepInterrupted:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::Validation:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Error::WaitForCondition:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Retry:
+    file: lib/AWS/Lambda/DurableExecution/Retry.pm
+  AWS::Lambda::DurableExecution::Serdes:
+    file: lib/AWS/Lambda/DurableExecution/Serdes.pm
+  AWS::Lambda::DurableExecution::State:
+    file: lib/AWS/Lambda/DurableExecution/State.pm
+  AWS::Lambda::DurableExecution::StepContext:
+    file: lib/AWS/Lambda/DurableExecution/Context.pm
+  AWS::Lambda::DurableExecution::Suspend:
+    file: lib/AWS/Lambda/DurableExecution/Error.pm
+  AWS::Lambda::DurableExecution::Test::CloudRunner:
+    file: lib/AWS/Lambda/DurableExecution/Test/CloudRunner.pm
+  AWS::Lambda::DurableExecution::Test::History:
+    file: lib/AWS/Lambda/DurableExecution/Test/History.pm
+  AWS::Lambda::DurableExecution::Test::LocalRunner:
+    file: lib/AWS/Lambda/DurableExecution/Test/LocalRunner.pm
+  AWS::Lambda::DurableExecution::Test::MemoryService:
+    file: lib/AWS/Lambda/DurableExecution/Test/MemoryService.pm
+  AWS::Lambda::DurableExecution::Test::Operation:
+    file: lib/AWS/Lambda/DurableExecution/Test/Operation.pm
+  AWS::Lambda::DurableExecution::Test::Result:
+    file: lib/AWS/Lambda/DurableExecution/Test/Result.pm
+requires:
+  Digest::MD5: '0'
+  Digest::SHA: '0'
+  Encode: '0'
+  HTTP::Tiny: '0.076'
+  IO::Socket::SSL: '1.56'
+  JSON::XS: '4.0'
+  MIME::Base64: '0'
+  Net::SSLeay: '1.49'
+  Storable: '0'
+  Time::HiRes: '0'
+  perl: '5.026000'
+resources:
+  bugtracker: https://github.com/shogo82148/p5-aws-lambda-durable-execution/issues
+  homepage: https://github.com/shogo82148/p5-aws-lambda-durable-execution
+  repository: https://github.com/shogo82148/p5-aws-lambda-durable-execution.git
+version: 0.1.0
+x_contributors:
+  - 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

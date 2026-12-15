@@ -1,6 +1,6 @@
 package Locale::Simple::PO2JSON;
 # ABSTRACT: Convert a gettext PO file to the JSON data Locale::Simple reads in the browser
-our $VERSION = '0.200';
+our $VERSION = '0.201';
 
 use strict;
 use warnings;
@@ -180,7 +180,7 @@ Locale::Simple::PO2JSON - Convert a gettext PO file to the JSON data Locale::Sim
 
 =head1 VERSION
 
-version 0.200
+version 0.201
 
 =head1 SYNOPSIS
 
@@ -232,7 +232,7 @@ Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2026 by Torsten Raudssus L<https://raudssus.de/>.
+This software is Copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software, licensed under:
 

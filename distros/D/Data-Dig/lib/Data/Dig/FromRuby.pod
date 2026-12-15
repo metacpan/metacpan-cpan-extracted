@@ -1,0 +1,77 @@
+=head1 NAME
+
+Data::Dig::FromRuby - where Data::Dig differs from Ruby's dig, and why
+
+=head1 DESCRIPTION
+
+L<Data::Dig>'s C<dig> takes its name from Ruby's C<dig>, which also walks
+keys and indexes and stops at the first C<nil>, as C<dig> stops at the first
+C<undef>. Where the two differ, it is on purpose:
+
+=over 4
+
+=item * A step can be a method call, which is what C<dig> is for. Ruby's steps
+are only keys, indexes and member names.
+
+=item * An integer-like string, such as C<'1'>, is an array index, since Perl
+draws no line between strings and numbers and steps often come from C<qw()>.
+Ruby takes only Integers.
+
+=item * A fractional index croaks, since reading index 1 for C<1.9> would hide
+a bug. Ruby truncates a Float.
+
+=item * With no steps, the start is returned, since steps may come from data
+and an empty list means "here". Ruby raises C<ArgumentError>.
+
+=item * A stop returns an empty list in list context, as a bare C<return>
+does, and the last step runs in the caller's context, so a list comes back
+whole; see L<Data::Dig/Context>. Ruby returns C<nil>.
+
+=item * An C<undef> or reference step croaks before the walk, even when the
+start is C<undef>, since a broken list of steps is a bug whatever the data
+holds. Ruby never looks at steps after a stop.
+
+=item * A missing method throws, since it is a bug rather than an absent
+value. Ruby's C<Struct#dig> and C<OpenStruct#dig> return C<nil> for a missing
+member.
+
+=item * A value that can't be dug throws Perl's own error, naming the step, so
+it reads as the plain chain's would; see L<Data::Dig/Exceptions>. Ruby raises
+C<TypeError: X does not have #dig method>.
+
+=item * A value's own C<dig> method is never handed the rest of the steps, as
+Ruby's is. Finding it would need a C<can> check, which breaks C<AUTOLOAD>, and
+handing over would leave the stop rule, the context and the errors to someone
+else's code. A class that wants this walk can import C<dig> as a method.
+
+=back
+
+A key step reads a tied hash through its C<FETCH>, so a tied hash with a
+default gives that default, as Ruby's C<Hash#dig> gives a hash's default.
+
+=head1 SEE ALSO
+
+L<Data::Dig>
+
+=head1 SUPPORT
+
+Report bugs at L<https://github.com/tmhall/perl-Data-Dig/issues>.
+
+=head1 SOURCE
+
+L<https://github.com/tmhall/perl-Data-Dig>
+
+=head1 AUTHOR
+
+Miller Hall E<lt>tmhall@cpan.orgE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by Miller Hall E<lt>tmhall@cpan.orgE<gt>.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself.
+
+See L<https://dev.perl.org/licenses/>
+
+=cut

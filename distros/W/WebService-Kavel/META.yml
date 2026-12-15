@@ -1,0 +1,33 @@
+---
+abstract: 'Perl Streamable HTTP MCP, LRC cue, and 4K AI video/image client for Kavel'
+author:
+  - 'Kavel Studio <support@kavel.ai>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.98'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: WebService-Kavel
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  HTTP::Tiny: '0.056'
+  IO::Socket::SSL: '1.56'
+  JSON::PP: '0'
+  Net::SSLeay: '1.49'
+  Time::HiRes: '0'
+  perl: '5.014'
+resources:
+  bugtracker: https://github.com/CodeByJJ/kavel-perl/issues
+  homepage: https://www.kavel.ai/video/veo-3-1
+  repository: https://github.com/CodeByJJ/kavel-perl.git
+version: '0.20'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

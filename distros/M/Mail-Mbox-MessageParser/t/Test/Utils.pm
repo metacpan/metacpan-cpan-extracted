@@ -1,9 +1,10 @@
 package Test::Utils;
 
 use strict;
+use warnings;
 use Exporter;
 use Test::More;
-use FileHandle::Unget;
+use FileHandle;
 use File::Path qw( remove_tree );
 use File::Spec::Functions qw( :ALL );
 use File::Temp;
@@ -69,10 +70,10 @@ sub InitializeCache
 
   Mail::Mbox::MessageParser::SETUP_CACHE({'directory' => $cache_file});
 
-  my $filehandle = new FileHandle::Unget($filename);
+  my $filehandle = FileHandle->new($filename);
 
   my $folder_reader =
-      new Mail::Mbox::MessageParser( {
+      Mail::Mbox::MessageParser->new( {
         'file_name' => $filename,
         'file_handle' => $filehandle,
         'enable_cache' => 1,
@@ -92,9 +93,6 @@ sub InitializeCache
   $filehandle->close();
 
   Mail::Mbox::MessageParser::MetaInfo::WRITE_CACHE();
-
-  die "Couldn't initialize cache: Storable version not defined"
-    unless defined $Storable::VERSION;
 
   # Check that the cache is actually there
   die "Couldn't initialize cache: Not modified so nothing written"
@@ -128,7 +126,7 @@ sub No_such_file_or_directory
 
   local $!;
 
-  my $foo = new FileHandle;
+  my $foo = FileHandle->new;
   $foo->open($filename);
 
   die q{Couldn't determine local text for "No such file or directory"}

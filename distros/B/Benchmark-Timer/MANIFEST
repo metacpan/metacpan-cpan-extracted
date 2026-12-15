@@ -4,17 +4,18 @@ MANIFEST
 Makefile.PL
 README.md
 delta.pl
-TODO
 
 # The module files
 lib/Benchmark/Timer.pm
+lib/Benchmark/Timer/Compare.pm
 
 # Tests
 t/01_basic.t
 t/02_skip.t
-t/03_statistical.t
 t/04_reports.t
 t/05_measure_trim.t
+t/06_synopsis.t
+t/07_compare.t
 t/99_errors.t
 
 # Author tests

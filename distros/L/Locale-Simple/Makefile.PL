@@ -40,7 +40,7 @@ my %WriteMakefileArgs = (
     "Test::Regression" => 0,
     "Test::Warn" => 0
   },
-  "VERSION" => "0.200",
+  "VERSION" => "0.201",
   "test" => {
     "TESTS" => "t/*.t"
   }

@@ -49,7 +49,7 @@
             "Getopt::EX::Config" : "1.01",
             "Getopt::Long::Bash" : "v2.1.0",
             "Term::ReadKey" : "0",
-            "Text::ANSI::Highlight" : "0.03",
+            "Text::ANSI::Highlight" : "0.05",
             "perl" : "5.016"
          }
       },
@@ -62,11 +62,11 @@
    "provides" : {
       "App::nup" : {
          "file" : "lib/App/nup.pm",
-         "version" : "2.00"
+         "version" : "2.01"
       },
       "App::optex::up" : {
          "file" : "lib/App/optex/up.pm",
-         "version" : "2.00"
+         "version" : "2.01"
       }
    },
    "release_status" : "stable",
@@ -81,7 +81,7 @@
          "web" : "https://github.com/tecolicom/App-nup"
       }
    },
-   "version" : "2.00",
+   "version" : "2.01",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>",
       "renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>"

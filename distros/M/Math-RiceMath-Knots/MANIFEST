@@ -1,0 +1,35 @@
+.perlcriticrc
+.perltidyrc
+MANIFEST
+Makefile.PL
+lib/Math/RiceMath/Knots.pm
+lib/Math/RiceMath/Knots/Alexander.pm
+lib/Math/RiceMath/Knots/Braid.pm
+lib/Math/RiceMath/Knots/Braids.pm
+lib/Math/RiceMath/Knots/Colorings.pm
+lib/Math/RiceMath/Knots/Error.pm
+lib/Math/RiceMath/Knots/Pd.pm
+lib/Math/RiceMath/Knots/Poly.pm
+t/00-dist.t
+t/12-braid.t
+t/13-poly.t
+t/14-alexander.t
+t/15-colorings.t
+t/lib/Fixture.pm
+lib/Math/RiceMath/Knots/Dehornoy.pm
+lib/Math/RiceMath/Knots/Diagram.pm
+lib/Math/RiceMath/Knots/Bracket.pm
+t/16-dehornoy.t
+lib/Math/RiceMath/Knots/Homfly.pm
+lib/Math/RiceMath/Knots/Moves.pm
+t/17-homfly.t
+examples/example.pl
+t/20-docs.t
+t/21-dist.t
+Changes
+LICENSE
+README.md
+t/fixtures/exact.tsv
+t/22-pod.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

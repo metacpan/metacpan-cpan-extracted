@@ -1,6 +1,6 @@
 # Generated from Makefile.PL using makefilepl2cpanfile
 
-requires 'perl', '5.016003';
+requires 'perl', '5.010';
 
 requires 'Carp';
 requires 'Exporter';
@@ -13,7 +13,7 @@ requires 'Test::More';
 recommends 'Future', '0.33';
 
 on 'test' => sub {
-	requires 'Class::Simple';
+	requires 'Class::Accessor';
 	requires 'IPC::System::Simple';
 	requires 'Readonly';
 	requires 'Test::DescribeMe';
@@ -21,7 +21,6 @@ on 'test' => sub {
 	requires 'Test::Most';
 	requires 'Test::Needs';
 	requires 'Test::Strict';
-	requires 'Test::Vars';
 	requires 'Test::Warnings';
 };
 

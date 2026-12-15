@@ -115,7 +115,9 @@ is formatted, and perlier warns:
 ```
 
 That is mostly syntax the grammar does not know, such as a keyword a
-module adds. If the file fails even so, it stays as it is, and perlier
+module adds, or a file that exits while compiled, as
+`use Test::More skip_all => ...` does: perl never sees the code after
+that, so only what the tokens prove changes there. If the file fails even so, it stays as it is, and perlier
 says why and exits 2: say, the original does not compile because a module
 is missing. An unformatted file is better than a broken one.
 
@@ -133,9 +135,41 @@ Besides layout, perlier changes only this:
 - A `<<~` heredoc's body moves with the indentation of its line; its
   value stays the same.
 
-Regexes, POD, other heredoc bodies, `format` pictures and what follows
-`__END__` or `__DATA__` stay byte for byte; strings and comments keep
-their text, and a `# line 42 "file"` directive its column.
+Regexes, POD (but its Perl examples, see below), other heredoc bodies,
+`format` pictures and what follows `__END__` or `__DATA__` stay byte for
+byte; strings and comments keep their text, and a `# line 42 "file"`
+directive its column.
+
+### Examples in POD
+
+As Prettier formats the code in Markdown, perlier formats the examples
+in POD, its verbatim paragraphs; those in a row are one. They are Perl,
+as on MetaCPAN, unless `=for highlighter` names another language for the
+examples after it:
+
+```pod
+=for highlighter language=shell
+
+  perl Makefile.PL && make test
+
+=for highlighter perl
+```
+
+An example keeps its indentation and is formatted at the width beside
+it. It is proven by itself, by its tokens alone, and never compiled:
+compiling runs code (`use`, `BEGIN`), which documentation does not mean
+to run. An example whose change the tokens cannot prove stays as
+written. One that does not read as Perl does too, with a warning that
+leaves the exit code alone:
+
+```
+[warn] lib/My/App.pm:30: POD block is not Perl; mark it with =for highlighter language=...
+```
+
+`.pod` files are formatted too: their examples, nothing else.
+
+A program that prints its own POD, as with `pod2usage`, prints the
+formatted examples.
 
 ## Examples
 

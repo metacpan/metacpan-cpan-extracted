@@ -1,5 +1,25 @@
 Revision history for Perl extension Text-ANSI-Highlight
 
+0.05 2026-12-14T11:11:26Z
+
+    - The default style of pandoc and skylighting is ajisai, a theme
+      of this distribution: pygments without yellow, whose two colors
+      of the attributes (a value of YAML) and the preprocessor are
+      hard to read on a light background, and are magenta in it
+    - On a dark background, the default style of pandoc and
+      skylighting is hydrangea, the English name of ajisai: ajisai in
+      light colors.  The background is new(mode => 'light' or
+      'dark'), --mode of ansihighlight, or TERM_BGCOLOR, dark when its
+      luminance is under 50
+    - The colors of pandoc and skylighting are those of the style in
+      256 colors, or in 24bit colors for a terminal which has them
+      (COLORTERM=truecolor): new(ansicolor => 16, 256 or '24bit'),
+      and --ansicolor of ansihighlight.  They were the 16 colors of
+      the terminal, which ansicolor => 16 gives
+    - A color of a theme can be #AARRGGBB, as KDE writes it.  A broken
+      theme is not colored, and does not die
+    - Term::ANSIColor::Concise 3.07 and File::Share are required
+
 0.04 2026-11-19T03:56:42Z
 
     - A code block which has parts is colored part by part, by a

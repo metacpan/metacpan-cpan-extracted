@@ -3,7 +3,6 @@ LICENSE
 MANIFEST
 Makefile.PL
 README.md
-TODO
 
 # The module files
 lib/CGI/Cache.pm
@@ -11,8 +10,10 @@ lib/CGI/Cache.pm
 # Tests
 t/basic.t
 t/buffer.t
+t/cache_object.t
 t/cgi_carp.t
-t/disabled_ouput.t
+t/handles.t
+t/disabled_output.t
 t/invalidate_cache_entry.t
 t/non-caching.t
 t/pause_continue.t

@@ -7,7 +7,7 @@
 package t_DDITestUtil;
 
 use t_Common qw/oops/;  # strict, warnings, Data::Dumper::Interp, ...
-use feature qw/signatures/;
+use experimental qw/signatures/;
 
 require Exporter;
 use parent 'Exporter';

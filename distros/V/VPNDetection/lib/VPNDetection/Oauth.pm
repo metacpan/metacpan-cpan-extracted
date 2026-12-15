@@ -16,7 +16,7 @@ use Scalar::Util ();
 use VPNDetection::Error;
 use VPNDetection::OauthError;
 
-our $VERSION = '4.1.0';
+our $VERSION = '4.1.1';
 
 use constant DEVICE_CODE_GRANT => 'urn:ietf:params:oauth:grant-type:device_code';
 # The only PKCE method the server accepts.
@@ -336,7 +336,7 @@ sub _send_p {
         my $tx = defined $json ? $ua->build_tx(POST => $url => \%headers => json => $json)
             : defined $form ? $ua->build_tx(POST => $url => \%headers => form => $form)
             : $ua->build_tx(GET => $url => \%headers);
-        return $client->_start_p($tx, $options->{timeout})->then(sub {
+        return $client->_bounded_p($tx, $options->{timeout})->then(sub {
             my $res = _refusal(shift->res);
             return $members ? _members($res, $members) : $res;
         });

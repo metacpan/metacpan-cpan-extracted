@@ -3,6 +3,7 @@
 # Test that we can reset a file midway through parsing.
 
 use strict;
+use warnings;
 
 use File::Temp qw(tempfile);
 use Test::More;
@@ -12,8 +13,6 @@ use Mail::Mbox::MessageParser::Config;
 use File::Spec::Functions qw(:ALL);
 use Test::Utils;
 use FileHandle;
-
-eval 'require Storable;';
 
 my @files = <t/mailboxes/*.txt>;
 @files = grep { $_ ne 't/mailboxes/vm-emacs.txt' } @files;
@@ -30,8 +29,6 @@ foreach my $filename (@files)
   SKIP:
   {
     print "Testing partial mailbox reset with Cache implementation\n";
-
-    skip('Storable not installed',1) unless defined $Storable::VERSION;
 
     InitializeCache($filename);
 
@@ -54,8 +51,6 @@ foreach my $filename (@files)
   SKIP:
   {
     print "Testing full mailbox reset with Cache implementation\n";
-
-    skip('Storable not installed',1) unless defined $Storable::VERSION;
 
     TestFullRead($filename,1,0);
   }
@@ -87,7 +82,7 @@ sub TestPartialRead
   my ($output_fh, $output_fn) = tempfile();
   binmode $output_fh;
 
-  my $filehandle = new FileHandle($filename);
+  my $filehandle = FileHandle->new($filename);
 
   my $cache_fn = File::Temp::tempdir(CLEANUP => 1);
 
@@ -95,7 +90,7 @@ sub TestPartialRead
     if $enable_cache;
 
   my $folder_reader =
-      new Mail::Mbox::MessageParser( {
+      Mail::Mbox::MessageParser->new( {
         'file_name' => $filename,
         'file_handle' => $filehandle,
         'enable_cache' => $enable_cache,
@@ -146,7 +141,7 @@ sub TestFullRead
   my ($output_fh, $output_fn) = tempfile();
   binmode $output_fh;
 
-  my $filehandle = new FileHandle($filename);
+  my $filehandle = FileHandle->new($filename);
 
   my $cache_fn = File::Temp::tempdir(CLEANUP => 1);
 
@@ -154,7 +149,7 @@ sub TestFullRead
     if $enable_cache;
 
   my $folder_reader =
-      new Mail::Mbox::MessageParser( {
+      Mail::Mbox::MessageParser->new( {
         'file_name' => $filename,
         'file_handle' => $filehandle,
         'enable_cache' => $enable_cache,

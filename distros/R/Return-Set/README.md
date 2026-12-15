@@ -1,20 +1,22 @@
-# NAME
+## Name
 
 Return::Set - Return a value optionally validated against a strict schema
 
-# VERSION
+## Version
 
-Version 0.05
+Version 0.06
 
-# SYNOPSIS
+## Synopsis
 
-    use Return::Set qw(set_return);
+```perl
+use Return::Set qw(set_return);
 
-    return set_return($value);
-    return set_return($value, { type => 'integer' });
-    return set_return({ output => $value, schema => { type => 'integer' } });
+return set_return($value);
+return set_return($value, { type => 'integer' });
+return set_return({ output => $value, schema => { type => 'integer' } });
+```
 
-# DESCRIPTION
+## Description
 
 If a validation schema is provided, the value is validated using
 [Params::Validate::Strict](https://metacpan.org/pod/Params%3A%3AValidate%3A%3AStrict).
@@ -25,9 +27,9 @@ you should be able to formally specify the input and output sets for a method.
 
 Exports a single function, `set_return`, which returns a given value.
 
-# FUNCTIONS
+## Functions
 
-## set\_return
+### Set\_Return
 
 Returns the given value, optionally validating it against a schema.
 
@@ -50,20 +52,20 @@ Three calling forms are accepted:
     compatibility) for the return value, and `schema` for the optional schema.
     Croaks if validation fails.
 
-# AUTHOR
+## Author
 
 Nigel Horne, `<njh at nigelhorne.com>`
 
-# SEE ALSO
+## See Also
 
 - [Params::Validate::Strict](https://metacpan.org/pod/Params%3A%3AValidate%3A%3AStrict)
 - [Params::Get](https://metacpan.org/pod/Params%3A%3AGet)
 
-# SUPPORT
+## Support
 
 This module is provided as-is without any warranty.
 
-# LICENCE AND COPYRIGHT
+## Licence and Copyright
 
 Copyright 2025-2026 Nigel Horne.
 

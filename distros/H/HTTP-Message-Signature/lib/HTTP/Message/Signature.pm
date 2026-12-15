@@ -7,7 +7,7 @@ use Moo;
 
 use B qw( perlstring );
 use Carp qw( carp croak );
-use Crypt::Digest;
+use Crypt::Digest 0.067;
 use Crypt::PK::Ed25519;
 use Crypt::PK::RSA;
 use Hash::Ordered;
@@ -33,7 +33,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.2.2';
+our $VERSION = 'v0.2.3';
 
 
 
@@ -516,7 +516,7 @@ HTTP::Message::Signature - Verify HTTP Message Signatures (RFC 9421)
 
 =head1 VERSION
 
-version v0.2.2
+version v0.2.3
 
 =head1 SYNOPSIS
 

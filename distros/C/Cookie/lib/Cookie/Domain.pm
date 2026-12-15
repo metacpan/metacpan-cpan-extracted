@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Cookies API for Server & Client - ~/lib/Cookie/Domain.pm
-## Version v0.1.9
+## Version v0.2.0
 ## Copyright(c) 2025 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/05/06
-## Modified 2026/10/09
+## Modified 2026/12/11
 ## You can use, copy, modify and  redistribute  this  package  and  associated
 ## files under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -13,12 +13,13 @@ BEGIN
 {
     use strict;
     use warnings;
-    use warnings::register;
+    warnings::register_categories( 'Cookie' );
     use parent qw( Module::Generic );
     use vars qw( $DOMAIN_RE $PUBLIC_SUFFIX_DATA $VERSION );
+    use Fcntl qw( O_RDONLY O_NONBLOCK O_WRONLY O_CREAT O_EXCL S_ISREG );
     use DateTime::Lite;
     use DateTime::Format::Lite;
-    use Module::Generic::File qw( tempfile );
+    use Module::Generic::File ();
     use JSON;
     use Net::IDN::Encode ();
     use Wanted;
@@ -40,7 +41,7 @@ BEGIN
             )*
         )
     $/x;
-    our $VERSION = 'v0.1.9';
+    our $VERSION = 'v0.2.0';
 };
 
 use strict;
@@ -51,7 +52,8 @@ sub init
     my $self = shift( @_ );
     my $base = Module::Generic::File::file( __FILE__ )->parent;
     $self->{file} = $base->child( 'public_suffix_list.txt' );
-    $self->{json_file} = Module::Generic::File->sys_tmpdir->child( 'public_suffix.json' );
+    # The default list is bundled with the distribution; we do not trust a shared temporary cache.
+    $self->{json_file} = undef;
     $self->{meta} = {};
     $self->{min_suffix} = 0;
     $self->{suffixes} = {};
@@ -197,7 +199,7 @@ sub cron_fetch
             $self->load_public_suffix || return( $self->pass_error );
         }
         # Did not have an etag, but I do have one now
-        if( $dont_have_etag && $meta->{etag} )
+        if( $dont_have_etag && $meta->{etag} && $self->json_file )
         {
             $self->save_as_json || return( $self->pass_error );
         }
@@ -215,7 +217,10 @@ sub cron_fetch
     $file->unlock;
     $file->utime( $epoch, $epoch );
     $self->load_public_suffix || return( $self->pass_error );
-    $self->save_as_json || return( $self->pass_error );
+    if( $self->json_file )
+    {
+        $self->save_as_json || return( $self->pass_error );
+    }
 
     return( $self );
 }
@@ -265,53 +270,49 @@ sub load
     my $self = shift( @_ );
     my $f = $self->file;
     my $json_file = $self->json_file;
-    if( defined( $PUBLIC_SUFFIX_DATA ) && ref( $PUBLIC_SUFFIX_DATA ) eq 'HASH' )
+    # Cache trusted bundled data in memory, independently of any caller-supplied cache.
+    my $bundled = $self->new_file( __FILE__ )->parent->child( 'public_suffix_list.txt' );
+    my $cache_key;
+    if( !$json_file && $f && "$f" eq "$bundled" )
     {
-        $self->suffixes( $PUBLIC_SUFFIX_DATA );
-        $self->meta( {} );
+        my @st = CORE::stat( "$f" );
+        $cache_key = join( ':', @st[0,1,7,9,10] ) if( @st );
+        if( defined( $cache_key ) && ref( $PUBLIC_SUFFIX_DATA ) eq 'HASH' &&
+            defined( $PUBLIC_SUFFIX_DATA->{key} ) && $PUBLIC_SUFFIX_DATA->{key} eq $cache_key )
+        {
+            $self->suffixes( $PUBLIC_SUFFIX_DATA->{suffixes} );
+            return( $self );
+        }
     }
-    elsif( $json_file && $json_file->exists )
+    if( $json_file && $json_file->exists )
     {
         if( !$self->load_json( $json_file ) )
         {
-            # If there was an error loading the JSON, we rebuild it.
-            # We check the error string as produced in our method 'load_json' below
-            # We try up to 3 times before we give up.
-            if( $self->error->message =~ /error occurred while trying to load json data/i && ++$self->{load_json_attempt} < 4 )
+            # Rebuild only an invalid JSON cache. Unsafe or inaccessible files are rejected.
+            if( $self->error->message =~ /error occurred while trying to load json data/i )
             {
                 $self->load_public_suffix( $f ) || return( $self->pass_error );
                 $self->save_as_json( $json_file ) || return( $self->pass_error );
                 return( $self );
             }
-            else
-            {
-                return( $self->pass_error );
-            }
+            return( $self->pass_error );
         }
         my $meta = $self->meta;
-        if( $f && $f->exists )
+        if( $f && $f->exists && ( !defined( $meta->{db_last_modified} ) ||
+            $meta->{db_last_modified} !~ /\A[0-9]+\z/ || $f->mtime != $meta->{db_last_modified} ) )
         {
-            if( defined( $meta->{db_last_modified} ) && $meta->{db_last_modified} =~ /^\d{10}$/ )
-            {
-                my $mtime = $f->mtime;
-                if( $mtime > $meta->{db_last_modified} )
-                {
-                    $self->load_public_suffix( $f ) || return( $self->pass_error );
-                    $self->save_as_json( $json_file ) || return( $self->pass_error );
-                }
-            }
-            else
-            {
-                $self->load_public_suffix( $f ) || return( $self->pass_error );
-                $self->save_as_json( $json_file ) || return( $self->pass_error );
-            }
+            $self->load_public_suffix( $f ) || return( $self->pass_error );
+            $self->save_as_json( $json_file ) || return( $self->pass_error );
         }
     }
     else
     {
-        return( $self->error( "No public suffix data file or json cache data file was specified." ) ) if( !$json_file && !$f );
         $self->load_public_suffix( $f ) || return( $self->pass_error );
-        $self->save_as_json( $json_file ) || return( $self->pass_error );
+        if( $json_file )
+        {
+            $self->save_as_json( $json_file ) || return( $self->pass_error );
+        }
+        $PUBLIC_SUFFIX_DATA = { key => $cache_key, suffixes => $self->suffixes } if( defined( $cache_key ) );
     }
     return( $self );
 }
@@ -320,7 +321,7 @@ sub load_json
 {
     my $self = shift( @_ );
     my $file = shift( @_ ) || $self->json_file || return( $self->error( "No json file was specified." ) );
-    $file = $self->_is_a( $file, 'Module::Generic::File' ) ? $file : Module::Generic::File::file( "$file" );
+    $file = $self->_is_a( $file, 'Module::Generic::File' ) ? $file : $self->new_file( "$file" );
     # Basic error checking
     if( !$file->exists )
     {
@@ -334,9 +335,20 @@ sub load_json
     {
         return( $self->error( "Json data file provided \"$file\" is empty." ) );
     }
-    my $json = $file->load_utf8;
-    return( $self->error( "Unable to open the public suffix json data file in read mode: $!" ) ) if( !defined( $json ) );
-    return( $self->error( "No data found from public domain json file \"$file\"." ) ) if( !CORE::length( $json ) );
+    # Check the opened file, not just the pathname, before reading cache data.
+    my @before = lstat( "$file" );
+    return( $self->error( "Unsafe public suffix cache file '$file'." ) ) if( !@before || !S_ISREG( $before[2] ) || $before[4] != $> || ( $before[2] & 0022 ) );
+    sysopen( my $fh, "$file", O_RDONLY | O_NONBLOCK ) || return( $self->error( "Unable to open public suffix cache '$file': $!" ) );
+    my @after = CORE::stat( $fh );
+    if( !@after || !S_ISREG( $after[2] ) || $after[4] != $> || ( $after[2] & 0022 ) || $after[0] != $before[0] || $after[1] != $before[1] )
+    {
+        close( $fh );
+        return( $self->error( "Unsafe public suffix cache file '$file'." ) );
+    }
+    binmode( $fh, ':encoding(UTF-8)' ) || return( $self->error( "Unable to set UTF-8 mode on public suffix cache '$file': $!" ) );
+    my $json = do { local $/; <$fh> };
+    close( $fh ) || return( $self->error( "Unable to close public suffix cache '$file': $!" ) );
+    return( $self->error( "No data found from public domain json file \"$file\"." ) ) if( !defined( $json ) || !CORE::length( $json ) );
     # try-catch
     local $@;
     my $ref = eval
@@ -348,12 +360,9 @@ sub load_json
     {
         return( $self->error( "An unexpected error occurred while trying to load json data of public suffixes: $@" ) );
     }
-    if( ref( $ref->{suffixes} ) eq 'HASH' )
-    {
-        $PUBLIC_SUFFIX_DATA = $ref->{suffixes};
-        $self->suffixes( $ref->{suffixes} );
-    }
-    $ref->{meta} = {} if( ref( $ref->{meta} ) ne 'HASH' );
+    return( $self->error( "An unexpected error occurred while trying to load json data of public suffixes: Invalid cache structure." ) ) if( ref( $ref ) ne 'HASH' || ref( $ref->{suffixes} ) ne 'HASH' || !keys( %{$ref->{suffixes}} ) );
+    $self->suffixes( $ref->{suffixes} );
+    $ref->{metadata} = {} if( ref( $ref->{metadata} ) ne 'HASH' );
     $self->meta( $ref->{metadata} );
     return( $self );
 }
@@ -362,7 +371,7 @@ sub load_public_suffix
 {
     my $self = shift( @_ );
     my $file = shift( @_ ) || $self->file || return( $self->error( "No public suffix data file was provided." ) );
-    $file = $self->_is_a( $file, 'Module::Generic::File' ) ? $file : Module::Generic::File::file( "$file" );
+    $file = $self->_is_a( $file, 'Module::Generic::File' ) ? $file : $self->new_file( "$file" );
     # Basic error checking
     if( !$file->exists )
     {
@@ -418,7 +427,6 @@ sub load_public_suffix
         $ref->{test} = {};
     }
     $self->suffixes( $ref );
-    $PUBLIC_SUFFIX_DATA = $ref;
     return( $self );
 }
 
@@ -432,7 +440,7 @@ sub save_as_json
 {
     my $self = shift( @_ );
     my $file = shift( @_ ) || $self->json_file || return( $self->error( "No json file was specified." ) );
-    $file = $self->_is_a( $file, 'Module::Generic::File' ) ? $file : Module::Generic::File::file( "$file" );
+    $file = $self->_is_a( $file, 'Module::Generic::File' ) ? $file : $self->new_file( "$file" );
     my $data = $self->suffixes;
     my $tz;
     # DateTime::Lite::TimeZone will return an error if the local timezone is not set.
@@ -474,8 +482,23 @@ sub save_as_json
     {
         return( $self->error( "An error occurred while trying to save data to json file \"$file\": $@" ) );
     }
-    $file->unload_utf8( $json ) || 
-        return( $self->error( "Unable to write json data to file \"$file\": ", $file->error ) );
+    my @st = lstat( "$file" );
+    return( $self->error( "Unsafe public suffix cache file '$file'." ) ) if( @st && ( !S_ISREG( $st[2] ) || $st[4] != $> || ( $st[2] & 0022 ) ) );
+    # Write to a private temporary file and replace the cache atomically.
+    my $tmp = $self->new_tempfile( dir => $file->parent, extension => 'json' ) || return( $self->pass_error );
+    # Reserve the name exclusively and set permissions at creation, not after writing.
+    sysopen( my $fh, "$tmp", O_WRONLY | O_CREAT | O_EXCL, 0600 ) || return( $self->error( "Unable to create public suffix cache temporary file '$tmp': $!" ) );
+    $tmp->auto_remove(1);
+    if( !binmode( $fh, ':encoding(UTF-8)' ) || !print( $fh $json ) )
+    {
+        my $err = $!;
+        close( $fh );
+        return( $self->error( "Unable to write public suffix cache '$tmp': $err" ) );
+    }
+    close( $fh ) || return( $self->error( "Unable to close public suffix cache '$tmp': $!" ) );
+    # Both paths are in the same directory; rename replaces an existing cache atomically.
+    CORE::rename( "$tmp", "$file" ) || return( $self->error( "Unable to replace public suffix cache '$file': $!" ) );
+    $tmp->auto_remove(0);
     return( $self );
 }
 
@@ -689,7 +712,7 @@ Cookie::Domain - Domain Name Public Suffix Query Interface
 
 =head1 VERSION
 
-    v0.1.9
+    v0.2.0
 
 =head1 DESCRIPTION
 
@@ -701,9 +724,7 @@ Consider C<www.example.org>. In this example, C<org> is the top level domain, C<
 
 This is easy enough, but there are cases where it is tricky to know which label (or part) is the domain part or the top level domain part. For example, C<www.example.com.sg>, C<com.sg> is the top level domain, C<example> the name, C<example.com.sg> is the domain, and C<www> the subdomain.
 
-This module will use a json cache data file to speed up the loading of the suffixes, a.k.a, top level domains, data.
-
-By default the location of this json file will be C<public_suffix.json> under your system temporary directory, but you can override this by specifying your own location upon object instantiation:
+By default, this module loads the bundled public suffix list and caches it in memory. It no longer uses C<public_suffix.json> in a shared temporary directory. You may optionally configure a JSON cache in a trusted directory not writable by other users:
 
     my $dom = Cookie::Domain->new( json_file => '/home/joe/var/public_suffix.json' );
 
@@ -727,9 +748,7 @@ You can download a different (new) version and specify with this parameter where
 
 =item * C<json_file>
 
-Specify the location of the json cache data file. The default location is set using L<Module::Generic::File> to get the system temporary directory and the file name C<public_suffix.json>.
-
-This json file is created once upon initiating an object and if it does not already exist. See the L</json_file> method for more information.
+Optionally specify the location of a JSON cache file. By default no on-disk cache is used. An explicitly configured cache must be a regular file owned by the effective user and not writable by other users. Use a trusted directory. See L</json_file>.
 
 =item * C<min_suffix>
 
@@ -808,9 +827,7 @@ Sets the file path of the json cache data file. THe purpose of this file is to c
 
 This method takes no parameter and relies on the properties set with L</file> and L</json_file>.
 
-If the hash data is already accessibly in a module-wide variable, the data is taken from it.
-
-Otherwise, if json_file is set and accessible, this will load the data from it, otherwise, it will load the data from the file specified with L</file> and save it as json.
+The bundled suffix list is cached in memory. If an explicit C<json_file> is configured, the data are loaded from it after validating the file ownership and permissions, or rebuilt from L</file> if the cache is missing or contains invalid JSON. Unsafe cache files are rejected.
 
 If the json file meta data enclosed, specifically the property I<db_last_modified> has a unix timestamp value lower than the last modification timestamp of the public suffix data file, then, L</load> will reload that data file and save it as json again.
 

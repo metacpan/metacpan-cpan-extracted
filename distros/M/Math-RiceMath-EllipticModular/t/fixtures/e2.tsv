@@ -1,0 +1,30 @@
+# generator: tools/oracle/gen_e2.py 1.0; python 3.14.4; mpmath 1.4.1; numpy 2.5.5; scipy 1.18.1; date 2026-12-01; precision 60 digits
+# function a a_im b b_im o o_im scale k x error (as values.tsv)
+# Inputs rounded to the file type; oracle parts rounded to binary64; bound=k*eps*scale; eps=2^-52 (f64), 2^-23 (f32)
+# scale=|o|+|tau|*|do/dtau|; k=power of two >=4*mirror error/(eps*scale), >=16
+# O: reduced divisor series; S: (12/(pi i))*mpmath.diff(log(eta)); O/S agreement <=1e-35*scale; X absent; errors follow reduce_tau
+eisenstein_e2	0.0	1.0	-	-	0.954929658551372	0.0	1.2397004972290204	16	-	-
+eisenstein_e2	0.0	2.0	-	-	0.9999163029078149	0.0	1.0009680825911775	16	-	-
+eisenstein_e2	0.0	0.5	-	-	-0.17994657742577125	0.0	4.363765485216253	16	-	-
+eisenstein_e2	-0.5	0.8660254037844386	-	-	1.1026577908435842	-2.5982730005749638e-61	1.7392775632111657	16	-	-
+eisenstein_e2	0.5	0.8660254037844386	-	-	1.1026577908435842	2.5982730005749638e-61	1.7392775632111657	16	-	-
+eisenstein_e2	0.1	0.8	-	-	0.8716515493632231	-0.09553496271767187	1.700330667158562	16	-	-
+eisenstein_e2	0.3	0.001	-	-	-8090.140682897256	2.0084090704872558e-10	5435162.495702795	16	-	-
+eisenstein_e2	0.3333333333333333	1e-05	-	-	-1110920125.1794007	0.004111583733276712	74068818829806.03	16	-	-
+eisenstein_e2	7.25	0.5	-	-	1.1338718743734495	-1.029408531822285	49.40535716570684	16	-	-
+eisenstein_e2	1000000.0	1.0	-	-	0.954929658551372	0.0	284771.7936074494	16	-	-
+eisenstein_e2	-0.5	1.0	-	-	1.0445681600630263	-5.061123727580285e-63	1.3558961169075445	16	-	-
+eisenstein_e2	0.17	3.0	-	-	0.9999999247029183	-1.3696488877135717e-07	1.0000028755752346	16	-	-
+eisenstein_e2	0.02	10.0	-	-	1.0	-1.5514951037760512e-27	1.0	16	-	-
+eisenstein_e2	0.25	40.0	-	-	1.0	-1.6986462096107257e-108	1.0	16	-	-
+eisenstein_e2	-0.4	0.05	-	-	20.174255189167294	-1.4342160241864759	124.32648550419181	16	-	-
+eisenstein_e2	0.999	0.01	-	-	-9515.835907237155	1941.6826006247072	1959413.9574037592	16	-	-
+eisenstein_e2	0.4	0.9	-	-	1.0676920855430918	-0.04854501841365102	1.5799005913993633	16	-	-
+eisenstein_e2	-0.123	0.456	-	-	0.029051356191089346	1.201376051938936	6.368732464148046	16	-	-
+eisenstein_e2	2.5	0.001	-	-	-248090.14068289724	-0.0	1245473541.46595	16	-	-
+eisenstein_e2	0.0	40.0	-	-	1.0	0.0	1.0	16	-	-
+eisenstein_e2	0.3	0.0	-	-	-	-	-	-	-	InvalidInput:tau
+eisenstein_e2	0.3	-1.0	-	-	-	-	-	-	-	InvalidInput:tau
+eisenstein_e2	nan	1.0	-	-	-	-	-	-	-	InvalidInput:tau
+eisenstein_e2	inf	1.0	-	-	-	-	-	-	-	InvalidInput:tau
+eisenstein_e2	0.1	inf	-	-	-	-	-	-	-	InvalidInput:tau

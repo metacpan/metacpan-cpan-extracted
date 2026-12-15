@@ -1,2 +1,0 @@
-- Figure out mod_perl integration (maybe allow an output callback so you could
-  pass it a sub { Apache->request->log->info(@_) } or similar)

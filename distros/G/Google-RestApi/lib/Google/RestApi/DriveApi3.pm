@@ -1,6 +1,6 @@
 package Google::RestApi::DriveApi3;
 
-our $VERSION = '2.2.7';
+our $VERSION = '2.2.8';
 
 use Google::RestApi::Setup;
 

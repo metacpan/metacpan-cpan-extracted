@@ -3,7 +3,6 @@ use warnings;
 
 use Test::More;
 
-eval { require Test::Pod; Test::Pod->VERSION(1.41); 1 }
-  or plan skip_all => 'Test::Pod 1.41 required for testing POD';
+eval { require Test::Pod; Test::Pod->VERSION(1.41); 1 } or plan skip_all => 'Test::Pod 1.41 required for testing POD';
 
 Test::Pod::all_pod_files_ok(Test::Pod::all_pod_files('lib'), 'yagg', 'yagg_check');

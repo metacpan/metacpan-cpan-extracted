@@ -6,7 +6,8 @@ use t_TestCommon ':silent', # Test2::V0 etc.
                   qw/bug displaystr timed_run
                      mycheckeq_literal mycheck @quotes
                      $debug/;
-use feature qw/signatures/;
+#use feature qw/signatures/;
+use experimental qw/signatures/;
 
 use t_DDITestUtil qw/test_addrvis
                      get_addrvis_ndigits get_addrvis_seen get_addrvis_dec_abbrs
@@ -153,14 +154,30 @@ fail("Unexpected ndigits change") if reget_addrvis;
 
 # Basic tests
 {
-  my $decchars = substr(sprintf("%020d",refaddr($aref)),-get_addrvis_ndigits());
-  my $hexchars = substr(sprintf("%020x",refaddr($aref)),-get_addrvis_ndigits());
-  is( addrvis($aref),  "ARRAY<${decchars}:${hexchars}>", "Basic addrvis(ref)");
+  my ($decchars, $hexchars);
+  if (Data::Dumper::Interp::_ADDRVIS_LZ_DEC) {
+    $decchars = substr(sprintf("%020d",refaddr($aref)),-get_addrvis_ndigits());
+  } else {
+    $decchars = substr(sprintf("%d",refaddr($aref)),-get_addrvis_ndigits());
+  }
+  if (Data::Dumper::Interp::_ADDRVIS_LZ_HEX) {
+    $hexchars = substr(sprintf("%020x",refaddr($aref)),-get_addrvis_ndigits());
+  } else {
+    $hexchars = substr(sprintf("%x",refaddr($aref)),-get_addrvis_ndigits());
+  }
+  is( addrvis($aref),  "ARRAY<${decchars}:${hexchars}>", "Basic addrvis(ref) \@Line ".__LINE__,
+      dvis '${\get_addrvis_ndigits()} $aref' );
+
   is( addrvis(refaddr $aref),
-      "<${decchars}:${hexchars}>", "Basic addrvis(number)" );
-  is( addrvisl($aref), "ARRAY ${decchars}:${hexchars}", "Basic addrvisl(ref)");
+      "<${decchars}:${hexchars}>", "Basic addrvis(number)".__LINE__,
+      dvis '${\get_addrvis_ndigits()} $aref' );
+
+  is( addrvisl($aref), "ARRAY ${decchars}:${hexchars}", "Basic addrvisl(ref) \@Line ".__LINE__,
+      dvis '${\get_addrvis_ndigits()} $aref' );
+
   is( addrvisl(refaddr $aref),
-      "${decchars}:${hexchars}", "Basic addrvisl(number)");
+      "${decchars}:${hexchars}", "Basic addrvisl(number) \@Line ".__LINE__,
+      dvis '${\get_addrvis_ndigits()} $aref' );
 }
 
 #

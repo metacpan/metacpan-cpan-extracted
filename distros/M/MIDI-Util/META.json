@@ -34,10 +34,12 @@
       },
       "runtime" : {
          "requires" : {
+            "Carp" : "0",
             "Exporter" : "0",
             "File::Slurper" : "0",
             "List::Util" : "0",
             "MIDI" : "0",
+            "MIDI::Score" : "0",
             "MIDI::Simple" : "0",
             "Music::Scales" : "0.13",
             "Music::Tempo" : "0",
@@ -51,6 +53,7 @@
          "requires" : {
             "Data::Dumper::Compact" : "0",
             "File::Spec" : "0",
+            "File::Temp" : "0",
             "IO::Handle" : "0",
             "IPC::Open3" : "0",
             "Test::Exception" : "0",
@@ -68,7 +71,7 @@
          "web" : "https://github.com/ology/MIDI-Util"
       }
    },
-   "version" : "0.1313",
+   "version" : "0.1400",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.044000"

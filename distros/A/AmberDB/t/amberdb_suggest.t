@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 
-# t/amberdb_suggest.t - Tests for autocomplete / suggest index (.ajw, .ajn)
+# t/amberdb_suggest.t - Tests for autocomplete / suggest index (.ajx)
 
 use 5.016000;
 use strict;
@@ -28,7 +28,7 @@ $adb->table_attr( 'catalog_product', {
     suggest_join  => [ [ 2, 3 ] ],
 } );
 
-subtest '1. Insertion & Automatic Suggest Index Generation (.ajw, .ajn)' => sub {
+subtest '1. Insertion & Automatic Suggest Index Generation (.ajx)' => sub {
     plan tests => 2;
 
     my @records = (
@@ -44,11 +44,11 @@ subtest '1. Insertion & Automatic Suggest Index Generation (.ajw, .ajn)' => sub 
     $adb->insert_list( 'catalog_product', @records );
 
     my $table_path = $adb->table_path('catalog_product');
-    ok( -e "$table_path.ajw", ".ajw word prefix index created" );
-    ok( -e "$table_path.ajn", ".ajn next word transition index created" );
+    ok( -e "$table_path.ajx", ".ajx unified suggest index created" );
+    ok( !-e "$table_path.ajw" && !-e "$table_path.ajn", "legacy .ajw/.ajn files are not created" );
 };
 
-subtest '2. Single Word Prefix Search (.ajw)' => sub {
+subtest '2. Single Word Prefix Search (w:* in .ajx)' => sub {
     plan tests => 4;
 
     # "or" prefix
@@ -68,7 +68,7 @@ subtest '2. Single Word Prefix Search (.ajw)' => sub {
     ok( ( grep { $_ eq 'şeker' } @sug_turk ), 'Found şeker for turkish prefix "şek"' );
 };
 
-subtest '3. Space Transition & Next Word Süzgeç (.ajn)' => sub {
+subtest '3. Space Transition & Next Word Süzgeç (n:* in .ajx)' => sub {
     plan tests => 5;
 
     # "orhan " -> shows top next words (pamuk, kemal, hançerlioğlu)
@@ -157,14 +157,14 @@ subtest '6. Ramdisk Tier 1 (R1) Index-Only Suggestion Reading' => sub {
     );
 
     my $ram_path = $adb_ram->ramdisk_path('books_ram');
-    ok( -e "$ram_path.ajw", 'Tier 1 .ajw exists on RAM-disk' );
-    ok( -e "$ram_path.ajn", 'Tier 1 .ajn exists on RAM-disk' );
+    ok( -e "$ram_path.ajx", 'Tier 1 .ajx exists on RAM-disk' );
+    ok( !-e "$ram_path.ajw" && !-e "$ram_path.ajn", 'Tier 1 legacy .ajw/.ajn do not exist on RAM-disk' );
 
     my @sug_ram = $adb_ram->suggest_table( 'books_ram', 'yas' );
-    ok( ( grep { /yaşar/ } @sug_ram ), 'Found yaşar from RAM-disk .ajw in Tier 1' );
+    ok( ( grep { /yaşar/ } @sug_ram ), 'Found yaşar from RAM-disk .ajx (w:*) in Tier 1' );
 
     my @sug_ram_trans = $adb_ram->suggest_table( 'books_ram', 'sabahattin ali k' );
-    is( $sug_ram_trans[0], 'sabahattin ali kürk', 'Matched kürk from RAM-disk .ajn in Tier 1' );
+    is( $sug_ram_trans[0], 'sabahattin ali kürk', 'Matched kürk from RAM-disk .ajx (n:*) in Tier 1' );
 };
 
 done_testing();

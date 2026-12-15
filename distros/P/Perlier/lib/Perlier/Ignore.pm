@@ -84,7 +84,10 @@ Perlier::Ignore - which files perlier leaves alone
 
 =head1 SYNOPSIS
 
-  my $ignore = Perlier::Ignore->new(optional => ['.gitignore', '.perlierignore']);
+  my $ignore = Perlier::Ignore->new(optional => [
+    '.gitignore',
+    '.perlierignore',
+  ]);
   say 'skipped' if $ignore->ignores('t/fixtures/lines.pl');
 
 =head1 DESCRIPTION

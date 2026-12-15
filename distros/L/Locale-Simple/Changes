@@ -1,5 +1,36 @@
 Revision history for Locale-Simple
 
+0.201     2026-12-15 05:54:11Z
+  - Domain and language names such as __proto__, constructor and prototype
+    are ordinary names in the JavaScript package: loading translations no
+    longer changes Object.prototype or Object, and a msgid __proto__ is an
+    entry of its bundle.
+  - All six packages share one version series. A release publishes the
+    packages whose port changed since their last published version, at the
+    version of that release; an unchanged port keeps its number until its
+    next change.
+  - The tests pass on Windows: the perl code t/71 and t/23 hand to a child
+    perl holds no double quotes, and t/53 skips its symlink tests where a
+    link cannot be made.
+  - The Rust warning-counter test runs in its own test binary, so a parallel
+    test that warns on purpose no longer fails it on a busy machine.
+  - The macOS arm64 binary is built on macOS 15 and checked on macOS 15
+    and 26.
+  - The scraper reads on after a call whose arguments do not parse, on
+    perl 5.32 as on every other perl.
+  - On a perl with a 32-bit IV, b, o, u, x and X show a negative number as
+    unsigned 64-bit, as on a 64-bit perl.
+  - l_lang judges each attempt to set LC_MESSAGES (the language, then
+    C.UTF-8, then en_US.UTF-8) by the messages locale it leaves, and goes on
+    while that is still C. The tests that need a translation skip, with the
+    reason, on a perl that cannot move LC_MESSAGES off C (OpenBSD builds with
+    -DNO_LOCALE_MESSAGES); there libintl-perl 1.36 and later translates
+    nothing.
+  - t/72 accepts the resolved temp directory (macOS, Haiku) and runs its
+    fake tools without the shell start files of ENV and BASH_ENV (NetBSD);
+    t/71 picks PERL_HASH_SEED values that change the key order on the running
+    perl and skips the byte-identity check, with the reason, where none does.
+
 0.200     2026-11-03 00:08:19Z
   - New command locale-simple with the subcommands scrape and po2json
     (locale-simple help lists them; --version prints the version). It exits

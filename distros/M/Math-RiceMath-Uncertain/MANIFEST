@@ -1,0 +1,32 @@
+.perlcriticrc
+.perltidyrc
+Changes
+LICENSE
+MANIFEST
+Makefile.PL
+README.md
+examples/example.pl
+lib/Math/RiceMath/Uncertain.pm
+lib/Math/RiceMath/Uncertain/Error.pm
+lib/Math/RiceMath/Uncertain/Fixed.pm
+lib/Math/RiceMath/Uncertain/Mc.pm
+lib/Math/RiceMath/Uncertain/Uncertain.pm
+t/00-dist.t
+t/12-uncertain.t
+t/13-mc.t
+t/14-fixed.t
+t/20-docs.t
+t/21-dist.t
+t/22-pod.t
+t/fixtures/arith_o.jsonl
+t/fixtures/arith_x.jsonl
+t/fixtures/cases_arith.json
+t/fixtures/cases_math.json
+t/fixtures/core-spec.md
+t/fixtures/math_o.jsonl
+t/fixtures/math_x.jsonl
+t/fixtures/mc.rs.txt
+t/fixtures/monte-carlo.md
+t/lib/Fixture.pm
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

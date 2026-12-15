@@ -1,5 +1,13 @@
 Revision history for Data-HashMap-Shared
 
+0.26      2026-12-14
+          - C API: new shm_ctx_set_timeout_ns sets a context's lock-wait budget
+            in nanoseconds for its later calls; 0 restores the budget it was
+            created with.
+          - C API: a write waiting behind many readers, or a read retrying
+            behind a writer, now ends at its deadline instead of overrunning it.
+          - C API: SHM_API_VERSION is 6.
+
 0.25      2026-12-10
           - C API: new shm_add_ttl, insert only if absent or expired
             (SHM_EXISTS otherwise).

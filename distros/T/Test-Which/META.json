@@ -4,9 +4,9 @@
       "Nigel Horne <njh@nigelhorne.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
-      "open_source"
+      "gpl_2"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -27,18 +27,21 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.64"
          }
       },
       "runtime" : {
+         "recommends" : {
+            "IPC::Run3" : "0"
+         },
          "requires" : {
             "File::Which" : "0",
+            "parent" : "0",
             "perl" : "5.008"
          }
       },
       "test" : {
          "requires" : {
-            "Test::DescribeMe" : "0",
             "Test::Most" : "0",
             "Test::Needs" : "0"
          }
@@ -54,11 +57,11 @@
       "homepage" : "https://metacpan.org/pod/Test::Which",
       "repository" : {
          "type" : "git",
-         "url" : "git://github.com/nigelhorne/Test-Which.git",
+         "url" : "https://github.com/nigelhorne/Test-Which.git",
          "web" : "https://github.com/nigelhorne/Test-Which",
          "x_repository" : "https://github.com/nigelhorne/Test-Which"
       }
    },
-   "version" : "0.07",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.08",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

@@ -48,7 +48,7 @@ foreach my $case (@cases)
   # The prologue is read when the folder reader is made
   $chunks_read = 0;
 
-  my $file_handle = FileHandle::Unget->new($mailbox_filename);
+  my $file_handle = FileHandle->new($mailbox_filename);
   my $folder_reader = Mail::Mbox::MessageParser->new({
     'file_name'    => $mailbox_filename,
     'file_handle'  => $file_handle,

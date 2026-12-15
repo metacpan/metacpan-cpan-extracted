@@ -1,5 +1,5 @@
 title: AmberDB
-description: High-performance, embedded, multi-model document database engine for Perl
+description: High-performance, complete, all-in-one embedded database platform built in Perl
 url: "https://marufcetin.github.io"
 baseurl: "/amberdb"
 theme: jekyll-theme-primer

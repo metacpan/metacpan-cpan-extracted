@@ -3,7 +3,7 @@
 
 requires "B" => "0";
 requires "Carp" => "0";
-requires "Crypt::Digest" => "0";
+requires "Crypt::Digest" => "0.067";
 requires "Crypt::PK::Ed25519" => "0";
 requires "Crypt::PK::RSA" => "0";
 requires "HTTP::Message" => "6.41";
@@ -26,7 +26,7 @@ requires "URI" => "0";
 requires "experimental" => "0";
 requires "namespace::autoclean" => "0";
 requires "perl" => "v5.24.0";
-recommends "Digest::SHA" => "5.96";
+recommends "Crypt::Digest" => "0.092";
 recommends "JSON::XS" => "4.06";
 recommends "Plack::Request" => "0.99";
 recommends "Ref::Util::XS" => "0";

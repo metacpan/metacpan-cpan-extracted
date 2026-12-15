@@ -1,5 +1,59 @@
 Revision history for Perl module Cookie
 
+v0.5.0 2026-12-14T22:12:24+0900
+    [Security]
+    - Introduced Cookie::Crypto with authenticated encryption using HKDF-SHA-256,
+      CBC and HMAC-SHA-256 (encrypt-then-MAC), separate encryption and authentication
+      keys, fresh random salts and IVs, and authentication before decryption.
+      Combined signing and encryption no longer exposes plaintext. Signature-only
+      operation remains unchanged (CVE-2026-149852, CVE-2026-149853, CVE-2026-149854).
+    - Honour encryption settings during JSON and LWP jar autosave and automatic loading
+      (CVE-2026-149855).
+    - Preserve and enforce __Host- and __Secure- cookie prefixes (CVE-2026-149851).
+    - Correct host-only cookie isolation, cookie replacement during response extraction,
+      request URI-based scope and literal domain matching (CVE-2026-149856, CVE-2026-149864,
+      CVE-2026-149865).
+    - Prevent SQLite SQL and command injection and ambiguous CLI field parsing through
+      hexadecimal encoding (CVE-2026-149857, CVE-2026-149859).
+    - Reject unsafe fields in LWP and Netscape exports (CVE-2026-149858).
+    - Harden public suffix list caching through ownership and permission checks, private
+      atomic writes and use of the bundled list by default (CVE-2026-149860).
+    - Validate domain and path attributes and only serialise recognised SameSite values
+      (CVE-2026-149861).
+    - Correct handling of cookies named 0 (CVE-2026-149862).
+    - Isolate temporary Mozilla databases in private directories and ensure cleanup,
+      including on error paths (CVE-2026-149863).
+
+    [Breaking changes]
+    - The C1 encrypted format is incompatible with earlier encrypted cookies and jars.
+      Consider previously encrypted data potentially compromised.
+      Rotate affected keys, invalidate old cookies and recreate jars from trusted data.
+      No unauthenticated legacy decryption is provided.
+    - IV-related accessors and options remain accepted for API compatibility but no longer
+      affect encryption or decryption.
+    - Recreate jars containing host-only cookies stored under the previous
+      registrable-domain behaviour, as the original host cannot be recovered.
+
+    [Bug fixes and improvements]
+    - Corrected Secure, HttpOnly and SameSite attribute handling and preservation of
+      host-only scope across jar formats.
+    - Corrected Mozilla DBI and SQLite CLI backend selection, automatic fallback,
+      transaction handling, error reporting and resource cleanup.
+      Prevent unsafe retries following failed or uncertain writes.
+    - Improved compatibility with legacy SQLite versions, including 3.8.7.1.
+
+    [Dependencies and compatibility]
+    - CryptX 0.074 is now required, with cryptographic components loaded on demand. AES
+      remains the default algorithm; legacy algorithms are retained for compatibility but
+      discouraged for new applications.
+    - Raised the minimum Module::Generic version to v1.8.3.
+    - Lowered the minimum overload version to 1.18 for Perl 5.16 compatibility.
+
+    [Tests]
+    - Added comprehensive security and functional regression tests.
+    - Added GitLab CI coverage for Perl 5.16 through 5.40, including DBI and SQLite CLI
+      backends. All thirteen CI jobs passed.
+
 v0.4.1 2026-11-12T15:02:33+0900
     - Resubmission to CPAN
     - No API change.

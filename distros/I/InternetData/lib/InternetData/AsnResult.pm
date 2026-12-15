@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.3.0';
+our $VERSION = '2.3.1';
 
 # Copied as served. Those the spec does not require are paid, and absent from an
 # answer whose plan leaves them out.
@@ -83,33 +83,36 @@ On every answer: the AS number, its operator, the country and registry that allo
 
 =head2 type, num_ips, num_prefixes4, num_prefixes6, rpki_valid, rpki_invalid, rpki_not_found
 
-Paid: the kind of network it runs, the IPv4 addresses and the prefixes it
+On a paid plan that includes them: the kind of network it runs, the IPv4 addresses and the prefixes it
 announces, and how many of its announcements RPKI calls valid, invalid or
 unrecorded. C<undef> when your plan omits them.
 
 =head2 whois, prefixes
 
-Paid: the AS's WHOIS record as a hash reference of strings, and the prefixes it
-announces as an array reference, each a hash reference with C<prefix>,
-C<peer_count>, C<rpki_status>, C<first_seen>, C<country>, C<size> and
-C<other_origins>.
+On a paid plan that includes them: the AS's WHOIS record as a hash reference of
+strings, and the prefixes it announces as an array reference, each a hash
+reference with C<prefix>, C<peer_count>, C<rpki_status>, C<first_seen>,
+C<country>, C<size> and C<other_origins>. C<undef> when your plan omits them.
 
 =head2 rank, tier1
 
-Paid: its rank in ASN Extended by customer cone, 1 the largest and 0 for an AS
-seen in no AS path, and 1 when it is one of the transit-free networks at the
-top of the hierarchy, 0 when it is not.
+On a paid plan that includes them: its rank in ASN Extended by customer cone, 1
+the largest and 0 for an AS seen in no AS path, and 1 when it is one of the
+transit-free networks at the top of the hierarchy, 0 when it is not. C<undef>
+when your plan omits them.
 
 =head2 num_upstreams, upstreams, num_peers, peers, num_downstreams, downstreams
 
-Paid: how many AS numbers it gets transit from, exchanges routes with and
-provides transit to, and each list of them as an array reference of integers,
-ascending, up to 20000.
+On a paid plan that includes them: how many AS numbers it gets transit from,
+exchanges routes with and provides transit to, and each list of them as an array
+reference of integers, ascending, up to 20000. C<undef> when your plan omits
+them.
 
 =head2 reverse_asn
 
-Paid: a hash reference with C<total>, how many registered domains it hosts, and
-C<domains>, an array reference of the 10 most popular.
+On a paid plan that includes it: a hash reference with C<total>, how many
+registered domains it hosts, and C<domains>, an array reference of the 10 most
+popular. C<undef> when your plan omits it.
 
 =head2 hosted_domains
 

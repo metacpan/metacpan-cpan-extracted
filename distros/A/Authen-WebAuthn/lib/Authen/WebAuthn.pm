@@ -1,5 +1,5 @@
 package Authen::WebAuthn;
-$Authen::WebAuthn::VERSION = '0.005';
+$Authen::WebAuthn::VERSION = '0.006';
 use strict;
 use warnings;
 use Mouse;
@@ -9,7 +9,7 @@ use Digest::SHA qw(sha256);
 use Crypt::PK::ECC;
 use Crypt::PK::RSA;
 use Crypt::OpenSSL::X509 1.808;
-use CBOR::XS;
+use CBOR::XS 1.6 ();
 use URI;
 use Carp;
 use Authen::WebAuthn::SSLeayChainVerifier;
@@ -50,7 +50,7 @@ my $COSE_ALG = {
     -37 => {
         name              => "PS256",
         key_type          => "RSA",
-        signature_options => [ "SHA256", "pss" ]
+        signature_options => [ "SHA256", "pss", 32 ]
     },
     -65535 => {
         name              => "RS1",
@@ -219,7 +219,7 @@ sub validate_registration {
     # anchors (i.e. attestation root certificates) for that attestation type
     # and attestation statement format fmt, from a trusted source or from
     # policy.
-    if ( defined($trust_anchors) and ref($trust_anchors) eq "SUB" ) {
+    if ( ref($trust_anchors) eq "CODE" ) {
 
         my $aaguid = $authenticator_data->{attestedCredentialData}->{aaguid};
 
@@ -234,7 +234,7 @@ sub validate_registration {
         }
     }
     elsif ( defined($trust_anchors) and ref($trust_anchors) ne "ARRAY" ) {
-        croak("trust_anchors parameter must be a SUB or ARRAY reference");
+        croak("trust_anchors parameter must be a CODE or ARRAY reference");
     }
 
     # 21. Assess the attestation trustworthiness using the outputs of the
@@ -586,7 +586,7 @@ sub matchCertificateInList {
 # Used by u2f assertion types
 sub _getU2FKeyFromCose {
     my ($cose_key) = @_;
-    $cose_key = decode_cbor($cose_key);
+    $cose_key = CBOR::XS->new_safe->decode($cose_key);
 
     # TODO: do we need to support more algs?
     croak( "Unexpected COSE Alg: " . $cose_key->{3} )
@@ -704,7 +704,7 @@ sub get_verifier_for_alg {
 
 sub getPubKeyVerifier {
     my ($pubkey_cose) = @_;
-    my $cose_key = decode_cbor($pubkey_cose);
+    my $cose_key = CBOR::XS->new_safe->decode($pubkey_cose);
 
     my $alg_num = $cose_key->{3};
     return get_verifier_for_alg( $alg_num, $cose_key, "parse_cose" );
@@ -720,7 +720,7 @@ sub getPEMPubKeyVerifier {
 sub getCoseAlgAndLength {
     my ($cbor_raw) = @_;
 
-    my ( $cbor, $length ) = CBOR::XS->new->decode_prefix($cbor_raw);
+    my ( $cbor, $length ) = CBOR::XS->new_safe->decode_prefix($cbor_raw);
 
     my $alg_num = $cbor->{3};
     my $alg     = $COSE_ALG->{$alg_num}->{name};
@@ -806,7 +806,7 @@ sub getAuthData {
         my $ext = substr( $ad, 37 + $attestedCredentialDataLength );
 
         if ($ext) {
-            $res->{extensions} = decode_cbor($ext);
+            $res->{extensions} = CBOR::XS->new_safe->decode($ext);
         }
     }
     else {
@@ -832,7 +832,7 @@ sub getAttestationObject {
     my ($dat)   = @_;
     my $decoded = decode_base64url($dat);
     my $res     = {};
-    my $h       = decode_cbor($decoded);
+    my $h       = CBOR::XS->new_safe->decode($decoded);
     $res->{authData}    = getAuthData( $h->{authData} );
     $res->{authDataRaw} = $h->{authData};
     $res->{attStmt}     = $h->{attStmt};

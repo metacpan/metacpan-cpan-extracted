@@ -3,6 +3,7 @@
 # Test that we can reset a file midway through parsing.
 
 use strict;
+use warnings;
 
 use File::Temp qw(tempfile);
 use Test::More;
@@ -13,83 +14,89 @@ use File::Spec::Functions qw(:ALL);
 use Test::Utils;
 use FileHandle;
 
-eval 'require Storable;';
-
-plan (tests => 6 );
+plan (tests => 8 );
 
 my $source_filename = 't/mailboxes/mailarc-1.txt';
 my $mailbox_filename = "$TEMPDIR/tempmailbox";
 
 {
-	print "Testing modified mailbox with Perl implementation\n";
+  print "Testing modified mailbox with Perl implementation\n";
 
-	InitializeMailbox1($source_filename,$mailbox_filename);
+  InitializeMailbox1($source_filename,$mailbox_filename);
 
-	TestModifiedMailbox($source_filename,$mailbox_filename,0,0,
-		GetSecondPart1($source_filename));
+  TestModifiedMailbox($source_filename,$mailbox_filename,0,0,
+    GetSecondPart1($source_filename));
 }
 
 SKIP:
 {
-	print "Testing modified mailbox with Cache implementation\n";
+  print "Testing modified mailbox with Cache implementation\n";
 
-	skip('Storable not installed',1) unless defined $Storable::VERSION;
+  InitializeMailbox1($source_filename,$mailbox_filename);
 
-	InitializeMailbox1($source_filename,$mailbox_filename);
+  InitializeCache($mailbox_filename);
 
-	InitializeCache($mailbox_filename);
-
-	TestModifiedMailbox($source_filename,$mailbox_filename,1,0,
-		GetSecondPart1($source_filename));
+  TestModifiedMailbox($source_filename,$mailbox_filename,1,0,
+    GetSecondPart1($source_filename));
 }
 
 SKIP:
 {
-	print "Testing modified mailbox with Grep implementation\n";
+  print "Testing modified mailbox with Grep implementation\n";
 
-	skip('GNU grep not available',1)
-		unless defined $Mail::Mbox::MessageParser::Config{'programs'}{'grep'};
+  skip('GNU grep not available',1)
+    unless defined $Mail::Mbox::MessageParser::Config{'programs'}{'grep'};
 
-	InitializeMailbox1($source_filename,$mailbox_filename);
+  InitializeMailbox1($source_filename,$mailbox_filename);
 
-	TestModifiedMailbox($source_filename,$mailbox_filename,0,1,
-		GetSecondPart1($source_filename));
+  TestModifiedMailbox($source_filename,$mailbox_filename,0,1,
+    GetSecondPart1($source_filename));
 }
 
 {
-	print "Testing modified mailbox with Perl implementation\n";
+  print "Testing modified mailbox with Perl implementation\n";
 
-	InitializeMailbox2($source_filename,$mailbox_filename);
+  InitializeMailbox2($source_filename,$mailbox_filename);
 
-	TestModifiedMailbox($source_filename,$mailbox_filename,0,0,
-		GetSecondPart2($source_filename));
-}
-
-SKIP:
-{
-	print "Testing modified mailbox with Cache implementation\n";
-
-	skip('Storable not installed',1) unless defined $Storable::VERSION;
-
-	InitializeMailbox2($source_filename,$mailbox_filename);
-
-	InitializeCache($mailbox_filename);
-
-	TestModifiedMailbox($source_filename,$mailbox_filename,1,0,
-		GetSecondPart2($source_filename));
+  TestModifiedMailbox($source_filename,$mailbox_filename,0,0,
+    GetSecondPart2($source_filename));
 }
 
 SKIP:
 {
-	print "Testing modified mailbox with Grep implementation\n";
+  print "Testing modified mailbox with Cache implementation\n";
 
-	skip('GNU grep not available',1)
-		unless defined $Mail::Mbox::MessageParser::Config{'programs'}{'grep'};
+  InitializeMailbox2($source_filename,$mailbox_filename);
 
-	InitializeMailbox2($source_filename,$mailbox_filename);
+  InitializeCache($mailbox_filename);
 
-	TestModifiedMailbox($source_filename,$mailbox_filename,0,1,
-		GetSecondPart2($source_filename));
+  TestModifiedMailbox($source_filename,$mailbox_filename,1,0,
+    GetSecondPart2($source_filename));
+}
+
+SKIP:
+{
+  print "Testing modified mailbox with Grep implementation\n";
+
+  skip('GNU grep not available',1)
+    unless defined $Mail::Mbox::MessageParser::Config{'programs'}{'grep'};
+
+  InitializeMailbox2($source_filename,$mailbox_filename);
+
+  TestModifiedMailbox($source_filename,$mailbox_filename,0,1,
+    GetSecondPart2($source_filename));
+}
+
+foreach my $initialize (\&InitializeMailbox1, \&InitializeMailbox2)
+{
+  print "Testing modified mailbox with Perl implementation, reading it all at once\n";
+
+  local $Mail::Mbox::MessageParser::Config{'read_chunk_size'} = 0;
+
+  $initialize->($source_filename,$mailbox_filename);
+
+  TestModifiedMailbox($source_filename,$mailbox_filename,0,0,
+    $initialize == \&InitializeMailbox1 ? GetSecondPart1($source_filename) : GetSecondPart2($source_filename));
 }
 
 # ---------------------------------------------------------------------------
@@ -100,7 +107,7 @@ sub InitializeMailbox1
   my $mailbox_filename = shift;
 
   my $mail = read_text($source_filename);
-	my ($firstpart) = $mail =~ /(.*)From .*/s;
+  my ($firstpart) = $mail =~ /(.*)From .*/s;
   write_text($mailbox_filename, $firstpart);
 }
 
@@ -112,7 +119,7 @@ sub InitializeMailbox2
   my $mailbox_filename = shift;
 
   my $mail = read_text($source_filename);
-	my ($firstpart) = $mail =~ /(..*?)From .*/s;
+  my ($firstpart) = $mail =~ /(..*?)From .*/s;
   write_text($mailbox_filename, $firstpart);
 }
 
@@ -124,7 +131,7 @@ sub TestModifiedMailbox
   my $mailbox_filename = shift;
   my $enable_cache = shift;
   my $enable_grep = shift;
-	my $second_part = shift;
+  my $second_part = shift;
 
   my $testname = [splitdir($0)]->[-1];
   $testname =~ s/\.t//;
@@ -134,7 +141,7 @@ sub TestModifiedMailbox
   my ($output_fh, $output_fn) = tempfile();
   binmode $output_fh;
 
-  my $filehandle = new FileHandle($mailbox_filename);
+  my $filehandle = FileHandle->new($mailbox_filename);
 
   my $cache_fn = File::Temp::tempdir(CLEANUP => 1);
 
@@ -142,7 +149,7 @@ sub TestModifiedMailbox
     if $enable_cache;
 
   my $folder_reader =
-      new Mail::Mbox::MessageParser( {
+      Mail::Mbox::MessageParser->new( {
         'file_name' => $mailbox_filename,
         'file_handle' => $filehandle,
         'enable_cache' => $enable_cache,
@@ -157,7 +164,7 @@ sub TestModifiedMailbox
   # Read just 1 email
   print $output_fh ${$folder_reader->read_next_email()};
 
-	AppendToMailbox($mailbox_filename, $second_part);
+  AppendToMailbox($mailbox_filename, $second_part);
 
   # This is the main loop. It's executed once for each email
   while(!$folder_reader->end_of_file())
@@ -177,9 +184,9 @@ sub GetSecondPart1
   my $source_filename = shift;
 
   my $mail = read_text($source_filename, 1);
-	my ($secondpart) = $mail =~ /.*(From .*)/s;
+  my ($secondpart) = $mail =~ /.*(From .*)/s;
 
-	return $secondpart;
+  return $secondpart;
 }
 
 # ---------------------------------------------------------------------------
@@ -189,9 +196,9 @@ sub GetSecondPart2
   my $source_filename = shift;
 
   my $mail = read_text($source_filename, 1);
-	my ($secondpart) = $mail =~ /..*?(From .*)/s;
+  my ($secondpart) = $mail =~ /..*?(From .*)/s;
 
-	return $secondpart;
+  return $secondpart;
 }
 
 # ---------------------------------------------------------------------------

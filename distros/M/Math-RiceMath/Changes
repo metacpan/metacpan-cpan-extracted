@@ -1,0 +1,5 @@
+Revision history for Perl distribution Math-RiceMath
+
+v0.1.1  2026-12-14
+        - Initial CPAN root distribution claiming the Math::RiceMath namespace
+          and indexing the RiceMath computational library shelves.

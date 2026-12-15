@@ -1,5 +1,6 @@
 #!/usr/bin/perl
 
+use 5.008001;
 use strict;
 use warnings;
 
@@ -11,9 +12,9 @@ use Time::HiRes ();
 use POSIX ();
 use yagg::Config ();
 
-use vars qw( $VERSION );
+our $VERSION = '2.0100';
 
-$VERSION = '2.0000';
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub usage
 {
@@ -53,14 +54,13 @@ foreach my $file (grep { defined } $grammar, $terminals)
   die "yagg_check: $file doesn't exist\n" unless -f $file;
 }
 
-my $directory = defined $opts{'o'} ? $opts{'o'} :
-  File::Basename::basename($grammar, '.yg') . '_check';
+my $directory = defined $opts{'o'} ? $opts{'o'} : File::Basename::basename($grammar, '.yg') . '_check';
 $directory = File::Spec->rel2abs($directory);
 
 Build($directory, $grammar, $terminals, $opts{'j'});
 exit Check_Lengths($directory, $max_length, $opts{'n'}, $opts{'t'});
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # yagg as a command: the one next to this script, or the one in the PATH
 sub Yagg_Command
@@ -71,10 +71,10 @@ sub Yagg_Command
   return ('yagg');
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# A digest of everything that the generator and the parser are built from:
-# the input files, yagg itself and the files it copies into its output
+# A digest of everything that the generator and the parser are built from: the input files, yagg itself, its modules and
+# the files it copies into its output
 sub Build_Digest
 {
   my ($files, @yagg) = @_;
@@ -82,7 +82,10 @@ sub Build_Digest
   my $md5 = Digest::MD5->new;
   $md5->add(join "\0", @yagg);
 
-  my @queue = (@$files, $yagg[-1], $yagg::Config{'template_path'});
+  # yagg's modules are where this script found yagg::Config
+  my $modules = File::Basename::dirname($INC{'yagg/Config.pm'});
+
+  my @queue = (@$files, $yagg[-1], $modules, $yagg::Config{'template_path'});
   while (@queue)
   {
     my $file = shift @queue;
@@ -105,7 +108,7 @@ sub Build_Digest
   return $md5->hexdigest;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Build
 {
@@ -113,18 +116,18 @@ sub Build
 
   my @yagg = Yagg_Command();
   my @inputs = grep { defined } $grammar, $terminals;
-  my $digest = Build_Digest([ map { File::Spec->rel2abs($_) } @inputs ], @yagg);
+  my $digest = Build_Digest([map { File::Spec->rel2abs($_) } @inputs], @yagg);
 
   # yagg finds its modules where this script found them
   local $ENV{'PERL5LIB'} = join(':', grep { !ref } @INC);
 
   my $stamp = "$directory/.yagg_check";
-  if (-x "$directory/progs/generate" && -x "$directory/progs/check" &&
-      -f $stamp)
+  if (-x "$directory/progs/generate" && -x "$directory/progs/check" && -f $stamp)
   {
     open my $fh, '<', $stamp or die "yagg_check: Can't read $stamp: $!\n";
     my $old = <$fh>;
     close $fh;
+
     if (defined $old && $old eq "$digest\n")
     {
       print "Generator and parser are up to date in $directory\n";
@@ -134,21 +137,21 @@ sub Build
 
   unlink $stamp;
 
-  my @command = (@yagg, '-b', '-m', '-o', $directory,
-    (defined $jobs ? ('-M', "-j$jobs") : ()), @inputs);
+  my @command = (@yagg, '-b', '-m', '-o', $directory, (defined $jobs ? ('-M', "-j$jobs") : ()), @inputs);
   print "Building: @command\n";
   system(@command) == 0 or die "yagg_check: yagg failed\n";
 
   open my $fh, '>', $stamp or die "yagg_check: Can't write $stamp: $!\n";
   print $fh "$digest\n";
   close $fh;
+
+  return;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# Generates the strings of each length and checks them. Returns the exit
-# status: 0 if all is well, 1 if a string was rejected or duplicated, or the
-# generator failed.
+# Generates the strings of each length and checks them. Returns the exit status: 0 if all is well, 1 if a string was
+# rejected or duplicated, or the generator failed.
 sub Check_Lengths
 {
   my ($directory, $max_length, $count, $seconds) = @_;
@@ -187,20 +190,18 @@ sub Check_Lengths
     $total_rejected += $result->{'rejected'};
     $total_duplicates += $result->{'duplicates'};
 
-    print "Length $length: $result->{'checked'} strings, " .
-      "$result->{'rejected'} rejected, $result->{'duplicates'} duplicates" .
-      " (${elapsed} s)\n";
-    print "  $_\n" foreach @{ $result->{'problems'} };
+    print "Length $length: $result->{'checked'} strings, "
+      . "$result->{'rejected'} rejected, $result->{'duplicates'} duplicates (${elapsed} s)\n";
+    print "  $_\n" foreach @{$result->{'problems'}};
     print "  ... and more\n" if $result->{'more problems'};
   }
 
-  print "In all: $total strings, $total_rejected rejected, " .
-    "$total_duplicates duplicates\n";
+  print "In all: $total strings, $total_rejected rejected, $total_duplicates duplicates\n";
 
   return $failed || $total_rejected || $total_duplicates ? 1 : 0;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Check_Length
 {
@@ -213,16 +214,14 @@ sub Check_Length
   # The checker parses the strings of the first start symbol
   my $start = `'$directory/progs/check' -s`;
   chomp $start;
-  return { 'error' => "the parser didn't name its start symbol" }
-    if $? || $start !~ /^[\w.]+$/;
+  return {'error' => "the parser didn't name its start symbol"} if $? || $start !~ /^[\w.]+$/;
 
-  my $command = "{ '$directory/progs/generate' " .
-    (defined $count ? "-n $count " : '') . "$start " .
-    "$length 2> '$generate_errors'; echo \$? > '$generate_status'; } | " .
-    "'$directory/progs/check' -d";
+  my $command =
+      "{ '$directory/progs/generate' "
+    . (defined $count ? "-n $count " : '')
+    . "$start $length 2> '$generate_errors'; echo \$? > '$generate_status'; } | '$directory/progs/check' -d";
 
-  # The generator and checker run in a process group of their own, so that
-  # they can be stopped together when time is up
+  # The generator and checker run in a process group of their own, so that they can be stopped together when time is up
   pipe(my $reader, my $writer) or die "yagg_check: Can't make a pipe: $!\n";
   my $pid = fork;
   die "yagg_check: Can't fork: $!\n" unless defined $pid;
@@ -238,36 +237,34 @@ sub Check_Length
 
   close $writer;
 
-  my %result = ('checked' => 0, 'rejected' => 0, 'duplicates' => 0,
-    'problems' => []);
+  my %result = ('checked' => 0, 'rejected' => 0, 'duplicates' => 0, 'problems' => []);
   my $summary;
 
   my $timed_out = 0;
-  eval
-  {
+  eval {
     local $SIG{'ALRM'} = sub { die "timeout\n" };
     Time::HiRes::alarm($seconds) if defined $seconds;
 
     while (my $line = <$reader>)
     {
       chomp $line;
+
       if ($line =~ /^Checked (\d+) strings, (\d+) rejected(?:, (\d+) duplicates)?$/)
       {
-        $summary = [ $1, $2, $3 || 0 ];
+        $summary = [$1, $2, $3 || 0];
       }
       elsif ($line =~ /^(REJECTED|DUPLICATE)/)
       {
-        if (@{ $result{'problems'} } < 10)
+        if (@{$result{'problems'}} < 10)
         {
-          push @{ $result{'problems'} }, $line;
+          push @{$result{'problems'}}, $line;
         }
         else
         {
           $result{'more problems'} = 1;
         }
       }
-      elsif (@{ $result{'problems'} } && !$result{'more problems'} &&
-             $result{'problems'}[-1] !~ /^Checked/)
+      elsif (@{$result{'problems'}} && !$result{'more problems'} && $result{'problems'}[-1] !~ /^Checked/)
       {
         # A string with newlines goes on
         $result{'problems'}[-1] .= "\n  $line";
@@ -287,7 +284,7 @@ sub Check_Length
   close $reader;
   waitpid $pid, 0;
 
-  return { 'timed out' => 1 } if $timed_out;
+  return {'timed out' => 1} if $timed_out;
 
   my $status = '';
   if (open my $fh, '<', $generate_status)
@@ -304,29 +301,29 @@ sub Check_Length
     $errors = <$fh>;
     close $fh;
   }
+
   unlink $generate_status, $generate_errors;
 
   # A length with no strings
-  if ($status ne '0' &&
-      $errors =~ /No strings of length|greater than or equal|must provide a number/)
+  if ($status ne '0' && $errors =~ /No strings of length|greater than or equal|must provide a number/)
   {
-    return { %result, 'checked' => 0 };
+    return {%result, 'checked' => 0};
   }
 
   if ($status ne '0')
   {
     $errors =~ s/\s+$//;
-    $errors = (split /\n/, $errors)[-1] || '' ;
-    return { 'error' => "the generator failed (exit status $status): $errors" };
+    $errors = (split /\n/, $errors)[-1] || '';
+    return {'error' => "the generator failed (exit status $status): $errors"};
   }
 
-  return { 'error' => "the parser printed no summary" } unless $summary;
+  return {'error' => "the parser printed no summary"} unless $summary;
 
   @result{'checked', 'rejected', 'duplicates'} = @$summary;
   return \%result;
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 =head1 NAME
 

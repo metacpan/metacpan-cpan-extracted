@@ -109,3 +109,12 @@ warn $error->diagnostic(include_url => 1, include_body => 1,
 ```
 
 The history retains at most 20 failed attempts. Body limits apply before control-character escaping. URLs and bodies may contain credentials or private data.
+
+`diagnostic` accepts only the four named options shown above, as key/value
+pairs. The three `include_*` flags accept scalar values: false values
+(including `undef`) leave the corresponding detail disabled. `max_body`
+defaults to 4096 and accepts one to five ASCII digits from 0 through 65536; zero
+omits all body characters and reports truncation when the body is nonempty.
+Malformed option lists, unknown names, and reference-valued options are
+rejected before formatting or reading the optional details, without Perl
+warnings.

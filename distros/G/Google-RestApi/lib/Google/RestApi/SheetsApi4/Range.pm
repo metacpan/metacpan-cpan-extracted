@@ -79,7 +79,7 @@ package Google::RestApi::SheetsApi4::Range;
 # too complex, and the simple workaround is to just A1:B2.
 # [A1, B2]
 
-our $VERSION = '2.2.7';
+our $VERSION = '2.2.8';
 
 use Google::RestApi::Setup;
 
@@ -88,8 +88,6 @@ use List::Util qw( max );
 use Readonly;
 use Scalar::Util qw( looks_like_number );
 use Try::Tiny qw( try catch );
-
-use experimental qw( switch );
 
 use aliased 'Google::RestApi::SheetsApi4::Range::Col';
 use aliased 'Google::RestApi::SheetsApi4::Range::Row';

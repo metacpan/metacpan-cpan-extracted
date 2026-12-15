@@ -17,7 +17,9 @@ let dryMode = false;
 let noWrite = false;
 
 // Translation data storage: { domain: { lang: { msgid: msgstr, ... } } }
-const translations = {};
+// Null-prototype objects: domain, language and msgid names come from callers
+// and bundle files, so '__proto__' or 'constructor' must be ordinary keys.
+const translations = Object.create(null);
 
 // Registered domains
 const domains = new Set();
@@ -249,7 +251,7 @@ function sprintf(format, ...args) {
 }
 
 // Plural rules per loaded bundle: { domain: { lang: { nplurals, evaluate } } }
-const pluralRules = {};
+const pluralRules = Object.create(null);
 
 const DEFAULT_PLURAL_RULE = { nplurals: 2, evaluate: (n) => (n !== 1 ? 1 : 0) };
 
@@ -420,7 +422,7 @@ function resolvePluralRule(spec, warnIfAbsent) {
 }
 
 function storePluralRule(domain, lang, rule) {
-  if (!pluralRules[domain]) pluralRules[domain] = {};
+  if (!hasOwn.call(pluralRules, domain)) pluralRules[domain] = Object.create(null);
   pluralRules[domain][lang] = rule;
 }
 
@@ -583,8 +585,8 @@ export function ltd(textdomain) {
  */
 export function loadTranslations(domain, lang, data, pluralForms) {
   lang = normalizeLang(lang);
-  if (!translations[domain]) {
-    translations[domain] = {};
+  if (!hasOwn.call(translations, domain)) {
+    translations[domain] = Object.create(null);
   }
   translations[domain][lang] = data;
   storePluralRule(domain, lang, resolvePluralRule(pluralForms, false));
@@ -596,20 +598,20 @@ export function loadTranslations(domain, lang, data, pluralForms) {
  * @param {Object} localeData - locale_data object from po2json
  */
 export function loadLocaleData(domain, localeData) {
-  const domainData = localeData[domain];
+  const domainData = own(localeData, domain);
   if (!domainData) return;
 
   // Language from the header: "lang", else the gettext field "Language"
   // that bin/po2json writes (with a leading space); "" when neither is set
-  const header = domainData[''] || {};
+  const header = own(domainData, '') || {};
   const lang = normalizeLang(String(header.lang || header.Language || '').trim());
 
-  if (!translations[domain]) {
-    translations[domain] = {};
+  if (!hasOwn.call(translations, domain)) {
+    translations[domain] = Object.create(null);
   }
 
   // Convert po2json format to our internal format
-  const data = {};
+  const data = Object.create(null);
   for (const [key, value] of Object.entries(domainData)) {
     if (key === '') continue; // Skip header
     // po2json format: msgid: [null, msgstr] or msgid: [null, msgstr[0], msgstr[1], ...]

@@ -3,13 +3,16 @@ LICENSE
 MANIFEST
 Makefile.PL
 README.md
-TODO
 
 # A utility program for bug reporting
 anonymize_mailbox
 
 # The program files
 grepmail
+lib/Grepmail/MIME.pm
+lib/Grepmail/MaildirReader.pm
+lib/Grepmail/TarArchive.pm
+lib/Grepmail/DateSpec.pm
 grepmail.old
 
 # The test module files
@@ -20,6 +23,7 @@ t/Test/ConfigureGrepmail.pm
 t/anonymize_mailbox.t
 t/append_header.t
 t/auto_search.t
+t/binary_attachments.t
 t/body.t
 t/cache.t
 t/cache_directory.t
@@ -42,9 +46,11 @@ t/match_headers.t
 t/match_words.t
 t/mime_attachments.t
 t/nonexistent_mailbox.t
+t/option_values.t
 t/not_match_compressed.t
 t/not_match_uncompressed.t
 t/pattern_file.t
+t/pattern_line_ends.t
 t/pipe_compressed.t
 t/pipe_uncompressed.t
 t/received_date.t
@@ -198,6 +204,20 @@ t/charset_patterns/resume_pdf
 t/charset_patterns/euro5
 t/results/readable_hana
 t/results/readable_ivan
+t/decoding.t
+t/grepmail_mime.t
+t/maildir_reader.t
+t/tar_archive_module.t
+t/date_spec.t
+t/mailboxes/mailarc-decoding.txt
+t/charset_patterns/zhongwen
+t/charset_patterns/euro_sign
+t/results/decoding_quinn
+t/results/decoding_ray
+t/results/decoding_sam
+t/results/decoding_tess
+t/results/decoding_uma
+t/results/decoding_vic
 t/results/readable_hana_jun
 t/results/readable_kim
 t/results/readable_lee_unique

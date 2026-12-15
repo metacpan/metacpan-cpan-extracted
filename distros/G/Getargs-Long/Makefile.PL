@@ -19,9 +19,10 @@ WriteMakefile(
   },
 
   PREREQ_PM => {
-    'Data::Dumper' => 0,
+    'Carp'         => 0,
     'Exporter'     => 0,
-    'Log::Agent'   => '0.105',
+    'Scalar::Util' => 0,
+    'Storable'     => 0,
   },
 
   TEST_REQUIRES => {

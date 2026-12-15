@@ -2,20 +2,20 @@
 
 use strict;
 use warnings;
-use Class::Simple;
+use Class::Accessor;
 use Test::Most;
 
 use Test::Mockingbird;
 
-my $simple = new_ok('Class::Simple');
+my $simple = new_ok('Class::Accessor');
 
 ok(!$simple->can('first_method'));
 ok(!$simple->can('second_method'));
 
 my $first;
 my $second;
-mock 'Class::Simple::first_method' => sub { $first++; };
-mock 'Class::Simple::second_method' => sub { $second++; };
+mock 'Class::Accessor::first_method' => sub { $first++; };
+mock 'Class::Accessor::second_method' => sub { $second++; };
 
 $simple->first_method();
 $simple->second_method();

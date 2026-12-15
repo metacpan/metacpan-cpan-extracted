@@ -1,5 +1,28 @@
 Revision history for Robots-Validate:
 
+v0.6.0    2026-12-14 18:02:56+00:00 Europe/London
+  [Enhancements]
+  - Use the Signature-Agent header to identify bots before the User-Agent header, GH#12.
+
+  - Added or updated the robot rules for the following:
+    - Baiduspider (add domain)
+    - CartographerBot
+    - ChatGPT / ChatGPT-User (added auth)
+    - ChattinglyBot
+    - MirendilBot
+    - pircrawl / stylecrawl-pilot
+    - Sogou web spider (added auth)
+    - SpairBot
+    - UkonisBot and UkonisImageProxy
+    - webXtrendBot (added auth and network)
+    - wwwdata-bot
+
+  [Documentation]
+    - Described how validation works.
+
+  [Toolchain]
+    - Updated recommended version of Module::Load.
+
 v0.5.3    2026-12-10 16:48:39+00:00 Europe/London
   [Enhancements]
   - Added or updated the robot rules for the following:

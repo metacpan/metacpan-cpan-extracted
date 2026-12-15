@@ -20,7 +20,7 @@ protected:
   unsigned long int return_value;
 };
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const bool NATURAL::Check_For_String()
 {
@@ -34,22 +34,21 @@ const bool NATURAL::Check_For_String()
 
   switch (m_string_count)
   {
-    case 1 :
+    case 1:
     {
       return_value = 1;
       break;
     }
-    case 2 :
+    case 2:
     {
       return_value = 15;
       break;
     }
-    case 3 :
+    case 3:
     {
       return_value = 20;
       break;
     }
-
   }
 
   strings.clear();
@@ -62,7 +61,7 @@ const bool NATURAL::Check_For_String()
   return true;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const list<string>& NATURAL::Get_String() const
 {
@@ -71,7 +70,7 @@ const list<string>& NATURAL::Get_String() const
   return strings;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const unsigned long int& NATURAL::Get_Value()
 {
@@ -80,26 +79,26 @@ const unsigned long int& NATURAL::Get_Value()
   return return_value;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
-  list< list< string > > results;
+  list<list<string>> results;
 
   {
     NATURAL start;
 
     start.Initialize(1);
 
-    while(start.Check_For_String())
+    while (start.Check_For_String())
     {
-      results.push_back( start.Get_String() );
+      results.push_back(start.Get_String());
     }
   }
 
   bool error = false;
 
-  list< list< string > > expected_results;
+  list<list<string>> expected_results;
 
   {
     list<string> temp_string_list;
@@ -125,10 +124,9 @@ int main(int argc, char *argv[])
 
     {
       cout << endl << "Expected:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = expected_results.begin();
-          a_list != expected_results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = expected_results.begin(); a_list != expected_results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }
@@ -136,10 +134,9 @@ int main(int argc, char *argv[])
 
     {
       cout << endl << "Actual:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = results.begin();
-          a_list != results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = results.begin(); a_list != results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }

@@ -1,5 +1,17 @@
 Revision history for Perl extension Google::RestApi.
 
+2.2.8 2026-12-14
+        - Fix the unit tests on systems where YAML::Any uses YAML::Syck
+          (rt #176374). Test classes that never call the api record an
+          empty .exchanges file, and YAML::Syck dies loading one, so
+          their startup failed. An empty file is now treated as missing,
+          the two empty files are no longer shipped, and recording
+          exchanges no longer leaves empty ones behind.
+        - Remove a leftover 'use experimental qw( switch )' from
+          SheetsApi4::Range (rt #155911). Nothing has used given/when
+          since the last smartmatch was removed, and the line would die
+          at load time on a perl without the switch feature.
+
 2.2.7 2026-12-13
         - CPANTS kwalitee fixes, no code changes.
         - The seven DriveApi3 resource modules (About, Changes, Comment,

@@ -7,10 +7,10 @@ use 5.016;
 use strict;
 use warnings;
 use Getopt::Long qw(:config pass_through);
-use Fcntl qw(:flock);
 use File::Spec;
 use File::Basename qw(dirname);
 use Cwd qw(abs_path getcwd);
+use Time::HiRes ();
 
 BEGIN {
     use File::Basename qw(dirname);
@@ -89,8 +89,7 @@ $adb_paths{ramdisk_dir} = abs_path($opt_ramdisk) if defined $opt_ramdisk && leng
 
 my $adb = AmberDB->new( path => \%adb_paths );
 
-my $lock_file = File::Spec->catfile( $dbase_dir, "amberdb_sync_daemon.lock" );
-my $pid_file  = File::Spec->catfile( $dbase_dir, "amberdb_daemon.pid" );
+my $pid_file = $adb->ramdisk_daemon_pid_file();
 
 # Dispatch command
 if ( $command eq 'start' ) {
@@ -126,33 +125,15 @@ else {
 # ============================================================================
 
 sub is_daemon_running {
-    return 0 unless -e $lock_file;
-
-    open my $fh, '<', $lock_file or return 0;
-    if ( flock( $fh, LOCK_EX | LOCK_NB ) ) {
-        # Lock acquired: daemon is NOT running
-        flock( $fh, LOCK_UN );
-        close $fh;
-        return 0;
-    }
-    close $fh;
-
-    # Lock held by running daemon
-    return 1;
+    return $adb->os_is_pid_locked($pid_file);
 }
 
 sub get_daemon_pid {
     if ( -e $pid_file && open my $pfh, '<', $pid_file ) {
         my $p = <$pfh>;
         close $pfh;
-        chomp $p if $p;
-        return $p if $p && $p =~ /^\d+$/;
-    }
-    if ( -e $lock_file && open my $lfh, '<', $lock_file ) {
-        my $p = <$lfh>;
-        close $lfh;
-        chomp $p if $p;
-        return $p if $p && $p =~ /^\d+$/;
+        chomp $p if defined $p;
+        return $p if defined $p && $p =~ /^\d+$/;
     }
     return undef;
 }
@@ -169,36 +150,34 @@ sub cmd_start {
         print "[amberdb_daemon] RAM-disk is not mounted. Attempting mount via setup tool...\n" if $opt_verbose;
         my $setup_pl = File::Spec->catfile( $script_dir, "amberdb_setup.pl" );
         if ( -e $setup_pl ) {
-            system( qq{"$^X" -Ilib "$setup_pl" --action=ramdisk --start} );
+            system( $^X, '-Ilib', $setup_pl, '--action=ramdisk', '--start' );
         }
     }
 
-    # Launch background worker process
-    my $perl_bin = $^X;
-    my @cmd_args = (
-        qq{"$perl_bin"},
-        qq{-I"$lib_dir"},
-        qq{"$script_path"},
-        "run",
-        qq{--dbase_dir="$dbase_dir"},
-        qq{--interval=$opt_interval},
+    # Launch background worker process safely via AmberDB::Base::OS
+    my @cmd = (
+        $^X,
+        "-I$lib_dir",
+        $script_path,
+        'run',
+        '--dbase_dir', $dbase_dir,
+        '--interval',  $opt_interval,
     );
-    push @cmd_args, qq{--ramdisk_dir="$opt_ramdisk"} if $opt_ramdisk;
-    push @cmd_args, qq{--verbose} if $opt_verbose;
+    push @cmd, ( '--ramdisk_dir', $opt_ramdisk ) if $opt_ramdisk;
+    push @cmd, '--verbose' if $opt_verbose;
 
-    my $spawn_cmd = join( " ", @cmd_args );
+    my $devnull = File::Spec->devnull();
+    open my $in_fh,  '<', $devnull;
+    open my $out_fh, '>', $devnull;
+    $adb->os_spawn_process( \@cmd, stdin => $in_fh, stdout => $out_fh, stderr => $out_fh );
+    close $in_fh  if $in_fh;
+    close $out_fh if $out_fh;
 
-    if ( $^O eq 'MSWin32' || $^O eq 'msys' || $^O eq 'cygwin' ) {
-        # Detached spawn on Windows
-        system(qq{powershell -NoProfile -Command "Start-Process -FilePath '$perl_bin' -ArgumentList '-I\\"$lib_dir\\" \\"$script_path\\" run --dbase_dir \\"$dbase_dir\\" --interval $opt_interval' -WindowStyle Hidden"});
+    # Verify startup (poll up to 2s)
+    for ( 1 .. 20 ) {
+        last if is_daemon_running();
+        Time::HiRes::sleep(0.1);
     }
-    else {
-        # Detached spawn on Linux / macOS
-        system(qq{nohup $spawn_cmd > /dev/null 2>&1 &});
-    }
-
-    # Verify startup
-    sleep 1;
     if ( is_daemon_running() ) {
         my $pid = get_daemon_pid() // 'active';
         print "[amberdb_daemon] Started successfully in background (PID: $pid).\n";
@@ -219,22 +198,8 @@ sub cmd_stop {
     my $pid = get_daemon_pid();
     if ($pid) {
         print "[amberdb_daemon] Stopping daemon (PID: $pid)...\n";
-        if ( $^O eq 'MSWin32' ) {
-            system("taskkill /PID $pid /F >nul 2>&1");
-        }
-        else {
-            kill( 'TERM', $pid );
-        }
-
-        # Wait up to 5s for clean shutdown
-        my $wait = 5;
-        while ( is_daemon_running() && $wait > 0 ) {
-            sleep 1;
-            $wait--;
-        }
+        $adb->os_stop_process( $pid, timeout => 5 );
     }
-
-    unlink $pid_file if -e $pid_file;
 
     # Flush remaining events upon stop
     print "[amberdb_daemon] Flushing pending dirty events to disk...\n" if $opt_verbose;
@@ -303,19 +268,7 @@ sub cmd_watchdog {
 
 sub cmd_run {
     # Acquire exclusive single-writer daemon lock
-    open my $lock_fh, '>', $lock_file or die "[amberdb_daemon] Could not create lock file '$lock_file': $!\n";
-    unless ( flock( $lock_fh, LOCK_EX | LOCK_NB ) ) {
-        die "[amberdb_daemon] Another instance of the sync daemon is already running for '$dbase_dir'. Exiting.\n";
-    }
-
-    print $lock_fh "$$\n";
-    $lock_fh->flush();
-
-    # Write PID file
-    if ( open my $pfh, '>', $pid_file ) {
-        print $pfh "$$\n";
-        close $pfh;
-    }
+    my $lock_fh = $adb->os_acquire_pid_lock( $pid_file, 'amberdb_daemon' );
 
     # Setup graceful shutdown handlers
     my $running = 1;
@@ -357,10 +310,7 @@ sub cmd_run {
     }
 
     # Clean up lock and PID
-    flock( $lock_fh, LOCK_UN );
-    close $lock_fh;
-    unlink $lock_file if -e $lock_file;
-    unlink $pid_file if -e $pid_file;
+    $adb->os_release_pid_lock( $pid_file, $lock_fh );
 
     print "[amberdb_daemon] Worker process exited cleanly.\n" if $opt_verbose;
     exit 0;

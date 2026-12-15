@@ -1,5 +1,71 @@
 Revision history for AmberDB
 
+5.26.7  2026-12-14
+        - [UNIFIED SUGGEST INDEX (.ajx) & INDEXING OPTIMIZATIONS]
+          * Consolidated dual autocomplete index files (`.ajw` word prefixes and `.ajn` next-word transitions) into a single unified `.ajx` index using `w:*` and `n:*` key prefixes across `AmberDB::suggest_table()`, `AmberDB::Base::Index::suggest_add()`, `AmberDB::Tools::Index::set_suggest()`, `set_index()`, and `AmberDB::Tools::Update::update_table()`, with automatic cleanup of legacy `.ajw`/`.ajn` files on rebuild/update.
+          * Extracted `_resolve_rdbm_val()` helper in `AmberDB::Base::Index` and restricted RDBM foreign-key resolution in `update_search()`/`update_match()` to changed blocks only, reducing redundant string splitting and hash lookups.
+          * Updated `t/amberdb_suggest.t` to verify `.ajx` (`w:*`/`n:*`) generation and ensure legacy `.ajw`/`.ajn` files are not created.
+
+        - [MINIMAL AMBERDB::BASE::OS & TIER 4 DAEMON CONSOLIDATION]
+          * Added minimal, zero-Misk-dependency `AmberDB::Base::OS` (`lib/AmberDB/Base/OS.pm`) centralizing platform detection (`os_platform`/`os_is_*`), durability (`os_sync_handle`, `os_sync_dir`, `os_atomic_rename`), flock PID locking (`os_acquire_pid_lock`, `os_release_pid_lock`, `os_is_pid_locked`), and process lifecycle (`os_is_pid_alive`, `os_spawn_process`, `os_stop_process`); added `t/amberdb_os.t`.
+          * Deduplicated `AmberDB::Base::Journal` and `bin/amberdb_daemon.pl` onto `AmberDB::Base::OS`, unified `amberdb_daemon.pid` under `get_path('lock', { type => 'ram', make => 1 })`, and added throttled `ramdisk_ensure_daemon()` in `AmberDB::Base::Ramdisk`.
+          * Consolidated remaining direct `rename` and `$^O` platform checks across `AmberDB`, `Base`, `Base::Cache`, `Base::Connect`, `Base::Ramdisk`, `Base::Transact`, `Tools::Index`, `Tools::Maintain`, `Tools::Update`, and `bin/amberdb_cli.pl` onto `AmberDB::Base::OS`.
+
+        - [AUTHORITATIVE STORAGE PATH RESOLVER (AmberDB::Base::get_path)]
+          * Added `$adb->get_path($sub, \%opts)` and side-effect-free pre-`new()` `AmberDB->get_path($sub, \%opts)` (`type => 'disk' | 'ram'`, strict single ASCII `[A-Za-z0-9_-]` directory name validation, and optional `make => 1` on-demand directory creation) resolving persistent disk roots or mounted RAM-disk paths with automatic fallback to disk when RAM-disk is unmounted.
+          * Extracted shared pure helpers `_ramdisk_canonical_key` and `_ramdisk_dir_readonly` in AmberDB::Base::Ramdisk so `ramdisk_resolve()` and `get_path()` derive identical `amberdb_<12hex>` keys without duplication; expanded t/amberdb_path_resolution.t.
+
+        - [NO_BACKUP & USE_SIMPLE CONSISTENCY]
+          * Updated `insert_list`, `update_list`, and `delete_list` in AmberDB.pm to record daily `.backup` journal entries before `$is_simple` early returns, matching single-record CRUD semantics while honoring global `no_backup`, per-table `no_backup`, and Tier 3 RAM-disk rules.
+          * Added per-table and global `no_backup` tests across single & bulk CRUD in t/amberdb_backup.t and bulk `use_simple` backup tests in t/amberdb_simple_mode.t.
+          * Aligned `no_backup` documentation (EN/TR User Guides, Schema System, and Wiki pages) with the Base64-TSV `.backup` journal format, per-table/`.dbase` inheritance, and Tier 3 auto-disable behavior.
+
+        - [AUTHORITATIVE JOURNAL LAYER (AmberDB::Base::Journal & AmberDB::Base::Encoder)]
+          * Consolidated journal path resolution, locked streaming I/O (journal_write_fh, journal_append, journal_scan_records, journal_read, journal_rotate, journal_compact, journal_delete, journal_scan), torn-tail crash guards, and journal_is_pid_alive into AmberDB::Base::Journal (registered in AmberDB, t/00-load.t, and MANIFEST), with unified Base64-TSV journal_encode / journal_decode (8-column event rows and 2-column 'kv' dumps) kept in AmberDB::Base::Encoder.
+          * Unified AmberDB::Base::Transact onto 8-column Base64-TSV via AmberDB::Base::Journal / Encoder (with legacy 0x1E orphan rollback fallback) and migrated AmberDB::Tools::Maintain dump/restore to journal_encode($k, $v) / journal_decode($line, 'kv').
+          * Migrated AmberDB::recs_back daily audit backups from raw binary-in-UTF8 .csv files to Base64-TSV .backup journal streams via journal_append (type => 'backup', lossless ABR db_encode payloads).
+          * Eliminated duplicate db_encode() calls across insert_id, insert_list, update_id, update_list, update_field, repeat_push, repeat_delete, recs_put (RAM-disk mirroring), and recs_back, and added ABR header idempotency guard in Encoder::db_encode().
+          * Hardened journal_delete to preserve .lock sidecars against lock-inode races and switched journal_rotate/compact to retry-safe atomic rename and sync_handle/sync_dir durability.
+
+        - [DATABASE PATH RESOLUTION & .amberdb_<databaseid> LAYOUT (AmberDB / AmberDB::Base)]
+          * AmberDB->new( connect => { database => $id } ) (without path->{dbase_dir}) now resolves to the full path "<cwd>/.amberdb_$id" (general API does not use $HOME; CLI keeps its $HOME/.amberdb workspace).
+          * Relative dbase_dir values (./dbstore, ./.amberdb, ./a/../b) are now normalized to full absolute paths in AmberDB->new() and set_datadir(), ensuring identical relative paths in different directories never collide.
+          * Validated database id format early in AmberDB->new() (strict ASCII [A-Za-z0-9_] only, croaks on non-ASCII/dots/hyphens) and added ancestor fallback in ramdisk_resolve() when dbase_dir does not exist on disk yet.
+          * Added t/amberdb_path_resolution.t.
+
+        - [RAM-DISK PATH IDENTITY (AmberDB::Base::Ramdisk)]
+          * RAM-disk directory is now keyed by the canonical dbase_dir path (amberdb_<12 hex of sha256>) instead of the databaseid; databaseid is no longer needed, and RAM-disk is set up for nameless databases too.
+          * Added ramdisk_resolve(): identity (instance_id, ramdisk_key, ramdisk_path) is stored in config/connect.pl and mirrored in $ramdisk_dir/.origin. A moved database directory renames its RAM-disk to the new key (no data loss), a copied directory gets a new instance_id and a fresh RAM-disk, and a RAM-disk owned by another instance croaks.
+          * connect.pl is now written atomically (tmp + rename) and connect() bootstrap preserves identity fields.
+          * Added t/amberdb_ramdisk_identity.t.
+
+        - [CONNECTION & CLI AUTHENTICATION HARDENING (AmberDB::Base::Connect)]
+          * Extracted connection profile, session, password hashing, and user management methods from AmberDB::Base into dedicated AmberDB::Base::Connect module (registered in AmberDB, t/00-load.t, and MANIFEST).
+          * Upgraded hash_password() to 100,000-round PBKDF2-HMAC-SHA256 with 128-bit CSPRNG hex salts, constant-time hash comparison (_ct_eq), and transparent auto-upgrade of legacy sha256$ shadows upon login.
+          * Replaced rand() in salt and 4-digit CLI session token generation with cross-platform CSPRNG (_random_bytes / _random_int using /dev/urandom on POSIX/MSYS2 and Win32::API RtlGenRandom on MSWin32).
+          * Migrated connect.pl and CLI session files (cli_*, sess_*) to pure JSON (JSON::PP) with 0600 permissions, eliminating Perl do $file execution across Connect.pm, Base.pm, and bin/amberdb_cli.pl.
+
+        - [ID RANGE SAFETY & BINARY ENCODER OPTIMIZATIONS]
+          * Updated AmberDB::id_check() in standard mode to strip non-ASCII digits and leading zeros, and enforce platform-aware numeric upper bounds (2^63-1 on 64-bit Perl, 2^53-1 on 32-bit Perl) via $AmberDB::Base::Encoder::HAS_QUAD.
+          * Kept zero-overhead C-level packing in _pack_ids() / _pack_single_id() while preserving 8-byte alignment and 32-bit safe-range guards in _unpack_ids().
+          * Optimized db_encode() / db_decode() with direct internal _abr_encode_node() / _abr_decode_node() helpers and inline scalar fast-paths, and fixed truncated 7-byte ABR mode 0x00 header handling in db_decode().
+          * Added bulk merge fast-path in bin_add() for multi-ID batches, avoiding repeated binary search overhead.
+
+        - [CORE LAYER MODULARIZATION & CLEANUPS]
+          * Moved invalidate_child_ramdisk_tables() from AmberDB.pm into AmberDB::Base::Ramdisk.
+          * Moved resolve_block_idx(), normalize_range_opts(), range_slice(), and filter_ids_by_range() from AmberDB.pm into AmberDB::Base::Index.
+          * Standardized public helper names across internal callers (normalize_ramdisk_tier in Schema.pm/Base.pm, detect_tsv in Tools/Update.pm) and simplified Date.pm instance checks.
+
+        - [DOCUMENTATION & TEST SUITE]
+          * Rewrote README.md to focus on application-level capabilities, adding AJAX autocomplete, faceted filtering, Hot/Cold ranking, Locale, 1-to-N repeat blocks (`repeat_start` / `repeat_ids`), and CLI highlights, and aligned field_filter and daemon CLI examples.
+          * Added docs/EN.AmberDB-Cache_User-Guide.md covering L1 in-memory cache and disk staging buffers; rewrote docs/EN.AmberDB_Schema_System.md and docs/EN.AmberDB_Guide-CLI.md as standalone guides; updated installation sections across EN/TR guides and MANIFEST.
+          * Replaced legacy `.ajw`/`.ajn` wiki pages with unified `File-ajx.md` / `TR-File-ajx.md` and updated EN/TR guides, wiki pages, and `AmberDB.pm` POD for `.ajx`, locale methods, and phonetic/accent search.
+          * Expanded t/amberdb_index.t, t/amberdb_connect_lifecycle.t, t/amberdb_escape_encode.t, t/amberdb_bin_ops.t, and t/amberdb_cli.t.
+
+        - [SCHEMA PRELOADING FOR PERSISTENT RUNTIMES]
+          * Added AmberDB::Base::Schema::load_schemas() to preload .dbase, .table, and .norm definitions into memory at startup (supporting priority directory lists and srv-backed PSGI persistent layers).
+          * Added unit tests in t/amberdb_load_schemas.t and registered in MANIFEST.
+
 5.26.6  2026-11-13
         - [SHARED MASTER ENGINE & REQUEST-SCOPED SESSION SUPPORT (srv)]
           * Added 'srv' / '_srv' constructor option and srv() accessor in AmberDB.pm to support request-scoped AmberDB sessions backed by a persistent master engine.

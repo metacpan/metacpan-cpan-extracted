@@ -17,7 +17,7 @@ BEGIN
 
 BEGIN
 {
-    use_ok( 'Cookie' );
+    use_ok( 'Cookie' ) || BAIL_OUT( 'Unable to load Cookie' );
     require( "./t/env.pl" ) if( -e( "t/env.pl" ) );
 };
 

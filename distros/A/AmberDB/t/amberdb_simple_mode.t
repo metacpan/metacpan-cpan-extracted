@@ -273,39 +273,56 @@ subtest '8. Daily Backup Logs (recs_back) in Simple Mode' => sub {
     # 3. Delete record (del action)
     $adb->delete_id( 'sessions', $sid );
 
-    my $date_iso = "$adb->{date}->{year}-$adb->{date}->{month}-$adb->{date}->{day}";
-    my $csv_file = "$db_dir/$date_iso.csv";
+    my $date_iso    = "$adb->{date}->{year}-$adb->{date}->{month}-$adb->{date}->{day}";
+    my $backup_file = "$db_dir/$date_iso.backup";
 
-    ok( -e $csv_file, "Daily CSV backup file $csv_file created directly in same dbase_dir in simple mode" );
+    ok( -e $backup_file, "Daily backup journal file $backup_file created directly in same dbase_dir in simple mode" );
     ok( !-d "$db_dir/backup", "No separate backup directory created in simple mode" );
 
-    open my $fh, "<:encoding(UTF-8)", $csv_file or die "Cannot open $csv_file: $!";
-    my @lines = <$fh>;
-    close $fh;
+    my @recs = $adb->journal_read($backup_file);
+    is( scalar(@recs), 3, "Backup journal contains exactly 3 entries (add, edit, del) in simple mode" );
 
-    is( scalar(@lines), 3, "CSV contains exactly 3 entries (add, edit, del) in simple mode" );
+    # Entry 1: add
+    is( $recs[0]->{type},      'backup',       "Entry 0 type is 'backup'" );
+    is( $recs[0]->{file_path}, 'simple_admin', "Entry 0 user is 'simple_admin'" );
+    is( $recs[0]->{action},    'add',          "Entry 0 action is 'add'" );
+    is( $recs[0]->{tableid},   'sessions',     "Entry 0 table is 'sessions'" );
+    is( $recs[0]->{key},       $sid,           "Entry 0 key is custom string ID" );
+    my @vals_add = $adb->db_decode( $recs[0]->{payload} );
+    is( $vals_add[0], 'Active',       "Entry 0 ABR field 0 decoded intact" );
+    is( $vals_add[1], '192.168.1.50', "Entry 0 ABR field 1 decoded intact" );
 
-    # Line 1: add
-    chomp $lines[0];
-    my @cols_add = split /\t/, $lines[0];
-    is( $cols_add[1], 'simple_admin', "Col 1 is user 'simple_admin'" );
-    is( $cols_add[2], 'add',          "Col 2 is action 'add'" );
-    is( $cols_add[3], 'sessions',     "Col 3 is table 'sessions'" );
-    is( $cols_add[4], $sid,           "Col 4 is custom string ID" );
+    # Entry 2: edit
+    is( $recs[1]->{action}, 'edit', "Entry 1 action is 'edit'" );
+    is( $recs[1]->{key},    $sid,   "Entry 1 key is custom string ID" );
 
-    # Line 2: edit
-    chomp $lines[1];
-    my @cols_edit = split /\t/, $lines[1];
-    is( $cols_edit[2], 'edit', "Col 2 is action 'edit'" );
-    is( $cols_edit[4], $sid,   "Col 4 is custom string ID" );
+    # Entry 3: del
+    is( $recs[2]->{action}, 'del', "Entry 2 action is 'del'" );
+    is( $recs[2]->{key},    $sid,  "Entry 2 key is custom string ID" );
+    ok( !defined $recs[2]->{payload}, "Entry 2 del payload is undef" );
 
-    # Line 3: del
-    chomp $lines[2];
-    my @cols_del = split /\t/, $lines[2];
-    is( $cols_del[2], 'del', "Col 2 is action 'del'" );
-    is( $cols_del[4], $sid,  "Col 4 is custom string ID" );
+    # 3b. Bulk CRUD (insert_list, modify_list, delete_list) in simple mode
+    $adb->insert_list(
+        'sessions',
+        [ 'bulk_s1', 'Open',   '10.0.0.1' ],
+        [ 'bulk_s2', 'Open',   '10.0.0.2' ],
+    );
+    $adb->modify_list(
+        'sessions',
+        [ 'bulk_s1', 'Closed', '10.0.0.1' ],
+    );
+    $adb->delete_list( 'sessions', 'bulk_s1', 'bulk_s2' );
 
-    # 4. Verify no_backup flag disables logging
+    my @recs_after_bulk = $adb->journal_read($backup_file);
+    is( scalar(@recs_after_bulk), 8, "Backup journal contains 8 entries after bulk add/edit/del in simple mode" );
+    is( $recs_after_bulk[3]->{action}, 'add', "Bulk entry 0 action is 'add'" );
+    is( $recs_after_bulk[5]->{action}, 'edit', "Bulk entry 2 action is 'edit'" );
+    my @bulk_edit_vals = $adb->db_decode( $recs_after_bulk[5]->{payload} );
+    is( $bulk_edit_vals[0], 'Closed', "Bulk edit ABR payload preserved in simple mode backup" );
+    is( $recs_after_bulk[6]->{action}, 'del', "Bulk entry 3 action is 'del'" );
+    ok( !defined $recs_after_bulk[6]->{payload}, "Bulk del payload is undef" );
+
+    # 4. Verify no_backup flag disables logging for both single and bulk ops
     my $db_dir_noback = "$tmp_dir/simple_db8_noback";
     mkdir($db_dir_noback);
     my $adb_noback = AmberDB->new(
@@ -313,8 +330,13 @@ subtest '8. Daily Backup Logs (recs_back) in Simple Mode' => sub {
         cfg  => { use_simple => 1, no_backup => 1 },
     );
     $adb_noback->insert_id( 'tbl', 'id1', 'val1' );
-    my $noback_csv = "$db_dir_noback/$date_iso.csv";
-    ok( !-e $noback_csv, "No backup CSV created when no_backup => 1" );
+    $adb_noback->modify_id( 'tbl', 'id1', 'val2' );
+    $adb_noback->delete_id( 'tbl', 'id1' );
+    $adb_noback->insert_list( 'tbl', [ 'b1', 'v1' ] );
+    $adb_noback->modify_list( 'tbl', [ 'b1', 'v2' ] );
+    $adb_noback->delete_list( 'tbl', 'b1' );
+    my $noback_file = "$db_dir_noback/$date_iso.backup";
+    ok( !-e $noback_file, "No backup journal created when no_backup => 1 across single & bulk CRUD" );
 };
 
 # ============================================================

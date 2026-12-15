@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.1.1 - 2026-12-15
+
+### Fixes
+
+- A JSON answer is bounded, its inflated bytes included, and Mojolicious 9.55 is the floor ([`51ecdb9`](https://github.com/vpndetection-io/sdk-perl/commit/51ecdb99e9e19e034d2c87be604d581d469c8cf5))
+- Cache: one entry for every spelling of an IPv6 address ([`134e7c3`](https://github.com/vpndetection-io/sdk-perl/commit/134e7c3cc683252d509c442ea2dd08caefd2334a))
+- Re-pin the spec to 2026.12.05.2: a proxy flag turns false 90 days after the last sighting ([`eccee8a`](https://github.com/vpndetection-io/sdk-perl/commit/eccee8ae27485b1ea803b9a1aab3f226254bdea8))
+- Re-pin the spec to 2026.12.06: a public proxy flag turns false 90 days after the last sighting ([`8059582`](https://github.com/vpndetection-io/sdk-perl/commit/80595823aae46c07d9d11101a32eee0e6b6cc75a))
+- Re-pin the spec to 2026.12.14: an ISP proxy's medium confidence names no confirmed seller ([`77172ae`](https://github.com/vpndetection-io/sdk-perl/commit/77172ae11d1053091fc356171584b96681a8d8c8))
+- Re-pin the spec to 2026.12.14.3: a paid plan answers its own fields ([`9fab3d0`](https://github.com/vpndetection-io/sdk-perl/commit/9fab3d09a3aff9b357ea05305744bf0fff8d9244))
+- Docs: a paid plan answers more fields, each plan its own ([`ae92ef6`](https://github.com/vpndetection-io/sdk-perl/commit/ae92ef6e017c3f718ff1785308961e7e0179104c))
+
 ## 4.1.0 - 2026-12-05
 
 ### Features

@@ -376,10 +376,12 @@ sub is_close {
   my ($sl20, $ss20, $su20) = simple_confidence_limits_from_samples(40, $boot, 0.20);
   cmp_ok($sl20, '<=', $su20, 'simple_confidence_limits_from_samples 20% CI not inverted');
 
-  my ($msl, $msm, $msu) = median_simple_confidence_limits([1..21], 0.20, 200);
-  cmp_ok($msl, '<=', $msu, 'median_simple_confidence_limits 20% CI not inverted');
-  my ($msl0, $msm0, $msu0) = median_simple_confidence_limits([1..21], 0.0001, 200);
-  cmp_ok($msl0, '<=', $msu0, 'median_simple_confidence_limits 0.0001 CI not inverted');
+  with_seed(10401, sub {
+    my ($msl, $msm, $msu) = median_simple_confidence_limits([1..21], 0.20, 200);
+    cmp_ok($msl, '<=', $msu, 'median_simple_confidence_limits 20% CI not inverted');
+    my ($msl0, $msm0, $msu0) = median_simple_confidence_limits([1..21], 0.0001, 200);
+    cmp_ok($msl0, '<=', $msu0, 'median_simple_confidence_limits 0.0001 CI not inverted');
+  });
 
   # BCa: with unbiased symmetric boot (50% < stat) and symmetric jackknife (a=0),
   # BCa must match percentile CI
@@ -452,12 +454,14 @@ sub is_close {
   is($u20, 15, 'exact median CI n=20 conf=0.95 upper == 15');
 
   # median_percentile_confidence_limits
-  my ($mpl, $mpm, $mpu) = median_percentile_confidence_limits([1..20], 0.95, 2000);
-  is_close($mpm, 10.5, 1e-14, 'median_percentile_confidence_limits uses exact even-n median');
-  cmp_ok($mpl, '<=', $mpm, 'median_percentile_confidence_limits lower <= median');
-  cmp_ok($mpm, '<=', $mpu, 'median_percentile_confidence_limits median <= upper');
-  cmp_ok($mpl, '>=', 1, 'median_percentile_confidence_limits lower in sample range');
-  cmp_ok($mpu, '<=', 20, 'median_percentile_confidence_limits upper in sample range');
+  with_seed(10402, sub {
+    my ($mpl, $mpm, $mpu) = median_percentile_confidence_limits([1..20], 0.95, 2000);
+    is_close($mpm, 10.5, 1e-14, 'median_percentile_confidence_limits uses exact even-n median');
+    cmp_ok($mpl, '<=', $mpm, 'median_percentile_confidence_limits lower <= median');
+    cmp_ok($mpm, '<=', $mpu, 'median_percentile_confidence_limits median <= upper');
+    cmp_ok($mpl, '>=', 1, 'median_percentile_confidence_limits lower in sample range');
+    cmp_ok($mpu, '<=', 20, 'median_percentile_confidence_limits upper in sample range');
+  });
 
   eval { median_exact_confidence_limits([], 0.95) };
   ok($@, 'median_exact_confidence_limits rejects empty sample');
@@ -492,9 +496,11 @@ sub is_close {
 
   # resample_quantiles
   is_deeply(resample_quantiles([], 0.25, 10), [], 'resample_quantiles([]) returns []');
-  my $rq = resample_quantiles($sample, 0.25, 50);
-  is(scalar(@$rq), 50, 'resample_quantiles returns requested count');
-  ok(!grep({ $_ < 1 || $_ > 46 } @$rq), 'resample_quantiles values within sample range');
+  with_seed(10403, sub {
+    my $rq = resample_quantiles($sample, 0.25, 50);
+    is(scalar(@$rq), 50, 'resample_quantiles returns requested count');
+    ok(!grep({ $_ < 1 || $_ > 46 } @$rq), 'resample_quantiles values within sample range');
+  });
 
   eval { resample_quantiles($sample, -0.1, 10) };
   ok($@, 'resample_quantiles rejects p < 0');
@@ -517,43 +523,45 @@ sub is_close {
     is_close($u_fast, $u_ref, 1e-14, 'mean_percentile_confidence_limits upper matches manual');
   }
 
-  for my $fn (\&mean_percentile_confidence_limits, \&mean_bca_confidence_limits, \&mean_studentized_confidence_limits) {
-    my ($l, $m, $u) = $fn->($sample, 0.95, 400);
-    is_close($m, $expected_mean, 1e-12, 'mean CI returns exact sample mean');
-    cmp_ok($l, '<=', $m, 'mean CI lower <= mean');
-    cmp_ok($m, '<=', $u, 'mean CI mean <= upper');
-    cmp_ok($l, '>=', 1, 'mean CI lower >= min');
-    cmp_ok($u, '<=', 46, 'mean CI upper <= max') unless $fn == \&mean_studentized_confidence_limits;
+  with_seed(10404, sub {
+    for my $fn (\&mean_percentile_confidence_limits, \&mean_bca_confidence_limits, \&mean_studentized_confidence_limits) {
+      my ($l, $m, $u) = $fn->($sample, 0.95, 400);
+      is_close($m, $expected_mean, 1e-12, 'mean CI returns exact sample mean');
+      cmp_ok($l, '<=', $m, 'mean CI lower <= mean');
+      cmp_ok($m, '<=', $u, 'mean CI mean <= upper');
+      cmp_ok($l, '>=', 1, 'mean CI lower >= min');
+      cmp_ok($u, '<=', 46, 'mean CI upper <= max') unless $fn == \&mean_studentized_confidence_limits;
 
-    # Constant sample collapses interval to constant value
-    my ($lc, $mc, $uc) = $fn->([5, 5, 5, 5], 0.95, 50);
-    is($lc, 5, 'constant sample mean CI lower == 5');
-    is($mc, 5, 'constant sample mean CI mean == 5');
-    is($uc, 5, 'constant sample mean CI upper == 5');
+      # Constant sample collapses interval to constant value
+      my ($lc, $mc, $uc) = $fn->([5, 5, 5, 5], 0.95, 50);
+      is($lc, 5, 'constant sample mean CI lower == 5');
+      is($mc, 5, 'constant sample mean CI mean == 5');
+      is($uc, 5, 'constant sample mean CI upper == 5');
 
-    # NaN propagation & error guards
-    my ($ln, $mn, $un) = $fn->([1, $nan, 3], 0.95, 20);
-    ok(is_nan($ln) && is_nan($mn) && is_nan($un), 'mean CI propagates NaN');
-    eval { $fn->([], 0.95) };
-    ok($@, 'mean CI rejects empty sample');
-    eval { $fn->($sample, $nan) };
-    ok($@, 'mean CI rejects NaN confidence');
-    eval { $fn->($sample, 0.95, 0) };
-    ok($@, 'mean CI rejects runs = 0');
-  }
+      # NaN propagation & error guards
+      my ($ln, $mn, $un) = $fn->([1, $nan, 3], 0.95, 20);
+      ok(is_nan($ln) && is_nan($mn) && is_nan($un), 'mean CI propagates NaN');
+      eval { $fn->([], 0.95) };
+      ok($@, 'mean CI rejects empty sample');
+      eval { $fn->($sample, $nan) };
+      ok($@, 'mean CI rejects NaN confidence');
+      eval { $fn->($sample, 0.95, 0) };
+      ok($@, 'mean CI rejects runs = 0');
+    }
 
-  # n = 1 edge cases
-  my ($lb1, $mb1, $ub1) = mean_bca_confidence_limits([9], 0.95, 20);
-  is($lb1, 9, 'mean_bca_confidence_limits n=1 lower == 9');
-  is($mb1, 9, 'mean_bca_confidence_limits n=1 mean == 9');
-  is($ub1, 9, 'mean_bca_confidence_limits n=1 upper == 9');
+    # n = 1 edge cases
+    my ($lb1, $mb1, $ub1) = mean_bca_confidence_limits([9], 0.95, 20);
+    is($lb1, 9, 'mean_bca_confidence_limits n=1 lower == 9');
+    is($mb1, 9, 'mean_bca_confidence_limits n=1 mean == 9');
+    is($ub1, 9, 'mean_bca_confidence_limits n=1 upper == 9');
 
-  eval { mean_studentized_confidence_limits([9], 0.95, 20) };
-  ok($@, 'mean_studentized_confidence_limits requires n >= 2');
+    eval { mean_studentized_confidence_limits([9], 0.95, 20) };
+    ok($@, 'mean_studentized_confidence_limits requires n >= 2');
 
-  my ($ls2, $ms2, $us2) = mean_studentized_confidence_limits([1, 3], 0.90, 200);
-  is_close($ms2, 2.0, 1e-14, 'mean_studentized_confidence_limits works for n=2');
-  cmp_ok($ls2, '<=', $us2, 'mean_studentized_confidence_limits n=2 ordered');
+    my ($ls2, $ms2, $us2) = mean_studentized_confidence_limits([1, 3], 0.90, 200);
+    is_close($ms2, 2.0, 1e-14, 'mean_studentized_confidence_limits works for n=2');
+    cmp_ok($ls2, '<=', $us2, 'mean_studentized_confidence_limits n=2 ordered');
+  });
 }
 
 # 13. Scalar undef / non-numeric validation and BCa error-path cleanup

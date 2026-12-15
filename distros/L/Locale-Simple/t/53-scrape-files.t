@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -102,8 +103,12 @@ my @relative = ( 'sub/deeper/two.pl', 'sub/one.pl', 'top.pl' );
 }
 
 SKIP: {
-    my $symlinks = eval { symlink( '', '' ); 1 };
-    skip 'no symlinks on this system', 2 unless $symlinks;
+    # A perl can have symlink() and still fail it: Windows without the right
+    # (administrator, Developer Mode) answers EPERM. Make a real link to know.
+    my $probe = tempdir( CLEANUP => 1 );
+    my $symlinks = eval { symlink( 'target', "$probe/link" ) };
+    my $why = $!;
+    skip 'no symlinks on this system: ' . ( $@ || $why ), 2 unless $symlinks;
 
     # The dangling symlink sorts first, so a scrape that stops there reads
     # nothing.

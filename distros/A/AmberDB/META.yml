@@ -1,5 +1,5 @@
 ---
-abstract: 'High-performance embedded NoSQL database engine for Perl'
+abstract: 'Complete, all-in-one embedded database platform built in Perl'
 author:
   - 'Maruf Cetin <marufcetin@gmail.com>'
 build_requires:
@@ -56,5 +56,5 @@ requires:
 resources:
   bugtracker: https://github.com/marufcetin/amberdb/issues
   repository: https://github.com/marufcetin/amberdb.git
-version: v5.26.6
+version: v5.26.7
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

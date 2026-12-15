@@ -1,5 +1,12 @@
 Revision history for HTTP-API-Core
 
+1.18  2026-12-15
+    - Reject malformed diagnostic option lists, unknown options and
+      reference-valued flags or body limits before formatting, without
+      Perl warnings. Valid diagnostic output remains unchanged.
+    - Preserve pagination failure context for Error subclasses with a
+      false-valued class name, including when retrying a failed page.
+
 1.17  2026-12-13
     - Add safe error diagnostics, opt-in bounded URL/body/request ID output,
       retry attempt history and pagination failure context (#299).

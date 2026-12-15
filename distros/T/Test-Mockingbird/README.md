@@ -1,61 +1,63 @@
-# NAME
+## Name
 
 Test::Mockingbird - Advanced mocking library for Perl with support for
 dependency injection, spies, call ordering, constructor interception, and
 async Future mocking
 
-# VERSION
+## Version
 
-Version 0.14
+Version 0.15
 
-# SYNOPSIS
+## Synopsis
 
-    use Test::Mockingbird;
+```perl
+use Test::Mockingbird;
 
-    # Mocking (shorthand form)
-    mock 'My::Module::method' => sub { 'mocked' };
+# Mocking (shorthand form)
+mock 'My::Module::method' => sub { 'mocked' };
 
-    # Mocking (longhand form)
-    mock('My::Module', 'method', sub { 'mocked' });
+# Mocking (longhand form)
+mock('My::Module', 'method', sub { 'mocked' });
 
-    # Spying
-    my $spy = spy 'My::Module::method';
-    My::Module::method('arg1');
-    my @calls = $spy->();   # ( ['My::Module::method', 'arg1'], ... )
+# Spying
+my $spy = spy 'My::Module::method';
+My::Module::method('arg1');
+my @calls = $spy->();   # ( ['My::Module::method', 'arg1'], ... )
 
-    # Dependency injection
-    inject 'My::Module::Dependency' => $mock_object;
+# Dependency injection
+inject 'My::Module::Dependency' => $mock_object;
 
-    # Batch dependency injection
-    inject_all('My::Module', {
-        DB     => $mock_db,
-        Logger => $mock_logger,
-    });
+# Batch dependency injection
+inject_all('My::Module', {
+    DB     => $mock_db,
+    Logger => $mock_logger,
+});
 
-    # Constructor interception
-    intercept_new 'My::Service' => $stub_obj;
-    intercept_new 'My::Service' => sub { My::Double->new(@_[1..$#_]) };
+# Constructor interception
+intercept_new 'My::Service' => $stub_obj;
+intercept_new 'My::Service' => sub { My::Double->new(@_[1..$#_]) };
 
-    # Unmock one layer
-    unmock 'My::Module::method';
+# Unmock one layer
+unmock 'My::Module::method';
 
-    # Restore everything
-    restore_all();
+# Restore everything
+restore_all();
 
-    # Call ordering
-    spy 'A::fetch';
-    spy 'B::process';
-    A::fetch();
-    B::process();
-    assert_call_order('A::fetch', 'B::process');
-    clear_call_log();
+# Call ordering
+spy 'A::fetch';
+spy 'B::process';
+A::fetch();
+B::process();
+assert_call_order('A::fetch', 'B::process');
+clear_call_log();
+```
 
-# DESCRIPTION
+## Description
 
 Test::Mockingbird provides mocking, spying, dependency injection,
 call-order verification, and constructor interception for Perl test suites.
 
-# DIAGNOSTICS
+## Diagnostics
 
 ["diagnose\_mocks"](#diagnose_mocks) returns a structured hashref of all active mock layers;
 ["diagnose\_mocks\_pretty"](#diagnose_mocks_pretty) returns the same as a human-readable multi-line
@@ -63,10 +65,12 @@ string.
 
 Each installed layer records:
 
-    type          -- category (mock, spy, inject, mock_return, ...)
-    installed_at  -- file and line number of the outermost user call site
+```
+type          -- category (mock, spy, inject, mock_return, ...)
+installed_at  -- file and line number of the outermost user call site
+```
 
-# LIMITATIONS
+## Limitations
 
 - A misspelled method name is mocked without complaint
 
@@ -122,14 +126,16 @@ Each installed layer records:
     call private functions directly. If `Sub::Private` enforcement is added, a
     testing-interface export mechanism will be required.
 
-# METHODS
+## Methods
 
-## mock
+### Mock
 
 Replace a method with a coderef.
 
-    mock('My::Module', 'method', sub { 'mocked' });
-    mock 'My::Module::method' => sub { 'mocked' };
+```perl
+mock('My::Module', 'method', sub { 'mocked' });
+mock 'My::Module::method' => sub { 'mocked' };
+```
 
 Mocks stack in LIFO order. Each `mock()` call saves the current CODE slot
 (or notes that there is none, if the package does not declare the method)
@@ -138,8 +144,10 @@ drains all.
 
 A method the package only inherits can be mocked in that package alone:
 
-    mock 'My::Child::greet' => sub { 'mocked' };   # My::Parent unaffected
-    unmock 'My::Child::greet';                      # inherits again
+```perl
+mock 'My::Child::greet' => sub { 'mocked' };   # My::Parent unaffected
+unmock 'My::Child::greet';                      # inherits again
+```
 
 Removing the last layer empties the package's CODE slot, so method lookup
 reaches the parent class again, exactly as before the mock.
@@ -148,30 +156,38 @@ If the original carries a Perl prototype, the same prototype is stamped onto
 the replacement coderef before installation, suppressing `Prototype mismatch`
 warnings.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target      -- Str, 'Pkg::method' or ('Pkg', 'method')
-    replacement -- CodeRef
+```
+target      -- Str, 'Pkg::method' or ('Pkg', 'method')
+replacement -- CodeRef
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "Package, method and replacement are required for mocking"
-        -- package, method or replacement missing (undef, '' or false)
-    "mock: replacement for 'Pkg::method' must be a coderef"
-        -- replacement is a string or a non-CODE reference
+```
+"Package, method and replacement are required for mocking"
+    -- package, method or replacement missing (undef, '' or false)
+"mock: replacement for 'Pkg::method' must be a coderef"
+    -- replacement is a string or a non-CODE reference
+```
 
-## unmock
+### Unmock
 
 Restore the previous implementation of a mocked method (one layer).
 
-    unmock('My::Module', 'method');
-    unmock 'My::Module::method';
+```
+unmock('My::Module', 'method');
+unmock 'My::Module::method';
+```
 
 If the package did not declare the method before it was mocked, removing
 the last layer empties its CODE slot: an inherited method is found through
@@ -180,26 +196,34 @@ call dies with `"Undefined subroutine"` and `->can()` returns false).
 The typeglob itself and its other slots (e.g. a package variable of the same
 name) are kept, so previously compiled direct calls still see later mocks.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str, 'Pkg::method' or ('Pkg', 'method')
+```
+target -- Str, 'Pkg::method' or ('Pkg', 'method')
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "Package and method are required for unmocking" -- target missing
+```
+"Package and method are required for unmocking" -- target missing
+```
 
-## before
+### Before
 
 Run a hook before a method, then call the original and return its value.
 
-    before 'My::Module::method' => sub { my @args = @_; ... };
-    before('My::Module', 'method', sub { ... });
+```perl
+before 'My::Module::method' => sub { my @args = @_; ... };
+before('My::Module', 'method', sub { ... });
+```
 
 The hook receives the same `@_` that the original would have received. Its
 return value is discarded. The original is always called and its return value
@@ -210,27 +234,35 @@ Uses the same LIFO mock stack as `mock()`: `unmock()` peels one layer,
 `restore_all()` drains all. `diagnose_mocks()` records the layer type as
 `'before'`.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str, 'Pkg::method' or ('Pkg', 'method')
-    hook   -- CodeRef; receives (@original_args), return value discarded
+```
+target -- Str, 'Pkg::method' or ('Pkg', 'method')
+hook   -- CodeRef; receives (@original_args), return value discarded
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "Package, method and hook are required for before()" -- target or hook missing or non-CODE
+```
+"Package, method and hook are required for before()" -- target or hook missing or non-CODE
+```
 
-## after
+### After
 
 Run a hook after a method and return the original's value.
 
-    after 'My::Module::method' => sub { my @args = @_; ... };
-    after('My::Module', 'method', sub { ... });
+```perl
+after 'My::Module::method' => sub { my @args = @_; ... };
+after('My::Module', 'method', sub { ... });
+```
 
 The original is called first. Its return value is captured, then the hook is
 called with the same `@_` that the original received. The hook's return
@@ -245,36 +277,44 @@ Uses the same LIFO mock stack as `mock()`: `unmock()` peels one layer,
 `restore_all()` drains all. `diagnose_mocks()` records the layer type as
 `'after'`.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str, 'Pkg::method' or ('Pkg', 'method')
-    hook   -- CodeRef; receives (@original_args), return value discarded
+```
+target -- Str, 'Pkg::method' or ('Pkg', 'method')
+hook   -- CodeRef; receives (@original_args), return value discarded
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "Package, method and hook are required for after()" -- target or hook missing or non-CODE
+```
+"Package, method and hook are required for after()" -- target or hook missing or non-CODE
+```
 
-## around
+### Around
 
 Replace a method with a hook that receives the original coderef as its first
 argument.
 
-    around 'My::Module::method' => sub {
-        my ($orig, @args) = @_;
-        my $result = $orig->(@args);   # call original
-        return $result * 2;            # modify return value
-    };
+```perl
+around 'My::Module::method' => sub {
+    my ($orig, @args) = @_;
+    my $result = $orig->(@args);   # call original
+    return $result * 2;            # modify return value
+};
 
-    around('My::Module', 'method', sub {
-        my ($orig, @args) = @_;
-        return $orig->(@args);
-    });
+around('My::Module', 'method', sub {
+    my ($orig, @args) = @_;
+    return $orig->(@args);
+});
+```
 
 The hook receives `($orig_coderef, @original_args)`. It may call `$orig`
 zero or more times with any arguments. Its return value becomes the return
@@ -289,147 +329,189 @@ Uses the same LIFO mock stack as `mock()`: `unmock()` peels one layer,
 `restore_all()` drains all. `diagnose_mocks()` records the layer type as
 `'around'`.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str, 'Pkg::method' or ('Pkg', 'method')
-    hook   -- CodeRef; receives ($orig_coderef, @original_args)
+```
+target -- Str, 'Pkg::method' or ('Pkg', 'method')
+hook   -- CodeRef; receives ($orig_coderef, @original_args)
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "Package, method and hook are required for around()" -- target or hook missing or non-CODE
+```
+"Package, method and hook are required for around()" -- target or hook missing or non-CODE
+```
 
-## mock\_scoped
+### Mock\_Scoped
 
 Create a scoped mock that restores automatically when the guard goes out of scope.
 
-### Single-method forms
+#### Single-Method Forms
 
-    my $g = mock_scoped 'My::Module::method' => sub { 'mocked' };
-    my $g = mock_scoped('My::Module', 'method', sub { ... });
+```perl
+my $g = mock_scoped 'My::Module::method' => sub { 'mocked' };
+my $g = mock_scoped('My::Module', 'method', sub { ... });
+```
 
-### Multi-method forms
+#### Multi-Method Forms
 
-    my $g = mock_scoped('My::Module',
-        fetch  => sub { 'mocked_fetch'  },
-        save   => sub { 'mocked_save'   },
-    );
+```perl
+my $g = mock_scoped('My::Module',
+    fetch  => sub { 'mocked_fetch'  },
+    save   => sub { 'mocked_save'   },
+);
 
-    my $g = mock_scoped(
-        'My::Module::fetch'  => sub { 'mocked_fetch'  },
-        'Other::Module::save' => sub { 'mocked_save'  },
-    );
+my $g = mock_scoped(
+    'My::Module::fetch'  => sub { 'mocked_fetch'  },
+    'Other::Module::save' => sub { 'mocked_save'  },
+);
+```
 
 All mocked methods are restored when `$g` goes out of scope.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    args -- four recognised forms (see above)
+```
+args -- four recognised forms (see above)
+```
 
-#### Output
+##### Output
 
-    returns: Test::Mockingbird::Guard
+```
+returns: Test::Mockingbird::Guard
+```
 
-### MESSAGES
+#### Messages
 
-    "mock_scoped: unrecognised argument form" -- none of the four forms matched
-    "mock_scoped: expected coderef for '$target'" -- non-CODE value provided
+```
+"mock_scoped: unrecognised argument form" -- none of the four forms matched
+"mock_scoped: expected coderef for '$target'" -- non-CODE value provided
+```
 
-## spy
+### Spy
 
 Wrap a method so that every call is recorded. The original method is still
 called and its return value is passed back to the caller.
 
-    my $spy = spy 'My::Module::method';
-    My::Module::method('arg');
-    my @calls = $spy->();   # ( ['My::Module::method', 'arg'], ... )
-    restore_all();
+```perl
+my $spy = spy 'My::Module::method';
+My::Module::method('arg');
+my @calls = $spy->();   # ( ['My::Module::method', 'arg'], ... )
+restore_all();
+```
 
 Returns a coderef that, when invoked, returns the list of captured call
 records. Each record is an arrayref `[ $full_method, @args ]`.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str, 'Pkg::method' or ('Pkg', 'method')
+```
+target -- Str, 'Pkg::method' or ('Pkg', 'method')
+```
 
-#### Output
+##### Output
 
-    returns: CodeRef   # yields list of call records on invocation
+```
+returns: CodeRef   # yields list of call records on invocation
+```
 
-### MESSAGES
+#### Messages
 
-    "Package and method are required for spying" -- target missing or incomplete
+```
+"Package and method are required for spying" -- target missing or incomplete
+```
 
-## inject
+### Inject
 
 Inject a mock dependency into a package.
 
-    inject('My::Module', 'Dependency', $mock_object);
-    inject 'My::Module::Dependency' => $mock_object;
+```perl
+inject('My::Module', 'Dependency', $mock_object);
+inject 'My::Module::Dependency' => $mock_object;
+```
 
 Injecting `undef` is valid; use argument count (not definedness of the
 third argument) to distinguish shorthand from longhand.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    package    -- Str
-    dependency -- Str
-    value      -- Any (including undef)
+```
+package    -- Str
+dependency -- Str
+value      -- Any (including undef)
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "Package and dependency are required for injection" -- missing name, or a
-        two-argument call whose target has no '::'
+```
+"Package and dependency are required for injection" -- missing name, or a
+    two-argument call whose target has no '::'
+```
 
-## inject\_all
+### Inject\_All
 
 Inject multiple dependencies into a package in one call.
 
-    inject_all('My::Service', {
-        DB     => $mock_db,
-        Logger => $mock_logger,
-    });
+```perl
+inject_all('My::Service', {
+    DB     => $mock_db,
+    Logger => $mock_logger,
+});
+```
 
 An empty hashref is a no-op. Each pair is equivalent to a separate
 `inject()` call and participates in the same mock stack.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    package      -- Str
-    dependencies -- HashRef
+```
+package      -- Str
+dependencies -- HashRef
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "inject_all requires a package name"            -- undef or empty package
-    "inject_all requires a hashref of dependencies" -- second arg not a HashRef
+```
+"inject_all requires a package name"            -- undef or empty package
+"inject_all requires a hashref of dependencies" -- second arg not a HashRef
+```
 
-## intercept\_new
+### Intercept\_New
 
 Intercept the `new` constructor of a class.
 
-    intercept_new 'My::Service' => $stub_obj;
-    intercept_new 'My::Service' => sub { My::Double->new(@_[1..$#_]) };
+```perl
+intercept_new 'My::Service' => $stub_obj;
+intercept_new 'My::Service' => sub { My::Double->new(@_[1..$#_]) };
+```
 
 When given a plain value (including undef), every call to
 `My::Service->new` returns that value. When given a coderef, every
@@ -439,40 +521,48 @@ name as the first argument) and returns its result.
 This is a thin wrapper around `mock()`; `restore_all()`, `unmock()`,
 and `diagnose_mocks()` all work identically.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    class   -- Str (non-empty)
-    factory -- Any; CodeRef invoked per call, or scalar returned verbatim
+```
+class   -- Str (non-empty)
+factory -- Any; CodeRef invoked per call, or scalar returned verbatim
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "intercept_new requires a class name"                    -- undef/empty class
-    "intercept_new requires a replacement object or coderef" -- factory missing
+```
+"intercept_new requires a class name"                    -- undef/empty class
+"intercept_new requires a replacement object or coderef" -- factory missing
+```
 
-## mock\_core
+### Mock\_Core
 
 Override a CORE Perl builtin globally via `CORE::GLOBAL`.
 
-    # Intercept 'warn' for code compiled after this point
-    mock_core 'warn' => sub {
-        my ($call_warn, @msgs) = @_;
-        push @captured, @msgs;   # capture without emitting
-    };
+```perl
+# Intercept 'warn' for code compiled after this point
+mock_core 'warn' => sub {
+    my ($call_warn, @msgs) = @_;
+    push @captured, @msgs;   # capture without emitting
+};
 
-    # Call through to the real builtin via $call_builtin
-    mock_core 'stat' => sub {
-        my ($call_stat, $file) = @_;
-        return $call_stat->($file);   # delegates to CORE::stat
-    };
+# Call through to the real builtin via $call_builtin
+mock_core 'stat' => sub {
+    my ($call_stat, $file) = @_;
+    return $call_stat->($file);   # delegates to CORE::stat
+};
 
-    unmock 'CORE::GLOBAL::warn';   # peel one layer
-    restore_all();                 # drain all layers
+unmock 'CORE::GLOBAL::warn';   # peel one layer
+restore_all();                 # drain all layers
+```
 
 The replacement receives `($call_builtin, @original_args)`, mirroring the
 `around()` API.  `$call_builtin` is a coderef that calls `CORE::$name`
@@ -504,262 +594,340 @@ target.  `diagnose_mocks()` records the layer type as `'mock_core'`.
 **Limitation:** builtins whose prototype begins with `&` (`sort`, `map`,
 `grep`) require a literal code block at the call site and cannot be wrapped.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    name        -- Str, CORE builtin name (no 'CORE::' prefix required)
-    replacement -- CodeRef; receives ($call_builtin, @original_args)
+```
+name        -- Str, CORE builtin name (no 'CORE::' prefix required)
+replacement -- CodeRef; receives ($call_builtin, @original_args)
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "mock_core requires a builtin name and a replacement coderef" -- wrong arg types
-    "mock_core: '$name' is not a valid identifier"               -- name has punctuation
-    "mock_core: '$name' is not an overridable Perl builtin"      -- unknown builtin
-    "mock_core: cannot call through to CORE::$name: ..."         -- $call_builtin
-        called for a builtin whose arguments cannot be delegated
+```
+"mock_core requires a builtin name and a replacement coderef" -- wrong arg types
+"mock_core: '$name' is not a valid identifier"               -- name has punctuation
+"mock_core: '$name' is not an overridable Perl builtin"      -- unknown builtin
+"mock_core: cannot call through to CORE::$name: ..."         -- $call_builtin
+    called for a builtin whose arguments cannot be delegated
+```
 
-## restore\_all
+### Restore\_All
 
 Restore all mocked methods and injected dependencies.
 
-    restore_all();            # restore everything
-    restore_all 'My::Module'; # restore only My::Module's mocks
+```
+restore_all();            # restore everything
+restore_all 'My::Module'; # restore only My::Module's mocks
+```
 
 When called with a package name, the mocks in that package **and its
 sub-packages** are restored: `restore_all('My::Module')` also restores
 `My::Module::Helper::fn`, but not `My::ModuleX::fn`. The call-order log is
 pruned the same way.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    package -- Str, optional
+```
+package -- Str, optional
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-## restore
+### Restore
 
 Restore all mock layers for a single method target.
 
-    restore 'My::Module::method';
+```
+restore 'My::Module::method';
+```
 
 If the method was never mocked this is a no-op.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str
+```
+target -- Str
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "restore requires a target" -- undef target
+```
+"restore requires a target" -- undef target
+```
 
-## mock\_return
+### Mock\_Return
 
 Mock a method to always return a fixed value.
 
-    mock_return 'My::Module::method' => 42;
+```perl
+mock_return 'My::Module::method' => 42;
+```
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str
-    value  -- Any
+```
+target -- Str
+value  -- Any
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "mock_return requires a target and a value" -- target undefined
+```
+"mock_return requires a target and a value" -- target undefined
+```
 
-## mock\_exception
+### Mock\_Exception
 
 Mock a method to always throw an exception.
 
-    mock_exception 'My::Module::method' => 'something went wrong';
+```perl
+mock_exception 'My::Module::method' => 'something went wrong';
+```
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target  -- Str
-    message -- Str
+```
+target  -- Str
+message -- Str
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "mock_exception requires a target and an exception message" -- either missing
+```
+"mock_exception requires a target and an exception message" -- either missing
+```
 
-## mock\_sequence
+### Mock\_Sequence
 
 Mock a method to return a sequence of values over successive calls.
 The last value repeats when the sequence is exhausted.
 
-    mock_sequence 'My::Module::method' => (1, 2, 3);
+```perl
+mock_sequence 'My::Module::method' => (1, 2, 3);
+```
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str
-    values -- Array (one or more)
+```
+target -- Str
+values -- Array (one or more)
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "mock_sequence requires a target and at least one value" -- empty value list
+```
+"mock_sequence requires a target and at least one value" -- empty value list
+```
 
-## mock\_once
+### Mock\_Once
 
 Install a mock that fires exactly once. After the first call the previous
 implementation is automatically restored.
 
-    mock_once 'My::Module::method' => sub { 'temporary' };
+```perl
+mock_once 'My::Module::method' => sub { 'temporary' };
+```
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    target -- Str
-    code   -- CodeRef
+```
+target -- Str
+code   -- CodeRef
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-### MESSAGES
+#### Messages
 
-    "mock_once requires a target and a coderef" -- missing or non-CODE factory
+```
+"mock_once requires a target and a coderef" -- missing or non-CODE factory
+```
 
-### PSEUDOCODE
+#### Pseudocode
 
-    parse target → (package, method)
-    wrapper = sub {
-        result = code(@_)
-        unmock(package, method)   -- pop this very layer
-        return result
-    }
-    install wrapper via mock() with TYPE='mock_once'
+```perl
+parse target → (package, method)
+wrapper = sub {
+    result = code(@_)
+    unmock(package, method)   -- pop this very layer
+    return result
+}
+install wrapper via mock() with TYPE='mock_once'
+```
 
-## assert\_call\_order
+### Assert\_Call\_Order
 
 Assert that the named methods were called in left-to-right order.
 
-    assert_call_order('A::fetch', 'B::process', 'C::save');
+```
+assert_call_order('A::fetch', 'B::process', 'C::save');
+```
 
 Produces one TAP ok/not-ok line and returns a boolean. Intervening calls
 to other methods are ignored.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    methods -- Array of Str (two or more fully-qualified names)
+```
+methods -- Array of Str (two or more fully-qualified names)
+```
 
-#### Output
+##### Output
 
-    returns: Bool
+```
+returns: Bool
+```
 
-### MESSAGES
+#### Messages
 
-    "assert_call_order requires at least two method names" -- fewer than two given
+```
+"assert_call_order requires at least two method names" -- fewer than two given
+```
 
-## clear\_call\_log
+### Clear\_Call\_Log
 
 Clear the call-order log without restoring mocks or spies.
 
-    clear_call_log();
+```
+clear_call_log();
+```
 
 `restore_all()` also clears the log automatically.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    none
+```
+none
+```
 
-#### Output
+##### Output
 
-    returns: undef
+```
+returns: undef
+```
 
-## diagnose\_mocks
+### Diagnose\_Mocks
 
 Return a structured hashref of all currently active mock layers.
 
-    my $diag = diagnose_mocks();
-    # $diag->{'My::Pkg::method'} = {
-    #   depth            => 1,
-    #   layers           => [ { type => 'mock_return', installed_at => '...' } ],
-    # }
+```perl
+my $diag = diagnose_mocks();
+# $diag->{'My::Pkg::method'} = {
+#   depth            => 1,
+#   layers           => [ { type => 'mock_return', installed_at => '...' } ],
+# }
+```
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    none
+```
+none
+```
 
-#### Output
+##### Output
 
-    returns: HashRef
+```
+returns: HashRef
+```
 
-## diagnose\_mocks\_pretty
+### Diagnose\_Mocks\_Pretty
 
 Return a human-readable multi-line string of all active mock layers.
 
-### API SPECIFICATION
+#### Api Specification
 
-#### Input
+##### Input
 
-    none
+```
+none
+```
 
-#### Output
+##### Output
 
-    returns: Str
+```
+returns: Str
+```
 
-# SUPPORT
+## Support
 
 This module is provided as-is without any warranty.
 
 Please report bugs at [https://github.com/nigelhorne/Test-Mockingbird/issues](https://github.com/nigelhorne/Test-Mockingbird/issues).
 
-# AUTHOR
+## Author
 
 Nigel Horne, `<njh at nigelhorne.com>`
 
-# SEE ALSO
+## See Also
 
 - [Test Dashboard](https://nigelhorne.github.io/Test-Mockingbird/coverage/)
 - [Test::Mockingbird::Async](https://metacpan.org/pod/Test%3A%3AMockingbird%3A%3AAsync)
 - [Test::Mockingbird::DeepMock](https://metacpan.org/pod/Test%3A%3AMockingbird%3A%3ADeepMock)
 - [Test::Mockingbird::TimeTravel](https://metacpan.org/pod/Test%3A%3AMockingbird%3A%3ATimeTravel)
 
-# REPOSITORY
+## Repository
 
 [https://github.com/nigelhorne/Test-Mockingbird](https://github.com/nigelhorne/Test-Mockingbird)
 
-# FORMAL SPECIFICATION
+## Formal Specification
 
 Notation: `mocked[t]` is the saved-slot stack for target `t` (head = most
 recent), `sym[t].CODE` its CODE slot, `declared(t)` whether a sub of that
@@ -770,189 +938,231 @@ else a delegator that at call time invokes the first defined `a::m` for
 `a` in `tail(linear_isa(p)) ⌢ ⟨UNIVERSAL⟩`, or croaks `"Undefined
 subroutine &p::m called"`.
 
-## mock
+### Mock
 
-    mock ≙
-      ∀ pkg, meth : Str; replacement : CodeRef •
-        pre  name(pkg) ∧ name(meth) ∧ ref(replacement) = 'CODE'
-        let  t = pkg::meth •
-        post mocked'[t] = ⟨saved(t)⟩ ⌢ mocked[t]
-             ∧ sym'[t].CODE = replacement
-             ∧ (saved(t) ≠ undef ⇒ prototype(replacement) = prototype(saved(t)))
-             ∧ mock_meta'[t] = ⟨{ type, installed_at, original_existed }⟩ ⌢ mock_meta[t]
+```
+mock ≙
+  ∀ pkg, meth : Str; replacement : CodeRef •
+    pre  name(pkg) ∧ name(meth) ∧ ref(replacement) = 'CODE'
+    let  t = pkg::meth •
+    post mocked'[t] = ⟨saved(t)⟩ ⌢ mocked[t]
+         ∧ sym'[t].CODE = replacement
+         ∧ (saved(t) ≠ undef ⇒ prototype(replacement) = prototype(saved(t)))
+         ∧ mock_meta'[t] = ⟨{ type, installed_at, original_existed }⟩ ⌢ mock_meta[t]
+```
 
-## unmock
+### Unmock
 
-    unmock ≙
-      ∀ t : Str •
-        mocked[t] = ⟨⟩ ⇒ no change
-        mocked[t] ≠ ⟨⟩ ⇒
-          let prev = head(mocked[t]) •
-          post mocked'[t] = tail(mocked[t]) ∧ mock_meta'[t] = tail(mock_meta[t])
-               ∧ restore_slot(t, prev)
+```
+unmock ≙
+  ∀ t : Str •
+    mocked[t] = ⟨⟩ ⇒ no change
+    mocked[t] ≠ ⟨⟩ ⇒
+      let prev = head(mocked[t]) •
+      post mocked'[t] = tail(mocked[t]) ∧ mock_meta'[t] = tail(mock_meta[t])
+           ∧ restore_slot(t, prev)
 
-    restore_slot(t, prev) ≙
-        prev ≠ undef                  ⇒ sym'[t].CODE = prev
-        prev = undef ∧ t ∈ CORE::GLOBAL ⇒ t ∉ dom(stash')
-        prev = undef ∧ t ∉ CORE::GLOBAL ⇒ sym'[t].CODE = ∅
-                                        ∧ sym'[t] = sym[t] on every other slot
-                                        ∧ t ∈ dom(stash')
+restore_slot(t, prev) ≙
+    prev ≠ undef                  ⇒ sym'[t].CODE = prev
+    prev = undef ∧ t ∈ CORE::GLOBAL ⇒ t ∉ dom(stash')
+    prev = undef ∧ t ∉ CORE::GLOBAL ⇒ sym'[t].CODE = ∅
+                                    ∧ sym'[t] = sym[t] on every other slot
+                                    ∧ t ∈ dom(stash')
+```
 
-## before
+### Before
 
-    before ≙
-      ∀ pkg, meth : Str; hook : CodeRef •
-        pre  name(pkg) ∧ name(meth) ∧ ref(hook) = 'CODE'
-        let orig = resolve(pkg, meth) •
-          post mock(pkg::meth, wrapper)
-               ∧ wrapper(@args) ≙ hook(@args); orig(@args)   -- caller's context
+```
+before ≙
+  ∀ pkg, meth : Str; hook : CodeRef •
+    pre  name(pkg) ∧ name(meth) ∧ ref(hook) = 'CODE'
+    let orig = resolve(pkg, meth) •
+      post mock(pkg::meth, wrapper)
+           ∧ wrapper(@args) ≙ hook(@args); orig(@args)   -- caller's context
+```
 
-## after
+### After
 
-    after ≙
-      ∀ pkg, meth : Str; hook : CodeRef •
-        pre  name(pkg) ∧ name(meth) ∧ ref(hook) = 'CODE'
-        let orig = resolve(pkg, meth) •
-          post mock(pkg::meth, wrapper)
-               ∧ wrapper(@args) ≙ let ret = orig(@args) • hook(@args); ret
-               ∧ orig dies ⇒ hook not called
+```
+after ≙
+  ∀ pkg, meth : Str; hook : CodeRef •
+    pre  name(pkg) ∧ name(meth) ∧ ref(hook) = 'CODE'
+    let orig = resolve(pkg, meth) •
+      post mock(pkg::meth, wrapper)
+           ∧ wrapper(@args) ≙ let ret = orig(@args) • hook(@args); ret
+           ∧ orig dies ⇒ hook not called
+```
 
-## around
+### Around
 
-    around ≙
-      ∀ pkg, meth : Str; hook : CodeRef •
-        pre  name(pkg) ∧ name(meth) ∧ ref(hook) = 'CODE'
-        let orig = resolve(pkg, meth) •
-          post mock(pkg::meth, wrapper) ∧ wrapper(@args) ≙ hook(orig, @args)
+```
+around ≙
+  ∀ pkg, meth : Str; hook : CodeRef •
+    pre  name(pkg) ∧ name(meth) ∧ ref(hook) = 'CODE'
+    let orig = resolve(pkg, meth) •
+      post mock(pkg::meth, wrapper) ∧ wrapper(@args) ≙ hook(orig, @args)
+```
 
-## mock\_scoped
+### Mock\_Scoped
 
-    mock_scoped ≙
-      install all mocks via mock()
-      ∧ return Guard(full_methods)
-      ∧ Guard.DESTROY ⇒ ∀ m ∈ full_methods • unmock(m)
+```
+mock_scoped ≙
+  install all mocks via mock()
+  ∧ return Guard(full_methods)
+  ∧ Guard.DESTROY ⇒ ∀ m ∈ full_methods • unmock(m)
+```
 
-## spy
+### Spy
 
-    spy ≙
-      ∀ pkg, meth : Str •
-        pre  name(pkg) ∧ name(meth)
-        let t = pkg::meth; orig = resolve(pkg, meth) •
-        post mocked'[t] = ⟨saved(t)⟩ ⌢ mocked[t]
-             ∧ sym'[t].CODE = wrapper ∧ prototype(wrapper) = prototype(orig)
-             ∧ wrapper(@args) ≙ calls' = calls ⌢ ⟨[t, @args]⟩
-                               ∧ call_log' = call_log ⌢ ⟨t⟩
-                               ∧ orig(@args)
-             ∧ returns sub { calls }
+```perl
+spy ≙
+  ∀ pkg, meth : Str •
+    pre  name(pkg) ∧ name(meth)
+    let t = pkg::meth; orig = resolve(pkg, meth) •
+    post mocked'[t] = ⟨saved(t)⟩ ⌢ mocked[t]
+         ∧ sym'[t].CODE = wrapper ∧ prototype(wrapper) = prototype(orig)
+         ∧ wrapper(@args) ≙ calls' = calls ⌢ ⟨[t, @args]⟩
+                           ∧ call_log' = call_log ⌢ ⟨t⟩
+                           ∧ orig(@args)
+         ∧ returns sub { calls }
+```
 
-## inject
+### Inject
 
-    inject ≙
-      ∀ pkg, dep : Str; val : Any •
-        pre  name(pkg) ∧ name(dep)
-        let t = pkg::dep •
-        post mocked'[t] = ⟨saved(t)⟩ ⌢ mocked[t] ∧ sym'[t].CODE = sub { val }
+```perl
+inject ≙
+  ∀ pkg, dep : Str; val : Any •
+    pre  name(pkg) ∧ name(dep)
+    let t = pkg::dep •
+    post mocked'[t] = ⟨saved(t)⟩ ⌢ mocked[t] ∧ sym'[t].CODE = sub { val }
+```
 
-## inject\_all
+### Inject\_All
 
-    inject_all ≙
-      ∀ pkg : Str; deps : HashRef •
-        post ∀ (k,v) ∈ deps • inject(pkg, k, v)
+```
+inject_all ≙
+  ∀ pkg : Str; deps : HashRef •
+    post ∀ (k,v) ∈ deps • inject(pkg, k, v)
+```
 
-## intercept\_new
+### Intercept\_New
 
-    intercept_new ≙
-      ∀ class : Str; factory : Any •
-        pre  class ≠ '' ∧ @args ≥ 2
-        let  rep = (factory : CodeRef) ? factory : sub { factory } •
-          post mock("${class}::new", rep)
+```perl
+intercept_new ≙
+  ∀ class : Str; factory : Any •
+    pre  class ≠ '' ∧ @args ≥ 2
+    let  rep = (factory : CodeRef) ? factory : sub { factory } •
+      post mock("${class}::new", rep)
+```
 
-## mock\_core
+### Mock\_Core
 
-    mock_core ≙
-      ∀ name : Str; replacement : CodeRef •
-        pre  _is_core_overridable(name) ∧ ref(replacement) = 'CODE'
-        let  t         = CORE::GLOBAL::name •
-        let  call_core = core_delegator(name, prototype(CORE::name)) •
-        let  wrapper   = sub { replacement(call_core, @_) } •
-          post sym'[t].CODE = wrapper
-               ∧ prototype(wrapper) = prototype(CORE::name) // '@'
-               ∧ mocked'[t] = ⟨defined(sym[t].CODE) ? sym[t].CODE : undef⟩ ⌢ mocked[t]
+```perl
+mock_core ≙
+  ∀ name : Str; replacement : CodeRef •
+    pre  _is_core_overridable(name) ∧ ref(replacement) = 'CODE'
+    let  t         = CORE::GLOBAL::name •
+    let  call_core = core_delegator(name, prototype(CORE::name)) •
+    let  wrapper   = sub { replacement(call_core, @_) } •
+      post sym'[t].CODE = wrapper
+           ∧ prototype(wrapper) = prototype(CORE::name) // '@'
+           ∧ mocked'[t] = ⟨defined(sym[t].CODE) ? sym[t].CODE : undef⟩ ⌢ mocked[t]
 
-    core_delegator(name, proto) ≙
-        call_core(@a) = CORE::name(@a) with @a passed by position for a
-        fixed-slot proto, as $a[0] for '_', as @a otherwise; if no such call
-        compiles, call_core croaks "mock_core: cannot call through to ...".
+core_delegator(name, proto) ≙
+    call_core(@a) = CORE::name(@a) with @a passed by position for a
+    fixed-slot proto, as $a[0] for '_', as @a otherwise; if no such call
+    compiles, call_core croaks "mock_core: cannot call through to ...".
+```
 
-## restore\_all
+### Restore\_All
 
-    restore_all ≙
-      global: ∀ t ∈ dom(mocked) • restore_slot(t, last(mocked[t]))
-              ∧ mocked' = {} ∧ mock_meta' = {} ∧ call_log' = []
-      scoped: ∀ t ∈ dom(mocked) • t =~ /^\Qpkg\E::/ ⇒
-                  restore_slot(t, last(mocked[t])) ∧ t ∉ dom(mocked') ∪ dom(mock_meta')
-              ∧ call_log' = [ e ∈ call_log | e !~ /^\Qpkg\E::/ ]
-              -- sub-packages (pkg::Inner::m) match; pkgX::m does not
+```perl
+restore_all ≙
+  global: ∀ t ∈ dom(mocked) • restore_slot(t, last(mocked[t]))
+          ∧ mocked' = {} ∧ mock_meta' = {} ∧ call_log' = []
+  scoped: ∀ t ∈ dom(mocked) • t =~ /^\Qpkg\E::/ ⇒
+              restore_slot(t, last(mocked[t])) ∧ t ∉ dom(mocked') ∪ dom(mock_meta')
+          ∧ call_log' = [ e ∈ call_log | e !~ /^\Qpkg\E::/ ]
+          -- sub-packages (pkg::Inner::m) match; pkgX::m does not
+```
 
-## restore
+### Restore
 
-    restore ≙
-      ∀ t : Str •
-        pre  defined(t)
-        post t ∈ dom(mocked) ⇒ restore_slot(t, last(mocked[t]))
-             ∧ t ∉ dom(mocked') ∪ dom(mock_meta')
+```
+restore ≙
+  ∀ t : Str •
+    pre  defined(t)
+    post t ∈ dom(mocked) ⇒ restore_slot(t, last(mocked[t]))
+         ∧ t ∉ dom(mocked') ∪ dom(mock_meta')
+```
 
-## mock\_return
+### Mock\_Return
 
-    mock_return ≙
-      ∀ target : Str; value : Any •
-        post sym_table'[target].CODE = sub { value }
+```perl
+mock_return ≙
+  ∀ target : Str; value : Any •
+    post sym_table'[target].CODE = sub { value }
+```
 
-## mock\_exception
+### Mock\_Exception
 
-    mock_exception ≙
-      ∀ target : Str; msg : Str •
-        post sym_table'[target].CODE = sub { croak msg }
+```perl
+mock_exception ≙
+  ∀ target : Str; msg : Str •
+    post sym_table'[target].CODE = sub { croak msg }
+```
 
-## mock\_sequence
+### Mock\_Sequence
 
-    mock_sequence ≙
-      ∀ target : Str; values : Seq(Any) •
-        pre  |values| ≥ 1
-        post let queue = values •
-          sym_table'[target].CODE = sub { head(queue) if |queue|=1 else shift(queue) }
+```perl
+mock_sequence ≙
+  ∀ target : Str; values : Seq(Any) •
+    pre  |values| ≥ 1
+    post let queue = values •
+      sym_table'[target].CODE = sub { head(queue) if |queue|=1 else shift(queue) }
+```
 
-## mock\_once
+### Mock\_Once
 
-    mock_once ≙
-      ∀ target : Str; code : CodeRef •
-        post sym_table'[target] = sub {
-          result = code(@args)
-          unmock(target)
-          return result
-        }
+```perl
+mock_once ≙
+  ∀ target : Str; code : CodeRef •
+    post sym_table'[target] = sub {
+      result = code(@args)
+      unmock(target)
+      return result
+    }
+```
 
-## assert\_call\_order
+### Assert\_Call\_Order
 
-    assert_call_order ≙
-      ∀ expected : Seq(Str) •
-        pre  |expected| ≥ 2
-        post result = (∀ i • ∃ p_i : ℕ | p_0 < p_1 < … ∧ call_log[p_i] = expected[i])
+```
+assert_call_order ≙
+  ∀ expected : Seq(Str) •
+    pre  |expected| ≥ 2
+    post result = (∀ i • ∃ p_i : ℕ | p_0 < p_1 < … ∧ call_log[p_i] = expected[i])
+```
 
-## clear\_call\_log
+### Clear\_Call\_Log
 
-    clear_call_log ≙ post call_log' = []
+```
+clear_call_log ≙ post call_log' = []
+```
 
-## diagnose\_mocks
+### Diagnose\_Mocks
 
-    diagnose_mocks ≙
-      returns { target ↦ { depth, original_existed, layers } | target ∈ dom(mocked) }
+```
+diagnose_mocks ≙
+  returns { target ↦ { depth, original_existed, layers } | target ∈ dom(mocked) }
+```
 
-## diagnose\_mocks\_pretty
+### Diagnose\_Mocks\_Pretty
 
-    diagnose_mocks_pretty ≙ stringify(diagnose_mocks())
+```
+diagnose_mocks_pretty ≙ stringify(diagnose_mocks())
+```
 
-# LICENCE AND COPYRIGHT
+## Licence and Copyright
 
 Copyright 2025-2026 Nigel Horne.
 

@@ -7,7 +7,8 @@
 ^\.perlcriticrc$
 ^\.perltidyrc$
 /\.perlcrc$
-^CONTRIBUTING\.md$
+^AGENTS\.md$
+^CLAUDE\.md$
 ^tools/
 
 # Files MakeMaker and the tests write

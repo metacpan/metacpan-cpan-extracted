@@ -3,7 +3,11 @@
 use strict;
 use warnings;
 
-use Test::DescribeMe qw(author);
+BEGIN {
+	require Test::More;
+	Test::More::plan(skip_all => 'Author test: set AUTHOR_TESTING to run it') unless $ENV{AUTHOR_TESTING};
+}
+
 use Test::Most;
 use Test::Needs 'Test::EOF';
 

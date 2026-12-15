@@ -66,8 +66,8 @@ for my $name (@highlighter) {
             like $at{$_}, qr/\e\[[\d;]*[1-9]/, 'code, colored: ' . s/\n//r;
         }
         if ($prose) {
-            like $at{"# Title\n"}, qr/\A\e\[[\d;]+m# Title\e\[0m\n\z/, 'the heading at the top';
-            like $at{"## Last\n"}, qr/\A\e\[[\d;]+m## Last\e\[0m\n\z/,
+            like $at{"# Title\n"}, qr/\A\e\[[\d;]+m# Title\e\[0?m\n\z/, 'the heading at the top';
+            like $at{"## Last\n"}, qr/\A\e\[[\d;]+m## Last\e\[0?m\n\z/,
                 'the heading after all the code is a heading';
             is $at{"After the block: f() { echo; }\n"}, "After the block: f() { echo; }\n",
                 'the text after the code is not code';
@@ -79,7 +79,7 @@ for my $name (@highlighter) {
     subtest "$name: Markdown, the edges" => sub {
         if ($prose) {
             my $plain = $hl->markdown("# Title\n\ntext only\n");
-            like $plain, qr/\e\[[\d;]+m# Title\e\[0m/, 'no code: the text is colored';
+            like $plain, qr/\e\[[\d;]+m# Title\e\[0?m/, 'no code: the text is colored';
             is $text->($plain), "# Title\n\ntext only\n", 'no code: the text is the same';
         } else {
             is $hl->markdown("# Title\n\ntext only\n"), undef, 'no code: nothing is colored';

@@ -5,6 +5,12 @@ name: Publish Rust to crates.io
 # repository. One-time setup on crates.io: the crate locale-simple, Trusted
 # Publisher -> repository Getty/locale-simple, workflow publish-rust.yml.
 # `cargo publish` cannot be undone (only yanked); the tests run first.
+#
+# Only a changed port is published: the "Changed since the published version?"
+# step compares rust/ with the tag of the version on crates.io and skips the rest
+# when nothing differs. The skipped crate keeps its old number; the next release
+# with a change jumps to the then-current one. A registry that cannot be read
+# fails the job; it never publishes blind.
 
 on:
   push:
@@ -20,21 +26,69 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # all tags and history, the changed-check diffs against the published tag
+
+      - name: Changed since the published version?
+        id: changed
+        env:
+          REF: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          body=$(mktemp)
+          code=$(curl -sS -o "$body" -w '%{http_code}' --retry 3 --retry-all-errors \
+            -A 'locale-simple-release-check' \
+            https://crates.io/api/v1/crates/locale-simple) || {
+            echo "::error::crates.io not reachable, not publishing blind"; exit 1; }
+          if [ "$code" = 404 ]; then
+            echo "rust: locale-simple not yet on crates.io, publishing"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$code" != 200 ]; then
+            echo "::error::crates.io answered HTTP $code, not publishing blind"; exit 1
+          fi
+          published=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["crate"]["max_version"])' "$body") || {
+            echo "::error::crates.io answer not readable, not publishing blind"; exit 1; }
+          case "$published" in
+            [0-9]*.[0-9]*.[0-9]*) tag="v$published" ;;
+            [0-9]*.[0-9]*)        tag="v$published.0" ;;
+            *) echo "::error::unexpected published version '$published'"; exit 1 ;;
+          esac
+          if ! git rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null; then
+            echo "rust: tag $tag of the published version $published is missing in the repository, publishing"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          rc=0
+          git diff --quiet "$tag" "$REF" -- rust/ || rc=$?
+          case "$rc" in
+            0) echo "rust: unchanged since $published, no upload"
+               echo "publish=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "rust: changed since $published, publishing"
+               echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::git diff failed (exit $rc), not publishing blind"; exit 1 ;;
+          esac
 
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.changed.outputs.publish == 'true'
 
       - name: Set the crate version from the tag
+        if: steps.changed.outputs.publish == 'true'
         run: |
           sed -i -E 's/^version = ".*"/version = "'"${GITHUB_REF_NAME#v}"'"/' rust/Cargo.toml
           grep -n '^version = ' rust/Cargo.toml
 
       - name: Test
+        if: steps.changed.outputs.publish == 'true'
         run: cargo test --manifest-path rust/Cargo.toml
 
       - uses: rust-lang/crates-io-auth-action@v1
         id: auth
+        if: steps.changed.outputs.publish == 'true'
 
       - name: Publish
+        if: steps.changed.outputs.publish == 'true'
         # the version edit above leaves the tree dirty on purpose
         run: cargo publish --manifest-path rust/Cargo.toml --allow-dirty
         env:

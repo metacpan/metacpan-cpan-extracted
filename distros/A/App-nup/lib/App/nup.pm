@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "2.00";
+our $VERSION = "2.01";
 
 1;
 =encoding utf-8
@@ -56,7 +56,7 @@ nup - n-up, multi-column paged output for commands and files
 
 =head1 VERSION
 
-Version 2.00
+Version 2.01
 
 =cut
 =head1 DESCRIPTION
@@ -305,9 +305,12 @@ Set the pane width in characters. Default is 85.
 
 =item B<-w> I<N>, B<--width>=I<N>
 
-Set the output width in characters.  It is given to C<ansicolumn>.
-To set the width when no terminal is available, the C<COLUMNS>
-environment variable works as well; see L</Terminal Size>.
+Set the width of the output in characters, in place of that of the
+terminal: the panes are made in it as in the terminal, and with C<-L>,
+a pane is this width divided by the number of panes.  The pager
+still scrolls by the screen of the terminal.  When no terminal is
+available, the C<COLUMNS> environment variable gives the width as
+well; see L</Terminal Size>.
 
 =item B<--ac> I<OPTIONS> ... B<-->, B<--column-opts> I<OPTIONS> ... B<-->
 
@@ -414,8 +417,11 @@ I<NAME> is the highlighter:
     brew install skylighting
 
 A style of the highlighter can be given after the name and a colon,
-a name of its own or a file: C<--highlight=pandoc:breezedark> for a
-dark screen, C<--hi=gnu:esc256>.  See L<Text::ANSI::Highlight/STYLES>.
+a name of its own or a file: C<--highlight=pandoc:haddock>,
+C<--hi=gnu:esc256>.  Without it, the style is that of
+L<Text::ANSI::Highlight> for the background: C<ajisai> on a light
+one, and C<hydrangea>, C<ajisai> in light colors, on a dark one, which
+is told by C<TERM_BGCOLOR>.  See L<Text::ANSI::Highlight/STYLES>.
 
 Set the one to use in C<NUP_OPTS>:
 
@@ -506,8 +512,9 @@ C<tty> or C<pdf>, and exit.  No file is read and no command is run.
 
 For a paper, the size is that of a sheet, which follows C<-T>, C<-o>,
 C<-P>, C<-w>, the number of rows and C<--pdf-opts>.  For the terminal,
-it is the size of the terminal.  This is for a program that formats
-text before giving it to C<nup>, as L<mdee(1)|App::mdee> does.
+it is the size of the terminal, or the width given by C<-w>.  This
+is for a program that formats text before giving it to C<nup>, as
+L<mdee(1)|App::mdee> does.
 
 =item B<--pdf-opts>=I<OPTIONS>
 
@@ -538,6 +545,8 @@ width (default 80), and C<LINES> gives the height (default 24) used
 to split the screen when the number of rows is set, as in C<-C2,2>:
 
     COLUMNS=170 nup -C2 file1.txt file2.txt
+
+The C<-w> option gives the width in place of the terminal.
 
 =head1 LESS INTEGRATION
 

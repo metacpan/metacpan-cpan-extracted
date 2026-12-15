@@ -49,6 +49,7 @@ t/conflicting-response-headers.t
 t/contracts.t
 t/error-model.t
 t/diagnostic-299.t
+t/diagnostic-contract.t
 t/error-log-summary.t
 t/false-valued-error-subclass.t
 t/http-tiny-internal-exception.t

@@ -8,7 +8,7 @@ package Params::Get;
 
 use strict;
 use warnings;
-use autodie qw(:all);
+use autodie qw(:default);
 
 use parent 'Exporter';
 
@@ -25,11 +25,11 @@ Params::Get - Normalise subroutine arguments regardless of calling convention
 
 =head1 VERSION
 
-Version 0.17
+Version 0.18
 
 =cut
 
-our $VERSION = '0.17';
+our $VERSION = '0.18';
 
 # Reference-type sentinels.  Collected here so a typo is a compile-time
 # error via Readonly and grep/ack finds every usage in one search.

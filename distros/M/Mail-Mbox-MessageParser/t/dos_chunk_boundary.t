@@ -33,7 +33,7 @@ foreach my $chunk_size (@chunk_sizes)
 {
   $Mail::Mbox::MessageParser::Config{'read_chunk_size'} = $chunk_size;
 
-  my $file_handle = FileHandle::Unget->new($mailbox_filename);
+  my $file_handle = FileHandle->new($mailbox_filename);
   my $folder_reader = Mail::Mbox::MessageParser->new({
     'file_name'    => $mailbox_filename,
     'file_handle'  => $file_handle,

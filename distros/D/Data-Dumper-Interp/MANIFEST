@@ -9,6 +9,7 @@ Makefile.PL
 README
 README_how_to_report_bugs
 dist.ini
+get_jima_shared.pl
 lib/Data/Dumper/Interp.pm
 t/00_temp.t
 t/20_globalstuff.t

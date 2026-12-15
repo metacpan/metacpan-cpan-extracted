@@ -22,8 +22,8 @@ my %WriteMakefile_params = (
     META_MERGE      => {
       resources => {
         license    => 'https://dev.perl.org/licenses/',
-        bugtracker => 'https://github.com/garu/Clone/issues',
-        repository => 'https://github.com/garu/Clone',
+        bugtracker => 'https://github.com/cpan-authors/Clone/issues',
+        repository => 'https://github.com/cpan-authors/Clone',
       },
     },
     # Prevent macOS extended attributes (com.apple.provenance, etc.) from

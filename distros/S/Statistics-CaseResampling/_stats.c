@@ -758,26 +758,32 @@ cs_bca_adj_prob(double z0, double a, double z_val)
 }
 
 void
-cs_bca_confidence_limits(
+cs_bca_confidence_limits_ex(
   double statistic,
   double* boot, I32 n_boot,
   double* jack, I32 n_jack,
   double confidence,
-  double* lower_out, double* upper_out)
+  cs_ci_t* out)
 {
   I32 i, n_less = 0, n_eq = 0;
   double p0, z0, jack_mean, max_d = 0.0, a = 0.0;
   double alpha, z_lo, z_hi, p_lo, p_hi;
+  double s2 = 0.0, s3 = 0.0;
+
+  out->estimate = statistic;
+  out->bias_z0 = 0.0;
+  out->accel_a = 0.0;
+  out->method = CS_CI_BCA;
 
   if (CS_ISNAN(statistic)) {
-    *lower_out = statistic;
-    *upper_out = statistic;
+    out->ci_low = statistic;
+    out->ci_high = statistic;
     return;
   }
   for (i = 0; i < n_boot; ++i) {
     if (CS_ISNAN(boot[i])) {
-      *lower_out = boot[i];
-      *upper_out = boot[i];
+      out->ci_low = boot[i];
+      out->ci_high = boot[i];
       return;
     }
     if (boot[i] < statistic)
@@ -787,8 +793,8 @@ cs_bca_confidence_limits(
   }
   for (i = 0; i < n_jack; ++i) {
     if (CS_ISNAN(jack[i])) {
-      *lower_out = jack[i];
-      *upper_out = jack[i];
+      out->ci_low = jack[i];
+      out->ci_high = jack[i];
       return;
     }
   }
@@ -816,19 +822,31 @@ cs_bca_confidence_limits(
         max_d = ad;
     }
     if (max_d > 0.0 && CS_ISFINITE(max_d)) {
-      double s2 = 0.0, s3 = 0.0;
       for (i = 0; i < n_jack; ++i) {
         double d = (jack_mean - jack[i]) / max_d;
         double d2 = d * d;
         s2 += d2;
         s3 += d2 * d;
       }
-      if (s2 > 0.0)
-        a = s3 / (6.0 * s2 * sqrt(s2));
     }
   }
 
   alpha = 1.0 - confidence;
+
+  /* Degeneracy guard: fall back cleanly to percentile bootstrap if jackknife collapses */
+  if (n_jack < 2 || max_d == 0.0 || !CS_ISFINITE(max_d) || s2 < 1e-15 || !CS_ISFINITE(z0)) {
+    out->bias_z0 = 0.0;
+    out->accel_a = 0.0;
+    out->method = CS_CI_BCA_FALLBACK_PERCENTILE;
+    cs_quantile_pair(boot, n_boot, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->ci_low, &out->ci_high);
+    return;
+  }
+
+  a = s3 / (6.0 * s2 * sqrt(s2));
+  out->bias_z0 = z0;
+  out->accel_a = a;
+  out->method = CS_CI_BCA;
+
   z_lo = cs_norm_ppf(0.5 * alpha);
   z_hi = -z_lo;
 
@@ -840,7 +858,21 @@ cs_bca_confidence_limits(
     p_hi = tmp;
   }
 
-  cs_quantile_pair(boot, n_boot, p_lo, p_hi, lower_out, upper_out);
+  cs_quantile_pair(boot, n_boot, p_lo, p_hi, &out->ci_low, &out->ci_high);
+}
+
+void
+cs_bca_confidence_limits(
+  double statistic,
+  double* boot, I32 n_boot,
+  double* jack, I32 n_jack,
+  double confidence,
+  double* lower_out, double* upper_out)
+{
+  cs_ci_t ci;
+  cs_bca_confidence_limits_ex(statistic, boot, n_boot, jack, n_jack, confidence, &ci);
+  *lower_out = ci.ci_low;
+  *upper_out = ci.ci_high;
 }
 
 void
@@ -1059,5 +1091,645 @@ cs_mean_studentized_confidence_limits(
 
   Safefree(dest);
   Safefree(tvals);
+}
+
+static double
+cs_mean_const(const double* sample, I32 n)
+{
+  I32 i;
+  double sum = 0.;
+  double c = 0.;
+  int has_nonfinite = 0;
+
+  if (n <= 0)
+    return 0.;
+
+  for (i = 0; i < n; ++i) {
+    double x = sample[i];
+    CS_NEUMAIER_VOLATILE double t_store;
+    double t;
+    if (CS_ISNAN(x))
+      return x;
+    if (!CS_ISFINITE(x))
+      has_nonfinite = 1;
+    t_store = sum + x;
+    t = t_store;
+    if (CS_ISFINITE(t)) {
+      if (fabs(sum) >= fabs(x))
+        c += (sum - t) + x;
+      else
+        c += (x - t) + sum;
+    }
+    sum = t;
+  }
+
+  if (CS_ISFINITE(sum)) {
+    double total = sum + c;
+    if (CS_ISFINITE(total))
+      return total / (double)n;
+  }
+  if (has_nonfinite)
+    return sum / (double)n;
+
+  {
+    double m = 0.;
+    for (i = 0; i < n; ++i) {
+      double d = (double)(i + 1);
+      m = m * ((double)i / d) + sample[i] / d;
+    }
+    return m;
+  }
+}
+
+double
+cs_trimmed_mean_sorted(const double* sorted, I32 n, double trim_frac)
+{
+  I32 i, k;
+  if (n <= 0)
+    return 0.;
+  for (i = 0; i < n; ++i) {
+    if (CS_ISNAN(sorted[i]))
+      return sorted[i];
+  }
+  k = (I32)floor((double)n * trim_frac);
+  if (k < 0)
+    k = 0;
+  if (2 * k >= n)
+    k = (n - 1) / 2;
+  return cs_mean_const(sorted + k, n - 2 * k);
+}
+
+double
+cs_trimmed_mean(double* sample, I32 n, double trim_frac)
+{
+  I32 i, k;
+  if (n <= 0)
+    return 0.;
+  for (i = 0; i < n; ++i) {
+    if (CS_ISNAN(sample[i]))
+      return sample[i];
+  }
+  k = (I32)floor((double)n * trim_frac);
+  if (k < 0)
+    k = 0;
+  if (2 * k >= n)
+    k = (n - 1) / 2;
+  if (k == 0)
+    return cs_mean_const(sample, n);
+  cs_heapsort(sample, (U32)n);
+  return cs_mean_const(sample + k, n - 2 * k);
+}
+
+void
+cs_quantiles(
+  double* sample, I32 n,
+  const double* probs, I32 n_probs,
+  double* out_quantiles)
+{
+  I32 i, j;
+  if (n <= 0 || n_probs <= 0)
+    return;
+  for (i = 0; i < n; ++i) {
+    if (CS_ISNAN(sample[i])) {
+      for (j = 0; j < n_probs; ++j)
+        out_quantiles[j] = sample[i];
+      return;
+    }
+  }
+  cs_heapsort(sample, (U32)n);
+  for (j = 0; j < n_probs; ++j) {
+    double p = probs[j];
+    double h, frac;
+    I32 lo, hi;
+    if (CS_ISNAN(p)) {
+      out_quantiles[j] = p;
+      continue;
+    }
+    if (p <= 0.0) {
+      out_quantiles[j] = sample[0];
+      continue;
+    }
+    if (p >= 1.0) {
+      out_quantiles[j] = sample[n - 1];
+      continue;
+    }
+    h = p * (double)(n - 1);
+    lo = (I32)floor(h);
+    hi = (I32)ceil(h);
+    if (lo < 0) lo = 0;
+    if (hi >= n) hi = n - 1;
+    frac = h - (double)lo;
+    if (lo == hi || frac == 0.0)
+      out_quantiles[j] = sample[lo];
+    else
+      out_quantiles[j] = sample[lo] + frac * (sample[hi] - sample[lo]);
+  }
+}
+
+void
+cs_trimmed_mean_percentile_confidence_limits(
+  double* sample, I32 n,
+  double confidence, I32 runs, double trim_frac, struct mt* rnd,
+  cs_ci_t* out)
+{
+  double *sorted = NULL, *work = NULL, *boot = NULL;
+  double est, alpha;
+  I32 i;
+
+  out->bias_z0 = 0.0;
+  out->accel_a = 0.0;
+  out->method = CS_CI_PERCENTILE;
+
+  if (n <= 0) {
+    out->estimate = 0.0;
+    out->ci_low = 0.0;
+    out->ci_high = 0.0;
+    return;
+  }
+
+  Newx(sorted, n, double);
+  Copy(sample, sorted, n, double);
+  cs_heapsort(sorted, (U32)n);
+  est = cs_trimmed_mean_sorted(sorted, n, trim_frac);
+  out->estimate = est;
+
+  if (CS_ISNAN(est) || n == 1) {
+    out->ci_low = est;
+    out->ci_high = est;
+    Safefree(sorted);
+    return;
+  }
+
+  Newx(work, n, double);
+  Newx(boot, runs, double);
+  for (i = 0; i < runs; ++i) {
+    do_resample(sorted, n, rnd, work);
+    boot[i] = cs_trimmed_mean(work, n, trim_frac);
+  }
+  alpha = 1.0 - confidence;
+  cs_quantile_pair(boot, runs, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->ci_low, &out->ci_high);
+
+  Safefree(boot);
+  Safefree(work);
+  Safefree(sorted);
+}
+
+void
+cs_trimmed_mean_bca_confidence_limits(
+  double* sample, I32 n,
+  double confidence, I32 runs, double trim_frac, struct mt* rnd,
+  cs_ci_t* out)
+{
+  double *sorted = NULL, *work = NULL, *boot = NULL, *jack = NULL;
+  double est;
+  I32 i;
+
+  out->bias_z0 = 0.0;
+  out->accel_a = 0.0;
+  out->method = CS_CI_BCA;
+
+  if (n <= 0) {
+    out->estimate = 0.0;
+    out->ci_low = 0.0;
+    out->ci_high = 0.0;
+    return;
+  }
+
+  Newx(sorted, n, double);
+  Copy(sample, sorted, n, double);
+  cs_heapsort(sorted, (U32)n);
+  est = cs_trimmed_mean_sorted(sorted, n, trim_frac);
+  out->estimate = est;
+
+  if (CS_ISNAN(est)) {
+    out->ci_low = est;
+    out->ci_high = est;
+    Safefree(sorted);
+    return;
+  }
+  if (n == 1) {
+    out->ci_low = est;
+    out->ci_high = est;
+    out->method = CS_CI_BCA_FALLBACK_PERCENTILE;
+    Safefree(sorted);
+    return;
+  }
+
+  Newx(work, n, double);
+  Newx(boot, runs, double);
+  Newx(jack, n, double);
+
+  for (i = 0; i < runs; ++i) {
+    do_resample(sorted, n, rnd, work);
+    boot[i] = cs_trimmed_mean(work, n, trim_frac);
+  }
+
+  {
+    I32 n1 = n - 1;
+    I32 k1 = (I32)floor((double)n1 * trim_frac);
+    I32 m1;
+    double pivot = sorted[n / 2];
+    if (k1 < 0) k1 = 0;
+    if (2 * k1 >= n1) k1 = (n1 - 1) / 2;
+    m1 = n1 - 2 * k1;
+
+    if (CS_ISFINITE(sorted[0]) && CS_ISFINITE(sorted[n - 1]) && CS_ISFINITE(pivot)) {
+      double s_mid = 0.0, c_mid = 0.0;
+      double s_left = 0.0, c_left = 0.0;
+      double s_right = 0.0, c_right = 0.0;
+      double d_mid, d_left, d_right;
+
+      for (i = k1; i <= n - k1 - 1; ++i) {
+        double x = sorted[i] - pivot;
+        CS_NEUMAIER_VOLATILE double ts = s_mid + x;
+        double t = ts;
+        if (fabs(s_mid) >= fabs(x)) c_mid += (s_mid - t) + x;
+        else                        c_mid += (x - t) + s_mid;
+        s_mid = t;
+      }
+      d_mid = s_mid + c_mid;
+
+      for (i = k1 + 1; i <= n - k1 - 1; ++i) {
+        double x = sorted[i] - pivot;
+        CS_NEUMAIER_VOLATILE double ts = s_left + x;
+        double t = ts;
+        if (fabs(s_left) >= fabs(x)) c_left += (s_left - t) + x;
+        else                         c_left += (x - t) + s_left;
+        s_left = t;
+      }
+      d_left = s_left + c_left;
+
+      for (i = k1; i <= n - k1 - 2; ++i) {
+        double x = sorted[i] - pivot;
+        CS_NEUMAIER_VOLATILE double ts = s_right + x;
+        double t = ts;
+        if (fabs(s_right) >= fabs(x)) c_right += (s_right - t) + x;
+        else                          c_right += (x - t) + s_right;
+        s_right = t;
+      }
+      d_right = s_right + c_right;
+
+      if (CS_ISFINITE(d_mid) && CS_ISFINITE(d_left) && CS_ISFINITE(d_right)) {
+        I32 j;
+        for (j = 0; j < n; ++j) {
+          if (j < k1)
+            jack[j] = d_left / (double)m1;
+          else if (j >= n - k1)
+            jack[j] = d_right / (double)m1;
+          else
+            jack[j] = (d_mid - (sorted[j] - pivot)) / (double)m1;
+        }
+      }
+      else {
+        I32 j;
+        for (j = 0; j < n; ++j) {
+          I32 p;
+          for (p = 0; p < n1; ++p)
+            work[p] = (p < j) ? sorted[p] : sorted[p + 1];
+          jack[j] = cs_trimmed_mean_sorted(work, n1, trim_frac);
+        }
+      }
+    }
+    else {
+      I32 j;
+      for (j = 0; j < n; ++j) {
+        I32 p;
+        for (p = 0; p < n1; ++p)
+          work[p] = (p < j) ? sorted[p] : sorted[p + 1];
+        jack[j] = cs_trimmed_mean_sorted(work, n1, trim_frac);
+      }
+    }
+  }
+
+  cs_bca_confidence_limits_ex(est, boot, runs, jack, n, confidence, out);
+
+  Safefree(jack);
+  Safefree(boot);
+  Safefree(work);
+  Safefree(sorted);
+}
+
+void
+cs_bootstrap_ci(
+  double* sample, I32 n,
+  I32 runs, double confidence,
+  cs_estimator_t estimator, double trim_frac,
+  int method_pref,
+  struct mt* rnd,
+  cs_ci_t* out)
+{
+  int eff_method = method_pref;
+  double alpha = 1.0 - confidence;
+
+  out->estimate = 0.0;
+  out->ci_low = 0.0;
+  out->ci_high = 0.0;
+  out->bias_z0 = 0.0;
+  out->accel_a = 0.0;
+
+  if (n <= 0) {
+    out->method = CS_CI_PERCENTILE;
+    return;
+  }
+
+  if (eff_method < 0) {
+    eff_method = (estimator == CS_EST_MEDIAN) ? CS_CI_EXACT : CS_CI_BCA;
+  }
+
+  if (estimator == CS_EST_MEDIAN) {
+    if (eff_method == CS_CI_EXACT) {
+      out->method = CS_CI_EXACT;
+      cs_median_exact_confidence_limits(sample, n, confidence, &out->ci_low, &out->estimate, &out->ci_high);
+      return;
+    }
+    else if (eff_method == CS_CI_PERCENTILE) {
+      double *work = NULL, *boot = NULL;
+      I32 i;
+      double med = cs_median_exact(sample, n);
+      out->estimate = med;
+      out->method = CS_CI_PERCENTILE;
+      if (CS_ISNAN(med) || n == 1) {
+        out->ci_low = med;
+        out->ci_high = med;
+        return;
+      }
+      Newx(work, n, double);
+      Newx(boot, runs, double);
+      for (i = 0; i < runs; ++i) {
+        do_resample(sample, n, rnd, work);
+        boot[i] = cs_median_exact(work, n);
+      }
+      cs_quantile_pair(boot, runs, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->ci_low, &out->ci_high);
+      Safefree(boot);
+      Safefree(work);
+      return;
+    }
+    else {
+      /* CS_CI_BCA for median: compute boot medians + exact O(n) sorted LOO jackknife */
+      double *sorted = NULL, *work = NULL, *boot = NULL, *jack = NULL;
+      I32 i;
+      double med;
+      Newx(sorted, n, double);
+      Copy(sample, sorted, n, double);
+      cs_heapsort(sorted, (U32)n);
+      med = (n & 1) ? sorted[n / 2] : 0.5 * (sorted[n / 2 - 1] + sorted[n / 2]);
+      for (i = 0; i < n; ++i) {
+        if (CS_ISNAN(sorted[i])) { med = sorted[i]; break; }
+      }
+      out->estimate = med;
+      if (CS_ISNAN(med)) {
+        out->ci_low = med;
+        out->ci_high = med;
+        out->method = CS_CI_BCA;
+        Safefree(sorted);
+        return;
+      }
+      if (n == 1) {
+        out->ci_low = med;
+        out->ci_high = med;
+        out->method = CS_CI_BCA_FALLBACK_PERCENTILE;
+        Safefree(sorted);
+        return;
+      }
+      Newx(work, n, double);
+      Newx(boot, runs, double);
+      Newx(jack, n, double);
+      for (i = 0; i < runs; ++i) {
+        do_resample(sorted, n, rnd, work);
+        boot[i] = cs_median_exact(work, n);
+      }
+      {
+        I32 n1 = n - 1;
+        I32 idx0 = (n1 - 1) / 2;
+        I32 idx1 = n1 / 2;
+        for (i = 0; i < n; ++i) {
+          double v0 = (idx0 < i) ? sorted[idx0] : sorted[idx0 + 1];
+          double v1 = (idx1 < i) ? sorted[idx1] : sorted[idx1 + 1];
+          jack[i] = 0.5 * (v0 + v1);
+        }
+      }
+      cs_bca_confidence_limits_ex(med, boot, runs, jack, n, confidence, out);
+      Safefree(jack);
+      Safefree(boot);
+      Safefree(work);
+      Safefree(sorted);
+      return;
+    }
+  }
+  else if (estimator == CS_EST_TRIMMED_MEAN) {
+    if (eff_method == CS_CI_PERCENTILE)
+      cs_trimmed_mean_percentile_confidence_limits(sample, n, confidence, runs, trim_frac, rnd, out);
+    else
+      cs_trimmed_mean_bca_confidence_limits(sample, n, confidence, runs, trim_frac, rnd, out);
+    return;
+  }
+  else {
+    /* CS_EST_MEAN */
+    double m = cs_mean(sample, n);
+    out->estimate = m;
+    if (CS_ISNAN(m) || n == 1) {
+      out->ci_low = m;
+      out->ci_high = m;
+      out->method = (eff_method == CS_CI_PERCENTILE) ? CS_CI_PERCENTILE : CS_CI_BCA_FALLBACK_PERCENTILE;
+      return;
+    }
+    if (eff_method == CS_CI_PERCENTILE) {
+      double *boot = NULL;
+      I32 i;
+      int use_scale = cs_mean_needs_scale(sample, n);
+      out->method = CS_CI_PERCENTILE;
+      Newx(boot, runs, double);
+      for (i = 0; i < runs; ++i)
+        boot[i] = cs_resample_mean(sample, n, rnd, use_scale);
+      cs_quantile_pair(boot, runs, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->ci_low, &out->ci_high);
+      Safefree(boot);
+      return;
+    }
+    else {
+      double *boot = NULL, *jack = NULL;
+      I32 i;
+      int use_scale = cs_mean_needs_scale(sample, n);
+      int overflow = 0;
+      Newx(boot, runs, double);
+      Newx(jack, n, double);
+      for (i = 0; i < runs; ++i)
+        boot[i] = cs_resample_mean(sample, n, rnd, use_scale);
+      for (i = 0; i < n; ++i) {
+        double d = m - sample[i];
+        if (!CS_ISFINITE(d) && CS_ISFINITE(m) && CS_ISFINITE(sample[i])) {
+          overflow = 1;
+          break;
+        }
+        jack[i] = d;
+      }
+      if (overflow) {
+        for (i = 0; i < n; ++i)
+          jack[i] = 0.5 * m - 0.5 * sample[i];
+      }
+      cs_bca_confidence_limits_ex(m, boot, runs, jack, n, confidence, out);
+      Safefree(jack);
+      Safefree(boot);
+      return;
+    }
+  }
+}
+
+static double
+cs_eval_est(double* buf, I32 n, cs_estimator_t est, double trim_frac)
+{
+  if (est == CS_EST_MEDIAN)
+    return cs_median_exact(buf, n);
+  if (est == CS_EST_TRIMMED_MEAN)
+    return cs_trimmed_mean(buf, n, trim_frac);
+  return cs_mean(buf, n);
+}
+
+static double
+cs_safe_ratio(double num, double den)
+{
+  if (CS_ISNAN(num) || CS_ISNAN(den))
+    return log(-1.0);
+  if (den != 0.0)
+    return num / den;
+  if (num == 0.0)
+    return 1.0;
+  return (num > 0.0) ? HUGE_VAL : -HUGE_VAL;
+}
+
+static void
+do_resample_paired(
+  const double* a, const double* b, I32 n,
+  struct mt* rdgen, double* dest_a, double* dest_b)
+{
+  I32 i;
+  for (i = 0; i < n; ++i) {
+    uint32_t idx = cs_mt_bounded(rdgen, (uint32_t)n);
+    dest_a[i] = a[idx];
+    dest_b[i] = b[idx];
+  }
+}
+
+void
+cs_compare_bootstrap_unpaired(
+  double* a, I32 n_a,
+  double* b, I32 n_b,
+  I32 runs, double confidence,
+  cs_estimator_t estimator, double trim_frac,
+  struct mt* rnd,
+  cs_compare_ci_t* out)
+{
+  double *work_a = NULL, *work_b = NULL, *diffs = NULL, *ratios = NULL;
+  double est_a, est_b, alpha;
+  I32 i;
+
+  out->diff_ci.bias_z0 = 0.0;
+  out->diff_ci.accel_a = 0.0;
+  out->diff_ci.method = CS_CI_PERCENTILE;
+  out->ratio_ci.bias_z0 = 0.0;
+  out->ratio_ci.accel_a = 0.0;
+  out->ratio_ci.method = CS_CI_PERCENTILE;
+
+  Newx(work_a, n_a, double);
+  Newx(work_b, n_b, double);
+  Copy(a, work_a, n_a, double);
+  Copy(b, work_b, n_b, double);
+  est_a = cs_eval_est(work_a, n_a, estimator, trim_frac);
+  est_b = cs_eval_est(work_b, n_b, estimator, trim_frac);
+
+  out->diff_ci.estimate = est_b - est_a;
+  out->ratio_ci.estimate = cs_safe_ratio(est_b, est_a);
+
+  if (CS_ISNAN(est_a) || CS_ISNAN(est_b)) {
+    double nan_v = CS_ISNAN(est_a) ? est_a : est_b;
+    out->diff_ci.ci_low = nan_v;
+    out->diff_ci.ci_high = nan_v;
+    out->ratio_ci.ci_low = nan_v;
+    out->ratio_ci.ci_high = nan_v;
+    Safefree(work_b);
+    Safefree(work_a);
+    return;
+  }
+
+  Newx(diffs, runs, double);
+  Newx(ratios, runs, double);
+  for (i = 0; i < runs; ++i) {
+    double ba, bb;
+    do_resample(a, n_a, rnd, work_a);
+    do_resample(b, n_b, rnd, work_b);
+    ba = cs_eval_est(work_a, n_a, estimator, trim_frac);
+    bb = cs_eval_est(work_b, n_b, estimator, trim_frac);
+    diffs[i] = bb - ba;
+    ratios[i] = cs_safe_ratio(bb, ba);
+  }
+
+  alpha = 1.0 - confidence;
+  cs_quantile_pair(diffs, runs, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->diff_ci.ci_low, &out->diff_ci.ci_high);
+  cs_quantile_pair(ratios, runs, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->ratio_ci.ci_low, &out->ratio_ci.ci_high);
+
+  Safefree(ratios);
+  Safefree(diffs);
+  Safefree(work_b);
+  Safefree(work_a);
+}
+
+void
+cs_compare_bootstrap_paired(
+  double* a, double* b, I32 n,
+  I32 runs, double confidence,
+  cs_estimator_t estimator, double trim_frac,
+  struct mt* rnd,
+  cs_compare_ci_t* out)
+{
+  double *work_a = NULL, *work_b = NULL, *diffs = NULL, *ratios = NULL;
+  double est_a, est_b, alpha;
+  I32 i;
+
+  out->diff_ci.bias_z0 = 0.0;
+  out->diff_ci.accel_a = 0.0;
+  out->diff_ci.method = CS_CI_PERCENTILE;
+  out->ratio_ci.bias_z0 = 0.0;
+  out->ratio_ci.accel_a = 0.0;
+  out->ratio_ci.method = CS_CI_PERCENTILE;
+
+  Newx(work_a, n, double);
+  Newx(work_b, n, double);
+  Copy(a, work_a, n, double);
+  Copy(b, work_b, n, double);
+  est_a = cs_eval_est(work_a, n, estimator, trim_frac);
+  est_b = cs_eval_est(work_b, n, estimator, trim_frac);
+
+  out->diff_ci.estimate = est_b - est_a;
+  out->ratio_ci.estimate = cs_safe_ratio(est_b, est_a);
+
+  if (CS_ISNAN(est_a) || CS_ISNAN(est_b)) {
+    double nan_v = CS_ISNAN(est_a) ? est_a : est_b;
+    out->diff_ci.ci_low = nan_v;
+    out->diff_ci.ci_high = nan_v;
+    out->ratio_ci.ci_low = nan_v;
+    out->ratio_ci.ci_high = nan_v;
+    Safefree(work_b);
+    Safefree(work_a);
+    return;
+  }
+
+  Newx(diffs, runs, double);
+  Newx(ratios, runs, double);
+  for (i = 0; i < runs; ++i) {
+    double ba, bb;
+    do_resample_paired(a, b, n, rnd, work_a, work_b);
+    ba = cs_eval_est(work_a, n, estimator, trim_frac);
+    bb = cs_eval_est(work_b, n, estimator, trim_frac);
+    diffs[i] = bb - ba;
+    ratios[i] = cs_safe_ratio(bb, ba);
+  }
+
+  alpha = 1.0 - confidence;
+  cs_quantile_pair(diffs, runs, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->diff_ci.ci_low, &out->diff_ci.ci_high);
+  cs_quantile_pair(ratios, runs, 0.5 * alpha, 1.0 - 0.5 * alpha, &out->ratio_ci.ci_low, &out->ratio_ci.ci_high);
+
+  Safefree(ratios);
+  Safefree(diffs);
+  Safefree(work_b);
+  Safefree(work_a);
 }
 

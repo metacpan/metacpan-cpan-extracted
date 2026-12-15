@@ -1,5 +1,30 @@
 Revision history for CGI-Cache
 
+1.4401  2026-12-15
+  - Documentation: explain why Cache::Cache, not CHI, is the default cache,
+    and suggest CHI under FastCGI or mod_perl
+  - Replace the Free Software Foundation's old postal address in LICENSE with
+    its web addresses, as in the FSF's current license text. Thanks to
+    pghmcfc for the report.
+    https://github.com/coppit/filehandle-unget/issues/9
+
+1.4400  2026-12-14
+  - Remove the empty TODO file
+  - Restyle the code to 120 columns, with one separator style and early returns
+  - Fix CGI::Carp's error page and log message appearing twice when a script
+    dies, and don't let an exception caught by eval prevent caching
+  - setup() no longer fills defaults into the caller's option hashes, and
+    set_key() no longer turns on $Storable::canonical for the whole program
+  - Captured handles: printf and syswrite go to the captured handle (printf
+    to STDERR was shown and cached as page output), print returns true, the
+    cache includes $, $\ and say's newline, and binmode and fileno work
+  - A script that exits with any non-zero status is no longer cached; before,
+    only status 2 counted as a failure
+  - setup() takes a ready-made cache object, such as one from CHI, instead of
+    cache_options
+  - Documentation: current constructor syntax in the examples, an
+    ALTERNATIVES section, and no SpeedyCGI example (SpeedyCGI is long gone)
+
 1.4300  2026-12-07
   - Fix minimum perl version
   - Switch the build from Module::Install to plain ExtUtils::MakeMaker

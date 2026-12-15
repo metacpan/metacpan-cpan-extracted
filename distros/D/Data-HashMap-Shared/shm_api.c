@@ -37,7 +37,8 @@ struct ShmCtx {
     ShmHandle *bindings;
     size_t count;
     size_t cap;
-    uint32_t timeout_ms;
+    uint64_t creation_timeout_ns;
+    uint64_t timeout_ns;
     uint32_t fork_gen;
     uint64_t token;
     char *copy_buf;
@@ -438,10 +439,17 @@ ShmStatus shm_route_borrowed(const ShmTable *table, ShmValue key, ShmMapping **o
 ShmCtx *shm_ctx_new(uint32_t timeout_ms) {
     ShmCtx *ctx = (ShmCtx *)calloc(1, sizeof(*ctx));
     if (!ctx) return NULL;
-    ctx->timeout_ms = timeout_ms ? timeout_ms : SHM_API_DEFAULT_TIMEOUT_MS;
+    ctx->creation_timeout_ns = (uint64_t)(timeout_ms ? timeout_ms : SHM_API_DEFAULT_TIMEOUT_MS) * 1000000;
+    ctx->timeout_ns = ctx->creation_timeout_ns;
     ctx->fork_gen = current_fork_gen();
     ctx->token = shm_token_new();
     return ctx;
+}
+
+ShmStatus shm_ctx_set_timeout_ns(ShmCtx *ctx, int64_t timeout_ns) {
+    if (!ctx || timeout_ns < 0) return SHM_INVALID;
+    ctx->timeout_ns = timeout_ns ? (uint64_t)timeout_ns : ctx->creation_timeout_ns;
+    return SHM_OK;
 }
 
 ShmStatus shm_ctx_release_all(ShmCtx *ctx) {
@@ -512,6 +520,11 @@ static ShmHandle *binding(ShmCtx *ctx, ShmMapping *map) {
 
 typedef enum { SHM_OP_READ, SHM_OP_WRITE, SHM_OP_WRITE_TTL, SHM_OP_WRITE_INT } ShmOp;
 
+/* timeout_ns is positive: even at clock origin a bounded deadline is nonzero. */
+static uint64_t deadline_after(uint64_t now, uint64_t timeout_ns) {
+    return timeout_ns > UINT64_MAX - now ? UINT64_MAX : now + timeout_ns;
+}
+
 static ShmStatus start_op(ShmCtx *ctx, ShmMapping *map, ShmValue key, ShmOp op,
                            const ShmValue *value, ShmHandle **out) {
     if (!ctx || !map) return SHM_INVALID;
@@ -537,7 +550,7 @@ static ShmStatus start_op(ShmCtx *ctx, ShmMapping *map, ShmValue key, ShmOp op,
     if (shm_wrlock_owned(h)) return SHM_AGAIN;
     h->ctx.readonly = sealed;
     h->ctx.error = 0;
-    h->ctx.deadline_ns = shm_monotonic_ns() + (uint64_t)ctx->timeout_ms * 1000000;
+    h->ctx.deadline_ns = deadline_after(shm_monotonic_ns(), ctx->timeout_ns);
     *out = h;
     return SHM_OK;
 }

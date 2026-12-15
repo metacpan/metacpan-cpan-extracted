@@ -1,0 +1,6 @@
+Revision history for Math-RiceMath-UnitsGlue
+
+v0.1.1  2026-12-14
+    - Use a strict CPAN version and complete distribution metadata.
+    - Include generated tables, test fixtures, and license texts.
+    - Test the unpacked distribution outside the repository.

@@ -1,0 +1,7 @@
+Revision history for Math-RiceMath-FiniteMath
+
+v0.1.1  2026-12-14
+    - First CPAN release of the pure-Perl port of the finite-math library.
+    - Use a strict version string.
+    - Add the author, the repository and the bug tracker to the metadata.
+    - Bundle the test fixtures so the tests run outside the repository.

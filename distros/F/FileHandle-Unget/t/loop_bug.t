@@ -1,4 +1,5 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 1;
@@ -14,7 +15,7 @@ my $tmp = File::Temp->new();
 
 # Test getline on the end of the file
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   binmode $fh;
 

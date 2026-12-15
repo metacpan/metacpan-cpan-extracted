@@ -1,4 +1,5 @@
 use strict;
+use warnings;
 use FileHandle::Unget;
 use File::Spec::Functions qw(:ALL);
 use Test::More tests => 9;
@@ -14,7 +15,7 @@ my $tmp = File::Temp->new();
 
 # Test ungets'ing and reading a line of data
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   my $line = <$fh>;
 
@@ -34,7 +35,7 @@ my $tmp = File::Temp->new();
 
 # Test ungets'ing and read'in some bytes of data
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   my $line = <$fh>;
 
@@ -58,7 +59,7 @@ my $tmp = File::Temp->new();
 
 # Test ungets'ing and reading multiple lines of data
 {
-  my $fh = new FileHandle::Unget($tmp->filename);
+  my $fh = FileHandle::Unget->new($tmp->filename);
 
   my $line = <$fh>;
 

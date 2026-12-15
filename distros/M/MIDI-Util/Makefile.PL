@@ -17,10 +17,12 @@ my %WriteMakefileArgs = (
   "MIN_PERL_VERSION" => "5.010",
   "NAME" => "MIDI::Util",
   "PREREQ_PM" => {
+    "Carp" => 0,
     "Exporter" => 0,
     "File::Slurper" => 0,
     "List::Util" => 0,
     "MIDI" => 0,
+    "MIDI::Score" => 0,
     "MIDI::Simple" => 0,
     "Music::Scales" => "0.13",
     "Music::Tempo" => 0,
@@ -31,12 +33,13 @@ my %WriteMakefileArgs = (
   "TEST_REQUIRES" => {
     "Data::Dumper::Compact" => 0,
     "File::Spec" => 0,
+    "File::Temp" => 0,
     "IO::Handle" => 0,
     "IPC::Open3" => 0,
     "Test::Exception" => 0,
     "Test::More" => "0.88"
   },
-  "VERSION" => "0.1313",
+  "VERSION" => "0.1400",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -44,14 +47,17 @@ my %WriteMakefileArgs = (
 
 
 my %FallbackPrereqs = (
+  "Carp" => 0,
   "Data::Dumper::Compact" => 0,
   "Exporter" => 0,
   "File::Slurper" => 0,
   "File::Spec" => 0,
+  "File::Temp" => 0,
   "IO::Handle" => 0,
   "IPC::Open3" => 0,
   "List::Util" => 0,
   "MIDI" => 0,
+  "MIDI::Score" => 0,
   "MIDI::Simple" => 0,
   "Music::Scales" => "0.13",
   "Music::Tempo" => 0,

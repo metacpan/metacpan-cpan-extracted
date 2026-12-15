@@ -10,14 +10,15 @@ use File::Basename ();
 use Cwd ();
 use File::ShareDir ();
 
-our $VERSION = '0.0103';
+our $VERSION = '0.0104';
 
 our %Config;
 
-# Find a program in the PATH when yagg is loaded. YAGG_<NAME> (for example
-# YAGG_MAKE or YAGG_CXX) overrides the search with a path of your choice; an
-# empty value marks the program as unavailable. The first of the candidate
-# names that is found wins.
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Find a program in the PATH when yagg is loaded. YAGG_<NAME> (for example YAGG_MAKE or YAGG_CXX) overrides the search
+# with a path of your choice; an empty value marks the program as unavailable. The first of the candidate names that is
+# found wins.
 sub _find_program
 {
   my $variable = shift;
@@ -30,8 +31,7 @@ sub _find_program
 
   foreach my $candidate (@candidates)
   {
-    # Older versions of IPC::Cmd return an empty string, not undef, when the
-    # program isn't found
+    # Older versions of IPC::Cmd return an empty string, not undef, when the program isn't found
     my $path = IPC::Cmd::can_run($candidate);
     return $path if defined $path && $path ne '';
   }
@@ -39,8 +39,7 @@ sub _find_program
   return undef;  ## no critic (ProhibitExplicitReturnUndef)
 }
 
-# yagg needs GNU make and works best with GNU find. The BSDs install them as
-# gmake and gfind.
+# yagg needs GNU make and works best with GNU find. The BSDs install them as gmake and gfind.
 my @make = $^O =~ /bsd$/ ? qw(gmake make) : qw(make);
 my @find = $^O =~ /bsd$/ ? qw(gfind find) : qw(find);
 
@@ -68,16 +67,16 @@ my @find = $^O =~ /bsd$/ ? qw(gfind find) : qw(find);
   },
 );
 
-# Programs that yagg needs to write the generator code, and to build it.
-# rsync is only needed to write to a remote output directory.
+# Programs that yagg needs to write the generator code, and to build it. rsync is only needed to write to a remote
+# output directory.
 @yagg::Config::GENERATION_PROGRAMS = qw( cpp perl );
-@yagg::Config::BUILD_PROGRAMS =
-  qw( ar cp cpp chmod dirname find grep c++ make mkdir rm mv perl );
+@yagg::Config::BUILD_PROGRAMS = qw( ar cp cpp chmod dirname find grep c++ make mkdir rm mv perl );
 
-# The C++ code, makefile framework and templates that yagg copies into its
-# output are installed as the dist's shared files. When yagg runs from a
-# checkout that hasn't been built, they are in its share directory.
+# The C++ code, makefile framework and templates that yagg copies into its output are installed as the dist's shared
+# files. When yagg runs from a checkout that hasn't been built, they are in its share directory.
 $yagg::Config{'template_path'} = _template_path();
+
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub _template_path
 {
@@ -85,15 +84,14 @@ sub _template_path
   my $path = eval { File::ShareDir::dist_dir('yagg') };
   return File::Spec->rel2abs($path) if defined $path;
 
-  my $checkout = File::Spec->catdir(
-    File::Basename::dirname($INC{'yagg/Config.pm'}), File::Spec->updir,
-    File::Spec->updir, 'share');
+  my $checkout =
+    File::Spec->catdir(File::Basename::dirname($INC{'yagg/Config.pm'}), File::Spec->updir, File::Spec->updir, 'share');
   return Cwd::abs_path($checkout) if -e "$checkout/GNUmakefile";
 
   die "Can't find yagg's shared files: $@";
 }
 
-# --------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Returns the names of the programs in the list that weren't found
 sub Missing_Programs

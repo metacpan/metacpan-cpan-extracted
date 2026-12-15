@@ -10,7 +10,7 @@ build_requires:
   Test::Compile: '0'
   Test::DescribeMe: '0'
   Test::Memory::Cycle: '0'
-  Test::Mockingbird: '0.13'
+  Test::Mockingbird: '0.15'
   Test::Most: '0'
   Test::Needs: '0'
 configure_requires:
@@ -36,12 +36,12 @@ requires:
   Scalar::Util: '0'
   constant: '0'
   overload: '0'
-  perl: '5.026'
+  perl: '5.010'
   strict: '0'
   warnings: '0'
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Params-Validate-Strict
   homepage: https://metacpan.org/pod/Params::Validate::Strict
   repository: git://github.com/nigelhorne/Params-Validate-Strict.git
-version: '0.43'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: '0.44'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

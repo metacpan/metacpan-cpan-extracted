@@ -333,7 +333,13 @@ subtest '11. Positional connect database name and rejection of dbstore/paths' =>
     plan tests => 13;
 
     # 1. Positional connect with database name
-    my $c_data = -f "$test_dbdir/config/connect.pl" ? do "$test_dbdir/config/connect.pl" : {};
+    my $c_data = {};
+    if ( -f "$test_dbdir/config/connect.pl" && open my $cfh, '<', "$test_dbdir/config/connect.pl" ) {
+        local $/;
+        my $raw = <$cfh>;
+        close $cfh;
+        $c_data = eval { decode_json($raw) } || {};
+    }
     my $expected_db = ( ref($c_data) eq 'HASH' && $c_data->{database} ) ? $c_data->{database} : 'testdb';
     my $out_pos = `"$perl_bin" -Ilib "$cli_path" --db="$test_dbdir" connect $expected_db format=json`;
     my $conn_pos = eval { decode_json($out_pos) };

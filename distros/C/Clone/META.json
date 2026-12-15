@@ -40,15 +40,15 @@
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/garu/Clone/issues"
+         "web" : "https://github.com/cpan-authors/Clone/issues"
       },
       "license" : [
          "https://dev.perl.org/licenses/"
       ],
       "repository" : {
-         "url" : "https://github.com/garu/Clone"
+         "url" : "https://github.com/cpan-authors/Clone"
       }
    },
-   "version" : "0.51",
+   "version" : "0.52",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

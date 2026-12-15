@@ -1,5 +1,11 @@
 Revision history for Params-Validate-Strict
 
+0.44	Mon Dec 14 09:30:15 PM EST 2026
+	[Enhancements]
+	- The minimum Perl is now 5.010 (was 5.026).  Before Perl 5.26, min and
+	  max count an emoji ZWJ or skin-tone sequence as more than one
+	  character, because of the Unicode tables that perl ships with.
+
 0.43	Mon Nov 16 11:38:06 AM EST 2026
 	[Enhancements]
 	- compile_schema now does real work.  The schema is analysed once, when it is

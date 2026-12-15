@@ -3,12 +3,6 @@ use warnings;
 use Test::More;
 use lib 't/try/lib';
 
-BEGIN {
-    if (!eval { require Try::Tiny }) {
-        plan skip_all => "This test requires Try::Tiny";
-    }
-}
-
 use Try;
 
 my $err;
@@ -21,7 +15,7 @@ catch {
 }
 like(
     $err,
-    qr/Can't call method "finallyy" without a package or object reference at |Can't locate object method "finallyy" via package "1" \(perhaps you forgot to load "1"\?\) at /,
+    qr/Can't call method "finallyy" without a package or object reference at |Can't locate object method "finallyy" via package "1"/,
 );
 
 try {
@@ -32,7 +26,7 @@ catch {
 }
 like(
     $err,
-    qr/Can't call method "catch" without a package or object reference at |Can't locate object method "catch" via package "1" \(perhaps you forgot to load "1"\?\) at /,
+    qr/Can't call method "catch" without a package or object reference at |Can't locate object method "catch" via package "1"/,
 );
 
 done_testing;

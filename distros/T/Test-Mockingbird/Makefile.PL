@@ -46,7 +46,7 @@ WriteMakefile(
 		'Test::Deep'          => 0,
 		'Test::More'          => 0,
 	}, TEST_REQUIRES => {
-		'Class::Simple' => 0,
+		'Class::Accessor' => 0,
 		'IPC::System::Simple' => 0,
 		'Readonly' => 0,
 		'Test::DescribeMe' => 0,
@@ -54,11 +54,10 @@ WriteMakefile(
 		'Test::Most' => 0,
 		'Test::Needs' => 0,
 		'Test::Strict' => 0,
-		'Test::Vars' => 0,
 		'Test::Warnings' => 0,
 	}, dist => $dist,
 		clean	 => {
 		FILES => 'Test-Mockingbird-*',
 	},
-	MIN_PERL_VERSION	=> '5.016003'
+	MIN_PERL_VERSION	=> '5.010'
 );

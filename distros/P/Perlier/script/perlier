@@ -104,7 +104,7 @@ sub usage($code) {
     Usage: perlier [options] [file/dir ...]
 
     By default, the formatted file is written to stdout. A directory stands
-    for its .pm, .pl, .t and .psgi files.
+    for its .pm, .pl, .t, .psgi and .pod files.
 
     Output options:
 
@@ -268,7 +268,13 @@ my $unformatted = 0;
 my $print = sub ($job, $r) {
   if (my $fixed = $r->{fixed_point}) {
     my $setup = $job->{setup};
-    $cache->add($setup->{profile}, $fixed->{digest}, \@inc, @{$fixed->{kept}});
+    $cache->add(
+      $setup->{profile},
+      $fixed->{digest},
+      \@inc,
+      $fixed->{kept},
+      $fixed->{notes},
+    );
   }
   print STDERR $r->{err} if length $r->{err};
   print $r->{out} if length $r->{out};
@@ -333,10 +339,11 @@ sub known($job) {
       local $/;
       <$fh>;
     } // return undef;
-  my $kept =
-    $cache->known($profile, $cache->digest($bytes), \@inc) // return undef;
+  my $known =
+    $cache->known($profile, $cache->digest($bytes, kind($file)), \@inc) //
+    return undef;
   return {
-    err => kept_warnings($file, @$kept),
+    err => kept_warnings($file, $known->{kept}, $known->{notes}),
     exit => 0,
     unformatted => 0,
     out => $opt{write}
@@ -347,10 +354,19 @@ sub known($job) {
   };
 }
 
-# As Prettier warns: formatted, except for these statements
-sub kept_warnings($file, @kept) {
+# As Prettier warns: formatted, except for these statements; and POD
+# examples to mark as another language
+sub kept_warnings($file, $kept, $notes) {
   return join '',
-    map { "[warn] $file:$_->[1]: left as written: $_->[0]\n" } @kept;
+    map { "[warn] $file:$_->[1]: $_->[0]\n" }
+      sort { $a->[1] <=> $b->[1] }
+      (map { ["left as written: $_->[0]", @$_[1, 2]] } @$kept), @$notes;
+}
+
+# What perlier reads a file as, by its name, which keeps cache entries of
+# the same bytes apart
+sub kind($file) {
+  return Perlier::is_pod_document($file) ? 'pod' : '';
 }
 
 # One file: what to print, and the exit code it asks for
@@ -376,15 +392,18 @@ sub check_bytes($job, $bytes) {
   );
   my %r = (
     out => '',
-    err => kept_warnings($file, $res->kept),
+    err => kept_warnings($file, [$res->kept], [$res->notes]),
     exit => 0,
     unformatted => 0,
   );
   # Formatted already: worth remembering, as it holds for these bytes, with
   # the statements left as written. Not what --write wrote: nothing checked
   # that it stays.
-  $r{fixed_point} = { digest => $cache->digest($bytes), kept => [$res->kept] }
-    if $setup->{profile} && $res->status eq 'unchanged';
+  $r{fixed_point} = {
+    digest => $cache->digest($bytes, kind($file)),
+    kept => [$res->kept],
+    notes => [$res->notes],
+  } if $setup->{profile} && $res->status eq 'unchanged';
   if ($res->is_refused) {
     $r{err} .= "[error] $file: refused: " . $res->reason . "\n";
     $r{out} = $bytes if !grep { $opt{$_} } qw(check list write);
@@ -541,7 +560,9 @@ sub perl_files($dir) {
         sort grep { !/^\./ && !/^(?:blib|local|_build|node_modules)\z/ } @_;
       },
       # As Prettier: a directory's symbolic links are not followed
-      wanted => sub { push @files, $_ if !-l && -f && /\.(?:pm|pl|t|psgi)\z/ },
+      wanted => sub {
+        push @files, $_ if !-l && -f && /\.(?:pm|pl|t|psgi|pod)\z/;
+      },
     },
     $dir,
   );
@@ -555,6 +576,8 @@ __END__
 perlier - format Perl code the one way
 
 =head1 SYNOPSIS
+
+=for highlighter language=shell
 
   perlier [--check | --list-different | --write] [options] FILE|DIR...
   perlier [options] --stdin-filepath PATH < CODE
@@ -664,14 +687,22 @@ Print the options.
 
 =back
 
-A directory stands for the F<.pm>, F<.pl>, F<.t> and F<.psgi> files in it,
-except in hidden directories and in F<blib>, F<local>, F<_build> and
-F<node_modules>, and except symbolic links. A symbolic link named on the
-command line is followed: C<--write> changes the file it points to.
+A directory stands for the F<.pm>, F<.pl>, F<.t>, F<.psgi> and F<.pod>
+files in it, except in hidden directories and in F<blib>, F<local>,
+F<_build> and F<node_modules>, and except symbolic links. A symbolic link
+named on the command line is followed: C<--write> changes the file it
+points to.
 
 A statement whose change perlier cannot prove equivalent stays as written,
 and perlier warns: C<[warn] FILE:LINE: left as written: REASON>. If the file
 still fails, or more than a few statements do, the whole file is left
 alone, and perlier exits 2.
+
+The examples in POD, its verbatim paragraphs, are formatted as Perl,
+unless C<=for highlighter language=NAME> before them names another
+language; in a F<.pod> file, nothing else changes. One that does not read
+as Perl stays as written, with a warning that leaves the exit code alone:
+C<[warn] FILE:LINE: POD block is not Perl; mark it with =for highlighter
+language=...>.
 
 =cut

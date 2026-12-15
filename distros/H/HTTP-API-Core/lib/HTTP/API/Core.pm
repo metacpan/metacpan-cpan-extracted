@@ -13,7 +13,7 @@ use HTTP::API::Core::Error;
 use HTTP::API::Core::Pagination;
 use HTTP::API::Core::_Query qw(_append_query);
 
-our $VERSION = '1.17';
+our $VERSION = '1.18';
 
 sub new {
     my $class = shift;

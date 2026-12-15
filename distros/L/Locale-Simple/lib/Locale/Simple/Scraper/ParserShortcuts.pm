@@ -2,7 +2,7 @@ use strict;
 use warnings;
 
 package Locale::Simple::Scraper::ParserShortcuts;
-our $VERSION = '0.200';
+our $VERSION = '0.201';
 # ABSTRACT: LSS::Parser methods that are generic shortcuts to P::MGC functionality
 
 use Moo::Role;
@@ -84,7 +84,7 @@ Locale::Simple::Scraper::ParserShortcuts - LSS::Parser methods that are generic 
 
 =head1 VERSION
 
-version 0.200
+version 0.201
 
 =head1 SUPPORT
 
@@ -103,7 +103,7 @@ Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2026 by Torsten Raudssus L<https://raudssus.de/>.
+This software is Copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software, licensed under:
 

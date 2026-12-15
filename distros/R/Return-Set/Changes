@@ -1,5 +1,10 @@
 Revision history for Return-Set
 
+0.06	Mon Dec 14 09:56:23 AM EST 2026
+	[ Fixes ]
+	- Require Params::Get 0.18: 0.17 failed to load where IPC::System::Simple
+	    was not installed
+
 0.05	Mon Aug  3 09:04:38 PM EDT 2026
 	[ Enhancements ]
 	- Explicit guard clause croaks with Usage message on zero arguments

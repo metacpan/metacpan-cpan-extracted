@@ -110,6 +110,7 @@ subtest 'min — simple emoji' => sub {
 # ---------------------------------------------------------------------------
 
 subtest 'max+min — ZWJ emoji family (1 grapheme cluster)' => sub {
+	plan skip_all => 'emoji sequences are one grapheme cluster only from Perl 5.26' if($] < 5.026);
 	# U+1F468 ZWJ U+1F469 ZWJ U+1F467 = family-man-woman-girl
 	# 5 code points, 1 grapheme cluster under Unicode 9.0+ (Perl 5.26+).
 	my $family = "\x{1F468}\x{200D}\x{1F469}\x{200D}\x{1F467}";
@@ -124,6 +125,7 @@ subtest 'max+min — ZWJ emoji family (1 grapheme cluster)' => sub {
 };
 
 subtest 'max+min — skin-tone modifier sequence (1 grapheme cluster)' => sub {
+	plan skip_all => 'emoji sequences are one grapheme cluster only from Perl 5.26' if($] < 5.026);
 	# U+1F44D U+1F3FD = thumbs-up + medium skin-tone
 	# 2 code points, 1 grapheme cluster under Unicode 8.0+ (Perl 5.26+).
 	my $thumbs = "\x{1F44D}\x{1F3FD}";

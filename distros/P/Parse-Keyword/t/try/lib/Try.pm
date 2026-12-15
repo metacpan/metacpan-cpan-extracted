@@ -2,8 +2,6 @@ package Try;
 use strict;
 use warnings;
 
-use Try::Tiny ();
-
 use Parse::Keyword { try => \&try_parser };
 use Exporter 'import';
 
@@ -12,11 +10,54 @@ our @EXPORT = ('try');
 sub try {
     my ($try, $catch, $finally) = @_;
 
-    &Try::Tiny::try(
-        $try,
-        ($catch   ? (&Try::Tiny::catch($catch))     : ()),
-        ($finally ? (&Try::Tiny::finally($finally)) : ()),
-    );
+    my $old_error = $@;
+    local $@;
+    my $error;
+    my @result;
+    my $wantarray = wantarray;
+    my $fail = !eval {
+        $@ = $old_error;
+        if ($wantarray) {
+            @result = $try->();
+        }
+        elsif (defined $wantarray) {
+            $result[0] = $try->();
+        }
+        else {
+            $try->();
+        }
+        1;
+    };
+    $error = $@;
+    if ($fail) {
+        if ($catch) {
+            eval {
+                $@ = $old_error;
+                for ($error) {
+                    if ($wantarray) {
+                        @result = $catch->($error);
+                    }
+                    elsif (defined $wantarray) {
+                        $result[0] = $catch->($error);
+                    }
+                    else {
+                        $catch->($error);
+                    }
+                }
+                1;
+            } or do {
+                my $catch_error = $@;
+                if ($finally) {
+                    $finally->($error);
+                }
+                die $catch_error;
+            };
+        }
+    }
+    if ($finally) {
+        $finally->($fail ? $error : ());
+    }
+    return $wantarray ? @result : $result[0];
 }
 
 sub try_parser {

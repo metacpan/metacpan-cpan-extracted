@@ -5,13 +5,11 @@ use Test::Most;
 use File::Temp qw(tempdir);
 use File::Spec;
 use File::Which qw(which);
+use FindBin qw($Bin);
+use lib "$Bin/lib";
+use MockScripts qw(can_run_scripts);
 
-BEGIN {
-	# FIXME
-	if ($^O eq 'MSWin32') {
-		plan skip_all => 'Shell script mock programs not compatible with Windows';
-	}
-}
+plan(skip_all => 'This system cannot run shell script mock programs') unless can_run_scripts();
 
 my $tempdir = tempdir(CLEANUP => 1);
 my $path_sep = $^O eq 'MSWin32' ? ';' : ':';
@@ -76,7 +74,7 @@ subtest 'verify basic functionality first' => sub {
 	my $prog_name = $^O eq 'MSWin32' ? 'basicprog.bat' : 'basicprog';
 	my $path = which($prog_name);
 
-	ok($path, "basicprog located: " . ($path // 'undef'));
+	ok($path, "basicprog located: " . (defined $path ? $path : 'undef'));
 
 	SKIP: {
 		skip 'Program not found', 2 unless $path;

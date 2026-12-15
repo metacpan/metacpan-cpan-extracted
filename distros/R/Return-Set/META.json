@@ -4,7 +4,7 @@
       "Nigel Horne <njh@nigelhorne.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "open_source"
    ],
@@ -34,7 +34,7 @@
          "requires" : {
             "Carp" : "0",
             "Exporter" : "0",
-            "Params::Get" : "0.13",
+            "Params::Get" : "0.18",
             "Params::Validate::Strict" : "0.37",
             "perl" : "5.010"
          }
@@ -63,6 +63,6 @@
          "x_repository" : "https://github.com/nigelhorne/Return-Set"
       }
    },
-   "version" : "0.05",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.06",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

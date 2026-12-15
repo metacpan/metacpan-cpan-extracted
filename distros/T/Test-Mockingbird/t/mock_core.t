@@ -252,6 +252,11 @@ subtest 'mock_core(): builtin without a prototype gets @ (system)' => sub {
 subtest 'mock_core(): builtin with no possible delegator can still be mocked' => sub {
 	# tie's '\[$@%*]$@' prototype cannot be expressed through a delegator.
 	my $call_core;
+	if($] < 5.014) {
+		throws_ok { mock_core tie => sub {} } qr/cannot be overridden before Perl 5\.14/,
+			'tie cannot be mocked, and says so';
+		return;
+	}
 	lives_ok { mock_core tie => sub { $call_core = shift; 'tied' } } 'tie can be mocked';
 	is eval q{my %h; tie %h, 'Nothing'}, 'tied', 'mock without call-through works';
 	throws_ok { $call_core->() } qr/mock_core: cannot call through to CORE::tie/,

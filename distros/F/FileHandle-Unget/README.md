@@ -62,9 +62,8 @@ Please report bugs and feature requests at
 
 ## Copyright
 
-Copyright (c) 1998-Sep 1 2000 Broc Seib. Copyright (c) Sep 1 2000-2026 David
-Coppit. All rights reserved, save those granted by the license. See the file
-LICENSE for licensing terms.
+Copyright (c) 2000-2026 David Coppit. All rights reserved, save those granted
+by the license. See the file LICENSE for licensing terms.
 
 ## Author
 

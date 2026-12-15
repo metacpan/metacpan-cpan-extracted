@@ -1,6 +1,6 @@
 package App::optex::up;
 
-our $VERSION = "2.00";
+our $VERSION = "2.01";
 
 =encoding utf-8
 
@@ -29,6 +29,9 @@ The terminal size is taken from the controlling terminal (C</dev/tty>);
 when it is not available, the C<COLUMNS> environment variable gives the
 width (default 80), and C<LINES> gives the height (default 24) used
 when the number of rows is set, as in C<-C2,2>.
+The C<-w> (C<--width>) option of C<ansicolumn>, given to this
+module or to C<ansicolumn>, gives the width in place of the
+terminal: the panes are made in it, with C<--lateral> too.
 
 Both stdout and stderr are merged and passed through the filter, so
 error messages are also displayed in the multi-column paged output.
@@ -193,7 +196,8 @@ Print the size of the device in columns and lines and its kind,
 C<tty> or C<pdf>, as C<206 60 pdf>, and exit without running the
 command.  For a paper, the size is that of a sheet, which follows
 C<--device>, C<--output>, C<--page>, C<--width>, the number of rows
-and C<--pdf-opts>.  For the terminal, it is the size of the terminal.
+and C<--pdf-opts>.  For the terminal, it is the size of the terminal,
+or the width given by C<-w>.
 
 =item B<--pdf-opts>=I<OPTIONS>
 
@@ -293,7 +297,7 @@ Kazumasa Utashiro
 
 =head1 LICENSE
 
-Copyright © 2025 Kazumasa Utashiro.
+Copyright © 2025-2026 Kazumasa Utashiro.
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself.
@@ -467,21 +471,25 @@ sub finalize {
     ## ansi2pdf command, for a paper
     ##
 
+    # -w (columns of the screen or a sheet), and -P (lines of a page)
+    # for a sheet, are among the options of this module, or among the
+    # arguments of ansicolumn when it is run directly (optex -Mup
+    # ansicolumn FILE -w 100); nup gives them before ansicolumn.  They
+    # are taken out: the panes are made in the width, and ansicolumn
+    # is given those of them.
+    my @lists = (\@passthru,
+                 @$argv && $argv->[0] eq 'ansicolumn' ? $argv : ());
+    my($width) = grep defined, reverse map take_option($_, 'w', 'width'), @lists;
+
     my $ansi2pdf;
     if ($device ne 'tty') {
         $ansi2pdf = join ' ', 'ansi2pdf -C1 --no-border -L',
             ($device eq 'pdf' ? () : '-p ' . shell_escape($device)),
             $config->{'pdf-opts'};
 
-        # -P (lines of a page) and -w (columns of a sheet) decide the
-        # size of a sheet; ansi2pdf decides the one not given.  They
-        # are among the options of this module, or among the arguments
-        # of ansicolumn when it is run directly (optex -Mup ansicolumn FILE
-        # -w 100); nup gives them before ansicolumn.
-        my @lists = (\@passthru,
-                     @$argv && $argv->[0] eq 'ansicolumn' ? $argv : ());
-        my($page)  = grep defined, reverse map take_option($_, 'P', 'page'),  @lists;
-        my($width) = grep defined, reverse map take_option($_, 'w', 'width'), @lists;
+        # -P and -w decide the size of a sheet; ansi2pdf decides the
+        # one not given
+        my($page) = grep defined, reverse map take_option($_, 'P', 'page'), @lists;
         $ansi2pdf .= ' -l ' . $page * ($config->{row} || 1) if $page;
         $ansi2pdf .= " -w $width" if $width;
     }
@@ -489,10 +497,15 @@ sub finalize {
     ##
     ## Size of the screen or the sheet, and the layout in it
     ##
+    ## -w is the width of the screen, in place of that of the terminal.
+    ## The pager shows the terminal: $screen_width is its width.
+    ##
 
     my($term_width, $term_height) = $ansi2pdf ? pdf_size($ansi2pdf) : term_size();
     $term_width  ||= $ENV{COLUMNS} || 80;
     $term_height ||= $ENV{LINES}   || 24;
+    my $screen_width = $term_width;
+    $term_width = $width if $width and not $ansi2pdf;
 
     my $pane_width   = $config->{'pane-width'};
     my $cols         = $config->{pane} // max(1, int($term_width / $pane_width));
@@ -587,7 +600,7 @@ sub finalize {
         # without, a count would change the shift, so the key is typed
         # as many times.  The key is ESC-) or ESC-(, because the arrow
         # keys cannot be written in the string of noaction.
-        my $n = max(1, int($term_width / $lateral_width));
+        my $n = max(1, int($screen_width / $lateral_width));
         my($fwd, $back) = map { $align_shift ? "$n$_" : $_ x $n } '\e)', '\e(';
 
         # The right end: G and >.  With --align-shift, the count makes

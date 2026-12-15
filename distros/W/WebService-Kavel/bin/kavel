@@ -1,0 +1,24 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use WebService::Kavel;
+
+my $cmd = shift @ARGV // '';
+if ($cmd eq 'veo-prompt') {
+    my $subject = join(' ', @ARGV);
+    die "usage: kavel veo-prompt <subject>\n" unless $subject =~ /\S/;
+    my $spec = WebService::Kavel->new->build_veo_prompt(subject => $subject);
+    print "$spec->{prompt}\n";
+    exit 0;
+}
+if ($cmd eq 'credits') {
+    my $r = WebService::Kavel->new->credits;
+    die "$r->{message}\n" unless $r->{ok};
+    print "remaining=$r->{remaining} grant=$r->{grant}\n";
+    exit 0;
+}
+my $prompt = $cmd . (@ARGV ? ' ' . join(' ', @ARGV) : '');
+die "usage: kavel <prompt> | kavel veo-prompt <subject> | kavel credits\n" unless $prompt =~ /\S/;
+my $r = WebService::Kavel->new->generate($prompt);
+die "$r->{reason}: $r->{message}\n" unless $r->{ok};
+print "$r->{url}\n";

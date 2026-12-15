@@ -12,17 +12,18 @@ use Cwd qw( getcwd );
 
 plan tests => 4;
 
-# Like yagg, keep the variables of a make running these tests (such as LD=cc
-# from "make disttest") out of the C++ build
+# Like yagg, keep the variables of a make running these tests (such as LD=cc from "make disttest") out of the C++ build
 delete @ENV{qw( MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES )};
 
 # Generate the sample code in a temporary directory, then build it there
 my $build_dir = catdir($TEMPDIR, 'logical_expressions_simple');
 
 {
-  my $test = Yagg_Command() . " -f -o $build_dir " .
-    'examples/logical_expressions_simple/logical_expression.yg ' .
-    'examples/logical_expressions_simple/logical_expression.lg';
+  my $test =
+      Yagg_Command()
+    . " -f -o $build_dir "
+    . 'examples/logical_expressions_simple/logical_expression.yg '
+    . 'examples/logical_expressions_simple/logical_expression.lg';
 
   my $stdout_file = catfile($TEMPDIR, 'compile_generate.stdout');
   my $stderr_file = catfile($TEMPDIR, 'compile_generate.stderr');
@@ -35,7 +36,7 @@ my $build_dir = catdir($TEMPDIR, 'logical_expressions_simple');
     my $stderr = read_text($stderr_file);
 
     ok(0, "Encountered an error generating the sample code.\nSTDOUT:\n$stdout\nSTDERR:\n$stderr\n");
-    SKIP: { skip("Generating the sample code failed", 3) }
+  SKIP: { skip("Generating the sample code failed", 3) }
     exit;
   }
 
@@ -51,10 +52,10 @@ diag "Running \"make\" on some C++ code. Please be patient...";
 my $testname = [splitdir($0)]->[-1];
 $testname =~ s#\.t##;
 
-my $test_stdout = catfile($TEMPDIR,"${testname}.stdout");
-my $test_stderr = catfile($TEMPDIR,"${testname}.stderr");
+my $test_stdout = catfile($TEMPDIR, "${testname}.stdout");
+my $test_stderr = catfile($TEMPDIR, "${testname}.stderr");
 
-#---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 {
   system "$yagg::Config{'programs'}{'make'} clean 1>$test_stdout 2>$test_stderr";
@@ -72,14 +73,13 @@ my $test_stderr = catfile($TEMPDIR,"${testname}.stderr");
   }
 }
 
-#---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 SKIP:
 {
-  skip("Make failed earlier",1) if $?;
+  skip("Make failed earlier", 1) if $?;
 
-  system "$yagg::Config{'programs'}{'make'} -j" . Make_Jobs() .
-    " 1>$test_stdout 2>$test_stderr";
+  system "$yagg::Config{'programs'}{'make'} -j" . Make_Jobs() . " 1>$test_stdout 2>$test_stderr";
 
   if ($?)
   {
@@ -101,11 +101,11 @@ SKIP:
   }
 }
 
-#---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 SKIP:
 {
-  skip("Make failed earlier",1) if $?;
+  skip("Make failed earlier", 1) if $?;
 
   system "$yagg::Config{'programs'}{'make'} clean 1>$test_stdout 2>$test_stderr";
 

@@ -1,0 +1,7 @@
+Revision history for Math-RiceMath-Knots
+
+v0.1.1 2026-12-14
+    - Use a strict version string.
+    - Add author, repository and bug tracker metadata.
+    - Bundle the test fixtures so the tests pass outside the repository.
+    - Add Changes, LICENSE and README.md.

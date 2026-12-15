@@ -20,7 +20,7 @@ protected:
   string return_value;
 };
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const bool IDENTIFIER::Check_For_String()
 {
@@ -56,14 +56,14 @@ const bool IDENTIFIER::Check_For_String()
   return true;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const list<string>& IDENTIFIER::Get_String() const
 {
   return strings;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 const string& IDENTIFIER::Get_Value()
 {
@@ -72,11 +72,11 @@ const string& IDENTIFIER::Get_Value()
   return return_value;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
-  list< list< string > > results;
+  list<list<string>> results;
 
   {
     Rule_List start;
@@ -87,17 +87,16 @@ int main(int argc, char *argv[])
 
     start.Initialize(3);
 
-    while(start.Check_For_String())
+    while (start.Check_For_String())
     {
       list<string> temp_strings = start.Get_String();
-//cout << Utility::to_string((temp_strings).begin(), (temp_strings).end());
-      results.push_back( temp_strings );
+      results.push_back(temp_strings);
     }
   }
 
   bool error = false;
 
-  list< list< string > > expected_results;
+  list<list<string>> expected_results;
 
   {
     list<string> temp_string_list;
@@ -139,16 +138,15 @@ int main(int argc, char *argv[])
     expected_results.push_back(temp_string_list);
   }
 
-  if(results != expected_results)
+  if (results != expected_results)
   {
     cout << "Lists do not match" << endl;
 
     {
       cout << endl << "Expected:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = expected_results.begin();
-          a_list != expected_results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = expected_results.begin(); a_list != expected_results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }
@@ -156,10 +154,9 @@ int main(int argc, char *argv[])
 
     {
       cout << endl << "Actual:" << endl;
-      list< list<string> >::const_iterator a_list;
-      for(a_list = results.begin();
-          a_list != results.end();
-          a_list++)
+      list<list<string>>::const_iterator a_list;
+
+      for (a_list = results.begin(); a_list != results.end(); a_list++)
       {
         cout << Utility::to_string((*a_list).begin(), (*a_list).end());
       }

@@ -4,7 +4,7 @@
       "David Coppit <david@coppit.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "gpl_2"
    ],
@@ -42,10 +42,13 @@
       "runtime" : {
          "requires" : {
             "Carp" : "0",
+            "Cwd" : "0",
+            "Digest::MD5" : "0",
+            "File::Path" : "0",
             "File::Spec" : "0",
             "File::Temp" : "0",
-            "FileHandle::Unget" : "0",
-            "IPC::Cmd" : "0",
+            "POSIX" : "0",
+            "Scalar::Util" : "0",
             "Storable" : "0",
             "perl" : "5.008001"
          }
@@ -68,6 +71,6 @@
          "web" : "https://github.com/coppit/mail-mbox-messageparser"
       }
    },
-   "version" : "1.5300",
+   "version" : "1.5302",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

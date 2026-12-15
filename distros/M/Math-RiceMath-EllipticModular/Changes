@@ -1,0 +1,7 @@
+Revision history for Math-RiceMath-EllipticModular
+
+v0.1.1 2026-12-14
+    - First standalone CPAN release.
+    - The version is now a strict dotted version.
+    - The tests read bundled fixtures from t/fixtures/.
+    - The tests skip the repository checks outside a checkout.

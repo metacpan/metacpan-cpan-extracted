@@ -17,17 +17,15 @@
 
 using namespace std;
 
-// The deepest the process chain may get. Each action in effect for the
-// current string adds one process, so a real grammar stays far below this. It
-// guards against a runaway chain if something goes wrong.
+// The deepest the process chain may get. Each action in effect for the current string adds one process, so a real
+// grammar stays far below this. It guards against a runaway chain if something goes wrong.
 #ifndef MAX_CHECKPOINT_DEPTH
 #define MAX_CHECKPOINT_DEPTH 1000
 #endif // MAX_CHECKPOINT_DEPTH
 
-// When forking took at least this share of the run time, and at least this
-// many seconds, the original process reports the fork cost when it exits.
-// Setting YAGG_FORK_REPORT to 1 in the environment always reports it, and
-// setting it to 0 never does.
+// When forking took at least this share of the run time, and at least this many seconds, the original process reports
+// the fork cost when it exits. Setting YAGG_FORK_REPORT to 1 in the environment always reports it, and setting it to 0
+// never does.
 #ifndef CHECKPOINT_REPORT_THRESHOLD
 #define CHECKPOINT_REPORT_THRESHOLD 0.10
 #endif // CHECKPOINT_REPORT_THRESHOLD
@@ -76,7 +74,7 @@ struct Shared_Data
   Production_Stats productions[MAX_PRODUCTIONS];
 };
 
-Shared_Data *shared = NULL;
+Shared_Data *shared = nullptr;
 // Strings counted before the shared memory was set up
 unsigned long strings_before_forking = 0;
 pid_t original_pid = 0;
@@ -87,7 +85,7 @@ volatile sig_atomic_t interrupted = 0;
 double Now()
 {
   struct timeval tv;
-  gettimeofday(&tv, NULL);
+  gettimeofday(&tv, nullptr);
   return tv.tv_sec + tv.tv_usec / 1e6;
 }
 
@@ -99,7 +97,7 @@ void Handle_Interrupt(int)
   interrupted = 1;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 bool Larger_Overhead(const Production_Stats *a, const Production_Stats *b)
 {
@@ -108,15 +106,14 @@ bool Larger_Overhead(const Production_Stats *a, const Production_Stats *b)
 
 void Report()
 {
-  if (shared == NULL || suppress_report)
+  if (shared == nullptr || suppress_report)
     return;
 
-  // Only the original process reaches the end of the program. Any other
-  // process here means that an action was left in effect.
+  // Only the original process reaches the end of the program. Any other process here means that an action was left in
+  // effect.
   if (getpid() != original_pid)
   {
-    cerr << "yagg generator: internal error: generation ended with " << depth
-      << " action(s) still in effect" << endl;
+    cerr << "yagg generator: internal error: generation ended with " << depth << " action(s) still in effect" << endl;
     _exit(EXIT_ERROR_REPORTED);
   }
 
@@ -128,24 +125,24 @@ void Report()
 
   const char *setting = getenv("YAGG_FORK_REPORT");
 
-  if (setting != NULL && strcmp(setting, "0") == 0)
+  if (setting != nullptr && strcmp(setting, "0") == 0)
     return;
 
-  bool always = setting != NULL && strcmp(setting, "1") == 0;
+  bool always = setting != nullptr && strcmp(setting, "1") == 0;
 
-  if (!always && (share < CHECKPOINT_REPORT_THRESHOLD ||
-      shared->overhead < CHECKPOINT_REPORT_MINIMUM_SECONDS))
+  if (!always && (share < CHECKPOINT_REPORT_THRESHOLD || shared->overhead < CHECKPOINT_REPORT_MINIMUM_SECONDS))
     return;
 
   char line[512];
 
   snprintf(line, sizeof(line),
-    "yagg generator: forking for action blocks took about %.0f%% of the run "
-    "time (%.2f s of %.2f s, %lu forks, at most %u at once).",
-    share * 100, shared->overhead, total, shared->forks, shared->max_depth);
+           "yagg generator: forking for action blocks took about %.0f%% of the run "
+           "time (%.2f s of %.2f s, %lu forks, at most %u at once).",
+           share * 100, shared->overhead, total, shared->forks, shared->max_depth);
   cerr << line << endl;
 
-  vector<const Production_Stats*> productions;
+  vector<const Production_Stats *> productions;
+
   for (unsigned int i = 0; i < MAX_PRODUCTIONS; i++)
     if (shared->productions[i].forks > 0)
       productions.push_back(&shared->productions[i]);
@@ -155,26 +152,24 @@ void Report()
   if (!productions.empty())
     cerr << "yagg generator: productions that forked most:" << endl;
 
-  for (unsigned int i = 0; i < productions.size() && i < REPORTED_PRODUCTIONS;
-       i++)
+  for (unsigned int i = 0; i < productions.size() && i < REPORTED_PRODUCTIONS; i++)
   {
-    snprintf(line, sizeof(line),
-      "  %s: %lu forks (%lu failed), about %.0f%% of the run time",
-      productions[i]->description, productions[i]->forks,
-      productions[i]->failed, productions[i]->overhead / total * 100);
+    snprintf(line, sizeof(line), "  %s: %lu forks (%lu failed), about %.0f%% of the run time",
+             productions[i]->description, productions[i]->forks, productions[i]->failed,
+             productions[i]->overhead / total * 100);
     cerr << line << endl;
   }
 
   cerr << "yagg generator: to avoid forking, write YAGG_PURE; in an action "
-    "that only changes $$, or end the action with a YAGG_UNDO { } block." << endl;
+          "that only changes $$, or end the action with a YAGG_UNDO { } block."
+       << endl;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 void Initialize()
 {
-  void *memory = mmap(NULL, sizeof(Shared_Data), PROT_READ | PROT_WRITE,
-    MAP_SHARED | MAP_ANON, -1, 0);
+  void *memory = mmap(nullptr, sizeof(Shared_Data), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
 
   if (memory == MAP_FAILED)
   {
@@ -182,7 +177,7 @@ void Initialize()
     exit(1);
   }
 
-  shared = static_cast<Shared_Data*>(memory);
+  shared = static_cast<Shared_Data *>(memory);
   memset(shared, 0, sizeof(Shared_Data));
   shared->strings = strings_before_forking;
 
@@ -190,31 +185,30 @@ void Initialize()
 
   atexit(Report);
 
-  // Without SA_RESTART, so that waitpid in the original process returns when
-  // the user presses Ctrl-C, and the report can still be printed.
+  // Without SA_RESTART, so that waitpid in the original process returns when the user presses Ctrl-C, and the report
+  // can still be printed.
   struct sigaction action;
   memset(&action, 0, sizeof(action));
   action.sa_handler = Handle_Interrupt;
   sigemptyset(&action.sa_mask);
-  sigaction(SIGINT, &action, NULL);
+  sigaction(SIGINT, &action, nullptr);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 void Flush_Output()
 {
   cout.flush();
   cerr.flush();
-  fflush(NULL);
+  fflush(nullptr);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-// Something went wrong. Report it here unless a child already did, then end
-// this process so that the whole chain ends.
+// Something went wrong. Report it here unless a child already did, then end this process so that the whole chain ends.
 void Fail(const char *in_message, int in_status = EXIT_ERROR_REPORTED)
 {
-  if (in_message != NULL)
+  if (in_message != nullptr)
     cerr << "yagg generator: " << in_message << endl;
 
   if (getpid() == original_pid)
@@ -230,18 +224,17 @@ void Fail(const char *in_message, int in_status = EXIT_ERROR_REPORTED)
 
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
-                      Outcome &out_outcome)
+bool Checkpoint::Fork(unsigned int in_production, const char *in_description, Outcome &out_outcome)
 {
-  if (shared == NULL)
+  if (shared == nullptr)
     Initialize();
 
   if (depth >= MAX_CHECKPOINT_DEPTH)
     Fail("too many action blocks in effect at once; giving up to avoid "
-      "running out of processes. Mark actions YAGG_PURE or give them "
-      "YAGG_UNDO blocks to fork less.");
+         "running out of processes. Mark actions YAGG_PURE or give them "
+         "YAGG_UNDO blocks to fork less.");
 
   if (in_production >= MAX_PRODUCTIONS)
     in_production = MAX_PRODUCTIONS - 1;
@@ -258,7 +251,7 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
   if (pid < 0)
   {
     perror("yagg generator: fork failed");
-    Fail(NULL);
+    Fail(nullptr);
   }
 
   if (pid == 0)
@@ -287,12 +280,13 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
   }
 
   int status;
+
   while (waitpid(pid, &status, 0) < 0)
   {
     if (errno != EINTR)
     {
       perror("yagg generator: waitpid failed");
-      Fail(NULL);
+      Fail(nullptr);
     }
 
     if (interrupted && getpid() == original_pid)
@@ -324,8 +318,9 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
 
     char message[200];
     snprintf(message, sizeof(message),
-      "a generator process was killed by signal %d (%s). Maybe an action "
-      "block crashed?", WTERMSIG(status), strsignal(WTERMSIG(status)));
+             "a generator process was killed by signal %d (%s). Maybe an action "
+             "block crashed?",
+             WTERMSIG(status), strsignal(WTERMSIG(status)));
     Fail(message);
   }
 
@@ -345,7 +340,7 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
   }
 
   if (code == EXIT_ERROR_REPORTED)
-    Fail(NULL);
+    Fail(nullptr);
 
   if (code == EXIT_FINISHED_EARLY)
   {
@@ -358,17 +353,17 @@ bool Checkpoint::Fork(unsigned int in_production, const char *in_description,
 
   char message[200];
   snprintf(message, sizeof(message),
-    "a generator process exited unexpectedly with status %d. Did an action "
-    "block call exit()?", code);
+           "a generator process exited unexpectedly with status %d. Did an action "
+           "block call exit()?",
+           code);
   Fail(message, code == 0 ? EXIT_ERROR_REPORTED : code);
 
   return false;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-void Checkpoint::Exit_Child(Outcome in_outcome, const bool *in_accessed,
-                            unsigned int in_accessed_count)
+void Checkpoint::Exit_Child(Outcome in_outcome, const bool *in_accessed, unsigned int in_accessed_count)
 {
   Flush_Output();
 
@@ -388,10 +383,9 @@ void Checkpoint::Exit_Child(Outcome in_outcome, const bool *in_accessed,
   _exit(in_outcome == ACTION_FAILED ? EXIT_ACTION_FAILED : EXIT_ACTION_UNDONE);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
-unsigned int Checkpoint::Get_Child_Accessed(bool *out_accessed,
-                                            unsigned int in_max)
+unsigned int Checkpoint::Get_Child_Accessed(bool *out_accessed, unsigned int in_max)
 {
   unsigned int count = shared->accessed_count;
   if (count > in_max)
@@ -403,31 +397,31 @@ unsigned int Checkpoint::Get_Child_Accessed(bool *out_accessed,
   return count;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 unsigned long Checkpoint::Count_String()
 {
-  if (shared == NULL)
+  if (shared == nullptr)
     return ++strings_before_forking;
 
   return ++shared->strings;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 unsigned long Checkpoint::Strings_Printed()
 {
-  if (shared == NULL)
+  if (shared == nullptr)
     return strings_before_forking;
 
   return shared->strings;
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 void Checkpoint::Finish_Early()
 {
-  if (shared == NULL || getpid() == original_pid)
+  if (shared == nullptr || getpid() == original_pid)
     return;
 
   Flush_Output();
@@ -435,7 +429,7 @@ void Checkpoint::Finish_Early()
   _exit(EXIT_FINISHED_EARLY);
 }
 
-// ---------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 
 unsigned int Checkpoint::Depth()
 {

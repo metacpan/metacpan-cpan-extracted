@@ -27,8 +27,8 @@ package
 package Data::Dumper::Interp;
 
 { no strict 'refs'; ${__PACKAGE__."::VER"."SION"} = 997.999; }
-our $VERSION = '8.003'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
-our $DATE = '2026-12-10'; # DATE from Dist::Zilla::Plugin::OurDate
+our $VERSION = '8.004'; # VERSION from Dist::Zilla::Plugin::OurPkgVersion
+our $DATE = '2026-12-14'; # DATE from Dist::Zilla::Plugin::OurDate
 
 # Arrgh!  Moose forcibly enables experimental feature warnings!
 # So import Moose first and then adjust warnings...
@@ -342,17 +342,26 @@ around       [qw/Values Useqq Quotekeys Trailingcomma Pad Varname Quotekeys
 # The number of digits shown increases when collisions occur.
 # The arg can be a numeric address or a ref from which the addr is taken.
 # If a ref the result is REFTYPEorOBJTYPE<dec:hex> otherwise just <dec:hex>
+use constant _ADDRVIS_LZ_DEC => 0;
+use constant _ADDRVIS_LZ_HEX => 1;
 our $addrvis_ndigits = 3;
 our $addrvis_seen    = {};   # (mark).full (decimal) address => (dont-care-what-value-is)
 our $addrvis_dec_abbrs = {}; # (mark).(abbreviated decimal digits) => d-c-value
 sub _abbr_hex($) {
   my $addr = shift;
-  substr( sprintf("%0*x", $addrvis_ndigits, $addr), -$addrvis_ndigits )
+  if (_ADDRVIS_LZ_HEX) {
+    substr( sprintf("%0*x", $addrvis_ndigits, $addr), -$addrvis_ndigits )
+  } else {
+    substr( sprintf("%x", $addrvis_ndigits, $addr), -$addrvis_ndigits )
+  }
 }
 sub _abbr_dec($) {
   my $addr = shift;
-  #substr( sprintf("%0*d", $addrvis_ndigits, $addr), -$addrvis_ndigits )
-  substr($addr, -$addrvis_ndigits); # avoid insignificant leading 0s
+  if (_ADDRVIS_LZ_DEC) {
+    substr( sprintf("%0*d", $addrvis_ndigits, $addr), -$addrvis_ndigits )
+  } else {
+    substr($addr, -$addrvis_ndigits); # avoid insignificant leading 0s
+  }
 }
 sub _incr_ndigits_if_needed($) {
   my $addr = shift;

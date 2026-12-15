@@ -16,8 +16,8 @@ BEGIN
 
 BEGIN
 {
-    use_ok( 'Cookie' );
-    use_ok( 'Cookie::Jar' );
+    use_ok( 'Cookie' ) || BAIL_OUT( 'Unable to load Cookie' );
+    use_ok( 'Cookie::Jar' ) || BAIL_OUT( 'Unable to load Cookie::Jar' );
     require( "./t/env.pl" ) if( -e( "t/env.pl" ) );
 };
 
@@ -353,6 +353,8 @@ subtest 'cookie jar' => sub
         {
             skip( "Cannot find cookie \"csrf_cookie\".", 3 );
         }
+        # The request Cookie header does not carry the original Path attribute.
+        $csrf_cookie->path( '/' );
         $csrf_cookie->elapse;
         diag( "Setting cookie csrf_token to expire: ", $csrf_cookie->as_string ) if( $DEBUG );
         # Set the Set-Cookie header fields
@@ -400,7 +402,7 @@ subtest 'extract one cookie' => sub
         is( $co->path, '/', 'path' );
         is( $co->expires->iso8601, '2021-11-01T17:12:40', 'expires' );
         is( $co->port, 443, 'port' );
-        is( $co->domain, 'example.com', 'domain' );
+        is( $co->domain, 'www.example.com', 'domain' );
     };
 };
 

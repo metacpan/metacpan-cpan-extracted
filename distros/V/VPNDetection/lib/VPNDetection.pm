@@ -19,7 +19,7 @@ use VPNDetection::Error;
 use VPNDetection::Oauth;
 use VPNDetection::Result;
 
-our $VERSION = '4.1.0';
+our $VERSION = '4.1.1';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
@@ -27,6 +27,11 @@ use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
 # The most addresses POST /batch takes in one call; a larger batch is sent in
 # chunks of this size.
 use constant BATCH_MAX => 1000;
+
+# The most bytes of a JSON answer the client reads, inflated bytes included: the
+# largest the API serves is a batch of 1000 full answers, about 3.4 MB (one
+# address's every field is 2 to 3.5 KB, measured 2026-12-15).
+use constant MAX_ANSWER => 16 * 1024 * 1024;
 
 # Seconds before the first retry; each later one waits twice the one before.
 use constant BACKOFF_BASE => 0.25;
@@ -236,8 +241,7 @@ sub lookup_p {
     Carp::croak('lookup: expected an IP address') if !defined $ip || !length $ip;
     $self->_check_options('lookup', \%options, 'retries', 'timeout', 'user_agent');
     my $agent = _agent('lookup', $options{user_agent});
-    # Judged, cached and sent as the IPv4 address it carries, if it is mapped.
-    $ip = VPNDetection::Bogon::unmapped($ip);
+    $ip = VPNDetection::Bogon::wire($ip);
 
     # A bogon is never sent, so it carries no user_agent.
     return Mojo::Promise->resolve(VPNDetection::Bogon::bogon_result($ip))
@@ -415,18 +419,19 @@ sub lookup_batch_p {
     # `limit` chunks in flight. Keyed by address rather than positional, so
     # duplicates in the input collapse to a single entry and the caller never has
     # to line two lists up.
-    # An IPv4-mapped address is sent as the address it carries, once however
-    # many of its spellings were asked, and answered under each one asked.
+    # An IPv4-mapped address is sent as the address it carries, and any other
+    # IPv6 address in its canonical text, once however many of its spellings
+    # were asked, and answered under each one asked.
     my @asked = grep { defined && length } @$ips;
     # Each address's agent, keyed by the address as sent: where two spellings of
-    # one IPv4-mapped address carry different agents, the first listed is sent.
+    # one address carry different agents, the first listed is sent.
     my %agents;
     for my $ip (@asked) {
         my $agent = _agent('lookup_batch', $wanted ? $wanted->{$ip} : undef);
-        $agents{ VPNDetection::Bogon::unmapped($ip) } //= $agent if defined $agent;
+        $agents{ VPNDetection::Bogon::wire($ip) } //= $agent if defined $agent;
     }
     my %seen;
-    my @unique = grep { !$seen{$_}++ } map { VPNDetection::Bogon::unmapped($_) } @asked;
+    my @unique = grep { !$seen{$_}++ } map { VPNDetection::Bogon::wire($_) } @asked;
     my %answers;
     my @pending;
     my %joined;
@@ -472,7 +477,7 @@ sub lookup_batch_p {
         } sort keys %joined,
     ) : $batch->{promise};
     return $done->then(sub {
-        return { map { ($_ => $answers{ VPNDetection::Bogon::unmapped($_) }) } @asked };
+        return { map { ($_ => $answers{ VPNDetection::Bogon::wire($_) }) } @asked };
     });
 }
 
@@ -719,7 +724,7 @@ sub _is_day {
 
 sub _get_p {
     my ($self, $url, $timeout) = @_;
-    return $self->_start_p($self->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
+    return $self->_bounded_p($self->{ua}->build_tx(GET => $url => $self->_headers), $timeout);
 }
 
 # The one request with a body: the batch. Mojo encodes the JSON and sets the
@@ -727,7 +732,30 @@ sub _get_p {
 sub _post_p {
     my ($self, $url, $body, $timeout) = @_;
     my $tx = $self->{ua}->build_tx(POST => $url => $self->_headers => json => $body);
-    return $self->_start_p($tx, $timeout);
+    return $self->_bounded_p($tx, $timeout);
+}
+
+# _start_p for a request whose answer is read as JSON, held to MAX_ANSWER bytes.
+# From Mojolicious 9.55 the limit counts a gzipped answer's inflated bytes, and
+# Mojo's own is 2 GiB. Set on the transaction, since the agent's max_response_size
+# would reach the dataset transfer too; a lower one from the environment or the
+# caller's agent stays.
+sub _bounded_p {
+    my ($self, $tx, $timeout) = @_;
+    my $held = $tx->res->max_message_size;
+    $tx->res->max_message_size(MAX_ANSWER) unless $held && $held < MAX_ANSWER;
+    return $self->_start_p($tx, $timeout)->catch(sub {
+        my $error = shift;
+        my $limit = $tx->res->error;
+        die $error unless $limit && ($limit->{message} // '') eq 'Maximum message size exceeded';
+        # An answer the client refuses to read is unreadable like any other, so
+        # it is retried like one.
+        die VPNDetection::Error->new(
+            kind => 'server_error', status => $tx->res->code,
+            message => "the API's answer is larger than " . $tx->res->max_message_size
+                . ' bytes, counting its inflated size',
+        );
+    });
 }
 
 # One dataset transfer. Every chunk is handed to $on_chunk and none is kept, so a
@@ -920,8 +948,8 @@ Classifies an IP address as VPN infrastructure, a residential, datacenter or
 mobile proxy, a Tor node, a hosting provider, a CDN or a privacy relay.
 
 Which fields come back is decided by the plan behind your key: a free key
-answers the core answer on its organization's quota, and the Data plan answers
-every field. An absent field means "not in your plan" and is B<not> the same as
+answers the core answer on its organization's quota, and a paid plan answers
+more fields. An absent field means "not in your plan" and is B<not> the same as
 false; see L<VPNDetection::Result/ABSENT IS NOT FALSE>, which is the one thing to
 read before writing an C<if>.
 
@@ -939,7 +967,7 @@ Your API key, from the L<console|https://app.vpndetection.io>. A free key
 answers the core answer on its organization's quota: C<ip>, C<is_vpn>, the Tor
 and relay members, C<is_anycast>, C<hostname>, country-level C<location> and
 C<asn>. Past the quota, each lookup raises C<quota_exceeded> until the quota
-resets. The Data plan answers every field, and a batch needs a paid plan. An
+resets. A paid plan answers more fields, and a batch needs a paid plan. An
 empty or blank key sends no C<Authorization> header. The key is trimmed, so one
 read from a file with its newline works; a key still holding a control
 character, or a character past U+00FF, croaks here.
@@ -1002,7 +1030,7 @@ C<user_agent> is the C<User-Agent> header of the request you are deciding on:
     my $result = $client->lookup($ip, user_agent => $ua_header);
     $result->user_agent->{verdict};   # verified, spoofed, unverifiable or not_bot
 
-On the Data plan the answer then carries
+On a plan that answers it, the answer then carries
 L<VPNDetection::Result/user_agent>: the agent it names, and whether this address
 bears that out. An empty one is none, and one longer than 1024 characters is sent
 whole, since the API reads its first 1024. An answer to an agent is cached apart

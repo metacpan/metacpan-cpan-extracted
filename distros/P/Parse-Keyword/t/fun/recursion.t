@@ -4,12 +4,6 @@ use Test::More;
 use lib 't/fun/lib';
 
 BEGIN {
-    if (!eval { require Sub::Name }) {
-        plan skip_all => "This test requires Sub::Name";
-    }
-}
-
-BEGIN {
     if (!eval { require 5.016; 1 }) {
         plan skip_all => "This test requires 5.16";
     }

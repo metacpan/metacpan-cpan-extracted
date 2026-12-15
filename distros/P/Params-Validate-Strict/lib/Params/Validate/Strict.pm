@@ -19,11 +19,11 @@ Params::Validate::Strict - Validates a set of parameters against a schema
 
 =head1 VERSION
 
-Version 0.43
+Version 0.44
 
 =cut
 
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 # Recursion depth counter - localised on every entry so it unwinds automatically.
 # Protects against mutations (or bugs) that turn the pipe-normalisation guard into
@@ -2809,6 +2809,7 @@ sub _number_of_characters
 	# \X matches one extended grapheme cluster; Perl's Unicode tables are kept
 	# current with each release, correctly handling ZWJ sequences and emoji
 	# modifier sequences that Unicode::GCString 2013.10 could not.
+	# Before Perl 5.26 the tables split emoji sequences into several clusters.
 	return scalar(() = $value =~ /\X/g);
 }
 

@@ -4,7 +4,7 @@
       "David Coppit <david@coppit.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "gpl_2"
    ],
@@ -43,10 +43,12 @@
       },
       "runtime" : {
          "recommends" : {
-            "Statistics::PointEstimation" : "0"
+            "Statistics::Distributions" : "1.02"
          },
          "requires" : {
             "Carp" : "0",
+            "Exporter" : "0",
+            "List::Util" : "0",
             "Time::HiRes" : "0",
             "perl" : "5.008001"
          }
@@ -68,6 +70,6 @@
          "web" : "https://github.com/coppit/benchmark-timer"
       }
    },
-   "version" : "0.7300",
+   "version" : "0.7401",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

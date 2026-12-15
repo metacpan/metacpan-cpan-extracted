@@ -1,0 +1,29 @@
+The C sources of tree-sitter-perl
+(https://github.com/tree-sitter-perl/tree-sitter-perl), generated from the
+master commit in REVISION plus patches/ by the tree-sitter CLI named there:
+src/ without grammar.json, which only regenerating parser.c needs, and
+LICENSE. Building perlier needs nothing else; the CPAN distribution leaves
+patches/ out.
+
+patches/ holds perlier's changes to the grammar's sources (grammar.js,
+scanner.c, ...) and their tests, applied in order with `git apply`. A patch
+that links an upstream pull request in its header is dropped once a
+vendored commit has it; the others are perlier's own.
+
+Regenerating needs the node of the repository's .nvmrc (`nvm install`) and
+the tree-sitter CLI pinned in author/grammar/package.json:
+
+  npm ci --prefix author/grammar
+  author/update-grammar REV       # REV: a full master sha, or master
+  author/update-grammar --check   # vendor is REVISION plus patches/
+
+Both fetch from GitHub, and generating runs upstream's grammar.js under
+node: look at the commit before vendoring it.
+
+update-grammar checks the CLI binary against
+author/grammar/tree-sitter-cli.sha256, since its npm package downloads it
+unchecked. To move to another CLI version, change it in package.json (pin
+and allowScripts) and run `npm install --prefix author/grammar`, then record
+the SHA-256 of each gunzipped release asset tree-sitter-{macos,linux}-
+{arm64,x64}.gz in that file, after comparing the assets' digests with
+`gh release view vTAG -R tree-sitter/tree-sitter --json assets`.

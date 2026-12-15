@@ -71,7 +71,7 @@ A lot....
 use vars qw ($PACKAGE $VERSION);
 
 $PACKAGE = "GO::AnnotatedGene";
-$VERSION = '0.93';
+$VERSION = '0.94';
 
 # CLASS Attributes
 #

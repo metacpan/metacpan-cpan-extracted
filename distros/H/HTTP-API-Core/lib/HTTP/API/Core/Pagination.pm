@@ -146,7 +146,8 @@ sub _fetch_page {
     };
     if (!$ok) {
         my $error = $@;
-        if (blessed($error) && $error->isa('HTTP::API::Core::Error')) {
+        my $error_class = blessed($error);
+        if (defined($error_class) && $error->isa('HTTP::API::Core::Error')) {
             $error->{_diagnostic_pagination} = {
                 mode => $self->{mode},
                 pages_fetched => $self->{pages_fetched},

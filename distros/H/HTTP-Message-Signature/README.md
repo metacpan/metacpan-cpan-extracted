@@ -63,15 +63,11 @@ This module supports verifying HTTP Message Signatures (RFC 9421), notably those
 
 # RECENT CHANGES
 
-Changes for version v0.2.2 (2026-12-10)
+Changes for version v0.2.3 (2026-12-14)
 
 - Bug Fixes
-    - Check that signatures and content-digest headers use byte sequences.
-    - Check that signature-agent header returns a string or token.
-    - Check that the signature-input header has an inner list.
-- Documentation
-    - Fixed typo.
-    - Added imports to the SYNOPSIS.
+    - Remove unused prerequisite.
+    - Specify minimum version of Crypt::Digest.
 
 See the `Changes` file for more details.
 
@@ -81,7 +77,7 @@ This module lists the following modules as runtime dependencies:
 
 - [B](https://metacpan.org/pod/B)
 - [Carp](https://metacpan.org/pod/Carp)
-- [Crypt::Digest](https://metacpan.org/pod/Crypt%3A%3ADigest)
+- [Crypt::Digest](https://metacpan.org/pod/Crypt%3A%3ADigest) version 0.067 or later
 - [Crypt::PK::Ed25519](https://metacpan.org/pod/Crypt%3A%3APK%3A%3AEd25519)
 - [Crypt::PK::RSA](https://metacpan.org/pod/Crypt%3A%3APK%3A%3ARSA)
 - [HTTP::Message](https://metacpan.org/pod/HTTP%3A%3AMessage) version 6.41 or later

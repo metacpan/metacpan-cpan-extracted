@@ -70,25 +70,49 @@ cargo test --manifest-path rust/Cargo.toml   # Rust
 
 ## The release path
 
-One tag publishes all six. The tag is `v%v.0` (`tag_format`), so Perl `0.200` is tag
-`v0.200.0` — valid SemVer for npm, Go and crates.io.
+All six packages share one version series, the Perl `$VERSION`. The tag is `v%v.0`
+(`tag_format`), so Perl `0.200` is tag `v0.200.0` — valid SemVer for npm, Go and
+crates.io.
+
+A release publishes only the ports that changed since their last published version;
+what it publishes carries this release's version. A port without a change keeps its
+old number and jumps to the then-current one at the next release with a change (PyPI
+0.200 → 0.203, never 0.201 or 0.202 in between). "Changed" means
+`git diff --quiet v<published>.0 <release ref> -- <port dir>/` reports a difference;
+`Changes` and files outside the port directory do not count. The publish steps of
+Python (`xbin/release.pl`), JS (`publish-js.yml`) and Rust (`publish-rust.yml`) ask
+their registry for the published version and compare; an unreachable registry or an
+unreadable answer fails the step loudly, a package never published (404) or a missing
+tag of the published version publishes and says so in the log. A skipped port says
+"<port>: unchanged since <version>, no upload" in the log. Go and Packagist read their
+versions from the git tag, so every tag is a version there, change or not.
+
+Perl carries the tag (`dzil release`). When only a non-Perl port changed, Getty sets the
+tag by hand (`v0.NNN.0`, NNN = `$VERSION` in `lib/Locale/Simple.pm`); the upload paths
+on the tag check for themselves. Afterwards `$VERSION` moves one number on before the
+next `dzil release`, because the tag is taken. Python is published only through
+`dzil release` (local, twine): a hand-set tag does not publish Python.
 
 1. **`run_before_release`** — the five sibling suites, `xbin/release.pl python-prep %v`
-   (checks the PyPI credentials, bumps `python/locale_simple.py`, `python -m build`, `twine check`), then
+   asks PyPI for the published version. With a change in `python/` it checks the PyPI
+   credentials, bumps `python/locale_simple.py`, runs `python -m build` and `twine check`;
+   without one it prints "python: unchanged since <version>, no upload", leaves the file
+   as it is and writes the marker `python/.release-unchanged` (gitignored). Then
    `npm run build && npm pack --dry-run`.
 2. **CPAN upload, release commit, tag, push** — the bundle; the GitHub release follows
    from `[GitHub::CreateRelease]`.
-3. **`run_after_release`** — `xbin/release.pl python-upload` (twine). A failed upload
+3. **`run_after_release`** — `xbin/release.pl python-upload` (twine). It consumes the
+   marker `python-prep` left for an unchanged Python and then does nothing. A failed upload
    prints the by-hand retry command (`cd <repo root> && twine upload python/dist/…`)
    on STDERR and exits 0, so the tag, the push and the GitHub release still follow;
-   the credentials are checked earlier, in `python-prep`.
+   the credentials are checked earlier, in `python-prep` (for a changed Python).
 4. **On the tag push** — `publish-js.yml` (npm) and `publish-rust.yml` (crates.io)
    take the version from the tag and publish with Trusted Publishing (OIDC).
    Packagist follows through its GitHub hook, the Go module proxy on the first fetch.
 5. **On the published GitHub release** — `release-binaries.yml` builds the binary for
    linux-x86_64 (container `perl:5.40-bullseye`), linux-aarch64 (same image) and
-   macos-arm64 (`macos-14`), verifies it where it was built, smoke-tests each on clean
-   machines (almalinux:9, ubuntu:22.04, debian:bullseye-slim, macOS 14 and 15) and
+   macos-arm64 (`macos-15`), verifies it where it was built, smoke-tests each on clean
+   machines (almalinux:9, ubuntu:22.04, debian:bullseye-slim, macOS 15 and 26) and
    attaches binaries, tarballs and one checksums file. `workflow_dispatch` with `tag`
    rebuilds a release's assets; without `tag` it is a probe run that keeps the results
    as Actions artifacts. A dispatch with a tag runs the workflow file from the
@@ -96,14 +120,15 @@ One tag publishes all six. The tag is `v%v.0` (`tag_format`), so Perl `0.200` is
    `lib/` ships with the next release, a fix in the workflow file applies to a
    rebuild of an existing tag.
 
-The Python bump runs before the release commit on purpose:
+When `python/` changed, the Python bump runs before the release commit on purpose:
 `commit_files_after_release = python/locale_simple.py` folds it into that commit.
 npm and crates.io publish from CI so that a failing upload never leaves a half-done
 dzil release.
 
 The releasing box needs `python -m build`, `twine` and PyPI credentials: `~/.pypirc`
-with a `[pypi]` token, or `TWINE_USERNAME` and `TWINE_PASSWORD`. `python-prep` stops
-the release before anything is published when neither is there.
+with a `[pypi]` token, or `TWINE_USERNAME` and `TWINE_PASSWORD`. For a
+changed Python, `python-prep` stops the release before anything is published when neither
+is there; an unchanged Python needs no credentials.
 The registries need the npm Trusted Publisher (`publish-js.yml`), the crates.io
 Trusted Publisher (`publish-rust.yml`) and the Packagist package with its GitHub hook.
 
@@ -153,6 +178,13 @@ The quirks that carry weight:
 - **Go fixtures under `t/data/` start with `//go:build ignore`** — the root `go.mod`
   would compile them.
 
+## Perl-version traps
+
+- **Test a `Parser::MGC::Failure` with `ref $e and UNIVERSAL::isa( $e, 'Parser::MGC::Failure' )`.**
+  On perl 5.32.x, once Parser::MGC 0.23's infix `isa` has run on a class, the `->isa`
+  method no longer resolves for it; the function form works on every perl, and `ref`
+  keeps a plain-string error out. `t/50`, `t/52`, `t/54` and `t/55` catch it on a 5.32 perl.
+
 ## House rules for this repository
 
 - **Use `use Module;`** — `require` only for runtime plugin loading.
@@ -166,7 +198,11 @@ The quirks that carry weight:
 `.claude/skills/{perl,python,js,php,go,rust}-localization-with-locale-simple` are
 skills for *consumers* of locale-simple; other projects install them from here with
 skilletor. A change to the public API updates the implementation and these six skills
-together.
+together; `locale-simple-doc-writer` owns them.
+
+## Lanes
+
+One owner per file; the lane table is in `.claude/rules/locale-simple-rules.md`.
 
 ## References
 

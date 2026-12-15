@@ -1,5 +1,27 @@
 Revision history for Test-Which
 
+0.08	Mon Dec 14 09:40:51 AM EST 2026
+	Upgrading: some version checks now give different, correct, results
+	Fixed versions with a leading "v" losing their first number, e.g. v18.0.0 was read as 0.0
+	Fixed two-part versions being compared as decimals, e.g. 1.10 was older than 1.9
+	Fixed "=" not working, although it is a documented operator
+	Fixed a folder being accepted as a program when given by its full path
+	Fixed "use Test::Which ':all'" skipping the whole test file
+	Fixed a timeout for one program changing the timeout for all later checks
+	Fixed a program stopped by the timeout affecting later checks: its output could
+		appear in them, and the failure was cached
+	A timeout that is not a whole number of seconds is now rejected
+	A program that prints nothing is run once for each flag, not twice, except on Windows
+	Fixed an invalid version_flag, or a list of flags holding commas, affecting other checks
+	On Windows, a version_flag holding characters special to cmd.exe is now refused
+	Fixed verbose output running the wrong command when a program is in PATH more than once
+	Fixed verbose output ignoring an empty version_flag or the extractor
+	Verbose messages from "use Test::Which" now go through Test::Builder
+	Fixed t/version_flag.t failing to compile on Perl 5.8, as reported by CPAN Testers
+		Fixes https://www.cpantesters.org/cpan/report/cb4c19a0-3907-11f1-9e7c-cd4d6e8775ea
+	Added the missing prerequisite "parent", which is not part of Perl before 5.10.1
+	Improved the documentation
+
 0.07	Wed Apr 15 08:29:43 EDT 2026
 	Ensure messages aren't lost
 

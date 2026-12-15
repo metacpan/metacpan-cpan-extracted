@@ -332,11 +332,11 @@ subtest 'Transaction Journal Base64 Payload Encoding & Complex Binary Rollback' 
 
     # Locate the edit line for record 90
     my ($rec_edit_line) = grep {
-        my @fields = split /\x1e/, $_, 7;
-        @fields == 7
-            && $fields[1] eq 'recs'
-            && $fields[4] eq '90'
-            && $fields[5] eq 'edit'
+        my $rec = $adb->journal_decode($_);
+        $rec
+            && $rec->{type} eq 'recs'
+            && $rec->{key} eq '90'
+            && $rec->{action} eq 'edit';
     } @lines;
 
     ok( $rec_edit_line, 'Found recs edit entry in txn journal' )
@@ -348,8 +348,8 @@ subtest 'Transaction Journal Base64 Payload Encoding & Complex Binary Rollback' 
 
         chomp $rec_edit_line;
         $rec_edit_line =~ s/\r$//;
-        my ( undef, undef, undef, undef, undef, undef, $b64 ) =
-            split /\x1e/, $rec_edit_line, 7;
+        my ( undef, undef, undef, undef, undef, undef, undef, $b64 ) =
+            split /\t/, $rec_edit_line, 8;
 
         # Verify Base64 format: pure base64 characters only
         like( $b64, qr/\A[A-Za-z0-9+\/]+=*\z/, 'Journal entry payload is valid Base64' );

@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Cookies API for Server & Client - ~/lib/Cookie/Jar.pm
-## Version v0.4.0
+## Version v0.5.0
 ## Copyright(c) 2025 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/10/08
-## Modified 2026/11/12
+## Modified 2026/12/12
 ## You can use, copy, modify and  redistribute  this  package  and  associated
 ## files under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -13,7 +13,7 @@ BEGIN
 {
     use strict;
     use warnings;
-    use warnings::register;
+    warnings::register_categories( 'Cookie' );
     use parent qw( Module::Generic );
     use vars qw( $VERSION $COOKIES_DEBUG $MOD_PERL $MOD_PERL_VERSION $LIVE_JARS );
     our( $MOD_PERL, $MOD_PERL_VERSION );
@@ -35,11 +35,12 @@ BEGIN
     use Cookie::Domain;
     use DateTime::Lite;
     use DateTime::Format::Lite;
+    use Fcntl qw( O_WRONLY O_CREAT O_EXCL );
     use JSON;
     use Module::Generic::HeaderValue;
     use Scalar::Util;
     use URI::Escape ();
-    our $VERSION = 'v0.4.0';
+    our $VERSION = 'v0.5.0';
     # This flag to allow extensive debug message to be enabled
     our $COOKIES_DEBUG = 0;
     # Global registry of cookies stored with a weak reference to avoid interfering with their destruction.
@@ -83,6 +84,7 @@ sub init
     # Index by host, path, name
     $self->{_index} = {};
     my $file = $self->file;
+    return( $self->error( "Encryption is supported only for JSON and LWP cookie jars." ) ) if( $self->encrypt && $self->type !~ /\A(?:json|lwp)\z/ );
     if( $file && $file->exists && !$file->is_empty )
     {
         my $encrypt = $self->encrypt;
@@ -99,6 +101,7 @@ sub init
         if( $encrypt )
         {
             $loader->( $self, $file,
+                decrypt => 1,
                 algo => $self->algo,
                 key  => $self->secret,
             ) || return( $self->pass_error );
@@ -167,8 +170,9 @@ sub add
     }
     my $ref = $self->_cookies;
     my $idx = $self->_index;
-    $this->name or return( $self->error( "No cookie name was set in this cookie." ) );
-    my $key = $self->key( $this ) || return( $self->pass_error );
+    return( $self->error( "No cookie name was set in this cookie." ) ) if( !$this->name->length );
+    my $key = $self->key( $this );
+    return( $self->pass_error ) if( !defined( $key ) );
     $ref->push( $this );
     $idx->{ $key } = [] if( !CORE::exists( $idx->{ $key } ) );
     push( @{$idx->{ $key }}, $this );
@@ -189,17 +193,7 @@ sub add_request_header
     {
         return( '' );
     }
-    my( $host, $port, $path );
-    if( $host = $req->header( 'Host' ) )
-    {
-        $host =~ s/:(\d+)$//;
-        $host = lc( $host );
-        $port = $1;
-    }
-    else
-    {
-        $host = lc( $uri->host );
-    }
+    my( $host, $port, $path ) = ( lc( $uri->host ), $uri->port );
     my $is_secure = ( $scheme eq 'https' ? 1 : 0 );
     # URI::URL method
     if( $uri->can( 'epath' ) )
@@ -216,40 +210,22 @@ sub add_request_header
     # my $now = time();
     my $now = DateTime::Lite->now;
     $path = $self->_normalize_path( $path ) if( CORE::index( $path, '%' ) != -1 );
-    my $root;
-    if( $self->_is_ip( $host ) )
-    {
-        $root = $host;
-    }
-    else
-    {
-        my $dom = Cookie::Domain->new || return( $self->pass_error( Cookie::Domain->error ) );
-        my $res = $dom->stat( $host );
-        return( $self->pass_error( $dom->error ) ) if( !defined( $res ) );
-        if( !CORE::length( $res ) || ( $res && !$res->domain->length ) )
-        {
-            return( $self->error( "No root domain found for host \"$host\"." ) );
-        }
-        $root = $res->domain;
-    }
     # rfc6265, section 5.4
     # "Either:
     # The cookie's host-only-flag is true and the canonicalized request-host is identical to the cookie's domain.
     # Or:
     # The cookie's host-only-flag is false and the canonicalized request-host domain-matches the cookie's domain."
-    # Meaning, $host is, for example, www.example.or.jp and cookie domain was not set and defaulted to example.or.jp, then it matches; or
-    # cookie domain was explicitly set to www.example.or.jp and matches www.example.or.jp
     # <https://datatracker.ietf.org/doc/html/rfc6265#section-5.4>
     # cookie values for the "Cookie" header
     my @values = ();
     my @ok_cookies = ();
-    # Get all cookies for the canonicalised request-host and its sub domains, then we check each one found according to rfc6265 algorithm as stated above
-    my $cookies = $self->get_by_domain( $root, with_subdomain => 1 );
+    # Get cookies for the exact request host and applicable parent domains.
+    my $cookies = $self->get_by_domain( $host, with_subdomain => 1 );
     # Ref: rfc6265, section 5.4
     # <https://datatracker.ietf.org/doc/html/rfc6265#section-5.4>
     foreach my $c ( @$cookies )
     {
-        unless( ( $c->host_only  && $root eq $c->domain ) ||
+        unless( ( $c->host_only  && $host eq $c->domain ) ||
                 ( !$c->host_only && $self->_domain_match( $host, $c->domain ) ) )
         {
             next;
@@ -283,7 +259,9 @@ sub add_request_header
     # So when 2 path are the same, we differentiate them by their creation date
     foreach my $c ( sort{ $b->path->length <=> $a->path->length || $a->created_on <=> $b->created_on } @ok_cookies )
     {
-        push( @values, $c->as_string({ is_request => 1 }) );
+        my $value = $c->as_string({ is_request => 1 });
+        return( $self->pass_error( $c->error ) ) if( !defined( $value ) );
+        push( @values, $value );
         # rfc6265, section 5.4.3
         # <https://datatracker.ietf.org/doc/html/rfc6265#section-5.4>
         # "Update the last-access-time of each cookie in the cookie-list to the current date and time."
@@ -321,19 +299,21 @@ sub add_response_header
             next;
         }
 
+        my $value = $c->as_string;
+        return( $self->pass_error( $c->error ) ) if( !defined( $value ) );
         if( $resp )
         {
-            $resp->headers->push_header( 'Set-Cookie' => "$c" );
+            $resp->headers->push_header( 'Set-Cookie' => $value );
         }
         elsif( $r )
         {
             # APR::Table
             # We use 'add' and not 'set'
-            $r->err_headers_out->add( 'Set-Cookie' => "$c" );
+            $r->err_headers_out->add( 'Set-Cookie' => $value );
         }
         else
         {
-            push( @values, "Set-Cookie: $c" );
+            push( @values, "Set-Cookie: $value" );
         }
     }
     if( @values )
@@ -436,23 +416,20 @@ sub do
         next if( !ref( $c ) || !$self->_is_a( $c, 'Cookie' ) );
         # try-catch
         local $@;
-        eval
+        my $rv;
+        my $ok = eval
         {
             local $_ = $c;
-            my $rv = $code->( $c );
-            if( !defined( $rv ) )
-            {
-                last;
-            }
-            elsif( $rv )
-            {
-                $all->push( $c );
-            }
+            $rv = $code->( $c );
+            1;
         };
-        if( $@ )
+        if( !$ok )
         {
-            return( $self->error( "An unexpected error occurred while calling code reference on cookie named \"", $ref->{ $c }->name, "\": $@" ) );
+            my $exception = $@;
+            return( $self->error( "An unexpected error occurred while calling code reference on cookie named \"", $c->name, "\": $exception" ) );
         }
+        last if( !defined( $rv ) );
+        $all->push( $c ) if( $rv );
     }
     return( $all );
 }
@@ -496,20 +473,9 @@ sub extract
         return( $self->pass_error( Module::Generic::HeaderValue->error ) );
     return( $resp ) unless( $all->length );
     $uri || return( $self->error( "No uri set in the response object." ) );
-    my( $host, $port, $path );
-    if( $host = $resp->header( 'Host' ) ||
-        ( $resp->request && ( $host = $resp->request->header( 'Host' ) ) ) )
-    {
-        if( $host =~ s/:(\d+)$// )
-        {
-            $port = $1;
-        }
-        $host = lc( $host );
-    }
-    else
-    {
-        $host = lc( $uri->host );
-    }
+    # The response and request Host headers are not authoritative for cookie scope.
+    my( $host, $port, $path ) = ( lc( $uri->host ), $uri->port );
+    my $is_secure = lc( $uri->scheme ) eq 'https';
 
     # URI::URL method
     if( $uri->can( 'epath' ) )
@@ -543,11 +509,15 @@ sub extract
     foreach my $o ( @$all )
     {
         my( $name, $value ) = $o->value->list;
+        next if( !defined( $name ) || !CORE::length( $name ) );
+        # Prefix requirements apply to the received attributes, not to inferred defaults.
+        next if( $name =~ /\A__(?:Secure|Host)-/i && ( !$is_secure || !CORE::exists( $o->params->{secure} ) ) );
+        next if( $name =~ /\A__Host-/i && ( CORE::exists( $o->params->{domain} ) || !defined( $o->param( 'path' ) ) || $o->param( 'path' ) ne '/' ) );
         my $c = Cookie->new( name => $name, value => $value ) || 
             return( $self->pass_error( Cookie->error ) );
         if( CORE::length( $o->param( 'expires' ) ) )
         {
-            my $dt = $self->_parse_timestamp( $o->param( 'expire' ) );
+            my $dt = $self->_parse_timestamp( $o->param( 'expires' ) );
             if( $dt )
             {
                 $c->expires( $dt );
@@ -575,8 +545,8 @@ sub extract
             # Check the domain name is legitimate, i.e. sent from a host that has authority
             # "The user agent will reject cookies unless the Domain attribute specifies a scope for the cookie that would include the origin server.  For example, the user agent will accept a cookie with a Domain attribute of "example.com" or of "foo.example.com" from foo.example.com, but the user agent will not accept a cookie with a Domain attribute of "bar.example.com" or of "baz.foo.example.com"."
             # <https://tools.ietf.org/html/rfc6265#section-4.1.2.3>
-            if( CORE::length( $c_dom ) >= CORE::length( $root ) && 
-                ( $c_dom eq $host || $host =~ /\.$c_dom$/ ) )
+            if( CORE::length( $root ) && CORE::length( $c_dom ) >= CORE::length( $root ) &&
+                $self->_domain_match( $host, $c_dom ) )
             {
                 $c->domain( $c_dom );
             }
@@ -585,18 +555,11 @@ sub extract
                 next;
             }
         }
-        # "If omitted, defaults to the host of the current document URL, not including subdomains."
-        # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie>
+        # If Domain is omitted, RFC 6265 binds the cookie to the exact request host.
         else
         {
-            if( $root )
-            {
-                $c->domain( $root );
-                $c->implicit(1);
-            }
-            else
-            {
-            }
+            $c->domain( $host );
+            $c->implicit(1);
         }
 
         # rfc6265: "If the server omits the Path attribute, the user agent will use the "directory" of the request-uri's path component as the default value."
@@ -619,11 +582,15 @@ sub extract
             }
         }
         $c->port( $port ) if( defined( $port ) );
-        $c->http_only(1) if( $o->param( 'httponly' ) );
-        $c->secure(1) if( $o->param( 'secure' ) );
-        $c->same_site(1) if( $o->param( 'samesite' ) );
+        $c->http_only(1) if( CORE::exists( $o->params->{httponly} ) );
+        $c->secure(1) if( CORE::exists( $o->params->{secure} ) );
+        $c->same_site( $o->param( 'samesite' ) ) if( defined( $o->param( 'samesite' ) ) );
 
-        my @old = $self->get({ name => $c->name, host => $c->domain, path => $c->path });
+        # Replacement requires an exact name, domain and path match, not a scope lookup.
+        my $key = $self->key( $c );
+        return( $self->pass_error ) if( !defined( $key ) );
+        my $idx = $self->_index;
+        my @old = CORE::exists( $idx->{ $key } ) ? @{$idx->{ $key }} : ();
         if( scalar( @old ) )
         {
             $c->created_on( $old[0]->created_on ) if( $old[0]->created_on );
@@ -656,7 +623,7 @@ sub extract_one
     my( $host, $root );
     if( defined( $opts->{host} ) && CORE::length( $opts->{host} ) )
     {
-        $host = $opts->{host};
+        $host = lc( $opts->{host} );
         if( $self->_is_ip( $host ) )
         {
             $root = $host;
@@ -681,7 +648,7 @@ sub extract_one
         return( $self->pass_error( Cookie->error ) );
     if( CORE::length( $o->param( 'expires' ) ) )
     {
-        my $dt = $self->_parse_timestamp( $o->param( 'expire' ) );
+        my $dt = $self->_parse_timestamp( $o->param( 'expires' ) );
         if( $dt )
         {
             $c->expires( $dt );
@@ -706,20 +673,15 @@ sub extract_one
         $c_dom =~ s/^\.//g;
         # "Convert the cookie-domain to lower case."
         $c_dom = lc( $c_dom );
+        return( $self->error( "Cookie domain does not match the supplied host." ) ) if( defined( $host ) && ( !CORE::length( $root ) || CORE::length( $c_dom ) < CORE::length( $root ) || !$self->_domain_match( $host, $c_dom ) ) );
         $c->domain( $c_dom );
     }
-    # "If omitted, defaults to the host of the current document URL, not including subdomains."
+    # If Domain is omitted, use the exact host when one was supplied.
     # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie>
-    else
+    elsif( defined( $host ) )
     {
-        if( $root )
-        {
-            $c->domain( $root );
-            $c->implicit(1);
-        }
-        else
-        {
-        }
+        $c->domain( $host );
+        $c->implicit(1);
     }
 
     # rfc6265: "If the server omits the Path attribute, the user agent will use the "directory" of the request-uri's path component as the default value."
@@ -742,9 +704,9 @@ sub extract_one
         }
     }
     $c->port( $opts->{port} ) if( defined( $opts->{port} ) && $self->_is_integer( $opts->{port} ) );
-    $c->http_only(1) if( $o->param( 'httponly' ) );
-    $c->secure(1) if( $o->param( 'secure' ) );
-    $c->same_site(1) if( $o->param( 'samesite' ) );
+    $c->http_only(1) if( CORE::exists( $o->params->{httponly} ) );
+    $c->secure(1) if( CORE::exists( $o->params->{secure} ) );
+    $c->same_site( $o->param( 'samesite' ) ) if( defined( $o->param( 'samesite' ) ) );
     return( $c );
 }
 
@@ -779,8 +741,9 @@ sub fetch
                     {
                         # And of course, Apache/modperl does not uri decode the cookie value...
                         $v = URI::Escape::uri_unescape( $v );
+                        next if( !defined( $cookie_name ) || !CORE::length( $cookie_name ) || $cookie_name =~ /[\x00-\x20\x7f]/ );
                         my $c = $self->make( name => $cookie_name, value => $v );
-                        push( @$cookies, $c );
+                        push( @$cookies, $c ) if( defined( $c ) );
                     }
                 }
             }
@@ -812,9 +775,9 @@ sub fetch
         my $ref = $self->parse( $cookie_header );
         foreach my $def ( @$ref )
         {
-            my $c = $self->make( name => $def->{name}, value => $def->{value} ) ||
-                return( $self->pass_error );
-            push( @$cookies, $c );
+            next if( !defined( $def->{name} ) || !CORE::length( $def->{name} ) || $def->{name} =~ /[\x00-\x20\x7f]/ );
+            my $c = $self->make( name => $def->{name}, value => $def->{value} );
+            push( @$cookies, $c ) if( defined( $c ) );
         }
     }
     # We are called in void context like $jar->fetch which means we fetch the cookies and add them to our stack internally
@@ -888,7 +851,7 @@ sub get
         }
 
         if( defined( $c_host ) && 
-            ( $host eq $c_host || index( reverse( $host ), reverse( ".${c_host}" ) ) == 0 ) )
+            ( $host eq $c_host || ( !$c->host_only && $self->_domain_match( $host, $c_host ) ) ) )
         {
             if( defined( $path ) && CORE::length( "$path" ) )
             {
@@ -923,7 +886,7 @@ sub get_by_domain
     my $self = shift( @_ );
     my $host = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
-    $opts->{with_subdomain} = 0;
+    $opts->{with_subdomain} //= 0;
     $opts->{sort} = 1 if( !CORE::exists( $opts->{sort} ) );
     my $all  = $self->new_array;
     return( $all ) if( !defined( $host ) || !CORE::length( $host ) );
@@ -932,7 +895,7 @@ sub get_by_domain
     foreach my $c ( @$ref )
     {
         my $dom = $c->domain; 
-        $all->push( $c ) if( $dom eq $host || ( $opts->{with_subdomain} && $host =~ /\.$dom$/ ) );
+        $all->push( $c ) if( $dom eq $host || ( $opts->{with_subdomain} && !$c->host_only && $self->_domain_match( $host, $dom ) ) );
     }
     my $new = [];
     if( $opts->{sort} )
@@ -980,11 +943,8 @@ sub load
     my $file = shift( @_ ) || return( $self->error( "No filename was provided." ) );
     my $opts = $self->_get_args_as_hash( @_ );
     $opts->{host} //= '';
-    $opts->{decrypt} //= 0;
+    $opts->{decrypt} //= $self->encrypt;
     $opts->{algo} //= '';
-    # Initialisation Vector for encryption
-    # Re-use it if it was previously set
-    $opts->{iv} //= $self->_initialisation_vector->scalar || '';
     my $host = $opts->{host} || $self->host || '';
     my $f = $self->new_file( $file ) || return( $self->pass_error );
     my $json = $f->load;
@@ -997,24 +957,8 @@ sub load
 
     if( $opts->{decrypt} )
     {
-        my $key = $opts->{key};
-        my $algo = $opts->{algo};
-        return( $self->error( "Cookies file encryption was enabled, but no key was set to decrypt it." ) ) if( !defined( $key ) || !CORE::length( "$key" ) );
-        return( $self->error( "Cookies file encryption was enabled, but no algorithm was set to decrypt it." ) ) if( !defined( $algo ) || !CORE::length( "$algo" ) );
-        $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-        my $p = $self->_encrypt_objects( @$opts{qw( key algo iv )} ) || return( $self->pass_error );
-        # try-catch
-        local $@;
-        eval
-        {
-            my $crypt = $p->{crypt};
-            my $bin = Crypt::Misc::decode_b64( "$json" );
-            $json = $crypt->decrypt( "$bin", @$p{qw( key iv )} );
-        };
-        if( $@ )
-        {
-            return( $self->error( "An error occurred while trying to decrypt cookies file \"$file\": $@" ) );
-        }
+        $json = $self->_crypt_data( 'unseal', $json, $opts, 'json' );
+        return( $self->pass_error ) if( !defined( $json ) );
     }
 
     my $j = JSON->new->relaxed->utf8;
@@ -1061,48 +1005,53 @@ sub load_as_lwp
     my $self = shift( @_ );
     my $file = shift( @_ ) || return( $self->error( "No filename was provided." ) );
     my $opts = $self->_get_args_as_hash( @_ );
-    $opts->{decrypt} //= 0;
+    $opts->{decrypt} //= $self->encrypt;
     $opts->{algo} //= '';
-    # Initialisation Vector for encryption
-    # Re-use it if it was previously set
-    $opts->{iv} //= $self->_initialisation_vector->scalar || '';
     my $f = $self->new_file( $file );
     my $host = $opts->{host} || $self->host || '';
     $f->open( '<', { binmode => ( $opts->{decrypt} ? 'raw' : 'utf-8' ) }) || return( $self->pass_error( $f->error ) );
+    my $error;
+    local $/ = "\n";
     my $code = sub
     {
+        return if( defined( $error ) );
         if( /^Set-Cookie3:[[:blank:]\h]*(.*?)$/ )
         {
-            my $c = $self->add( $1 );
+            my $hv = Module::Generic::HeaderValue->new_from_header( $1, decode => 0 );
+            if( !defined( $hv ) )
+            {
+                $error = Module::Generic::HeaderValue->error;
+                return;
+            }
+            my( $name, $value ) = $hv->value->list;
+            my $ref = { %{$hv->params}, name => $name, value => $value };
+            # LWP uses a leading dot to mark cookies that apply to subdomains.
+            if( defined( $ref->{domain} ) )
+            {
+                $ref->{implicit} = $ref->{domain} =~ s/^\.// ? 0 : 1;
+            }
+            $ref->{secure}    = 1 if( CORE::exists( $ref->{secure} ) );
+            $ref->{http_only} = 1 if( CORE::exists( $ref->{httponly} ) );
+            $ref->{discard}   = 1 if( CORE::exists( $ref->{discard} ) );
+            $error = $self->error if( !defined( $self->add( $ref ) ) );
         }
         else
         {
-            # Line does not match regep.
+            # Line does not match the regular expression.
         }
     };
 
     if( $opts->{decrypt} )
     {
         my $raw = $f->load;
+        return( $self->pass_error( $f->error ) ) if( !defined( $raw ) );
         $f->close;
-        my $key = $opts->{key};
-        my $algo = $opts->{algo};
-        return( $self->error( "Cookies file encryption was enabled, but no key was set to decrypt it." ) ) if( !defined( $key ) || !CORE::length( "$key" ) );
-        return( $self->error( "Cookies file encryption was enabled, but no algorithm was set to decrypt it." ) ) if( !defined( $algo ) || !CORE::length( "$algo" ) );
-        $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-        my $p = $self->_encrypt_objects( @$opts{qw( key algo iv )} ) || return( $self->pass_error );
-        # try-catch
+        my $data = $self->_crypt_data( 'unseal', $raw, $opts, 'lwp' );
+        return( $self->pass_error ) if( !defined( $data ) );
+        require Encode;
         local $@;
-        my $data = eval
-        {
-            my $crypt = $p->{crypt};
-            my $bin = Crypt::Misc::decode_b64( "$raw" );
-            $crypt->decrypt( "$bin", @$p{qw( key iv )} );
-        };
-        if( $@ )
-        {
-            return( $self->error( "An error occurred while trying to decrypt cookies file \"$file\": $@" ) );
-        }
+        $data = eval { Encode::decode( 'UTF-8', $data, Encode::FB_CROAK() ) };
+        return( $self->error( "Invalid UTF-8 in decrypted cookie jar: $@" ) ) if( $@ );
         my $scalar = $self->new_scalar( \$data );
         my $io = $scalar->open || return( $self->pass_error( $! ) );
         $io->line( $code, chomp => 1, auto_next => 1 ) || return( $self->pass_error( $f->error ) );
@@ -1113,6 +1062,7 @@ sub load_as_lwp
         $f->line( $code, chomp => 1, auto_next => 1 ) || return( $self->pass_error( $f->error ) );
         $f->close;
     }
+    return( $self->pass_error( $error ) ) if( defined( $error ) );
     return( $self );
 }
 
@@ -1122,17 +1072,46 @@ sub load_as_mozilla
     my $file = shift( @_ ) || return( $self->error( "No filename was provided." ) );
     my $f = $self->new_file( $file ) || return( $self->pass_error );
     my $opts = $self->_get_args_as_hash( @_ );
+    return( $self->error( "This cookie jar format does not support encryption." ) ) if( $opts->{decrypt} // $self->encrypt );
     $opts->{use_dbi} //= 0;
     $opts->{sqlite} //= '';
-    # First, we copy the file, because Firefox locks it
-    my $tmpfile = $self->new_tempfile( extension => 'sqlite' );
-    my $sqldb = $f->copy( $tmpfile ) || return( $self->pass_error );
+    my $requires_dbi = $opts->{use_dbi} ? 1 : 0;
+    return( $self->error( "Options 'use_dbi' and 'sqlite' are mutually exclusive." ) ) if( $requires_dbi && CORE::length( $opts->{sqlite} ) );
+    # First, we copy the file, because Firefox locks it. Reserve a private directory
+    # before copying any data, so SQLite auxiliary files are protected as well.
+    my $tmpdir = $self->new_tempdir( mode => 0700, auto_remove => 1, debug => $self->debug ) || return( $self->pass_error );
+    my @st = CORE::stat( "$tmpdir" );
+    return( $self->error( "Unable to stat private SQLite directory '$tmpdir': $!" ) ) if( !@st );
+    return( $self->error( "Unsafe private SQLite directory '$tmpdir'." ) ) if( !-d _ || $st[4] != $> || ( $st[2] & 0777 ) != 0700 );
+    my $sqldb = $tmpdir->child( 'cookies.sqlite' ) || return( $self->pass_error( $tmpdir->error ) );
+    # The temporary directory is automatically removed on early returns.
+    local $@;
+    my $fh;
+    my $result = eval
+    {
+        # Create a private database file before copying, even inside the private directory.
+        sysopen( $fh, "$sqldb", O_WRONLY | O_CREAT | O_EXCL, 0600 );
+    };
+    if( !$result || $@ )
+    {
+        return( $self->error( "Unable to create SQLite copy '$sqldb': ", ( $@ || $! ) ) );
+    }
+
+    $result = eval
+    {
+        close( $fh );
+    };
+    if( !$result || $@ )
+    {
+        return( $self->error( "Unable to close SQLite copy '$sqldb': ", ( $@ || $! ) ) );
+    }
+    $f->copy( $sqldb, overwrite => 1 ) || return( $self->pass_error( $f->error ) );
     # Now, try to load DBI and DBD::SQLite
     my $dbi_error;
     my $sqlite_bin;
     my $cookies = [];
-    my $requires_dbi = ( CORE::exists( $opts->{use_dbi} ) && defined( $opts->{use_dbi} ) && $opts->{use_dbi} ) ? 1 : 0;
-    require version;
+    my $dbi_read = 0;
+    $self->_load_class( 'version' ) || return( $self->pass_error );
     my $sql = <<EOT;
 SELECT
    name
@@ -1150,87 +1129,253 @@ EOT
 
     # If the user explicitly required the use of DBI/DBD::SQLite; or
     # the user has not explicitly required the use of DBI/DBD::SQLite nor of sqlite3 binary
-    if( $requires_dbi ||
-        ( !$opts->{use_dbi} && !$opts->{sqlite} ) )
+    if( $requires_dbi || !CORE::length( $opts->{sqlite} ) )
     {
+        # An unavailable optional backend must not trigger the caller's error callbacks.
         local $@;
-        eval
+        my $dbi_ok = eval{ require DBI; 1 };
+        if( !$dbi_ok )
         {
-            require DBI;
-            require DBD::SQLite;
-        };
-        $dbi_error = $@ if( $@ );
-        # User explicitly required the use of DBI/DBD::SQLite, but it failed, so we return an error
-        if( defined( $dbi_error ) && exists( $opts->{use_dbi} ) && defined( $opts->{use_dbi} ) && $opts->{use_dbi} )
-        {
-            return( $self->error( "Unable to load either DBI or DBD::SQLite: $@" ) );
+            $dbi_error = "Unable to load DBI: $@";
+            return( $self->error( $dbi_error ) ) if( $requires_dbi );
+            warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
         }
-        elsif( !defined( $dbi_error ) )
+        else
         {
-            # As of Firefox 106.0.5 (2022-11-06), the cookie table structure is:
-            # CREATE TABLE moz_cookies(
-            #   id INTEGER PRIMARY KEY,
-            #   originAttributes TEXT NOT NULL DEFAULT '',
-            #   name TEXT,
-            #   value TEXT,
-            #   host TEXT,
-            #   path TEXT,
-            #   expiry INTEGER,
-            #   lastAccessed INTEGER,
-            #   creationTime INTEGER,
-            #   isSecure INTEGER,
-            #   isHttpOnly INTEGER,
-            #   inBrowserElement INTEGER DEFAULT 0,
-            #   sameSite INTEGER DEFAULT 0,
-            #   rawSameSite INTEGER DEFAULT 0,
-            #   schemeMap INTEGER DEFAULT 0,
-            #   CONSTRAINT moz_uniqueid UNIQUE(name, host, path, originAttributes)
-            # );
-            # 'expiry' is a unix timestamp
-            # 'lastAccessed' and 'creationTime' are in microseconds
-            # try-catch
-            local $@;
-            eval
+            $dbi_ok = eval{ require DBD::SQLite; 1 };
+            if( !$dbi_ok )
             {
-                my $dbh = DBI->connect( "dbi:SQLite:dbname=${sqldb}", '', '', { RaiseError => 1 } ) ||
-                    die( "Unable to connect to SQLite database file ${sqldb}: ", $DBI::errstr );
-                my $tbl_check = $dbh->table_info( undef, undef, 'moz_cookies', 'TABLE' ) ||
-                    die( "Error checking for existence of table 'moz_cookies' in SQLite database file ${sqldb}: ", $dbh->errstr );
-                $tbl_check->execute || die( "Error executing query to check existence of table 'moz_cookies': ", $tbl_check->errstr );
-                my $found = $tbl_check->fetchrow;
-                $tbl_check->finish;
+                $dbi_error = "Unable to load DBD::SQLite: $@";
+                return( $self->error( $dbi_error ) ) if( $requires_dbi );
+                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+            }
+        }
+        if( $dbi_ok )
+        {
+            my( $dbh, $tbl_check, $sth );
+            my $cleanup = sub
+            {
+                my( $owner, $exception ) = @_;
+                local $@;
+                my @errors;
+                $owner->_remove_error_callback( 'load_as_mozilla' );
+                for( $tbl_check, $sth )
+                {
+                    if( $_ )
+                    {
+                        if( $_->{Active} )
+                        {
+                            my $rv = eval{ $_->finish };
+                            push( @errors, "Unable to finish SQLite statement: " . ( $@ || $_->errstr || 'Unknown error' ) ) if( $@ || !$rv );
+                        }
+                        undef( $_ );
+                    }
+                }
+                if( $dbh )
+                {
+                    if( $dbh->{Active} )
+                    {
+                        my $rv = eval{ $dbh->disconnect };
+                        push( @errors, "Unable to disconnect from SQLite database ${sqldb}: " . ( $@ || $dbh->errstr || 'Unknown error' ) ) if( $@ || !$rv );
+                    }
+                    undef( $dbh );
+                }
+                if( $exception && @errors )
+                {
+                }
+                return( \@errors );
+            };
+            $self->_register_error_callback( load_as_mozilla => $cleanup );
+            DBI_READ:
+            {
+                # As of Firefox 106.0.5 (2022-11-06), the cookie table structure is:
+                # CREATE TABLE moz_cookies(
+                #   id INTEGER PRIMARY KEY,
+                #   originAttributes TEXT NOT NULL DEFAULT '',
+                #   name TEXT,
+                #   value TEXT,
+                #   host TEXT,
+                #   path TEXT,
+                #   expiry INTEGER,
+                #   lastAccessed INTEGER,
+                #   creationTime INTEGER,
+                #   isSecure INTEGER,
+                #   isHttpOnly INTEGER,
+                #   inBrowserElement INTEGER DEFAULT 0,
+                #   sameSite INTEGER DEFAULT 0,
+                #   rawSameSite INTEGER DEFAULT 0,
+                #   schemeMap INTEGER DEFAULT 0,
+                #   CONSTRAINT moz_uniqueid UNIQUE(name, host, path, originAttributes)
+                # );
+                # 'expiry' is a unix timestamp
+                # 'lastAccessed' and 'creationTime' are in microseconds
+                # try-catch
+                local $@;
+                $dbh = eval
+                {
+                    DBI->connect( "dbi:SQLite:dbname=${sqldb}", '', '', { RaiseError => 1, PrintError => 0 } );
+                };
+                if( $@ || !$dbh )
+                {
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Unable to connect to SQLite database file ${sqldb}: ", ( $@ || $DBI::errstr ) ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to connect to SQLite database file ${sqldb}: ", ( $@ || $DBI::errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
+                }
+
+                $tbl_check = eval
+                {
+                    $dbh->table_info( undef, undef, 'moz_cookies', 'TABLE' );
+                };
+                if( $@ || !$tbl_check )
+                {
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Error checking for the existence of table 'moz_cookies' in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ) ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to check for the existence of table 'moz_cookies' in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
+                }
+
+                my $rv = eval
+                {
+                    $tbl_check->execute;
+                };
+                if( $@ || !$rv )
+                {
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Error executing a query to check existence of table 'moz_cookies': ", ( $@ || $tbl_check->errstr ) ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to execute a query to check existence of table 'moz_cookies': ", ( $@ || $tbl_check->errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
+                }
+
+                my $found = eval{ $tbl_check->fetchrow };
+                if( $@ || $tbl_check->err )
+                {
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Error fetching table information from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $tbl_check->errstr ) ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to fetch table information from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $tbl_check->errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
+                }
+
+                $rv = eval
+                {
+                    $tbl_check->finish;
+                };
+                if( $@ || !$rv )
+                {
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Error finishing the query checking table 'moz_cookies': ", ( $@ || $tbl_check->errstr ) ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to finish the query checking table 'moz_cookies': ", ( $@ || $tbl_check->errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
+                }
+                undef( $tbl_check );
+
                 if( !$found )
                 {
-                    die( "No table 'moz_cookies' found in SQLite database ${sqldb}" );
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "No table 'moz_cookies' found in SQLite mozilla cookies database ${sqldb}" ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error, but no table 'moz_cookies' found in SQLite mozilla cookies database ${sqldb}" );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
                 }
-                my $sth = $dbh->prepare( $sql ) ||
-                    die( "Error preparing the sql query to get all mozilla cookies from database ${sqldb}: ", $dbh->errstr, "\nSQL query was: ${sql}" );
-                $sth->execute() ||
-                    die( "Error executing sql query to get all mozilla cookies from database ${sqldb}: ", $sth->errstr, "\nSQL query was: ${sql}" );
-                $cookies = $sth->fetchall_arrayref;
-                $sth->finish;
-                $dbh->disconnect;
-                $sqldb->remove;
-            };
-            if( $@ )
-            {
-                if( $requires_dbi )
+
+                $sth = eval
                 {
-                    return( $self->error( "Error trying to get mozilla cookies from SQLite database ${sqldb} using DBI: $@" ) );
-                }
-                else
+                    $dbh->prepare( $sql );
+                };
+                if( $@ || !$sth )
                 {
-                    warn( "Non fatal error occurred while trying to get mozilla cookies from SQLite database ${sqldb} using DBI: $@\n" ) if( $self->_warnings_is_enabled );
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Error preparing the sql query to get all mozilla cookies from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $dbh->errstr ), "\nSQL query was: ${sql}" ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to prepare the sql query to get all mozilla cookies from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $dbh->errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
                 }
+                $rv = eval{ $sth->execute };
+                if( $@ || !$rv )
+                {
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Error executing the sql query to get all mozilla cookies from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $sth->errstr ), "\nSQL query was: ${sql}" ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to execute the sql query to get all mozilla cookies from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $sth->errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
+                }
+                $cookies = eval{ $sth->fetchall_arrayref };
+                if( $@ || !defined( $cookies ) || $sth->err )
+                {
+                    if( $requires_dbi )
+                    {
+                        return( $self->error( "Error retrieving SQL data from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $sth->errstr ) ) );
+                    }
+                    else
+                    {
+                        $dbi_error = join( '', "Non-fatal error occurred while trying to retrieve SQL data from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $sth->errstr ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_READ;
+                    }
+                }
+                $rv = eval{ $sth->finish };
+                return( $self->error( "Unable to finish the Mozilla cookie query: ", ( $@ || $sth->errstr || 'Unknown error' ) ) ) if( $@ || !$rv );
+                undef( $sth );
+                $rv = eval{ $dbh->disconnect };
+                return( $self->error( "Unable to disconnect from SQLite database ${sqldb}: ", ( $@ || $dbh->errstr || 'Unknown error' ) ) ) if( $@ || !$rv );
+                undef( $dbh );
+                $dbi_read = 1;
             }
+            my $errors = $cleanup->( $self );
+            return( $self->error( join( "\n", @$errors ) ) ) if( @$errors );
         }
     }
 
-    # If there is no cookies found yet; and
-    # the user did not require exclusively the use of DBI, but required the use of sqlite3 binary
-    # the user did not require the use of DBI nor the use of sqlite3 binary
-    if( !scalar( @$cookies ) && !$requires_dbi )
+    # Use sqlite3 if DBI was not requested or did not complete the read.
+    # A successful DBI read of an empty table must not trigger a fallback.
+    if( !$dbi_read && !$requires_dbi )
     {
+        my $fallback_context = defined( $dbi_error ) ? "\nDBI diagnostic: $dbi_error" : '';
         # If the user required specific sqlite3 binary
         if( exists( $opts->{sqlite} ) && defined( $opts->{sqlite} ) && CORE::length( $opts->{sqlite} ) )
         {
@@ -1246,34 +1391,49 @@ EOT
         }
         else
         {
-            require File::Which;
+            $self->_load_class( 'File::Which' ) || return( $self->pass_error );
             my $bin = File::Which::which( 'sqlite3' );
             if( !defined( $bin ) )
             {
-                return( $self->error( "DBI and/or DBD::SQLite modules are not installed and I could not find thr sqlite3 binary anywhere." ) );
+                return( $self->error( "DBI could not read the Mozilla cookie database and I could not find the sqlite3 binary anywhere.", $fallback_context ) );
             }
             $sqlite_bin = $bin;
         }
 
-        $sql =~ s/\n/ /gs;
-        open( my $fh, '-|', $sqlite_bin, '-noheader', '-separator', '|', "${sqldb}", $sql ) ||
-            return( $self->error( "Failed to execute sqlite3 binary with sql query to get all mozilla cookies from database ${sqldb}: $!" ) );
-        # $cookies = [map{ [split( /\|/, $_ )] } <$fh>];
-        while( defined( $_ = <$fh> ) )
+        # Hexadecimal text columns cannot contain the separator or a line break.
+        # SQLite's dynamic typing requires an explicit cast for numeric columns as well.
+        # Ignore the user's SQLite startup file, which can change the output format or run commands.
+        my $cli_sql = "SELECT hex(name), hex(value), hex(domain), hex(path), CAST(expires AS INTEGER), CAST(secure AS INTEGER), CAST(same_site AS INTEGER), CAST(http_only AS INTEGER), CAST(accessed AS INTEGER), CAST(created AS INTEGER) FROM ($sql)";
+        $cli_sql =~ s/\n/ /gs;
+        $cookies = [];
+        open( my $fh, '-|', $sqlite_bin, '-batch', '-init', Module::Generic::File->devnull, '-noheader', '-list', '-separator', '|', "${sqldb}", $cli_sql ) ||
+            return( $self->error( "Failed to execute sqlite3 binary with sql query to get all mozilla cookies from database ${sqldb}: $!", $fallback_context ) );
+        while( defined( my $line = <$fh> ) )
         {
-            chomp;
-            push( @$cookies, [split( /\|/, $_ )] );
+            chomp( $line );
+            my @row = split( /\|/, $line, -1 );
+            if( @row != 10 || grep( !/\A(?:[0-9a-fA-F]{2})*\z/, @row[0..3] ) || grep( !/\A(?:-?[0-9]+)?\z/, @row[4..9] ) )
+            {
+                close( $fh );
+                return( $self->error( "Invalid cookie row returned by sqlite3.", $fallback_context ) );
+            }
+            @row[0..3] = map( pack( 'H*', $_ ), @row[0..3] );
+            @row[4..9] = map( CORE::length( $_ ) ? $_ : undef(), @row[4..9] );
+            push( @$cookies, \@row );
         }
-        close( $fh );
+        close( $fh ) || return( $self->error( "sqlite3 failed to read the Mozilla cookie database (status $?).", $fallback_context ) );
     }
 
     foreach my $ref ( @$cookies )
     {
         my( $name, $value, $domain, $path, $expires, $secure, $same_site, $http_only, $accessed, $created ) = @$ref;
+        # Firefox distinguishes domain cookies by a leading dot.
+        my $implicit = $domain =~ s/^\.// ? 0 : 1;
         $self->add({
             name    => $name,
             value   => $value,
             domain  => $domain,
+            implicit => $implicit,
             path    => $path,
             expires => $expires,
             secure  => $secure,
@@ -1283,6 +1443,13 @@ EOT
             created_on => $created,
         }) || return( $self->pass_error );
     }
+
+    # Remove the private directory explicitly on success; early returns use auto_remove.
+    if( !$tmpdir->rmtree || $tmpdir->exists )
+    {
+        return( $self->error( "Unable to remove private SQLite directory '$tmpdir'." ) );
+    }
+    $tmpdir->auto_remove(0);
     return( $self );
 }
 
@@ -1292,18 +1459,23 @@ sub load_as_netscape
     my $file = shift( @_ ) || return( $self->error( "No filename was provided." ) );
     my $f = $self->new_file( $file ) || return( $self->pass_error );
     my $opts = $self->_get_args_as_hash( @_ );
+    return( $self->error( "This cookie jar format does not support encryption." ) ) if( $opts->{decrypt} // $self->encrypt );
     my $host = $opts->{host} || $self->host || '';
     $f->open || return( $self->pass_error( $f->error ) );
     $f->line(sub
     {
-        my( $domain, $sub_too, $path, $secure, $expires, $name, $value ) = split( /\t/, $_ );
+        return(1) if( /^#/ || !CORE::length( $_ ) );
+        my @fields = split( /\t/, $_, -1 );
+        return(1) if( scalar( @fields ) != 7 );
+        my( $domain, $sub_too, $path, $secure, $expires, $name, $value ) = @fields;
         $secure = ( lc( $secure ) eq 'true' ? 1 : 0 );
         # rfc6265 makes obsolete domains prepended with a dot.
-        $domain = substr( $domain, 1 ) if( substr( $domain, 1, 1 ) eq '.' );
+        $domain =~ s/^\.//;
         $self->add({
             name    => $name,
             value   => $value,
             domain  => $domain,
+            implicit => ( lc( $sub_too // '' ) eq 'true' ? 0 : 1 ),
             path    => $path,
             expires => $expires,
             secure  => $secure,
@@ -1317,7 +1489,7 @@ sub make
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
     no overloading;
-    return( $self->error( "Cookie name was not provided." ) ) if( !$opts->{name} );
+    return( $self->error( "Cookie name was not provided." ) ) if( !defined( $opts->{name} ) || !CORE::length( $opts->{name} ) );
     $opts->{debug} = $self->debug;
     my $c = Cookie->new( debug => $self->debug );
     return( $self->pass_error( Cookie->error ) ) if( !defined( $c ) );
@@ -1521,13 +1693,10 @@ sub save
     my $self = shift( @_ );
     my $file = shift( @_ ) || return( $self->error( "No filename was provided." ) );
     my $opts = $self->_get_args_as_hash( @_ );
-    $opts->{encrypt} //= 0;
+    $opts->{encrypt} //= $self->encrypt;
     $opts->{algo} //= '';
-    # Initialisation Vector for encryption
-    # Re-use it if it was previously set
-    $opts->{iv} //= $self->_initialisation_vector->scalar || '';
     $opts->{format} //= '';
-    return( $self->save_as_lwp( $opts ) ) if( $opts->{format} eq 'lwp' );
+    return( $self->save_as_lwp( $file, $opts ) ) if( $opts->{format} eq 'lwp' );
     my $all = [];
     my $ref = $self->_cookies;
     foreach my $c ( @$ref )
@@ -1557,7 +1726,7 @@ sub save
     my $data = { cookies => $all, updated_on => "$today" };
 
     my $f = $self->new_file( $file ) || return( $self->pass_error );
-    my $j = JSON->new->allow_nonref->pretty->canonical->convert_blessed;
+    my $j = JSON->new->allow_nonref->pretty->canonical->convert_blessed->utf8;
     my $json;
     # try-catch
     $json = eval
@@ -1569,23 +1738,14 @@ sub save
         return( $self->error( "Unable to encode data to json: $@" ) );
     }
 
-    $f->open( '>', { binmode => ( $opts->{encrypt} ? 'raw' : 'utf8' ) }) ||
-        return( $self->pass_error( $f->error ) );
     if( $opts->{encrypt} )
     {
-        $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-        my $p = $self->_encrypt_objects( @$opts{qw( key algo iv )} ) || return( $self->pass_error );
-        my $crypt = $p->{crypt};
-        # $value = Crypt::Misc::encode_b64( $crypt->encrypt( "$value", $p->{key}, $p->{iv} ) );
-        my $encrypted = $crypt->encrypt( "$json", @$p{qw( key iv )} );
-        my $b64 = Crypt::Misc::encode_b64( $encrypted );
-        $f->unload( $b64 );
+        $json = $self->_crypt_data( 'seal', $json, $opts, 'json' );
+        return( $self->pass_error ) if( !defined( $json ) );
     }
-    else
-    {
-        $f->unload( $json );
-    }
-    $f->close;
+    $f->open( '>', { binmode => 'raw' }) || return( $self->pass_error( $f->error ) );
+    $f->unload( $json ) || return( $self->pass_error( $f->error ) );
+    $f->close || return( $self->pass_error( $f->error ) );
     return( $self );
 }
 
@@ -1594,34 +1754,15 @@ sub save_as_lwp
     my $self = shift( @_ );
     my $file = shift( @_ ) || return( $self->error( "No filename was provided." ) );
     my $opts = $self->_get_args_as_hash( @_ );
-    $opts->{encrypt} //= 0;
+    $opts->{encrypt} //= $self->encrypt;
     $opts->{algo} //= '';
-    # Initialisation Vector for encryption
-    # Re-use it if it was previously set
-    $opts->{iv} //= $self->_initialisation_vector->scalar || '';
     $opts->{skip_discard} //= 0;
     $opts->{skip_expired} //= 0;
     return( $self->error( "No file to write cookies was specified." ) ) if( !$file );
     my $f = $self->new_file( $file ) || return( $self->pass_error );
 
-    my $raw = '';
-    my $p = {};
-    if( $opts->{encrypt} )
-    {
-        $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-        $p = $self->_encrypt_objects( @$opts{qw( key algo iv )} ) || return( $self->pass_error );
-    }
-
-    my $io = $f->open( '>', { binmode => ( $opts->{encrypt} ? 'raw' : 'utf-8' ) }) || 
-        return( $self->error( "Unable to write cookies to file \"$file\": ", $f->error ) );
-    if( $opts->{encrypt} )
-    {
-        $raw = "#LWP-Cookies-1.0\n";
-    }
-    else
-    {
-        $io->print( "#LWP-Cookies-1.0\n" ) || return( $self->error( "Unable to write to cookie file \"$file\": $!" ) );
-    }
+    my $raw = "#LWP-Cookies-1.0\n";
+    my $error;
     my $now = DateTime::Lite->now;
     $self->scan(sub
     {
@@ -1629,16 +1770,28 @@ sub save_as_lwp
         return(1) if( $c->discard && $opts->{skip_discard} );
         return(1) if( $c->expires && $c->expires < $now && $opts->{skip_expired} );
         my $vals = $c->as_hash;
+        # HeaderValue does not safely round-trip arbitrary quotes, delimiters or line breaks.
+        # Reject fields which cannot be represented without ambiguity in this legacy format.
+        foreach my $field ( qw( name value path domain port comment commentURL ) )
+        {
+            if( defined( $vals->{ $field } ) && $vals->{ $field } =~ /[\x00-\x1f\x7f";\\]/ )
+            {
+                $error = "Cookie field '$field' cannot be safely represented in an LWP cookie file.";
+                return;
+            }
+        }
         $vals->{path_spec} = 1 if( CORE::length( $vals->{path} ) );
         # In HTTP::Cookies logic, version 1 is rfc2109, version 2 is rfc6265
         $vals->{version} = 2;
         my $hv = Module::Generic::HeaderValue->new( [CORE::delete( @$vals{qw( name value )} )] );
         $hv->param( path => sprintf( '"%s"', $vals->{path} ) );
-        $hv->param( domain => $vals->{domain} );
+        $hv->param( domain => ( $c->host_only ? $c->domain->scalar : '.' . $c->domain->scalar ) );
         $hv->param( port => $vals->{port} ) if( defined( $vals->{port} ) && CORE::length( $vals->{port} ) );
         $hv->param( path_spec => undef() ) if( defined( $vals->{path_spec} ) && $vals->{path_spec} );
         $hv->param( secure => undef() ) if( defined( $vals->{secure} ) && $vals->{secure} );
-        $hv->param( expires => sprintf( '"%s"', "$vals->{expires}" ) ) if( defined( $vals->{secure} ) && $vals->{expires} );
+        $hv->param( expires => sprintf( '"%s"', "$vals->{expires}" ) ) if( $vals->{expires} );
+        $hv->param( httponly => undef() ) if( $c->http_only );
+        $hv->param( samesite => $c->same_site->scalar ) if( $c->same_site->defined );
         $hv->param( discard => undef() ) if( defined( $vals->{discard} ) && $vals->{discard} );
         if( defined( $vals->{comment} ) && CORE::length( $vals->{comment} ) )
         {
@@ -1647,23 +1800,28 @@ sub save_as_lwp
         }
         $hv->param( commentURL => $vals->{commentURL} ) if( defined( $vals->{commentURL} ) && CORE::length( $vals->{commentURL} ) );
         $hv->param( version => $vals->{version} );
-        if( $opts->{encrypt} )
+        my $line = $hv->as_string;
+        if( !defined( $line ) || $line =~ /[\r\n]/ )
         {
-            $raw .= 'Set-Cookie3: ' . $hv->as_string . "\n";
+            $error = "Unable to serialise a safe LWP cookie record.";
+            return;
         }
-        else
-        {
-            $io->print( 'Set-Cookie3: ', $hv->as_string, "\n" ) || return( $self->error( "Unable to write to cookie file \"$file\": $!" ) );
-        }
+        $raw .= "Set-Cookie3: $line\n";
+        return(1);
     });
+    return( $self->error( $error ) ) if( defined( $error ) );
+    require Encode;
+    local $@;
+    $raw = eval { Encode::encode( 'UTF-8', $raw, Encode::FB_CROAK() ) };
+    return( $self->error( "Unable to encode cookie jar as UTF-8: $@" ) ) if( $@ );
     if( $opts->{encrypt} )
     {
-        my $crypt = $p->{crypt};
-        my $encrypted = $crypt->encrypt( "$raw", @$p{qw( key iv )} );
-        my $b64 = Crypt::Misc::encode_b64( $encrypted );
-        $io->print( $b64 );
+        $raw = $self->_crypt_data( 'seal', $raw, $opts, 'lwp' );
+        return( $self->pass_error ) if( !defined( $raw ) );
     }
-    $io->close;
+    my $io = $f->open( '>', { binmode => 'raw' }) || return( $self->pass_error( $f->error ) );
+    $io->print( $raw ) || return( $self->error( "Unable to write cookie file: $!" ) );
+    $io->close || return( $self->error( "Unable to close cookie file: $!" ) );
     return( $self );
 }
 
@@ -1672,6 +1830,7 @@ sub save_as_mozilla
     my $self = shift( @_ );
     my $file = shift( @_ ) || return( $self->error( "No database file to write cookies was specified." ) );
     my $opts = $self->_get_args_as_hash( @_ );
+    return( $self->error( "This cookie jar format does not support encryption." ) ) if( $opts->{encrypt} // $self->encrypt );
     $opts->{log_sql} //= '';
     $opts->{overwrite} //= 0;
     $opts->{rollback} //= 0;
@@ -1681,9 +1840,11 @@ sub save_as_mozilla
     $opts->{use_dbi} //= 0;
     my $sqldb = $self->new_file( $file ) || return( $self->pass_error );
     my $dbi_error;
+    my $dbi_write_attempted = 0;
     my $sqlite_bin;
     my $requires_dbi = ( CORE::exists( $opts->{use_dbi} ) && defined( $opts->{use_dbi} ) && $opts->{use_dbi} ) ? 1 : 0;
-    require version;
+    return( $self->error( "Options 'use_dbi' and 'sqlite' are mutually exclusive." ) ) if( $requires_dbi && CORE::length( $opts->{sqlite} ) );
+    $self->_load_class( 'version' ) || return( $self->pass_error );
     my $db_file_exists = $sqldb->exists;
     my $table_moz_cookies_exists = 0;
     # As of Firefox 106.0.5 (2022-11-06), the cookie table structure is:
@@ -1711,10 +1872,10 @@ CREATE TABLE moz_cookies(
 EOT
     my $core_fields = 
     {
-        name            => { type => 'TEXT', constant => 'SQL_VARCHAR' },
-        value           => { type => 'TEXT', constant => 'SQL_VARCHAR' },
-        host            => { type => 'TEXT', constant => 'SQL_VARCHAR' },
-        path            => { type => 'TEXT', constant => 'SQL_VARCHAR' },
+        name            => { type => 'TEXT',    constant => 'SQL_VARCHAR' },
+        value           => { type => 'TEXT',    constant => 'SQL_VARCHAR' },
+        host            => { type => 'TEXT',    constant => 'SQL_VARCHAR' },
+        path            => { type => 'TEXT',    constant => 'SQL_VARCHAR' },
         expiry          => { type => 'INTEGER', constant => 'SQL_INTEGER' },
         isSecure        => { type => 'INTEGER', constant => 'SQL_INTEGER' },
         sameSite        => { type => 'INTEGER', constant => 'SQL_INTEGER' },
@@ -1736,7 +1897,7 @@ EOT
         [
             [$c->name->scalar, $core_fields->{name}->{constant}, 'name'],
             [$c->value->scalar, $core_fields->{value}->{constant}, 'value'],
-            [$c->domain->scalar, $core_fields->{host}->{constant}, 'host'],
+            [( $c->host_only ? $c->domain->scalar : '.' . $c->domain->scalar ), $core_fields->{host}->{constant}, 'host'],
             [$c->path->scalar, $core_fields->{path}->{constant}, 'path'],
             [( $c->expires ? $c->expires->epoch : undef ), $core_fields->{expiry}->{constant}, 'expiry'],
             [( $c->secure ? 1 : 0 ), $core_fields->{isSecure}->{constant}, 'isSecure'],
@@ -1786,90 +1947,283 @@ EOT
 
     # If the user explicitly required the use of DBI/DBD::SQLite; or
     # the user has not explicitly required the use of DBI/DBD::SQLite nor of sqlite3 binary
-    if( $requires_dbi ||
-        ( !$opts->{use_dbi} && !$opts->{sqlite} ) )
+    if( $requires_dbi || !CORE::length( $opts->{sqlite} ) )
     {
-        eval
+        local $@;
+        # Optional modules must not trigger the error callbacks merely because
+        # they are unavailable. No imports are needed by this method.
+        my $dbi_ok = eval{ require DBI; 1 };
+        if( !$dbi_ok )
         {
-            require DBI;
-            require DBD::SQLite;
-        };
-        $dbi_error = $@ if( $@ );
-        # User explicitly required the use of DBI/DBD::SQLite, but it failed, so we return an error
-        if( defined( $dbi_error ) && exists( $opts->{use_dbi} ) && defined( $opts->{use_dbi} ) && $opts->{use_dbi} )
-        {
-            return( $self->error( "Unable to load either DBI or DBD::SQLite: $@" ) );
+            $dbi_error = "Unable to load DBI: $@";
+            return( $self->error( $dbi_error ) ) if( $requires_dbi );
+            warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
         }
-        elsif( !defined( $dbi_error ) )
+        else
         {
-            foreach my $f ( keys( %$core_fields ) )
+            $dbi_ok = eval{ require DBD::SQLite; 1 };
+            if( !$dbi_ok )
             {
-                my $code = DBI->can( $core_fields->{ $f }->{constant} ) ||
-                    die( "Invalid data type '", $core_fields->{ $f }->{constant}, "' for DBI." );
-                $core_fields->{ $f }->{constant} = $code->();
+                $dbi_error = "Unable to load DBD::SQLite: $@";
+                return( $self->error( $dbi_error ) ) if( $requires_dbi );
+                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
             }
-
-            # try-catch;
-            local $@;
-            my $err;
-            eval
+        }
+        if( $dbi_ok )
+        {
+            my( $dbh, $version_sth, $tbl_check, $drop_sth, $tbl_info_sth, $create_table_sth, $insert_sth );
+            my $transaction = 0;
+            my $cleanup = sub
             {
-                my $dbh = DBI->connect( "dbi:SQLite:dbname=${sqldb}", '', '', { RaiseError => 1, AutoCommit => 1 } ) ||
-                    die( "Unable to connect to SQLite database file ${sqldb}: ", $DBI::errstr );
+                my( $owner, $exception ) = @_;
+                local $@;
+                my @errors;
+                # Remove the callback before releasing resources, so cleanup cannot recurse.
+                $owner->_remove_error_callback( 'save_as_mozilla' );
+                for( $version_sth, $tbl_check, $drop_sth, $tbl_info_sth, $create_table_sth, $insert_sth )
+                {
+                    if( $_ )
+                    {
+                        if( $_->{Active} )
+                        {
+                            my $rv = eval{ $_->finish };
+                            push( @errors, "Error finishing SQLite statement: " . ( $@ || $_->errstr || 'Unknown error' ) ) if( $@ || !$rv );
+                        }
+                        undef( $_ );
+                    }
+                }
+                if( $dbh )
+                {
+                    if( $transaction )
+                    {
+                        my $rv = eval{ $dbh->rollback };
+                        push( @errors, "Error rolling back SQLite transaction: " . ( $@ || $dbh->errstr || 'Unknown error' ) ) if( $@ || !$rv );
+                        $transaction = 0;
+                    }
+                    my $rv = eval{ $dbh->disconnect };
+                    push( @errors, "Error disconnecting from SQLite database ${sqldb}: " . ( $@ || $dbh->errstr || 'Unknown error' ) ) if( $@ || !$rv );
+                    undef( $dbh );
+                }
+                if( $log_file && $log_file->opened )
+                {
+                    my $rv = eval{ $log_file->close };
+                    push( @errors, "Error closing SQL log file ${log_file}: " . ( $@ || $log_file->error || 'Unknown error' ) ) if( $@ || !$rv );
+                }
+                my $error = join( "\n", @errors );
+                return( $error );
+            };
+            $self->_register_error_callback( save_as_mozilla => $cleanup );
+            DBI_WRITE:
+            {
+                foreach my $f ( keys( %$core_fields ) )
+                {
+                    my $code = DBI->can( $core_fields->{ $f }->{constant} );
+                    if( !$code )
+                    {
+                        $dbi_error = join( '', "DBI has no data type '", $core_fields->{ $f }->{constant}, "'." );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+                    $core_fields->{ $f }->{constant} = $code->();
+                }
+
+                local $@;
+                $dbh = eval
+                {
+                    DBI->connect( "dbi:SQLite:dbname=${sqldb}", '', '', { RaiseError => 1, PrintError => 0, AutoCommit => 1 } );
+                };
+                if( $@ || !$dbh )
+                {
+                    $dbi_error = join( '', "Unable to connect to SQLite database file ${sqldb}: ", ( $@ || $DBI::errstr ) );
+                    return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                    warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                    last DBI_WRITE;
+                }
                 if( $opts->{log_sql} )
                 {
                     if( !$log_file->open( '>>', { binmode => 'utf-8', autoflush => 1 } ) )
                     {
-                        $err = $log_file->error;
-                        return;
+                        return( $self->error( "Unable to append to log file ${log_file}: ", $log_file->error->message ) );
                     }
-                    $dbh->sqlite_trace(sub
+                    my $trace_ok = eval
                     {
-                        my $sql = shift( @_ );
-                        $log_file->print( $sql, "\n" );
-                    });
+                        $dbh->sqlite_trace(sub
+                        {
+                            my $sql = shift( @_ );
+                            $log_file->print( $sql, "\n" );
+                        });
+                        1;
+                    };
+                    return( $self->error( "Unable to enable SQLite tracing for ${sqldb}: $@" ) ) if( !$trace_ok );
                 }
                 my $rv;
                 my $version_sql = q{SELECT sqlite_version()};
-                my $version_sth = $dbh->prepare( $version_sql ) ||
-                    die( "Errror preparing sql query to get the SQLite driver version: ", $dbh->errstr, "\nSQL query was ${version_sql}" );
-                $rv = $version_sth->execute() ||
-                    die( "Errror executing sql query to get the SQLite driver version: ", $version_sth->errstr, "\nSQL query was ${version_sql}" );
-                my $sqlite_version = $version_sth->fetchrow;
-                $version_sth->finish;
-                my $sql_v = version->parse( $sqlite_version );
+                $version_sth = eval{ $dbh->prepare( $version_sql ) };
+                if( $@ || !$version_sth )
+                {
+                    $dbi_error = join( '', "Error preparing a sql query to get the SQLite driver version: ", ( $@ || $dbh->errstr ), "\nSQL query was ${version_sql}" );
+                    return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                    warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                    last DBI_WRITE;
+                }
+                $rv = eval{ $version_sth->execute };
+                if( $@ || !$rv )
+                {
+                    $dbi_error = join( '', "Error executing a sql query to get the SQLite driver version: ", ( $@ || $version_sth->errstr ), "\nSQL query was ${version_sql}" );
+                    return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                    warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                    last DBI_WRITE;
+                }
+                my $sqlite_version = eval{ $version_sth->fetchrow };
+                if( $@ || !defined( $sqlite_version ) )
+                {
+                    $dbi_error = join( '', "Error retrieving the SQLite driver version: ", ( $@ || $version_sth->errstr ) );
+                    return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                    warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                    last DBI_WRITE;
+                }
+
+                $rv = eval
+                {
+                    $version_sth->finish;
+                };
+                if( $@ || !$rv )
+                {
+                    $dbi_error = join( '', "Error finishing the query to retrieve the SQLite driver version: ", ( $@ || $version_sth->errstr ) );
+                    return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                    warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                    last DBI_WRITE;
+                }
+                undef( $version_sth );
+                my $sql_v = eval{ version->parse( $sqlite_version ) };
+                if( $@ || !defined( $sql_v ) )
+                {
+                    $dbi_error = "Invalid SQLite driver version '${sqlite_version}': " . ( $@ || 'Unknown error' );
+                    return( $self->error( $dbi_error ) ) if( $requires_dbi );
+                    warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                    last DBI_WRITE;
+                }
+
+                if( $opts->{rollback} )
+                {
+                    $rv = eval{ $dbh->begin_work };
+                    if( $@ || !$rv )
+                    {
+                        $dbi_error = "Unable to begin SQLite transaction for ${sqldb}: " . ( $@ || $dbh->errstr || 'Unknown error' );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+                    $transaction = 1;
+                }
 
                 if( $db_file_exists )
                 {
                     # my $tbl_check = $dbh->table_info( undef, undef, 'moz_cookies', 'TABLE' ) ||
-                    my $tbl_check = $dbh->prepare( q{SELECT name FROM sqlite_master WHERE type IN ('table') AND name IS 'moz_cookies'} ) ||
-                        die( "Error preparing sql query to check for existence of table 'moz_cookies' in SQLite database file ${sqldb}: ", $dbh->errstr );
-                    $rv = $tbl_check->execute || die( "Error executing query to check existence of table 'moz_cookies': ", $tbl_check->errstr );
-                    $table_moz_cookies_exists = $tbl_check->fetchrow;
-                    $tbl_check->finish;
+                    $tbl_check = eval{ $dbh->prepare( q{SELECT name FROM sqlite_master WHERE type IN ('table') AND name IS 'moz_cookies'} ) };
+                    if( $@ || !$tbl_check )
+                    {
+                        $dbi_error = join( '', "Error preparing a sql query to check for existence of table 'moz_cookies' in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ) );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+                    $rv = eval{ $tbl_check->execute };
+                    if( $@ || !$rv )
+                    {
+                        $dbi_error = join( '', "Error executing a query to check existence of table 'moz_cookies': ", ( $@ || $tbl_check->errstr ) );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+                    $table_moz_cookies_exists = eval{ $tbl_check->fetchrow };
+                    if( $@ )
+                    {
+                        $dbi_error = join( '', "Error checking for the existence of table moz_cookies in SQLite database ${sqldb}: $@" );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+
+                    $rv = eval
+                    {
+                        $tbl_check->finish;
+                    };
+                    if( $@ || !$rv )
+                    {
+                        $dbi_error = join( '', "Error finishing the query to check for the existence of table moz_cookies: ", ( $@ || $tbl_check->errstr ) );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+                    undef( $tbl_check );
+
                     if( $table_moz_cookies_exists )
                     {
                         # Drop the table altogether
                         if( $opts->{overwrite} )
                         {
                             my $drop_sql = q{DROP TABLE moz_cookies};
-                            my $drop_sth = $dbh->prepare( $drop_sql ) ||
-                                die( "Error preparing query to drop existing table moz_cookies in SQLIte database file ${sqldb}: ", $dbh->errstr, "\nSQL query was ${$drop_sql}" );
-                            $rv = $drop_sth->execute() ||
-                                die( "Error executing query to drop existing table moz_cookies in SQLIte database file ${sqldb}: ", $drop_sth->errstr, "\nSQL query was ${$drop_sql}" );
-                            $drop_sth->finish;
+                            $drop_sth = eval{ $dbh->prepare( $drop_sql ) };
+                            if( $@ || !$drop_sth )
+                            {
+                                $dbi_error = join( '', "Error preparing a query to drop existing table moz_cookies in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ), "\nSQL query was ${drop_sql}" );
+                                return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                                last DBI_WRITE;
+                            }
+                            $dbi_write_attempted = 1;
+                            $rv = eval{ $drop_sth->execute };
+                            if( $@ || !$rv )
+                            {
+                                $dbi_error = join( '', "Error executing a query to drop existing table moz_cookies in SQLite database file ${sqldb}: ", ( $@ || $drop_sth->errstr ), "\nSQL query was ${drop_sql}" );
+                                return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                                last DBI_WRITE;
+                            }
+                            undef( $drop_sth );
                             $table_moz_cookies_exists = 0;
                         }
                         else
                         {
                             # PRAGMA table_info() returns cid, name, type, notnull, dflt_value, pk
                             my $tbl_info_sql = q{PRAGMA TABLE_INFO(moz_cookies)};
-                            my $tbl_info_sth = $dbh->prepare( $tbl_info_sql ) ||
-                                die( "Error while trying to prepare query to get the existing table 'moz_cookies' information: ", $dbh->errstr, "\nSQL query is: ${tbl_info_sql}" );
-                            $rv = $tbl_info_sth->execute ||
-                                die( "Error while trying to execute query to get the existing table 'moz_cookies' information: ", $tbl_info_sth->errstr, "\nSQL query is: ${tbl_info_sql}" );
-                            my $all = $tbl_info_sth->fetchall_arrayref( {} );
-                            $tbl_info_sth->finish;
+                            $tbl_info_sth = eval{ $dbh->prepare( $tbl_info_sql ) };
+                            if( $@ || !$tbl_info_sth )
+                            {
+                                $dbi_error = join( '', "Error while trying to prepare query to get the existing table 'moz_cookies' information: ", ( $@ || $dbh->errstr ), "\nSQL query is: ${tbl_info_sql}" );
+                                return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                                last DBI_WRITE;
+                            }
+                            $rv = eval{ $tbl_info_sth->execute };
+                            if( $@ || !$rv )
+                            {
+                                $dbi_error = join( '', "Error while trying to execute a query to get the existing table 'moz_cookies' information: ", ( $@ || $tbl_info_sth->errstr ), "\nSQL query is: ${tbl_info_sql}" );
+                                return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                                last DBI_WRITE;
+                            }
+                            my $all = eval{ $tbl_info_sth->fetchall_arrayref({}) };
+                            if( $@ || !defined( $all ) )
+                            {
+                                $dbi_error = join( '', "Error retrieving the existing table 'moz_cookies' information from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $tbl_info_sth->errstr ) );
+                                return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                                last DBI_WRITE;
+                            }
+
+                            $rv = eval{ $tbl_info_sth->finish };
+                            if( $@ || !$rv )
+                            {
+                                $dbi_error = join( '', "Error finishing the query to retrieve the existing table 'moz_cookies' information from SQLite mozilla cookies database ${sqldb}: ", ( $@ || $tbl_info_sth->errstr ) );
+                                return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                                warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                                last DBI_WRITE;
+                            }
+                            undef( $tbl_info_sth );
+
                             # Check existing table field for missing fields
                             my $fields = {};
                             foreach my $this ( @$all )
@@ -1891,26 +2245,54 @@ EOT
                             }
                             if( scalar( @$missing ) || scalar( @$bad_datatype ) )
                             {
-                                $self->error( sprintf( "Found an existing SQLite database file ${sqldb} with a table 'moz_cookies', but found %d missing fields (%s) and %d fields with inappropriate data type (%s)", scalar( @$missing ), join( ', ', @$missing ), scalar( @$bad_datatype ), join( ', ', @$bad_datatype ) ) );
-                                $err = $self->error;
-                                return;
+                                $dbi_error = join( '', sprintf( "Found an existing SQLite database file ${sqldb} with a table 'moz_cookies', but found %d missing fields (%s) and %d fields with inappropriate data type (%s)", scalar( @$missing ), join( ', ', @$missing ), scalar( @$bad_datatype ), join( ', ', @$bad_datatype ) ) );
+                                return( $self->error( $dbi_error ) );
                             }
                         }
                     }
                 }
 
-                my $errors = [];
-                my $insert_sth;
+                my $insert_sql;
                 # Create the table if it does not exist
                 if( !$table_moz_cookies_exists )
                 {
-                    my $create_table_sth = $dbh->prepare( $create_table_sql ) ||
-                        die( "Error preparing query to create table moz_cookies in SQLite database file ${sqldb}: ", $dbh->errstr, "\nSQL query was: ${create_table_sql}" );
-                    my $rv = $create_table_sth->execute() ||
-                        die( "Error executing query to create table moz_cookies in SQLite database file ${sqldb}: ", $create_table_sth->errstr, "\nSQL query was: ${create_table_sql}" );
-                    $create_table_sth->finish;
-                    $insert_sth = $dbh->prepare( $insert_ignore_sql ) ||
-                        die( "Error preparing the sql query to add/ignore cookies to 'moz_cookies' in SQLite database file ${sqldb}: ", $dbh->errstr, "\nSQL query was: ${insert_ignore_sql}" );
+                    $create_table_sth = eval{ $dbh->prepare( $create_table_sql ) };
+                    if( $@ || !$create_table_sth )
+                    {
+                        $dbi_error = join( '', "Error preparing a query to create table moz_cookies in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ), "\nSQL query was: ${create_table_sql}" );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+                    $dbi_write_attempted = 1;
+                    $rv = eval{ $create_table_sth->execute };
+                    if( $@ || !$rv )
+                    {
+                        $dbi_error = join( '', "Error executing a query to create table moz_cookies in SQLite database file ${sqldb}: ", ( $@ || $create_table_sth->errstr ), "\nSQL query was: ${create_table_sql}" );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+
+                    $rv = eval{ $create_table_sth->finish };
+                    if( $@ || !$rv )
+                    {
+                        $dbi_error = join( '', "Error finishing the query to create table moz_cookies in SQLite database file ${sqldb}: ", ( $@ || $create_table_sth->errstr ), "\nSQL query was: ${create_table_sql}:" );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
+
+                    $insert_sql = $insert_ignore_sql;
+
+                    $insert_sth = eval{ $dbh->prepare( $insert_sql ) };
+                    if( $@ || !$insert_sth )
+                    {
+                        $dbi_error = join( '', "Error preparing the sql query to add/ignore cookies to 'moz_cookies' in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ), "\nSQL query was: ${insert_ignore_sql}" );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
                 }
                 # or update the data
                 else
@@ -1919,146 +2301,139 @@ EOT
                     # if version is greater or equal to 3.24.0 we can do upsert, otherwise we do insert replace
                     if( $can_do_upsert )
                     {
-                        $insert_sth = $dbh->prepare( $upsert_sql ) ||
-                            die( "Error preparing the sql query to add cookies to 'moz_cookies' in SQLite database file ${sqldb}: ", $dbh->errstr, "\nSQL query was: ${upsert_sql}" );
+                        $insert_sql = $upsert_sql;
+                        $insert_sth = eval{ $dbh->prepare( $insert_sql ) };
+                        if( $@ || !$insert_sth )
+                        {
+                            $dbi_error = join( '', "Error preparing the sql query to add cookies to 'moz_cookies' in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ), "\nSQL query was: ${upsert_sql}" );
+                            return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                            warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                            last DBI_WRITE;
+                        }
                     }
                     else
                     {
-                        $insert_sth = $dbh->prepare( $insert_replace_sql ) ||
-                            die( "Error preparing the sql query to add/replace cookies to 'moz_cookies' in SQLite database file ${sqldb}: ", $dbh->errstr, "\nSQL query was: ${insert_replace_sql}" );
+                        $insert_sql = $insert_replace_sql;
+                        $insert_sth = eval{ $dbh->prepare( $insert_sql ) };
+                        if( $@ || !$insert_sth )
+                        {
+                            $dbi_error = join( '', "Error preparing the sql query to add/replace cookies to 'moz_cookies' in SQLite database file ${sqldb}: ", ( $@ || $dbh->errstr ), "\nSQL query was: ${insert_replace_sql}" );
+                            return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                            warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                            last DBI_WRITE;
+                        }
                     }
                 }
 
                 # NOTE: call to scan() must be after setting $can_do_upsert
-                $self->scan( $get_cookies );
-
-                if( $opts->{rollback} )
-                {
-                    $dbh->begin_work;
-                }
+                return( $self->pass_error ) if( !defined( $self->scan( $get_cookies ) ) );
 
                 foreach my $c ( @$cookies )
                 {
-                    eval
+                    for( my $i = 0; $i < scalar( @$c ); $i++ )
                     {
-                        for( my $i = 0; $i < scalar( @$c ); $i++ )
+                        $rv = eval{ $insert_sth->bind_param( $i + 1, $c->[$i]->[0], $c->[$i]->[1] ) };
+                        if( $@ || !$rv )
                         {
-                            $insert_sth->bind_param( $i + 1, $c->[$i]->[0], $c->[$i]->[1] ) ||
-                                die( "Error binding parameter No. ", ( $i + 1 ), " with value '", $c->[$i]->[0], "': ", $insert_sth->errstr );
-                        }
-                        $rv = $insert_sth->execute() || 
-                            die( "Failed to execute query to insert cookie '", $c->name->scalar, "' -> ", $insert_sth->errstr, "\nQuery was ${insert_ignore_sql}" );
-                    };
-                    if( $@ )
-                    {
-                        # offset 0 -> name, offset 2 -> domain
-                        push( @$errors, [$c->[0], $c->[2], $@] );
-                        if( $opts->{rollback} )
-                        {
-                            $dbh->rollback;
-                            last;
+                            $dbi_error = join( '', "Error binding parameter No. ", ( $i + 1 ), " for field '", $c->[$i]->[2], "': ", ( $@ || $insert_sth->errstr ) );
+                            return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                            warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                            last DBI_WRITE;
                         }
                     }
+                    $dbi_write_attempted = 1;
+                    $rv = eval{ $insert_sth->execute };
+                    if( $@ || !$rv )
+                    {
+                        $dbi_error = join( '', "Failed to execute a query to insert cookie '", $c->[0]->[0], "' -> ", ( $@ || $insert_sth->errstr ), "\nQuery was ${insert_sql}" );
+                        return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                        warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                        last DBI_WRITE;
+                    }
                 }
-                $insert_sth->finish;
-                $dbh->disconnect;
-            };
-            if( $@ )
-            {
-                if( $requires_dbi )
+
+                $rv = eval{ $insert_sth->finish };
+                if( $@ || !$rv )
                 {
-                    return( $self->error( "Error trying to save mozilla cookies to SQLite database ${sqldb} using DBI: $@" ) );
+                    $dbi_error = join( '', "Error finishing the query insert cookie: ", ( $@ || $insert_sth->errstr ) );
+                    return( $self->error( $dbi_error ) ) if( $requires_dbi || ( $dbi_write_attempted && !$transaction ) );
+                    warn( $dbi_error ) if( $self->_is_warnings_enabled( 'Cookie' ) );
+                    last DBI_WRITE;
                 }
-                else
+                undef( $insert_sth );
+                if( $transaction )
                 {
-                    $dbi_error = $@;
-                    warn( "Non fatal error occurred while trying to save mozilla cookies to SQLite database ${sqldb} using DBI: $@\n" ) if( $self->_warnings_is_enabled );
+                    $rv = eval{ $dbh->commit };
+                    return( $self->error( "Unable to commit SQLite transaction for ${sqldb}: ", ( $@ || $dbh->errstr || 'Unknown error' ) ) ) if( $@ || !$rv );
+                    $transaction = 0;
                 }
-            }
-            return( $self->pass_error( $err ) ) if( defined( $err ) );
-        }
+            } # End of DBI_WRITE block
+            # A fallback must not run until all statements and the connection have
+            # been released and any active transaction has been rolled back.
+            my $cleanup_error = $cleanup->( $self );
+            return( $self->error( join( "\n", grep{ defined( $_ ) && CORE::length( $_ ) } ( $dbi_error, $cleanup_error ) ) ) ) if( CORE::length( $cleanup_error ) );
+        } # End of $dbi_ok
     }
 
-    # If the user did not require exclusively the use of DBI, but required the use of sqlite3 binary
-    # the user did not require the use of DBI nor the use of sqlite3 binary
-    if( ( defined( $dbi_error ) && !$requires_dbi ) ||
-        ( exists( $opts->{sqlite} ) && defined( $opts->{sqlite} ) && CORE::length( $opts->{sqlite} ) ) )
+    # Use sqlite3 when explicitly selected or when DBI failed without leaving
+    # changes that cannot be rolled back.
+    if( !$requires_dbi && ( defined( $dbi_error ) || CORE::length( $opts->{sqlite} ) ) )
     {
+        my $fallback_context = defined( $dbi_error ) ? "\nPrevious DBI failure: $dbi_error" : '';
         # If the user required specific sqlite3 binary
         if( exists( $opts->{sqlite} ) && defined( $opts->{sqlite} ) && CORE::length( $opts->{sqlite} ) )
         {
             if( !-e( $opts->{sqlite} ) )
             {
-                return( $self->error( "sqlite3 binary path provided \"$opts->{sqlite}\" does not exist." ) );
+                return( $self->error( "sqlite3 binary path provided \"$opts->{sqlite}\" does not exist.", $fallback_context ) );
             }
             elsif( !-x( $opts->{sqlite} ) )
             {
-                return( $self->error( "sqlite3 binary path provided \"$opts->{sqlite}\" is not executable by user id $>" ) );
+                return( $self->error( "sqlite3 binary path provided \"$opts->{sqlite}\" is not executable by user id $>", $fallback_context ) );
             }
             $sqlite_bin = $opts->{sqlite};
         }
         else
         {
-            require File::Which;
+            $self->_load_class( 'File::Which' ) || return( $self->pass_error );
             my $bin = File::Which::which( 'sqlite3' );
             if( !defined( $bin ) )
             {
-                return( $self->error( "DBI and/or DBD::SQLite modules are not installed and I could not find thr sqlite3 binary anywhere." ) );
+                return( $self->error( "Unable to find the sqlite3 binary after DBI failed: ", ( $dbi_error // 'Unknown error' ) ) );
             }
             $sqlite_bin = $bin;
         }
 
+        # Discard any rows collected by a failed DBI attempt.
+        $cookies = [];
+        $can_do_upsert = 0;
         my $fh;
         # Get SQLite version
         # open( $fh, '-|', $sqlite_bin, "SELECT sqlite_version()" ) ||
-        open( $fh, '-|', $sqlite_bin, "--version" ) ||
-            return( $self->error( "Failed to execute sqlite3 binary ${sqlite_bin} to get its version number: $!" ) );
+        open( $fh, '-|', $sqlite_bin, '-batch', '-init', Module::Generic::File->devnull, '--version' ) ||
+            return( $self->error( "Failed to execute sqlite3 binary ${sqlite_bin} to get its version number: $!", $fallback_context ) );
         my $sqlite_version = <$fh>;
-        my $sql_v;
-        if( defined( $sqlite_version ) )
-        {
-            chomp( $sqlite_version );
-            $sqlite_version = [split( /[[:blank:]\h]+/, $sqlite_version )]->[0];
-            $sql_v = version->parse( $sqlite_version );
-            close( $fh );
-        }
+        close( $fh ) || return( $self->error( "sqlite3 failed to report its version (status $?).", $fallback_context ) );
+        # SQLite releases before 3.9.0 could have a fourth version component.
+        return( $self->error( "Invalid sqlite3 version output.", $fallback_context ) ) if( !defined( $sqlite_version ) || $sqlite_version !~ /\A([0-9]+(?:\.[0-9]+){2,3})(?:\s|\z)/ );
+        my $version_string = $1;
+        local $@;
+        my $sql_v = eval{ version->parse( $version_string ) };
+        return( $self->error( "Invalid sqlite3 version '${version_string}': ", ( $@ || 'Unknown error' ), $fallback_context ) ) if( $@ || !defined( $sql_v ) );
 
-        # Check if table moz_cookies exists
-        open( $fh, '-|', $sqlite_bin, "${sqldb}", "SELECT name FROM sqlite_master WHERE type IN ('table') AND name IS 'moz_cookies'" ) ||
-            return( $self->error( "Failed to execute sqlite3 binary ${sqlite_bin} to check if table moz_cookies exists: $!" ) );
+        # Check if table moz_cookies exists, independently of the user's SQLite startup file.
+        open( $fh, '-|', $sqlite_bin, '-batch', '-init', Module::Generic::File->devnull, '-noheader', '-list', "${sqldb}", "SELECT name FROM sqlite_master WHERE type IN ('table') AND name IS 'moz_cookies'" ) ||
+            return( $self->error( "Failed to execute sqlite3 binary ${sqlite_bin} to check if table moz_cookies exists: $!", $fallback_context ) );
         # chomp( $table_moz_cookies_exists = <$fh> );
         $table_moz_cookies_exists = <$fh>;
         $table_moz_cookies_exists //= '';
         chomp( $table_moz_cookies_exists );
-        close( $fh );
+        close( $fh ) || return( $self->error( "sqlite3 failed to check the Mozilla cookie database (status $?).", $fallback_context ) );
 
-        # Now, get the data to save
-        open( $fh, '|-', $sqlite_bin, '--bail', "${sqldb}" ) ||
-            return( $self->error( "Failed to execute sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!" ) );
-        $fh->autoflush;
-        if( $opts->{log_sql} )
-        {
-            print( $fh ".trace ${log_file}\n" ) ||
-                return( $self->error( "Failed to print sqlite command to enable logging to file ${log_file}: $!" ) );
-        }
-        if( $table_moz_cookies_exists && $opts->{overwrite} )
-        {
-            print( $fh "DROP TABLE IF EXISTS moz_cookies;\n" ) ||
-                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!" ) );
-            $table_moz_cookies_exists = 0;
-        }
-
-        if( $opts->{rollback} )
-        {
-            print( $fh "BEGIN TRANSACTION;\n" ) ||
-                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!" ) );
-        }
+        # Prepare and validate the SQL before starting the SQLite writer.
         my $template;
-        if( !$table_moz_cookies_exists )
+        if( !$table_moz_cookies_exists || $opts->{overwrite} )
         {
-            chomp( $create_table_sql );
-            print( $fh "${create_table_sql};\n" ) ||
-                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!" ) );
             $template = $insert_ignore_sql;
         }
         else
@@ -2077,23 +2452,65 @@ EOT
         chomp( $template );
         # This stores the data in $cookies array reference
         # NOTE: call to scan() must be after setting $can_do_upsert
-        $self->scan( $get_cookies );
-        my $row = $cookies->[0];
-        foreach my $ref ( @$row )
-        {
-            if( $core_fields->{ $ref->[2] }->{constant} eq 'SQL_INTEGER' )
-            {
-                $template =~ s/\?/%s/;
-            }
-            else
-            {
-                $template =~ s/\?/'%s'/;
-            }
-        }
-
+        return( $self->pass_error ) if( !defined( $self->scan( $get_cookies ) ) );
+        $template =~ s/\?/%s/g;
+        $self->_load_class( 'Encode' ) || return( $self->pass_error );
+        my @statements;
         foreach my $row ( @$cookies )
         {
-            my $sql = sprintf( $template, map( $_->[0], @$row ) );
+            my @values;
+            foreach my $ref ( @$row )
+            {
+                my( $value, undef, $field ) = @$ref;
+                if( !defined( $value ) )
+                {
+                    push( @values, 'NULL' );
+                }
+                elsif( $core_fields->{ $field }->{type} eq 'INTEGER' )
+                {
+                    return( $self->error( "Invalid integer for SQLite field '$field'.", $fallback_context ) ) if( $value !~ /\A-?[0-9]+\z/ );
+                    push( @values, $value );
+                }
+                else
+                {
+                    # Encode text as a hexadecimal SQL literal, never as shell input.
+                    $value = Encode::encode_utf8( $value ) if( utf8::is_utf8( $value ) );
+                    push( @values, "CAST(X'" . unpack( 'H*', $value ) . "' AS TEXT)" );
+                }
+            }
+            push( @statements, sprintf( $template, @values ) );
+        }
+
+        # Now, write the validated data to the database
+        local $SIG{PIPE} = 'IGNORE';
+        open( $fh, '|-', $sqlite_bin, '-batch', '-init', Module::Generic::File->devnull, '-bail', "${sqldb}" ) ||
+            return( $self->error( "Failed to execute sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!", $fallback_context ) );
+        $fh->autoflush;
+        if( $opts->{log_sql} )
+        {
+            print( $fh ".trace ${log_file}\n" ) ||
+                return( $self->error( "Failed to print sqlite command to enable logging to file ${log_file}: $!", $fallback_context ) );
+        }
+        if( $opts->{rollback} )
+        {
+            print( $fh "BEGIN TRANSACTION;\n" ) ||
+                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!", $fallback_context ) );
+        }
+        if( $table_moz_cookies_exists && $opts->{overwrite} )
+        {
+            print( $fh "DROP TABLE IF EXISTS moz_cookies;\n" ) ||
+                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!", $fallback_context ) );
+            $table_moz_cookies_exists = 0;
+        }
+
+        if( !$table_moz_cookies_exists )
+        {
+            chomp( $create_table_sql );
+            print( $fh "${create_table_sql};\n" ) ||
+                return( $self->error( "Failed to print sql commands to create moz_cookies in database ${sqldb}: $!", $fallback_context ) );
+        }
+        foreach my $sql ( @statements )
+        {
             print( $fh "${sql};\n" ) || do
             {
                 my $err = $!;
@@ -2101,23 +2518,23 @@ EOT
                 {
                     print( $fh "ROLLBACK TRANSACTION;\n" );
                 }
-                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: ${err}" ) );
+                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: ${err}", $fallback_context ) );
             };
         }
 
         if( $opts->{rollback} )
         {
             print( $fh "END TRANSACTION;\n" ) ||
-                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!" ) );
+                return( $self->error( "Failed to print sql commands to sqlite3 binary ${sqlite_bin} to save all mozilla cookies to database ${sqldb}: $!", $fallback_context ) );
         }
-        close( $fh );
+        close( $fh ) || return( $self->error( "sqlite3 failed to save the Mozilla cookie database (status $?).", $fallback_context ) );
     }
 
     if( $opts->{log_sql} && 
         defined( $log_file ) &&
         $log_file->opened )
     {
-        $log_file->close;
+        $log_file->close || return( $self->pass_error( $log_file->error ) );
     }
     return( $self );
 }
@@ -2126,10 +2543,19 @@ sub save_as_netscape
 {
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
+    return( $self->error( "This cookie jar format does not support encryption." ) ) if( $opts->{encrypt} // $self->encrypt );
     $opts->{file} //= '';
     $opts->{skip_discard} //= 0;
     $opts->{skip_expired} //= 0;
     return( $self->error( "No file to write cookies was specified." ) ) if( !$opts->{file} );
+    # A Netscape record occupies one line with tab-separated fields.
+    foreach my $c ( @{$self->_cookies} )
+    {
+        foreach my $field ( qw( domain path name value ) )
+        {
+            return( $self->error( "Cookie field '$field' cannot be safely represented in a Netscape cookie file." ) ) if( $c->$field->defined && $c->$field =~ /[\x00-\x1f\x7f]/ );
+        }
+    }
     my $f = $self->new_file( $opts->{file} ) || return( $self->pass_error );
     my $io = $f->open( '>', { binmode => 'utf-8' }) || 
         return( $self->error( "Unable to write cookies to file \"$opts->{file}\": ", $f->error ) );
@@ -2140,8 +2566,8 @@ sub save_as_netscape
         my $c = shift( @_ );
         return(1) if( $c->discard && $opts->{skip_discard} );
         return(1) if( $c->expires && $c->expires < $now && $opts->{skip_expired} );
-        my @temp = ( $c->domain );
-        push( @temp, $c->domain->substr( 1, 1 ) eq '.' ? 'TRUE' : 'FALSE' );
+        my @temp = ( $c->host_only ? $c->domain->scalar : '.' . $c->domain->scalar );
+        push( @temp, $c->host_only ? 'FALSE' : 'TRUE' );
         push( @temp, $c->path );
         push( @temp, $c->secure ? 'TRUE' : 'FALSE' );
         push( @temp, $c->expires->epoch );
@@ -2167,19 +2593,21 @@ sub set
     return( $self->error( "No cookie name was provided to set." ) ) if( !$c->name->length );
     return( $self->error( "Cookie value should be an object." ) ) if( !Scalar::Util::blessed( $c ) );
     return( $self->error( "Cookie object does not have any as_string method." ) ) if( !$c->can( 'as_string' ) );
+    my $value = $c->as_string;
+    return( $self->pass_error( $c->error ) ) if( !defined( $value ) );
     $opts->{response} //= '';
     my $r = $self->request;
     if( $r )
     {
-        $r->err_headers_out->add( 'Set-Cookie', $c->as_string );
+        $r->err_headers_out->add( 'Set-Cookie', $value );
     }
     elsif( $opts->{response} && $self->_is_object( $opts->{response} ) && $opts->{response}->can( 'header' ) )
     {
-        $opts->{response}->header( 'Set-Cookie' => $c->as_string );
+        $opts->{response}->header( 'Set-Cookie' => $value );
     }
     else
     {
-        return( "Set-Cookie: " . $c->as_string );
+        return( "Set-Cookie: " . $value );
     }
     return( $self );
 }
@@ -2214,7 +2642,9 @@ sub _autosave
         my $saved;
         if( $encrypt )
         {
+            return( $self->error( "Encryption is supported only for JSON and LWP cookie jars." ) ) if( $type !~ /\A(?:json|lwp)\z/ );
             $saved = $unloader->( $self, $file,
+                encrypt => 1,
                 algo => $self->algo,
                 key  => $self->secret,
             );
@@ -2236,74 +2666,30 @@ sub _autosave
 
 sub _cookies { return( shift->_set_get_array_as_object( '_cookies', @_ ) ); }
 
+# The same authenticated encryption format is used for cookies and cookie jars.
+sub _crypt_data
+{
+    my( $self, $operation, $data, $opts, $format ) = @_;
+    my $key = $opts->{key} // $self->secret;
+    my $algo = $opts->{algo} || $self->algo || 'AES';
+    $self->_load_class( 'Cookie::Crypto' ) || return( $self->pass_error );
+    my $result = $operation eq 'seal'
+        ? Cookie::Crypto->seal( $data, $key, $algo, "jar:$format" )
+        : Cookie::Crypto->unseal( $data, $key, $algo, "jar:$format" );
+    return( $self->pass_error( Cookie::Crypto->error ) ) if( !defined( $result ) );
+    return( $result );
+}
+
 sub _domain_match
 {
     my $self   = shift( @_ );
     my $host   = lc( shift( @_ ) // '' );
     my $domain = lc( shift( @_ ) // '' );
+    return(0) if( !CORE::length( $host ) || !CORE::length( $domain ) );
     return(1) if( $host eq $domain );
-    return(1) if( $host =~ /\.\Q$domain\E$/ );
+    return(0) if( $self->_is_ip( $host ) );
+    return(1) if( $host =~ /\.\Q$domain\E\z/ );
     return(0);
-}
-
-sub _encrypt_objects
-{
-    my $self = shift( @_ );
-    my( $key, $algo, $iv ) = @_;
-    return( $self->error( "Key provided is empty!" ) ) if( !defined( $key ) || !CORE::length( "$key" ) );
-    return( $self->error( "No algorithm was provided to encrypt cookie value. You can choose any <NAME> for which there exists Crypt::Cipher::<NAME>" ) ) if( !defined( $algo ) || !CORE::length( "$algo" ) );
-    $self->_load_class( 'Crypt::Mode::CBC', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-    $self->_load_class( 'Bytes::Random::Secure' ) || return( $self->pass_error );
-    # try-catch
-    local $@;
-    my $crypt = eval
-    {
-        Crypt::Mode::CBC->new( "$algo" );
-    };
-    if( $@ )
-    {
-        return( $self->error( "Error getting the encryption objects for algorithm \"$algo\": $@" ) );
-    }
-    $crypt or return( $self->error( "Unable to create a Crypt::Mode::CBC object." ) );
-
-    my $class = "Crypt::Cipher::${algo}";
-    $self->_load_class( $class ) || return( $self->pass_error );
-
-    my( $key_len, $block_len );
-    eval
-    {
-        $key_len = $class->keysize;
-        $block_len = $class->blocksize;
-    };
-    if( $@ )
-    {
-        return( $self->error( "Error getting the encryption key and block size for algorithm \"$algo\": $@" ) );
-    }
-    return( $self->error( "The size of the key provided (", CORE::length( $key ), ") does not match the minimum key size required for this algorithm \"$algo\" (${key_len})." ) ) if( CORE::length( $key ) < $key_len );
-    # Generate an "IV", i.e. Initialisation Vector based on the required block size
-    if( defined( $iv ) && CORE::length( "$iv" ) )
-    {
-        if( CORE::length( $iv ) != $block_len )
-        {
-            return( $self->error( "The Initialisation Vector provided for cookie encryption has a length (", CORE::length( $iv ), ") which does not match the algorithm ($algo) size requirement ($block_len). Please refer to the Cookie::Jar package documentation." ) );
-        }
-    }
-    else
-    {
-        $iv = eval
-        {
-            Bytes::Random::Secure::random_bytes( $block_len );
-        };
-        if( $@ )
-        {
-            return( $self->error( "Error trying to get $block_len secure random bytes: $@" ) );
-        }
-        # Save it for decryption
-        $self->_initialisation_vector( $iv );
-    }
-    my $key_pack = pack( 'H' x $key_len, $key );
-    my $iv_pack  = pack( 'H' x $block_len, $iv );
-    return({ 'crypt' => $crypt, key => $key_pack, iv => $iv_pack });
 }
 
 sub _index { return( shift->_set_get_hash_as_mix_object( '_index', @_ ) ); }
@@ -2439,7 +2825,6 @@ Cookie::Jar - Cookie Jar Class for Server & Client
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
     # Load cookies from encrypted file
@@ -2447,7 +2832,6 @@ Cookie::Jar - Cookie Jar Class for Server & Client
     {
         decrypt => 1,
         key => $key,
-        iv  => $iv,
         algo => 'AES'
     }) || die( $jar->error );
 
@@ -2460,7 +2844,7 @@ Cookie::Jar - Cookie Jar Class for Server & Client
         # True by default
         autosave => 1,
         encrypt => 1,
-        secret => 'My big secret',
+        secret => $key,
         algo => 'AES',
     ) || die( Cookie::Jar->error );
 
@@ -2471,7 +2855,7 @@ Cookie::Jar - Cookie Jar Class for Server & Client
 
 =head1 VERSION
 
-    v0.4.0
+    v0.5.0
 
 =head1 DESCRIPTION
 
@@ -2675,7 +3059,7 @@ If the code return C<undef>, it will end the loop, and if the code returns true,
 
 Boolean. Sets or gets the boolean value for whether to encrypt or not the cookie jar when saving it, or whether to decrypt it when loading cookies from it.
 
-This defaults to false.
+This defaults to false. Encryption is supported for JSON and LWP jars. The option is honoured when automatically loading and saving the jar. Earlier encrypted files cannot be loaded with the new authenticated format. See L</save>.
 
 =head2 exists
 
@@ -2689,7 +3073,7 @@ Provided with a response object, such as, but not limited to L<HTTP::Response>, 
 
 As per the L<rfc6265, section 5.3.11 specifications|https://datatracker.ietf.org/doc/html/rfc6265#section-5.3> if there are duplicate cookies for the same domain and path, only the last one will be retained.
 
-If the cookie received does not contain any C<Domain> specification, then, in line with rfc6265 specifications, it will take the root of the current domain as the default domain value. Since finding out what is the root for a domain name is a non-trivial exercise, this method relies on L<Cookie::Domain>.
+If the cookie received does not contain any C<Domain> specification, it is restricted to the exact request host, in accordance with RFC 6265. Explicit domain attributes are checked against the request host and the public suffix list provided by L<Cookie::Domain>.
 
 =head2 extract_cookies
 
@@ -2707,7 +3091,7 @@ The following options are supported:
 
 =item * C<host>
 
-If provided, it will be used to find out the host's root domain, and to set the cookie object C<domain> property if none is specified in the cookie string.
+If provided, it is used to validate an explicit domain attribute, or to set the exact host as the cookie domain when the attribute is omitted.
 
 =item * C<path>
 
@@ -2783,11 +3167,15 @@ Provided with a host and an optional hash or hash reference of parameters, and t
 
 If a C<sort> parameter has been provided and its value is true, this will sort the cookies by path alphabetically. If the sort value exists, but is false, this will sort the cookies by path but in a reverse alphabetical order.
 
-By default, the cookies are sorted.
+By default, the cookies are sorted. Set C<with_subdomain> to true to include applicable parent-domain cookies. Host-only cookies are always restricted to their exact host.
 
 =head2 host
 
 Sets or gets the default host. This is especially useful for cookies repository used on the server side.
+
+=head2 iv
+
+Sets or gets the legacy initialisation vector property. This property is retained for API compatibility but is no longer used for encryption or decryption. Each encryption generates a fresh random IV, which is stored in the authenticated envelope.
 
 =head2 key
 
@@ -2810,7 +3198,6 @@ Read-only. Returns the size of the Cookie repository as a L<number object|Module
     {
         decrypt => 1,
         key => $key,
-        iv  => $iv,
         algo => 'AES'
     }) || die( $jar->error );
 
@@ -2832,7 +3219,7 @@ Must be set to true to enable decryption.
 
 =item * C<iv> string
 
-Set the L<Initialisation Vector|https://en.wikipedia.org/wiki/Initialization_vector> used for file encryption and decryption. This must be the same value used for encryption. See L</save>
+Retained for API compatibility. The authenticated encryption envelope contains its own IV. See L</save>.
 
 =item * C<key> string
 
@@ -2852,9 +3239,8 @@ L</load> returns the current object upon success and C<undef> and sets an L<erro
     # or loading an encrypted file
     $jar->load_as_lwp( '/home/joe/cookies_encrypted_lwp.txt',
     {
-        encrypt => 1,
+        decrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -2892,7 +3278,7 @@ Supported options are:
 
 =item * C<use_dbi>
 
-Boolean. If true, this will require the use of L<DBI> and L<DBD::SQLite> and if it cannot load them, it will return an error without trying to alternatively use the C<sqlite3> binary. Default to false.
+Boolean. If true, this will require the use of L<DBI> and L<DBD::SQLite> and if it cannot load them, it will return an error without trying to alternatively use the C<sqlite3> binary. Default to false. A true C<use_dbi> and a non-empty C<sqlite> option are mutually exclusive.
 
 =item * C<sqlite>
 
@@ -2912,7 +3298,6 @@ If it is not provided, and using L<DBI> and L<DBD::SQLite> failed, it will try t
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -3039,7 +3424,6 @@ Set or get the L<Apache2::RequestRec> object. This object is used to set the C<S
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -3055,7 +3439,7 @@ Supported options are:
 
 =item * C<algo> string
 
-Algorithm to use to encrypt the cookie file.
+Algorithm to use to encrypt the cookie file. AES is used if no algorithm is specified. Legacy algorithms are retained for compatibility, but should not be used for new applications.
 
 It can be any of L<AES|Crypt::Cipher::AES>, L<Anubis|Crypt::Cipher::Anubis>, L<Blowfish|Crypt::Cipher::Blowfish>, L<CAST5|Crypt::Cipher::CAST5>, L<Camellia|Crypt::Cipher::Camellia>, L<DES|Crypt::Cipher::DES>, L<DES_EDE|Crypt::Cipher::DES_EDE>, L<KASUMI|Crypt::Cipher::KASUMI>, L<Khazad|Crypt::Cipher::Khazad>, L<MULTI2|Crypt::Cipher::MULTI2>, L<Noekeon|Crypt::Cipher::Noekeon>, L<RC2|Crypt::Cipher::RC2>, L<RC5|Crypt::Cipher::RC5>, L<RC6|Crypt::Cipher::RC6>, L<SAFERP|Crypt::Cipher::SAFERP>, L<SAFER_K128|Crypt::Cipher::SAFER_K128>, L<SAFER_K64|Crypt::Cipher::SAFER_K64>, L<SAFER_SK128|Crypt::Cipher::SAFER_SK128>, L<SAFER_SK64|Crypt::Cipher::SAFER_SK64>, L<SEED|Crypt::Cipher::SEED>, L<Skipjack|Crypt::Cipher::Skipjack>, L<Twofish|Crypt::Cipher::Twofish>, L<XTEA|Crypt::Cipher::XTEA>, L<IDEA|Crypt::Cipher::IDEA>, L<Serpent|Crypt::Cipher::Serpent> or simply any <NAME> for which there exists Crypt::Cipher::<NAME>
 
@@ -3065,13 +3449,7 @@ Must be set to true to enable encryption.
 
 =item * C<iv> string
 
-Set the L<Initialisation Vector|https://en.wikipedia.org/wiki/Initialization_vector> used for file encryption. If you do not provide one, it will be automatically generated. If you want to provide your own, make sure the size meets the encryption algorithm size requirement. You also need to keep this to decrypt the cookies file.
-
-To find the right size for the Initialisation Vector, for example for algorithm C<AES>, you could do:
-
-    perl -MCrypt::Cipher::AES -lE 'say Crypt::Cipher::AES->blocksize'
-
-which would yield C<16>
+Retained for API compatibility. A fresh random IV is generated for every encryption and stored in the authenticated envelope.
 
 =item * C<key> string
 
@@ -3094,7 +3472,7 @@ You can use L<Bytes::Random::Secure/random_bytes> to generate a random key:
 
 =back
 
-When encrypting the cookies file, this method will encode the encrypted data in base64 before saving it to file.
+When encrypting the cookies file, this method writes a versioned, authenticated Base64URL envelope. Earlier encrypted files are not accepted. Discard or recreate them and rotate previously used keys. JSON and LWP support encryption; Mozilla and Netscape files do not.
 
 =head2 save_as_lwp
 
@@ -3106,7 +3484,6 @@ When encrypting the cookies file, this method will encode the encrypted data in 
     {
         encrypt => 1,
         key => $key,
-        iv => $iv,
         algo => 'AES',
     }) || die( $jar->error );
 
@@ -3159,7 +3536,7 @@ The structure of the L<mozilla SQLite database|http://kb.mozillazine.org/Cookies
       CONSTRAINT moz_uniqueid UNIQUE(name, host, path, originAttributes)
     );
 
-This method will attempt loading L<DBI> and L<DBD::SQLite>, and if it fails, it will alternatively try to use the C<sqlite3> binary.
+By default, this method attempts to use L<DBI> and L<DBD::SQLite>, with the C<sqlite3> binary as a fallback. If a write has already been attempted, the fallback is permitted only when an active transaction has been successfully rolled back. A failed commit or unsuccessful cleanup is reported as an error without retrying the write with another engine.
 
 Note that, contrary to other save methods, this method does not allow encrypting the SQLite database.
 
@@ -3183,7 +3560,7 @@ Default false.
 
 =item * C<rollback>
 
-Boolean. If true, this will cancel, i.e. rollback, any change mad to the SQLite database upon error, otherwise, any change made will be kept up to the point of when the error occurred. Default to false.
+Boolean. If true, this wraps the table changes and cookie insertions in a single transaction, commits on success and rolls back on error. If false, changes made before an error are retained. Default to false.
 
 =item * C<skip_discard>
 
@@ -3203,7 +3580,7 @@ If it is not provided, and using L<DBI> and L<DBD::SQLite> failed, it will try t
 
 Boolean. Requires the use of L<DBI> and L<DBD::SQLite> and it will return an error if those are not installed.
 
-If you want to let this method try also to use C<sqlite3> binary if necessary, then do not set this option.
+If you want to let this method try also to use the C<sqlite3> binary if necessary, then do not set this option. A true C<use_dbi> and a non-empty C<sqlite> option are mutually exclusive.
 
 =back
 
@@ -3272,7 +3649,11 @@ And of course, if you are using L<Cookie::Jar> json cookies file, you can import
 
 =head1 ENCRYPTION
 
-This package supports encryption and decryption of cookies file, and also the cookies values themselve.
+This package supports authenticated encryption of JSON and LWP cookie jars and individual cookie values. Mozilla and Netscape files do not support encryption.
+
+The authenticated C<C1.> format uses HKDF-SHA-256, a fresh random salt and IV, CBC encryption and HMAC-SHA-256. AES is recommended for new applications. Legacy algorithms remain available for compatibility, but should not be used for new applications.
+
+Earlier encrypted cookies and jars are incompatible with this format and must be considered potentially compromised. Rotate affected keys, invalidate old cookies and recreate affected jars from trusted data. Do not fall back to legacy decryption. The legacy IV options and accessors remain accepted but are ignored. Recreate jars containing host-only cookies stored under the earlier registrable-domain behaviour, since their original host cannot be recovered.
 
 See methods L</save> and L</load> for encryption options and the L<Cookie> package for options to encrypt or sign cookies value.
 
@@ -3329,7 +3710,6 @@ L<Information on double submit cookies|https://cheatsheetseries.owasp.org/cheats
 
 Copyright (c) 2019-2019 DEGUEST Pte. Ltd.
 
-You can use, copy, modify and redistribute this package and associated
-files under the same terms as Perl itself.
+You can use, copy, modify and redistribute this package and associated files under the same terms as Perl itself.
 
 =cut

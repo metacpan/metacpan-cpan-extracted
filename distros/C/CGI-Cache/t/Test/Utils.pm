@@ -1,38 +1,17 @@
 package Test::Utils;
 
 use strict;
-use Exporter;
-use Test::More;
-use FileHandle;
+use warnings;
+
 use Config;
+use Exporter;
 use File::Temp;
+use Test::More;
 
-use vars qw( @EXPORT @ISA $VERSION );
+our @ISA = ('Exporter');
+our @EXPORT = qw( Init_For_Run Run_Script Setup_Cache read_text write_text );
 
-$VERSION = sprintf "%d.%02d%02d", q/0.10.1/ =~ /(\d+)/g;
-
-@ISA = qw( Exporter );
-@EXPORT = qw( Init_For_Run Run_Script Setup_Cache $set_env $single_quote
-              $command_separator read_text write_text );
-
-use vars qw( $single_quote $command_separator $set_env );
-
-my $path_to_perl = $Config{perlpath};
-
-if ($^O eq 'MSWin32')
-{
-  $set_env = 'set';
-  $single_quote = '"';
-  $command_separator = '&';
-}
-else
-{
-  $set_env = '';
-  $single_quote = "'";
-  $command_separator = '';
-}
-
-# ---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Init_For_Run
 {
@@ -44,7 +23,7 @@ sub Init_For_Run
   Setup_Cache($test_script_name,$script,$clear_cache);
 }
 
-# ---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # This function executes three tests, one for each of the expected_ variables.
 # If any of the expected_ variables are the string "<SKIP>", any value will be
@@ -69,28 +48,11 @@ sub Run_Script
     open STDERR,">$stderr_redirected"
       or die "Can't redirect STDERR to $stderr_redirected: $!\n";
 
-    my $script_results;
-    
-    {
-      my @standard_inc = split /###/, `$path_to_perl -e '\$" = "###";print "\@INC"'`;
-      my @extra_inc;
-      foreach my $inc (@INC)
-      {
-        push @extra_inc, "$single_quote$inc$single_quote"
-          unless grep { /^$inc$/ } @standard_inc;
-      }
+    # Give the script our @INC, which includes the module being tested
+    local $ENV{'PERL5LIB'} = join($Config{'path_sep'}, @INC);
 
-      if (@extra_inc)
-      {
-        local $" = ' -I';
-        $script_results = `$path_to_perl -I@extra_inc $test_script_name`;
-      }
-      else
-      {
-        $script_results = `$path_to_perl $test_script_name`;
-      }
-    }
-    
+    my $script_results = `"$^X" "$test_script_name"`;
+
     unlink $test_script_name;
 
     open STDERR, '>&', $oldstderr or die "Can't restore STDERR: $!\n";
@@ -173,7 +135,7 @@ sub Run_Script
   unlink $test_script_name;
 }
 
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub Setup_Cache
 {
@@ -195,9 +157,9 @@ sub Setup_Cache
   $CGI::Cache::THE_CACHE->clear() if defined($CGI::Cache::THE_CACHE) && $clear_cache;
 }
 
-# ----------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
-# ---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 # Read a whole file, normalizing Windows line endings
 sub read_text
@@ -216,7 +178,7 @@ sub read_text
   return $text;
 }
 
-# ---------------------------------------------------------------------------
+#-----------------------------------------------------------------------------------------------------------------------
 
 sub write_text
 {

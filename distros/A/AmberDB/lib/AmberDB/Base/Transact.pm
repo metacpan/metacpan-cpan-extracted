@@ -5,14 +5,9 @@ use warnings;
 use Carp qw(croak cluck);
 use Fcntl qw(:flock);
 use IO::Handle;
-use MIME::Base64 qw(encode_base64 decode_base64);
 
-our $VERSION = '5.26.6';
+our $VERSION = '5.26.7';
 my $CREATED  = '2026-08-11';
-
-# Journal field separator — ASCII Record Separator (0x1E).
-# Tab cannot be used because raw DB values contain literal tabs.
-my $TXN_SEP = "\x1e";
 
 # $adb->transact_error($file_path, $message);
 # -
@@ -280,7 +275,6 @@ sub _txn_log {
 
     return unless $self->{_txn} && $self->{_txn}->{active};
     my $fh = $self->{_txn}->{fh} or return;
-    binmode $fh;
 
     $type      //= 'recs';
     $tableid   //= '';
@@ -288,18 +282,10 @@ sub _txn_log {
     $key       //= '';
     $action    //= 'put';
 
-    my $b64 = ( !defined $old_val || $old_val eq '__NULL__' )
-        ? '__NULL__'
-        : encode_base64( $old_val, '' );
-
-    my $ts = $self->_txn_timestamp();
-
-    print $fh join( $TXN_SEP, $ts, $type, $tableid, $file_path, $key, $action, $b64 ), "\n";
-
-    $fh->flush;
-    if ( $self->config('txn_sync') ) {
-        eval { $fh->sync };
-    }
+    my $line = $self->journal_encode(
+        $type, $tableid, $file_path, $key, $action, '', $old_val, $self->_txn_timestamp()
+    );
+    $self->journal_write_fh( $fh, $line, sync => ( $self->config('txn_sync') ? 1 : 0 ) );
 
     $self->{_txn}->{ops}++;
     return 1;
@@ -340,7 +326,14 @@ sub _txn_apply_rollback {
 
     foreach my $line ( reverse @lines ) {
         chomp $line;
-        my ( $ts, $type, $tableid, $file_path, $key, $action, $b64 ) = split /\x1e/, $line, 7;
+        $line =~ s/\r\z//;
+        next if $line eq '';
+
+        my $rec = $self->journal_decode($line);
+        next unless $rec;
+
+        my ( $type, $tableid, $file_path, $key, $action, $raw_val )
+          = @{$rec}{qw(type tableid file_path key action payload)};
         next unless defined $file_path && defined $key;
         $affected_tables{$tableid} = 1 if $tableid;
 
@@ -353,11 +346,10 @@ sub _txn_apply_rollback {
         my $is_unq = ( $file_path =~ /\.unq$/ ) ? 1 : 0;
         my $k = ( $type eq 'recs' || $is_unq ) ? $self->utf_encode("$key") : "$key";
 
-        if ( $action eq 'add' || !defined $b64 || $b64 eq '__NULL__' ) {
+        if ( $action eq 'add' || !defined $raw_val ) {
             $db->del($k);
         }
         else {
-            my $raw_val = decode_base64($b64);
             $db->put( $k, $raw_val );
         }
     }
@@ -405,7 +397,7 @@ sub transact_recover {
         if ( flock( $ofh, LOCK_EX | LOCK_NB ) ) {
             # Acquired lock: No active process holds this transaction
             # Double check PID liveness if possible
-            if ( $pid != $$ && kill( 0, $pid ) ) {
+            if ( $pid != $$ && $self->journal_is_pid_alive($pid) ) {
                 # Process is alive; release lock and leave alone
                 flock( $ofh, LOCK_UN );
                 close $ofh;
@@ -415,12 +407,20 @@ sub transact_recover {
             # Confirmed orphan: process is dead — read journal and rollback
             cluck "[DB_TXN] Orphan transaction rollback: $orphan\n";
             seek( $ofh, 0, 0 );
+            binmode $ofh;
             my @lines = <$ofh>;
-            flock( $ofh, LOCK_UN );
-            close $ofh;
+            if ( $self->os_is_win32() ) {
+                flock( $ofh, LOCK_UN );
+                close $ofh;
+                unlink $orphan;
+            }
+            else {
+                unlink $orphan;
+                flock( $ofh, LOCK_UN );
+                close $ofh;
+            }
 
             $self->_txn_apply_rollback(\@lines);
-            unlink $orphan;
         }
         else {
             # File is actively locked by a living process — skip safely (race-condition free)

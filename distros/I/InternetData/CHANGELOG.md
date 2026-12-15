@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.3.1 - 2026-12-15
+
+### Fixes
+
+- A JSON answer is bounded, its inflated bytes included ([`ff698e7`](https://github.com/internetdata/sdk-perl/commit/ff698e7685b43f053101d01c0e6044c1647acea9))
+- Spec 2026.12.14.2: what a paid plan answers, with no plan named ([`287c350`](https://github.com/internetdata/sdk-perl/commit/287c35052eaab50e88201bb59a27a0758eb5fe98))
+- README: a paid plan, at the volume you need, with no plan named ([`405217e`](https://github.com/internetdata/sdk-perl/commit/405217e882117871df75f74d011cfe090fd3dc8d))
+
 ## 2.3.0 - 2026-12-11
 
 ### Features

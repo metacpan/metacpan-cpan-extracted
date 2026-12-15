@@ -26,10 +26,10 @@ no_index:
 provides:
   App::nup:
     file: lib/App/nup.pm
-    version: '2.00'
+    version: '2.01'
   App::optex::up:
     file: lib/App/optex/up.pm
-    version: '2.00'
+    version: '2.01'
 requires:
   App::ansicolumn: '1.73'
   App::optex: '1.07'
@@ -38,13 +38,13 @@ requires:
   Getopt::EX::Config: '1.01'
   Getopt::Long::Bash: v2.1.0
   Term::ReadKey: '0'
-  Text::ANSI::Highlight: '0.03'
+  Text::ANSI::Highlight: '0.05'
   perl: '5.016'
 resources:
   bugtracker: https://github.com/tecolicom/App-nup/issues
   homepage: https://github.com/tecolicom/App-nup
   repository: https://github.com/tecolicom/App-nup.git
-version: '2.00'
+version: '2.01'
 x_contributors:
   - 'Kazumasa Utashiro <kaz@utashiro.com>'
   - 'renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>'
