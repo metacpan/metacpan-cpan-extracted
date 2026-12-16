@@ -4,7 +4,7 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 3073 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 3068 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS %OPERATOR );
@@ -34,6 +34,13 @@ PARSE_ALL_OPERATORS: {
 		is( @$ops, 1, "operator $op found exactly once" );
 		is( $ops->[0]->content(), $op, "operator $op operator text matches" );
 	}
+}
+
+NO_TILDE_DOT_ASSIGN: {
+	# Perl has no ~.= operator, because ~. is unary.
+	my $doc = safe_new \'$foo ~.= 2;';
+	my @ops = map $_->content, @{ $doc->find('Token::Operator') };
+	is_deeply \@ops, [ "~.", "=" ], "~.= is ~. followed by =";
 }
 
 

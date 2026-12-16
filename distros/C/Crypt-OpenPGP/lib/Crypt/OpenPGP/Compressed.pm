@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Compressed;
 use strict;
 use warnings;
 
-our $VERSION = '1.23'; # VERSION
+our $VERSION = '1.24'; # VERSION
 use Compress::Zlib;
 use Compress::Raw::Zlib qw( Z_OK Z_STREAM_END Z_BUF_ERROR );
 use Crypt::OpenPGP::Buffer;

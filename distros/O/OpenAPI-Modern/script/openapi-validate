@@ -95,6 +95,15 @@ sub process ($encoded_document, $openapi = 0, $document_filename = undef) {
   if ($result->valid and defined $opt->upgrade and (not @ARGV or $document_filename eq $ARGV[-1])) {
     my $new_schema = $document->upgrade($opt->upgrade || ());
     say +encode($new_schema, $filetype);
+    my $doc = JSON::Schema::Modern::Document::OpenAPI->new(schema => $new_schema);
+    if ($doc->has_errors) {
+      say '';
+      say 'WARNING: this upgraded document has errors. You should report this';
+      say '(the errors, and the original document being ugpraded) to:';
+      say 'https://github.com/karenetheridge/OpenAPI-Modern/issues';
+      say '';
+      say +encode([ $doc->errors ]);
+    }
   }
   else {
     say +encode(@ARGV > 1 ? { $document_filename => $result } : $result);
@@ -164,7 +173,7 @@ openapi-validate - A command-line interface to OpenAPI document validation
 
 =head1 VERSION
 
-version 0.155
+version 0.156
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

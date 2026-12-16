@@ -26,7 +26,8 @@ documentation uses.
 ## CONNECTING
 
 A database is scanned once per process, whichever way you connect. After
-changing its tables, pass `rescan => 1` to `new()`.
+changing its tables, pass `rescan => 1` to `new()`. An in-memory SQLite
+or DuckDB database is scanned again by each `new()`.
 
 For more details see [new](#construction).
 
@@ -140,12 +141,12 @@ For more details see [DBIx::QuickORM::Manual::Caching](https://metacpan.org/pod/
 
 **NOTES:**
 
-1. The scan gives JSON, UUID, boolean, and date and time fields their types.
+1. The ORM assigns types to JSON, UUID, boolean, and date and time fields when it scans the database.
 2. `field()` returns the inflated value. `raw_field()` returns the value as stored.
-3. A lazy DateTime builds the [DateTime](https://metacpan.org/pod/DateTime) on first use. Treat the object `datetime_ref()` returns as read only.
+3. A lazy DateTime builds the [DateTime](https://metacpan.org/pod/DateTime) on first use. Treat the object returned by `datetime_ref()` as read only.
 4. If a UUID is stored as 16 bytes (MySQL's `binary(16)`), it still comes back as the string.
 5. `raw()` from [DBIx::QuickORM::Value](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AValue) sends a value as given, without deflating it.
-6. A UUID string, a DateTime, or a boolean such as `'true'` given to `where()` is deflated as an insert deflates it.
+6. If you give `where()` a UUID string, a DateTime, or a boolean such as `'true'`, the ORM converts it to the form stored in the database before sending it.
 
 For more details see [DBIx::QuickORM::Manual::Values](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AValues).
 
@@ -209,7 +210,7 @@ For more details see [DBIx::QuickORM::Manual::Values](https://metacpan.org/pod/D
 **NOTES:**
 
 1. The default is `UTC`, not the server's zone or your machine's.
-2. `time_zone` sets the session time zone. SQLite has none.
+2. `time_zone` sets the session time zone. SQLite has no session time zone.
 3. If you write a floating DateTime to a timestamp with time zone, it is taken to be in this zone.
 4. On MySQL and MariaDB, `TIMESTAMP` values are read and written in this zone.
 5. `tz` is an alias for `time_zone`.
@@ -235,7 +236,7 @@ For more details see [DBIx::QuickORM::Manual::ScanOverrides](https://metacpan.or
 2. If the block throws an exception, the transaction rolls back and the exception is rethrown.
 3. The block may end the transaction early with `$txn->commit` or `$txn->rollback`.
 4. A transaction started inside another is a savepoint. DuckDB has no savepoints, so nesting a transaction croaks there.
-5. Rows read before the transaction are not canonical inside it. Call `refresh()` on such a row before writing it.
+5. If you fetched a row object before the transaction began, `update()` and `delete()` on it croak inside the transaction. Call `refresh()` on the row first.
 
 ### RETRY
 
@@ -263,7 +264,9 @@ See [DBIx::QuickORM::Handle](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AHa
 returns a new handle and leaves the original unchanged. The first read of
 results sends the query, and the handle keeps the results along with its
 iteration state. The handle sends the query only once. Call `$h->clear`
-to send it again.
+to send it again. If you call `one()` or `only()` before any other read, they
+send a short query that asks for one or two rows. If you then read all the
+results, the handle sends the full query.
 
 ### A SIMPLE FETCH AND ITERATE
 
@@ -382,7 +385,7 @@ where it does not. The calls are the same either way:
 
 **NOTES:**
 
-1. An async query runs on the ORM's connection. Until its rows are read, any other query on that connection croaks.
+1. An async query runs on the ORM's connection. If you run another query on that connection before reading the async rows, that query croaks.
 2. `async()` currently works on PostgreSQL, MySQL, and MariaDB. Other dialects may add support later.
 
 ### ASIDE
@@ -413,7 +416,8 @@ For more details see [DBIx::QuickORM::Manual::Background](https://metacpan.org/p
 
 # MANUALS
 
-See [DBIx::QuickORM::Manual](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual) for the manual's index.
+See [DBIx::QuickORM::Manual](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual) for the manual's index, and
+[DBIx::QuickORM::Manual::Glossary](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AGlossary) for the terms the documentation uses.
 
 # CONSTRUCTION
 
@@ -421,7 +425,7 @@ See [DBIx::QuickORM::Manual](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AMa
 - $orm = DBIx::QuickORM->new(connect => sub { ... }, %OPTS)
 - $orm = DBIx::QuickORM->new(dbh => $dbh, %OPTS)
 
-Connects, scans the database, applies the options to what the scan found, and
+Connects, scans the database, applies your options to the scanned schema, and
 returns the ORM.
 
     my $orm = DBIx::QuickORM->new(
@@ -462,8 +466,10 @@ This example uses most of the options. The `My::...` classes are your own:
         lookup           => 'Identity',                                               # the default, needed by retain_cache
         retain_cache     => 1,
         enforce_canon    => 1,
+        read_back        => {posts => ['load_txn']},                                  # posts are read back inside each write's transaction
         debug            => 1,
         isolation        => 'repeatable read',
+        multi_statements => 'auto',                                                   # read rows back in one batch on MySQL, when the server allows it
         ping_after       => 300,                                                      # ping a connection idle 5 minutes
         sql_builder      => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',
         where_builders   => ['DBIx::QuickORM::WhereBuilder::Simple', 'DBIx::QuickORM::WhereBuilder::SQLAbstract'],
@@ -473,7 +479,7 @@ This example uses most of the options. The `My::...` classes are your own:
 
 **NOTES:**
 
-1. Croaks if given an unknown argument, or a table or field the database lacks.
+1. Croaks if given an unknown argument, or a table or field that is not in the database.
 2. The first scan of a database is reused by later `new()` calls in the process. Pass `rescan` after you change its tables.
 3. Every DBI handle needs `AutoCommit` on and no open transaction.
 
@@ -504,7 +510,8 @@ Optional. Scan again even when this process scanned the database before.
 
 ## autotype => \\@types
 
-Optional. The types tried on each field. Pass undef for none.
+Optional. The types tried on each field, in order. The default is `UUID`,
+`JSON`, `DateTime`, then `Boolean`. Pass undef to try no types.
 
 ## append\_autotype => \\@types
 
@@ -516,7 +523,7 @@ Optional. Set a field's type, or remove it with undef.
 
 ## type\_options => {$type => \\%hints}
 
-Optional. Field hints for every field of a type.
+Optional. Settings for a type, applied to every field of that type. Only `format` and `generate` are accepted.
 
 ## time\_zone => $zone
 
@@ -537,11 +544,11 @@ Optional. Foreign keys the database does not declare.
 
 ## pks => {$table => \\@fields}
 
-Optional. Primary keys for views, and tables without one.
+Optional. Primary keys for views, and for tables that have no primary key.
 
 ## elective => \\@tables
 
-Optional. Tables the database may lack.
+Optional. Tables that may be missing from the database.
 
 ## omit => {$table => \\@fields}
 
@@ -557,8 +564,8 @@ Optional. Leave fields of these types out of default selects.
 
 ## row\_class => $class
 
-Optional. The default row class, [DBIx::QuickORM::Row](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARow). Pass undef for
-hashrefs.
+Optional. The row class for tables that have no row class set. The default is
+[DBIx::QuickORM::Row](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARow). Pass undef to get hashrefs.
 
 ## row\_classes => {$table => $class}
 
@@ -566,13 +573,13 @@ Optional. Row classes for single tables. Pass undef for hashrefs.
 
 ## row\_namespace => $namespace
 
-Optional. Each table gets the row class named after it under this namespace,
-when one exists.
+Optional. If a class named after the table exists under this namespace, rows
+of that table use it.
 
 ## row\_class\_name => sub { my ($table) = @\_; ... }
 
-Optional. Returns a table's class name under `row_namespace`. See
-[DBIx::QuickORM::Manual::RowClasses](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ARowClasses).
+Optional. A sub that returns the class name for a table under
+`row_namespace`. See [DBIx::QuickORM::Manual::RowClasses](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ARowClasses).
 
     my $orm = DBIx::QuickORM->new(
         credentials    => \%credentials,
@@ -585,16 +592,42 @@ Optional. Returns a table's class name under `row_namespace`. See
 
 ## lookup => $class
 
-Optional. The lookup table class, `Identity` by default (see
-[DBIx::QuickORM::LookupTable](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ALookupTable)).
+Optional. The [lookup table](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AGlossary#lookup-table)
+class, which decides how rows are cached and which copy of a row is current.
+The default is `Identity`, the safest. See [DBIx::QuickORM::LookupTable](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ALookupTable).
 
 ## retain\_cache => $bool
 
-Optional. Keep cached rows until you call `clear_cache()`.
+Optional. When true, every cached row is kept in memory until you call `clear_cache()`, so repeated `find()` calls for the same row send no query. A row is also removed when it is deleted, when a bulk write changes its table, or when a transaction that read or wrote it rolls back. The default is false, which keeps a row cached only while your code holds it. See ["HOW LONG ROWS ARE HELD" in DBIx::QuickORM::Manual::Caching](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ACaching#HOW-LONG-ROWS-ARE-HELD).
 
 ## enforce\_canon => $bool
 
-Optional. Refuse writes of rows that are not canonical. Default 1.
+Optional. Refuse writes of rows that are not canonical (["canonical copy" in DBIx::QuickORM::Manual::Glossary](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AGlossary#canonical-copy)). Default 1.
+
+## read\_back => \\@entries | {'-default' => \\@entries, $table => \\@entries}
+
+Optional, `[qw/returning batch load_txn/]` by default. Controls how a row
+gets updated data after a write. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack).
+
+When `insert()` or `update_row()` writes a row, the ORM updates the Perl
+copy with the new values. It can read them with `RETURNING` (PostgreSQL,
+DuckDB, SQLite), with a multi-statement batch (the MySQL family), or with a
+second query by the primary key, if there is one. It can also use the values
+as they were sent to the database. That does not work for generated values, or
+for values set by some triggers.
+
+Most code can leave this alone. The default reads back the row as the
+database stored it, on every database that can. To skip the read-back for
+speed, use `['as_given']`. ["ENTRIES" in DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack#ENTRIES) describes
+each entry.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        read_back   => {
+            '-default' => [qw/returning batch load_txn/],
+            posts      => ['load_txn'],    # an AFTER trigger changes posts as they are written
+        },
+    );
 
 ## debug => $bool
 
@@ -602,7 +635,49 @@ Optional. Record which call made a row stop being canonical.
 
 ## isolation => $level
 
-Optional. The isolation level of outermost transactions.
+Optional. The isolation level of outermost transactions. The default is
+`'read committed'`, or `'server'` on SQLite and DuckDB.
+
+## multi\_statements => 1 | 0 | 'auto'
+
+Optional. Most code can leave this alone. It only matters on MySQL, Percona
+and MariaDB, where sending several SQL statements in one request saves round
+trips. Other databases ignore it.
+
+When the dialect does not support `RETURNING`, this is used to read back the
+row in the same request as the write, saving round trips. It is also used to
+send `SET TRANSACTION` and `BEGIN` together when a root transaction starts.
+["SQL WITH SEVERAL STATEMENTS" in DBIx::QuickORM::Manual::Dialects](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ADialects#SQL-WITH-SEVERAL-STATEMENTS) explains
+multi-statements and the batch.
+
+Set it to `0` if your server, or a proxy in front of it, refuses
+multi-statement requests. Set it to `1` if you want the ORM to croak when
+they cannot be turned on.
+
+- `1` - Croak if multi-statements cannot be turned on.
+- `0` - Do not turn them on. `maybe_enable_multi_statements()` can still turn them on for your own SQL. The `'batch'` entry of `read_back` is always skipped.
+- `'auto'` - Use them if the server allows them. If not, the `'batch'` entry of `read_back` is skipped. `'auto'` is the default when not provided.
+
+When `'auto'` is used as the default, the ORM warns the first time
+multi-statements cannot be turned on. Pass `'auto'` yourself to turn that warning off.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials      => \%credentials,
+        multi_statements => 0,    # behind a proxy that refuses multi-statements
+    );
+
+Reasons to turn it off:
+
+- A host or proxy refuses multi-statements, as Vitess and PlanetScale do.
+- [DBD::MariaDB](https://metacpan.org/pod/DBD%3A%3AMariaDB) is older than 1.23. Older releases cannot turn them on for a connected handle.
+- Your site's policy forbids multi-statements.
+
+**NOTES:**
+
+1. The ORM turns multi-statements on for each connection it opens, then runs a small two-statement query to check that they work.
+2. Without multi-statements, each root transaction costs one more round trip. With the default `read_back` list, when the dialect does not support `RETURNING` for the write, the row is then read back with `'load_txn'`, which sends `BEGIN`, the write, the `SELECT` and `COMMIT` as separate requests.
+3. Under `'auto'`, the ORM checks again for each new connection, such as after a fork or a reconnect. If multi-statements do not work on a connection, the `'batch'` entry of `read_back` is skipped on that connection, even if other connections use it.
+4. With multi-statements on, SQL text you build by interpolating strings into `sql()`, `where()` text, or raw statements can carry more than one statement. Bound values cannot. ["SQL WITH SEVERAL STATEMENTS" in DBIx::QuickORM::Manual::Dialects](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ADialects#SQL-WITH-SEVERAL-STATEMENTS) says what each database does with such SQL.
 
 ## ping\_after => $seconds
 
@@ -611,8 +686,8 @@ this many whole seconds before its next query, and connect again if the ping
 fails. With 0 it pings before every query. If a query fails, the next query
 outside a transaction pings.
 
-On DuckDB or an in-memory SQLite database a failed ping croaks, since the
-database cannot be opened again.
+On DuckDB or an in-memory SQLite database, `connection()` croaks if the ping
+fails, since the database cannot be opened again.
 
 ## dialect => $class\_or\_object
 
@@ -630,8 +705,10 @@ order.
 
 ## arrays\_as => 'in'
 
-Optional. How `where()` writes an arrayref of values under a field, `'in'`
-(the default) or `'or'`. See `arrays_as_in()` in [DBIx::QuickORM::Handle](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AHandle).
+Optional. Controls how `where()` writes an arrayref of values under a field.
+With `'in'` it is written as `IN (...)`. With `'or'` it is written as
+equalities joined by `OR`. The default is `'in'`. See `arrays_as_in()` in
+[DBIx::QuickORM::Handle](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AHandle).
 
 ## like\_aggregates => \\@names
 
@@ -647,7 +724,12 @@ Optional. Aggregate functions whose result keeps the field's type, like
     **NOTES:**
 
     1. In a forked child it croaks if the ORM was given a `dbh`, or on DuckDB or an in-memory SQLite database.
-    2. If you passed `ping_after` to `new()`, it pings a connection idle that long first, and connects again if the ping fails. If a query fails, it pings before the next query outside a transaction however little time has passed, so a busy process recovers from a lost connection. `connection()` never pings inside a transaction or while an async query is pending. With `ping_after => 0` it pings before every query outside a transaction.
+    2. If you passed `ping_after` to `new()`, `connection()` pings the connection first in these cases, and connects again if the ping fails:
+
+        - The connection has been idle for `ping_after` seconds. With `ping_after => 0` it pings every time.
+        - The last query failed, however little time has passed. A busy process then recovers from a lost connection.
+
+        It never pings inside a transaction or while an async query is pending.
 
 - $orm->disconnect
 
@@ -659,10 +741,10 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
     **NOTES:**
 
-    1. Open transactions are rolled back and end. Committing one of them croaks, and rolling one back does nothing. If this ends the transaction of a `txn()` block, the block croaks when it returns, since what it did after that ran outside any transaction.
-    2. Rows read before are not canonical on the new connection. Call `refresh()` on one before writing it.
-    3. Temporary tables and views end with the connection. A pending async query is cancelled.
-    4. Croaks if the ORM was given a `dbh`, is offline, or uses DuckDB or an in-memory SQLite database, since it could not connect again. A transaction's state never stops it. If the database refuses the rollback, the transaction still ends, so a transaction can never leave the ORM stuck.
+    1. Open transactions are rolled back and end. Committing one of them croaks, and rolling one back does nothing. If this ends the transaction of a `txn()` block, the block croaks when it returns, because the rest of the block ran outside any transaction.
+    2. If you fetched a row object before the disconnect, `update()` and `delete()` on it croak while `enforce_canon` is on, which it is by default. Call `refresh()` on the row first.
+    3. Temporary tables and views end with the connection. A pending async query is canceled.
+    4. Croaks if the ORM was given a `dbh`, is offline, or uses DuckDB or an in-memory SQLite database, since it could not connect again. `disconnect()` works whatever state a transaction is in. If the database refuses the rollback, the transaction still ends.
 
 - $conn = $orm->reconnect
 
@@ -670,7 +752,8 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
         $orm->reconnect;    # after the database restarted
 
-    `disconnect()` lists what ends with the old connection.
+    Open transactions, temporary tables and views, and a pending async query end
+    with the old connection. See `disconnect()` for the details.
 
 - $seconds = $orm->ping\_after
 
@@ -686,11 +769,11 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
 - $bool = $orm->retain\_cache
 
-    Returns true if cached rows are kept until you call `clear_cache()`.
+    Returns true if cached rows are kept even when your code no longer holds them.
 
 - $bool = $orm->enforce\_canon
 
-    Returns true if writing row data that is not canonical croaks outside a transaction. Inside a transaction it always croaks.
+    Returns true if writing row data that is not canonical croaks outside a transaction. Inside a transaction, writing that row data croaks unless you pass `enforce_canon => 0` to the write.
 
 - $orm->set\_enforce\_canon($bool)
 
@@ -702,7 +785,21 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
 - $level = $orm->isolation
 
-    Returns the isolation level of outermost transactions as a lowercase string, or undef if none was given.
+    Returns the isolation level of outermost transactions as a lowercase string, or undef if it was not set.
+
+- $setting = $orm->multi\_statements
+
+    Returns the `multi_statements` setting, which is `1`, `0`, or `'auto'`. The default is `'auto'`.
+
+- $bool = $orm->maybe\_enable\_multi\_statements
+
+    Turns multi-statements on for the connection, so your own SQL can hold more than one statement. Returns 1 if they are now on, 0 if not.
+
+        my $multi = $orm->maybe_enable_multi_statements;    # 1 on MySQL, 0 on PostgreSQL
+
+    On databases other than MySQL, Percona and MariaDB it returns 0, but PostgreSQL still runs every statement of SQL that has no binds. ["SQL WITH SEVERAL STATEMENTS" in DBIx::QuickORM::Manual::Dialects](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ADialects#SQL-WITH-SEVERAL-STATEMENTS) says what each database does with such SQL.
+
+    The ORM repeats the call on each new connection it opens, after a fork or a reconnect. `maybe_enable_multi_statements()` in [DBIx::QuickORM::Connection](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AConnection) has the details.
 
 - $zone = $orm->time\_zone
 
@@ -710,11 +807,11 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
 - \\@parsers = $orm->datetime\_parsers
 
-    Returns an arrayref of the extra parsers the DateTime type tries, empty by default.
+    Returns an arrayref of the extra parsers tried by the DateTime type. It is empty by default.
 
 - $orm->set\_datetime\_parsers(\\@parsers)
 
-    Replaces the extra parsers the DateTime type tries with a copy of `\@parsers`, loading each class and croaking on a bad parser.
+    Replaces the extra parsers tried by the DateTime type with a copy of `\@parsers`. It loads each class, and croaks if a class is not a usable parser.
 
     **NOTES:**
 
@@ -754,14 +851,14 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
     **NOTES:**
 
-    1. If the handle already ran, it keeps its rows. Call `clear()` to run the query again.
+    1. `clear_cache()` does not change the rows kept by a handle that already ran its query. Call `clear()` on the handle to run the query again.
 
 ## canon\_status
 
 - $status = $orm->canon\_status($table, $row\_or\_data)
 
-    Returns undef while the row data is canonical. Otherwise it returns a hashref
-    whose `cause` says why it is not.
+    Returns undef while the row data is canonical. Otherwise it returns a hashref.
+    Its `cause` key holds the reason, one of the values in the notes.
 
     **Arguments:**
 
@@ -778,11 +875,12 @@ Optional. Aggregate functions whose result keeps the field's type, like
     1. `replaced` - Another copy took its place: a read of changed data or of fewer fields, a write, or a key change.
     2. `cache_cleared` - The cached copy of this one row was cleared, with `clear_cache($table => $pk)`.
     3. `txn` - The row data was read before the open transaction began.
-    4. `deleted` - The row was deleted, or found gone.
-    5. `not_in_db` - The row data came from `vivify()`, or its insert was rolled back.
-    6. `not_cached` - The cache holds no copy of the row. It was read around the cache or rolled back, or its table or the whole cache was cleared.
-    7. `rolled_back` - With `lookup => 'Scoped'`, the row data was read or written in a transaction that rolled back.
-    8. With `debug => 1`, `by` (or `last_clear` for `not_cached`) names the call that did it.
+    4. `deleted` - The row was deleted, or a read found that it no longer exists.
+    5. `key_lost` - The primary key is unknown. Either you set the key with `sql()` and the database could not return it, or an insert reported no row. After an insert that reported no row, the row may or may not be in the database.
+    6. `not_in_db` - The row data came from `vivify()`, or its insert was rolled back.
+    7. `not_cached` - The row is not in the cache. It was read with the cache skipped, it was rolled back, or its table or the whole cache was cleared.
+    8. `rolled_back` - The row data was read or written in a transaction that rolled back, or whose outcome is unknown.
+    9. With debug enabled, the hashref also reports the problematic call when it is known. The `by` key holds it for `deleted`, `key_lost`, `replaced` and `cache_cleared`, and the `last_clear` key holds it for `not_cached`.
 
     For more details see [DBIx::QuickORM::Manual::Caching](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ACaching).
 
@@ -804,20 +902,18 @@ Optional. Aggregate functions whose result keeps the field's type, like
 **NOTES:**
 
 1. These rules hold for `insert()`, `insert_many()`, `update_row()`, `refresh_row()`, `find()`, `find_or_insert()`, `insert_fk()`, and `insert_many_fk()`.
-2. In void context these methods do the work and return nothing.
+2. In void context these methods do the work and return nothing. In that case nothing is read back after an insert. The row is still read back after an update, so a row object written by `update_row()` or `$row->update(...)` stays current.
 3. With `data => 1`, they return row data instead of a row, even when `row_class` is given.
 4. With `row_class => $class`, that call builds its rows with `$class`. If `$class` is undef, it returns row data.
 5. The row data from `data => 1` or `row_class => undef` is a shallow copy of the row cache's hash, so you may change it. A copy is not canonical, so the write methods croak on it under `enforce_canon`.
 6. With `canonical => 1` as well, they return the row cache's own hash, which the write methods accept. Never change it. Croaks if given `canonical` without row data.
-7. Without `data` or `row_class`, the rows use the table's row class, or the ORM's `row_class` when the table has none. If that class is undef, they return the row cache's own hashes.
+7. Without `data` or `row_class`, the rows use the table's row class. If the table has no row class, they use the default from `row_class()` on the ORM. If that class is undef, they return the row cache's own hashes.
 8. If given a row object, `update_row()` and `refresh_row()` return that same object, holding the new data.
 9. Row data is a plain hashref. See [DBIx::QuickORM::Manual::RowData](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ARowData).
 10. The values sent are deflated by their field's type. Croaks if given a reference for a field without a type.
 11. With `raw => 1`, every value is sent as given. The markers of [DBIx::QuickORM::Value](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AValue) (`raw()`, `inflated()`, `binary()`, `sql()`) override that for one value.
-12. A row written with `RETURNING` holds the default fields, the fields written, and for an update the fields it held.
-13. Without `RETURNING` (MySQL, and MariaDB for updates) the row holds only the primary key.
-14. Writes replace the cached canonical copy of the row.
-15. Single-row operations use `prepare_cached()`. Behind a pooler in transaction mode, turn off server-side prepares.
+12. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack) for how a row gets updated data after a write, and for what stays committed when an error comes after the write.
+13. Single-row operations, and handle reads whose SQL is the same for any values, use `prepare_cached()`. Behind a pooler in transaction mode, turn off server-side prepares.
 
 - $row = $orm->insert($table => \\%fields)
 - \\%data = $orm->insert($table => \\%fields, data => 1)
@@ -834,7 +930,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
     - data => $bool - Optional: Return a copy of the row data (a hashref), not a row.
     - canonical => $bool - Optional: With row data, return the row cache's own hash instead of a copy.
     - row\_class => $class - Optional: Build the row with this class. Pass undef for the row data.
-    - as\_given => $bool - Optional: Return the values as sent, plus the new key, without reading the row back.
+    - read\_back => \\@entries - Optional: Controls how the row gets updated data after the write, for this call only. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack).
 
         my $ann = $orm->insert(users => {name => 'Ann', prefs => {theme => 'dark'}});
 
@@ -842,7 +938,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
     **NOTES:**
 
-    1. If the insert leaves out the primary key, its type may supply one (a UUID key gets a version 7 UUID).
+    1. If you leave out the primary key, the key field's type may generate it. A UUID key gets a version 7 UUID.
 
     For more details see [DBIx::QuickORM::Manual::Values](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AValues).
 
@@ -888,22 +984,31 @@ Optional. Aggregate functions whose result keeps the field's type, like
     3. \\%changes - Required: The new values, at least one.
 
     - cas => \\@fields - Optional: Write only if these fields still hold the row data's values. Otherwise return undef.
-    - auto\_cas => $bool - Optional: Use `cas` on every changed field the row data holds.
+    - auto\_cas => $bool - Optional: Use `cas` on every changed field that is present in the row data.
     - enforce\_canon => $bool - Optional: Croak unless the row data is canonical. 0 skips the check.
     - raw => $bool - Optional: The values are in database form already.
     - data => $bool - Optional: Return a copy of the row data, not a row.
     - canonical => $bool - Optional: With row data, return the row cache's own hash instead of a copy.
     - row\_class => $class - Optional: Build the row with this class.
+    - read\_back => \\@entries - Optional: Controls how the row gets updated data after the write, for this call only. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack).
 
         $orm->update_row(users => $ann, {name => 'Anne'});
 
         # writes only if email still holds what $ann read
         my $done = $orm->update_row(users => $ann, {email => 'anne@example.com'}, auto_cas => 1);
 
+    If you set a primary key field with `sql()` on a database that cannot return
+    the new key, the row loses its key. The update is still written. After that,
+    reading a primary key field, fetch, update, and delete will croak for that row.
+    `$row->pk` returns undef for each key field. With debug enabled the error
+    message will report the problematic call.
+
+        my $moved = $orm->update_row(users => $ann, {id => sql('id + 1000')});    # on MySQL, $moved has no id
+
     **NOTES:**
 
-    1. `update()` on a row calls this method.
-    2. Inside a transaction `enforce_canon` defaults to true. Outside one it defaults to the ORM's `enforce_canon`.
+    1. `update()` on a row does the same write.
+    2. Inside a transaction, `enforce_canon` defaults to true. Outside a transaction, it defaults to `enforce_canon()` on the ORM.
 
 - \\%data = $orm->cas\_update($table, \\%data, \\%changes)
 - $row = $orm->cas\_update($table, $row, \\%changes, cas => \\@fields)
@@ -921,6 +1026,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
     - raw => $bool - Optional: The changes are in database form already.
     - row\_class => $class - Optional: Build the row with this class.
     - canonical => $bool - Optional: Given a hashref, return the row cache's own hash instead of a copy.
+    - read\_back => \\@entries - Optional: Controls how the row gets updated data after the write, for this call only. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack). Nothing is read on a conflict.
 
         my ($cy) = $orm->handle('users')->where({name => 'Cy'})->bare->all;
 
@@ -941,20 +1047,20 @@ Optional. Aggregate functions whose result keeps the field's type, like
     1. $table - Required: Table name.
     2. $row\_or\_data - Required: A row object, or row data.
 
-    - enforce\_canon => $bool - Optional: As for `update_row()`.
+    - enforce\_canon => $bool - Optional: Croak unless the row data is canonical. 0 skips the check. Inside a transaction it defaults to true. Outside a transaction, it defaults to `enforce_canon()` on the ORM.
     - raw => $bool - Optional: The key is in database form already.
 
         my $gone = $orm->delete_row(users => $renamed);    # 1
 
     **NOTES:**
 
-    1. The row data is marked deleted, even when no row matched.
+    1. `was_deleted()` returns true for row objects holding this row data, even when no row matched.
 
 - $row = $orm->refresh\_row($table, $row\_or\_pk)
 - $row = $orm->refresh\_row($table, $row\_or\_pk, %OPTS)
 
-    Returns the canonical row for that primary key, reading the database when the
-    row is not in the cache. Returns undef when there is no such row.
+    Returns the canonical row for that primary key. If the row is not in the
+    cache, it is read from the database. Returns undef when there is no such row.
 
     **Arguments:**
 
@@ -976,7 +1082,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
 - \\%data = $orm->find($table, $pk, data => 1)
 - $row = $orm->find($table, $pk, %OPTS)
 
-    Returns the row with that primary key, or undef.
+    Returns the row with that primary key. Returns undef when no row has that key.
 
     **Arguments:**
 
@@ -991,8 +1097,8 @@ Optional. Aggregate functions whose result keeps the field's type, like
 - $row = $orm->find\_or\_insert($table => \\%fields, by => \\@fields)
 - $row = $orm->find\_or\_insert($table => \\%fields, %OPTS)
 
-    Returns the row whose `by` fields hold these values, inserting it when there
-    is none.
+    Create the row if it does not exist, otherwise fetch it. The row is looked up
+    by its `by` fields.
 
     **Arguments:**
 
@@ -1004,6 +1110,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
     - data => $bool - Optional: Return a copy of the row data, not a row.
     - canonical => $bool - Optional: With row data, return the row cache's own hash instead of a copy.
     - row\_class => $class - Optional: Build the row with this class.
+    - read\_back => \\@entries - Optional: Controls how a row it inserts gets updated data after the write, for this call only. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack).
 
         # Gil keeps the name Gil the second time, because only the by fields are compared
         my $gil = $orm->find_or_insert(
@@ -1049,8 +1156,8 @@ Optional. Aggregate functions whose result keeps the field's type, like
     2. $row\_or\_data - Required: A row object, or row data.
     3. $other\_table - Required: The table to follow to.
 
-    - link => {$our\_field => $their\_field} - Optional: Picks the key when there is more than one.
-    - via => {$our\_field => $their\_field} - Optional: Follows fields no declared key links.
+    - link => {$our\_field => $their\_field} - Optional: The foreign key to follow, needed when more than one foreign key links the two tables.
+    - via => {$our\_field => $their\_field} - Optional: Fields to follow that are not linked by a declared foreign key.
 
         my $author = $orm->follow_fk(posts => $post, 'users')->only;
         my @posts  = $orm->follow_fk(users => $author, 'posts')->all;
@@ -1058,6 +1165,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
     **NOTES:**
 
     1. Narrow the handle with `and()`. `where()` would replace the link.
+    2. `one()` and `only()` can return the cached row without a query (see `follow_fk()` in ["follow\_fk" in DBIx::QuickORM::Role::Row](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARole%3A%3ARow#follow_fk)). If the primary key has a type and you pass row data (a hashref) holding the link fields, they send a query.
 
     For more details see [DBIx::QuickORM::Manual::ForeignKeys](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AForeignKeys).
 
@@ -1066,8 +1174,9 @@ Optional. Aggregate functions whose result keeps the field's type, like
 - $row = $orm->insert\_fk($table, $row\_or\_data, $other\_table, %OPTS, \\%fields)
 
     Inserts rows into `$other_table` that point at this row, filling in their
-    foreign key fields. `insert_fk()` inserts one row, as `insert()` does.
-    `insert_many_fk()` inserts many, as `insert_many()` does.
+    foreign key fields. `insert_fk()` inserts one row and returns it.
+    `insert_many_fk()` inserts several rows and returns an arrayref of them, or
+    their count with `count => 1`.
 
     **Arguments:**
 
@@ -1075,7 +1184,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
     2. $row\_or\_data - Required: A row object, or row data.
     3. $other\_table - Required: The table to insert into.
     4. \\%fields - Required: The new row's values, without the linked fields.
-    5. %OPTS - Optional: `link` and `via` as for `follow_fk()`, and the options of `insert()` or `insert_many()`.
+    5. %OPTS - Optional: The `link` and `via` options of `follow_fk()`, and any option of `insert()` or `insert_many()`. The `read_back` option of `insert()` controls how the row gets updated data after the write, for this call only. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack).
 
         my $one  = $orm->insert_fk(users => $author, 'posts', {title => 'One'});
         my $more = $orm->insert_many_fk(users => $author, 'posts', {title => 'A'}, {title => 'B'});
@@ -1104,15 +1213,16 @@ Optional. Aggregate functions whose result keeps the field's type, like
 - $txn = $orm->txn
 - @result = $orm->txn(retry => $n, isolation => $level, sub { ... })
 
-    Opens a transaction, or a savepoint inside one, as a [DBIx::QuickORM::Txn](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ATxn).
-    Given a block, it runs the block and returns what the block returns.
+    Opens a transaction as a [DBIx::QuickORM::Txn](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ATxn), or a savepoint if a
+    transaction is already open. If you pass a block, it runs the block and
+    returns the block's result.
 
     **Arguments:**
 
     1. sub { ... } - Optional: The block. The transaction commits when it returns and rolls back on an exception. Pass it first or last.
 
     - retry => $n - Optional: Run the block up to `$n` more times after a retriable error.
-    - isolation => $level - Optional: `'read committed'` (default), `'repeatable read'`, `'serializable'`, `'read uncommitted'`, or `'server'`.
+    - isolation => $level - Optional: `'read committed'`, `'repeatable read'`, `'serializable'`, `'read uncommitted'`, or `'server'`. The default is the `isolation` given to `new()`. If that was not given, the default is `'read committed'`, or `'server'` on SQLite and DuckDB.
 
         my $txn = $orm->txn;
         $orm->insert(users => {name => 'Kim'});
@@ -1141,9 +1251,9 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
     **Arguments:**
 
-    1. $what - Optional, first or last: A block describing the table, `\%columns`, a handle or `\[$select, @binds]` to fill it from, or `\$create_sql`. `\%columns` maps each column name to the arguments `add_column()` in [DBIx::QuickORM::SchemaBuilder::Table](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ASchemaBuilder%3A%3ATable) takes, so no DSL is needed.
+    1. $what - Optional, first or last: A block describing the table, `\%columns`, a handle or `\[$select, @binds]` to fill it from, or `\$create_sql`. `\%columns` maps each column name to the arguments accepted by `add_column()` in [DBIx::QuickORM::SchemaBuilder::Table](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ASchemaBuilder%3A%3ATable), so no DSL is needed.
 
-    - name => $name - Optional: The table name. One is made up when not given. Required with `\$create_sql`.
+    - name => $name - Optional: The table name. The default is a generated name. Required with `\$create_sql`.
     - pk => \\@fields - Optional: The primary key. With `\%columns` the table is created with it. With a handle or a SELECT only the ORM uses it. Croaks if given with a block or `\$create_sql`.
 
         my $pairs = $orm->temp_table(
@@ -1154,15 +1264,23 @@ Optional. Aggregate functions whose result keeps the field's type, like
             },
         );
 
-        my $mine = $orm->temp_table(name => 'mine', pk => ['id'], \['SELECT id, title FROM posts WHERE user_id = ?', $id]);
+        my $mine = $orm->temp_table(
+            name => 'mine',
+            pk   => ['id'],
+            \['SELECT id, title FROM posts WHERE user_id = ?', $id],
+        );
 
-        my $scratch = $orm->temp_table(name => 'scratch', \'CREATE TEMPORARY TABLE scratch (k TEXT PRIMARY KEY, v TEXT)');
+        my $scratch = $orm->temp_table(
+            name => 'scratch',
+            \'CREATE TEMPORARY TABLE scratch (k TEXT PRIMARY KEY, v TEXT)',
+        );
 
     **NOTES:**
 
     1. When the table is filled from a query, the database picks the column types and copies no key.
     2. With `\%columns`, the columns are created in name order. Use a block for another order.
     3. With `\%columns`, give the key with `pk` or with `primary_key` on its columns, not both.
+    4. On MySQL, Percona and MariaDB, `temp_table()` croaks if `\$create_sql` holds several statements and a later one fails or is a query. The table it created stays until the connection closes, so drop it yourself to use the name again.
 
 - $temp = $orm->temp\_view(%OPTS, $handle)
 - $temp = $orm->temp\_view(%OPTS, \\\[$select, @binds\])
@@ -1173,10 +1291,14 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
     1. $handle or \\$select or \\\[$select, @binds\] - Required, first or last: The view's query.
 
-    - name => $name - Optional: The view name. One is made up when not given.
+    - name => $name - Optional: The view name. The default is a generated name.
     - pk => \\@fields - Optional: The fields that identify a row.
 
-        my $popular = $orm->temp_view(name => 'popular', pk => ['id'], \['SELECT id, title FROM posts WHERE views > ?', 100]);
+        my $popular = $orm->temp_view(
+            name => 'popular',
+            pk   => ['id'],
+            \['SELECT id, title FROM posts WHERE views > ?', 100],
+        );
 
     **NOTES:**
 
@@ -1210,7 +1332,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
     **Arguments:**
 
     1. $type - Required: A type name: `JSON`, or `+My::Type` for a full class name.
-    2. $context - Optional: What asked for it, for the error.
+    2. $context - Optional: The option or setting where the type was given. It is added to the error message if the class cannot be loaded.
 
         my $class = $orm->require_type('JSON');    # 'DBIx::QuickORM::Type::JSON'
 
@@ -1226,7 +1348,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
 - $class = $orm->row\_class
 
-    Returns the default row class name as a string, [DBIx::QuickORM::Row](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARow) unless `new()` was given another, or undef when rows are hashrefs by default.
+    Returns the default row class name as a string. The default is [DBIx::QuickORM::Row](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ARow). Returns undef when rows are hashrefs by default.
 
 - \\%classes = $orm->row\_classes
 
@@ -1234,11 +1356,11 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
 - $namespace = $orm->row\_namespace
 
-    Returns the `row_namespace` package name given to `new()` as a string, or undef if none was given.
+    Returns the `row_namespace` package name given to `new()` as a string, or undef if it was not given.
 
 - $code = $orm->row\_class\_name
 
-    Returns the `row_class_name` code reference given to `new()`, or undef if none was given.
+    Returns the `row_class_name` code reference given to `new()`, or undef if it was not given.
 
 - \\%omit = $orm->omit
 
@@ -1247,6 +1369,10 @@ Optional. Aggregate functions whose result keeps the field's type, like
 - \\%fields = $orm->default\_fields
 
     Returns the `default_fields` hashref given to `new()`, mapping table names to the fields selected by default, or undef if it was not given.
+
+- \\@entries = $orm->read\_back
+
+    Returns the `-default` list of `read_back`. The default is `[qw/returning batch load_txn/]`. Lists set for single tables are stored in the database map. `read_back` controls how a row gets updated data after a write. See [DBIx::QuickORM::Manual::ReadBack](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AReadBack).
 
 - \\%auto\_omit = $orm->auto\_omit
 
@@ -1290,7 +1416,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
 - $as = $orm->arrays\_as
 
-    Returns `'in'` or `'or'`, the `arrays_as` given to `new()`, `'in'` if it was not given.
+    Returns the `arrays_as` setting, `'in'` or `'or'`. The default is `'in'`.
 
 - $code = $orm->connector
 

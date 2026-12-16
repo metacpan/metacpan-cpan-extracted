@@ -23,9 +23,9 @@ sub test_parameters {
     @subtests = sort @subtests;
 
     return {
-        run => 1,
-        env => { COVER_TEST_SUBTESTS => join(", " => @subtests) },
-        argv => \@subtests,
+        run   => 1,
+        env   => {COVER_TEST_SUBTESTS => join(", " => @subtests)},
+        argv  => \@subtests,
         stdin => join("\n" => @subtests) . "\n",
     };
 }

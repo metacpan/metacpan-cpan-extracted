@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::SQLite;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use DBD::SQLite::Constants qw/DBD_SQLITE_STRING_MODE_UNICODE_STRICT/;
 
@@ -20,8 +20,8 @@ DBIx::QuickORM::Dialect::SQLite - SQLite dialect.
 
 =head1 DESCRIPTION
 
-The dialect for SQLite, through L<DBD::SQLite>. It gives the ORM the SQL,
-binding, and catalog queries SQLite needs.
+The dialect for SQLite, through L<DBD::SQLite>. The ORM uses it
+to write SQL, bind values, and read the catalog on SQLite.
 
 =head1 SYNOPSIS
 
@@ -79,8 +79,8 @@ Attached databases and C<temp> are not part of the namespace.
 
 =item $why = $dialect->unsupported
 
-Returns a reason for SQLite older than 3.35, the first version with
-C<RETURNING>, and undef otherwise.
+Returns undef if the SQLite library is supported. If it is older than 3.35,
+the first version with C<RETURNING>, it returns a string that says why.
 
     my $old = DBIx::QuickORM::Dialect->for_name('sqlite', '3.34');
     my $why = $old->unsupported;    # 'QuickORM needs SQLite 3.35 or later for RETURNING, found 3.34.0'
@@ -97,7 +97,7 @@ B<NOTES:>
 
 =item 1.
 
-L<DBIx::QuickORM::Type::DateTime> then writes values itself, keeping the colon in an offset (C<+05:30>) that SQLite's date functions need.
+L<DBIx::QuickORM::Type::DateTime> then writes values itself, keeping the colon in an offset such as C<+05:30>, which SQLite's date functions need.
 
 =back
 
@@ -208,8 +208,8 @@ each identity column that C<create_table_sql()> numbers with a trigger.
 
 =item $table_name = $dialect->identity_helper_table($table, $column)
 
-Returns the name of the helper table that numbers an identity column, the
-name C<create_table_sql()> gives it.
+Returns the name of the helper table that C<create_table_sql()> creates to
+number an identity column.
 
 B<Arguments:>
 
@@ -221,7 +221,7 @@ $table - Required: The name of the table.
 
 =item 2.
 
-$column - Required: The name of an identity column that a trigger numbers, not the rowid alias.
+$column - Required: The name of an identity column numbered by a trigger, not the rowid alias.
 
 =back
 
@@ -250,8 +250,9 @@ Returns C<PRAGMA $name = $value>, since SQLite's settings are pragmas.
 
 =item $column = $dialect->rowid_alias(\%spec)
 
-Returns the single C<integer> primary key column. That column is the row id,
-so SQLite fills it.
+Returns the name of the column that is the table's single C<integer> primary
+key, or undef if the table has no such key. That column is the row id, so
+SQLite fills it.
 
     my $spec = {
         pk      => ['id'],
@@ -289,7 +290,7 @@ B<NOTES:>
 
 =item 1.
 
-As a result, SQLite cannot build tables that reference each other.
+As a result, schema building croaks on SQLite for tables that reference each other.
 
 =back
 
@@ -374,7 +375,7 @@ Extended result codes tell the constraint errors apart.
 
 =item 3.
 
-SQLite enforces foreign keys only when a connection asks, so every connection the ORM opens or is given asks.
+SQLite enforces foreign keys only on a connection that turns them on. The ORM turns them on for every connection that it opens or is given.
 
 =back
 
@@ -471,7 +472,7 @@ sub supports_second_connection {
 
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-Returns the database file's absolute path, or undef for an in-memory database.
+Returns a key built from the database file's absolute path, or undef for an in-memory database.
 
     my $key = $dialect->scan_cache_key($dbh, 'main');    # undef for an in-memory database
 
@@ -505,6 +506,12 @@ sub scan_cache_key {
 
 =item $sql = $dialect->tables_sql($dbh, $temp)
 
+=item $sql = $dialect->fields_sql($dbh, $temp)
+
+=item $sql = $dialect->unique_sql($dbh, $temp)
+
+=item $sql = $dialect->fk_sql($dbh, $temp)
+
 These return the scan queries (C<tables_sql()>, C<fields_sql()>,
 C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read C<main.sqlite_master>
 and the table pragmas. With C<$temp> they read C<temp.sqlite_master> for that
@@ -520,7 +527,7 @@ B<NOTES:>
 
 =item 1.
 
-SQLite's own C<sqlite_*> tables are left out, and so is the helper table C<create_table_sql()> makes for an identity column. A table C<< <table>_<column>_seq_<hash> >> counts as one when a trigger C<< <table>_<column>_identity_<hash> >> with the same hash exists on C<< <table> >>.
+SQLite's own C<sqlite_*> tables are left out, and so is the helper table C<create_table_sql()> makes for an identity column. A table named C<< <table>_<column>_seq_<hash> >> is treated as a helper table if C<< <table> >> has a trigger named C<< <table>_<column>_identity_<hash> >> with the same hash.
 
 =item 2.
 
@@ -532,7 +539,7 @@ The queries mark a field as filled by the database if it has a default, is gener
 
 =item 4.
 
-The rowid alias is a key column of a table with no C<pk> index, as SQLite decides it. C<INT PRIMARY KEY>, C<INTEGER PRIMARY KEY DESC>, C<WITHOUT ROWID> tables, and compound keys have no rowid alias.
+The scan finds the rowid alias by SQLite's own rule: it is the key column of a table that has no C<pk> index. C<INT PRIMARY KEY>, C<INTEGER PRIMARY KEY DESC>, C<WITHOUT ROWID> tables, and compound keys have no rowid alias.
 
 =back
 
@@ -613,8 +620,8 @@ $where
 
 =item $affinity = $dialect->affinity($db_type)
 
-Applies SQLite's own rules to the declared type first, then the inherited
-lookup. If neither gives an affinity, it returns C<numeric>.
+Returns the affinity of a declared type. SQLite's own rules are tried first,
+then the inherited lookup. If neither matches, it returns C<numeric>.
 
     my $string = $sqlite->affinity('VARCHAR(20)');    # 'string'
     my $binary = $sqlite->affinity('');               # 'binary'
@@ -654,7 +661,7 @@ sub _server_version {
     return $class->_version_number($version);
 }
 
-# The identity columns a trigger numbers: all but the rowid alias.
+# Returns the identity columns numbered by a trigger: all but the rowid alias and columns given as raw SQL.
 sub _fills_after_insert {
     my $self = shift;
     my ($spec) = @_;
@@ -704,7 +711,7 @@ sub _scope {
     my $where  = "         WHERE m.type IN ('table', 'view')\n";
     return ("          FROM $schema.sqlite_master m\n", $where . "           AND m.name = " . $dbh->quote($temp) . "\n", $schema) if defined $temp;
 
-    # Leave out SQLite's own tables, and the helper table of each identity trigger create_table_sql() writes.
+    # Leave out SQLite's own tables, and the helper table of each identity trigger written by create_table_sql().
     $where .= <<"    EOT";
            AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
            AND NOT EXISTS (

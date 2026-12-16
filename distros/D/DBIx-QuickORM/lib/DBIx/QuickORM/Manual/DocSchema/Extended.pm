@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::DocSchema::Extended;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 1;
 
@@ -14,15 +14,15 @@ __END__
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::DocSchema::Extended - The larger schema some documentation examples use.
+DBIx::QuickORM::Manual::DocSchema::Extended - The larger schema used by some documentation examples.
 
 =head1 DESCRIPTION
 
-The simple schema plus what some examples need: a self-referencing key, a
-key the database does not know (C<comments.user_id>), a composite primary
-key, a binary column, a UUID primary key, a table with no primary key given
-as SQL, and a view. You can find the simplified schema
-L<HERE|DBIx::QuickORM::Manual::DocSchema>.
+This page extends the simple schema with the tables and columns that some
+examples need: a self-referencing key, a foreign key that is not declared in
+the database (C<comments.user_id>), a composite primary key, a binary column,
+a UUID primary key, a table with no primary key given as SQL, and a view. The
+simple schema is in L<DBIx::QuickORM::Manual::DocSchema>.
 
 =head1 DIALECT AGNOSTIC SCHEMA
 
@@ -63,7 +63,7 @@ L<HERE|DBIx::QuickORM::Manual::DocSchema>.
         id         INTEGER    GENERATED,
 
         post_id    INTEGER    NOT NULL,
-        -- no FOREIGN KEY: a key the database does not know
+        -- no FOREIGN KEY: this key is not declared in the database
         user_id    INTEGER    NOT NULL,
         body       TEXT       NOT NULL,
 
@@ -107,7 +107,7 @@ L<HERE|DBIx::QuickORM::Manual::DocSchema>.
         action       TEXT                                      NOT NULL
     );
 
-    -- a view, with no primary key the database knows
+    -- a view, which has no primary key in the database
     CREATE VIEW popular_posts AS SELECT id, title, views FROM posts WHERE views >= 100;
 
 =head1 HOW TO DEFINE THE SCHEMA IN CODE
@@ -151,7 +151,7 @@ L<HERE|DBIx::QuickORM::Manual::DocSchema>.
         table comments => schema {
             column id      => sub { db_type 'integer'; primary_key; identity };
             column post_id => sub { db_type 'integer'; not_null;    references 'posts', 'id' };
-            # no references: a key the database does not know
+            # no references: this key is not declared in the database
             column user_id => sub { db_type 'integer'; not_null };
             column body    => sub { db_type 'text';    not_null };
         };
@@ -182,7 +182,7 @@ L<HERE|DBIx::QuickORM::Manual::DocSchema>.
             schema_sql any => $AUDIT_LOG;
         };
 
-        # a view: pk names the key, which the database does not know
+        # a view: pk sets its primary key, which the database does not declare
         view popular_posts => sub {
             pk 'id';
             schema { view_sql any => 'SELECT id, title, views FROM posts WHERE views >= 100', depends => ['posts'] };
@@ -423,7 +423,7 @@ B<NOTES:>
 
 =item 1.
 
-The C<uuid> type needs MariaDB 10.7 or later. Older servers get C<binary(16)>, as MySQL does.
+The C<uuid> type needs MariaDB 10.7 or later. On older MariaDB servers, and on MySQL, the column is C<binary(16)>.
 
 =back
 

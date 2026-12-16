@@ -13,7 +13,7 @@ use DBD::ClickHouse::HTTP ();
 use DBD::ClickHouse::Parser ();
 use DBD::ClickHouse::Types ();
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 
 my $drh;
 my %PASSWORD;
@@ -829,7 +829,7 @@ sub _stream_exception {
 
 package DBD::ClickHouse::dr;
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 our $imp_data_size = 0;
 
 use strict;
@@ -952,7 +952,7 @@ sub disconnect_all {
 
 package DBD::ClickHouse::db;
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 our $imp_data_size = 0;
 
 use strict;
@@ -1851,7 +1851,7 @@ sub _unquote_ident {
 
 package DBD::ClickHouse::st;
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 our $imp_data_size = 0;
 
 use strict;
@@ -3785,7 +3785,7 @@ DDL:
 
 =head1 AUTHOR
 
-Mike Schienle E<lt>mschienle@cpan.orgE<gt> (PAUSE ID MSCHIENLE).
+Mike Schienle E<lt>mgs@customvisuals.comE<gt> (PAUSE ID MSCHIENLE).
 
 =head1 COPYRIGHT AND LICENSE
 

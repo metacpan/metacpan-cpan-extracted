@@ -38,7 +38,7 @@ do_for_all_dbs {
         like($row->{key_uuid}, $V7, "A left-out UUID key gets a version 7 UUID");
         is($keys->('text_keys'), [$row->{key_uuid}], "which is what the database holds");
 
-        my $given = $orm->insert(text_keys => {name => 'b'}, as_given => 1, data => 1);
+        my $given = $orm->insert(text_keys => {name => 'b'}, read_back => ['as_given'], data => 1);
         like($given->{key_uuid}, $V7, "as_given includes the generated value");
 
         $orm->insert_many(text_keys => [{name => 'c'}, {name => 'd'}]);

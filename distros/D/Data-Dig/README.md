@@ -9,7 +9,7 @@ undef.
     my $city = dig( $order, qw(customer address city) );
 
 `dig` calls a method on an object, reads a key from an unblessed hash and an
-index from an unblessed array, deciding at each step from the value in hand.
+index from an unblessed array, deciding from the start at each step.
 `dig_m` treats every integer step as an array index and every other step as a
 method call. Both work on Perl 5.8.1 and later. See the POD in
 `lib/Data/Dig.pm` for the details.

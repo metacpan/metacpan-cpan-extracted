@@ -10,7 +10,7 @@ use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::Record;
 use SimpleDNSPlus::ZoneFile::Lexer;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 # A zone file can be used where its text is wanted. One with no records is the empty text,
 # and is still something: what a server gives for a zone it has no records of.

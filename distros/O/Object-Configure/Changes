@@ -1,5 +1,19 @@
 Revision history for Object::Configure - Runtime Configuration for an Object
 
+0.28	Tue Dec 15 01:07:05 PM EST 2026
+	[ Enhancements ]
+	- The minimum Perl is now 5.16 (was 5.26).
+
+	[ Bug Fixes ]
+	- disable_hot_reload() hung on perls older than 5.20.
+	- disable_hot_reload() and restore_signal_handlers() could change
+	  the caller's $! (seen as EINTR on Haiku, where t/unit.t failed).
+	  Fixes https://www.cpantesters.org/cpan/report/711f220e-eec6-11f1-a264-9f6ff236af5b
+	- t/unit.t failed to compile with Test::Mockingbird 0.13 or older,
+	  whose mock_core() cannot mock fork().  The test suite now needs
+	  0.15 (Makefile.PL) and t/unit.t asks for at least 0.14.
+	  Fixes https://www.cpantesters.org/cpan/report/ff85dffe-ef3b-11f1-b98b-a974c7895c87
+
 0.27	Wed Dec  2 04:28:21 PM EST 2026
 	[ Incompatible Changes ]
 	- Config files larger than 16K (16384 bytes) are now refused.

@@ -5,12 +5,14 @@
 # the SWIG interface file instead.
 
 package GO::TermFinder::Native;
+use strict;
+use warnings;
 use base qw(Exporter);
 use base qw(DynaLoader);
 package GO::TermFinder::Nativec;
 bootstrap GO::TermFinder::Native;
 package GO::TermFinder::Native;
-@EXPORT = qw();
+our @EXPORT = qw();
 
 # ---------- BASE METHODS -------------
 

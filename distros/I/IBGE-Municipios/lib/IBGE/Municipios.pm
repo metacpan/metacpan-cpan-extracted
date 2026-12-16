@@ -1,32 +1,42 @@
 package IBGE::Municipios;
 use strict;
 use warnings;
+use utf8;
 
-our $VERSION = 0.02;
+our $VERSION = 0.03;
 
-my %code_for_data = _init();
+my ($code_for_data, $municipio_for_data) = _init();
 
 sub codigo {
     my ($city, $state) = @_;
     return ( $city
           && $state
-          && exists $code_for_data{$state}
-          && exists $code_for_data{$state}{$city}
-       ? $code_for_data{$state}{$city}
+          && exists $code_for_data->{$state}
+          && exists $code_for_data->{$state}{$city}
+       ? $code_for_data->{$state}{$city}
        : undef
    );
 }
 
+sub nome {
+    my ($code) = @_;
+    return unless defined $code && exists $municipio_for_data->{$code};
+    return @{ $municipio_for_data->{$code} };
+}
+
 sub _init {
-    my %codes = ();
+    my (%codes, %municipios);
+
+    binmode DATA, ':encoding(UTF-8)';
 
     while (my $line = <DATA>) {
         my ($state, $code, $city) = split /,/ => $line;
         chomp $city if defined $city;
         next unless $state && $code && $city;
         $codes{$state}{$city} = $code;
+        $municipios{$code} = [$city, $state];
     }
-    return %codes;
+    return (\%codes, \%municipios);
 }
 
 1;
@@ -180,7 +190,7 @@ RR,1400407,Normandia
 RR,1400456,Pacaraima
 RR,1400472,Rorainópolis
 RR,1400506,São João da Baliza
-RR,1400605,São Luiz
+RR,1400605,São Luiz do Anauá
 RR,1400704,Uiramutã
 PA,1500107,Abaetetuba
 PA,1500131,Abel Figueiredo
@@ -1107,7 +1117,7 @@ CE,2313955,Varjota
 CE,2314003,Várzea Alegre
 CE,2314102,Viçosa do Ceará
 RN,2400109,Acari
-RN,2400208,Açu
+RN,2400208,Assú
 RN,2400307,Afonso Bezerra
 RN,2400406,Água Nova
 RN,2400505,Alexandria
@@ -1117,7 +1127,7 @@ RN,2400802,Angicos
 RN,2400901,Antônio Martins
 RN,2401008,Apodi
 RN,2401107,Areia Branca
-RN,2401206,Arês
+RN,2401206,Arez
 RN,2401404,Baía Formosa
 RN,2401453,Baraúna
 RN,2401503,Barcelona
@@ -5616,7 +5626,11 @@ IBGE::Municipios - Interface para códigos de municípios do IBGE
 
     my $codigo = IBGE::Municipios::codigo( 'Castanheiras', 'RO' );
 
-    say $codigo # 1100908
+    say $codigo; # 1100908
+
+    my ($cidade, $estado) = IBGE::Municipios::nome( $codigo );
+
+    say "$cidade / $estado"; # Castanheiras / RO
 
 
 =head2 Don't speak portuguese?
@@ -5645,6 +5659,12 @@ Este módulo não exporta nenhuma função por padrão.
 
 Retorna o código IBGE do par I<cidade>/I<município> fornecidos, ou
 C<undef> caso a cidade não tenha sido encontrada.
+
+=head2 nome( $codigo )
+
+Retorna a lista C<($cidade, $estado)> correspondente ao código IBGE de
+7 dígitos fornecido, ou uma lista vazia caso o código não seja
+encontrado ou não seja informado.
 
 =head1 COPYRIGHT & LICENÇA
 

@@ -113,9 +113,9 @@ is(
 );
 is(now_on('2003-12-31'), [], 'before Pretty Cure, none');
 is(
-    [ map { ref } Acme::PrettyCure->now ],
-    [ map { ref } (Acme::PrettyCure->works)[-1]->girls ],
-    'today: after the last series in the data, the last one'
+    [ map { ref =~ s/.*:://r } Acme::PrettyCure->now ],
+    now_on(Time::Piece::localtime()->ymd),
+    'without a day, today (which series it is: t/10_now.t)'
 );
 
 like(

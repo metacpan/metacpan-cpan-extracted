@@ -18,7 +18,7 @@ has names_path => (Str, default => sub{return 'data/module.names.txt'}, chained 
 
 has report_type => (Str, default => sub{return 'topics'}, chained => 1);
 
-our $VERSION = '1.34';
+our $VERSION = '1.35';
 
 # --------------------------------------------------
 
@@ -29,7 +29,7 @@ sub check
 	$self -> init_config;
 	$self -> init_db;
 
-	my($pad)			= $self -> build_pad;
+	my($pad)			= $self -> build_pad; # In Database.pm.
 	my($database_path)	= File::Spec -> catfile($self -> home_path, $self -> database_path);
 	my($names_path)		= $self -> names_path;
 
@@ -39,8 +39,8 @@ sub check
 
 	my(@names) = read_lines($names_path);
 
-	my($found, @found);
-	my(@not_found);
+	my($found, %found);
+	my(%not_found);
 	my(%seen);
 
 	for my $name (@names)
@@ -48,6 +48,7 @@ sub check
 		$name = ($name =~ /^o (.+):/) ? $1 : '';
 
 		next if (! $name);
+		next if ($name =~ /ASSASSIN::4|-TRIAL/);
 		next if ($seen{$name});
 
 		$seen{$name}	= true;
@@ -55,19 +56,21 @@ sub check
 
 		if ($found)
 		{
-			push @found, $name;
+			$found{$name} = true;
 		}
 		else
 		{
-			push @not_found, $name;
+			$not_found{$name} = true;
 		}
 	}
 
 	$self -> logger -> info('Found:');
-	$self -> logger -> info(Dumper sort @found);
+	$self -> logger -> info(Dumper sort keys %found);
 	$self -> logger -> info('Not found:');
-	$self -> logger -> info(Dumper sort @not_found);
+	$self -> logger -> info(Dumper sort keys %not_found);
 	$self -> logger -> info('check() finished');
+
+	$self -> populate_modules_table(\%not_found);
 
 	return 1; # Success.
 
@@ -75,13 +78,14 @@ sub check
 
 # --------------------------------------------------
 # Warning: This does not find all CamelCase usages.
+# Not used.
 
 sub fix_camel_case
 {
 	my($self)	= @_;
 	my($data)	= $self -> read_tiddlers_file;
 	my($pad)	= $self -> pad;
-	my($regexp)	= $self -> get_special_para_names_regexp($pad);
+	my(@regexp)	= $self -> get_special_names_regexp($pad);
 	my($topics)	= $self -> read_table('topics');
 	my($count)	= 0;
 
@@ -97,7 +101,7 @@ sub fix_camel_case
 		$text	= $$item{text};
 		$title	= $$item{title};
 
-		next if ($title =~ $regexp);
+		next if ($title =~ $regexp[0]);
 
 		$count++;
 
@@ -130,10 +134,10 @@ sub fix_camel_case
 
 sub report
 {
-	my($self)	= @_;
-	my($data)	= $self -> read_tiddlers_file;
-	my($pad)	= $self -> pad;
-	my($regexp)	= $self -> get_special_para_names_regexp($pad);
+	my($self)		= @_;
+	my($data)		= $self -> read_tiddlers_file;
+	my($pad)		= $self -> pad;
+	my(@regexps)	= $self -> get_special_names_regexp($pad);
 
 	my($text, $title);
 
@@ -142,7 +146,7 @@ sub report
 		$text	= $$data[$index]{text};
 		$title	= $$data[$index]{title};
 
-		if ($title =~ $regexp)
+		if ($title =~ $regexps[0])
 		{
 			$self -> logger -> warn("Skipping paragraph: $1");
 

@@ -3,7 +3,7 @@
 # modify it under the same terms as Perl itself.
 
 package Convert::ASN1;
-$Convert::ASN1::VERSION = '0.37';
+$Convert::ASN1::VERSION = '0.39';
 use strict;
 use warnings;
 use Scalar::Util 'blessed';

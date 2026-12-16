@@ -2,12 +2,12 @@ package DBIx::QuickORM::Map::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Scalar::Util qw/reftype/;
 
-# A closure, so dumping a row or a map shows the table without its whole record.
+# The object is a closure, so dumping a row or a map shows the table without its whole record.
 use overload(
     '""'     => sub { ref($_[0]) . '(' . $_[0]->()->{name} . ')' },
     bool     => sub { 1 },
@@ -24,9 +24,9 @@ DBIx::QuickORM::Map::Table - One table of the database map.
 
 =head1 DESCRIPTION
 
-A table's record in a L<DBIx::QuickORM::Map>, held in a blessed closure. Rows
-keep it, so a row of a dropped or reused temporary table still knows its own
-fields.
+This object holds the record of one table in a L<DBIx::QuickORM::Map>. Each
+row object keeps a reference to it, so a row from a dropped or reused temporary
+table can still list its own fields.
 
 =head1 SYNOPSIS
 
@@ -39,7 +39,7 @@ documentation uses.
 
     my $name   = $users->name;     # 'users'
     my $pk     = $users->pk;       # ['id']
-    my $record = $users->();       # the record hashref, as table_data() returns it
+    my $record = $users->();       # the record hashref, also returned by table_data()
     my $label  = "$users";         # 'DBIx::QuickORM::Map::Table(users)'
 
     my $have = ref($users) ? 1 : 0;    # a fast check: ref(), not a truth test
@@ -98,13 +98,28 @@ Calling C<< $table->() >> returns the same hashref.
 
 =item \%fk = $table->fk
 
-Simple getters for the record's C<name>, C<fields>, C<pk>, C<unique>, and C<fk>.
+Each returns the entry of that name from the record:
+
+=over 4
+
+=item * C<name()> - The table name.
+
+=item * C<fields()> - A hashref of field names to field records.
+
+=item * C<pk()> - An arrayref of primary key fields, or undef if the table has no primary key.
+
+=item * C<unique()> - An arrayref of unique keys.
+
+=item * C<fk()> - A hashref of foreign keys by table name.
+
+=back
 
 =item $bool = $table->is_temp
 
 =item $bool = $table->is_view
 
-Simple getters for the record's C<temp> and C<view> marks.
+C<is_temp()> returns 1 for a temporary table or view, and 0 otherwise.
+C<is_view()> returns 1 for a view, and 0 otherwise.
 
 =back
 

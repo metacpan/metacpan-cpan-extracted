@@ -52,6 +52,13 @@ t/38-magic-allowlist.t
 t/39-xs-ext-magic.t
 t/40-qr-lifetime.t
 t/41-shared-hash-utf8-keys.t
+t/42-threads-shared-elements.t
+t/43-recycled-address.t
+t/44-hash-changed-by-fetch.t
+t/45-deep-aliases.t
+t/46-croak-weakref.t
+t/47-threads-shared-identity.t
+t/48-untie-during-clone.t
 t/dclone.t
 t/dump.pl
 t/tied.pl

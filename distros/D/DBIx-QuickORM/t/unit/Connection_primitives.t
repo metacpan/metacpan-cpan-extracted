@@ -64,9 +64,61 @@ subtest statement_cache => sub {
     $orm->insert(things => {id => 4, name => DBIx::QuickORM::Value::sql("'e' || ?", 'f')});
     $orm->update_row(things => {id => 4}, {name => DBIx::QuickORM::Value::sql("'g'")}, enforce_canon => 0);
     $orm->insert_many(things => [{id => 5}, {id => 6}]);
-    $orm->handle('things')->where({id => 5})->all;
-    is(scalar(@{$cached->()}), 4,        "SQL holding sql() text, bulk inserts, and handle queries are not cached");
+    is(scalar(@{$cached->()}), 4,        "Neither SQL holding sql() text nor a bulk insert is cached");
     is($conn->{statements},    \%shapes, "nor is their SQL kept");
+};
+
+subtest handle_statement_cache => sub {
+    my $orm    = orm();
+    my $conn   = $orm->connection;
+    my $cached = sub { [sort grep { !m/^SELECT 1/ } map { (split m/!\001/)[0] } keys %{$conn->dbh->{CachedKids} // {}}] };
+    $orm->insert(things => {id => $_, name => "n$_"}) for 1 .. 6;
+    my $before = $cached->();
+    my $added  = sub {
+        my %seen = map { $_ => 1 } @$before;
+        [grep { !$seen{$_} } @{$cached->()}];
+    };
+
+    is([map { $_->{name} } $orm->handle('things')->where({id => $_})->all], ["n$_"], "A handle read by plain equality returns its row ($_)") for 1, 2;
+    is($orm->handle('things')->where({id   => 3})->one->{name}, 'n3', "one() too");
+    is($orm->handle('things')->where({name => undef})->count,   0,    "and count() with IS NULL");
+    is(
+        $added->(),
+        [
+            'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? )',
+            'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? ) LIMIT 1',
+            'SELECT COUNT(*) AS count FROM "things" WHERE ( "name" IS NULL )',
+        ],
+        "Each shape is prepared once and reused for new values",
+    );
+
+    $before = $cached->();
+    my $page = $orm->handle('things')->order_by('id');
+    is([map { $_->{id} } $page->limit(2)->offset($_ * 2)->all], [$_ * 2 + 1, $_ * 2 + 2], "Page $_ reads its rows") for 0 .. 2;
+    is(scalar(() = $orm->handle('things')->where({id => [1 .. $_]})->all), $_,     "An IN list of $_ reads its rows") for 1 .. 3;
+    is(scalar(() = $orm->handle('things')->where("id > $_")->all),         6 - $_, "A raw where holding a value reads its rows") for 1, 2;
+    is(scalar(() = $orm->handle('things')->where({id => DBIx::QuickORM::Value::sql('> ?', 4)})->all), 2, "and sql()");
+    is($added->(), [], "Pagination, IN lists, raw SQL and sql() add no cached statement");
+
+    my $sql  = 'SELECT "id", "name", "other" FROM "things" WHERE ( "id" = ? )';
+    my $held = $conn->dbh->prepare_cached($sql);
+    $held->execute(1);
+    is([map { $_->{name} } $orm->handle('things')->where({id => 2})->all], ['n2'], "A cached statement left active is not reused by a handle read of the same SQL");
+    is($held->fetchrow_hashref->{name},                                    'n1',   "and still returns its own row");
+    $held->finish;
+
+    my @its = map { $orm->handle('things')->where({id => $_})->iter } 4, 5;
+    is([map { $_->next->{id} } reverse @its], [5, 4], "Two iterators on the same SQL each return their own row");
+    is($_->next,                              undef,  "and then end") for @its;
+
+    $orm->txn(sub {
+        my $txn = shift;
+        is($orm->handle('things')->where({id => 6})->one->{name}, 'n6', "A reused statement reads inside a transaction");
+        $orm->handle('things')->where({id => 6})->update({name => 'gone'});
+        $txn->rollback;
+    });
+    $orm->clear_cache;
+    is($orm->handle('things')->where({id => 6})->one->{name}, 'n6', "and again after the transaction rolls back");
 };
 
 subtest default_fields => sub {

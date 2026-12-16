@@ -16,7 +16,7 @@ use Text::CSV::Encoded;
 
 has -constants_csv_path => (Str, default => sub{return 'data/cpan.metacurator.constants.csv'}, chained => 1);
 
-our $VERSION = '1.34';
+our $VERSION = '1.35';
 
 # -----------------------------------------------
 
@@ -93,9 +93,12 @@ sub populate_all_tables
 	# Note: populate_topics_table() reads the constants table, so the latter must be populated first.
 
 	$self -> populate_constants_table($csv);
-	$self -> populate_topics_table;
 
-	$self -> logger -> info('Populated some tables');
+	my($module_names) = $self -> populate_topics_table;
+
+	$self -> populate_modules_table($module_names);
+
+	$self -> logger -> info('Populated tables: constants, modules, topics');
 	$self -> logger -> info('-' x 50);
 
 	# Return 0 for OK and 1 for error.
@@ -137,25 +140,31 @@ sub populate_topics_table
 
 	my($root_id)	= $self -> insert_hashref($table_name, $record);
 	my($pad)		= $self -> pad; # For temporary use, during import.
-	my($regexp)		= $self -> get_special_para_names_regexp($pad);
+	my(@regexps)	= $self -> get_special_names_regexps($pad);
 
-	my($id);
-	my($text, $title, $temp_text, $temp_title);
+	my($id, %id);
+	my(@lines);
+	my($module_name, %module_names);
+	my($pre);
+	my($skip_pre);
+	my($temp_text, $text, $title, $temp_title);
 
 	for my $index (0 .. $#$data)
 	{
-		$text	= $$data[$index]{text};
-		$title	= $$data[$index]{title};
+		$text		= $$data[$index]{text};
+		$title		= $$data[$index]{title};
+		$temp_text	= $text		|| '';
+		$temp_title	= $title	|| '';
 
-		if ($title =~ $regexp)
+		# Skip FAQ|...|TiddlyWikis.
+		# See data/cpan.metacurator.constants.csv.
+
+		if ($title =~ $regexps[0])
 		{
-			$self -> logger -> warn("Skipping paragraph: $1");
+			$self -> logger -> warn("Skipping paragraph: $1 [1. inside populate_topics_table()]");
 
 			next;
 		}
-
-		$temp_text	= $text		|| '';
-		$temp_title	= $title	|| '';
 
 		#$self -> logger -> warn("Skipping paragraph: temp_text: =>$temp_text<=. temp_title: =>$temp_title<="), next if (! ($temp_text && $temp_title) );
 
@@ -163,13 +172,63 @@ sub populate_topics_table
 		$text				= $1 if ($text =~ m/^\"\"\"\n(.+)$/s);
 		$$record{text}		= $text;
 		$$record{title}		= $title;
-		$id					= $self -> insert_hashref($table_name, $record);
+		$id{$title}			= $self -> insert_hashref($table_name, $record);
+
+		# Skip Acronyms|...|The.+Guide.
+		# See data/cpan.metacurator.constants.csv.
+
+		if ($title =~ $regexps[1])
+		{
+			$self -> logger -> warn("Skipping paragraph: $1 [2. inside populate_topics_table()]");
+
+			next;
+		}
+
+		# Extract the module name from the text.
+
+		for (split(/\n/, $text) )
+		{
+			if (/<pre>/)
+			{
+				$skip_pre = 1; next;
+			}
+			elsif (/<\/pre>/)
+			{
+				$skip_pre = 0; next;
+			}
+			elsif ($skip_pre)
+			{
+				next;
+			}
+
+			$module_name = ($_ =~ /^o (.+):$/) ? $1 : next;
+
+			# Skip 'See also'. This is a fake module name, not a topic name!
+			# See data/cpan.metacurator.constants.csv.
+
+			if ($module_name =~ $regexps[2])
+			{
+				# We don't warn because we are inside a loop, so it produces too many messages.
+				#$self -> logger -> warn("Skipping paragraph: $1 [3. inside populate_topics_table()]");
+
+				next;
+			}
+
+			#say "index: $index: title: $title. module_name: $module_name" if ($module_name eq '2FA');
+
+			# Note: It is common for a module to be listed under more than 1 topic.
+			# Thus, id is not used in modules table, yet.
+
+			$module_names{$module_name} = $id{$title};
+		}
 	}
 
 	$$pad{$table_name}	= $self -> read_table($table_name);
 	my($record_count)	= $#{$$pad{$table_name} } + 1;
 
 	$self -> logger -> info("Populated '$table_name'. Record count: $record_count");
+
+	return {%module_names};
 
 } # End of populate_topics_table;
 

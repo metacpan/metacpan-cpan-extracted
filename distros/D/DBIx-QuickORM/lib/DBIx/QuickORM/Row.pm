@@ -2,7 +2,7 @@ package DBIx::QuickORM::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Object::HashBase qw{
     <orm
@@ -24,9 +24,10 @@ DBIx::QuickORM::Row - The default row class.
 
 =head1 DESCRIPTION
 
-The class rows are built with unless told otherwise. It stores a row in a
-hash, with L<Object::HashBase>, and gets every other method from
-L<DBIx::QuickORM::Role::Row>, which documents them. Subclass it to add methods to a table's rows.
+The ORM builds rows with this class unless you choose another row class. It
+stores the row in a hash, using L<Object::HashBase>, and provides the storage
+methods listed below. All other methods come from L<DBIx::QuickORM::Role::Row>,
+which documents them. Subclass it to add methods to a table's rows.
 
 =head1 SYNOPSIS
 
@@ -42,7 +43,7 @@ documentation uses.
 
     my @posts = $bob->follow_fk('posts')->all;
 
-Subclass it to give a table's rows methods of their own:
+Subclass it to add methods to a table's rows:
 
     package My::User;
     use parent 'DBIx::QuickORM::Row';
@@ -80,7 +81,7 @@ Returns the name of the row's table as a string, or undef if the row has no tabl
 
 =item $row->set_row_data(\%data)
 
-Returns the row's data as a hashref of field names to the values in database form. Given a hashref, C<set_row_data()> replaces it.
+Returns the row's data as a hashref of field names to the values in database form. When given a hashref, C<set_row_data()> replaces the row's data with it.
 
 B<NOTES:>
 
@@ -92,7 +93,7 @@ C<update()>, C<refresh()>, and fetches of missing fields replace the hashref. Yo
 
 =item 2.
 
-The hashref may be the row cache's own copy. Read it, never change it.
+The hashref may be the row cache's canonical copy (L<DBIx::QuickORM::Manual::Glossary/"canonical copy">), shared with other row objects for the same row. Read it, never change it.
 
 =back
 

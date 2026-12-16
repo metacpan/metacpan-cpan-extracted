@@ -1,5 +1,17 @@
 Revision history for App-makefilepl2cpanfile
 
+0.08	Tue Dec 15 08:52:25 AM EST 2026
+	[ Bug Fixes ]
+	A conditional entry such as
+	  ($] >= 5.018 ? ('TOML::Tiny' => 0) : ()),
+	  lost its condition: the cpanfile asked for the module on every Perl,
+	  so cpanm --installdeps failed on an older Perl that cannot build it.
+	  The cpanfile line is now
+	  requires 'TOML::Tiny' if $] >= 5.018;
+	  Only a comparison of $] with a plain number and an empty false
+	  branch is recognised; the condition is validated before it is
+	  written, so no other code can reach the cpanfile
+
 0.07	Tue Nov 17 09:19:45 PM EST 2026
 	[ Bug Fixes ]
 	Quoted keys in a Makefile.PL were ignored: 'PREREQ_PM' => { ... },

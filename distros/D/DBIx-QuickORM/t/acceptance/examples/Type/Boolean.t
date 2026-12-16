@@ -85,7 +85,7 @@ do_for_pg {
     my $type = 'DBIx::QuickORM::Type::Boolean';
 
     my $true  = $type->inflate('t');                                                                    # JSON::PP::true
-    my $false = $type->inflate('');                                                                     # JSON::PP::false, as DuckDB returns false
+    my $false = $type->inflate('');                                                                     # JSON::PP::false. DuckDB returns '' for false
 
     ref_is($true,  JSON::PP::true(),  "inflate true");
     ref_is($false, JSON::PP::false(), "inflate false");

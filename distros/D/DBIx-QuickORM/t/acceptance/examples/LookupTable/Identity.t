@@ -156,7 +156,7 @@ do_for_pg {
 
     # remove_table
     {
-        my $jo = $lookup->store(users => {id => 16, name => 'Jo'});    # held while $jo is
+        my $jo = $lookup->store(users => {id => 16, name => 'Jo'});    # held for as long as $jo exists
         $lookup->remove_table('users');
         my $none = $lookup->lookup(users => {id => 16});               # undef
 
@@ -204,7 +204,7 @@ do_for_pg {
             },
         );
 
-        # every field both hold agrees, so the read's new field joins the entry
+        # the fields present in both hashes match, so the new field is added to the entry
         my $same = $lookup->ingest(
             users => {
                 id    => 1,
@@ -273,7 +273,7 @@ do_for_pg {
         );
 
         $lookup->push_level;
-        $lookup->clear('users');                             # hides the rows the levels below hold
+        $lookup->clear('users');                             # hides the rows held in the levels below
         my $hidden = $lookup->lookup(users => {id => 1});    # undef
         $lookup->rollback_level;
 

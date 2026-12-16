@@ -1,5 +1,14 @@
 Revision history for App-GHGen
 
+0.14	Tue Dec 15 08:32:12 PM EST 2026
+	[ Enhancements ]
+	- ghgen generate records --os and --versions as an "# Options:" comment
+	  on the line under "# Created by" in generated Perl workflows
+	- Updated to actions-setup-perl to 1.44.6
+	- Perl workflows: Windows with Perl 5.40 now uses Strawberry Perl
+	  (distribution: strawberry) instead of being excluded from the matrix,
+	  working https://github.com/shogo82148/actions-setup-perl/issues/2310
+
 0.13	Fri Nov 20 04:24:16 PM EST 2026
 	[ Enhancements ]
 	- Updated to actions-setup-perl to 1.44.5

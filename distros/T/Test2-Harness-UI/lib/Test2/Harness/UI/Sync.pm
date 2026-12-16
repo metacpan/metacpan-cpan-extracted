@@ -2,22 +2,76 @@ package Test2::Harness::UI::Sync;
 use strict;
 use warnings;
 
-use DBI;
 use Scope::Guard;
 use Carp qw/croak/;
+use Scalar::Util qw/blessed/;
 use Test2::Harness::Util::JSON qw/encode_json decode_json/;
-use Test2::Harness::UI::UUID qw/uuid_inflate gen_uuid/;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
-use Test2::Harness::UI::Util::HashBase;
+use Object::HashBase;
+
+# Rows are written to the destination in batches of at most this many.
+use constant CHUNK_SIZE => 1000;
+
+# The JSONL key for each table's rows.
+my %TYPE = (
+    runs       => 'run',
+    run_fields => 'run_field',
+    jobs       => 'job',
+    job_fields => 'job_field',
+    events     => 'event',
+    binaries   => 'binary',
+    reporting  => 'reporting',
+    coverage   => 'coverage',
+);
+my %TABLE = reverse %TYPE;
+
+# The fields copied as they are. Ids of users, projects, and files are replaced by names (%NAMED), since the
+# destination has its own. The destination numbers run_ord and insert_ord itself.
+my %FIELDS = (
+    runs       => [qw/run_id status worker_id error added duration mode buffer passed failed retried concurrency parameters has_coverage/],
+    run_fields => [qw/run_field_id run_id name data details raw link/],
+    jobs       => [qw/run_id job_key job_id job_try job_ord is_harness_out status parameters name fail retry exit_code launch start ended duration pass_count fail_count/],
+    job_fields => [qw/job_field_id job_key name data details raw link/],
+    events     => [qw/event_id job_key event_ord is_subtest is_diag is_harness is_time has_binary stamp parent_id trace_id nested facets facets_line orphan orphan_line/],
+    binaries   => [qw/binary_id event_id filename description is_image data/],
+    reporting  => [qw/reporting_id run_id job_try subtest duration fail pass retry abort job_key event_id/],
+    coverage   => [qw/coverage_id run_id job_key metadata/],
+);
+
+# Extra values for a row that get_or_create_id() creates. An older MySQL schema has no default for users.role,
+# so a server not in strict mode would make the user an admin.
+my %NEW_ROW = (users => {role => 'user'});
+
+# Each id written as a name: [id field, its table, the name field there, the name's key in the JSONL].
+my %NAMED = (
+    runs => [
+        ['user_id',    'users',    'username', 'username'],
+        ['project_id', 'projects', 'name',     'project_name'],
+    ],
+    jobs      => [['test_file_id', 'test_files', 'filename', 'filename']],
+    reporting => [
+        ['project_id',   'projects',   'name',     'project_name'],
+        ['user_id',      'users',      'username', 'username'],
+        ['test_file_id', 'test_files', 'filename', 'filename'],
+    ],
+    coverage => [
+        ['test_file_id',        'test_files',       'filename', 'test_file'],
+        ['source_file_id',      'source_files',     'filename', 'source_file'],
+        ['source_sub_id',       'source_subs',      'subname',  'source_sub'],
+        ['coverage_manager_id', 'coverage_manager', 'package',  'coverage_manager'],
+    ],
+);
+
+sub table_list { qw/runs run_fields jobs job_fields events binaries reporting coverage/ }
 
 sub run_delta {
     my $self = shift;
-    my ($dbh_a, $dbh_b) = @_;
+    my ($a, $b) = @_;
 
-    my ($a_runs, $a_all) = $self->_delta_runs($dbh_a);
-    my ($b_runs, $b_all) = $self->_delta_runs($dbh_b);
+    my ($a_runs, $a_all) = $self->_delta_runs($a);
+    my ($b_runs, $b_all) = $self->_delta_runs($b);
 
     # A run that exists on the other side in any state must not be synced,
     # otherwise we try to insert a duplicate run_id. Only the list of runs to
@@ -43,33 +97,26 @@ sub run_delta {
     };
 }
 
-sub _delta_runs {
+sub get_runs {
     my $self = shift;
-    my ($in) = @_;
+    my ($orm_or_file, %params) = @_;
 
-    return ($in, $in) if ref($in) eq 'ARRAY';
-
-    my $runs = $self->get_runs($in);
-    return ($runs, $runs) if $in =~ m/\.jsonl$/ && -f $in;
-
-    return ($runs, $self->get_runs($in, all => 1));
+    return $self->_get_orm_runs($orm_or_file, %params) if blessed($orm_or_file);
+    return $self->_get_jsonl_runs($orm_or_file);
 }
 
 sub sync {
-    my $self = shift;
+    my $self   = shift;
     my %params = @_;
 
-    my $from_dbh = $params{from_dbh} or croak "Need a DBH to pull data (from_dbh)";
-    my $to_dbh   = $params{to_dbh}   or croak "Need a DBH to push data TO (to_dbh)";
+    my $from_orm = $params{from_orm} or croak "Need an ORM to pull data from (from_orm)";
+    my $to_orm   = $params{to_orm}   or croak "Need an ORM to push data to (to_orm)";
     my $run_ids  = $params{run_ids}  or croak "Need a list of run_id's to sync";
 
-    my $name  = $params{name}  // "$from_dbh -> $to_dbh";
+    my $name  = $params{name}  // "$from_orm -> $to_orm";
     my $skip  = $params{skip}  // {};
     my $cache = $params{cache} // {};
     my $debug = $params{debug} // 0;
-
-    my $from_uuidf = $params{from_uuid_format} // 'binary';
-    my $to_uuidf   = $params{to_uuid_format}   // 'binary';
 
     my ($rh, $wh);
     pipe($rh, $wh) or die "Could not open pipe: $!";
@@ -79,31 +126,20 @@ sub sync {
     unless ($pid) {
         close($wh);
 
-        # Every handle open at fork time, including from_dbh and to_dbh, was
-        # inherited from the parent and still belongs to it. Destroying them
-        # here would close the parent's connections, so the loader works on
-        # its own connection to the destination instead.
-        $self->_inactivate_inherited_handles();
-
         my $guard = Scope::Guard->new(sub {
             warn "Scope Leak";
             exit 255;
         });
 
+        # The ORM gives this child a connection of its own, and leaves the parent's connections alone.
         my $ok = eval {
-            my $dbh = $to_dbh->clone() or die "Could not connect to the destination database: " . $DBI::errstr;
-            $dbh->{InactiveDestroy} = 0;    # clone() copies it from the inherited handle
-
             $self->read_sync(
-                dbh     => $dbh,
+                orm     => $to_orm,
                 run_ids => $run_ids,
                 rh      => $rh,
                 cache   => $cache,
                 debug   => $debug,
-                uuidf   => $to_uuidf,
             );
-
-            $dbh->disconnect();
             1;
         };
         my $err = $@;
@@ -128,12 +164,11 @@ sub sync {
 
         $ok = eval {
             $self->write_sync(
-                dbh     => $from_dbh,
+                orm     => $from_orm,
                 run_ids => $run_ids,
                 wh      => $wh,
                 skip    => $skip,
                 debug   => $debug,
-                uuidf   => $from_uuidf,
             );
             1;
         };
@@ -148,23 +183,12 @@ sub sync {
     return;
 }
 
-sub _inactivate_inherited_handles {
-    my %drivers = DBI->installed_drivers();
-    for my $drh (values %drivers) {
-        for my $dbh (grep { defined } @{$drh->{ChildHandles} // []}) {
-            $dbh->{InactiveDestroy} = 1;
-        }
-    }
-}
-
 sub wait_on {
     my $self = shift;
     my ($pid, $desc) = @_;
 
-    my $out = 0;
-
     my $check = waitpid($pid, 0);
-    my $exit = $?;
+    my $exit  = $?;
     if ($check != $pid) {
         warn "$desc waitpid failed: $check (exit: $?)";
         return $exit || 1;
@@ -182,14 +206,201 @@ sub wait_on {
     return $exit;
 }
 
-sub get_runs {
+sub write_sync {
+    my $self   = shift;
+    my %params = @_;
+
+    my $orm     = $params{orm}     or croak "'orm' is required";
+    my $run_ids = $params{run_ids} or croak "'run_ids' must be an arrayref of run ids";
+    my $wh      = $params{wh}      or croak "'wh' is required and must be a writable filehandle";
+    my $skip    = $params{skip}  // {};
+    my $debug   = $params{debug} // 0;
+
+    my @to_dump = map { "render_$_" } grep { !$skip->{$_} } $self->table_list;
+
+    $wh->autoflush(1);
+    STDOUT->autoflush(1);
+
+    my $names   = {};
+    my $total   = @$run_ids;
+    my $counter = 0;
+    for my $run_id (@$run_ids) {
+        for my $meth (@to_dump) {
+            for my $item ($self->$meth($orm, $run_id, $skip, $names)) {
+                print $wh encode_json($item), "\n" or die "Could not write to the loader: $!";
+            }
+        }
+
+        $counter++;
+        print "  Dumped run $counter/$total: $run_id\n" if $debug;
+    }
+
+    return;
+}
+
+sub read_sync {
+    my $self   = shift;
+    my %params = @_;
+
+    my $orm     = $params{orm}     or croak "'orm' is required";
+    my $run_ids = $params{run_ids} or croak "'run_ids' must be an arrayref of run ids";
+    my $rh      = $params{rh}      or croak "'rh' is required and must be a readable filehandle";
+    my $cache   = $params{cache} // {};
+    my $debug   = $params{debug} // 0;
+
+    my %include = map { ($_ => 1) } @$run_ids;
+    my $total   = @$run_ids;
+    my $counter = 0;
+
+    # The run being imported: its run_id and run_ord, its transaction, the rows waiting to be written, and whether it broke.
+    my $run;
+
+    my $fail = sub {
+        my ($err) = @_;
+        warn "Run '$run->{run_id}' could not be imported: $err";
+        $run->{txn}->rollback if $run->{txn};
+        $run->{broken} = 1;
+
+        # Ids found or created for the rolled back run may have gone with it.
+        %$cache = ();
+    };
+
+    my $finish = sub {
+        return unless $run;
+
+        unless ($run->{broken}) {
+            # A refused commit rolls back by itself, so the transaction is gone before $fail sees it.
+            my $ok = eval { $self->_flush($orm, $run); delete($run->{txn})->commit; 1 };
+            $fail->($@) unless $ok;
+        }
+
+        if ($debug) {
+            my $msg = $run->{broken} ? "  BROKEN run" : "Imported run";
+            print "$msg $counter/$total: $run->{run_id}\n";
+        }
+
+        $run = undef;
+    };
+
+    while (my $line = <$rh>) {
+        my $data = decode_json($line);
+
+        my ($type, @bad) = keys %$data;
+        die "Invalid data!" if @bad;
+        my $table = $TABLE{$type} or die "Invalid data type '$type'";
+        my $item  = $data->{$type};
+
+        if ($type eq 'run') {
+            $finish->();
+
+            my $run_id = $item->{run_id};
+            next unless $run_id && $include{$run_id};
+
+            # The run may have been added to the destination after the delta
+            # was calculated, never overwrite or duplicate it.
+            if ($self->run_exists($orm, $run_id)) {
+                warn "Run '$run_id' already exists in the destination database, skipping it.\n";
+                next;
+            }
+
+            $counter++;
+            $run = {run_id => $run_id, rows => [], txn => $orm->txn};
+        }
+
+        next unless $run && !$run->{broken};
+
+        my $ok = eval { $self->_import_item($orm, $run, $table, $item, $cache); 1 };
+        $fail->($@) unless $ok;
+    }
+
+    $finish->();
+
+    return;
+}
+
+sub run_exists {
     my $self = shift;
-    my ($dbh_or_file, %params) = @_;
+    my ($orm, $run_id) = @_;
 
-    return $self->_get_jsonl_runs($dbh_or_file)
-        if $dbh_or_file =~ m/\.jsonl$/ && -f $dbh_or_file;
+    return $orm->handle('runs')->where({run_id => $run_id})->count ? 1 : 0;
+}
 
-    return $self->_get_dbh_runs($dbh_or_file, %params);
+sub get_or_create_id {
+    my $self = shift;
+    my ($cache, $orm, $table, $field, $via_field, $via_value) = @_;
+
+    return undef unless defined $via_value;
+
+    return $cache->{$table}{$via_field}{$via_value}{$field} //= $orm->find_or_insert($table => {$via_field => $via_value, %{$NEW_ROW{$table} // {}}}, by => [$via_field])->field($field);
+}
+
+sub render_runs {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+
+    my $run = $orm->find(runs => $run_id) or die "Run '$run_id' is not in the source database";
+
+    my $data = $self->_export($orm, runs => $run, $names);
+    delete $data->{has_coverage} if $skip->{coverage};
+
+    return {run => $data};
+}
+
+sub render_run_fields {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+    return $self->_export_rows($orm, run_fields => [$orm->handle('run_fields')->where({run_id => $run_id})->all], $names);
+}
+
+sub render_jobs {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+    return $self->_export_rows($orm, jobs => [$orm->handle('jobs')->where({run_id => $run_id})->all], $names);
+}
+
+sub render_job_fields {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+    my $h = $orm->handle('job_fields')->join('jobs')->where({'jobs.run_id' => $run_id});
+    return $self->_export_joined($orm, job_fields => $h, $names);
+}
+
+sub render_events {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+    my $h = $orm->handle('events')->join('jobs')->where({'jobs.run_id' => $run_id, 'events.is_subtest' => 1});
+    return $self->_export_joined($orm, events => $h, $names);
+}
+
+sub render_binaries {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+    my $h = $orm->handle('binaries')->join('events')->join('jobs', from => 'events')->where({'jobs.run_id' => $run_id, 'events.is_subtest' => 1});
+    return $self->_export_joined($orm, binaries => $h, $names);
+}
+
+sub render_reporting {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+    return $self->_export_rows($orm, reporting => [$orm->handle('reporting')->where({run_id => $run_id})->all], $names);
+}
+
+sub render_coverage {
+    my $self = shift;
+    my ($orm, $run_id, $skip, $names) = @_;
+    return $self->_export_rows($orm, coverage => [$orm->handle('coverage')->where({run_id => $run_id})->all], $names);
+}
+
+sub _delta_runs {
+    my $self = shift;
+    my ($in) = @_;
+
+    return ($in, $in) if ref($in) eq 'ARRAY';
+
+    my $runs = $self->get_runs($in);
+    return ($runs, $runs) unless blessed($in);
+
+    return ($runs, $self->get_runs($in, all => 1));
 }
 
 sub _get_jsonl_runs {
@@ -204,536 +415,94 @@ sub _get_jsonl_runs {
         next unless $line =~ m/\{"run":\{.*"run_id":"([^"]+)"/;
         push @$runs => $1;
     }
-    close($fh);
 
     return $runs;
 }
 
-sub _get_dbh_runs {
+sub _get_orm_runs {
     my $self = shift;
-    my ($dbh, %params) = @_;
+    my ($orm, %params) = @_;
 
-    my $where = $params{all} ? '' : "WHERE  status NOT IN ('pending', 'running', 'broken')";
+    my $runs = $orm->handle('runs')->fields(['run_id'])->order_by('added');
+    $runs = $runs->where({status => {-not_in => [qw/pending running broken/]}}) unless $params{all};
 
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT run_id
-        FROM   runs
-        $where
-        ORDER  BY added ASC
-    EOT
-
-    $sth->execute() or die "MySQL Error: " . $dbh->errstr;
-
-    my @out;
-
-    while (my $run = $sth->fetchrow_arrayref()) {
-        push @out => uuid_inflate($run->[0])->string;
-    }
-
-    return \@out;
+    return [map { $_->field('run_id') } $runs->all];
 }
 
-sub table_list { qw/runs run_fields jobs job_fields events binaries reporting coverage/ }
-
-sub write_sync {
+sub _export_joined {
     my $self = shift;
-    my %params = @_;
+    my ($orm, $table, $h, $names) = @_;
 
-    my $dbh     = $params{dbh}     or croak "'dbh' is required";
-    my $run_ids = $params{run_ids} or croak "'run_ids' must be an arrayref of run ids";
-    my $wh      = $params{wh}      or croak "'wh' is required and must be a writable filehandle";
-    my $uuidf   = $params{uuidf} // 'binary';
-    my $skip    = $params{skip}  // {};
-    my $debug   = $params{debug} // 0;
+    my @fields = (@{$FIELDS{$table}}, map { $_->[0] } @{$NAMED{$table} // []});
+    my @rows   = map { $_->row($table) } $h->fields([map { "$table.$_" } @fields])->all;
 
-    my @to_dump;
-    for my $table ($self->table_list) {
-        next if $skip->{$table};
-        push @to_dump => "render_${table}";
+    return $self->_export_rows($orm, $table, \@rows, $names);
+}
+
+sub _export_rows {
+    my $self = shift;
+    my ($orm, $table, $rows, $names) = @_;
+
+    my $type = $TYPE{$table};
+    return map { +{$type => $self->_export($orm, $table, $_, $names)} } @$rows;
+}
+
+sub _export {
+    my $self = shift;
+    my ($orm, $table, $row, $names) = @_;
+
+    my $data = $row->export_data($FIELDS{$table});
+
+    for my $named (@{$NAMED{$table} // []}) {
+        my ($id_field, $from, $name_field, $key) = @$named;
+        my $id = $row->field($id_field);
+        $data->{$key} = defined($id) ? $names->{$from}->{$id} //= $orm->find($from => $id)->field($name_field) : undef;
     }
 
-    $wh->autoflush(1);
+    return $data;
+}
 
-    STDOUT->autoflush(1);
+sub _import_item {
+    my $self = shift;
+    my ($orm, $run, $table, $item, $cache) = @_;
 
-    my $total = @$run_ids;
-    my $counter = 0;
-    my $subcount = 0;
-    for my $run_id (@$run_ids) {
-        my $run_uuid = uuid_inflate($run_id)->$uuidf;
-        my @args = ($dbh, $run_uuid, $skip);
+    # A field missing from the item, such as has_coverage when coverage is skipped, gets its default.
+    my %row = map { ($_ => $item->{$_}) } grep { exists $item->{$_} } @{$FIELDS{$table}};
 
-        for my $meth (@to_dump) {
-            for my $item ($self->$meth(@args)) {
-                $subcount++;
-                my ($key) = keys(%$item);
-                my $line = encode_json($item);
-                print $wh $line, "\n" or die "Could not write to the loader: $!";
-            }
-        }
-
-        $counter++;
-        if ($debug) {
-            print "  Dumped run $counter/$total: $run_id\n";
-        }
+    for my $named (@{$NAMED{$table} // []}) {
+        my ($id_field, $from, $name_field, $key) = @$named;
+        $row{$id_field} = $self->get_or_create_id($cache, $orm, $from, $id_field, $name_field, $item->{$key});
     }
+
+    # Bytes read back from JSON may carry the UTF-8 flag, and must be sent as bytes.
+    utf8::downgrade($row{data}) if $table eq 'binaries' && defined $row{data};
+
+    if ($table eq 'runs') {
+        $run->{run_ord} = $orm->insert(runs => \%row)->field('run_ord');
+        return;
+    }
+
+    $row{run_ord} = $run->{run_ord} if $table eq 'reporting';
+
+    $self->_flush($orm, $run) if @{$run->{rows}} >= CHUNK_SIZE || ($run->{table} && $run->{table} ne $table);
+    $run->{table} = $table;
+    push @{$run->{rows}} => \%row;
 
     return;
 }
 
-sub read_sync {
+sub _flush {
     my $self = shift;
-    my %params = @_;
+    my ($orm, $run) = @_;
 
-    my $dbh     = $params{dbh}     or croak "'dbh' is required";
-    my $run_ids = $params{run_ids} or croak "'run_ids' must be an arrayref of run ids";
-    my $rh      = $params{rh}      or croak "'rh' is required and must be a readable filehandle";
-    my $uuidf   = $params{uuidf} // 'binary';
-    my $cache   = $params{cache} // {};
-    my $debug   = $params{debug} // 0;
+    my $rows = $run->{rows};
+    return unless @$rows;
 
-    my $auto_commit = $dbh->{AutoCommit};
-    $dbh->{AutoCommit} = 0;
-
-    my %include = map {($_ => 1)} @$run_ids;
-    my $total = @$run_ids;
-    my $counter = 0;
-    my $last_run_id;
-    my $broken;
-
-    my $report = sub {
-        return unless $debug && $last_run_id;
-
-        if ($broken) {
-            print "  BROKEN run $counter/$total: $last_run_id\n";
-        }
-        else {
-            print "Imported run $counter/$total: $last_run_id\n";
-        }
-    };
-
-    while (my $line = <$rh>) {
-        my $data = decode_json($line);
-
-        my ($type, @bad) = keys %$data;
-        die "Invalid data!" if @bad;
-
-        if ($type eq 'run') {
-            $dbh->commit();
-            $dbh->{AutoCommit} = 0;
-
-            $report->();
-
-            $broken = undef;
-            my $new_run_id = $data->{$type}->{run_id};
-
-            if ($new_run_id && !$include{$new_run_id}) {
-                $last_run_id = undef;
-                next;
-            }
-
-            # The run may have been added to the destination after the delta
-            # was calculated, never overwrite or duplicate it.
-            if ($new_run_id && $self->run_exists($dbh, $uuidf, $new_run_id)) {
-                warn "Run '$new_run_id' already exists in the destination database, skipping it.\n";
-                $last_run_id = undef;
-                next;
-            }
-
-            $last_run_id = $new_run_id;
-            $counter++;
-        }
-
-        next if $broken;
-        next unless $last_run_id;
-
-        my $method = "import_$type";
-
-        next if eval {
-            $self->$method(dbh => $dbh, item => $data->{$type}, uuidf => $uuidf, cache => $cache);
-            1;
-        };
-
-        $dbh->rollback();
-        $broken = $last_run_id;
-    }
-
-    $dbh->commit();
-    $report->();
-
-    $dbh->{AutoCommit} = $auto_commit;
+    # A failure rolls back the whole run, so the rows need no savepoint of their own.
+    $orm->insert_many($run->{table} => [@$rows], void => 1, savepoint => 0);
+    @$rows = ();
 
     return;
-}
-
-sub run_exists {
-    my $self = shift;
-    my ($dbh, $uuidf, $run_id) = @_;
-
-    my $sth = $dbh->prepare("SELECT 1 FROM runs WHERE run_id = ?");
-    $sth->execute(uuid_inflate($run_id)->$uuidf) or die "MySQL Error: " . $dbh->errstr;
-    return $sth->fetchrow_arrayref() ? 1 : 0;
-}
-
-sub get_or_create_id {
-    my $self = shift;
-    my ($cache, $dbh, $uuidf, $table, $field, $via_field, $via_value) = @_;
-
-    return undef unless $via_value;
-
-    return $cache->{$table}{$via_field}{$via_value}{$field} //= $self->_get_or_create_id(@_);
-}
-
-sub _get_or_create_id {
-    my $self = shift;
-    my ($cache, $dbh, $uuidf, $table, $field, $via_field, $via_value) = @_;
-
-    my $sql = "SELECT $field FROM $table WHERE $via_field = ?";
-
-    my $sth = $dbh->prepare($sql);
-    $sth->execute($via_value) or die "MySQL Error: " . $dbh->errstr;
-    if ($sth->rows) {
-        my $row = $sth->fetchrow_hashref();
-        return uuid_inflate($row->{$field})->string;
-    }
-
-    my $uuid = gen_uuid();
-    $self->insert($dbh, $uuidf, $table, {$field => $uuid, $via_field => $via_value});
-    return $uuid->string;
-}
-
-sub insert {
-    my $self = shift;
-    my ($dbh, $uuidf, $table, $data) = @_;
-
-    _fix_uuids($uuidf => $data);
-
-    my $sql  = "INSERT INTO $table(";
-    my (@fields, @vars);
-    for my $key (keys %$data) {
-        push @fields => $key;
-        push @vars => $data->{$key};
-    }
-    $sql .= join(',', @fields) . ') VALUES(' . join(',', map { '?' } @vars) . ')';
-
-    my $sth = $dbh->prepare($sql);
-    $sth->execute(@vars) or die "Insert failed: " . $dbh->errstr;
-}
-
-sub stringify_uuids {
-    my ($in) = @_;
-    _fix_uuids(string => $in);
-}
-
-sub binarify_uuids {
-    my ($in) = @_;
-    _fix_uuids(binary => $in);
-}
-
-my @ID_FIELDS = qw{
-    coverage_id
-    coverage_manager_id
-    event_id
-    job_field_id
-    job_id
-    job_key
-    parent_id
-    project_id
-    reporting_id
-    run_field_id
-    run_id
-    source_file_id
-    source_sub_id
-    test_file_id
-    user_id
-};
-
-sub _fix_uuids {
-    my ($method => $in) = @_;
-    return unless $in;
-    my $type = ref($in);
-
-    if (!$type) {
-        return uuid_inflate($in)->$method;
-    }
-    if ($type eq 'Test2::Harness::UI::UUID') {
-        return $in->$method;
-    }
-    if ($type eq 'HASH') {
-        # Cannot do all_id or _key fields, some are not uuids...
-        # This is a list of safe ones
-        for my $key (@ID_FIELDS) {
-            next unless exists $in->{$key};
-            $in->{$key} = _fix_uuids($method, $in->{$key});
-        }
-    }
-    elsif($type eq 'ARRAY') {
-        _fix_uuids($method, $_) for @$in;
-    }
-    else {
-        die "Unsupported type '$type' '$in'";
-    }
-
-    return $in;
-}
-
-sub render_runs {
-    my $self = shift;
-    my ($dbh, $run_id, $skip) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT
-            run_id, status, worker_id, error, added, duration, mode, buffer,
-            passed, failed, retried, concurrency, parameters, has_coverage,
-            users.username, projects.name as project_name
-        FROM runs
-        JOIN users    USING(user_id)
-        JOIN projects USING(project_id)
-        WHERE run_id = ?
-    EOT
-
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-
-    my $run = stringify_uuids($sth->fetchrow_hashref());
-    delete $run->{has_coverage} if $skip->{coverage};
-
-    return {run => $run};
-}
-
-sub render_run_fields {
-    my $self = shift;
-    my ($dbh, $run_id) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT run_id, run_field_id, name, data, details, raw, link
-          FROM run_fields
-         WHERE run_id = ?
-    EOT
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-    my $run_fields = stringify_uuids($sth->fetchall_arrayref({}));
-
-    return map { +{run_field => $_} } @$run_fields;
-}
-
-sub render_jobs {
-    my $self = shift;
-    my ($dbh, $run_id) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT
-                run_id, job_key, job_id, job_try, job_ord, is_harness_out, status, parameters, fields, name, fail, retry,
-                exit_code, launch, start, ended, duration, pass_count, fail_count,
-                test_files.filename
-          FROM jobs
-          JOIN test_files USING (test_file_id)
-         WHERE run_id = ?
-    EOT
-
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-    my $jobs = stringify_uuids($sth->fetchall_arrayref({}));
-    return map { +{job => $_} } @$jobs;
-}
-
-sub render_job_fields {
-    my $self = shift;
-    my ($dbh, $run_id) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT job_field_id, job_key, job_fields.name as name, data, details, raw, link
-          FROM job_fields
-          JOIN jobs USING(job_key)
-         WHERE run_id = ?
-    EOT
-
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-    my $job_fields = stringify_uuids($sth->fetchall_arrayref({}));
-    return map { +{job_field => $_} } @$job_fields;
-}
-
-sub render_events {
-    my $self = shift;
-    my ($dbh, $run_id) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT events.*
-          FROM events
-          JOIN jobs USING(job_key)
-         WHERE run_id = ?
-           AND is_subtest = TRUE
-    EOT
-
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-    my $events = stringify_uuids($sth->fetchall_arrayref({}));
-    return map { +{event => $_} } @$events;
-}
-
-sub render_binaries {
-    my $self = shift;
-    my ($dbh, $run_id) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT binaries.*
-          FROM binaries
-          JOIN events USING(event_id)
-          JOIN jobs USING(job_key)
-         WHERE run_id = ?
-           AND is_subtest = TRUE
-    EOT
-
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-    my $binaries = stringify_uuids($sth->fetchall_arrayref({}));
-    return map { +{binary => $_} } @$binaries;
-}
-
-sub render_reporting {
-    my $self = shift;
-    my ($dbh, $run_id) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT
-                reporting_id, run_id, run_ord, job_try, subtest, duration, fail, pass, retry, abort, job_key, event_id,
-                projects.name AS project_name,
-                users.username AS username,
-                test_files.filename AS filename
-          FROM reporting
-          JOIN projects   USING(project_id)
-          JOIN users      USING(user_id)
-          JOIN test_files USING(test_file_id)
-         WHERE run_id = ?
-    EOT
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-    my $reporting = stringify_uuids($sth->fetchall_arrayref({}));
-    return map { +{reporting => $_} } @$reporting;
-}
-
-sub render_coverage {
-    my $self = shift;
-    my ($dbh, $run_id) = @_;
-
-    my $sth = $dbh->prepare(<<"    EOT");
-        SELECT
-                coverage_id, run_id, job_key, metadata,
-                test_files.filename AS test_file,
-                source_files.filename AS source_file,
-                source_subs.subname AS source_sub,
-                coverage_manager.package AS coverage_manager
-          FROM coverage
-          JOIN test_files       USING(test_file_id)
-          JOIN source_files     USING(source_file_id)
-          JOIN source_subs      USING(source_sub_id)
-          JOIN coverage_manager USING(coverage_manager_id)
-         WHERE run_id = ?
-    EOT
-
-    $sth->execute($run_id) or die "MySQL Error: " . $dbh->errstr;
-    my $coverage = stringify_uuids($sth->fetchall_arrayref({}));
-    return map { +{coverage => $_} } @$coverage;
-}
-
-sub import_run {
-    my $self   = shift;
-    my %params = @_;
-
-    my $dbh   = $params{dbh};
-    my $uuidf = $params{uuidf};
-    my $cache = $params{cache};
-    my $run   = $params{item};
-
-    $run->{user_id}    = $self->get_or_create_id($cache, $dbh, $uuidf, 'users'    => 'user_id',    username => delete $run->{username});
-    $run->{project_id} = $self->get_or_create_id($cache, $dbh, $uuidf, 'projects' => 'project_id', name     => delete $run->{project_name});
-
-    $self->insert($dbh, $uuidf, runs => $run);
-}
-
-sub import_run_field {
-    my $self   = shift;
-    my %params = @_;
-
-    my $dbh       = $params{dbh};
-    my $uuidf     = $params{uuidf};
-    my $run_field = $params{item};
-
-    $self->insert($dbh, $uuidf, run_fields => $run_field);
-}
-
-sub import_job {
-    my $self = shift;
-    my %params = @_;
-
-    my $dbh   = $params{dbh};
-    my $uuidf = $params{uuidf};
-    my $cache = $params{cache};
-    my $job   = $params{item};
-
-    $job->{test_file_id} = $self->get_or_create_id($cache, $dbh, $uuidf, 'test_files' => 'test_file_id', filename => delete $job->{filename});
-
-    $self->insert($dbh, $uuidf, jobs => $job);
-}
-
-sub import_job_field {
-    my $self   = shift;
-    my %params = @_;
-
-    my $dbh       = $params{dbh};
-    my $uuidf     = $params{uuidf};
-    my $job_field = $params{item};
-
-    $self->insert($dbh, $uuidf, job_fields => $job_field);
-}
-
-sub import_event {
-    my $self = shift;
-    my %params = @_;
-
-    my $dbh   = $params{dbh};
-    my $uuidf = $params{uuidf};
-    my $event = $params{item};
-
-    $self->insert($dbh, $uuidf, events => $event);
-}
-
-sub import_binary {
-    my $self = shift;
-    my %params = @_;
-
-    my $dbh    = $params{dbh};
-    my $uuidf  = $params{uuidf};
-    my $binary = $params{item};
-
-    $self->insert($dbh, $uuidf, binaries => $binary);
-}
-
-sub import_reporting {
-    my $self = shift;
-    my %params = @_;
-
-    my $dbh       = $params{dbh};
-    my $uuidf     = $params{uuidf};
-    my $cache     = $params{cache};
-    my $reporting = $params{item};
-
-    $reporting->{project_id}   = $self->get_or_create_id($cache, $dbh, $uuidf, 'projects'   => 'project_id',   name     => delete $reporting->{project_name});
-    $reporting->{user_id}      = $self->get_or_create_id($cache, $dbh, $uuidf, 'users'      => 'user_id',      username => delete $reporting->{username});
-    $reporting->{test_file_id} = $self->get_or_create_id($cache, $dbh, $uuidf, 'test_files' => 'test_file_id', filename => delete $reporting->{filename});
-
-    $self->insert($dbh, $uuidf, reporting => $reporting);
-}
-
-sub import_coverage {
-    my $self = shift;
-    my %params = @_;
-
-    my $dbh      = $params{dbh};
-    my $uuidf    = $params{uuidf};
-    my $cache    = $params{cache};
-    my $coverage = $params{item};
-
-    $coverage->{test_file_id}        = $self->get_or_create_id($cache, $dbh, $uuidf, 'test_files'       => 'test_file_id',        filename => delete $coverage->{test_file});
-    $coverage->{source_file_id}      = $self->get_or_create_id($cache, $dbh, $uuidf, 'source_files'     => 'source_file_id',      filename => delete $coverage->{source_file});
-    $coverage->{source_sub_id}       = $self->get_or_create_id($cache, $dbh, $uuidf, 'source_subs'      => 'source_sub_id',       subname  => delete $coverage->{source_sub});
-    $coverage->{coverage_manager_id} = $self->get_or_create_id($cache, $dbh, $uuidf, 'coverage_manager' => 'coverage_manager_id', package  => delete $coverage->{coverage_manager});
-
-    $self->insert($dbh, $uuidf, coverage => $coverage);
 }
 
 1;
@@ -746,160 +515,197 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Sync - Module for dumping, loading, and syncing yathui databases
+Test2::Harness::UI::Sync - Copy the summary of runs from one UI database to another.
 
 =head1 DESCRIPTION
 
-If you need to migrate data between databases, merge databases, or sync
-databases, this is the module for you.
-
-This module will sync the essential data, while re-mapping items that may
-already be present in the destination database, such as usernames, test file
-names, etc, all of which may have different uuids in the new database.
-
-Care is taken to preserve the uuids of runs, jobs, events, etc.
+Keeps the run summaries of two UI databases in step, such as the databases of
+two datacenters that each take their own uploads. It copies what the next
+test runs and the summary views need, and leaves the full detail of a run on
+the server that took its upload. The copy goes through a JSONL stream, so the
+databases can be of any kind, such as PostgreSQL and MariaDB.
 
 =head1 SYNOPSIS
 
     use Test2::Harness::UI::Sync;
 
-    my $source_dbh = ...;
-    my $dest_dbh   = ...;
+    my $from = $source_config->orm;
+    my $to   = $dest_config->orm;
 
-    my $sync = Test2::Harness::UI::Sync->new();
+    my $sync  = Test2::Harness::UI::Sync->new();
+    my $delta = $sync->run_delta($from, $to);
 
-    my $delta = $sync->run_delta($source_dbh, $dest_dbh);
-
-    # Do the work
     $sync->sync(
-        from_dbh => $source_dbh,
-        to_dbh   => $dest_dbh,
+        from_orm => $from,
+        to_orm   => $to,
         run_ids  => $delta->{missing_in_b},
-
-        debug => 1,    # Print a notice for each dumped run_id
+        debug    => 1,    # Print a line for each run
     );
 
-=head1 METHODS
+Writing a JSONL file, and loading it later:
+
+    open(my $wh, '>', 'runs.jsonl') or die "Could not open runs.jsonl: $!";
+    $sync->write_sync(orm => $from, run_ids => \@run_ids, wh => $wh);
+    close($wh) or die "Could not close runs.jsonl: $!";
+
+    open(my $rh, '<', 'runs.jsonl') or die "Could not open runs.jsonl: $!";
+    $sync->read_sync(orm => $to, run_ids => $sync->get_runs('runs.jsonl'), rh => $rh);
+
+=head1 ATTRIBUTES AND METHODS
 
 =over 4
 
-=item @list = $sync->table_list()
+=item @tables = $sync->table_list()
 
-Get a list of tables that can be synced.
+Returns the names of the tables a sync copies, in the order it copies them.
 
-=item $run_ids = $sync->get_runs($dbh)
+=item $run_ids = $sync->get_runs($orm)
 
-=item $run_ids = $sync->get_runs($dbh, all => 1)
+=item $run_ids = $sync->get_runs($orm, all => 1)
 
 =item $run_ids = $sync->get_runs($jsonl_file)
 
-Get all the run_ids from a database or jsonl file. When reading from a
-database runs that are pending, running, or broken are omitted unless the
-C<< all => 1 >> option is given.
+Returns an arrayref of the run ids in a database or a JSONL file. From a
+database it leaves out pending, running, and broken runs unless you pass
+C<< all => 1 >>.
 
-=item $delta = $sync->run_delta($dbh_a, $dbh_b)
+=item $delta = $sync->run_delta($a, $b)
 
-Get lists of run_ids that exist in only one of the two provided databases.
-Only runs that are not pending, running, or broken are listed, but a run that
-exists in the other database in any state is never listed. A warning is issued
-for runs that are finished on one side but not on the other.
+Returns the finished runs that exist on only one side. C<$a> and C<$b> are each
+an ORM, a JSONL file, or an arrayref of run ids.
 
-    {
-        missing_in_a => \@run_ids_a,
-        missing_in_b => \@run_ids_b,
-    }
+    my $delta = $sync->run_delta($from, $to);
+    # {missing_in_a => \@run_ids, missing_in_b => \@run_ids}
 
-=item $sync->sync(...)
+A run that exists on the other side in any state is never listed. If it is
+finished on one side but not on the other, it gets a warning.
 
-Copy data from the source database to the destination database.
+=item $sync->sync(from_orm => $from, to_orm => $to, run_ids => \@run_ids, %OPTS)
 
-    $sync->sync(
-        from_dbh => $from_dbh,    # Source database
-        to_dbh   => $to_dbh,      # Destination database
-        run_ids  => \@run_ids,    # list of run_ids to sync
+Copies the runs from one database to the other. A forked child loads the
+destination while the parent reads the source.
 
-        name  => "",              # Optional name for this operation in debugging/errors
-        skip  => {},              # Optional hashref of (TABLE => bool) for tables to skip
-        cache => {},              # Optional uuid cache map.
-        debug => 0,               # Optional, turn on for verbosity
+B<Arguments:>
 
-        from_uuid_format => 'binary',    # Defaults to 'binary' may be 'string' for older databases
-        to_uuid_format   => 'binary',    # Defaults to 'binary' may be 'string' for older databases
-    );
+=over 4
 
-The data is loaded by a forked child process using its own connection to the
-destination database. Both handles passed in remain connected and usable after
-C<sync()> returns; closing them is up to the caller. If the loader process
-fails C<sync()> dies, and the loader warns with the reason it failed.
+=item * from_orm => $orm - Required: The source database.
 
-=item $sync->write_sync(...)
+=item * to_orm => $orm - Required: The destination database.
 
-Output the data to jsonl format.
+=item * run_ids => \@run_ids - Required: The runs to copy.
 
-    $sync->write_sync(
-        dbh     => $dbh,        # Source database
-        run_ids => $run_ids,    # list of run_ids to sync
-        wh      => $wh,         # Where to print the jsonl data
-        uuidf   => $uuidf,      # UUID format, defaults to 'binary', 'string' is also valid.
-        skip    => $skip,       # Optional hashref of (TABLE => bool) for tables to skip
-        debug   => 0,           # Optional, turn on for verbosity
-    );
+=item * name => $name - Optional: A name for this sync in warnings and errors.
 
-=item $sync->read_sync(...)
+=item * skip => {$table => 1} - Optional: Tables to leave out, named as C<table_list()> names them.
 
-Read the jsonl data and insert it into the database.
+=item * cache => \%cache - Optional: Ids of users, projects, and file names known to be in the destination. C<sync()> loads in a forked child, so the ids it finds are not added to this hash. C<read_sync()> adds them.
 
-    $sync->read_sync(
-        dbh     => $dbh,        # Destination database
-        run_ids => $run_ids,    # list of run_ids to sync
-        rh      => $rh,         # Where to read the jsonl data
-        uuidf   => $uuidf,      # UUID format, defaults to 'binary', 'string' is also valid.
-        cache   => $cache,      # Optional uuid cache map.
-        debug   => 0,           # Optional, turn on for verbosity
-    );
+=item * debug => $bool - Optional: Print a line for each run dumped and imported.
 
-Each run is imported in its own transaction; a run that fails to import is
-rolled back and skipped. On success the handle is left connected, with its
-original C<AutoCommit> setting restored.
+=back
 
-=item $uuid = $sync->get_or_create_id($cache, $dbh, $uuidf, $table, $uuid_field, $value_field, $value)
+B<NOTES:>
 
-Create or find a common link in the database (think project, user, etc).
+=over 4
 
-    my $uuid = $sync->get_or_create_id(
-        $cache, $dbh, 'binary',
-        users    => 'user_id',
-        username => 'bob',
-    );
+=item 1.
 
-=item $bool = $sync->run_exists($dbh, $uuidf, $run_id)
+Each run is imported in its own transaction. If a run fails to import, it is rolled back with a warning saying why, and the other runs are still imported.
 
-Check if the run_id is present in the database in any state.
+=item 2.
 
-=item $sync->insert($dbh, $uuidf, $table, $data)
+If a run already exists in the destination, it is skipped with a warning.
 
-Insert $data as a row into $table using the $uuidf uuid format.
+=item 3.
 
-=item $sync->stringify_uuids($thing)
+If the loader fails, C<sync()> dies, and the loader warns with the reason. Both ORMs stay usable in the parent.
 
-Takes a string or nested data structure, will convert uuid's in id fields to the string form.
+=back
 
-=item $sync->binarify_uuids($thing)
+=item $sync->write_sync(orm => $orm, run_ids => \@run_ids, wh => $fh, %OPTS)
 
-Takes a string or nested data structure, will convert uuid's in id fields to the binary form.
+Writes the runs to C<$fh> as JSONL. It takes C<skip> and C<debug> as C<sync()> does.
+
+=item $sync->read_sync(orm => $orm, run_ids => \@run_ids, rh => $fh, %OPTS)
+
+Reads JSONL from C<$fh> and imports the listed runs into the database, each in
+its own transaction. It takes C<cache> and C<debug> as C<sync()> does.
+
+=item $bool = $sync->run_exists($orm, $run_id)
+
+Returns true if the run is in the database in any state.
+
+=item $id = $sync->get_or_create_id($cache, $orm, $table, $id_field, $name_field, $name)
+
+Returns the id of the row in C<$table> with that name, inserting the row if
+there is none. It returns undef if C<$name> is undef. A user it inserts gets the role
+C<user>.
+
+    my $user_id = $sync->get_or_create_id({}, $orm, users => 'user_id', username => 'bob');
+
+=back
+
+=head1 NOTES
+
+=over 4
+
+=item 1.
+
+A sync copies these rows of each run, and nothing else:
+
+=over 4
+
+=item * C<runs>: the run, without C<pinned>, C<log_file_id>, or C<run_ord>.
+
+=item * C<run_fields> and C<jobs>.
+
+=item * C<job_fields> of the run's jobs.
+
+=item * C<events> that are subtests, and the C<binaries> of those events.
+
+=item * C<reporting> and C<coverage>.
+
+=back
+
+Other events, log files, resources, and the C<sweeps> rows are not copied.
+
+=item 2.
+
+Users, projects, and file names are matched by name in the destination, and
+created there when missing. Runs, jobs, events, and the other copied rows keep
+their ids.
+
+=item 3.
+
+Both databases must run the same release of this module, since files written
+by other releases are not read. Upgrade both ends together, or pause the sync
+while they differ.
+
+=item 4.
+
+Each line of the JSONL holds one row, as C<{"TYPE":{...}}>. The run comes first, then the rows that belong to it.
+
+=item 5.
+
+Values are written as the database returned them, except UUIDs, which are strings. JSON fields are JSON text.
+
+=item 6.
+
+Only the fields the sync knows are read from the JSONL. Other keys are ignored.
 
 =back
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -907,17 +713,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2023 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

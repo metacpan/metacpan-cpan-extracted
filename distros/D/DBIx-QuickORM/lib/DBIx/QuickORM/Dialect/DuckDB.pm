@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::DuckDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -18,8 +18,8 @@ DBIx::QuickORM::Dialect::DuckDB - DuckDB dialect.
 
 =head1 DESCRIPTION
 
-The dialect for DuckDB, through L<DBD::DuckDB>. It gives the ORM the SQL,
-binding, and catalog queries DuckDB needs.
+The dialect for DuckDB, through L<DBD::DuckDB>. The ORM uses it
+to write SQL, bind values, and read the catalog on DuckDB.
 
 =head1 SYNOPSIS
 
@@ -42,7 +42,19 @@ The examples on this page use the C<$dialect>, C<$dbh>, and C<$duckdb> above.
 
 =item 2.
 
-This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>, but has no savepoints and no second connection, converts text the driver exchanges as bytes, and classifies errors by message.
+This dialect keeps most defaults of L<DBIx::QuickORM::Dialect>. It differs from the base in these ways:
+
+=over 4
+
+=item * DuckDB has no savepoints.
+
+=item * DuckDB allows no second connection.
+
+=item * The driver exchanges text as bytes, so the dialect converts it.
+
+=item * Errors are classified by their message.
+
+=back
 
 =back
 
@@ -100,8 +112,8 @@ sub bind_limit                 { 7000 }
 
 Returns C<DEFAULT nextval(...)> on a sequence named for the table and column,
 since DuckDB has no identity columns. The name ends with the first 8 hex
-digits of the SHA-1 of the table and column names, so two columns never
-share one.
+digits of the SHA-1 of the table and column names, so no two columns get the
+same sequence name.
 
     my $default = $duckdb->identity_sql('drafts', {name => 'id'}, 0);
     # DEFAULT nextval('drafts_id_seq_6d86f120')
@@ -220,7 +232,8 @@ sub scan_cache_key {
     return $self->_scan_key($path, $namespace);
 }
 
-# One query for connecting, unless a subclass overrides either public method.
+# Reads the namespace and the scan cache key in one query when connecting. If a subclass overrides namespace() or
+# scan_cache_key(), the two are read separately so the overrides are used.
 sub _namespace_and_scan_key {
     my $self = shift;
     my ($dbh) = @_;
@@ -333,11 +346,11 @@ B<NOTES:>
 
 =item 1.
 
-C<Constraint Error> messages give the constraint kinds.
+For a C<Constraint Error> message it returns the matching constraint kind, such as C<not_null_violation>.
 
 =item 2.
 
-A C<TransactionContext Error> naming a conflict gives C<serialization_failure>.
+For a C<TransactionContext Error> message that reports a conflict it returns C<serialization_failure>.
 
 =item 3.
 
@@ -378,6 +391,12 @@ sub error_kind {
 
 =item $sql = $dialect->tables_sql($dbh, $temp)
 
+=item $sql = $dialect->fields_sql($dbh, $temp)
+
+=item $sql = $dialect->unique_sql($dbh, $temp)
+
+=item $sql = $dialect->fk_sql($dbh, $temp)
+
 These return the scan queries (C<tables_sql()>, C<fields_sql()>,
 C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read C<duckdb_tables()>,
 C<duckdb_views()>, C<duckdb_columns()>, and C<duckdb_constraints()> in
@@ -398,7 +417,7 @@ The queries mark a field as filled by the database if it has a default, such as 
 
 =item 2.
 
-The queries mark no field as refusing values. The catalog does not mark generated fields, and DuckDB allows no key on one.
+No field gets C<db_refuses_value> on DuckDB, because its catalog does not say which fields are generated.
 
 =item 3.
 

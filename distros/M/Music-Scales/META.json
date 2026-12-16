@@ -17,7 +17,7 @@
       "configure" : {
          "requires" : {
             "ExtUtils::MakeMaker" : "0",
-            "perl" : "5.006"
+            "perl" : "v5.24.0"
          }
       },
       "develop" : {
@@ -33,9 +33,9 @@
          "requires" : {
             "Exporter" : "0",
             "Text::Abbrev" : "0",
-            "perl" : "5.006",
-            "strict" : "0",
-            "vars" : "0"
+            "parent" : "0",
+            "perl" : "v5.24.0",
+            "warnings" : "0"
          }
       },
       "test" : {
@@ -43,11 +43,9 @@
             "File::Spec" : "0",
             "IO::Handle" : "0",
             "IPC::Open3" : "0",
-            "Test" : "0",
             "Test::More" : "0.88",
-            "Test::Simple" : "0",
-            "perl" : "5.006",
-            "warnings" : "0"
+            "perl" : "v5.24.0",
+            "strict" : "0"
          }
       }
    },
@@ -60,7 +58,7 @@
          "web" : "https://github.com/ology/Music-Scales"
       }
    },
-   "version" : "0.14",
+   "version" : "0.15",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.044000"
@@ -269,6 +267,7 @@
                      "TODO",
                      "dor",
                      "enharmonic",
+                     "neighbouring",
                      "notenames",
                      "overidden",
                      "scalenames",

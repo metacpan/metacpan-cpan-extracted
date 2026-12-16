@@ -1,7 +1,8 @@
+# Test origin: human
 use Test2::V0;
 use Test2::Harness::Util::JSON qw/encode_json decode_json/;
 use Test2::Require::Module 'Test2::Plugin::Cover' => '0.000029';
-use Test2::Require::Module 'Test2::Harness' => '1.000179';
+use Test2::Require::Module 'Test2::Harness'       => '1.000179';
 use HTTP::Tiny::UNIX;
 
 use App::Yath::Tester qw/yath/;
@@ -13,7 +14,7 @@ $dir =~ s{^\./}{};
 $dir =~ s/\d+$//;
 
 my $server = start_yathui_server();
-my $dsn = $server->dsn;
+my $dsn    = $server->dsn;
 
 my @yathdb_args = (
     "--yathui-db",
@@ -44,7 +45,7 @@ for (1 .. 2) {
         ],
         test => sub {
             my $out = shift;
-            ok($out->{output} !~ m/YathUI-DB Renderer error/, "No database error");
+            ok($out->{output} !~ m/YathUI-DB Renderer error/,            "No database error");
             ok($out->{output} =~ m{RETRY.*t/integration/coverage/a\.tx}, "retried a.tx");
         },
     );
@@ -110,15 +111,16 @@ my $coverage_data = [
 
 $server->subtest(
     have_coverage => sub {
-        my $schema  = $server->config->schema;
-        my $project = $schema->resultset('Project')->find({name => 'test'});
+        my $orm     = $server->config->orm;
+        my $project = $orm->handle('projects')->where({name => 'test'})->first;
         my $run     = $project->last_covered_run;
 
-        is( [$run->coverage_data], $coverage_data, "Got predicted coverage data via DB",);
+        # Rows come in test file id order, which is the order the ids were generated in, not a name order.
+        is([$run->coverage_data], bag { item $_ for @$coverage_data; end }, "Got predicted coverage data via DB");
 
         # Guarantee protected here: excluded files never reach this database.
         # The UI has no exclusion logic; producer-side assertions live elsewhere.
-        my @sources = map { $_->filename } $schema->resultset('SourceFile')->all;
+        my @sources = map { $_->field('filename') } $orm->handle('source_files')->all;
         is([grep { m{(?:^|/)Deps/} } @sources], [], "Excluded dependency tree is absent from the database");
 
 #        my $res = HTTP::Tiny::UNIX->new->get('http:' . $server->socket . '//coverage/test');
@@ -257,7 +259,7 @@ yath(
             $input,
             {
                 "t/integration/coverage/a.tx" => {"argv" => ["a", "b", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, b, c"}, "stdin" => "a\nb\nc\n"},
-                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"],      "env" => {"COVER_TEST_SUBTESTS" => "a, c"},    "stdin" => "a\nc\n"},
+                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, c"}, "stdin" => "a\nc\n"},
             },
             "Test got the correct input about what subtests to run",
         );
@@ -278,7 +280,7 @@ yath(
             $input,
             {
                 "t/integration/coverage/a.tx" => {"argv" => ["a", "b", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, b, c"}, "stdin" => "a\nb\nc\n"},
-                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"],      "env" => {"COVER_TEST_SUBTESTS" => "a, c"},    "stdin" => "a\nc\n"},
+                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, c"}, "stdin" => "a\nc\n"},
             },
             "Test got the correct input about what subtests to run",
         );
@@ -320,7 +322,7 @@ yath(
             $input,
             {
                 "t/integration/coverage/a.tx" => {"argv" => ["a", "b", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, b, c"}, "stdin" => "a\nb\nc\n"},
-                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"],      "env" => {"COVER_TEST_SUBTESTS" => "a, c"},    "stdin" => "a\nc\n"},
+                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, c"}, "stdin" => "a\nc\n"},
             },
             "Test got the correct input about what subtests to run",
         );
@@ -341,7 +343,7 @@ yath(
             $input,
             {
                 "t/integration/coverage/a.tx" => {"argv" => ["a", "b", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, b, c"}, "stdin" => "a\nb\nc\n"},
-                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"],      "env" => {"COVER_TEST_SUBTESTS" => "a, c"},    "stdin" => "a\nc\n"},
+                "t/integration/coverage/c.tx" => {"argv" => ["a", "c"], "env" => {"COVER_TEST_SUBTESTS" => "a, c"}, "stdin" => "a\nc\n"},
             },
             "Test got the correct input about what subtests to run",
         );

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Table::Temp;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Scalar::Util qw/weaken/;
@@ -22,12 +22,12 @@ use Object::HashBase qw{
 
 =head1 NAME
 
-DBIx::QuickORM::Source::Table::Temp - A temporary table or view the ORM created.
+DBIx::QuickORM::Source::Table::Temp - A temporary table or view created by the ORM.
 
 =head1 DESCRIPTION
 
-An object of this class is one temporary table or view, used as a source.
-C<temp_table()>, C<temp_view()>, and C<temp()> on the ORM return one. To read
+C<temp_table()>, C<temp_view()>, and C<temp()> on the ORM return an object of
+this class. Each object is one temporary table or view, used as a source. To read
 and write it, call C<< $t->handle >> or pass it to C<< $orm->handle >>.
 
 =head1 SYNOPSIS
@@ -64,7 +64,7 @@ The temporary table or view ends when it is dropped, when the transaction that c
 
 =item 3.
 
-Once it has ended, C<handle()>, C<drop()>, and every use as a source croak with the reason.
+Once the temporary table or view has ended, C<handle()>, C<drop()>, and every use as a source croak with the reason.
 
 =item 4.
 
@@ -118,7 +118,7 @@ Returns the name of the temporary table or view as a string.
 
 =item $h = $t->handle
 
-Returns a L<DBIx::QuickORM::Handle> on the table or view, the same as C<< $orm->handle($t) >>.
+Returns a L<DBIx::QuickORM::Handle> on the table or view.
 
     my $count = $t->handle->count;
 
@@ -147,7 +147,7 @@ If the same transaction created it, it does not come back. The rollback removes 
 
 =item $bool = $t->is_live
 
-Returns true while the table or view exists for the current connection of the ORM.
+Returns true while the table or view exists for the ORM's current connection.
 
     my $name = $t->name;
     $t->drop;
@@ -192,13 +192,13 @@ sub is_live {
 
 =item \@fields = $t->pk
 
-Returns the primary key fields, or undef if there are none.
+Returns the primary key fields, or undef if the table or view has no primary key.
 
     my $pk = $t->pk;    # ['id']
 
 =item $fields = $t->select_fields($given)
 
-Returns the fields a select from it names, given the C<fields> of a handle.
+Returns the fields to select from the table or view, given the C<fields> of a handle.
 
 B<Arguments:>
 
@@ -206,7 +206,7 @@ B<Arguments:>
 
 =item 1.
 
-$given - Optional: An arrayref of field names, or a hashref of computed fields. The primary key is added to an arrayref. A hashref is returned as it is. Without C<$given>, the result is the table's C<default_fields>, or every field sorted.
+$given - Optional: An arrayref of field names, or a hashref of computed fields. The primary key is added to an arrayref. A hashref is returned as it is. Without C<$given>, the result is the C<default_fields> of the table. If the table has no C<default_fields>, the result is every field, sorted by name.
 
 =back
 
@@ -214,7 +214,7 @@ $given - Optional: An arrayref of field names, or a hashref of computed fields. 
 
 =item ($sql, \@binds) = $t->from_sql($dialect)
 
-Returns its quoted name, for use in a C<FROM> clause.
+Returns the quoted name of the table or view, with no binds, for use in a C<FROM> clause.
 
 B<Arguments:>
 
@@ -234,7 +234,7 @@ B<NOTES:>
 
 =item 1.
 
-C<pk()>, C<select_fields()>, and C<from_sql()> croak once it has ended. That way a handle made before then never reads another table.
+C<pk()>, C<select_fields()>, and C<from_sql()> croak once the temporary table or view has ended. That way a handle made before then never reads another table.
 
 =back
 

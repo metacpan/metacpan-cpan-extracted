@@ -2,7 +2,7 @@ package Acme::PrettyCure;
 use v5.44;
 use utf8;
 use experimental qw(builtin signature_named_parameters);
-our $VERSION = '3.0.1';
+our $VERSION = '3.1.0';
 
 use Acme::PrettyCure::Data;
 use Acme::PrettyCure::Work;
@@ -169,7 +169,7 @@ Moo は使わず、Perl 本体の C<feature 'class'> で書いています。キ
 
 =item * C<class> / C<field> / C<method> / C<ADJUST> / C<:isa> / C<:param>（5.38、試験的）
 
-L<Acme::PrettyCure::Girl>、L<Acme::PrettyCure::Team>、L<Acme::PrettyCure::Work>、L<Acme::PrettyCure::Fairy>、L<Acme::PrettyCure::SuperMove>、L<Acme::PrettyCure::Image> と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに C<Team> を C<:isa> で継いだクラス（futari / each / chain）
+L<Acme::PrettyCure::Girl>、L<Acme::PrettyCure::Team>、L<Acme::PrettyCure::Work>、L<Acme::PrettyCure::Fairy>、L<Acme::PrettyCure::SuperMove>、L<Acme::PrettyCure::Style>、L<Acme::PrettyCure::Ensemble>（必殺技とスタイルが C<:isa> で継ぐ）、L<Acme::PrettyCure::Image> と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに C<Team> を C<:isa> で継いだクラス（futari / each / chain）
 
 =item * C<field :reader>、フィールドの初期値での C<__CLASS__>（5.40）
 
@@ -333,6 +333,10 @@ Sixel が使えるかは端末に問い合わせて判定する（DA1）ので�
   docker run --rm -it -v precure-cache:/home/precure/.cache ghcr.io/kan/p5-acme-prettycure image CureBlack
 
 =back
+
+イメージは distroless（C<gcr.io/distroless/base-debian13>）の上に Perl を置いたもので、シェルが無い。C<--entrypoint sh> では中に入れないので、中を調べるときは C<--entrypoint perl> を使う。
+
+  docker run --rm --entrypoint perl ghcr.io/kan/p5-acme-prettycure -MAcme::PrettyCure -E 'say Acme::PrettyCure->VERSION'
 
 =head1 I18N
 

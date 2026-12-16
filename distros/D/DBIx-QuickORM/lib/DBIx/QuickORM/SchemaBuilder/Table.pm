@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -33,10 +33,10 @@ DBIx::QuickORM::SchemaBuilder::Table - Describe a table: its columns, indexes, a
 
 =head1 DESCRIPTION
 
-The builder that a table's C<schema> block gets (see
-L<DBIx::QuickORM::DSL>). It describes the table as plain data, which the
+A table's C<schema> block is passed this builder (see
+L<DBIx::QuickORM::DSL>). Use it to describe the table as plain data, which the
 dialect turns into SQL. L<DBIx::QuickORM::SchemaBuilder::Table::Temp>, the
-builder that C<< $orm->temp_table >> gives, is a subclass.
+builder returned by C<< $orm->temp_table >>, is a subclass.
 
 =head1 SYNOPSIS
 
@@ -61,7 +61,7 @@ The DSL column and constraint keywords call these methods.
 
 =item 2.
 
-Every method except C<spec()> returns the builder. Each one croaks if called after the table is built.
+The methods that change the table return the builder. They croak if called after the table is built.
 
 =back
 
@@ -87,7 +87,8 @@ my %COLUMN_OPTS = map { $_ => 1 } qw/db_type type not_null primary_key identity 
 my %FK_OPTS     = map { $_ => 1 } qw/table columns name on_delete on_update/;
 my %INDEX_OPTS  = map { $_ => 1 } qw/name unique using dialect/;
 my %ENTRY_OPTS  = map { $_ => 1 } qw/name unique using/;
-my %DB_TYPE     = map { $_ => 1 } qw/postgresql mysql mariadb sqlite duckdb any_mysql any/;                                                        # DBIx::QuickORM::Dialect's dialect_keys
+# DBIx::QuickORM::Dialect's dialect_keys
+my %DB_TYPE = map { $_ => 1 } qw/postgresql mysql mariadb sqlite duckdb any_mysql any/;
 
 sub init {
     my $self = shift;
@@ -125,7 +126,7 @@ $name - Required: The column's name.
 
 =item * db_type => $type - Optional: The type as the database spells it, or C<\%by_dialect>.
 
-=item * type => $type - Optional: A type class whose C<db_type_for()> gives the column type.
+=item * type => $type - Optional: A type class. C<db_type_for()> on the class returns the column type.
 
 =item * not_null => 1 - Optional: Makes the column C<NOT NULL>.
 
@@ -135,19 +136,19 @@ $name - Required: The column's name.
 
 =item * unique => 1 - Optional: Makes the column unique.
 
-=item * indexed => 1 - Optional: Adds an index on the column. It also takes C<\%by_dialect>, as the C<dialect> option of C<add_index()> does.
+=item * indexed => 1 - Optional: Adds an index on the column. Give C<\%by_dialect> instead to set C<name>, C<unique>, or C<using> per dialect. In that hash, undef means no index on that dialect, and C<\$sql> is the whole statement.
 
 =item * default => $value - Optional: The column's default, as a value, or as C<\$sql> or C<sql()> for an expression.
 
 =item * generated => \$sql - Optional: The expression that computes the column.
 
-=item * references => [$table, $column, \%actions] - Optional: A foreign key. A plain C<$table> references the column of the same name.
+=item * references => [$table, $column, \%actions] - Optional: A foreign key. If you give only C<$table>, the key references the column with the same name in that table.
 
-=item * enum => $name - Optional: An enum's name, or C<\@values> for a one-off enum of the column's own.
+=item * enum => $name - Optional: An enum's name, or C<\@values> for a one-off enum.
 
 =item * check => \$sql - Optional: A check on the column.
 
-=item * collate => $name - Optional: The column's collation, or C<\%by_dialect> with undef for none on a dialect.
+=item * collate => $name - Optional: The column's collation, or C<\%by_dialect> with undef for no collation on a dialect.
 
 =back
 
@@ -172,7 +173,7 @@ C<add_field()> is the same method.
 
 =item 2.
 
-The SQL is everything that follows the column's name in C<CREATE TABLE>. The offline map takes the field's type from the first word of the SQL.
+The SQL is everything that follows the column's name in C<CREATE TABLE>. When the ORM is offline, it takes the field's type from the first word of the SQL.
 
 =item 3.
 
@@ -274,7 +275,7 @@ B<NOTES:>
 
 =item 1.
 
-On SQLite and DuckDB, which have no index types, C<using> croaks when the table is built.
+SQLite and DuckDB have no index types. If C<using> is set for one of them, building the table croaks.
 
 =item 2.
 
@@ -473,7 +474,7 @@ B<Arguments:>
 
 =item * on_delete => $action - Optional: C<cascade>, C<set null>, C<set default>, C<restrict>, or C<no action>.
 
-=item * on_update => $action - Optional: As C<on_delete>.
+=item * on_update => $action - Optional: C<cascade>, C<set null>, C<set default>, C<restrict>, or C<no action>.
 
 =back
 
@@ -545,7 +546,7 @@ The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
 
 =item 2.
 
-If a dialect has no entry, or an undef one, nothing is added for it.
+If a dialect has no entry, or its entry is undef, nothing is added for that dialect.
 
 =item 3.
 
@@ -651,7 +652,7 @@ The spec holds C<columns>, C<indexes>, C<pk>, C<checks>, C<uniques>, and C<forei
 
 =item 2.
 
-Croaks if the primary key is given both ways, or if a constraint names a column that was not added.
+Croaks if the primary key is set both with C<primary_key()> and with C<< primary_key => 1 >> on a column. Also croaks if a constraint uses a column that was not added.
 
 =back
 
@@ -769,8 +770,6 @@ sub _finish {
     $self->{+BUILT} = 1;
     return $out;
 }
-
-
 
 no Importer;    # imported functions are not methods
 

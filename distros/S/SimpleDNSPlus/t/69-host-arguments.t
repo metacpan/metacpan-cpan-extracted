@@ -301,7 +301,7 @@ subtest 'a comment that the server would not keep' => sub {
   my ($oldest, $sent) = Local::Canned->client(['nobody is there'], server_version => '5.0');
   my $error = error_of(sub { $oldest->update_host($HOST, '192.0.2.10', comment => 'dynamic') });
   isa_ok($error, 'SimpleDNSPlus::Error::Unsupported', 'a comment on a 5.0');
-  is($error->message, q{'comment' of 'update_host' needs Simple DNS Plus 5.2},
+  is($error->message, q{'comment' of 'update_host' needs Simple DNS Plus 5.1},
     'says what it needs');
   is($error->server_version, '5.0', 'and what the server is');
 
@@ -318,9 +318,9 @@ subtest 'a comment that the server would not keep' => sub {
   my ($newer, $newer_sent) = Local::Canned->client([[200, $DONE]], server_version => '6.0');
   is($newer->update_host($HOST, '192.0.2.10', comment => 'señal'), undef, 'it is sent to a 6.0');
   is(scalar @{$newer_sent},                                        2,     'which keeps it');
-  my ($first, $first_sent) = Local::Canned->client([[200, $DONE]], server_version => '5.2');
+  my ($first, $first_sent) = Local::Canned->client([[200, $DONE]], server_version => '5.1');
   is($first->update_host($HOST, '192.0.2.10', comment => 'dynamic'),
-    undef, 'and a plain one to a 5.2');
+    undef, 'and a plain one to a 5.1');
   is(
     asked($first_sent)->[0],
     "POST /updatehost host=$HOST&data=192.0.2.10&comment=dynamic",

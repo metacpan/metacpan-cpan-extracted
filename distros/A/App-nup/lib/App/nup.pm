@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "2.01";
+our $VERSION = "2.02";
 
 1;
 =encoding utf-8
@@ -9,6 +9,10 @@ our $VERSION = "2.01";
 
 nup - n-up, multi-column paged output for commands and files
 
+=head1 VERSION
+
+Version 2.02
+
 =head1 SYNOPSIS
 
     nup [ options ] file ...
@@ -16,7 +20,7 @@ nup - n-up, multi-column paged output for commands and files
 
      -h  --help             show help
          --version          show version
-     -d  --debug            debug mode
+     -d  --debug            debug level (repeatable)
      -n  --dryrun           dry-run mode
      -e  --exec             execute command mode
          --alias=CMD=OPTS   set command alias
@@ -53,10 +57,6 @@ nup - n-up, multi-column paged output for commands and files
          --black-board      white on black board
          --green-board      white on green board
          --slate-board      white on dark slate board
-
-=head1 VERSION
-
-Version 2.01
 
 =cut
 =head1 DESCRIPTION
@@ -108,11 +108,24 @@ Show version.
 
 =item B<-d>, B<--debug>
 
-Enable debug mode.
+Show what is decided, on stderr, as C<debug: key=value ...>, and the
+elements of a list one a line, as C<up_opts: '...'>.  It can be
+repeated for the level.  At level 1, C<nup> tells the arguments after
+C<NUP_OPTS> and the startup file, the mode and why, the files or the
+command and its alias, textconv, the highlighter and whether its
+command is found, the layout of the files and the pages, C<LESS>, and
+the options for L<App::optex::up>; and L<App::optex::up> tells the
+size of the screen and where it comes from, the panes, the pages, the
+pager and the keys for C<less>, the style of the highlight for the
+background, and the options for C<ansicolumn>.  At level 2 (C<-dd>),
+the command lines too.
 
 =item B<-n>, B<--dryrun>
 
-Dry-run mode. Show the command without executing.
+Print the command, quoted for the shell, without running it.  With
+C<-d> (C<-dn>), the pipeline which L<App::optex::up> makes, one
+command a line, is printed after it, with what both decide, and
+nothing else is run.
 
 =item B<-e>, B<--exec>
 
@@ -263,8 +276,9 @@ With C<--no-paginate> and one input, which has nothing to put on the
 right, and with C<-o>, which writes the pages as without it, this
 option is ignored.  It cannot be used with rows (C<-R>, C<-C2,2>,
 C<-G>) or PDF output (C<-T>).
-C<--auto-paginate> is ignored.  The pages are laid out once, for the
-height of the terminal at that time.
+With C<-A>, when only one column fits, it is turned off, and the
+page mode as well (C<MANPAGER='nup -A -L'>).  The pages are laid out
+once, for the height of the terminal at that time.
 
 =item B<-H>, B<--filename>
 

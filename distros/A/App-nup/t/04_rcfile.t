@@ -76,8 +76,8 @@ like nup('cpanfile'), qr/-Mup .* -L .*-- ansicolumn cpanfile$/, 'option default'
 like nup('--wide cpanfile'), qr/-Mup .* -C 3 -S 100 .*-- ansicolumn cpanfile$/, 'option before the file';
 like nup('cpanfile --wide'), qr/-Mup .* -C 3 -S 100 .*-- ansicolumn cpanfile$/, 'option after the file';
 like nup('-- ls --wide'), qr/-- ls --wide$/, 'not expanded after --';
-like nup("--pager 'less -R' cpanfile"), qr/--pager=less -R /, 'quoted argument';
-like nup("'a b.txt'"), qr/-- ansicolumn a b\.txt$/, 'file name with a space';
+like nup("--pager 'less -R' cpanfile"), qr/'--pager=less -R' /, 'quoted argument';
+like nup("'a b.txt'"), qr/-- ansicolumn 'a b\.txt'$/, 'file name with a space';
 {
     local $ENV{NUP_OPTS} = '-C 2';
     like nup('-C 4 cpanfile'), qr/-Mup .* -L -C 2 -C 4 .*-- ansicolumn cpanfile$/,
@@ -93,7 +93,7 @@ like nup("'a b.txt'"), qr/-- ansicolumn a b\.txt$/, 'file name with a space';
     unlike nup('cpanfile'), qr/ -L /, 'GETOPTEX_NO_USER_SETTINGS';
 }
 
-like nup("'\xe9.txt'"), qr/-- ansicolumn \xe9\.txt$/, 'file name not in UTF-8';
+like nup("'\xe9.txt'"), qr/-- ansicolumn '\xe9\.txt'$/, 'file name not in UTF-8';
 
 unlink "$xdg/nup/nuprc";
 put("$home/.nuprc", "option default -L\n");

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Types;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -24,7 +24,7 @@ documentation uses.
 
 =head1 A VALUE OBJECT
 
-This type gives an email address as a read-only object:
+This type inflates an email address to a read-only object:
 
 =for highlighter language=perl
 
@@ -90,7 +90,7 @@ C<inflate()> and C<deflate()> get the field's record (C<name>, C<affinity>, C<db
 
 =item 2.
 
-Neither is called for NULL.
+C<inflate()> and C<deflate()> are not called for a NULL value.
 
 =item 3.
 
@@ -98,13 +98,13 @@ The ORM always deflates a reference. It deflates a plain value only when C<is_in
 
 =item 4.
 
-Values given to C<where()> are sent as given, unless C<deflate_in_queries()> returns true. Mark one with C<inflated()> to deflate it anyway.
+Values given to C<where()> are sent as given, unless C<deflate_in_queries()> returns true. Mark a value with C<inflated()> to deflate it anyway.
 
 =back
 
 =head1 A MUTABLE VALUE
 
-This type gives flat preferences as a hashref, which code can change:
+This type inflates flat preferences to a hashref that your code can change:
 
     package My::Type::Prefs;
     use JSON::PP ();
@@ -142,7 +142,7 @@ B<NOTES:>
 
 =item 1.
 
-C<is_inflated()> keeps the role's default of undef, so a plain value is treated as JSON text and sent as given.
+C<is_inflated()> returns undef by default, so a plain value is treated as JSON text and sent as given.
 
 =item 2.
 
@@ -169,7 +169,7 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
     sub canonical_key_value { my ($class, $value, $field, $conn) = @_; lc $value }
 
     sub is_inflated         { 1 }    # deflate every plain tag
-    sub inflate_is_identity { 1 }    # reads hand out the stored text without calling inflate()
+    sub inflate_is_identity { 1 }    # a read returns the stored text, and inflate() is not called
 
     package main;
 
@@ -206,7 +206,7 @@ B<NOTES:>
 
 =item 1.
 
-The row cache files a row under the string C<canonical_key_value()> returns for its key (L<DBIx::QuickORM::Manual::Caching>). Every form of one key must give the same string.
+The row cache stores each row under the string returned by C<canonical_key_value()> for the row's key (L<DBIx::QuickORM::Manual::Caching>). C<canonical_key_value()> must return the same string for every form of one key.
 
 =item 2.
 
@@ -214,7 +214,7 @@ The error message suggests a fix. C<< types => {post_tags => {tag => undef}} >> 
 
 =item 3.
 
-C<generate_key_value()> makes a value for a key that an insert leaves out (L<DBIx::QuickORM::Manual::Keys/"GENERATED KEYS">).
+C<generate_key_value()> returns a value for a key field left out of an insert (L<DBIx::QuickORM::Manual::Keys/"GENERATED KEYS">).
 
 =back
 
@@ -226,7 +226,7 @@ C<generate_key_value()> makes a value for a key that an insert leaves out (L<DBI
             user => $user,
             pass => $pass,
         },
-        append_autotype => ['+My::Type::Email', '+My::Type::Tag'],    # asked after UUID, JSON, DateTime, and Boolean
+        append_autotype => ['+My::Type::Email', '+My::Type::Tag'],    # tried after UUID, JSON, DateTime, and Boolean
         types           => {users => {prefs => '+My::Type::Prefs'}},   # this field, whatever claims it
         type_options    => {'+My::Type::Email' => {format => sub { $_[0] =~ s/\s+//gr }}},    # strips spaces from every Email field
     );
@@ -262,15 +262,15 @@ C<< types => {users => {email => undef}} >> leaves a field untyped, whatever cla
 
 =item 5.
 
-C<< types => {users => {email => {class => '+My::Type::Email', format => sub { ... }}}} >> gives one field options. Without C<class> the field keeps its type.
+To set options for one field, pass C<< types => {users => {email => {class => '+My::Type::Email', format => sub { ... }}}} >>. If you leave out C<class>, the field keeps its type.
 
 =item 6.
 
-C<format> runs on the text the type deflated, for non-binary fields. It does not run on a value sent as given.
+The C<format> sub is called with the text returned by C<deflate()> on the type, for non-binary fields only. It is not called for a value sent as given.
 
 =item 7.
 
-C<autotype> never claims an array field (C<TEXT[]>). C<types> can still give one a type.
+C<autotype> never claims an array field (C<TEXT[]>). To set a type on an array field, name the field in C<types>.
 
 =item 8.
 
@@ -282,29 +282,29 @@ In a DSL ORM use C<type>, C<autotype>, and C<append_autotype> (L<DBIx::QuickORM:
 
 =over 4
 
-=item * C<inflate>, C<deflate> - Required.
+=item * C<inflate()>, C<deflate()> - Required.
 
-=item * C<base_types>, C<matches> - Say which fields C<autotype> lets the type claim. C<base_types()> lists base database types. C<matches()> tests the field's name, record, and dialect.
+=item * C<base_types()>, C<matches()> - Decide which fields the type claims under C<autotype>. C<base_types()> lists base database types. C<matches()> tests the field's name, record, and dialect.
 
-=item * C<is_inflated> - Whether a plain value must be deflated. The default is undef, so plain values are sent as given.
+=item * C<is_inflated()> - Returns true if a plain value must be deflated. The default is undef, so plain values are sent as given.
 
-=item * C<deflate_in_queries> - True to deflate values given to C<where()> as writes deflate them, as UUID, DateTime, and Boolean do. The default is false, so they are sent as given.
+=item * C<deflate_in_queries()> - Returns true if values given to C<where()> must be deflated. The UUID, DateTime, and Boolean types return true. The default is false, so the values are sent as given.
 
-=item * C<inflated_is_immutable_for_cache> - True when nothing can change an inflated value, so rows can share one. The default is false.
+=item * C<inflated_is_immutable_for_cache()> - Returns true if nothing can change an inflated value, so that rows can share one copy of it. The default is false.
 
-=item * C<inflate_on_each_read> - True to inflate again on every read instead of copying, as the JSON type does. The default is false.
+=item * C<inflate_on_each_read()> - Returns true if the value must be inflated again on every read instead of being copied. The JSON type returns true. The default is false.
 
-=item * C<clone_inflated> - Makes the copy each read gets when neither of the two above is true. The default is a deep copy with L<Storable>.
+=item * C<clone_inflated()> - Returns the copy of an inflated value used for a read. It is called when C<inflated_is_immutable_for_cache()> and C<inflate_on_each_read()> both return false. The default is a deep copy with L<Storable>.
 
-=item * C<inflate_is_identity> - True when C<inflate()> returns the stored value unchanged, so reads skip inflating and caching. The default is false.
+=item * C<inflate_is_identity()> - Returns true if C<inflate()> returns the stored value unchanged, so reads skip inflating and caching. The default is false.
 
-=item * C<canonical_key_value> - Needed on a primary key field. It returns one string for every form of a key.
+=item * C<canonical_key_value()> - Needed on a primary key field. It returns one string for every form of a key.
 
-=item * C<generate_key_value> - Optional. It returns a value for a key that an insert leaves out.
+=item * C<generate_key_value()> - Optional. It returns a value for a key field left out of an insert.
 
-=item * C<TO_JSON> - Converts a raw value into a form suitable for JSON. The default C<TO_JSON()> on rows calls it as C<< $type->TO_JSON(\%field, $conn, $raw) >>. If a type does not override it, C<TO_JSON()> returns its last argument unchanged. To change the JSON form of a type, subclass the type and override it.
+=item * C<TO_JSON()> - Converts a raw value into a form suitable for JSON. The default C<TO_JSON()> on rows calls it as C<< $type->TO_JSON(\%field, $conn, $raw) >>. If a type does not override it, C<TO_JSON()> returns its last argument unchanged. To change the JSON form of a type, subclass the type and override it.
 
-=item * C<validate_raw> - Optional. It returns true if a value is in the field's database form. The ORM uses it to check what an object's C<qorm_deflate()> returned (L<DBIx::QuickORM::Manual::Values/"OBJECTS THAT DEFLATE THEMSELVES">).
+=item * C<validate_raw()> - Optional. It returns true if a value is in the field's database form. The ORM uses it to check the value returned by C<qorm_deflate()> on an object (L<DBIx::QuickORM::Manual::Values/"OBJECTS THAT DEFLATE THEMSELVES">).
 
 =back
 

@@ -321,6 +321,61 @@ subtest 'an ISP proxy reads as served, and its confidence is the API\'s to exten
     is_deeply($answers->{'9.9.9.1'}->ispproxy, \%isp, 'a batch entry reads it too');
 };
 
+# IP Place's row names the place an address's range serves. Its point is the spec's one nullable
+# pair: a null is no coordinate, never 0, and a number reads as the double it is.
+subtest 'a place reads as served, and its point is undef when the API sends null' => sub {
+    my %named = (
+        category => 'airport', name => 'Heathrow Airport', brand => '', city => 'West Drayton', country => 'GB',
+        iata => 'LHR', confidence => 'high',
+    );
+    my %point = (latitude => 51.4775, longitude => -0.46139);
+    my ($body, $batch);
+    my $origin = InternetDataTest::Origin->new(sub {
+        my ($c) = @_;
+        return $c->render(json => { results => { '9.9.9.1' => lookup_body(ip => '9.9.9.1', %$batch) }, errors => {} })
+            if $c->req->url->path->to_string eq '/batch';
+        $c->render(json => $body);
+    });
+    my $client = InternetData->new(base_url => $origin->url, retries => 0, cache_size => 0);
+
+    $body = { %{ lookup_body() }, is_place => \1, place => { %named, latitude => undef, longitude => undef } };
+    my $null = eval { $client->lookup('9.9.9.9') };
+    ok($null, 'a place with a null point is read') or diag("$@");
+    is($null->is_place, 1, 'the flag reads 1');
+    is($null->place->{category}, 'airport', 'the place reads as served');
+    for my $member (qw(latitude longitude)) {
+        ok(exists $null->place->{$member}, "a served null $member is served");
+        is($null->place->{$member}, undef, "$member reads undef, never 0");
+    }
+
+    $body = { %{ lookup_body() }, is_place => \1, place => { %named, %point } };
+    my $numbers = eval { $client->lookup('9.9.9.9') };
+    ok($numbers, 'a place with a point is read') or diag("$@");
+    is($numbers->place->{latitude} + 0, 51.4775, 'the latitude is the double served');
+    is($numbers->place->{longitude} + 0, -0.46139, 'the longitude is the double served');
+    is_deeply([$numbers->fields], [qw(is_bogon is_tor is_relay is_anycast is_place tor relay place location asn hostname)],
+        'fields lists both, in wire order');
+
+    $body = { %{ lookup_body() }, is_place => \1, place => { %named, latitude => 51.4775 } };
+    my $half = eval { $client->lookup('9.9.9.9') };
+    ok($half && !exists $half->place->{longitude}, 'a point member left out stays out');
+
+    $body = { %{ lookup_body() }, is_place => \0, place => {} };
+    my $false = eval { $client->lookup('9.9.9.9') };
+    is($false->is_place, 0, 'a served false reads 0');
+    is_deeply([$false->place, $false->has('place')], [{}, 1], 'and its detail is the empty object, served');
+
+    $body = lookup_body();
+    my $basics = eval { $client->lookup('9.9.9.9') };
+    is_deeply([$basics->has('is_place'), $basics->has('place'), $basics->is_place, $basics->place], [0, 0, undef, undef],
+        'an answer of the basics carries neither');
+
+    $batch = { is_place => \1, place => { %named, latitude => undef, longitude => undef } };
+    my $answers = $client->lookup_batch(['9.9.9.1']);
+    ok($answers->{'9.9.9.1'}->has('place') && !defined $answers->{'9.9.9.1'}->place->{latitude},
+        'a batch entry reads a null point too');
+};
+
 subtest 'an AS or a domain answer keeps absent apart from false too' => sub {
     my $origin = InternetDataTest::Origin->new(sub {
         my ($c) = @_;
@@ -443,7 +498,7 @@ subtest 'the cache expires and evicts' => sub {
 };
 
 subtest 'a capped answer raises quota_exceeded from every call, and no option turns it off' => sub {
-    my $message = q{this organization's lookups with every field are used up; this answer has the basics};
+    my $message = q{this organization's quota is used up; this answer has the basics};
     my $capped = lookup_body(ip => '9.9.9.1', cap_reached => \1);
     my $origin = InternetDataTest::Origin->new(sub {
         my ($c) = @_;
@@ -801,6 +856,14 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup, ispproxy of []', 'lookup', { %$lookup, ispproxy => [] }],
         ['lookup, an ispproxy confidence of 1', 'lookup', { %$lookup, ispproxy => { confidence => 1 } }],
         ['lookup, an ispproxy provider of 1', 'lookup', { %$lookup, ispproxy => { provider => 1 } }],
+        ['lookup, place of null', 'lookup', { %$lookup, place => undef }],
+        ['lookup, place of "x"', 'lookup', { %$lookup, place => 'x' }],
+        ['lookup, place of []', 'lookup', { %$lookup, place => [] }],
+        ['lookup, a place category of 1', 'lookup', { %$lookup, place => { category => 1 } }],
+        ['lookup, a place latitude of "x"', 'lookup', { %$lookup, place => { latitude => 'x' } }],
+        ['lookup, a place latitude of "51.4"', 'lookup', { %$lookup, place => { latitude => '51.4' } }],
+        ['lookup, a place longitude of "x"', 'lookup', { %$lookup, place => { latitude => undef, longitude => 'x' } }],
+        ['lookup, a place longitude of {}', 'lookup', { %$lookup, place => { longitude => {} } }],
         ['lookup, an empty object', 'lookup', {}],
         ['lookup, a detail of "x"', 'lookup', { %$lookup, vpn => 'x' }],
         ['lookup, no tor', 'lookup', { %$lookup, tor => undef }],

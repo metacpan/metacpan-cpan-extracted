@@ -2,7 +2,7 @@ package Crypt::OpenPGP::KeyServer;
 use strict;
 use warnings;
 
-our $VERSION = '1.23'; # VERSION
+our $VERSION = '1.24'; # VERSION
 
 use Crypt::OpenPGP;
 use Crypt::OpenPGP::KeyRing;
@@ -34,7 +34,7 @@ sub find_keyblock_by_uid {
     my $server = shift;
     my($address) = @_;
     my $ua = LWP::UserAgent->new;
-    $ua->agent('Crypt::OpenPGP/' . Crypt::OpenPGP->VERSION);
+    $ua->agent('Crypt::OpenPGP/' . (Crypt::OpenPGP->VERSION || 'dev'));
     my $url = $server->{keyserver} . '?op=index&search=' .
               uri_escape($address);
     my $req = HTTP::Request->new(GET => $url);
@@ -69,7 +69,7 @@ sub find_keyblock_by_keyid {
         unless defined $key_id && length($key_id) == 8;
     my $hex_id = unpack 'H*', $key_id;
     my $ua = LWP::UserAgent->new;
-    $ua->agent('Crypt::OpenPGP/' . Crypt::OpenPGP->VERSION);
+    $ua->agent('Crypt::OpenPGP/' . (Crypt::OpenPGP->VERSION || 'dev'));
     my $url = $server->{keyserver} . '?op=get&search=0x' . $hex_id;
     my $req = HTTP::Request->new(GET => $url);
     my $res = $ua->request($req);

@@ -26,14 +26,31 @@ even from a different path, C<require> thinks it has already loaded
 the file. As such, I recommend you always require the full path to the
 file.
 
-The return value of the C<require> is a package name (in this case,
-the name of the main module. Use that to call the C<arguments> method.
+The return value of the C<require> is a package name, which in this case
+is the name of the main module. Use that to call the C<arguments> method.
 
 Even if this distribution needs a higher version of Perl, this bit
 only needs v5.8. You can play with the data structure with a primitive
 Perl.
 
 =cut
+
+BEGIN {
+use ExtUtils::MM_Any;
+no warnings qw(redefine);
+
+# get rid of the warning about README.pod, because I'm using it.
+# It's also in INSTALL.SKIP
+sub ExtUtils::MM_Any::libscan {
+    my($self,$path) = @_;
+
+    my($dirs,$file) = ($self->splitpath($path))[1,2];
+    return '' if grep /^(?:RCS|CVS|SCCS|\.svn|_darcs)$/,
+                     $self->splitdir($dirs), $file;
+
+    return $path;
+	}
+}
 
 use File::Spec::Functions qw(catfile);
 
@@ -71,13 +88,18 @@ my %WriteMakefile = (
 		'Carp'              => '0',
 		'Class::XSAccessor' => '1.05',
 		'Devel::CheckOS'    => '0',
+		'JSON::PP'          => '0',
 		'Number::WithError' => '1.00',
 		'Params::Util'      => '0',
 		'parent'            => '0',
-		'Statistics::CaseResampling' => '0.06',
+		'Statistics::CaseResampling' => '1.10',
 		# Time::HiRes::clock_gettime() for Windows was implemented in 1.9764
 		'Time::HiRes'       => ($^O eq 'MSWin32' ? '1.9764': '0'),
 		},
+
+	'LIBS'   => ($^O eq 'MSWin32' ? [] : ['-lm', '-lrt']),
+	'INC'    => '-I.',
+	'OBJECT' => '$(O_FILES)',
 
 	'META_MERGE' => {
 		'meta-spec' => { version => 2 },

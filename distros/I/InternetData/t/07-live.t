@@ -36,6 +36,8 @@ subtest 'an ordinary public address, an AS and a domain without a key' => sub {
     is($result->has('is_bot'), 0, 'is_bot is a paid plan\'s');
     is($result->is_bot, undef, 'so it reads as undef, not as false');
     is($result->has('bot'), 0, 'and so is the bot detail');
+    is($result->has('is_place'), 0, 'is_place is a paid plan\'s too');
+    is($result->has('place'), 0, 'and so is the place');
     is($result->has('company'), 0, 'company is a paid plan\'s or a free key\'s full answers\'');
     is($result->company, undef, 'so it reads as undef, not as an empty object');
     is($result->has('abuse'), 0, 'and so is the abuse contact');

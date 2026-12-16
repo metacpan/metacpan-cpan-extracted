@@ -21,7 +21,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.3.1';
+our $VERSION = '2.4.1';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -86,6 +86,12 @@ my $BOT_DETAIL = [fields => [
     (map { [$_ => ['string']] } qw(identity verified_by confidence)),
     (map { [$_ => ['date']] } qw(first_seen last_seen)),
 ]];
+# The place the address's range serves. Its point is the one nullable pair in the spec: a null reads
+# undef, as a served null always does, and a string is still refused.
+my $PLACE_DETAIL = [fields => [
+    (map { [$_ => ['string']] } qw(category name brand city country iata confidence)),
+    (map { [$_ => ['number']] } qw(latitude longitude)),
+]];
 my $SSH_DETAIL = [fields => [
     [port => ['integer']], (map { [$_ => ['string']] } qw(banner host_key_fp)),
     [session_ok => ['boolean']], (map { [$_ => ['date']] } qw(first_seen last_seen)),
@@ -146,12 +152,12 @@ our $LOOKUP = [fields => [
     (map { [$_ => ['boolean']] } qw(is_resproxy is_dcproxy is_mobproxy is_pubproxy is_hosting is_cdn)),
     [is_anycast => ['boolean'], 1],
     (map { [$_ => ['boolean'], NOT_NULL] } qw(
-        is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent is_ispproxy
+        is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent is_ispproxy is_place
     )),
     [vpn => $CLASS_DETAIL], (map { [$_ => $CLASS_DETAIL, 1] } qw(tor relay)),
     (map { [$_ => $PROXY_DETAIL] } qw(resproxy dcproxy mobproxy)), [pubproxy => $PUBPROXY_DETAIL],
     (map { [$_ => $CLASS_DETAIL] } qw(hosting cdn)), [bot => $BOT_DETAIL], [carrier => $CARRIER_DETAIL],
-    [ispproxy => $ISPPROXY_DETAIL, NOT_NULL],
+    [ispproxy => $ISPPROXY_DETAIL, NOT_NULL], [place => $PLACE_DETAIL, NOT_NULL],
     [satellite => $SATELLITE_DETAIL], [ssh => $SSH_DETAIL], [smtp => $SMTP_DETAIL],
     [web => [list => $WEB_SERVER]], [dns_resolver => $DNS_RESOLVER_DETAIL], [bittorrent => $BITTORRENT_DETAIL],
     [location => $LOCATION, 1], [asn => $ASN, 1], [company => $COMPANY, NOT_NULL], [hostname => ['string'], 1],

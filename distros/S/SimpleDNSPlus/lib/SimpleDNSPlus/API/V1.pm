@@ -6,7 +6,7 @@ use warnings;
 
 use SimpleDNSPlus::XML;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 my $NOT_FOUND = 404;
 

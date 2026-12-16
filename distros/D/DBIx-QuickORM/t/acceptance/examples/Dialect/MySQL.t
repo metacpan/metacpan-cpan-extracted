@@ -26,7 +26,7 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
         my $dialect = $mysql;
 
         my @row = ("{\"name\":\"Zo\xC3\xAB\"}");
-        $dialect->text_from_db(@row);    # $row[0] is now "{\"name\":\"Zo\x{eb}\"}"
+        $dialect->text_from_db(@row);                     # $row[0] is now "{\"name\":\"Zo\x{eb}\"}"
 
         is(\@row, ["{\"name\":\"Zo\x{eb}\"}"], "the JSON bytes decode in place");
     }
@@ -37,6 +37,15 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 
         is([map { $mysql->$_ } qw/supports_returning_insert supports_returning_update supports_returning_delete/], [0, 0, 0], "no RETURNING");
         is($returning,                                                                                             0,         "none for INSERT");
+    }
+
+    # supports_write_read_batch, batch_prepare_attrs
+    {
+        my $batch = $mysql->supports_write_read_batch;        # 1
+        my $attrs = $mysql->batch_prepare_attrs;              # {mariadb_server_prepare => 0}
+
+        is($batch, 1,                             "a batch reads written rows back");
+        is($attrs, {mariadb_server_prepare => 0}, "prepared without server-side prepare");
     }
 
     # supports_isolation, supports_async
@@ -248,8 +257,17 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
         $dialect->init_session($dbh, 'UTC');
 
         my ($zone) = $dbh->selectrow_array('SELECT @@session.time_zone');    # '+00:00'
+        my ($mode) = $dbh->selectrow_array('SELECT @@session.sql_mode');     # ends in NO_AUTO_VALUE_ON_ZERO
 
         is($zone, '+00:00', "UTC as an offset");
+        like($mode, qr/\bNO_AUTO_VALUE_ON_ZERO\b/, "0 is an ordinary key value");
+    }
+
+    # enable_multi_statements
+    {
+        $dialect->enable_multi_statements($dbh);
+
+        ok($dbh->{mariadb_multi_statements}, "multi-statements are on");
     }
 
     # release_inherited

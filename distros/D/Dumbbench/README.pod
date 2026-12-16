@@ -23,6 +23,30 @@ looking at this because you don't know where else to find what you're
 looking for. Read this once and you might never have to read one again
 for any Perl module.
 
+=head2 Quick Start
+
+Compare Perl snippets or external commands from the CLI with terminal summary
+tables, sparklines, and ROPE significance:
+
+	% dumbbench --summary --name=index --code='index("abcdefghij", "hij")' \
+	                      --name=regex --code='"abcdefghij" =~ /hij/'
+
+	% dumbbench --markdown --show-cpu --name=a --cmd='cmd1' --name=b --cmd='cmd2'
+
+	% dumbbench --sizes=100,400,1600,6400 --code='my @x = sort 1..$N'
+
+Or from Perl:
+
+	use Dumbbench;
+
+	my $bench = Dumbbench->new(samples => 50);
+	$bench->add_instances(
+		Dumbbench::Instance::PerlSub->new(name => 'a', code => sub { ... }),
+		Dumbbench::Instance::PerlSub->new(name => 'b', code => sub { ... }),
+	);
+	$bench->run;
+	print $bench->summary_table;
+
 =head2 Documentation
 
 To read about L<Dumbbench>, look at the embedded documentation
@@ -67,10 +91,15 @@ You could install just this module manually:
 You probably don't want to do that unless you're fiddling with the
 module and only want to run the tests without installing anything.
 
-=head3 Dumbbench::BoxPlot install
+=head3 Dumbbench::BoxPlot install (Optional / Soft-Deprecated)
 
-If you want to use L<Dumbbench::BoxPlot> (check it's Pod for details), you will need to add
-more software than is initially required to just run Dumbbench.
+C<Dumbbench> 0.600+ includes zero-dependency terminal summary tables,
+sparklines, and Markdown output via L<Dumbbench::Report> (C<--summary> /
+C<--markdown>), so L<Dumbbench::BoxPlot> and L<SOOT> are soft-deprecated and
+completely optional.
+
+If you still want to use L<Dumbbench::BoxPlot> (check its Pod for details),
+you will need ROOT and L<SOOT>:
 
 First, you need to provide development headers for the L<ROOT|https://root.cern.ch> application. How to install
 depends on your operational system requirements. For Ubuntu 16.04, installing the following packages will do:
@@ -87,22 +116,37 @@ have the required development headers and libraries, you just need to repeate th
 The meta data, such as the source repository and bug tracker, is in
 I<Makefile.PL> or the I<META.*> files it creates. You can find that on
 those CPAN web interfaces, but you can also look at files directly in
-the source repository:
-
-=over 4
-
-=item *	L<https://github.com/briandfoy/dumbbench>
-
-=back
+the source repository: L<https://github.com/briandfoy/dumbbench>
 
 If you find a problem, file a ticket in the L<issue
-tracker|https://github.com/briandfoy/dumbbench/issues>:
+tracker|https://github.com/briandfoy/dumbbench/issues>.
+
+There are also backup repositories hosted on other services. These
+reflect the state of the main repo and exist only for redundancy:
 
 =over 4
 
-=item *	L<https://github.com/briandfoy/dumbbench/issues>
+=item * L<https://bitbucket.com/briandfoy/dumbbench>
+
+=item * L<https://codeberg.org/briandfoy/dumbbench>
+
+=item * L<https://gitlab.com/briandfoy/dumbbench>
 
 =back
+
+=head2 GitHub Attestations
+
+This distribution now uses
+L<GitHub Attestations|https://github.blog/2024-05-02-introducing-artifact-attestations-now-in-public-beta/>,
+which allow you to verify that the archive file you have was made from
+the official repo.
+
+You need a GitHub account and the L<gh tool|https://github.com/larsks/ghcli>.
+
+	# download the distro file from GitHub, MetaCPAN, or a CPAN mirror
+	$ gh auth login
+	...follow instructions...
+	$ gh attestation verify Dumbbench-1.23.tar.gz --owner briandfoy
 
 =head2 Getting help
 

@@ -8,13 +8,13 @@ use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::Operations;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 SimpleDNSPlus::Operations->declare(
-  add_zone_group    => { v1 => '5.2', v2 => '8.0' },
-  remove_zone_group => { v1 => '5.2', v2 => '8.0' },
-  rename_zone_group => { v1 => '5.2', v2 => '8.0' },
-  zone_groups       => { v1 => '5.2', v2 => '8.0' },
+  add_zone_group    => { v1 => '5.1', v2 => '8.0' },
+  remove_zone_group => { v1 => '5.1', v2 => '8.0' },
+  rename_zone_group => { v1 => '5.1', v2 => '8.0' },
+  zone_groups       => { v1 => '5.1', v2 => '8.0' },
 );
 
 my $CHECK = 'SimpleDNSPlus::Arguments';
@@ -216,7 +216,7 @@ class to make objects of, and its methods are called on a L<SimpleDNSPlus> objec
 above.
 
 What L<SimpleDNSPlus/OPERATIONS> says of every operation applies to these. All of them
-need Simple DNS Plus 5.2 or later: version 5.0 keeps a zone in a group, and has no request
+need Simple DNS Plus 5.1 or later: version 5.0 keeps a zone in a group, and has no request
 about the groups themselves.
 
 A zone group is a number and a name. The number is what a zone has for its group, as the
@@ -303,8 +303,8 @@ zones, which takes a while on a server with many thousands.
 The number 0 is refused by C<rename_zone_group> and C<remove_zone_group> before anything
 is sent, and not only because it is no group. Simple DNS Plus 5.2 and 5.3 answer a
 request to remove the group 0 by B<deleting every zone that is in no group>, which on
-most servers is every zone there is. Anyone who sends that request without this module,
-with L<SimpleDNSPlus/request>, should know it.
+most servers is every zone there is. It was not tried on 5.1. Anyone who sends that
+request without this module, with L<SimpleDNSPlus/request>, should know it.
 
 A name that is empty or blank, or that has control characters in it, is refused as well.
 

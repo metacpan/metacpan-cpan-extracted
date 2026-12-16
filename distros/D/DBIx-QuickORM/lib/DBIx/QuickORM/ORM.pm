@@ -2,7 +2,7 @@ package DBIx::QuickORM::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -22,10 +22,10 @@ DBIx::QuickORM::ORM - Base class for an ORM defined as classes.
 
 =head1 DESCRIPTION
 
-The base class of every ORM class. The C<orm> block of
-L<DBIx::QuickORM::DSL> makes its package a subclass of this one. C<new()>
-builds the ORM from what the class's blocks collected, and the other class
-methods build the schema those blocks describe.
+This is the base class of every ORM class. The C<orm> block of
+L<DBIx::QuickORM::DSL> makes its package a subclass of it. C<new()> returns an
+ORM built from the settings in the class's blocks. The other class methods
+build the schema described by those blocks.
 
 =head1 SYNOPSIS
 
@@ -61,13 +61,13 @@ B<Arguments:>
 
 =item 1.
 
-%args - Optional: Any argument that C<new()> in L<DBIx::QuickORM> takes.
+%args - Optional: Any argument accepted by C<new()> in L<DBIx::QuickORM>.
 
 =back
 
 =over 4
 
-=item * deploy => $bool - Optional: Creates the schema first, then scans the database.
+=item * build_schema => $bool - Optional: Creates the schema first, then scans the database.
 
 =back
 
@@ -84,7 +84,7 @@ Creating the schema on a new, empty database:
             user => $user,
             pass => $pass,
         },
-        deploy => 1,
+        build_schema => 1,
     );
 
 B<NOTES:>
@@ -101,27 +101,31 @@ C<types> merges per field, and C<fks> merges per target table.
 
 =item 3.
 
-C<omit>, C<default_fields>, and C<row_classes> replace per table. For this, C<omit> and C<default_fields> count as one argument.
+For C<omit>, C<default_fields>, C<pks>, and C<row_classes>, a later value for a table replaces the earlier value for that table. C<omit> and C<default_fields> are treated as one argument here, so setting either one for a table replaces both.
 
 =item 4.
 
-C<time_zone> and C<tz> count as one argument.
+C<read_back> merges per key, where the keys are C<-default> and each table name. A plain list counts as C<< {'-default' => \@entries} >>, so it leaves the tables' own lists in place.
 
 =item 5.
 
-C<deploy> assumes none of the schema exists. Croaks if a statement fails.
+C<time_zone> and C<tz> count as one argument.
 
 =item 6.
 
-Croaks if the class has no C<orm> block of its own. A subclass does not inherit its parent's specs.
+C<build_schema> assumes that no part of the schema exists yet. Croaks if a statement fails.
 
 =item 7.
 
-Croaks when a declared table is missing from the database, unless it is elective.
+Croaks if the class has no C<orm> block of its own. A subclass does not inherit its parent's specs.
 
 =item 8.
 
-Croaks when a C<view> names a table, or when a C<table> names a view.
+Croaks when a declared table is missing from the database, unless it is elective.
+
+=item 9.
+
+Croaks if you give a C<view> block the name of a table, or give a C<table> block the name of a view.
 
 =back
 
@@ -136,10 +140,12 @@ my %TABLE_ARG = (
     fks            => 'fks',
     pks            => 'pks',
     row_class      => 'row_classes',
+    read_back      => 'read_back',
 );
 
 my %PER_TABLE = map { $_ => 1 } values %TABLE_ARG;
-my %PER_ENTRY = (types => 1, fks => 1);
+my %DEFAULTS  = (read_back => 1);             # a plain list is the -default
+my %PER_ENTRY = (types     => 1, fks => 1);
 
 sub new {
     my $class = shift;
@@ -153,14 +159,17 @@ sub new {
 
     my ($from_tables, $claimed, $elective, $kind) = $class->_table_args($tables);
 
-    # Elective tables add up from every source. An offline map also lacks the tables it cannot map (given as
-    # SQL, or with no schema, and while views are built from handles, those not built yet).
+    # Elective tables are collected from every source. An offline map has no entry for some tables, and those are
+    # elective too: tables given as SQL, tables with no schema, and views built from handles that are not built yet.
     my %elective = map { $_ => 1 } @$elective, @{delete($override->{elective}) // []}, @{$args{elective} // []};
     if (my $offline = $args{_offline}) {
         $elective{$_} = 1 for grep { !$offline->{db_map}->table($_) } keys %$claimed;
     }
     $args{elective} = [sort keys %elective] if %elective;
-    if (delete $args{deploy}) {
+    # deploy is the name v0.000037 shipped, kept as an alias
+    my $build = delete $args{deploy};
+    $build = 1 if delete $args{build_schema};
+    if ($build) {
         my @classes = $class->_table_ids($tables);
         $args{_build_schema} = sub {
             my ($dbh) = @_;
@@ -168,7 +177,7 @@ sub new {
             $class->_run_statements($dbh, $class->_build_statements($dialect, \@classes));
         };
     }
-    my $self = $class->SUPER::new($class->_merge({%orm, %$override}, $from_tables, \%args), caller => [caller]);
+    my $self = $class->SUPER::new($class->_merge(\%orm, $override, $from_tables, \%args), caller => [caller]);
 
     for my $table (sort keys %$claimed) {
         my $record = $self->db_map->table_ref($table);
@@ -192,15 +201,15 @@ sub new {
 
 =item $orm = My::ORM->offline(dialect => $name, version => $version)
 
-Returns an ORM with no database. Its map is built from the schema the
-class defines. Handles still build SQL, but anything that would send a
+Returns an ORM with no database. Its map is built from the schema defined
+by the class. Handles still build SQL, but anything that would send a
 query croaks.
 
 B<Arguments:>
 
 =over 4
 
-=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, or C<duckdb>. Or a dialect class or object of your own, as C<new()> takes it.
+=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or your own dialect as a class name or object.
 
 =item * version => $version - Optional: The server version to write for. Defaults to the newest.
 
@@ -216,7 +225,7 @@ B<NOTES:>
 
 =item 1.
 
-Tables and views given as SQL, or with no schema, are not in the map. Asking for a handle on one croaks.
+Tables and views given as SQL, or with no schema, are not in the map. C<handle()> croaks for such a table or view.
 
 =back
 
@@ -224,8 +233,8 @@ Tables and views given as SQL, or with no schema, are not in the map. Asking for
 
 =item $map = My::ORM->db_map_from_schema(dialect => $name, version => $version)
 
-Returns the L<DBIx::QuickORM::Map> that the ORM from C<offline()> would
-have. It takes the same arguments.
+Returns the L<DBIx::QuickORM::Map> built from the class's schema, for the
+dialect you name. The default C<version> is the newest server version.
 
     my $map   = My::ORM->db_map_from_schema(dialect => 'postgresql');
     my $field = $map->field(users => 'email');    # {type => 'varchar', ...}
@@ -264,7 +273,7 @@ sub _offline {
     my $build   = $class->_schema_process($dialect, [$class->_table_ids($spec->{tables})]);
     my $tables  = $build->map_tables;
 
-    # What the map lacks: tables and views given as SQL, and tables with a table class but no schema.
+    # Find the tables and views missing from the map: those given as SQL, and tables with a table class but no schema.
     my %raw = map { $_->{name} => 'sql' } grep { !$tables->{$_->{name}} } @{$build->tables};
     for my $table_class ($class->_table_ids($spec->{tables})) {
         my $name = DBIx::QuickORM::DSL->table_spec($table_class)->{name};
@@ -293,7 +302,7 @@ B<Arguments:>
 
 =over 4
 
-=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, or C<duckdb>. Or a dialect class or object of your own, as C<new()> takes it.
+=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or your own dialect as a class name or object.
 
 =item * version => $version - Optional: The server version to write for. Defaults to the newest.
 
@@ -359,14 +368,15 @@ sub _build_sql {
 
 =item @sql = My::ORM->enum_sql(dialect => $name, version => $version)
 
-Returns the statements that create the named enums, as C<build_sql()>
-writes them.
+Returns the statements that create the named enums. In scalar context it
+returns one string of statements. In list context it returns one statement
+per element.
 
 B<Arguments:>
 
 =over 4
 
-=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, or C<duckdb>. Or a dialect class or object of your own, as C<new()> takes it.
+=item * dialect => $name - Required: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or your own dialect as a class name or object.
 
 =item * version => $version - Optional: The server version to write for. Defaults to the newest.
 
@@ -434,13 +444,13 @@ B<Arguments:>
 
 =item 1.
 
-%connection - Required: C<dbh>, C<connect>, or C<credentials>, as C<new()> takes them.
+%connection - Required: C<dbh>, C<connect>, or C<credentials>, in the forms documented for C<new()> in L<DBIx::QuickORM>.
 
 =back
 
 =over 4
 
-=item * dialect => $class_or_object - Optional: A dialect of your own in place of the driver's, as C<new()> takes it.
+=item * dialect => $class_or_object - Optional: Your own dialect, as a class name or object, used in place of the driver's.
 
 =back
 
@@ -458,7 +468,7 @@ B<NOTES:>
 
 =item 1.
 
-C<build_schema()> assumes none of the schema exists. If a statement fails, it croaks and leaves in place what was created before it.
+C<build_schema()> assumes that no part of the schema exists yet. If a statement fails, it croaks and leaves in place what was created before it.
 
 =back
 
@@ -582,7 +592,6 @@ sub _run_statements {
     # The error is rethrown below, naming the statement: DBI printing it too only doubles it.
     local $dbh->{PrintError} = 0;
     local $dbh->{RaiseError} = 1;
-    # Even a failed build may have created some tables.
     my $failed;
     my $ok = eval {
         for my $sql (@sql) {
@@ -592,6 +601,7 @@ sub _run_statements {
         1;
     };
     my $err = $@;
+    # Scans are forgotten even after a failed build, which may have created some tables.
     require DBIx::QuickORM::Connection;
     DBIx::QuickORM::Connection->_forget_scans;
     return   if $ok;
@@ -617,6 +627,7 @@ sub _merge {
 
         for my $key (keys %$args) {
             my ($have, $new) = ($merged{$key}, $args->{$key});
+            $new = {'-default' => $new} if $DEFAULTS{$key} && ref($new) ne 'HASH';
             unless ($PER_TABLE{$key} && ref($have) eq 'HASH' && ref($new) eq 'HASH') { $merged{$key} = $new; next }
 
             my %both = (%$have, %$new);

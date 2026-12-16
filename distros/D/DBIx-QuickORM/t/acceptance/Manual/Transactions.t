@@ -187,7 +187,7 @@ do_for_pg {
             my $txn = shift;
             my $tmp = $orm->insert(users => {name => 'Jo'});
             $txn->rollback;
-            $gone = $tmp->is_canon;    # false: a rollback forgets what the transaction held
+            $gone = $tmp->is_canon;    # false: the rollback removed the transaction's rows from the cache
         });
 
         my $stale;
@@ -215,7 +215,7 @@ do_for_pg {
 
         $orm->txn(sub {
             my $ok = eval { $post->update({views => 5}); 1 };                # croaks: $post is not canonical here
-            $post->cas_update({views => 5}) or die "Changed elsewhere\n";    # only if views is still what $post read
+            $post->cas_update({views => 5}) or die "Changed elsewhere\n";    # writes only if views still matches the value last fetched into $post
         });
 
         $orm->txn(sub {

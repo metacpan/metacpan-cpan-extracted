@@ -43,6 +43,7 @@ subtest text_columns => sub {
     is([$D->text_columns($sth, {data => {affinity => 'binary'}})], [], "None while text_from_db is the base one");
 
     {
+
         package My::Decoding;
         our @ISA = ('DBIx::QuickORM::Dialect');
         sub text_from_db { }
@@ -243,6 +244,25 @@ subtest unsupported => sub {
     require DBIx::QuickORM::Connection;
     my $mock = mock 'DBIx::QuickORM::Dialect::SQLite' => (override => [unsupported => sub { 'too old' }]);
     like(dies { DBIx::QuickORM::Connection->new(dbh => $dbh) }, qr/^too old/, "connecting croaks with the reason");
+};
+
+subtest maybe_enable_multi_statements => sub {
+    is(DBIx::QuickORM::Dialect->for_name($_, '1.0.0')->maybe_enable_multi_statements(undef), 0, "$_ returns 0 without croaking") for qw/sqlite postgresql duckdb/;
+
+    my $mysql = DBIx::QuickORM::Dialect->for_name('mysql', '8.0.0');
+    my $calls = 0;
+    my $mock  = mock 'DBIx::QuickORM::Dialect::MySQL' => (override => [enable_multi_statements => sub { $calls++; die "refused\n" }]);
+    my $got;
+    ok(lives { $got = $mysql->maybe_enable_multi_statements(undef) }, "MySQL lives when enabling fails");
+    is($got,   0, "and returns 0");
+    is($calls, 1, "after trying once");
+
+    $@ = "earlier\n";
+    $mysql->maybe_enable_multi_statements(undef);
+    is($@, "earlier\n", "and leaves \$@ as it was");
+
+    $mock->override(enable_multi_statements => sub { 1 });
+    is($mysql->maybe_enable_multi_statements(undef), 1, "It returns 1 when enabling works");
 };
 
 done_testing;

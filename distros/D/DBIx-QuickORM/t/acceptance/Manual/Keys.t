@@ -109,7 +109,7 @@ do_for_pg {
         action    => 'login',
     });
 
-    # finds the held row, since the DateTime and the text are the same key
+    # finds the row inserted above, since the DateTime and the text are the same key
     my $logged = DateTime->new(
         year   => 2024,
         month  => 1,
@@ -127,7 +127,7 @@ do_for_pg {
         my $sid     = '0190A4C2-7B3E-7C4D-8E5F-1A2B3C4D5E6F';
         my $session = $orm->insert(sessions => {id => $sid, user_id => $id});
 
-        my $found = $orm->find(sessions => lc $sid);    # the held row
+        my $found = $orm->find(sessions => lc $sid);    # the row inserted above
 
         ref_is($found->row_data, $session->row_data, "a UUID key matches in either case");
     }

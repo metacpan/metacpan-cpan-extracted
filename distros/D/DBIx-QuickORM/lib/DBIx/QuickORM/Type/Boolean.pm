@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use JSON::PP();
@@ -78,8 +78,8 @@ my %FALSE = map { $_ => 1 } ('0', 'f', 'false', '');
 
 =item @types = $type->base_types
 
-Returns C<boolean> and C<bool>, the database types that C<autotype> gives this
-type to.
+Returns C<boolean> and C<bool>. Fields of these database types get this type
+through C<autotype>.
 
     my @types = DBIx::QuickORM::Type::Boolean->base_types;    # ('boolean', 'bool')
 
@@ -110,8 +110,8 @@ sub deflate_in_queries              { 1 }
 
 =item $bool = $type->matches($field_name, \%field, $dialect)
 
-Returns true for a C<tinyint(1)> field on MySQL or MariaDB, the column type
-those databases store a C<BOOLEAN> as.
+Returns true for a C<tinyint(1)> field on MySQL or MariaDB. Those databases
+store a C<BOOLEAN> column as C<tinyint(1)>.
 
 B<Arguments:>
 
@@ -226,8 +226,8 @@ sub is_inflated { defined($_[1]) && ($_[1] eq '1' || $_[1] eq '0') ? 0 : 1 }
 
 =item $bool = $type->inflate($raw, \%field, $conn)
 
-Returns C<JSON::PP::true> or C<JSON::PP::false> for a value the database
-returned.
+Returns C<JSON::PP::true> or C<JSON::PP::false> for a value returned by the
+database.
 
 B<Arguments:>
 
@@ -250,7 +250,7 @@ $conn - Optional: Not used.
     my $type = 'DBIx::QuickORM::Type::Boolean';
 
     my $true  = $type->inflate('t');    # JSON::PP::true
-    my $false = $type->inflate('');     # JSON::PP::false, as DuckDB returns false
+    my $false = $type->inflate('');     # JSON::PP::false. DuckDB returns '' for false
 
 B<NOTES:>
 
@@ -285,8 +285,8 @@ sub inflate {
 
 =item $bool = $type->TO_JSON(\%field, $conn, $raw)
 
-Converts a raw value into C<JSON::PP::true> or C<JSON::PP::false>, as
-C<inflate()> does.
+Converts a raw value from the database into C<JSON::PP::true> or
+C<JSON::PP::false>.
 
     my $true = DBIx::QuickORM::Type::Boolean->TO_JSON('t');    # JSON::PP::true
 
@@ -351,7 +351,7 @@ B<NOTES:>
 
 =item 1.
 
-It also takes the strings the database returns. Perl's own booleans (C<!!1>, C<builtin::true>) are 1 and an empty string, so they work too.
+C<deflate()> also accepts the strings returned by the database, such as C<t> and C<f>. Perl's own booleans (C<!!1>, C<builtin::true>) are 1 and an empty string, so they work too.
 
 =item 2.
 
@@ -390,7 +390,7 @@ sub deflate {
 
 =item $key = $type->canonical_key_value($value, \%field, $conn)
 
-Returns 1 or 0, the string the row cache files a key value under.
+Returns 1 or 0, the string used as the key value in the row cache.
 
 B<Arguments:>
 
@@ -398,11 +398,11 @@ B<Arguments:>
 
 =item 1.
 
-$value - Required: Any value C<deflate()> takes.
+$value - Required: Any value accepted by C<deflate()>.
 
 =item 2.
 
-\%field, $conn - Optional: Used only in error messages.
+\%field, $conn - Optional: Only C<\%field> is used, in error messages.
 
 =back
 
@@ -424,7 +424,7 @@ sub canonical_key_value {
 
 =item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
 
-Returns true if C<$raw> is 1 or 0, what C<deflate()> writes.
+Returns true if C<$raw> is 1 or 0, the values written by C<deflate()>.
 
 B<Arguments:>
 

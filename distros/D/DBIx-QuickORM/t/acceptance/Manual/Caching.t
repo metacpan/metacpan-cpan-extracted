@@ -60,7 +60,7 @@ do_for_pg {
     my $watch   = on_execute { $queries++ if $_[0] =~ m/^SELECT/ };
 
     my $ann   = $orm->find(users => $id);
-    my $again = $orm->find(users => $id);                # no query: the canonical copy answers
+    my $again = $orm->find(users => $id);                # no query: the row is in the cache
     my $fresh = $orm->find(users => $id, cache => 0);    # reads the database
 
     is($queries, 1, "only find with cache => 0 reads the database");
@@ -140,10 +140,29 @@ do_for_pg {
         );
 
         my $kept_id = $keeper->insert(users => {name => 'Kept'})->field('id');
-        my $kept    = $keeper->refresh_row(users => {id => $kept_id}, db => 0);    # held until you call clear_cache
+        my $kept    = $keeper->refresh_row(users => {id => $kept_id}, db => 0);    # held until you call clear_cache()
 
         is($held,                undef,  "by default a row nothing holds is let go");
         is($kept->field('name'), 'Kept', "retain_cache keeps it");
+    }
+
+    # CACHE HITS
+    {
+        my $orm     = DBIx::QuickORM->new(credentials => \%credentials);
+        my @queries = ();
+        my $watch   = on_execute { push @queries => $_[0] =~ m/\bFROM\s+"?(\w+)/ if $_[0] =~ m/^SELECT/ };
+
+        my $ann  = $orm->find(users => $id);                                       # a query
+        my $same = $orm->find(users => $id);                                       # a hit: $ann holds the canonical copy
+
+        my $post   = $orm->find(posts => $post_id);
+        my $author = $post->follow_fk('users')->only;                              # a hit too: the link is the user's primary key
+
+        undef $_ for $ann, $same, $author;
+        my $back = $orm->find(users => $id);                                       # a query: nothing held the copy
+
+        is(\@queries, [qw/users posts users/], "the second find and the follow are hits");
+        undef $watch;
     }
 
     # CLEAR_CACHE
@@ -159,7 +178,12 @@ do_for_pg {
         $orm->handle('posts')->where({views => 0})->update({views => 1});          # a bulk write drops the table's copies
         my $dropped = $post->is_canon;                                             # false
 
-        my $temp = $orm->insert(posts => {user_id => $ann->field('id'), title => 'Temp'});
+        my $temp = $orm->insert(
+            posts => {
+                user_id => $ann->field('id'),
+                title   => 'Temp',
+            },
+        );
         $orm->handle('posts')->where({title => 'Temp'})->delete(mark_deleted => 1);
         my $deleted = $temp->was_deleted;                                          # true: mark_deleted marks the held rows it deleted
 

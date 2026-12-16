@@ -4,7 +4,7 @@ App::makefilepl2cpanfile - Convert Makefile.PL to a cpanfile automatically
 
 ## Version
 
-This document describes App::makefilepl2cpanfile version 0.07.
+This document describes App::makefilepl2cpanfile version 0.08.
 
 ## Synopsis
 
@@ -176,6 +176,12 @@ a single version (`'1.60'` stays `'1.60'`) or a version range such as
 `'>= 1.2, < 2.0'`.  It is `0` when there is no requirement.
 - `comment` is the text of the `#` comment after the entry, or
 `undef` when there is none.
+- `condition` is present only for an entry written as
+`($] >= 5.018 ? ('Module' => 0) : ())`.  It holds the test
+(`'$] >= 5.018'`) and the `cpanfile` line ends `if $] >= 5.018;`,
+so the module is asked for only on the Perls that can use it.  Only a
+comparison of `$]` with a plain number, with an empty false branch, is
+recognised; any other form is read as an ordinary, unconditional entry.
 
 A phase or relationship with no modules is not present at all.
 

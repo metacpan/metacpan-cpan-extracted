@@ -45,6 +45,81 @@
          }
       }
    },
+   "provides" : {
+      "GO::AnnotatedGene" : {
+         "file" : "lib/GO/AnnotatedGene.pm",
+         "version" : "0.95"
+      },
+      "GO::Annotation" : {
+         "file" : "lib/GO/Annotation.pm",
+         "version" : "0.95"
+      },
+      "GO::AnnotationProvider" : {
+         "file" : "lib/GO/AnnotationProvider.pm",
+         "version" : "0.95"
+      },
+      "GO::AnnotationProvider::AnnotationParser" : {
+         "file" : "lib/GO/AnnotationProvider/AnnotationParser.pm",
+         "version" : "0.95"
+      },
+      "GO::Node" : {
+         "file" : "lib/GO/Node.pm",
+         "version" : "0.95"
+      },
+      "GO::OntologyProvider" : {
+         "file" : "lib/GO/OntologyProvider.pm",
+         "version" : "0.95"
+      },
+      "GO::OntologyProvider::OboParser" : {
+         "file" : "lib/GO/OntologyProvider/OboParser.pm",
+         "version" : "0.95"
+      },
+      "GO::OntologyProvider::OntologyParser" : {
+         "file" : "lib/GO/OntologyProvider/OntologyParser.pm",
+         "version" : "0.95"
+      },
+      "GO::Reference" : {
+         "file" : "lib/GO/Reference.pm",
+         "version" : "0.95"
+      },
+      "GO::TermFinder" : {
+         "file" : "lib/GO/TermFinder.pm",
+         "version" : "0.95"
+      },
+      "GO::TermFinder::Native" : {
+         "file" : "lib/GO/TermFinder/Native.pm"
+      },
+      "GO::TermFinder::Native::Distributions" : {
+         "file" : "lib/GO/TermFinder/Native.pm"
+      },
+      "GO::TermFinder::Nativec" : {
+         "file" : "lib/GO/TermFinder/Native.pm"
+      },
+      "GO::TermFinderReport::Html" : {
+         "file" : "lib/GO/TermFinderReport/Html.pm",
+         "version" : "0.95"
+      },
+      "GO::TermFinderReport::Text" : {
+         "file" : "lib/GO/TermFinderReport/Text.pm",
+         "version" : "0.95"
+      },
+      "GO::Utils::File" : {
+         "file" : "lib/GO/Utils/File.pm",
+         "version" : "0.95"
+      },
+      "GO::Utils::General" : {
+         "file" : "lib/GO/Utils/General.pm",
+         "version" : "0.95"
+      },
+      "GO::View" : {
+         "file" : "lib/GO/View.pm",
+         "version" : "0.95"
+      },
+      "GO::View::GD" : {
+         "file" : "lib/GO/View/GD.pm",
+         "version" : "0.95"
+      }
+   },
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
@@ -56,6 +131,6 @@
          "web" : "https://github.com/gsherloc/GO-TermFinder"
       }
    },
-   "version" : "0.94",
+   "version" : "0.95",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

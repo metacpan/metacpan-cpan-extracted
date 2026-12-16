@@ -15,6 +15,10 @@ define pod <<"=cut"
 
 nup - n-up, multi-column paged output for commands and files
 
+=head1 VERSION
+
+Version 2.02
+
 =head1 SYNOPSIS
 
     nup [ options ] file ...
@@ -22,7 +26,7 @@ nup - n-up, multi-column paged output for commands and files
 
      -h  --help             show help
          --version          show version
-     -d  --debug            debug mode
+     -d  --debug            debug level (repeatable)
      -n  --dryrun           dry-run mode
      -e  --exec             execute command mode
          --alias=CMD=OPTS   set command alias
@@ -60,10 +64,6 @@ nup - n-up, multi-column paged output for commands and files
          --green-board      white on green board
          --slate-board      white on dark slate board
 
-=head1 VERSION
-
-Version 2.01
-
 =cut
 
 [[ $pod =~ Version\ +([0-9.]+) ]] && my_version=${BASH_REMATCH[1]}
@@ -72,8 +72,61 @@ Version 2.01
 # Utility functions
 ##############################################################################
 
+# -d is a level, as that of mdee: what is decided at level 1 and over,
+# as "debug: key=value ...", and the elements of an array one a line,
+# as "name: 'value'"; the command line at level 2
 debug() {
-    [[ ${debug:-} ]] && echo "debug: $*" >&2 || true
+    local level=$1; shift
+    (( ${debug:-0} >= level )) && echo "debug: $*" >&2 || true
+}
+
+debug_list() {
+    local name=$1; shift
+    (( ${debug:-0} >= 1 )) || return 0
+    local a
+    for a in "$@"; do echo "$name: '$a'" >&2; done
+}
+
+# Quote the words of a command for the shell, as mdee does: a word as
+# it is when it has none but the safe characters, in '...' otherwise
+quote_args() {
+    local _a _out=()
+    for _a in "$@"; do
+        if [[ $_a =~ ^[-A-Za-z0-9_./:=,+%@]+$ ]]; then
+            _out+=("$_a")
+        else
+            _out+=("'${_a//\'/\'\\\'\'}'")
+        fi
+    done
+    echo "${_out[*]}"
+}
+
+# The command of nup: -n prints it, quoted, and runs nothing; with -d
+# as well, it is run with --debug and --dryrun of up.pm, which tells
+# its decisions and prints its pipeline.  -d alone gives --debug to
+# up.pm.  The options go after -Mup.
+run_command() {
+    local -a cmd=("$@") run=()
+    local a
+    debug 2 "command: $(quote_args "${cmd[@]}")"
+    while (( $# )); do
+        a=$1; shift
+        # the arguments of the command, after --, are left as they are
+        [[ $a == -- ]] && { run+=(-- "$@"); break; }
+        # textconv converts the files when it is loaded: not by -dn
+        [[ ${dryrun:-} && $a == -Mtextconv ]] && continue
+        run+=("$a")
+        if [[ $a == -Mup ]]; then
+            (( ${debug:-0} > 0 )) && run+=("--debug=$debug")
+            [[ ${dryrun:-} ]] && run+=(--dryrun)
+        fi
+    done
+    if [[ ${dryrun:-} ]]; then
+        quote_args "${cmd[@]}"
+        (( ${debug:-0} > 0 )) || exit 0
+        command -v optex >/dev/null 2>&1 || { debug 1 "optex not found"; exit 0; }
+    fi
+    exec "${run[@]}"
 }
 
 die() {
@@ -120,7 +173,7 @@ declare -A OPTS=(
     [&REQUIRE]=2.1.0 [&USAGE]="$USAGE" [&PERMUTE]= [&DELIM]=
     [         help | h   !        # show help         ]=
     [      version |     !        # show version      ]=
-    [        debug | d            # debug mode        ]=
+    [        debug | d  +         # debug level       ]=0
     [       dryrun | n            # dry-run mode      ]=
     [         exec | e            # execute command   ]=
     [        alias | %            # command aliases   ]=
@@ -165,11 +218,10 @@ declare -A OPTS=(
 
 # -h callback: show help from POD
 help() {
-    sed -E \
+    sed -nE \
         -e '/^$/N' \
-        -e 's/^(\n*)=head[0-9]* */\1/' \
-        -e '/^\n*[#=]/d' \
-        -e '/Version/q' \
+        -e '/^\n*=head1 (NAME|VERSION|SYNOPSIS)$/!{ /^\n*=head1/q; }' \
+        -e '/^\n*([#=]|$)/!p' \
         <<< "$pod"
     exit 0
 }
@@ -214,6 +266,9 @@ if command -v getoptex >/dev/null 2>&1; then
     unset rc_args
 fi
 
+# the arguments after NUP_OPTS and the startup file, told by -d
+declare -a nup_args=("$@")
+
 . getoptlong.sh OPTS "$@"
 
 # Determine mode: command or file view
@@ -227,6 +282,14 @@ is_command_mode() {
 # File view: the options after the file names are of nup as well.
 # The parse stops at a file name; it is taken out, and the rest is
 # parsed again, keeping the values (getoptlong is not initialized).
+# why, told by -d
+if   [[ ${exec:-} ]];  then mode_why="-e"
+elif [[ -f ${1:-} ]];  then mode_why="a file: $1"
+elif (( $# == 0 ));    then mode_why="no argument: the standard input"
+elif command -v "$1" >/dev/null 2>&1; then mode_why="$1 is a command"
+else                        mode_why="$1 is not a command"
+fi
+
 file_view=
 if ! is_command_mode "$@"; then
     file_view=1
@@ -248,6 +311,10 @@ fi
 # they win over the options nup gives (--mark), and are not taken for
 # the options of nup looked for in up_opts (-L, --geometry).
 declare -a column_args=(${column_opts[@]+"${column_opts[@]}"})
+
+# -d may be after the files: what is decided is told from here
+debug_list args ${nup_args[@]+"${nup_args[@]}"}
+debug 1 "mode=$( [[ $file_view ]] && echo "file view" || echo command ) ($mode_why)"
 
 ##############################################################################
 # Main
@@ -276,9 +343,9 @@ export LESSANSIENDCHARS="${LESSANSIENDCHARS:-mK}"
 # so that the options for ansicolumn count (nup --geometry --ac --tabstop 4 --).
 if [[ " ${up_opts[*]} " == *" --geometry "* ]]; then
     declare -a cmd=(optex -Mup "${up_opts[@]}" ${column_args[@]+"${column_args[@]}"} -- ansicolumn "$@")
-    debug "command: ${cmd[*]}"
-    [[ ${dryrun:-} ]] && { echo "${cmd[@]}"; exit; }
-    exec "${cmd[@]}"
+    debug_list up_opts "${up_opts[@]}"
+    debug_list column_args ${column_args[@]+"${column_args[@]}"}
+    run_command "${cmd[@]}"
 fi
 
 # Show help if no arguments and stdin is a terminal
@@ -314,6 +381,7 @@ declare -a optex_mod=()
 if [[ -n $textconv && $textconv != none ]] && match_ext "$textconv" "$@"; then
     optex_mod+=(-Mtextconv)
 fi
+debug 1 "textconv=${optex_mod[*]:-off} (${textconv:-none})${optex_mod[*]:+${dryrun:+: not run by -n}}"
 
 side_by_side=${parallel:-}
 if [[ ! $file_view ]]; then
@@ -322,6 +390,7 @@ if [[ ! $file_view ]]; then
     declare -a expanded_cmd
     read -ra expanded_cmd <<< "$(expand_alias "$local_cmd")"
     declare -a target=("${expanded_cmd[@]}" "$@")
+    debug 1 "command=$local_cmd alias=$( [[ -v alias[${local_cmd##*/}] ]] && quote_args "${expanded_cmd[@]}" || echo - )"
 else
     # File view mode: use ansicolumn via optex -Mup.  The arguments
     # are the files; the options after them have been taken above.
@@ -341,8 +410,14 @@ else
             || { echo "$myname: $highlight: unknown highlighter" >&2; exit 2; }
         if command -v "${highlighter[${highlight%%:*}]}" >/dev/null 2>&1; then
             up_opts+=("--highlight=$highlight")
+            debug 1 "highlight=$highlight command=${highlighter[${highlight%%:*}]} found"
+        else
+            debug 1 "highlight=$highlight command=${highlighter[${highlight%%:*}]} not found: off"
         fi
+    else
+        debug 1 "highlight=off"
     fi
+    debug 1 "files=$(quote_args "$@")"
 fi
 
 # The files side by side (-V or more than one file) have no pages
@@ -375,13 +450,15 @@ fi
 # (-V or multiple files) which has no page structure
 [[ -z ${paginate:-} ]] && up_opts+=(--no-paginate)
 
-declare -a cmd=(optex "${optex_mod[@]}" -Mup "${up_opts[@]}" ${column_args[@]+"${column_args[@]}"} -- "${target[@]}")
+debug 1 "side_by_side=${side_by_side:-0} paginate=${paginate:-0}" \
+        "lateral=${lateral:-0} page_number=${page_number:-0}"
+debug 1 "LESS=$LESS LESSANSIENDCHARS=$LESSANSIENDCHARS"
+debug_list up_opts "${up_opts[@]}"
+debug_list column_args ${column_args[@]+"${column_args[@]}"}
 
-debug "command: ${cmd[*]}"
+declare -a cmd=(optex ${optex_mod[@]+"${optex_mod[@]}"} -Mup "${up_opts[@]}" ${column_args[@]+"${column_args[@]}"} -- "${target[@]}")
 
-[[ ${dryrun:-} ]] && { echo "${cmd[@]}"; exit; }
-
-exec "${cmd[@]}"
+run_command "${cmd[@]}"
 
 : <<'=cut'
 
@@ -434,11 +511,24 @@ Show version.
 
 =item B<-d>, B<--debug>
 
-Enable debug mode.
+Show what is decided, on stderr, as C<debug: key=value ...>, and the
+elements of a list one a line, as C<up_opts: '...'>.  It can be
+repeated for the level.  At level 1, C<nup> tells the arguments after
+C<NUP_OPTS> and the startup file, the mode and why, the files or the
+command and its alias, textconv, the highlighter and whether its
+command is found, the layout of the files and the pages, C<LESS>, and
+the options for L<App::optex::up>; and L<App::optex::up> tells the
+size of the screen and where it comes from, the panes, the pages, the
+pager and the keys for C<less>, the style of the highlight for the
+background, and the options for C<ansicolumn>.  At level 2 (C<-dd>),
+the command lines too.
 
 =item B<-n>, B<--dryrun>
 
-Dry-run mode. Show the command without executing.
+Print the command, quoted for the shell, without running it.  With
+C<-d> (C<-dn>), the pipeline which L<App::optex::up> makes, one
+command a line, is printed after it, with what both decide, and
+nothing else is run.
 
 =item B<-e>, B<--exec>
 
@@ -589,8 +679,9 @@ With C<--no-paginate> and one input, which has nothing to put on the
 right, and with C<-o>, which writes the pages as without it, this
 option is ignored.  It cannot be used with rows (C<-R>, C<-C2,2>,
 C<-G>) or PDF output (C<-T>).
-C<--auto-paginate> is ignored.  The pages are laid out once, for the
-height of the terminal at that time.
+With C<-A>, when only one column fits, it is turned off, and the
+page mode as well (C<MANPAGER='nup -A -L'>).  The pages are laid out
+once, for the height of the terminal at that time.
 
 =item B<-H>, B<--filename>
 

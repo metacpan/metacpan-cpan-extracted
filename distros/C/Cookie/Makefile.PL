@@ -51,6 +51,7 @@ my %WriteMakefileArgs = (
         'File::Which'           => 0,
         'HTTP::Request'         => '6.22',
         'HTTP::Response'        => '6.22',
+        'LWP::UserAgent'        => 0,
         'Test::More'            => '1.302162',
         'Test::Time'            => 0,
     },

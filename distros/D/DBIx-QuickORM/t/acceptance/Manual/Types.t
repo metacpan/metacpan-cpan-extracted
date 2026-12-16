@@ -130,7 +130,7 @@ do_for_pg {
     sub canonical_key_value { my ($class, $value, $field, $conn) = @_; lc $value }
 
     sub is_inflated         { 1 }    # deflate every plain tag
-    sub inflate_is_identity { 1 }    # reads hand out the stored text without calling inflate()
+    sub inflate_is_identity { 1 }    # a read returns the stored text, and inflate() is not called
 
     package main;
 
@@ -180,7 +180,7 @@ do_for_pg {
             user => $user,
             pass => $pass,
         },
-        append_autotype => ['+My::Type::Email', '+My::Type::Tag'],                            # asked after UUID, JSON, DateTime, and Boolean
+        append_autotype => ['+My::Type::Email', '+My::Type::Tag'],                            # tried after UUID, JSON, DateTime, and Boolean
         types           => {users              => {prefs  => '+My::Type::Prefs'}},            # this field, whatever claims it
         type_options    => {'+My::Type::Email' => {format => sub { $_[0] =~ s/\s+//gr }}},    # strips spaces from every Email field
     );

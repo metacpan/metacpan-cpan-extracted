@@ -267,6 +267,7 @@ my $doc = md('doc.md', join '',
     require App::Greple::md::Mermaid;
     {
 	local $ENV{PATH} = "$dir/none";
+	no warnings 'once';
 	local $App::Greple::md::Mermaid::COMMAND;
 	my @errors;
 	my @f = App::Greple::md::Mermaid::diagram_files(
@@ -343,7 +344,7 @@ SKIP: {
     my $md = md('refill.md', join '',
 	"```mermaid\nflowchart LR\n  A[入力] --> B\n```\n\n",
 	"aaaa bbbb cccc\ndddd eeee ffff\n\nend\n");
-    my $out = mdee_out("$base,image_types=mermaid,$img,refill=1,fold=1,fold_width=10", $md);
+    my $out = mdee_out("$base,image_types=mermaid,$img,refill=1,fold=1,fold_width=10,image_width=100%", $md);
     my @l = split /\n/, plain($out);
     my @text = grep { /[a-f]{4}/ } @l;
     is_deeply([ map { s/\h+$//r } @text ], [ 'aaaa bbbb', 'cccc dddd', 'eeee ffff' ],

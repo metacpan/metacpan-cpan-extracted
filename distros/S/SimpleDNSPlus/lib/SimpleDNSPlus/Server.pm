@@ -9,7 +9,7 @@ use Carp ();
 use SimpleDNSPlus::Error::Invalid;
 use SimpleDNSPlus::Error::Unsupported;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 # A warning from here is about the line that called SimpleDNSPlus, not about its insides.
 our @CARP_NOT = ('SimpleDNSPlus');
@@ -26,7 +26,7 @@ my %IS_API        = (v1 => 1, v2 => 1);
 my $PROBE_PATH = '/v2/statistics';
 
 # The other place a server says its version: the configuration that the API v. 1 gives, from
-# 5.2 to 8.0. Only its first tag is read, so that whatever else answers at this address, a
+# 5.1 to 8.0. Only its first tag is read, so that whatever else answers at this address, a
 # page of a proxy for one, is simply a configuration that does not say.
 my $CONFIGURATION_PATH    = '/getconfig';
 my $CONFIGURATION_VERSION = qr{<config \s [^>]*? \b Version="(\d+(?:[.]\d+)+)"}msx;
@@ -148,7 +148,7 @@ SimpleDNSPlus::Server - What is known about the server: its version and its API
 
   say $server->version;    # 8.0.110.0
   say $server->api;        # v2
-  say 'has zone groups' if $server->at_least('5.2');
+  say 'has zone groups' if $server->at_least('5.1');
 
 =head1 DESCRIPTION
 
@@ -165,7 +165,7 @@ Whatever was stated in L</new> is not asked.
 
 Where that header does not say the version, because a proxy has put its own there, a
 second request is made when the version is needed: C<GET /getconfig>, the configuration
-that the API v. 1 gives, which says it on 5.2 to 8.0.
+that the API v. 1 gives, which says it on 5.1 to 8.0.
 L<SimpleDNSPlus/BEHIND A REVERSE PROXY> describes what follows from each answer.
 
 =head1 METHODS

@@ -2,7 +2,7 @@ package DBIx::QuickORM::JoinRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -22,8 +22,8 @@ DBIx::QuickORM::JoinRow - One row of a join: its component rows and raw data.
 
 =head1 DESCRIPTION
 
-The row a join handle returns. It holds one row per joined table, each
-built with that table's row class, and the fetched values. Write through the
+A join handle returns rows of this class. A join row holds one row per joined
+table, each built with that table's row class, and the fetched values. Write through the
 component rows, since a join row has no write methods.
 
 =head1 SYNOPSIS
@@ -50,7 +50,7 @@ For more details see L<DBIx::QuickORM::Manual::Joins>.
 
 =item \%data = $jrow->data
 
-Returns a hashref of every value the join fetched.
+Returns a hashref of every value fetched by the join.
 
 B<NOTES:>
 

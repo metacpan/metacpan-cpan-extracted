@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -78,7 +78,7 @@ sub init {
 
 =item \@fields = $source->pk
 
-Returns the primary key fields of the table, or undef if it has none.
+Returns the primary key fields of the table, or undef if the table has no primary key.
 
 =item () = $source->query_sql
 
@@ -136,7 +136,7 @@ B<Arguments:>
 
 =item 1.
 
-$given - Optional: An arrayref of field names, or a hashref of computed fields. The primary key is added to an arrayref. A hashref is returned as it is. Without C<$given>, the result is the table's C<default_fields>, or every field sorted.
+$given - Optional: An arrayref of field names, or a hashref of computed fields. The primary key is added to an arrayref. A hashref is returned as it is. Without C<$given>, the result is the C<default_fields> of the table. If the table has no C<default_fields>, the result is every field, sorted by name.
 
 =back
 
@@ -204,7 +204,7 @@ sub from_sql {
 
 =item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
-Returns the rows and a builder for them. The builder makes rows the same way the ORM makes rows of the table.
+Returns the rows and a builder for them. The builder builds each row with the row class in effect for the table.
 
 B<Arguments:>
 
@@ -228,7 +228,7 @@ $ingest - Required: If true and the table has a primary key, each row is ingeste
 
 =item * row_class => $class - Optional: The handle's C<row_class>.
 
-=item * canonical => $bool - Optional: With C<< row_class => undef >>, hand out the row cache's own hashes instead of copies.
+=item * canonical => $bool - Optional: When true and C<< row_class => undef >> is given, the builder returns the row cache's own hashes instead of copies.
 
 =back
 
@@ -242,7 +242,8 @@ sub results {
 
     my $table = $self->{+TABLE};
     my $pk    = $self->pk;
-    return ($raw, $orm->_row_builder($table, %opts, canonical => 1)) unless $ingest && $pk && @$pk;    # fresh hashes, nothing to copy
+    # fresh hashes, nothing to copy
+    return ($raw, $orm->_row_builder($table, %opts, canonical => 1)) unless $ingest && $pk && @$pk;
 
     my $lookup = $orm->connection->lookup;
     return ($lookup->ingest_many($table, $raw), $orm->_row_builder($table, %opts));

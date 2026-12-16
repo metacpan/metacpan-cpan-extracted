@@ -3,6 +3,10 @@
 
 nup - n-up, multi-column paged output for commands and files
 
+# VERSION
+
+Version 2.01
+
 # SYNOPSIS
 
     nup [ options ] file ...
@@ -10,7 +14,7 @@ nup - n-up, multi-column paged output for commands and files
 
      -h  --help             show help
          --version          show version
-     -d  --debug            debug mode
+     -d  --debug            debug level (repeatable)
      -n  --dryrun           dry-run mode
      -e  --exec             execute command mode
          --alias=CMD=OPTS   set command alias
@@ -47,10 +51,6 @@ nup - n-up, multi-column paged output for commands and files
          --black-board      white on black board
          --green-board      white on green board
          --slate-board      white on dark slate board
-
-# VERSION
-
-Version 2.00
 
 # DESCRIPTION
 
@@ -97,11 +97,24 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
 - **-d**, **--debug**
 
-    Enable debug mode.
+    Show what is decided, on stderr, as `debug: key=value ...`, and the
+    elements of a list one a line, as `up_opts: '...'`.  It can be
+    repeated for the level.  At level 1, `nup` tells the arguments after
+    `NUP_OPTS` and the startup file, the mode and why, the files or the
+    command and its alias, textconv, the highlighter and whether its
+    command is found, the layout of the files and the pages, `LESS`, and
+    the options for [App::optex::up](https://metacpan.org/pod/App%3A%3Aoptex%3A%3Aup); and [App::optex::up](https://metacpan.org/pod/App%3A%3Aoptex%3A%3Aup) tells the
+    size of the screen and where it comes from, the panes, the pages, the
+    pager and the keys for `less`, the style of the highlight for the
+    background, and the options for `ansicolumn`.  At level 2 (`-dd`),
+    the command lines too.
 
 - **-n**, **--dryrun**
 
-    Dry-run mode. Show the command without executing.
+    Print the command, quoted for the shell, without running it.  With
+    `-d` (`-dn`), the pipeline which [App::optex::up](https://metacpan.org/pod/App%3A%3Aoptex%3A%3Aup) makes, one
+    command a line, is printed after it, with what both decide, and
+    nothing else is run.
 
 - **-e**, **--exec**
 
@@ -249,8 +262,9 @@ to `ansicolumn` as they were; give them by `--ac` now.
     right, and with `-o`, which writes the pages as without it, this
     option is ignored.  It cannot be used with rows (`-R`, `-C2,2`,
     `-G`) or PDF output (`-T`).
-    `--auto-paginate` is ignored.  The pages are laid out once, for the
-    height of the terminal at that time.
+    With `-A`, when only one column fits, it is turned off, and the
+    page mode as well (`MANPAGER='nup -A -L'`).  The pages are laid out
+    once, for the height of the terminal at that time.
 
 - **-H**, **--filename**
 

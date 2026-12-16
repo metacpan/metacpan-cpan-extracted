@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-use 5.006;
+use 5.024000;
 
 use ExtUtils::MakeMaker;
 
@@ -14,24 +14,22 @@ my %WriteMakefileArgs = (
   },
   "DISTNAME" => "Music-Scales",
   "LICENSE" => "perl",
-  "MIN_PERL_VERSION" => "5.006",
+  "MIN_PERL_VERSION" => "5.024000",
   "NAME" => "Music::Scales",
   "PREREQ_PM" => {
     "Exporter" => 0,
     "Text::Abbrev" => 0,
-    "strict" => 0,
-    "vars" => 0
+    "parent" => 0,
+    "warnings" => 0
   },
   "TEST_REQUIRES" => {
     "File::Spec" => 0,
     "IO::Handle" => 0,
     "IPC::Open3" => 0,
-    "Test" => 0,
     "Test::More" => "0.88",
-    "Test::Simple" => 0,
-    "warnings" => 0
+    "strict" => 0
   },
-  "VERSION" => "0.14",
+  "VERSION" => "0.15",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -43,12 +41,10 @@ my %FallbackPrereqs = (
   "File::Spec" => 0,
   "IO::Handle" => 0,
   "IPC::Open3" => 0,
-  "Test" => 0,
   "Test::More" => "0.88",
-  "Test::Simple" => 0,
   "Text::Abbrev" => 0,
+  "parent" => 0,
   "strict" => 0,
-  "vars" => 0,
   "warnings" => 0
 );
 

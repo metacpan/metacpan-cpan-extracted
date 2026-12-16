@@ -91,6 +91,8 @@ like($out, qr/^①$/m, 'not in a code block');
 my @rows = grep { /\x{2502}/ } split /\n/, $out;
 is(scalar @rows, 3, 'the table is formatted');
 is(scalar(grep { ansi_width($_) == ansi_width($rows[0]) } @rows), 3, 'all rows have the same width');
+my($cell) = grep { /②/ } @rows;
+like($cell, qr/②$N/, q(kept at the end of a table cell));
 
 $out = output(q(--begin '&widen(chars=2192)'));
 unlike($out, qr/①$N/, 'chars replaces the default');

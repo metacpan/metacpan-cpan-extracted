@@ -313,4 +313,63 @@ END_Q
 	like $gen, qr/^requires 'perl', '5\.016';/m, 'generate emits perl for quoted MIN_PERL_VERSION';
 }
 
+# -----------------------------------------------------------------------
+# Conditional entries: ($] >= 5.018 ? ('Module' => 0) : ())
+# The condition must reach the cpanfile, or an old Perl is asked for a
+# module it cannot build.
+# -----------------------------------------------------------------------
+
+subtest 'conditional entry keeps its condition' => sub {
+	my $mf = <<'END_MF';
+WriteMakefile(
+	PREREQ_PM => {
+		'Carp' => 0,
+		($] >= 5.018 ? ('TOML::Tiny' => 0) : ()),	# TOML::Tiny needs 5.18
+		'Zed' => '1.0',
+	},
+	TEST_REQUIRES => {
+		($] < 5.020 ? ('Old::Thing' => '1.5', 'Other::Thing' => 0) : ()),
+	},
+);
+END_MF
+	my $deps = App::makefilepl2cpanfile::parse_prereqs($mf);
+	my $rt = $deps->{runtime}{requires};
+
+	is $rt->{'TOML::Tiny'}{condition}, '$] >= 5.018', 'condition recorded';
+	is $rt->{'TOML::Tiny'}{comment}, 'TOML::Tiny needs 5.18', 'comment kept';
+	ok !exists $rt->{Carp}{condition}, 'plain entry has no condition';
+	ok !exists $rt->{Zed}{condition}, 'entry after the conditional has none';
+
+	my $t = $deps->{test}{requires};
+	is $t->{'Old::Thing'}{condition}, '$] < 5.020', 'every entry on the line is conditional';
+	is $t->{'Other::Thing'}{condition}, '$] < 5.020', '... including the second';
+
+	my $out = App::makefilepl2cpanfile::generate(content => $mf, with_develop => 0);
+	like $out, qr/^requires 'TOML::Tiny' if \$\] >= 5\.018;   # TOML::Tiny needs 5\.18$/m,
+		'cpanfile line carries the condition';
+	like $out, qr/^requires 'Carp';$/m, 'unconditional line is unchanged';
+	like $out, qr/^\trequires 'Old::Thing', '1\.5' if \$\] < 5\.020;$/m,
+		'condition follows the version, inside an on block';
+};
+
+subtest 'only a safe condition is copied' => sub {
+	for my $cond (
+		q{$^O ne 'MSWin32'},		# not $]
+		q{system('id') || $] >= 5.018},	# code, not a comparison
+		q{$] >= $ENV{X}},		# not a number
+		q{$] >= 5.018 && 1},		# more than one test
+	) {
+		my $mf = "WriteMakefile(PREREQ_PM => {\n\t($cond ? ('A' => 0) : ()),\n});\n";
+		my $deps = App::makefilepl2cpanfile::parse_prereqs($mf);
+		ok !exists $deps->{runtime}{requires}{A}{condition}, "not kept: $cond"
+			or diag explain $deps;
+	}
+
+	# A non-empty false branch means the module is wanted either way.
+	my $mf = "WriteMakefile(PREREQ_PM => {\n\t(\$] >= 5.018 ? ('A' => 0) : ('B' => 0)),\n});\n";
+	my $deps = App::makefilepl2cpanfile::parse_prereqs($mf);
+	ok !exists $deps->{runtime}{requires}{A}{condition}, 'non-empty false branch: not conditional';
+};
+
+
 done_testing;

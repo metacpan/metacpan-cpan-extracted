@@ -56,7 +56,7 @@ do_for_all_dbs {
         ok($row->is_canon, "and current");
         is($name_of->(1),        'changed',         "with the row data written");
         is($row->field('prefs'), {theme => 'dark'}, "and reads it back");
-        like(dies { $row->insert },                qr/^Cannot insert a row that is already in the database/,     "Inserting it again croaks");
+        like(dies { $row->insert },                qr/^Cannot insert a row that is already in the database/,      "Inserting it again croaks");
         like(dies { $row->modify({name => 'x'}) }, qr/^Cannot modify a row that is in the database\. Use update/, "modify croaks on a stored row");
     };
 
@@ -150,8 +150,8 @@ do_for_all_dbs {
             $_[0]->rollback;
         });
         ok(!$row->is_in_db && !$row->was_deleted, "A root rollback takes it out of the database");
-        $row->insert;
-        ok($row->is_in_db && $row->is_canon, "so it can be inserted again");
+        is($row->field('name'), 'twenty', "Its fields can still be read");
+        like(dies { $row->insert }, qr/Cannot insert the row: it was inserted in a transaction that rolled back/, "but it cannot be inserted again");
 
         my ($viv, $data, @many, $found);
         $orm->txn(sub {
@@ -162,8 +162,8 @@ do_for_all_dbs {
             $_[0]->rollback;
         });
         my $state = sub { DBIx::QuickORM::RowState->state($_[0]) // 'in db' };
-        is([map { $_->is_in_db } $viv, @many, $found], [0, 0, 0, 0], "A row insert, insert_many, and find_or_insert are undone too");
-        is($state->($data),                            'vivified',   "and so is a plain insert's row data");
+        is([map { $_->is_in_db } $viv, @many, $found], [0, 0, 0, 0],  "A row insert, insert_many, and find_or_insert are undone too");
+        is($state->($data),                            'rolled_back', "and so is a plain insert's row data");
 
         $orm->txn(sub { $row = $orm->insert(people => {id => 26, name => 'kept'}) });
         ok($row->is_in_db, "A root commit keeps the insert");
@@ -241,8 +241,7 @@ do_for_all_dbs {
         ok($row->was_deleted, "and marks the copy deleted");
 
         $row = $copy->(7);
-        is($orm->delete_row(people => $row->row_data, enforce_canon => 0), 1, "delete_row of the copy's data");
-        ok($row->was_deleted, "marks the copy deleted");
+        like(dies { $orm->delete_row(people => $row->row_data, enforce_canon => 0) }, qr/read or written in a transaction that rolled back/, "delete_row of the copy's data croaks, since the transaction read the row");
     };
 
     subtest txn_marks_outside => sub {

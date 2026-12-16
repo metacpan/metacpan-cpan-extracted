@@ -103,7 +103,8 @@ t2hui.project_stats.reload = function(all) {
         if (!it_n) it_n = n;
 
         if (it.parent().parent().hasClass('active')) {
-            request.push({"id": it_id, "type": it_type, "n": it_n, "users": users, start_date: start, end_date: end});
+            // Date ranges are whole days in the viewer's zone.
+            request.push({"id": it_id, "type": it_type, "n": it_n, "users": users, start_date: start, end_date: end, tz_offset: new Date().getTimezoneOffset()});
             it.text('Loading...');
             it.addClass('running');
         }

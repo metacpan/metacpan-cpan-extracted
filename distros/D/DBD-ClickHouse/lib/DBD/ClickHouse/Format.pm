@@ -22,7 +22,7 @@ use DBD::ClickHouse::Types ();
 our $HAS_QUAD  = do { my $ok = eval { my $a = pack(q{q<}, 0); my $b = unpack(q{Q<}, pack(q{Q<}, 0)); 1 }; $ok ? 1 : 0 };
 our $HAS_TZSET = ($^O ne 'MSWin32') && eval { POSIX::tzset(); 1 } ? 1 : 0;
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 
 # -------------------------------------------------------------------------
 # TSV

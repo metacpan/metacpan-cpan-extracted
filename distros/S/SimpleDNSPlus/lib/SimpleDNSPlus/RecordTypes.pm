@@ -4,7 +4,7 @@ use 5.014;
 use strict;
 use warnings;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 my $FIRST_VERSION = '5.0';
 
@@ -74,6 +74,9 @@ one was sent to a test server of every version from 5.0 to 9.1 and the zone was 
   5.3   TLSA
   6.0   CAA
   9.1   CERT DNSKEY HTTPS RRSIG SVCB
+
+5.1 is not in the table: it keeps the types of 5.0 and drops the others of the table,
+although it has the requests that came with 5.2.
 
 No version kept the records that were sent of the other types that were tried: ALIAS, APL,
 CDNSKEY, CDS, CSYNC, EUI48, EUI64, GPOS, IPSECKEY, ISDN, KEY, KX, OPENPGPKEY, PX, SIG,

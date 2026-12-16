@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ForeignKeys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -14,9 +14,9 @@ DBIx::QuickORM::Manual::ForeignKeys - Following and inserting through foreign ke
 
 =head1 DESCRIPTION
 
-C<follow_fk()> returns a handle for the rows a foreign key links to this row,
-in either direction. C<insert_fk()> and C<insert_many_fk()> insert rows that
-point back at this one.
+C<follow_fk()> on a row returns a handle for the rows linked to it by a
+foreign key, in either direction. C<insert_fk()> and C<insert_many_fk()>
+insert new rows whose foreign key points at that row.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
@@ -97,7 +97,7 @@ C<link> takes a hashref of the form C<< {my_field => their_field} >>.
 
 =item 2.
 
-Leave it out when only one field mapping links the two tables, counting both directions. Otherwise C<follow_fk()> croaks.
+Leave C<link> out when exactly one field mapping links the two tables, counting both directions. Otherwise C<follow_fk()> croaks.
 
 =item 3.
 
@@ -105,7 +105,7 @@ If the key is NULL, the handle finds no rows, not even rows holding NULL.
 
 =back
 
-=head1 KEYS THE DATABASE DOES NOT DECLARE
+=head1 UNDECLARED FOREIGN KEYS
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
@@ -133,7 +133,7 @@ B<NOTES:>
 
 =item 1.
 
-C<via> takes a mapping in C<link>'s form and needs no foreign key. It works wherever C<link> does.
+The C<via> option takes a hashref of the form C<< {my_field => their_field} >> and needs no foreign key. C<follow_fk()>, C<insert_fk()>, C<insert_many_fk()>, and the join methods accept it.
 
 =item 2.
 
@@ -163,11 +163,11 @@ The key fields come from the row, so the given fields must not set them.
 
 =item 2.
 
-Options go between the table and the rows. Give C<link> first, then any options C<insert()> or C<insert_many()> takes.
+Options and rows follow the table, in any order. The options are C<link> or C<via>, plus the options accepted by C<insert()> or C<insert_many()>.
 
 =item 3.
 
-C<insert_fk()> and C<insert_many_fk()> insert only rows that point at this one. To add a row that this one points at, insert it, then call C<update()> on this row.
+C<insert_fk()> and C<insert_many_fk()> insert only rows that point at the row you call them on. To add a row that this row points at, insert the new row, then call C<update()> on this row.
 
 =item 4.
 
@@ -175,11 +175,11 @@ C<insert_fk()> and C<insert_many_fk()> croak if a linked value is NULL, or if th
 
 =item 5.
 
-C<insert_many_fk()> returns what C<insert_many()> does (L<DBIx::QuickORM::Manual::BulkInsert>).
+C<insert_many_fk()> returns an arrayref of the new rows, or the number of rows inserted when you pass C<< count => 1 >> (L<DBIx::QuickORM::Manual::BulkInsert>).
 
 =back
 
-=head1 WITHOUT ROW OBJECTS
+=head1 FOLLOWING KEYS WITHOUT ROW OBJECTS
 
     my $data = $orm->handle('posts')->data_only->where({id => $post_id})->only;    # a hashref
 
@@ -196,11 +196,14 @@ When a linked field is missing, give the primary key so the ORM can fetch it.
 
 =back
 
-=head1 FROM AGGREGATE AND JOIN ROWS
+=head1 FOLLOWING KEYS FROM AGGREGATE AND JOIN ROWS
 
     my $stat = $orm->handle('posts')
         ->group_by('user_id')
-        ->fields({user_id => 'user_id', posts => [count => '*']})
+        ->fields({
+            user_id => 'user_id',
+            posts   => [count => '*'],
+        })
         ->order_by('user_id')
         ->one;
 
@@ -215,7 +218,7 @@ B<NOTES:>
 
 =item 1.
 
-L<DBIx::QuickORM::Manual::Aggregates/"FIELD SPECS"> says which computed fields keep a key, and how to declare one.
+See L<DBIx::QuickORM::Manual::Aggregates/"FIELD SPECS"> for which computed fields keep a foreign key, and how to declare a key on a computed field.
 
 =back
 

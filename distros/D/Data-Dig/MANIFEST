@@ -23,6 +23,7 @@ t/lib/Local/Fixture/Record.pm
 t/lib/Local/Test/Dig.pm
 t/lib/Local/TestData.pm
 t/lib/Local/TestData/Definition.pm
+xt/benchmark.t
 xt/changes.t
 xt/self-audit.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

@@ -34,6 +34,7 @@ bdaglish
 dor
 enharmonic
 lib
+neighbouring
 notenames
 overidden
 scalenames

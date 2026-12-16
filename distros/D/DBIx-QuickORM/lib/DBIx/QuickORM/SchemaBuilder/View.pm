@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::View;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -21,9 +21,10 @@ DBIx::QuickORM::SchemaBuilder::View - A view's description for schema building.
 
 =head1 DESCRIPTION
 
-The builder for a view's schema. It holds what the view's C<view_sql> calls
-give (see L<DBIx::QuickORM::DSL>): its query per dialect, the tables and
-views it reads, and the types of its computed columns.
+The builder for a view's schema. It stores the arguments passed to
+C<view_sql> (see L<DBIx::QuickORM::DSL>): the view's query for each
+dialect, the tables and views read by the query, and the types of its computed
+columns.
 
 =head1 SYNOPSIS
 
@@ -33,7 +34,7 @@ documentation uses.
 C<view_sql> passes its arguments to C<add_sql()>:
 
     view example_users => sub {
-        elective;    # none on SQLite and DuckDB
+        elective;    # no view on SQLite and DuckDB
         schema {
             view_sql
                 postgresql => q{SELECT id, name FROM users WHERE email ILIKE '%@example.com'},
@@ -90,7 +91,7 @@ B<Arguments:>
 
 =item * depends => \@names - Optional: The tables and views the query reads. They are created first.
 
-=item * columns => \%types - Optional: The column type of each computed column a handle selects.
+=item * columns => \%types - Optional: The column type of each computed column selected by a handle.
 
 =back
 
@@ -118,7 +119,7 @@ If a dialect's query is undef, no view is built there, so the view must be C<ele
 
 =item 3.
 
-A code reference gets an offline ORM of the ORM's class. The offline ORM's map holds the tables built from C<schema> blocks and the views built from handles before this one.
+A code reference is called with an offline ORM of the same class. Its handles can use the tables built from C<schema> blocks, and the views built from handles before this view.
 
 =item 4.
 
@@ -150,10 +151,17 @@ sub add_sql {
 
 =item $spec = $view->spec
 
-Returns the description as plain data, with one entry per C<add_sql()>
-call.
+Returns a hashref that holds one entry per C<add_sql()> call, under
+C<entries>.
 
-    my $spec = $view->spec;    # {entries => [{sql => {any => sub {...}}, depends => ['users'], columns => {shout => 'text'}}]}
+    my $spec = $view->spec;
+    # {
+    #     entries => [{
+    #         sql     => {any => sub {...}},
+    #         depends => ['users'],
+    #         columns => {shout => 'text'},
+    #     }],
+    # }
 
 =back
 

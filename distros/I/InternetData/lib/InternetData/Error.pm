@@ -12,13 +12,13 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '2.3.1';
+our $VERSION = '2.4.1';
 
 my %RETRYABLE = (rate_limited => 1, server_error => 1, network => 1);
 
 # What a capped answer raises: an answer whose cap_reached is true, which none is
 # today.
-my $CAPPED = q{this organization's lookups with every field are used up; this answer has the basics};
+my $CAPPED = q{this organization's quota is used up; this answer has the basics};
 
 my %MONTH;
 @MONTH{qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)} = 0 .. 11;

@@ -2,14 +2,14 @@ package Test2::Harness::UI::Controller::Sweeper;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use Test2::Harness::UI::Sweeper;
 use Test2::Harness::UI::Response qw/resp error/;
 use Test2::Harness::Util::JSON qw/encode_json encode_pretty_json/;
 
 use parent 'Test2::Harness::UI::Controller';
-use Test2::Harness::UI::Util::HashBase;
+use Object::HashBase;
 
 sub title { 'Sweeper' }
 
@@ -21,8 +21,9 @@ sub handle {
     my $res = resp(200);
 
     die error(401 => 'Login required') unless $req->user;
-    die error(404 => 'Missing route') unless $route;
+    die error(404 => 'Missing route')  unless $route;
     my $count = $route->{count} or die error(404 => 'No count');
+    die error(400 => 'The count must be a whole number') unless $count =~ m/^\d+$/;
     my $units = $route->{units} or die error(404 => 'No units');
 
     my $interval = "$count $units";
@@ -34,7 +35,7 @@ sub handle {
 
     my $purged = $sweeper->sweep;
 
-    my $ct = lc($req->parameters->{'content-type'} || $req->parameters->{'Content-Type'} || '');
+    my $ct         = lc($req->parameters->{'content-type'} || $req->parameters->{'Content-Type'} || '');
     my $wants_json = $ct eq 'application/json';
     $res->content_type($wants_json ? 'application/json' : 'text/html; charset=utf-8');
 
@@ -58,24 +59,28 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Controller::Sweeper
+Test2::Harness::UI::Controller::Sweeper - Sweeps old runs from a URL.
 
 =head1 DESCRIPTION
 
-=head1 SYNOPSIS
-
-TODO
+Internal to Test2-Harness-UI. Serves C</sweeper/:count/days>, and the same
+with C<hours>, C<minutes>, or C<seconds>. It deletes every unpinned run older
+than that, and the sessions unused for that long, with a full sweep of
+L<Test2::Harness::UI::Sweeper>, and returns what it deleted.
+The result is JSON if the C<content-type> query parameter is
+C<application/json>, and otherwise an HTML page showing the JSON. Requires a
+logged-in user.
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -83,17 +88,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

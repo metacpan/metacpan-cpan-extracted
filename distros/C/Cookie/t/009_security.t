@@ -158,8 +158,12 @@ subtest 'CVE-2026-149858: unsafe LWP fields' => sub
     my $j = Cookie::Jar->new( autosave => 0 );
     ok( $j->add( name => 'sid', value => "line\nnext", domain => 'example.com', path => '/' ), 'Cookie with a line break' );
     my $file = "$dir/unsafe.lwp";
-    ok( !defined( $j->save_as_lwp( $file ) ), 'Unsafe record cannot be exported' );
-    ok( !-e $file, 'No partial output is created' );
+    ok( $j->add( name => 'safe', value => 'retained', domain => 'example.org', path => '/' ), 'Safe cookie added after unsafe record' );
+    ok( $j->save_as_lwp( $file ), 'Unsafe record does not prevent saving the jar' );
+    my $loaded = Cookie::Jar->new( autosave => 0 );
+    ok( $loaded->load_as_lwp( $file ), 'Saved jar can be reloaded' );
+    ok( !$loaded->get( 'sid' ), 'Unsafe record was not exported' );
+    is( '' . $loaded->get( 'safe' )->value, 'retained', 'Safe record retained' );
     $file = "$dir/unsafe.netscape";
     ok( !defined( $j->save_as_netscape( file => $file ) ), 'Netscape export also rejects unsafe fields' );
     ok( !-e $file, 'No partial Netscape output is created' );

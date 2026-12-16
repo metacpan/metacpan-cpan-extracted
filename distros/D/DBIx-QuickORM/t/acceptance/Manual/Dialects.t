@@ -105,10 +105,10 @@ my %AUTO_PK = (
     DuckDB     => "INTEGER PRIMARY KEY DEFAULT nextval('users_seq')",
 );
 
-my %KEY_ONLY = (MySQL      => 1,         MariaDB => 1);
-my %STATE    = (PostgreSQL => '23505',   MySQL   => '23000',   MariaDB => '23000',   SQLite => 'S1000',   DuckDB => 'S1000');
-my %NATIVE   = (PostgreSQL => 7,         MySQL   => 1062,      MariaDB => 1062,      SQLite => 2067,      DuckDB => 1);
-my %QUOTED   = (PostgreSQL => '"users"', MySQL   => '`users`', MariaDB => '`users`', SQLite => '"users"', DuckDB => '"users"');
+my %MULTI_STATEMENTS = (MySQL      => 1,         MariaDB => 1);
+my %STATE            = (PostgreSQL => '23505',   MySQL   => '23000',   MariaDB => '23000',   SQLite => 'S1000',   DuckDB => 'S1000');
+my %NATIVE           = (PostgreSQL => 7,         MySQL   => 1062,      MariaDB => 1062,      SQLite => 2067,      DuckDB => 1);
+my %QUOTED           = (PostgreSQL => '"users"', MySQL   => '`users`', MariaDB => '`users`', SQLite => '"users"', DuckDB => '"users"');
 
 do_for_all_dbs {
     my ($db, $set) = @_;
@@ -137,13 +137,18 @@ do_for_all_dbs {
         }
     );
     $ann->update({name => 'Ann B'});
-    # every field, but on MySQL, and on MariaDB after an update, only id
+    # every field, on every database
     my @have = sort keys %{$ann->row_data};
     # 'Ann B' everywhere, since a field the row lacks is fetched when read
     my $name = $ann->field('name');
 
-    is(\@have, $KEY_ONLY{$family} ? ['id'] : ['email', 'id', 'name', 'prefs'], "$family: what the row holds after an update");
-    is($name,  'Ann B',                                                        "the field is there when read");
+    is(\@have, ['email', 'id', 'name', 'prefs'], "$family: what the row holds after an update");
+    if ($MULTI_STATEMENTS{$family}) {
+        my $off = DBIx::QuickORM->new(connect => sub { $db->connect }, multi_statements => 0);
+        my $bo  = $off->insert(users => {name => 'Bo'});
+        is([sort keys %{$bo->update({name => 'Bo B'})->row_data}], ['email', 'id', 'name', 'prefs'], "$family: with multi_statements => 0, every field too, read by load_txn");
+    }
+    is($name, 'Ann B', "the field is there when read");
 
     # SAVEPOINTS
     my $nested = eval {

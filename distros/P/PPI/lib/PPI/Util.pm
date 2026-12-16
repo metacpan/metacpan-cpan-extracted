@@ -7,7 +7,7 @@ use Exporter     ();
 use Digest::MD5  ();
 use Params::Util qw{_INSTANCE _SCALAR0 _ARRAY0};
 
-our $VERSION = '1.292';
+our $VERSION = '1.293';
 
 our @ISA       = 'Exporter';
 our @EXPORT_OK = qw{ _Document _slurp };
@@ -43,7 +43,8 @@ sub _Document {
 
 # Provide a simple _slurp implementation
 sub _slurp {
-	my $file = shift or return "_slurp() failed: no filename provided";
+	my $file = shift;
+	return "_slurp() failed: no filename provided" if not length $file;
 	local $/ = undef;
 	open( my $fh, '<', $file ) or return "open($file) failed: $!";
 	my $source = <$fh>;

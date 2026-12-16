@@ -23,7 +23,9 @@ do_for_all_dbs {
     my $stored = sub { $dbh->selectrow_array("SELECT $_[0] FROM people WHERE id = ?", undef, $_[1]) };
 
     subtest read => sub {
-        my $row = $orm->insert(people => {id => 1, name => 'bob', prefs => {color => 'red'}});
+        # RETURNING reads the row. Without it, 'key_only' leaves the row only its key, so each read below fetches.
+        my $keyed = DBIx::QuickORM->new(dbh => $dbh, omit => {people => ['bio']}, types => {people => {prefs => 'JSON'}}, read_back => [qw/returning key_only/]);
+        my $row   = $keyed->insert(people => {id => 1, name => 'bob', prefs => {color => 'red'}});
         $dbh->do("UPDATE people SET bio = 'likes cats' WHERE id = 1");
         isa_ok($row, ['DBIx::QuickORM::Row'], "Rows are DBIx::QuickORM::Row by default");
         is($row->table, 'people',  "with their table");
@@ -47,7 +49,7 @@ do_for_all_dbs {
         like(dies { $row->field('nope') }, qr/^The table 'people' has no field 'nope'/, "An unknown field croaks");
 
         my $wrote = $orm->insert(people => {id => 2, name => 'cy', bio => 'likes fish'});
-        is(exists $wrote->row_data->{bio}, $orm->connection->dialect->supports_returning_insert ? 1 : !!0, "An omitted field the write set comes back, where the database has RETURNING");
+        ok(exists $wrote->row_data->{bio}, "An omitted field the write set comes back, read back through RETURNING or taken as given");
         $wrote->delete;
 
         # Changed behind the ORM's back, so only a value read back from the database passes.
@@ -55,8 +57,8 @@ do_for_all_dbs {
         $held->field('bio');
         $dbh->do("UPDATE people SET bio = 'from db' WHERE id = 90");
         $held->update({name => 'dee'});
-        is(exists $held->row_data->{bio}, $orm->connection->dialect->supports_returning_update ? 1 : !!0, "An update reads back an omitted field the row held, where the database has RETURNING");
-        is($held->field('bio'),           'from db',                                                      "as the database holds it");
+        is(exists $held->row_data->{bio}, ($orm->connection->dialect->supports_returning_update || $orm->connection->dialect->supports_write_read_batch) ? 1 : !!0, "An update reads back an omitted field the row held, where the database has RETURNING or the batch");
+        is($held->field('bio'),           'from db',                                                                                                                "as the database holds it");
         $dbh->do("UPDATE people SET bio = 'later' WHERE id = 90");
         $held->refresh;
         ok(exists $held->row_data->{bio}, "A refresh reads back the omitted fields the row holds");
@@ -174,11 +176,11 @@ do_for_all_dbs {
         is($stale->field('name'), 'txn', "leaving the row unchanged");
 
         my $slim = DBIx::QuickORM::Row->new(orm => $orm, table => 'people', row_data => {id => 3});
-        like(dies { $slim->cas_update({name => 'x'}) },               qr/^The 'cas' field 'name' is not in the row data/,          "A compared field the row does not hold croaks");
-        like(dies { $row->cas_update('x') },                          qr/^cas_update\(\) needs a hashref of changes/,              "Changes must be a hashref");
-        like(dies { $row->cas_update({name => 'x'}, auto_cas => 1) }, qr/^cas_update\(\) takes only the 'cas' and 'load' options/, "and only cas and load are taken");
-        like(dies { $row->cas_update({name => 'x'}, cas => []) },     qr/^cas_update\(\) needs a field to compare/,                "An empty cas list croaks");
-        like(dies { $row->cas_update({}) },                           qr/^update_row\(\) needs a hashref of at least one change/,  "Empty changes croak as empty changes");
+        like(dies { $slim->cas_update({name => 'x'}) },               qr/^The 'cas' field 'name' is not in the row data/,               "A compared field the row does not hold croaks");
+        like(dies { $row->cas_update('x') },                          qr/^cas_update\(\) needs a hashref of changes/,                   "Changes must be a hashref");
+        like(dies { $row->cas_update({name => 'x'}, auto_cas => 1) }, qr/^cas_update\(\) takes only the 'cas' and 'read_back' options/, "and only cas and read_back are taken");
+        like(dies { $row->cas_update({name => 'x'}, cas => []) },     qr/^cas_update\(\) needs a field to compare/,                     "An empty cas list croaks");
+        like(dies { $row->cas_update({}) },                           qr/^update_row\(\) needs a hashref of at least one change/,       "Empty changes croak as empty changes");
         $stale->delete(enforce_canon => 0);
     };
 
@@ -237,7 +239,7 @@ do_for_all_dbs {
             $row->refresh;
 
             my ($updates, $tries) = (0, 0);
-            my $watch = DBIx::QuickORM::Test::on_execute(sub { $other->do("UPDATE counters SET n = 7 WHERE id = $id") if $_[0] =~ m/^\s*UPDATE/i && !$updates++ });
+            my $watch = DBIx::QuickORM::Test::on_execute(sub { $other->do("UPDATE counters SET n = 7 WHERE id = $id") if $_[0] =~ m/^\s*(?:BEGIN;\s*)?UPDATE/i && !$updates++ });
             while (1) {
                 last if ++$tries > 3;
                 last if $write{$how}->($row);

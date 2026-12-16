@@ -1,10 +1,10 @@
 use strict;
 use warnings;
-package Test::JSON::Schema::Acceptance; # git description: v1.041-25-g299af52
+package Test::JSON::Schema::Acceptance; # git description: v1.044-2-g8e046a8
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Acceptance testing for JSON-Schema based validators
 
-our $VERSION = '1.042';
+our $VERSION = '1.045';
 
 use 5.020;
 use Moo;
@@ -688,7 +688,7 @@ Test::JSON::Schema::Acceptance - Acceptance testing for JSON-Schema based valida
 
 =head1 VERSION
 
-version 1.042
+version 1.045
 
 =head1 SYNOPSIS
 

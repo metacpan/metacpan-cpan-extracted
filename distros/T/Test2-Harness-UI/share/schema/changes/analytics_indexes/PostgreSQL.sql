@@ -1,5 +1,5 @@
 -- Migration: analytics indexes for PostgreSQL
--- Apply to databases created before these indexes were added to share/schema/PostgreSQL.sql
+-- Apply to databases created before these indexes were added to share/schema/postgresql.sql
 --
 -- Requested in https://github.com/Test-More/Test2-Harness/issues/457, which
 -- was filed on the wrong repo (Test2-Harness rather than Test2-Harness-UI).

@@ -1,19 +1,21 @@
-# -*- perl -*-
-
-# t/003_isscale.t - check mode names are ok
-
-use Test::Simple tests => 12;
+use strict;
+use warnings;
+use Test::More;
 use Music::Scales qw(is_scale);
 
-ok(!is_scale('x'), 'x');
-ok(is_scale('major'), 'major');
-ok(is_scale('maj'), 'maj');
-ok(is_scale('minor'), 'minor');
-ok(is_scale('min'), 'min');
-ok(is_scale('m'), 'm');
-ok(is_scale('pentatonicmajor'), 'pentatonicmajor');
-ok(is_scale('pmajor'), 'pmajor');
-ok(is_scale('pmaj'), 'pmaj');
-ok(is_scale('pentatonicminor'), 'pentatonicminor');
-ok(is_scale('pmin'), 'pmin');
-ok(is_scale('pminor'), 'pminor');
+my @valid = qw(
+    major maj minor min m
+    pentatonicmajor pmajor pmaj
+    pentatonicminor pmin pminor
+    dor io bl hm mm
+    Major MAJOR
+);
+push @valid, 'harmonic minor', 'melodic-minor', '3 semitone';
+
+my @invalid = ('x', 'foo', '', 'majorx', 'zzz');
+
+plan tests => @valid + @invalid + 1;
+
+ok(is_scale($_), "valid: $_")    for @valid;
+ok(!is_scale($_), "invalid: '$_'") for @invalid;
+is(is_scale(undef), 0, 'undef is not a scale');

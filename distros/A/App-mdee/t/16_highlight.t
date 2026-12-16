@@ -51,6 +51,7 @@ END
 
 sub md_file {
     my($fh, $file) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    binmode $fh, ':encoding(utf-8)';
     print $fh shift;
     close $fh;
     $file;

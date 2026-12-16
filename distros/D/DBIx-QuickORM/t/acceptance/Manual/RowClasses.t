@@ -15,7 +15,7 @@ do_for_pg {
     my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
     $db->connect->do($SCHEMA);
 
-    # ONE TABLE
+    # A ROW CLASS FOR ONE TABLE
     package My::User;
     use parent 'DBIx::QuickORM::Row';
 
@@ -50,11 +50,11 @@ do_for_pg {
     is($count,               1,                 "a method returning a handle");
     is($ann->field('email'), 'ann@example.com', "a method writing through update");
 
-    # EVERY TABLE
+    # A ROW CLASS FOR EVERY TABLE
     package My::Row;
     use parent 'DBIx::QuickORM::Row';
 
-    sub id { $_[0]->field('id') }    # every table here has one
+    sub id { $_[0]->field('id') }    # every table here has an id field
 
     package main;
 
@@ -264,7 +264,7 @@ PERL
     package main;
 
     my $bare = $app->handle('users')->row_class('My::Bare')->one;
-    my $data = $bare->row_data;                                                                          # field(), update(), and the rest are yours to add
+    my $data = $bare->row_data;                                                                          # the class has no field(), update(), or other row methods unless you add them
 
     isa_ok($bare, ['My::Bare'], "a class with only the attributes works");
     is($data->{name}, 'Ann', "holding the row data");

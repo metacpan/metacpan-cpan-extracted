@@ -1,7 +1,7 @@
 package Net::SAML2::Object::Response;
 use Moose;
 
-our $VERSION = '0.89'; # VERSION
+our $VERSION = '0.90'; # VERSION
 
 use overload '""' => 'to_string';
 
@@ -12,7 +12,7 @@ use MooseX::Types::Common::String qw/ NonEmptySimpleStr /;
 use DateTime;
 use DateTime::HiRes;
 use DateTime::Format::XSD;
-use Net::SAML2::XML::Util qw/ no_comments /;
+use Net::SAML2::XML::Util qw/ no_comments no_saml_in_signature /;
 use Net::SAML2::XML::Sig;
 use Net::SAML2::Protocol::Assertion;
 use XML::Enc;
@@ -99,7 +99,7 @@ sub new_from_xml {
     my $self = shift;
     my %args = @_;
 
-    my $xml            = no_comments($args{xml});
+    my $xml            = no_saml_in_signature(no_comments($args{xml}));
     my $destination    = delete $args{destination};
     my $cacert         = delete $args{cacert};
     my $cert_text      = delete $args{cert_text};
@@ -225,7 +225,7 @@ Net::SAML2::Object::Response - A response object
 
 =head1 VERSION
 
-version 0.89
+version 0.90
 
 =head1 SYNOPSIS
 

@@ -7,7 +7,7 @@ use warnings;
 use Encode ();
 use DBD::ClickHouse::Types ();
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 
 my %DSN_RESERVED = map { $_ => 1 } qw(
     host hostname port database db

@@ -1,5 +1,11 @@
 Revision history for DBD::ClickHouse
 
+0.14  2026-12-15
+    - AI_POLICY.md: the metadata table is now a bullet list so it
+      renders properly on MetaCPAN and GitHub.
+    - Author contact changed to mgs@customvisuals.com (POD, Makefile.PL,
+      README, AI_POLICY.md).
+
 0.13  2026-12-07
     - CPAN Testers fixes for the time zone checks added in 0.12 (Windows
       and Haiku FAILs on 0.12).

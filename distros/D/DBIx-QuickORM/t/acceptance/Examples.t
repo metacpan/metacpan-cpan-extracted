@@ -17,6 +17,7 @@ my @COVERED = qw{
     DBIx::QuickORM::Manual::Background
     DBIx::QuickORM::Manual::BulkInsert
     DBIx::QuickORM::Manual::Transactions
+    DBIx::QuickORM::Manual::ReadBack
     DBIx::QuickORM::Manual::Caching
     DBIx::QuickORM::Manual::Keys
     DBIx::QuickORM::Manual::Values
@@ -79,7 +80,7 @@ my @COVERED = qw{
 
 # Documentation blocks that are not code, with all whitespace removed (see normalize()).
 my %SKIP = map { $_ => 1 } (
-    'packageMy::Schema::Result::User;usebase\'DBIx::Class::Core\';__PACKAGE__->load_components(\'InflateColumn::DateTime\');__PACKAGE__->table(\'users\');__PACKAGE__->add_columns(id=>{data_type=>\'integer\',is_auto_increment=>1,},name=>{data_type=>\'text\'},email=>{data_type=>\'text\',is_nullable=>1,},prefs=>{data_type=>\'json\',is_nullable=>1,},#readbackaftercreate,likethekeycreated=>{data_type=>\'timestamp\',retrieve_on_insert=>1,},);__PACKAGE__->set_primary_key(\'id\');__PACKAGE__->has_many(posts=>\'My::Schema::Result::Post\',\'user_id\');1;',
+    'packageMy::Schema::Result::User;usebase\'DBIx::Class::Core\';__PACKAGE__->load_components(\'InflateColumn::DateTime\');__PACKAGE__->table(\'users\');__PACKAGE__->add_columns(id=>{data_type=>\'integer\',is_auto_increment=>1,},name=>{data_type=>\'text\'},email=>{data_type=>\'text\',is_nullable=>1,},prefs=>{data_type=>\'json\',is_nullable=>1,},#readbackfromthedatabaseaftercreatecreated=>{data_type=>\'timestamp\',retrieve_on_insert=>1,},);__PACKAGE__->set_primary_key(\'id\');__PACKAGE__->has_many(posts=>\'My::Schema::Result::Post\',\'user_id\');1;',
     'packageMy::Schema::Result::Post;usebase\'DBIx::Class::Core\';__PACKAGE__->table(\'posts\');__PACKAGE__->add_columns(id=>{data_type=>\'integer\',is_auto_increment=>1,},user_id=>{data_type=>\'integer\'},title=>{data_type=>\'text\'},views=>{data_type=>\'integer\',default_value=>0,},);__PACKAGE__->set_primary_key(\'id\');__PACKAGE__->belongs_to(author=>\'My::Schema::Result::User\',\'user_id\');1;',
     'packageMy::Schema;usebase\'DBIx::Class::Schema\';__PACKAGE__->load_namespaces;1;',
     'my$schema=My::Schema->connect($dsn,$user,$pass,{AutoCommit=>1});$schema=My::Schema->connect(sub{DBI->connect($dsn,$user,$pass,{RaiseError=>1})});',

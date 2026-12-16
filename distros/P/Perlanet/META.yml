@@ -8,6 +8,7 @@ build_requires:
   MooseX::ConfigFromFile: '0'
   Test::More: '0'
   Test::Warnings: '0'
+  XML::LibXML: '0'
   XML::OPML::SimpleGen: '0'
 configure_requires:
   Module::Build: '0.42'
@@ -29,7 +30,7 @@ name: Perlanet
 provides:
   Perlanet:
     file: lib/Perlanet.pm
-    version: v3.3.5
+    version: v3.4.0
   Perlanet::Entry:
     file: lib/Perlanet/Entry.pm
   Perlanet::Feed:
@@ -73,6 +74,7 @@ requires:
   MooseX::ConfigFromFile: '0'
   MooseX::Traits: '0'
   Template: '0'
+  URI: '0'
   URI::Fetch: '0'
   XML::Feed: '0.22'
   YAML: '0'
@@ -83,5 +85,5 @@ resources:
   homepage: http://perlanet.mag-sol.com/
   license: http://dev.perl.org/licenses/
   repository: git://github.com/davorg-cpan/perlanet.git
-version: v3.3.5
+version: v3.4.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

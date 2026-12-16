@@ -2,18 +2,19 @@ package Test2::Harness::UI::Controller::Interactions;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use DateTime;
-use Data::GUID;
-use Scalar::Util qw/blessed/;
+use Test2::Harness::Util qw/looks_like_uuid/;
 use Test2::Harness::UI::Response qw/resp error/;
-use Test2::Harness::UI::Util qw/share_dir find_job/;
+use Test2::Harness::UI::Util qw/share_dir/;
 use Test2::Harness::Util::JSON qw/encode_json/;
-use Test2::Harness::UI::UUID qw/uuid_inflate/;
 
 use parent 'Test2::Harness::UI::Controller';
-use Test2::Harness::UI::Util::HashBase qw/-title/;
+use Object::HashBase qw/<title/;
+
+# The job fields glance_data() reads, leaving out the large ones (stdout, stderr, parameters).
+my @JOB_FIELDS = qw/job_key job_try job_ord run_id test_file_id name status fail retry exit_code pass_count fail_count/;
 
 sub handle {
     my $self = shift;
@@ -23,7 +24,8 @@ sub handle {
 
     my $req = $self->{+REQUEST};
 
-    my $id      = uuid_inflate($route->{id}) or die error(404 => 'No event id provided');
+    my $id = $route->{id};
+    die error(404 => 'No event id provided') unless $id && looks_like_uuid($id);
     my $context = $route->{context} // 1;
     die error(400 => 'Invalid context value') unless $context =~ m/^\d+$/;
     return $self->data($id, $context) if $route->{data};
@@ -44,10 +46,10 @@ sub handle {
     my $content = $tx->render(
         'interactions.tx',
         {
-            base_uri   => $req->base->as_string,
-            event_id   => $id,
-            user       => $req->user,
-            data_uri   => $data_uri,
+            base_uri      => $req->base->as_string,
+            event_id      => $id,
+            user          => $req->user,
+            data_uri      => $data_uri,
             context_count => $context,
         }
     );
@@ -60,36 +62,37 @@ sub data {
     my $self = shift;
     my ($id, $context) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
     # Get event
-    my $event = $schema->resultset('Event')->search({event_id => $id})->first
-        or die error(404 => 'Invalid Event');
+    my $event = $self->find_uuid(events => $id) or die error(404 => 'Invalid Event');
 
-    my $stamp = $event->get_column('stamp') or die "No stamp?!";
+    my $stamp_field = $event->field('stamp') or die "No stamp?!";
+    my $stamp       = $stamp_field->datetime_ref;
 
     # Get job
-    my $job = $event->job_key or die error(500 => "Could not find job");
+    my $job = $event->follow_fk('jobs')->fields(\@JOB_FIELDS)->only or die error(500 => "Could not find job");
 
     # Get run from event
-    my $run = $job->run or die error(500 => "Could not find run");
+    my $run = $job->follow_fk('runs')->only or die error(500 => "Could not find run");
 
     # Get tests from run where the start and end surround the event
-    my $job_rs = $run->jobs(
+    my $job_rs = $run->follow_fk('jobs')->fields(\@JOB_FIELDS)->and(
         {
-            job_key => {'!=' => $job->job_key},
-            ended => {'>=' => $stamp},
-            '-or' => [
+            job_key => {'!=' => $job->field('job_key')},
+            ended   => {'>=' => $stamp},
+            '-or'   => [
                 {launch => {'<=' => $stamp}},
-                {start => {'<=' => $stamp}},
+                {start  => {'<=' => $stamp}},
             ],
         },
-        {order_by => 'job_ord'},
-    );
+    )->order_by('job_ord');
+
+    my $before = $stamp->clone->subtract(seconds => $context);
+    my $after  = $stamp->clone->add(seconds => $context);
 
     my $req = $self->{+REQUEST};
     my $res = resp(200);
 
-    my ($event_rs, %seen_events);
+    my ($event_rs, %seen_events, %parents);
     my @out = (
         {type => 'run',   data => $run},
         {type => 'job',   data => $job->glance_data},
@@ -102,14 +105,14 @@ sub data {
 
         while ($event_rs) {
             if (my $e = $event_rs->next) {
-                if ($e->is_subtest) {
-                    next unless $self->subtest_in_context($e, $event->stamp, $context);
+                if ($e->field('is_subtest')) {
+                    next unless $self->subtest_in_context($e, $stamp, $context);
                 }
 
                 # If event is in a subtest show the whole subtest, top level subtest
-                $e = $e->parent while $e->nested;
+                $e = $parents{$e->field('parent_id')} //= $e->parent while $e->field('nested');
 
-                next if $seen_events{$e->event_id}++;
+                next if $seen_events{$e->field('event_id')}++;
 
                 push @out => {type => 'event', data => $e->line_data};
                 return 0;
@@ -121,20 +124,19 @@ sub data {
         if (my $job = $job_rs->next) {
             push @out => {type => 'job', data => $job->glance_data};
 
-            $event_rs = $job->events(
+            $event_rs = $job->follow_fk('events')->and(
                 {
                     '-or' => [
                         {is_subtest => 1, nested => 0},
                         {
                             '-and' => [
-                                {stamp => {'<=' => $self->interval($stamp, '+', $context)}},
-                                {stamp => {'>=' => $self->interval($stamp, '-', $context)}},
+                                {stamp => {'<=' => $after}},
+                                {stamp => {'>=' => $before}},
                             ],
                         },
                     ],
                 },
-                {order_by => 'event_ord'},
-            );
+            )->order_by('event_ord');
 
             return 0;
         }
@@ -143,9 +145,8 @@ sub data {
     };
 
     $res->stream(
-        env          => $req->env,
         content_type => 'application/x-jsonl; charset=utf-8',
-        done => $advance,
+        done         => $advance,
 
         fetch => sub {
             $advance->() unless @out;
@@ -160,33 +161,20 @@ sub subtest_in_context {
     my $self = shift;
     my ($event, $stamp, $context) = @_;
 
-    my $f = $event->facets or return 1;
+    my $f = $event->field('facets') or return 1;
 
     my $parent = $f->{parent}           or return 1;
     my $start  = $parent->{start_stamp} or return 1;
     my $stop   = $parent->{stop_stamp}  or return 1;
 
-    $start = DateTime->from_epoch(epoch => $start, time_zone => 'local');
-    $stop  = DateTime->from_epoch(epoch => $stop,  time_zone => 'local');
+    $start = DateTime->from_epoch(epoch => $start, time_zone => 'UTC');
+    $stop  = DateTime->from_epoch(epoch => $stop,  time_zone => 'UTC');
 
     # Need an extra nanosecond because is_between does not check for >= or <= just > or <.
     $start->subtract(seconds => $context, nanoseconds => 1);
     $stop->add(seconds => $context, nanoseconds => 1);
 
     return $stamp->is_between($start, $stop) ? 1 : 0;
-}
-
-sub interval {
-    my $self = shift;
-    my ($stamp, $op, $context) = @_;
-
-    my $driver = $self->{+CONFIG}->db_driver;
-
-    return \"timestamp '$stamp' $op INTERVAL '$context' seconds" if $driver eq 'PostgreSQL';
-
-    # *Sigh* MySQL
-    return \"DATE_ADD('$stamp', INTERVAL $context second)" if $op eq '+';
-    return \"DATE_SUB('$stamp', INTERVAL $context second)";
 }
 
 1;
@@ -199,24 +187,41 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Controller::Interactions
+Test2::Harness::UI::Controller::Interactions - Shows what other tests did around an event.
 
 =head1 DESCRIPTION
 
-=head1 SYNOPSIS
+Internal to Test2-Harness-UI. Helps find tests that interfere with each
+other. For an event, it finds the other jobs of the run that were running at
+the time, and their events from C<:context> seconds before to C<:context>
+seconds after it. C<:context> defaults to 1.
 
-TODO
+=over 4
+
+=item C</interactions/:id>
+
+=item C</interactions/:id/:context>
+
+Returns the HTML page.
+
+=item C</interactions/data/:id>
+
+=item C</interactions/data/:id/:context>
+
+Streams the run, the jobs, and the events as JSON lines, for the page.
+
+=back
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -224,18 +229,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut
-

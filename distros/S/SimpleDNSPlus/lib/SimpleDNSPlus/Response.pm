@@ -9,7 +9,7 @@ use JSON::PP ();
 
 use SimpleDNSPlus::Error::Parse;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 my $SUCCESS_FROM = 200;
 my $SUCCESS_TO   = 299;

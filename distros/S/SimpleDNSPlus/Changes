@@ -1,5 +1,14 @@
 Revision history for SimpleDNSPlus
 
+4.01  2026-12-15
+    - Simple DNS Plus 5.1 was taken for a 5.0, and what it has was refused:
+      comments on records and on the addresses of a host, suspending and
+      resuming a zone, the state of a zone, and zone groups. They work on
+      it now.
+    - Records of the types DS, DLV, DHCID, NSEC, NSEC3 and NSEC3PARAM are
+      still refused on a 5.1, since it drops them.
+    - The tests and SimpleDNSPlus::Compatibility cover 5.1.
+
 4.00  2026-12-11
     - First release on CPAN.
     - The operations of the HTTP API, each the same call on every server

@@ -8,6 +8,7 @@ use Test2::V0;
 use lib 't/lib';
 
 use DBIx::QuickORM;
+use DBIx::QuickORM::Value qw/sql/;
 use DBIx::QuickORM::Test::Examples;
 
 # A type class the examples name.
@@ -447,8 +448,10 @@ do_for_pg {
             lookup           => 'Identity',                                                                              # the default, needed by retain_cache
             retain_cache     => 1,
             enforce_canon    => 1,
+            read_back        => {posts => ['load_txn']},                                                                 # posts are read back inside each write's transaction
             debug            => 1,
             isolation        => 'repeatable read',
+            multi_statements => 'auto',                                                                                  # read rows back in one batch on MySQL, when the server allows it
             ping_after       => 300,                                                                                     # ping a connection idle 5 minutes
             sql_builder      => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',
             where_builders   => ['DBIx::QuickORM::WhereBuilder::Simple', 'DBIx::QuickORM::WhereBuilder::SQLAbstract'],
@@ -473,6 +476,29 @@ do_for_pg {
         );
 
         is($orm->follow_fk(posts => $post, 'users')->only->field('id'), $id, "fks");
+    }
+
+    # new: read_back
+    {
+        my $orm = DBIx::QuickORM->new(
+            credentials => \%credentials,
+            read_back   => {
+                '-default' => [qw/returning batch as_given/],
+                posts      => ['load_txn'],                     # an AFTER trigger changes posts as they are written
+            },
+        );
+
+        is([$orm->read_back, $orm->db_map->table_ref('posts')->{read_back}], [[qw/returning batch as_given/], ['load_txn']], "read_back");
+    }
+
+    # new: multi_statements
+    {
+        my $orm = DBIx::QuickORM->new(
+            credentials      => \%credentials,
+            multi_statements => 0,               # behind a proxy that refuses multi-statements
+        );
+
+        is($orm->multi_statements, 0, "multi_statements");
     }
 
     # new: row_class_name
@@ -505,6 +531,13 @@ do_for_pg {
         ok($orm->connection != $old,    "disconnect");
         ok(defined $count,              "and the next query connects again");
         ok($orm->connection != $before, "reconnect");
+    }
+
+    # maybe_enable_multi_statements
+    {
+        my $multi = $orm->maybe_enable_multi_statements;    # 1 on MySQL, 0 on PostgreSQL
+
+        is($multi, 0, "maybe_enable_multi_statements() returns 0 on PostgreSQL");
     }
 
     # is_canon
@@ -584,6 +617,10 @@ do_for_pg {
 
         is($ann->field('name'), 'Anne', "update_row");
         ok($done, "the compare matched");
+
+        my $moved = $orm->update_row(users => $ann, {id => sql('id + 1000')});    # on MySQL, $moved has no id
+
+        ok($moved->field('id') > 1000, "a key set with sql(), read back with RETURNING");
     }
 
     # cas_update
@@ -692,9 +729,16 @@ do_for_pg {
             },
         );
 
-        my $mine = $orm->temp_table(name => 'mine', pk => ['id'], \['SELECT id, title FROM posts WHERE user_id = ?', $id]);
+        my $mine = $orm->temp_table(
+            name => 'mine',
+            pk   => ['id'],
+            \['SELECT id, title FROM posts WHERE user_id = ?', $id],
+        );
 
-        my $scratch = $orm->temp_table(name => 'scratch', \'CREATE TEMPORARY TABLE scratch (k TEXT PRIMARY KEY, v TEXT)');
+        my $scratch = $orm->temp_table(
+            name => 'scratch',
+            \'CREATE TEMPORARY TABLE scratch (k TEXT PRIMARY KEY, v TEXT)',
+        );
 
         is($orm->connection->db_map->pk($pairs->name), ['user_id', 'post_id'], "pk gives the table its key");
         $pairs->drop;
@@ -704,7 +748,11 @@ do_for_pg {
 
     # temp_view
     {
-        my $popular = $orm->temp_view(name => 'popular', pk => ['id'], \['SELECT id, title FROM posts WHERE views > ?', 100]);
+        my $popular = $orm->temp_view(
+            name => 'popular',
+            pk   => ['id'],
+            \['SELECT id, title FROM posts WHERE views > ?', 100],
+        );
 
         is($popular->handle->count, 1, "the view");
     }

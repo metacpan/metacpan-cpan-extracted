@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Values;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -44,7 +44,7 @@ B<NOTES:>
 
 =item 1.
 
-Inserts and updates deflate values through the field's type (L<DBIx::QuickORM::Manual::Types>).
+When you insert or update a row, the ORM deflates each value with the field's type (L<DBIx::QuickORM::Manual::Types>).
 
 =item 2.
 
@@ -52,7 +52,7 @@ If a typed field gets a reference, the ORM always deflates it.
 
 =item 3.
 
-If a typed field gets a plain value, the ORM deflates it only when the type says the value is inflated. For example, the UUID type recognizes a UUID string.
+If a typed field gets a plain value, the ORM deflates it only when C<is_inflated()> on the type returns true for the value. For example, the UUID type recognizes a UUID string.
 
 =item 4.
 
@@ -60,7 +60,7 @@ The ORM treats a plain value on a JSON field as JSON text already. To store a Pe
 
 =item 5.
 
-Values given to C<where()> are sent as given, unless the field's type deflates query values. UUID, DateTime, and Boolean do, so a UUID string, a DateTime, or C<'true'> works there as it does in an insert. See L</INFLATED>.
+Values given to C<where()> are sent as given, unless the field's type deflates query values. UUID, DateTime, and Boolean do, so you can pass a UUID string, a DateTime, or C<'true'> to C<where()>. See L</"THE inflated() MARKER">.
 
 =back
 
@@ -75,7 +75,7 @@ B<NOTES:>
 
 =item 1.
 
-C<field()> returns the value inflated by the field's type, as C<inflated_field()> does. A row class may change that.
+C<field()> and C<inflated_field()> both return the value inflated by the field's type. A row class may change what C<field()> returns.
 
 =item 2.
 
@@ -91,7 +91,7 @@ L<DBIx::QuickORM::Role::Row> has the row methods.
 
 =back
 
-=head1 SQL
+=head1 THE sql() MARKER
 
     use DBIx::QuickORM::Value qw/raw inflated binary sql/;
 
@@ -123,19 +123,19 @@ The ORM rejects C<sql()> in primary key lookups and compare-and-swap comparisons
 
 =item 4.
 
-Without C<RETURNING> (MySQL, and MariaDB updates), the ORM fetches a field set by C<sql()> when you first read it (L<DBIx::QuickORM::Manual::Dialects/RETURNING>).
+Without C<RETURNING> (MySQL, and MariaDB updates), the row is read back after the write by default, so the computed value is already in the row. If the row is not read back, for example with C<< read_back => ['as_given'] >>, the ORM fetches a field set by C<sql()> when you first read it (L<DBIx::QuickORM::Manual::ReadBack>).
 
 =item 5.
 
-Without C<RETURNING>, an update croaks if it sets the primary key with C<sql()>, since the ORM cannot know the new key.
+If an update sets the primary key with C<sql()> on a database without C<RETURNING>, the new key cannot be read back. The row loses its key. After that, fetch, update, and delete will croak for that row (C<update_row()> in L<DBIx::QuickORM>).
 
 =item 6.
 
-On MySQL, if an insert computes a single-field primary key with C<sql()>, the insert runs and then croaks. An C<AUTO_INCREMENT> key works.
+On MySQL, if an insert sets the primary key with C<sql()>, the key is read back only when the column is C<AUTO_INCREMENT>. If the column is not C<AUTO_INCREMENT>, the insert croaks before it writes. L<DBIx::QuickORM::Manual::ReadBack/"READING THE KEY"> lists what happens in each case.
 
 =back
 
-=head1 RAW
+=head1 THE raw() MARKER AND THE raw OPTION
 
     my $eve = $orm->insert(
         users => {
@@ -170,7 +170,7 @@ C<update()> on a row takes no C<raw> option. Mark each value with C<raw()> inste
 
 =back
 
-=head1 INFLATED
+=head1 THE inflated() MARKER
 
     my $fay = $orm->insert(
         users => {
@@ -198,11 +198,11 @@ DateTime, UUID, and Boolean deflate query values themselves, so C<$cutoff> alone
 
 =item 3.
 
-If a value has no field, as in a query over raw SQL, the ORM has no type to deflate it with, so deflate it yourself, or give an object with C<qorm_deflate()>.
+If a value has no field, for example in a query over raw SQL, the ORM has no type to deflate it with, so deflate it yourself, or give an object with C<qorm_deflate()>.
 
 =back
 
-=head1 BINARY
+=head1 THE binary() MARKER
 
 This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> documentation schema.
 
@@ -214,9 +214,9 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
 
 =head1 OBJECTS THAT DEFLATE THEMSELVES
 
-An object with a C<qorm_deflate()> method gives its own database form,
-wherever the ORM sends it: inserts, updates, C<where()> values, and C<sql()>
-binds.
+If an object has a C<qorm_deflate()> method, the ORM calls it to get the
+value to send. This applies in inserts, updates, C<where()> values, and
+C<sql()> binds.
 
     package My::UserId;
     sub new          { my ($class, $id) = @_; bless {id => $id}, $class }
@@ -236,11 +236,11 @@ B<NOTES:>
 
 =item 1.
 
-The ORM calls C<< $obj->qorm_deflate(field => \%field, connection => $conn) >>. C<field> is the field's record, or undef for an C<sql()> bind, which has no field.
+The ORM calls C<< $obj->qorm_deflate(field => \%field, connection => $conn) >>. The C<field> argument is a hashref describing the field. It is undef for an C<sql()> bind, which has no field.
 
 =item 2.
 
-C<qorm_deflate()> wins over the field's type. If the type has C<validate_raw()>, the ORM croaks when the result does not fit the field, such as a text UUID for a C<binary(16)> field.
+C<qorm_deflate()> takes priority over the field's type. If the type has C<validate_raw()>, the ORM croaks when the result does not fit the field, such as a text UUID for a C<binary(16)> field.
 
 =item 3.
 
@@ -254,7 +254,7 @@ A C<raw()> marker sends the object itself, without calling C<qorm_deflate()>.
 
 =item * A hashref for JSON or a DateTime for a timestamp - no marker, the type deflates it.
 
-=item * A value the database computes - C<sql()>.
+=item * A value computed by the database - C<sql()>.
 
 =item * A reference on an untyped field, or a value its type must not touch - C<raw()>.
 

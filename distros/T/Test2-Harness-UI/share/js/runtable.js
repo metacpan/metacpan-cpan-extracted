@@ -33,7 +33,7 @@ t2hui.runtable.build_table = function() {
 
         'columns': columns,
         'postfix_columns': [
-            { 'name': 'added', 'label': 'date+time (' + time_zone + ')', 'class': 'date' },
+            { 'name': 'added', 'label': 'date+time', 'class': 'date', 'builder': t2hui.runtable.build_added },
         ]
     });
 
@@ -56,8 +56,26 @@ t2hui.runtable.place_row = function(row, item, table, state, existing) {
         return true;
     }
 
+    // A run older than some shown runs, as when it came to match a filter
+    // late, goes before the first shown run older than itself.
+    var shown = table.body.children('tr');
+    var last  = table.rows[shown.last().attr('id')];
+    if (!last || last.item.run_ord > item.run_ord) { return false }
+
+    for (var i = 0; i < shown.length; i++) {
+        var other = table.rows[shown[i].id];
+        if (other && other.item.run_ord < item.run_ord) {
+            $(shown[i]).before(row);
+            return true;
+        }
+    }
+
     return false;
 }
+
+t2hui.runtable.build_added = function(item, col) {
+    col.text(t2hui.format_time(item.added));
+};
 
 t2hui.runtable.build_project = function(item, col) {
     var val = item.project;
@@ -68,7 +86,7 @@ t2hui.runtable.build_project = function(item, col) {
     var slink = base_uri  + 'project/' + item.project_id;
 
     var stats = $('<a class="tool etoggle" title="Project Stats" href="' + slink + '"><img src="/img/stats.png" /></a>');
-    var proj  = $('<a title="See runs for ' + val + '" href="' + vlink + '">' + val + '</a>');
+    var proj  = $('<a></a>').attr({title: 'See runs for ' + val, href: vlink}).text(val);
     col.append(stats);
     col.append('&nbsp;');
     col.append(proj);
@@ -79,9 +97,10 @@ t2hui.runtable.build_user = function(item, col) {
     if (val === null) { return };
     if (val === undefined) { return };
 
-    var vlink = base_uri  + 'view/' + item.user_id;
+    // A run list with a filter bar keeps its other filters. Elsewhere the link is the main list for this user.
+    var vlink = $('div#run_filters').length ? t2hui.filter.link('user', val) : base_uri + '?user=' + encodeURIComponent(val);
 
-    var proj  = $('<a title="See runs for ' + val + '" href="' + vlink + '">' + val + '</a>');
+    var proj  = $('<a></a>').attr({title: 'See runs for ' + val, href: vlink}).text(val);
     col.append(proj);
 };
 

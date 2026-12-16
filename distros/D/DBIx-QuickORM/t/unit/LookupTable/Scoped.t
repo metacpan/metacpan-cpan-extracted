@@ -25,6 +25,13 @@ sub lookup { DBIx::QuickORM::LookupTable::Scoped->new(connection => $CONN) }
 
 sub cause { my $st = $_[0]->canon_status(users => $_[1]); $st ? $st->{cause} : 'canon' }
 
+# The connection moves the lookup table and the row states together, and the row states keep the level tokens.
+sub begin    { $_[0]->begin_root;       $CONN->row_states->push_level }
+sub savept   { $_[0]->push_level;       $CONN->row_states->push_level }
+sub commit   { $_[0]->commit_level;     $CONN->row_states->commit_level }
+sub rollback { $_[0]->rollback_level;   $CONN->row_states->rollback_level }
+sub unknown  { $_[0]->clear_txn_levels; $CONN->row_states->clear_levels }
+
 subtest no_cache => sub {
     my $lt   = lookup();
     my $data = {id => 1};
@@ -39,34 +46,34 @@ subtest boundary => sub {
     my $lt     = lookup();
     my $before = $lt->ingest(users => {id => 1});
 
-    $lt->begin_root;
+    begin($lt);
     is(cause($lt, $before), 'txn', "Row data from before a transaction is not canon in it");
     my $inside = $lt->store(users => {id => 2});
     is(cause($lt, $inside), 'canon', "Row data written in it is");
 
-    $lt->push_level;
+    savept($lt);
     is(cause($lt, $inside), 'canon', "and stays canon in a savepoint");
     my $sp = $lt->ingest(users => {id => 3});
     is(cause($lt, $sp), 'canon', "Row data read in the savepoint is canon");
-    $lt->rollback_level;
+    rollback($lt);
     is(cause($lt, $sp),     'rolled_back', "until the savepoint rolls back");
     is(cause($lt, $inside), 'canon',       "which leaves the enclosing level's rows");
 
-    $lt->push_level;
+    savept($lt);
     my $kept = $lt->ingest(users => {id => 4});
-    $lt->commit_level;
+    commit($lt);
     is(cause($lt, $kept), 'canon', "A savepoint commit hands its rows to the enclosing level");
-    $lt->commit_level;
+    commit($lt);
 
     is([map { cause($lt, $_) } $before, $inside, $kept], ['canon', 'canon', 'canon'], "After a root commit, rows from before and inside it are canon");
 
-    $lt->begin_root;
+    begin($lt);
     is([map { cause($lt, $_) } $inside, $kept], ['txn', 'txn'], "Rows a committed transaction tagged are outside rows to the next one");
     my $lost = $lt->update_entry(users => {id => 2}, $inside, {id => 2, n => 1});
-    $lt->push_level;
+    savept($lt);
     my $deeper = $lt->store(users => {id => 5});
-    $lt->commit_level;
-    $lt->rollback_level;
+    commit($lt);
+    rollback($lt);
     is([map { cause($lt, $_) } $lost, $deeper], ['rolled_back', 'rolled_back'], "A root rollback ends its rows, and those its savepoints handed it");
     like($lt->canon_reason({cause => 'rolled_back'}), qr/^it was read or written in a transaction that rolled back\./, "canon_reason explains rolled_back");
     like($lt->canon_reason({cause => 'txn'}),         qr/^it was read before the open transaction began/,              "and falls back to the role's for the rest");
@@ -74,16 +81,16 @@ subtest boundary => sub {
 
 subtest clear_txn_levels => sub {
     my $lt = lookup();
-    $lt->begin_root;
+    begin($lt);
     my $one = $lt->store(users => {id => 1});
-    $lt->push_level;
+    savept($lt);
     my $two = $lt->store(users => {id => 2});
-    $lt->clear_txn_levels;
+    unknown($lt);
     is([map { cause($lt, $_) } $one, $two], ['rolled_back', 'rolled_back'], "An unknown outcome ends every transaction row");
     my $three = $lt->store(users => {id => 3});
     is(cause($lt, $three), 'canon', "while the levels stay open for rows after it");
-    $lt->rollback_level;
-    $lt->rollback_level;
+    rollback($lt);
+    rollback($lt);
 };
 
 subtest row_state => sub {

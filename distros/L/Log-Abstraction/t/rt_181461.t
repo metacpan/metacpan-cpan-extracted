@@ -31,17 +31,20 @@ use Test::Most;
 	}
 }
 
-# Behave like a perl without 64-bit integers for all code compiled from here
-# on, including Log::Abstraction
+# Behave like a perl without 64-bit integers for code compiled from here on
+# in this file and in Log::Abstraction.  Other modules are left alone: on a
+# 64-bit perl, Config.pm (loaded by autodie) really uses 'Q', and breaking it
+# made this test fail to compile on Strawberry Perl.
 BEGIN {
+	my $no_q = sub { (caller(1))[0] =~ /^(?:main|Log::Abstraction)(?:::|$)/ };
 	*CORE::GLOBAL::pack = sub {
 		my $template = shift;
-		die "Invalid type 'Q' in pack\n" if($template =~ /[Qq]/);
+		die "Invalid type 'Q' in pack\n" if($template =~ /[Qq]/ && $no_q->());
 		return CORE::pack($template, @_);
 	};
 	*CORE::GLOBAL::unpack = sub {
 		my ($template, @rest) = @_;
-		die "Invalid type 'Q' in unpack\n" if($template =~ /[Qq]/);
+		die "Invalid type 'Q' in unpack\n" if($template =~ /[Qq]/ && $no_q->());
 		return CORE::unpack($template, @rest ? $rest[0] : $_);
 	};
 }

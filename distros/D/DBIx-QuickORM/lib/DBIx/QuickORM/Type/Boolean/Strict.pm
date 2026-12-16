@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::Boolean::Strict;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use parent 'DBIx::QuickORM::Type::Boolean';
 
@@ -16,9 +16,11 @@ DBIx::QuickORM::Type::Boolean::Strict - The Boolean type, for boolean columns on
 
 =head1 DESCRIPTION
 
-L<DBIx::QuickORM::Type::Boolean>, except that C<autotype> gives it only to
-C<boolean> and C<bool> fields. MySQL and MariaDB C<tinyint(1)> fields stay
-numbers.
+A Boolean type that C<autotype> applies only to fields declared C<boolean> or
+C<bool>. It reads a boolean as C<JSON::PP::true> or C<JSON::PP::false>, and
+writes 1 or 0. It is a subclass of L<DBIx::QuickORM::Type::Boolean>, which
+documents its other methods. MySQL and MariaDB
+C<tinyint(1)> fields are left as plain numbers.
 
 =head1 SYNOPSIS
 
@@ -40,10 +42,6 @@ B<NOTES:>
 
 C<autotype> replaces the default list, so name the other types you want too.
 
-=item 2.
-
-Everything else works as in L<DBIx::QuickORM::Type::Boolean>.
-
 =back
 
 =head1 ATTRIBUTES AND METHODS
@@ -52,7 +50,8 @@ Everything else works as in L<DBIx::QuickORM::Type::Boolean>.
 
 =item $bool = $type->matches($field_name, \%field, $dialect)
 
-Returns false, so the type claims no field by its name or C<db_type>.
+Returns false, so C<autotype> applies this type only to fields whose database
+type is in C<base_types()> (C<boolean> and C<bool>).
 
 B<Arguments:>
 

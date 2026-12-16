@@ -129,11 +129,11 @@
    "provides" : {
       "App::Music::ChordPro" : {
          "file" : "lib/ChordPro.pm",
-         "version" : "v6.110.0"
+         "version" : "v6.111.1"
       },
       "chordpro" : {
          "file" : "script/chordpro",
-         "version" : "v6.110.0"
+         "version" : "v6.111.1"
       }
    },
    "release_status" : "stable",
@@ -152,6 +152,6 @@
          "web" : "https://github.com/ChordPro/chordpro"
       }
    },
-   "version" : "v6.110.0",
+   "version" : "v6.111.1",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

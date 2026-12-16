@@ -26,7 +26,7 @@ responsible for publishing the deduplicated entries to a specified format
 
 Creates a new instance of App::FeedDeduplicator::Publisher. The constructor
 accepts an arrau of entries, a format (Atom or JSON), and a maximum number of
-entries as parameters.
+entries as parameters, plus an optional C<max_entries_per_feed> default.
 
 The entries should be an array reference containing hash references with the
 keys 'entry' and 'feed'.
@@ -43,7 +43,8 @@ The main method that publishes the deduplicated entries to the specified
 format (Atom or JSON).
 
 It sorts the entries based on their issued, modified, updated, or date
-attributes and limits the output to the specified maximum number of entries.
+attributes, applies each feed's C<max_entries> or the optional
+C<max_entries_per_feed> default, and then applies the overall maximum.
 
 It generates the output in the specified format and prints it to STDOUT.
 
@@ -56,10 +57,12 @@ no warnings 'experimental::class';
 class App::FeedDeduplicator::Publisher {
   use XML::Feed;
   use JSON::MaybeXS;
+  use Scalar::Util qw(refaddr);
 
   field $entries     :param;
   field $format      :param //= 'Atom';
   field $max_entries :param //= 10;
+  field $max_entries_per_feed :param = undef;
 
   method publish {
     my @sorted = sort {
@@ -68,11 +71,17 @@ class App::FeedDeduplicator::Publisher {
       ($a->{entry}->issued || $a->{entry}->modified || $a->{entry}->updated || $a->{entry}->date || 0)
     } @$entries;
 
+    my %feed_counts;
+    @sorted = grep {
+      my $limit = $_->{feed}{max_entries} // $max_entries_per_feed;
+      !defined($limit) || $feed_counts{refaddr($_->{feed})}++ < $limit;
+    } @sorted;
+
     if (@sorted > $max_entries) {
       $#sorted = $max_entries - 1;
     }
 
-    if ($format eq 'json') {
+    if (lc($format) eq 'json') {
       say encode_json([ map { {
         title => $_->{entry}->title,
         link  => $_->{entry}->link,
@@ -84,7 +93,7 @@ class App::FeedDeduplicator::Publisher {
     } else {
       my $feed = XML::Feed->new($format);
       $feed->title("Deduplicated Feed");
-      $feed->add_entry($_) for @sorted;
+      $feed->add_entry($_->{entry}) for @sorted;
       say $feed->as_xml;
     }
   }

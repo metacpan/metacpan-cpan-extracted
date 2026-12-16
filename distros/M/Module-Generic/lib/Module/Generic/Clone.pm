@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic/Clone.pm
-## Version v0.1.0
+## Version v0.1.1
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2026/12/14
-## Modified 2026/12/14
+## Modified 2026/12/16
 ## All rights reserved
 ##
 ## Pure Perl fallback for Module::Generic deep cloning
@@ -21,7 +21,7 @@ BEGIN
     warnings::register_categories( 'Module::Generic' );
     use B ();
     use Scalar::Util qw( blessed refaddr reftype isweak weaken );
-    our( $VERSION ) = 'v0.1.0';
+    our( $VERSION ) = 'v0.1.1';
 };
 
 use strict;
@@ -64,6 +64,7 @@ sub _copy
     return( $ctx->{seen}->{ $id } ) if( exists( $ctx->{seen}->{ $id } ) );
     my $type = reftype( $src );
     my $class = blessed( $src );
+    return( $src ) if( defined( $class ) && $type eq 'HASH' && _is_dbi_handle( $src ) );
     die( 'Module::Generic: threads::shared tie objects require the XS cloning engine' ) if( defined( $class ) && $class eq 'threads::shared::tie' );
     if( defined( $class ) && _external_magic( $src ) )
     {
@@ -82,10 +83,23 @@ sub _copy
     }
     return( $src ) if( $type =~ /^(?:CODE|GLOB|IO|REGEXP)$/ );
     my $dst;
-    if( $type eq 'HASH' ) { $dst = {}; }
-    elsif( $type eq 'ARRAY' ) { $dst = []; }
-    elsif( $type eq 'SCALAR' || $type eq 'REF' ) { my $slot; $dst = \$slot; }
-    else { die( "Module::Generic: unsupported reference type '$type' in pure Perl clone" ); }
+    if( $type eq 'HASH' )
+    {
+        $dst = {};
+    }
+    elsif( $type eq 'ARRAY' )
+    {
+        $dst = [];
+    }
+    elsif( $type eq 'SCALAR' || $type eq 'REF' )
+    {
+        my $slot;
+        $dst = \$slot;
+    }
+    else
+    {
+        die( "Module::Generic: unsupported reference type '$type' in pure Perl clone" );
+    }
     bless( $dst, $class ) if( defined( $class ) );
     $ctx->{seen}->{ $id } = $dst;
     my $next = $depth > 0 ? $depth - 1 : -1;
@@ -150,14 +164,25 @@ sub _copy_hash
 sub _external_magic
 {
     my $sv = B::svref_2object( $_[0] );
-    return( 0 ) unless( $sv->can( 'MAGIC' ) );
+    return(0) unless( $sv->can( 'MAGIC' ) );
     my $mg = $sv->MAGIC;
     while( defined( $mg ) && ref( $mg ) eq 'B::MAGIC' )
     {
-        return( 1 ) if( $mg->TYPE eq '~' );
+        return(1) if( $mg->TYPE eq '~' );
         $mg = $mg->MOREMAGIC;
     }
-    return( 0 );
+    return(0);
+}
+
+# DBI's outer handle is tied to its native inner handle. Neither is a
+# value object, and cloning must not establish another database connection.
+sub _is_dbi_handle
+{
+    my $src = shift( @_ );
+    return(0) unless( UNIVERSAL::isa( $src, 'DBI::common' ) );
+    return(1) if( _external_magic( $src ) );
+    my $tie = tied( %$src );
+    return( blessed( $tie ) && UNIVERSAL::isa( $tie, 'DBI::common' ) && _external_magic( $tie ) ? 1 : 0 );
 }
 
 package Module::Generic::Clone::Tie;
@@ -176,6 +201,10 @@ __END__
 =head1 NAME
 
 Module::Generic::Clone - Internal pure Perl deep cloning fallback
+
+=head1 VERSION
+
+    v0.1.1
 
 =head1 DESCRIPTION
 

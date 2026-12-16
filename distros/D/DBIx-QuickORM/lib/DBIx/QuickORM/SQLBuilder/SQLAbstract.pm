@@ -2,7 +2,7 @@ package DBIx::QuickORM::SQLBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -14,6 +14,7 @@ use DBIx::QuickORM::Util qw/is_marker is_sql/;
 
 use Object::HashBase qw{
     +sqla
+    +field_lists
 };
 
 use Role::Tiny::With qw/with/;
@@ -29,9 +30,10 @@ DBIx::QuickORM::SQLBuilder::SQLAbstract - The default SQL builder.
 
 =head1 DESCRIPTION
 
-The SQL builder handles use unless the ORM is given another. It renders the
-C<WHERE> through the request's where builders, and C<having> and
-C<order_by> through L<SQL::Abstract> 2.x.
+This is the default SQL builder. Handles use it unless you pass another
+builder to the ORM as C<sql_builder>. It renders the C<WHERE> through the
+request's where builders, and C<having> and C<order_by> through
+L<SQL::Abstract> 2.x.
 
 =head1 SYNOPSIS
 
@@ -68,7 +70,7 @@ Each method croaks if the request has a key it does not know.
 
 =item 2.
 
-Without C<where_builders>, L<DBIx::QuickORM::WhereBuilder::SQLAbstract> renders the C<where>.
+The default for C<where_builders> is L<DBIx::QuickORM::WhereBuilder::SQLAbstract> alone.
 
 =item 3.
 
@@ -100,7 +102,7 @@ Returns a new builder.
 
 =item ($sql, \@binds) = $builder->select($source, $dialect, %request)
 
-Returns a C<SELECT> of the request's fields, conditions, order, and window.
+Returns a C<SELECT> of the request's fields, conditions, order, limit, and offset.
 
 B<Arguments:>
 
@@ -167,7 +169,7 @@ If the source is a query and the request adds nothing to it, C<select()> returns
 
 =item ($sql, \@binds) = $builder->count($source, $dialect, where => $where, where_builders => \@builders)
 
-Returns a C<SELECT COUNT(*) AS count> of the rows the C<where> matches.
+Returns a C<SELECT COUNT(*) AS count> for the rows matched by the C<where>.
 
 B<Arguments:>
 
@@ -256,7 +258,7 @@ If a value is a C<binary()> marker, it is bound as binary whatever the field typ
 
 =item ($sql, \@binds) = $builder->delete($source, $dialect, where => $where, where_builders => \@builders)
 
-Returns a C<DELETE> of the rows the C<where> matches.
+Returns a C<DELETE> for the rows matched by the C<where>.
 
 B<Arguments:>
 
@@ -288,7 +290,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item $where = $builder->combine_where(op => $op, left => $left, right => $right)
 
-Returns C<< {-and => [$left, $right]} >> or C<< {-or => [$left, $right]} >>, as C<op> says.
+Returns C<< {-and => [$left, $right]} >> when C<op> is C<'and'>, and C<< {-or => [$left, $right]} >> when it is C<'or'>.
 
 B<Arguments:>
 
@@ -340,7 +342,8 @@ my %SELECT  = map { $_ => 1 } qw/fields where where_builders arrays_as order_by 
 my %WHERE   = map { $_ => 1 } qw/where where_builders arrays_as/;
 my %COMBINE = map { $_ => 1 } qw/op left right/;
 
-# Agent Note: the largest signed 64-bit integer, a limit PostgreSQL, SQLite, DuckDB, and the MySQL family all accept.
+# The largest signed 64-bit integer. PostgreSQL, SQLite, DuckDB, and the MySQL family all accept it as a LIMIT, so an
+# offset without a limit can use it.
 my $NO_LIMIT = '9223372036854775807';
 
 sub select {
@@ -455,7 +458,8 @@ sub sqla {
     return $self->{+SQLA}->{$dialect->quote_char . "\0$as"} //= SQL::Abstract->new($self->_sqla_args($dialect, $as));
 }
 
-# The default injection_guard (operator names holding ';' or starting with GO) stays on. Never pass one.
+# Never pass injection_guard, so SQL::Abstract's default guard stays on. It refuses operator names holding ';' or
+# starting with GO.
 sub _sqla_args {
     my $self = shift;
     my ($dialect, $arrays_as) = @_;
@@ -470,8 +474,8 @@ sub _sqla_args {
 
 =item $where = $builder->convert_where($where)
 
-Returns a copy of C<$where> with every value marker, at any depth, in the form
-L<SQL::Abstract> takes.
+Returns a copy of C<$where> with every value marker, at any depth, converted to
+the form expected by L<SQL::Abstract>.
 
 B<Arguments:>
 
@@ -506,11 +510,11 @@ If a value is a L<DBIx::QuickORM::Handle>, it becomes a subquery. Directly under
 
 =item 2.
 
-If a marker holds undef, it becomes undef, so it gives C<IS NULL> as a plain undef does.
+If a marker holds undef, it becomes a plain undef, which is written as C<IS NULL>.
 
 =item 3.
 
-If a field's value is C<\1> or C<\0>, it becomes 1 or 0, a boolean, where L<SQL::Abstract> would write it as SQL. Under an operator, as in C<< {n => {'>' => \'2'}} >>, it stays literal SQL.
+If a field's value is C<\1> or C<\0>, it becomes 1 or 0, a boolean, where L<SQL::Abstract> would write it as SQL. Under an operator, for example C<< {n => {'>' => \'2'}} >>, it stays literal SQL.
 
 =back
 
@@ -524,7 +528,7 @@ sub convert_where {
     return $self->_convert_where($where, 0);
 }
 
-# $ops is true for the operator hash under a field, and what is inside it.
+# $ops is true inside the value under a field (an operator hash or an array), at every depth.
 sub _convert_where {
     my $self = shift;
     my ($where, $ops) = @_;
@@ -532,8 +536,9 @@ sub _convert_where {
 
     if (blessed($where)) {
         return $self->_subquery($where, 1) if $where->isa('DBIx::QuickORM::Handle');
-        return $where             unless is_marker($where);
-        return undef              unless $where->kind eq 'sql' || defined $where->value;    # so SQL::Abstract writes IS NULL
+        return $where unless is_marker($where);
+        # so SQL::Abstract writes IS NULL
+        return undef              unless $where->kind eq 'sql' || defined $where->value;
         return {-value => $where} unless $where->kind eq 'sql';
         return \[$where->value, map { [undef, $_] } @{$where->binds}];
     }
@@ -589,10 +594,14 @@ sub _from {
 
     $sql .= ' GROUP BY ' . join(', ' => map { $self->_name($dialect, $_) } @{$clauses{group_by}}) if $clauses{group_by};
 
-    my $having_sqla = $clauses{computed} ? $self->_computed_sqla($dialect, $clauses{computed}, $clauses{arrays_as}) : $sqla;
-    my ($having, @having_binds) = $having_sqla->where($self->convert_where($clauses{having}));
-    $having =~ s/^ WHERE / HAVING /;
-    my ($order, @order_binds) = $sqla->where(undef, $clauses{order_by});
+    # SQL::Abstract writes nothing when there is no having or order, so it is only called when one is given.
+    my ($having, @having_binds) = ('');
+    if (defined $clauses{having}) {
+        my $having_sqla = $clauses{computed} ? $self->_computed_sqla($dialect, $clauses{computed}, $clauses{arrays_as}) : $sqla;
+        ($having, @having_binds) = $having_sqla->where($self->convert_where($clauses{having}));
+        $having =~ s/^ WHERE / HAVING /;
+    }
+    my ($order, @order_binds) = defined($clauses{order_by}) ? $sqla->where(undef, $clauses{order_by}) : ('');
 
     return ("$sql$having$order", [@$from_binds, @$where_binds, @having_binds, @order_binds]);
 }
@@ -617,8 +626,14 @@ sub _fields {
     my $self = shift;
     my ($dialect, $fields) = @_;
 
-    return ('*',                                                       []) unless $fields;
-    return (join(', ' => map { $self->_name($dialect, $_) } @$fields), []) if ref($fields) eq 'ARRAY';
+    return ('*', []) unless $fields;
+
+    # Handles send the same few field lists again and again, so each list is quoted once per dialect and quote
+    # character. The cache grows with each distinct list and has no cap.
+    if (ref($fields) eq 'ARRAY') {
+        my $key = join "\0" => (ref($dialect) || $dialect), $dialect->quote_char, @$fields;
+        return ($self->{+FIELD_LISTS}->{$key} //= join(', ' => map { $self->_name($dialect, $_) } @$fields), []);
+    }
 
     my (@sql, @binds);
     for my $name (sort keys %$fields) {

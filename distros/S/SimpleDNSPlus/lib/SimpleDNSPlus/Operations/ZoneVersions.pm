@@ -7,7 +7,7 @@ use warnings;
 use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Operations;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 SimpleDNSPlus::Operations->declare(zone_versions => { v1 => '6.0', v2 => '8.0' });
 

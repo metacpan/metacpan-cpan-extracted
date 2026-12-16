@@ -14,6 +14,8 @@ my %FIRST = (
     qw(A A6 AAAA AFSDB ATMA CNAME DNAME HINFO LOC MB MG MINFO MR MX NAPTR NS NSAP PTR RP RT SOA
       SPF SRV TXT X25)
   ],
+
+  # 5.1 has the commands of 5.2, and drops these.
   '5.2' => [qw(DHCID DLV DS NSEC NSEC3 NSEC3PARAM)],
   '5.3' => [qw(TLSA)],
   '6.0' => [qw(CAA)],

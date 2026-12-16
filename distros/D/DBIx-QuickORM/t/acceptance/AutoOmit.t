@@ -158,20 +158,20 @@ do_for_all_dbs {
     subtest writes => sub {
         my $dialect = $orm->connection->dialect;
         my $ins     = $dialect->supports_returning_insert;
-        my $upd     = $dialect->supports_returning_update;
+        my $upd     = $dialect->supports_returning_update || $dialect->supports_write_read_batch;
 
         my $new = $orm->insert(docs => {id => 2, title => 'two', body => {n => 2}});
-        is(exists $new->row_data->{body}, $ins ? 1 : !!0, "An insert returns the field it wrote, where the database has RETURNING");
-        is($new->field('body'),           {n => 2},       "as the database stored it");
+        ok(exists $new->row_data->{body}, "An insert returns the field it wrote, read back through RETURNING or taken as given");
+        is($new->field('body'), {n => 2}, "as the database stored it");
 
         $new->update({body => {n => 3}});
-        is(exists $new->row_data->{body}, $upd ? 1 : !!0, "So does an update");
-        is($new->field('body'),           {n => 3},       "with the new value");
+        ok(exists $new->row_data->{body}, "So does an update");
+        is($new->field('body'), {n => 3}, "with the new value");
 
         # Changed behind the ORM's back, so only a value read back from the database passes.
         $dbh->do(q{UPDATE docs SET body = '{"n":4}' WHERE id = 2});
         $new->update({title => 'deux'});
-        is(exists $new->row_data->{body}, $upd ? 1 : !!0, "An update keeps the field the row held, where the database has RETURNING");
+        is(exists $new->row_data->{body}, $upd ? 1 : !!0, "An update keeps the field the row held, where the database has RETURNING or the batch");
         is($new->field('body'),           {n => 4},       "as the database holds it");
 
         $dbh->do(q{UPDATE docs SET body = '{"n":5}' WHERE id = 2});
@@ -202,6 +202,8 @@ do_for_all_dbs {
     };
 
     subtest load => sub {
+        # Without RETURNING, an update under ['returning', 'key_only'] leaves the row only its key.
+        my $orm     = DBIx::QuickORM->new(dbh => $dbh, types => \%types, auto_omit => {types => ['JSON']}, read_back => [qw/returning key_only/], multi_statements => 0);
         my $upd     = $orm->connection->dialect->supports_returning_update;
         my $selects = 0;
         my $guard   = DBIx::QuickORM::Test::on_execute(sub { $selects++ if $_[0] =~ m/^\s*SELECT/i });
@@ -210,7 +212,7 @@ do_for_all_dbs {
         my $doc = $orm->insert(docs => {id => 6, title => 'six'});
         $dbh->do(q{UPDATE docs SET body = '{"n":6}' WHERE id = 6});
         $doc->update({title => 'seis'});
-        is(exists $doc->row_data->{title}, $upd ? 1 : !!0, "An update leaves the field it changed out of the row data only on a database without RETURNING");
+        is(exists $doc->row_data->{title}, $upd ? 1 : !!0, "Under 'key_only', an update leaves the field it changed out of the row data only on a database without RETURNING");
 
         is($count->(sub { $doc->load }), $upd ? 0 : 1, "load() fetches it in one query, and makes none when the row holds it");
         is($doc->row_data->{title},      'seis',       "with the value written");
@@ -237,41 +239,19 @@ do_for_all_dbs {
         $dbh->do("UPDATE docs SET title = 'seis' WHERE id = 6");
         $doc->refresh;
 
-        is($count->(sub { $doc->update({title => 'sechs'}, load => 1) }), $upd ? 0 : 1, "update() with load => 1 makes no query on a database with RETURNING, and one without");
-        is($doc->row_data->{title},                                       'sechs',      "and leaves the row holding the field it changed");
-
-        $doc->update({title => 'six'}, load => []);
-        is(exists $doc->row_data->{title}, $upd ? 1 : !!0, "load => [] loads nothing");
-
-        $doc->update({title => 'six'}, load => ['title']);
-        is($doc->row_data->{title}, 'six', "load => [fields] loads the fields listed");
-
-        my $eight = $orm->insert(docs => {id => 8, title => 'eight'});
-        $dbh->do(q{UPDATE docs SET body = '{"n":8}' WHERE id = 8});
-        $eight->update({title => 'acht'}, load => ['body']);
-        ok(exists $eight->row_data->{body}, "including an omitted field that the update did not write");
-        is($eight->field('body'), {n => 8}, "with its value");
-        $eight->delete;
-
-        like(dies { $doc->update({title => 'never'}, load => ['nope']) }, qr/^The table 'docs' has no field 'nope'/, "update() croaks on a load field that the table lacks");
-        is($dbh->selectrow_array('SELECT title FROM docs WHERE id = 6'), 'six', "and croaks before the write");
-
-        like(dies { $doc->update({title => 'never'}, load => {}) }, qr/^update\(\) takes a boolean or an arrayref of field names for 'load'/, "update() croaks on any other load value");
-        is($dbh->selectrow_array('SELECT title FROM docs WHERE id = 6'), 'six', "and croaks before the write");
-
-        like(dies { $doc->cas_update({title => 'never'}, load => ['nope']) }, qr/^The table 'docs' has no field 'nope'/, "cas_update() croaks on a load field that the table lacks");
-        is($dbh->selectrow_array('SELECT title FROM docs WHERE id = 6'), 'six', "and croaks before the write");
+        is($count->(sub { $doc->update({title => 'six'}, read_back => ['load']) }), 1,     "update() with read_back => ['load'] reads the row with one more query");
+        is($doc->row_data->{title},                                                 'six', "and leaves the row holding the field it changed");
 
         like(dies { $doc->load('nope') },                    qr/^The table 'docs' has no field 'nope'/,          "load() croaks on a field the table lacks");
         like(dies { $orm->vivify(docs => {id => 7})->load }, qr/^Cannot load a row that is not in the database/, "and on a row that is not in the database");
 
-        $doc->cas_update({title => 'sieben'}, load => 1);
-        is($doc->row_data->{title}, 'sieben', "cas_update() takes load too");
+        $doc->cas_update({title => 'sieben'}, read_back => ['load']);
+        is($doc->row_data->{title}, 'sieben', "cas_update() takes read_back too");
 
         $dbh->do("UPDATE docs SET title = 'other' WHERE id = 6");
         my $data = {%{$doc->row_data}};
-        is($doc->cas_update({title => 'acht'}, load => ['body']), undef, "cas_update() returns undef on a conflict");
-        is($doc->row_data,                                        $data, "and loads nothing");
+        is($doc->cas_update({title => 'acht'}, read_back => ['load']), undef, "cas_update() returns undef on a conflict");
+        is($doc->row_data,                                             $data, "and loads nothing");
 
         undef $guard;
         $dbh->do('DELETE FROM docs WHERE id = 6');

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MariaDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use parent 'DBIx::QuickORM::Dialect::MySQL';
 
@@ -16,8 +16,8 @@ DBIx::QuickORM::Dialect::MariaDB - MariaDB dialect.
 
 =head1 DESCRIPTION
 
-The dialect for MariaDB, through L<DBD::MariaDB>. It gives the ORM the SQL,
-binding, and catalog queries MariaDB needs.
+The dialect for MariaDB, through L<DBD::MariaDB>. The ORM uses it
+to write SQL, bind values, and read the catalog on MariaDB.
 
 =head1 SYNOPSIS
 
@@ -68,14 +68,14 @@ B<NOTES:>
 
 =item 1.
 
-MariaDB's C<UPDATE ... RETURNING> leaves out rows that matched without changing (MDEV-41113), so an update that writes the values a row already holds would look like one that matched nothing.
+MariaDB's C<UPDATE ... RETURNING> returns nothing for a row that matched but did not change (MDEV-41113). If you update a row with the values it already has, that looks the same as matching no row. So QuickORM does not use it. After an update, the row is read back in the same request as the write (see L<DBIx::QuickORM::Dialect::MySQL>).
 
 =back
 
 =item $why = $dialect->unsupported
 
-Returns a reason for a server older than MariaDB 10.5, the first version with
-C<RETURNING>, and undef otherwise.
+Returns undef if the server is supported. If the server is older than MariaDB
+10.5, the first version with C<RETURNING>, it returns a string that says why.
 
     my $old = DBIx::QuickORM::Dialect->for_name('mariadb', '10.4');
     my $why = $old->unsupported;    # 'QuickORM needs MariaDB 10.5 or later for RETURNING, found 10.4.0'
@@ -98,10 +98,27 @@ The C<mysql> key applies to MySQL only.
 
 =item \%kinds = $dialect->native_error_kinds
 
-Returns MySQL's codes, with MariaDB's code for a failed C<CHECK> (4025) in
-place of MySQL's.
+Returns MySQL's codes, with these changes:
+
+=for highlighter language=text
+
+    4025    check_violation        (failed CHECK, in place of MySQL's 3819)
+    1020    serialization_failure  (record has changed since last read)
+
+=for highlighter language=perl
 
     my $kind = $mariadb->error_kind(4025, 'HY000');    # 'check_violation'
+    my $lost = $mariadb->error_kind(1020, 'HY000');    # 'serialization_failure'
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+At C<repeatable read>, MariaDB 11.6.2 and later raise error 1020 if you write a row that another session changed after your transaction's snapshot (C<innodb_snapshot_isolation>). C<< txn(retry => $n) >> runs the block again when it gets this error.
+
+=back
 
 =back
 
@@ -112,16 +129,15 @@ sub unsupported               { $_[0]->_too_old(10_005_000, 'MariaDB 10.5', 'RET
 sub supports_returning_delete { 1 }
 sub db_type_keys              { ('mariadb', 'any_mysql', 'any') }
 
-# supports_returning_update stays false (inherited from MySQL). MariaDB 13.0.1+ has UPDATE ... RETURNING, but
-# https://jira.mariadb.org/browse/MDEV-41113 (open as of 2026-11-28, fix version 13.1 rolling, still present in
-# 13.1.2): it leaves matched but unchanged rows out of the result and reports 0 affected rows, ignoring
-# CLIENT_FOUND_ROWS, so a no-op update cannot be told from no match. SQLAlchemy's #13575 is blocked on it too.
-# Once a release fixes it, make supports_returning_update true for server versions with UPDATE RETURNING and
-# the fix (a version check on server_version, no fallback), and update this POD, Manual/Dialects, and tests.
+# supports_returning_update stays false because of https://jira.mariadb.org/browse/MDEV-41113. With that bug,
+# UPDATE ... RETURNING leaves matched but unchanged rows out of the result and reports 0 affected rows, so a no-op
+# update cannot be told from no match. Updates read their row back through the write and read batch instead. Once
+# a release has the fix, enable it for those server versions with a server_version check.
 
 my %NATIVE_KIND = %{DBIx::QuickORM::Dialect::MySQL->native_error_kinds};
 delete $NATIVE_KIND{3819};
 $NATIVE_KIND{4025} = 'check_violation';
+$NATIVE_KIND{1020} = 'serialization_failure';
 
 sub native_error_kinds { \%NATIVE_KIND }
 
@@ -131,8 +147,9 @@ sub native_error_kinds { \%NATIVE_KIND }
 
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-Returns the MySQL key, with the session's active roles from MariaDB 10.0.5 on.
-It leaves out generated invisible primary keys, which MariaDB does not have.
+Returns the base key, plus the server's host name, port, and socket, the
+session's account, and its C<sql_select_limit>. From MariaDB 10.0.5 on, it
+also holds the session's active roles.
 
     my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));
 

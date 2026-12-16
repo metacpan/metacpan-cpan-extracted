@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -13,13 +13,13 @@ with 'DBIx::QuickORM::Role::WhereBuilder';
 
 =head1 NAME
 
-DBIx::QuickORM::WhereBuilder::SQLAbstract - Any where, through SQL::Abstract.
+DBIx::QuickORM::WhereBuilder::SQLAbstract - Where builder for SQL::Abstract syntax.
 
 =head1 DESCRIPTION
 
-The where builder for L<SQL::Abstract>'s syntax, with value markers
-(L<DBIx::QuickORM::Value>) allowed anywhere. It takes every C<where>, so it is
-last in the ORM's default chain.
+This where builder accepts L<SQL::Abstract> syntax. Value markers
+(L<DBIx::QuickORM::Value>) are allowed anywhere in it. It accepts any
+condition, so it is the last builder in the ORM's default C<where_builders> list.
 
 B<WARNING:> Hash keys are written into the SQL as field names and operators.
 Never pass it a hash built from untrusted input, such as decoded JSON or
@@ -48,10 +48,14 @@ documentation uses.
     # ( ( ( "id" = ? OR "id" > ? ) AND "name" = ? ) )
     my $mixed = $users->where({
         name => 'Bob',
-        -or  => [{id => 2}, {id => {'>' => 10}}],
+        -or  => [
+            {id => 2},
+            {id => {'>' => 10}},
+        ],
     });
 
-To render every C<where> through it, make it the whole chain:
+To render every condition through this builder, make it the only entry in
+C<where_builders>:
 
     my $orm = DBIx::QuickORM->new(
         credentials    => \%credentials,
@@ -90,7 +94,7 @@ B<Arguments:>
 
 =item 1.
 
-$where - Required: The handle's C<where>.
+$where - Required: The condition given to C<where()> on the handle.
 
 =back
 
@@ -100,7 +104,7 @@ $where - Required: The handle's C<where>.
 
 =item ($sql, \@binds) = $wb->build_where($where, $source, $dialect, arrays_as => 'or')
 
-Returns the condition L<SQL::Abstract> writes, and its binds.
+Returns the condition written by L<SQL::Abstract>, and its binds.
 
 B<Arguments:>
 
@@ -108,7 +112,7 @@ B<Arguments:>
 
 =item 1.
 
-$where - Required: A C<where> in L<SQL::Abstract>'s syntax.
+$where - Required: A condition in L<SQL::Abstract> syntax.
 
 =item 2.
 
@@ -138,8 +142,8 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>. The builder uses its quote ch
 
 =cut
 
-# One shared SQL builder: its convert_where turns value markers into SQL::Abstract's forms, and it keeps an
-# SQL::Abstract per quote character. Loaded at first use, since that builder loads this class.
+# The shared SQL builder turns value markers into SQL::Abstract's forms with convert_where(), and keeps one
+# SQL::Abstract per quote character and arrays_as mode. It is loaded at first use, since that builder loads this class.
 my $SQL_BUILDER;
 
 sub can_build_where { 1 }

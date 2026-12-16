@@ -42,10 +42,12 @@ lib/DBIx/QuickORM/Manual/DocSchema.pm
 lib/DBIx/QuickORM/Manual/DocSchema/Extended.pm
 lib/DBIx/QuickORM/Manual/Errors.pm
 lib/DBIx/QuickORM/Manual/ForeignKeys.pm
+lib/DBIx/QuickORM/Manual/Glossary.pm
 lib/DBIx/QuickORM/Manual/Joins.pm
 lib/DBIx/QuickORM/Manual/Keys.pm
 lib/DBIx/QuickORM/Manual/Optimizations.pm
 lib/DBIx/QuickORM/Manual/OrmClasses.pm
+lib/DBIx/QuickORM/Manual/ReadBack.pm
 lib/DBIx/QuickORM/Manual/RowClasses.pm
 lib/DBIx/QuickORM/Manual/RowData.pm
 lib/DBIx/QuickORM/Manual/ScanOverrides.pm
@@ -100,6 +102,7 @@ t/acceptance/Connections.t
 t/acceptance/Errors.t
 t/acceptance/Examples.t
 t/acceptance/FollowFK.t
+t/acceptance/FollowFKCache.t
 t/acceptance/Handles.t
 t/acceptance/Identity.t
 t/acceptance/IdentityNonKey.t
@@ -122,10 +125,12 @@ t/acceptance/Manual/DocSchema.t
 t/acceptance/Manual/DocSchema/Extended.t
 t/acceptance/Manual/Errors.t
 t/acceptance/Manual/ForeignKeys.t
+t/acceptance/Manual/Glossary.t
 t/acceptance/Manual/Joins.t
 t/acceptance/Manual/Keys.t
 t/acceptance/Manual/Optimizations.t
 t/acceptance/Manual/OrmClasses.t
+t/acceptance/Manual/ReadBack.t
 t/acceptance/Manual/RowClasses.t
 t/acceptance/Manual/RowData.t
 t/acceptance/Manual/ScanOverrides.t
@@ -135,10 +140,13 @@ t/acceptance/Manual/Transactions.t
 t/acceptance/Manual/Types.t
 t/acceptance/Manual/Values.t
 t/acceptance/Map.t
+t/acceptance/MultiStatements.t
 t/acceptance/MySQLJSONText.t
 t/acceptance/Primitives.t
 t/acceptance/QueryDeflation.t
 t/acceptance/QueryValues.t
+t/acceptance/ReadBack.t
+t/acceptance/RolledBackRows.t
 t/acceptance/RowClassOption.t
 t/acceptance/RowDataCopies.t
 t/acceptance/RowJSON.t
@@ -154,6 +162,7 @@ t/acceptance/Transactions.t
 t/acceptance/Types.t
 t/acceptance/Values.t
 t/acceptance/Views.t
+t/acceptance/WriteReadBatch.t
 t/acceptance/examples/AggregateRow.t
 t/acceptance/examples/Command/GenerateSQL.t
 t/acceptance/examples/Connection.t
@@ -256,6 +265,8 @@ t/unit/QuickORM_as_given.t
 t/unit/QuickORM_find_or_insert.t
 t/unit/QuickORM_follow_fk.t
 t/unit/QuickORM_map.t
+t/unit/QuickORM_multi_statements.t
+t/unit/QuickORM_read_back.t
 t/unit/QuickORM_reconnect.t
 t/unit/Role.t
 t/unit/Role/LookupTable.t

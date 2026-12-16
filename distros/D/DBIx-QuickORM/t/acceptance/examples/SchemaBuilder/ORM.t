@@ -56,7 +56,7 @@ use DBIx::QuickORM::SchemaBuilder::ORM;
             $builder->schema_footer(
                 postgresql => 'CREATE INDEX users_name_lower ON users (lower(name))',
                 any_mysql  => 'CREATE INDEX users_name_prefix ON users (name(20))',
-            );    # none on SQLite and DuckDB
+            );    # no index on SQLite and DuckDB
         };
 
         table users => schema {

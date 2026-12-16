@@ -89,6 +89,8 @@ t/34.subinfo.t
 t/35.number_raw.t
 t/36.deep_clone.t
 t/37.clone_fallback.t
+t/38.load_class.t
+t/39.clone_dbi.t
 t/90.pod.t
 t/91.coverage.t
 t/93.signature.t

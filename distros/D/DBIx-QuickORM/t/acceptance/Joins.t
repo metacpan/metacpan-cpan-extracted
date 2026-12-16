@@ -5,6 +5,16 @@ use lib 't/lib';
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test;
 
+# Records each ingest() call. On Identity, ingest_many() calls ingest() for each row when a subclass overrides ingest().
+{
+
+    package My::Recording::Lookup;
+    use parent -norequire, 'DBIx::QuickORM::LookupTable::Identity';
+    our @SEEN;
+    sub ingest { my ($self, $table, $data) = @_; push @SEEN => "$table:$data->{id}"; $self->SUPER::ingest($table, $data) }
+}
+$INC{'My/Recording/Lookup.pm'} = __FILE__;
+
 my %BLOB = (PostgreSQL => 'BYTEA', MySQL => 'VARBINARY(20)', MariaDB => 'VARBINARY(20)', SQLite => 'BLOB', DuckDB => 'BLOB');
 
 do_for_all_dbs {
@@ -69,9 +79,9 @@ do_for_all_dbs {
         is($orders->join('customers')->where({'orders.id' => 1})->only->data->{'customers.badge'},                                                $bytes,                                                             "and is fetched as bytes");
 
         like(dies { $orders->join('customers')->fields(['name'])->all },       qr/^A join names fields as component\.field, and 'name' is not a field of a component/, "A plain name in fields croaks");
-        like(dies { $orders->join('customers')->join('customers') },           qr/^The join already has a component named 'customers'/,                            "A taken name croaks");
-        like(dies { $orm->handle('employees')->join('employees', as => 'x') }, qr/^There is more than one foreign key between 'employees' and 'employees'/,        "An ambiguous link croaks");
-        like(dies { $orm->handle(\'SELECT 1')->join('customers') },            qr/^Joins start from a table handle/,                                               "Joins start from tables");
+        like(dies { $orders->join('customers')->join('customers') },           qr/^The join already has a component named 'customers'/,                                "A taken name croaks");
+        like(dies { $orm->handle('employees')->join('employees', as => 'x') }, qr/^There is more than one foreign key between 'employees' and 'employees'/,            "An ambiguous link croaks");
+        like(dies { $orm->handle(\'SELECT 1')->join('customers') },            qr/^Joins start from a table handle/,                                                   "Joins start from tables");
     };
 
     subtest rows => sub {
@@ -98,6 +108,24 @@ do_for_all_dbs {
         is($joined->one->data,                             $joined->first->data,                            "holding the same data");
         is($joined->row_class(undef)->one,                 $joined->row_class(undef)->first,                "and with row_class undef, the same raw data");
         is($joined->where({'orders.id' => 1})->only->data, $joined->where({'orders.id' => 1})->first->data, "only matches first on a join as well");
+
+        $orm->clear_cache;
+        my @staff = $orm->handle('employees')->left_join('employees', as => 'mgr', link => {manager_id => 'id'})->order_by('employees.id')->all;
+        ref_is($staff[1]->row('mgr'), $staff[0]->row('employees'), "A row in two components of a self-join is one row object");
+        ok($orm->is_canon(employees => $staff[0]->row('employees')), "and canon");
+
+        $orm->clear_cache;
+        my $txn = $orm->txn;
+        my @in  = $orders->join('customers')->order_by('orders.id')->all;
+        ref_is($in[0]->row('customers'), $in[1]->row('customers'), "In a transaction, a customer on two join rows is one row object");
+        ok($orm->is_canon(customers => $in[0]->row('customers')), "and canon");
+        $txn->rollback;
+        ok(!$orm->is_canon(customers => $in[0]->row('customers')), "and no longer canon once the transaction rolls back");
+
+        my $rec = DBIx::QuickORM->new(dbh => $db->connect, lookup => '+My::Recording::Lookup', fks => {employees => {employees => [{manager_id => 'id'}]}});
+        @My::Recording::Lookup::SEEN = ();
+        $rec->handle('employees')->left_join('employees', as => 'mgr', link => {manager_id => 'id'})->order_by('employees.id')->all;
+        is(\@My::Recording::Lookup::SEEN, ['employees:1', 'employees:2', 'employees:1'], "A table in two components is ingested in row order, and an unmatched left join is skipped");
 
         like(dies { $orders->join('customers')->insert({id => 9}) },         qr/^insert\(\) needs a handle on a table, not a query or join/,         "A join cannot be written through");
         like(dies { $orders->join('customers')->find(1) },                   qr/^find\(\) needs a handle on a table/,                                "nor looked up by primary key");

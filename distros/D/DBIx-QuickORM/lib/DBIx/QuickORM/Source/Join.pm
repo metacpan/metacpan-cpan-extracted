@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Join;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/refaddr/;
@@ -61,15 +61,15 @@ C<as> is the component's alias in the SQL. C<type> is C<inner> or C<left>.
 
 =item 2.
 
-C<link> is C<< {from_field => field} >>. It maps fields of the component named C<from> to fields of this one.
+C<link> is C<< {from_field => field} >>. It maps fields of the component named C<from> to fields of this component.
 
 =item 3.
 
-Croaks if a table is not in the map, if a component name is already taken, or if C<from> names no earlier component.
+Croaks if a table is not in the map, if a component name is already taken, or if the C<from> option does not match an earlier component.
 
 =item 4.
 
-A join is immutable. C<extend()> returns a new one.
+A join is immutable. C<extend()> returns a new join.
 
 =back
 
@@ -176,7 +176,7 @@ B<NOTES:>
 
 =item 1.
 
-Croaks if C<$type> is anything else, and in the same cases as C<new()>.
+Croaks if C<$type> is not C<inner> or C<left>. Also croaks if C<$table> is not in the map, if the component name is already taken, or if the C<from> option does not match an earlier component.
 
 =back
 
@@ -286,7 +286,7 @@ sub select_fields {
     my $label_of = $self->{+LABEL_OF};
     my @bad      = grep { !ref($_) && !$label_of->{$_} } ref($given) eq 'HASH' ? values %$given : @{$given // []};
     confess "A join names fields as component.field, and '$bad[0]' is not a field of a component" if @bad;
-    return $given                                                                             if ref($given) eq 'HASH';
+    return $given                                                                                 if ref($given) eq 'HASH';
 
     my $map = $self->{+DB_MAP};
     my @names;
@@ -415,6 +415,9 @@ sub results {
     my $map        = $self->{+DB_MAP};
     my $lookup     = $orm->connection->lookup;
 
+    my @pks  = map { my $pk = $map->pk($_->{table}); $pk && @$pk ? $pk : undef } @$components;
+    my @left = map { ($_->{type} // '') eq 'left' } @$components;
+
     my @rows;
     for my $row (@$raw) {
         my (%data, @parts);
@@ -424,18 +427,33 @@ sub results {
         }
 
         for my $i (0 .. $#$components) {
-            my $c    = $components->[$i];
-            my $part = $parts[$i] // {};
-            my $pk   = $map->pk($c->{table});
-            my @key  = $pk && @$pk ? @$pk : keys %$part;
-            if (($c->{type} // '') eq 'left' && !grep { defined $part->{$_} } @key) {
-                $parts[$i] = undef;
-                next;
-            }
-            $parts[$i] = $ingest && $pk && @$pk ? $lookup->ingest($c->{table}, $part) : $part;
+            my $part = $parts[$i] //= {};
+            next unless $left[$i];
+            my $pk = $pks[$i];
+            $parts[$i] = undef unless grep { defined $part->{$_} } $pk ? @$pk : keys %$part;
         }
 
         push @rows => [\%data, \@parts];
+    }
+
+    # Call ingest_many() once per table, with its parts in row order and, within a row, in join order. For each table,
+    # that matches the order that one ingest() call per part would use.
+    if ($ingest) {
+        my (@tables, %slots);
+        for my $i (grep { $pks[$_] } 0 .. $#$components) {
+            my $table = $components->[$i]->{table};
+            push @tables           => $table unless $slots{$table};
+            push @{$slots{$table}} => $i;
+        }
+        for my $table (@tables) {
+            my $idx  = $slots{$table};
+            my @refs = map {
+                my $p = $_->[1];
+                map { defined $p->[$_] ? \$p->[$_] : () } @$idx
+            } @rows;
+            my $out = $lookup->ingest_many($table, [map { $$_ } @refs]);
+            ${$refs[$_]} = $out->[$_] for 0 .. $#refs;
+        }
     }
 
     return (\@rows, sub { $_[0]->[0] }) if exists $opts{row_class};

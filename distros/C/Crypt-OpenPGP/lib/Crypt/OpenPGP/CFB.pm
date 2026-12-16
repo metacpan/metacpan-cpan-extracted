@@ -6,7 +6,7 @@ package Crypt::OpenPGP::CFB;
 use strict;
 use warnings;
 
-our $VERSION = '1.23'; # VERSION
+our $VERSION = '1.24'; # VERSION
 
 sub new {
     my $class = shift;

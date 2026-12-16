@@ -27,16 +27,16 @@ package INK::ORM {
 package INK::Run {
     use DBIx::QuickORM::DSL ':table';
     table run => schema {
-        column id    => sub { db_type 'varchar(36)'; primary_key };
-        column x_ord => sub { db_type 'integer';     unique; identity };
+        column id => sub { db_type 'varchar(36)'; primary_key };
+        column x_ord => sub { db_type 'integer'; unique; identity };
     };
 }
 
 package INK::RunX {
     use DBIx::QuickORM::DSL ':table';
     table run_x => schema {
-        column id  => sub { db_type 'varchar(36)'; primary_key };
-        column ord => sub { db_type 'integer';     unique; identity };
+        column id => sub { db_type 'varchar(36)'; primary_key };
+        column ord => sub { db_type 'integer'; unique; identity };
     };
 }
 
@@ -52,7 +52,7 @@ do_for_all_dbs {
     my $family = $set->{family};
     skip_all "identity columns need PostgreSQL 10" if $set->{name} =~ m/^postgresql-9\./;
 
-    my $orm = INK::ORM->new(connect => sub { $db->connect }, deploy => 1);
+    my $orm = INK::ORM->new(connect => sub { $db->connect }, build_schema => 1);
     my $dbh = $orm->connection->dbh;
     my $ord = sub { $dbh->selectall_arrayref('SELECT id, ord FROM runs ORDER BY ord') };
 
@@ -70,15 +70,16 @@ do_for_all_dbs {
     is($first->field('ord'), 1, "$family: the inserted row reads its number");
 
     # SELECTs sent by the reads below. SQLite's RETURNING runs before the trigger, so it leaves the number out and the
-    # row reads it on first use. MySQL has no RETURNING, so its rows hold only the key and read each field on first
-    # use. The others return every field with the insert.
-    my ($after_one, $after_many) = @{{SQLite => [1, 3], MySQL => [2, 4]}->{$family} // [0, 0]};
+    # row reads it on first use. MySQL has no RETURNING: insert() reads its row back in the batch, and insert_many()
+    # rows hold the key and the values given, and read the
+    # rest on first use. The others return every field with the insert.
+    my ($after_one, $after_many) = @{{SQLite => [1, 3], MySQL => [0, 2]}->{$family} // [0, 0]};
 
     my $selects = 0;
     my $guard   = DBIx::QuickORM::Test::on_execute(sub { $selects++ if $_[0] =~ m/^\s*SELECT/i });
     my $one     = $orm->insert(runs => {id => 'f', name => 'y'});
     my $many    = $orm->insert_many(runs => [{id => 'g'}, {id => 'h'}]);
-    is($selects,                      0,             "$family: the inserts send no SELECT");
+    is($selects,                      0,             "$family: the inserts send no SELECT of their own");
     is([sort keys %{$one->row_data}], [qw/id name/], "SQLite: the inserted row holds every field but the number") if $family eq 'SQLite';
 
     my @got = ($one->field('ord'), $one->field('name'));
@@ -109,7 +110,7 @@ do_for_all_dbs {
     my $tables  = [sort keys %{INK::ORM->db_map_from_schema(dialect => lc $family)->tables}];
     is([sort keys %{$scanned->tables}], $tables, "$family: a scan lists the same tables as the offline map, leaving out SQLite's helper table");
 
-    my $clash = INK::Clash->new(connect => sub { $db->connect }, deploy => 1, rescan => 1);
+    my $clash = INK::Clash->new(connect => sub { $db->connect }, build_schema => 1, rescan => 1);
     $clash->insert(run   => {id => 'a'});
     $clash->insert(run_x => {id => $_}) for qw/b c/;
     my $clash_dbh = $clash->connection->dbh;
@@ -125,7 +126,7 @@ do_for_all_dbs {
 
     $dbh->do('CREATE TABLE "runs_ord_seq_00000000" ("n" integer)');
     my $wrong = DBIx::QuickORM->new(connect => sub { $db->connect }, rescan => 1)->db_map;
-    ok($wrong->table('runs_ord_seq_00000000'), "SQLite: a helper-like table whose hash differs from the real trigger's is scanned");
+    ok($wrong->table('runs_ord_seq_00000000'),  "SQLite: a helper-like table whose hash differs from the real trigger's is scanned");
     ok(!$wrong->table('runs_ord_seq_34b4440c'), "SQLite: the real helper table is still left out");
 
     my $temp = $orm->temp_table(sub {

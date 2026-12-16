@@ -559,6 +559,40 @@ subtest 'a wait that ran to the deadline ends the poll, however early the timer 
     }
 };
 
+# The interval and the lifetime are the server's, and Mojo's reactor spins on one timer of about 9.2e15
+# seconds or more, so no single wait passes the longest one a Retry-After is given.
+subtest 'a wait past the longest timer is taken in pieces' => sub {
+    my $longest = InternetData::LONGEST_WAIT();
+    serve({ status => 400, body => { error => 'access_denied' } });
+    my $oauth = client()->oauth;
+    my $waits = fake_clock($oauth);
+    my $interval = 3 * $longest + 1000;
+
+    my $outcome = settle(sub {
+        $oauth->poll_device_token('internetdata-cli', { %DEVICE, interval => $interval, expires_in => 10 * $longest })
+    });
+
+    is(scalar @$waits, 4, 'four waits');
+    is_deeply([map { $_ <= $longest ? 1 : 0 } @$waits], [1, 1, 1, 1], 'none past the longest timer');
+    my $total = 0;
+    $total += $_ for @$waits;
+    cmp_ok(abs($total - $interval), '<', 0.001, 'and together the whole interval');
+    is(scalar @requests, 1, 'one request, after the whole interval');
+    is_outcome($outcome, { type => 'accessDenied', status => 400 }, 'the poll ends as it did');
+
+    # A lifetime that is the one wait: cut to the deadline, and in pieces the same way.
+    serve({ status => 400, body => { error => 'authorization_pending' } });
+    $oauth = client()->oauth;
+    $waits = fake_clock($oauth);
+    $outcome = settle(sub {
+        $oauth->poll_device_token('internetdata-cli', { %DEVICE, interval => 9 * $longest, expires_in => 2 * $longest + 5 })
+    });
+    is(scalar @$waits, 3, 'a wait to a distant deadline is three');
+    is_deeply([map { $_ <= $longest ? 1 : 0 } @$waits], [1, 1, 1], 'none past the longest timer');
+    is(scalar @requests, 0, 'and no request is sent at the deadline');
+    is_outcome($outcome, { type => 'expiredToken', status => undef }, 'the local expiry');
+};
+
 # NaN compares false with everything, so a lifetime that is no number left the
 # wait at 0 and the deadline never reached: the poll asked again at once, for good.
 subtest 'a hand-built lifetime that is no number ends the poll at once' => sub {

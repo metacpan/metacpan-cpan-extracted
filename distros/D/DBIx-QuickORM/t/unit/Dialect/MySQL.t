@@ -101,12 +101,12 @@ subtest namespace_and_scan_key => sub {
 subtest init_session => sub {
     my ($dbh, $sql) = fake_dbh();
     $D->init_session($dbh, 'UTC');
-    is($sql,                              ["SET NAMES utf8mb4, time_zone = '+00:00'"], "utf8mb4 and UTC as an offset, in one statement");
-    is($dbh->{private_DBIx_QuickORM_pid}, $$,                                          "Records the owning pid");
+    is($sql,                              ["SET NAMES utf8mb4, time_zone = '+00:00', sql_mode = CONCAT_WS(',', NULLIF(\@\@session.sql_mode, ''), 'NO_AUTO_VALUE_ON_ZERO')"], "utf8mb4, UTC as an offset, and NO_AUTO_VALUE_ON_ZERO, in one statement");
+    is($dbh->{private_DBIx_QuickORM_pid}, $$,                                                                                                                                "Records the owning pid");
 
     ($dbh, $sql) = fake_dbh();
     $D->init_session($dbh, 'Europe/Paris');
-    is($sql->[-1], "SET NAMES utf8mb4, time_zone = 'Europe/Paris'", "Other names are passed through");
+    is($sql->[-1], "SET NAMES utf8mb4, time_zone = 'Europe/Paris', sql_mode = CONCAT_WS(',', NULLIF(\@\@session.sql_mode, ''), 'NO_AUTO_VALUE_ON_ZERO')", "Other names are passed through");
 };
 
 subtest error_kind => sub {
@@ -120,9 +120,9 @@ subtest error_kind => sub {
         1364 => 'not_null_violation',
         3819 => 'check_violation',
     );
-    is($D->error_kind($_,   'HY000', 'text'), $kinds{$_}, "native $_ is $kinds{$_}") for sort keys %kinds;
-    is($D->error_kind(1213, '40001', 'text'), 'deadlock', "The native code beats the SQLSTATE");
-    is($D->error_kind(1146, '42S02', 'text'), undef,      "An unknown code has no kind");
+    is($D->error_kind($_,   'HY000', 'text'), $kinds{$_},              "native $_ is $kinds{$_}") for sort keys %kinds;
+    is($D->error_kind(1213, '40001', 'text'), 'deadlock',              "The native code beats the SQLSTATE");
+    is($D->error_kind(1146, '42S02', 'text'), undef,                   "An unknown code has no kind");
     is($D->error_kind(1146, '40001', 'text'), 'serialization_failure', "An unknown native code falls back to the SQLSTATE");
 };
 
@@ -139,7 +139,7 @@ subtest release_inherited => sub {
 };
 
 subtest index_using_sql => sub {
-    is($D->index_using_sql('btree'),  'USING BTREE',      "A named index type in upper case");
+    is($D->index_using_sql('btree'),          'USING BTREE',         "A named index type in upper case");
     is($D->index_using_sql(\'BTREE (n(10))'), 'USING BTREE (n(10))', "a reference's SQL as is");
 };
 
@@ -150,11 +150,11 @@ subtest quote_literal => sub {
     };
 
     my $live = $handle->(1);
-    is($D->new(dbh => $live)->quote_literal("it's"), "<it's>", "A dialect with a live handle quotes through it, so the session's SQL mode applies");
-    is($D->new(dbh => $live)->quote_literal(undef),  'NULL',   "undef is NULL without asking the handle");
-    is($D->new(dbh => $handle->(0))->quote_literal("it's"), q{'it\'s'}, "An inactive handle is not used");
+    is($D->new(dbh => $live)->quote_literal("it's"),        "<it's>",              "A dialect with a live handle quotes through it, so the session's SQL mode applies");
+    is($D->new(dbh => $live)->quote_literal(undef),         'NULL',                "undef is NULL without asking the handle");
+    is($D->new(dbh => $handle->(0))->quote_literal("it's"), q{'it\'s'},            "An inactive handle is not used");
     is($D->new->quote_literal("it's C:\\temp"),             q{'it\'s C:\\\\temp'}, "Without a handle it escapes as the default SQL mode does");
-    is($D->quote_literal("it's"),                          q{'it\'s'}, "and so does the class");
+    is($D->quote_literal("it's"),                           q{'it\'s'},            "and so does the class");
 };
 
 subtest field_facts => sub {
@@ -165,7 +165,7 @@ subtest field_facts => sub {
 
 subtest json_text => sub {
     is([$D->text_columns({mariadb_type => [3, 245, 252, 245]}, {})], [1, 3], "The columns of driver type 245 (JSON) are text to decode");
-    is([$D->text_columns({}, {})],                                  [],     "None without type information");
+    is([$D->text_columns({},                                   {})], [],     "None without type information");
 
     my @values = ("{\"n\":\"Zo\xC3\xAB\"}", "{\"n\":\"Zo\x{eb}\"}", undef);
     $D->text_from_db(@values);

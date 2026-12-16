@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'SimpleDNSPlus::Error';
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 # Named as in HTTP::Request. It only clashes with the "method" keyword of the class feature,
 # which this distribution cannot use.

@@ -234,7 +234,7 @@ do_for_all_dbs {
             is(scalar(@sql), 2, "$family: two statements");
             like($sql[0], qr/^SELECT .* FOR UPDATE$/, "a SELECT ... FOR UPDATE of the keys");
             like($sql[1], qr/^DELETE /,               "then the DELETE");
-            unlike($sql[1], qr/ IN /, "with the same where, not the key list");
+            like($sql[1], qr/ IN \(\?, \?\)/,         "by the selected keys, not the same where");
         }
         else {
             is(scalar(@sql), 1, "$family: one statement");

@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::Simple;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -17,10 +17,10 @@ DBIx::QuickORM::WhereBuilder::Simple - Fast equality conditions.
 
 =head1 DESCRIPTION
 
-The where builder for a hashref of fields to plain values, each field equal
-to its value. It writes the same SQL as
+This where builder handles a hashref of field names to plain values. The
+condition is that each field equals its value. It writes the same SQL as
 L<DBIx::QuickORM::WhereBuilder::SQLAbstract>, without loading
-L<SQL::Abstract>. It is second in the ORM's default chain.
+L<SQL::Abstract>. It is the second builder in the ORM's default C<where_builders> list.
 
 =head1 SYNOPSIS
 
@@ -46,7 +46,7 @@ B<NOTES:>
 
 =item 1.
 
-An undef value means C<IS NULL>.
+If a value is undef, the condition is C<IS NULL>.
 
 =item 2.
 
@@ -73,7 +73,7 @@ B<Arguments:>
 
 =item 1.
 
-$where - Required: The handle's C<where>.
+$where - Required: The condition given to C<where()> on the handle.
 
 =back
 
@@ -158,7 +158,8 @@ sub build_where {
 
     return ('', []) unless @sql;
 
-    # The parentheses SQL::Abstract writes, so both give the same statement.
+    # Use the parentheses that SQL::Abstract wraps around the clauses, so both WHERE builders produce the same
+    # statement.
     return (@sql == 1 ? "( $sql[0] )" : '( ( ' . join(' AND ' => @sql) . ' ) )', \@binds);
 }
 

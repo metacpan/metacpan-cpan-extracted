@@ -1,5 +1,15 @@
 Revision history for Perl extension App-nup
 
+2.02 2026-12-16T07:44:48Z
+
+    - -d is a level, as that of mdee: -d shows what nup and up.pm
+      decide (the mode, the layout, the pager, the highlight and its
+      style), and -dd the commands as well.  -n quotes the command,
+      and -dn shows the pipeline which up.pm makes, without running
+      it (up.pm --debug and --dryrun)
+    - With -A, -L is turned off when only one column fits, and the
+      page mode as well (MANPAGER='nup -A -L')
+
 2.01 2026-12-14T15:42:35Z
 
     - The colors of the highlight are those of Text::ANSI::Highlight

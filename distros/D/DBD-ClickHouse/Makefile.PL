@@ -7,7 +7,7 @@ WriteMakefile(
     NAME             => 'DBD::ClickHouse',
     VERSION_FROM     => 'lib/DBD/ClickHouse.pm',
     ABSTRACT_FROM    => 'lib/DBD/ClickHouse.pm',
-    AUTHOR           => 'Mike Schienle <mschienle@cpan.org>',
+    AUTHOR           => 'Mike Schienle <mgs@customvisuals.com>',
     LICENSE          => 'perl_5',
     MIN_PERL_VERSION => '5.016',
     PREREQ_PM        => {
@@ -41,14 +41,14 @@ WriteMakefile(
             },
         },
         provides       => {
-            q{DBD::ClickHouse}         => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.13} },
-            q{DBD::ClickHouse::dr}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.13} },
-            q{DBD::ClickHouse::db}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.13} },
-            q{DBD::ClickHouse::st}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.13} },
-            q{DBD::ClickHouse::Format} => { file => q{lib/DBD/ClickHouse/Format.pm},  version => q{0.13} },
-            q{DBD::ClickHouse::HTTP}   => { file => q{lib/DBD/ClickHouse/HTTP.pm},    version => q{0.13} },
-            q{DBD::ClickHouse::Parser} => { file => q{lib/DBD/ClickHouse/Parser.pm},  version => q{0.13} },
-            q{DBD::ClickHouse::Types}  => { file => q{lib/DBD/ClickHouse/Types.pm},   version => q{0.13} },
+            q{DBD::ClickHouse}         => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
+            q{DBD::ClickHouse::dr}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
+            q{DBD::ClickHouse::db}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
+            q{DBD::ClickHouse::st}     => { file => q{lib/DBD/ClickHouse.pm},         version => q{0.14} },
+            q{DBD::ClickHouse::Format} => { file => q{lib/DBD/ClickHouse/Format.pm},  version => q{0.14} },
+            q{DBD::ClickHouse::HTTP}   => { file => q{lib/DBD/ClickHouse/HTTP.pm},    version => q{0.14} },
+            q{DBD::ClickHouse::Parser} => { file => q{lib/DBD/ClickHouse/Parser.pm},  version => q{0.14} },
+            q{DBD::ClickHouse::Types}  => { file => q{lib/DBD/ClickHouse/Types.pm},   version => q{0.14} },
         },
         # Internal helper classes inside HTTP.pm (no $VERSION of their own).
         no_index       => {

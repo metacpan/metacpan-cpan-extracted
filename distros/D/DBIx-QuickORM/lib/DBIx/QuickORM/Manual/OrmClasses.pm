@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::OrmClasses;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -31,7 +31,7 @@ F<lib/My/App.pm>:
     use DBIx::QuickORM::DSL ':orm';
 
     orm {
-        row_class 'My::App::Row';    # every table's rows, unless a table names its own
+        row_class 'My::App::Row';    # the row class for every table that does not set a row class
 
         table posts => sub {
             default_fields qw/title status/;    # and the primary key
@@ -56,11 +56,11 @@ The ORM gets its fields from the database scan. A C<schema> block declares colum
 
 =item 2.
 
-The C<orm> block takes these keywords: C<row_class>, C<autotype>, C<append_autotype>, C<auto_omit>, C<retain_cache>, C<tables>, and C<override(%args)> for any other C<new()> argument except the connection ones.
+The C<orm> block takes these keywords: C<row_class>, C<autotype>, C<append_autotype>, C<auto_omit>, C<retain_cache>, C<read_back>, C<multi_statements>, C<tables>, and C<override(%args)> for any other C<new()> argument except the connection arguments.
 
 =item 3.
 
-A C<table> or C<view> sub takes these keywords: C<omit>, C<default_fields>, C<type>, C<fk>, C<pk>, C<row_class>, C<elective>, and C<schema> for schema building.
+A C<table> or C<view> sub takes these keywords: C<omit>, C<default_fields>, C<type>, C<fk>, C<pk>, C<row_class>, C<elective>, C<read_back>, and C<schema> for schema building.
 
 =item 4.
 
@@ -130,7 +130,7 @@ C<new()> loads every module directly under F<My/App/>. Those with a C<table> or 
 
 =item 2.
 
-A package with both a C<table> and a C<row> is that table's row class. Importing C<:row> alone does not make it one.
+A package with both a C<table> and a C<row> block is that table's row class. Importing C<:row> does not make a row class. The package must also run a C<row> block.
 
 =item 3.
 
@@ -138,7 +138,7 @@ The ORM croaks if one table is defined in two places (the C<orm> block and a cla
 
 =item 4.
 
-C<:table> and C<:view> never share a package. C<:orm> shares one with none of C<:table>, C<:view>, and C<:row>.
+A package cannot import both C<:table> and C<:view>. A package that imports C<:orm> cannot import C<:table>, C<:view>, or C<:row>. The import croaks in both cases.
 
 =back
 
@@ -149,9 +149,9 @@ C<:table> and C<:view> never share a package. C<:orm> shares one with none of C<
         omit        => {users => ['prefs', 'email']},    # replaces My::App::Users' omit, for this ORM only
     );
 
-Settings apply from lowest to highest precedence: the C<orm> block's
-keywords, its C<override>, the tables (inline or in classes), and the
-arguments to C<new()>.
+Settings apply from lowest to highest precedence: the keywords in the C<orm>
+block, C<override> in the C<orm> block, the tables (inline or in classes),
+and the arguments to C<new()>.
 
 B<NOTES:>
 
@@ -159,11 +159,11 @@ B<NOTES:>
 
 =item 1.
 
-C<omit>, C<default_fields>, and C<row_classes> merge per table. A higher entry for a table replaces the whole lower entry for that table.
+C<omit>, C<default_fields>, C<pks>, C<row_classes>, and C<read_back> merge per table. A higher entry for a table replaces the whole lower entry for that table.
 
 =item 2.
 
-C<omit> and C<default_fields> count as one setting, so a higher entry of either one replaces both.
+C<omit> and C<default_fields> count as one setting, so a higher entry for either replaces both.
 
 =item 3.
 

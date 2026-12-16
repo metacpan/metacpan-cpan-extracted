@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::WhereBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Role::Tiny;
 
@@ -12,7 +12,7 @@ use Role::Tiny;
 
 =head1 NAME
 
-DBIx::QuickORM::Role::WhereBuilder - The role a where builder composes.
+DBIx::QuickORM::Role::WhereBuilder - The role composed by where builders.
 
 =head1 DESCRIPTION
 
@@ -104,11 +104,11 @@ A builder is a class or an object. The chain calls the methods on it as given.
 
 =item 5.
 
-C<and()> and C<or()> on a handle combine conditions in the syntax of the SQL builder. So a form that only your builder knows reaches it only through C<where()>.
+C<and()> and C<or()> on a handle combine conditions in the syntax of the SQL builder. Pass a form that only your builder accepts to C<where()>, not to C<and()> or C<or()>.
 
 =item 6.
 
-A custom form that selects nothing, such as C<< {ids => []} >>, must render a false condition, never an empty string. An empty string means no WHERE, so C<update()> or C<delete()> would touch every row.
+When a custom form selects nothing, such as C<< {ids => []} >>, the builder must return a false condition, never an empty string. An empty string means no WHERE, so C<update()> or C<delete()> would touch every row.
 
 =back
 
@@ -155,7 +155,7 @@ B<Arguments:>
 
 =item 1.
 
-$where - Required: A C<where> this builder said it can build.
+$where - Required: A C<where> for which C<can_build_where()> returned true.
 
 =item 2.
 
@@ -169,7 +169,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =over 4
 
-=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, how the handle wants an arrayref of values under a field written. A builder with no such form ignores it.
+=item * arrays_as => $as - Optional: Controls how an arrayref of values for one field is written. It is C<'in'> or C<'or'>. A builder with no such form ignores it.
 
 =back
 
@@ -191,7 +191,7 @@ Return an empty string for no condition.
 
 =item 2.
 
-Each bind is C<[$field, $value]>. The field decides how the value is bound. If the field is undef, the value is bound without a type.
+Each bind is C<[$field, $value]>. The value is bound with the type of that field. If the field is undef, the value is bound without a type.
 
 =back
 

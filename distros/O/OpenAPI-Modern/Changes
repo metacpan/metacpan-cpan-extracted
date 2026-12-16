@@ -1,5 +1,22 @@
 Revision history for OpenAPI-Modern
 
+0.156     2026-12-15 17:19:29Z
+          - improved syntax checking of the "discriminator", "examples",
+            "externalDocs" and "xml" keywords
+          - improved document upgrading:
+            - fixed issues when upgrading a document (via the programmatic
+              path, not "openapi-validate")
+            - in "openapi-validate", errors in the upgraded document are
+              printed (this would be a bug that should be reported)
+            - from 3.0, 3.1 -> 3.2:
+              - clean up empty "responses" objects, which may occur in "POST",
+                "PUT" or "PATCH" descriptions after removing unneeded fields
+              - deprecated "example" -> "examples"
+              - deprecated "xml/attribute", "xml/wrapped" -> "xml/nodeType"
+            - from 3.0 -> 3.1, 3.2:
+              - now simplifying a "$ref" that no longer needs to be contained
+                in an "allOf"
+
 0.155     2026-12-14 01:10:07Z
           - fix a syntax issue seen on older perls
 

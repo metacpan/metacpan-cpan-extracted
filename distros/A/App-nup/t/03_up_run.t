@@ -300,14 +300,14 @@ SH
     # -o writes the pages as without --lateral
     use File::Temp ();
     my $dir = File::Temp::tempdir(CLEANUP => 1);
-    my $out = sub {
+    my $written = sub {
         run("-Mup @_ -o $dir/out.txt -S20 -- seq 100");
         open my $fh, '<', "$dir/out.txt" or return '';
         local $/; scalar <$fh>;
     };
-    my $plain = $out->();
+    my $plain = $written->();
     isnt($plain, '', '-o writes the text');
-    is($out->('--lateral'), $plain, '--lateral is ignored with -o');
+    is($written->('--lateral'), $plain, '--lateral is ignored with -o');
 };
 
 # -w (--width) is the width of the screen: the panes are made in it, as
@@ -463,5 +463,71 @@ subtest 'highlight' => sub {
 };
 
 like run('-Mup --geometry -- echo hello')->stdout, qr/\A\d+ \d+ tty\n\z/, '--geometry on the terminal';
+
+# --debug=N tells the decisions on stderr, and --dryrun prints the
+# pipeline on stdout and runs nothing
+subtest 'debug and dryrun' => sub {
+    local $ENV{NUP_PAGER} = 'less';
+    my $r = run_apart('-Mup --debug=1 --dryrun -C2 -- ansicolumn FILE');
+    is $r->status, 0, 'dryrun: status 0';
+    like $r->stdout, qr/\Aansicolumn .*-C2 .*FILE \\\n    \| less\b/, 'file view: the pipeline';
+    like $r->stderr, qr/^debug: .*cols=2\b/m, 'the columns';
+    like $r->stderr, qr/^debug: .*device=tty\b/m, 'the device';
+    like $r->stderr, qr/^debug: .*pager=/m, 'the pager';
+    like $r->stderr, qr/^ac_opts: '-C2'$/m, 'ac_opts one by one';
+    unlike $r->stderr, qr/^debug: command:/m, 'no command at level 1';
+
+    like run_apart('-Mup --debug=2 --dryrun -- ansicolumn FILE')->stderr,
+        qr/^debug: command: ansicolumn /m, 'the command at level 2';
+
+    $r = run_apart('-Mup --dryrun -- sh -c "echo RAN >&2"');
+    unlike $r->stderr, qr/RAN/, 'command mode: the command does not run';
+    like $r->stdout, qr/\Ash -c 'echo RAN >&2' \\\n    \| ansicolumn .* \\\n    \| less/,
+        'command mode: the pipeline';
+    is $r->stderr, '', 'no debug lines without --debug';
+
+    $r = run_apart('-Mup --dryrun --no-pager -- ansicolumn FILE');
+    unlike $r->stdout, qr/\|/, 'no pager: one stage';
+
+    $r = run_apart('-Mup --debug=1 --dryrun --geometry -- echo hello');
+    is $r->stdout, '', '--geometry with --dryrun: no size';
+    like $r->stderr, qr/^debug: term=\d+x\d+ /m, '--geometry: the decisions';
+    $r = run_apart('-Mup --debug=1 --geometry -- echo hello');
+    like $r->stdout, qr/\A\d+ \d+ tty\n\z/, '--geometry with --debug: the size';
+    like $r->stderr, qr/^debug: term=/m, '--geometry with --debug: the decisions';
+
+    SKIP: {
+        skip 'no Text::ANSI::Highlight', 3
+            unless eval { require Text::ANSI::Highlight; 1 };
+        local $ENV{TERM_BGCOLOR} = '#FFFFFF';
+        like run_apart('-Mup --debug=1 --dryrun --highlight=pandoc -- ansicolumn FILE')->stderr,
+            qr/^debug: highlight=pandoc io=\d style=ajisai background=light\b/m,
+            'light: ajisai';
+        local $ENV{TERM_BGCOLOR} = '#282C34';
+        like run_apart('-Mup --debug=1 --dryrun --highlight=pandoc -- ansicolumn FILE')->stderr,
+            qr/^debug: highlight=pandoc .*style=hydrangea background=dark\b/m,
+            'dark: hydrangea';
+        like run_apart('-Mup --debug=1 --dryrun --highlight=pandoc:haddock -- ansicolumn FILE')->stderr,
+            qr/^debug: highlight=pandoc .*style=haddock\b/m, 'a style given';
+    }
+};
+
+# -A with -L: one column has nothing to put on the right, and -L is
+# turned off, so that -A takes the pages away (MANPAGER='nup -A -L')
+subtest 'auto-paginate with lateral' => sub {
+    my $r = run_apart('-Mup --debug=1 --dryrun -A -L -w 80 -- ansicolumn FILE');
+    like $r->stderr, qr/^debug: paginate=0 \(-A with one column\) lateral=0 /m,
+        'one column: no pages, no -L';
+    like $r->stdout, qr/ -C1 .*--no-page /, 'ansicolumn in one column without pages';
+    unlike $r->stdout, qr/--shift/, 'less without the shift';
+    like $r->stdout, qr/--mark LEFT_END= --mark RIGHT_END= FILE/,
+        'no mark of the ends of the row';
+    $r = run_apart('-Mup --debug=1 --dryrun -A -L -w 200 -- ansicolumn FILE');
+    like $r->stderr, qr/^debug: paginate=1 \(--lateral\) lateral=1 /m,
+        'two columns: -L is kept';
+    $r = run_apart('-Mup --debug=1 --dryrun -L -w 80 -- ansicolumn FILE');
+    like $r->stderr, qr/^debug: paginate=1 \(--lateral\) lateral=1 /m,
+        'without -A: -L is kept in one column';
+};
 
 done_testing;

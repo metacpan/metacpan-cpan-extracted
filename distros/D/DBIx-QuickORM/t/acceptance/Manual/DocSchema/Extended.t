@@ -47,7 +47,7 @@ CREATE TABLE comments (
     id         INTEGER    GENERATED,
 
     post_id    INTEGER    NOT NULL,
-    -- no FOREIGN KEY: a key the database does not know
+    -- no FOREIGN KEY: this key is not declared in the database
     user_id    INTEGER    NOT NULL,
     body       TEXT       NOT NULL,
 
@@ -91,7 +91,7 @@ CREATE TABLE audit_log (
     action       TEXT                                      NOT NULL
 );
 
--- a view, with no primary key the database knows
+-- a view, which has no primary key in the database
 CREATE VIEW popular_posts AS SELECT id, title, views FROM posts WHERE views >= 100;
 EOT
 
@@ -134,7 +134,7 @@ orm {
     table comments => schema {
         column id      => sub { db_type 'integer'; primary_key; identity };
         column post_id => sub { db_type 'integer'; not_null;    references 'posts', 'id' };
-        # no references: a key the database does not know
+        # no references: this key is not declared in the database
         column user_id => sub { db_type 'integer'; not_null };
         column body    => sub { db_type 'text';    not_null };
     };
@@ -165,7 +165,7 @@ orm {
         schema_sql any => $AUDIT_LOG;
     };
 
-    # a view: pk names the key, which the database does not know
+    # a view: pk sets its primary key, which the database does not declare
     view popular_posts => sub {
         pk 'id';
         schema { view_sql any => 'SELECT id, title, views FROM posts WHERE views >= 100', depends => ['posts'] };

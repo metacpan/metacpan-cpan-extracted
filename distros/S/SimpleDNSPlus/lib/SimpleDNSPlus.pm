@@ -27,7 +27,7 @@ use parent qw(
   SimpleDNSPlus::Operations::Zones
 );
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 my $CHECK = 'SimpleDNSPlus::Arguments';
 
@@ -182,7 +182,7 @@ SimpleDNSPlus - Client for the HTTP API of the Simple DNS Plus server
 
 =head1 VERSION
 
-Version 4.00.
+Version 4.01.
 
 =head1 SYNOPSIS
 
@@ -513,7 +513,7 @@ All of them have C<message>, the text without the file and the line.
 
 =head2 Basic and Digest
 
-Simple DNS Plus 5.0 and 5.2 ask for Basic authentication and have nothing else. From 5.3
+Simple DNS Plus 5.0 to 5.2 ask for Basic authentication and have nothing else. From 5.3
 on, the options of the server say what it asks for: Basic, Digest, Integrated Windows
 authentication, or nothing. The module answers Basic and Digest, whichever the server asks
 for, and each was tried on every version that has it.
@@ -530,7 +530,7 @@ status 401, and its message says what the server asked for.
 Simple DNS Plus 5.3 and later serve the HTTP API over HTTPS when the "URL prefix" in their
 options begins with C<https://> and Windows has a certificate bound to that port
 (C<netsh http add sslcert>): the server has no setting of its own for the certificate. 5.0
-and 5.2 have plain HTTP only. The module was tried over HTTPS against 5.3, 6.0, 8.0 and 9.1.
+to 5.2 have plain HTTP only. The module was tried over HTTPS against 5.3, 6.0, 8.0 and 9.1.
 
 The certificate of the server is checked, as L<LWP::UserAgent> does. When it is signed by an
 authority of your own, or by the server itself, say what to trust:
@@ -549,7 +549,7 @@ module reads it. Some proxies hand that header on, as Apache does. Others replac
 their own, as nginx does unless its configuration has C<proxy_pass_header Server;>.
 
 When the header does not say, the module asks once for the server's configuration,
-C<GET /getconfig>, which says the version on 5.2 to 8.0. Some servers say it in neither
+C<GET /getconfig>, which says the version on 5.1 to 8.0. Some servers say it in neither
 place:
 
 =over
@@ -571,13 +571,13 @@ warns, once for each object, and recommends stating C<server_version>.
 
 With C<server_version> given to L</new>, none of this is asked or assumed.
 
-=head2 Versions 5.0 and 5.2 authenticate the connection, not each request
+=head2 Versions 5.0 to 5.2 authenticate the connection, not each request
 
-This is how those two versions of Simple DNS Plus behave with any client. It is not
+This is how those versions of Simple DNS Plus behave with any client. It is not
 something this module does, and nothing in it can change it. It is written here because
 whoever puts such a server behind a proxy needs to know.
 
-Simple DNS Plus 5.0 and 5.2 check the user name and the password of a request, and once
+Simple DNS Plus 5.0 to 5.2 check the user name and the password of a request, and once
 one request on a connection had the right ones, they answer every later request on that
 connection: without credentials, or with wrong ones. Versions 5.3 to 9.1 check every
 request.
@@ -587,7 +587,7 @@ client's own. Behind a reverse proxy it does. A proxy that keeps its connections
 server open, and uses them again for whoever asks next, hands an authenticated connection
 to other clients. Apache does that unless told otherwise. With it in front of a 5.0 and of
 a 5.2, after a single authenticated request everybody was answered, with no password at
-all.
+all. A 5.1 was not tried behind it.
 
 If you run one of those versions behind a proxy, do one of these:
 

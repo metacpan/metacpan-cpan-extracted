@@ -22,6 +22,7 @@ t/007_autosave.t
 t/008_authenticated_encryption.t
 t/009_security.t
 t/010_mozilla_save.t
+t/011_security_followup.t
 t/090_coverage.t
 t/091_pod.t
 t/092_manifest.t

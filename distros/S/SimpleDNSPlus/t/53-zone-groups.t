@@ -23,10 +23,11 @@ sub groups {
 
 subtest 'through the API v. 1' => sub {
   my %recorded = (
-    '5.2'       => [[],            groups(5 => 'Capture group', 6 => 'Capture renamed')],
-    '5.3'       => [[],            groups(4 => 'capture group', 5 => 'capture renamed')],
-    '6.0'       => [[],            groups(5 => 'Capture group', 6 => 'Capture renamed')],
-    '8.0'       => [[api => 'v1'], groups(2 => 'Capture group', 3 => 'Capture renamed')],
+    '5.1'       => [[],            groups(13 => 'Capture group', 14 => 'Capture renamed')],
+    '5.2'       => [[],            groups(5  => 'Capture group', 6  => 'Capture renamed')],
+    '5.3'       => [[],            groups(4  => 'capture group', 5  => 'capture renamed')],
+    '6.0'       => [[],            groups(5  => 'Capture group', 6  => 'Capture renamed')],
+    '8.0'       => [[api => 'v1'], groups(2  => 'Capture group', 3  => 'Capture renamed')],
     '9.1-v1-on' => [
       [api => 'v1', server_version => '9.1.117'],
       groups(1 => 'Capture group', 2 => 'Capture renamed')

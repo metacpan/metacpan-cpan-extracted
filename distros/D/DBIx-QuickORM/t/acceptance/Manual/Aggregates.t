@@ -122,7 +122,7 @@ do_for_pg {
         my $text = $signups->raw_field('newest');                    # the value as fetched
 
         my $span = $orm->handle('users')->fields({
-            # like takes the type and keys of created
+            # this field takes the type and keys of created
             first => {
                 sql  => sql("date_trunc('day', MIN(created))"),
                 like => 'created',
@@ -154,12 +154,12 @@ do_for_pg {
             joined => [any_value => 'created'],
         })->order_by('name')->all;
 
-        my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, like created
+        my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, since any_value keeps created's type
 
         is($year, 2024, "any_value keeps the type once listed in like_aggregates");
     }
 
-    # OVER A JOIN
+    # AGGREGATES OVER A JOIN
     {
         my @by_author = $orm->handle('posts')->join('users')->group_by('users.id', 'users.name')->fields({
             name   => 'users.name',

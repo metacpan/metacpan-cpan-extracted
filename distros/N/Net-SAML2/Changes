@@ -1,5 +1,47 @@
 Revision history for Perl extension Net::SAML2.
 
+0.90 -- Tue Dec 15 20:36:01 AST 2026
+
+    [Significant Changes]
+    - Fix CVE-2026-151127: Forged Assertion inside ds:Signature is
+    returned as the trusted assertion (Reported by Lin Ao of CALab)
+    - Various TUTORIAL.md updates (@markov2)
+
+    BREAKING CHANGE: As of Release 0.86, one of cacert, cert_text or
+    insecure_trust_embedded_cert must be provided when instantiating:
+
+    - Net::SAML2::SP                     (forwards cacert to sp_post_binding)
+    - Net::SAML2::Binding::POST
+    - Net::SAML2::Object::Response
+    - Net::SAML2::Protocol::Assertion
+
+    insecure_trust_embedded_cert trusts the certificate embedded in the
+    message itself, which provides no protection against a forged Assertion.
+    It exists for test and development use only.
+
+    As of Release 0.79 the following have been changed and the old version may be
+    removed in an upcoming release (This is the last release to mention this in
+    the Changes).
+
+    - Net::SAML2::Protocol::Artifact
+        - response_to changed to in_response_to
+    - Net::SAML2::Protocol::LogoutResponse
+        - response_to changed to in_response_to
+
+    [Detailed Change Log]
+    - df52b2f CVE-2026-151127: Guard against SAML elements in Signatures
+    - be7110a Increment repo version
+    - 071b510 TUTORIAL.md: Improve the md:EntityDescriptor formating
+    - d9b26c3 TUTORIAL.md: make the variable name clearer for
+    - 4652dd5 TUTORIAL.md: fix grammar and some typos
+    - b147dc2 TUTORIAL.md: standardize the whitespace and alignment
+    - 46adc33 Simplify the calls for the Foswiki examples
+    - 569dbad Prefer URN::OASIS::SAML2 constants
+    - 982be33 Fix typo
+    - b485725 fix reference to deprecated names
+    - 6283e65 Substitute ->success for ->status eq
+    - 3e752a9 Remove the unneeded U+FFFC characters
+
 0.89 -- Fri Aug 07 13:04:03 ADT 2026
 
     [Significant Changes]

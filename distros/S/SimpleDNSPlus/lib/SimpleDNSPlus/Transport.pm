@@ -16,7 +16,7 @@ use SimpleDNSPlus::Error::Transport;
 use SimpleDNSPlus::Response;
 use SimpleDNSPlus::UserAgent;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 my $DEFAULT_TIMEOUT   = 60;
 my $UNAUTHORIZED      = 401;

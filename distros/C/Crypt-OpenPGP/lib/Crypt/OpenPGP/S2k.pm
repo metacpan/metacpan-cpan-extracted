@@ -2,7 +2,7 @@ package Crypt::OpenPGP::S2k;
 use strict;
 use warnings;
 
-our $VERSION = '1.23'; # VERSION
+our $VERSION = '1.24'; # VERSION
 
 use Crypt::OpenPGP::Buffer;
 use Crypt::OpenPGP::Digest;

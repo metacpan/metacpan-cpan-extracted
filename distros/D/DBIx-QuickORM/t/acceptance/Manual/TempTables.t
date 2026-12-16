@@ -27,7 +27,7 @@ do_for_pg {
         my $scores = $orm->temp_table(sub {
             column 'user_id' => sub { db_type 'integer'; primary_key; references 'users', 'id' };
             column 'score'   => {db_type => 'integer'};
-            column 'token'   => sub { type 'UUID' };                                                # the type picks the column type
+            column 'token'   => sub { type 'UUID' };                                                # no db_type: the column type comes from the type class
             add_index 'score';
         });
 
@@ -41,7 +41,7 @@ do_for_pg {
         my $ranks = $orm->temp_table(sub {
             my $t = shift;
             $t->add_column('user_id', {db_type => 'integer', primary_key => 1});
-            $t->add_field('rank', {db_type => 'integer'});    # the same as add_column()
+            $t->add_field('rank', {db_type => 'integer'});    # adds a column
         });
 
         my $visits = $orm->temp_table(

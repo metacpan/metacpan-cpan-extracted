@@ -1,10 +1,10 @@
 /*---------------------------------------------------------------------------
  * Module::Generic - Generic.xs
- * Version v0.3.0
+ * Version v0.3.1
  * Copyright(c) 2026 DEGUEST Pte. Ltd.
  * Author: Jacques Deguest <jack@deguest.jp>
  * Created  2026/03/07
- * Modified 2026/12/14
+ * Modified 2026/12/16
  *
  * XS implementations of the most frequently called type-inspection helpers.
  * + integration of a class loading check with _is_class_loaded
@@ -582,6 +582,44 @@ mg_clone_has_opaque_magic( SV* sv )
     return( 0 );
 }
 
+/* DBI handles are live resources, not ordinary tied hashes. An outer
+ * handle is tied to the native inner handle. Share the resource rather
+ * than cloning the tie object or opening another database connection. */
+static int
+mg_clone_is_dbi_handle( pTHX_ SV* rv )
+{
+    SV* referent;
+    MAGIC* mg;
+    if( !rv || !SvROK( rv ) )
+        return( 0 );
+    referent = SvRV( rv );
+    if( SvTYPE( referent ) != SVt_PVHV || !SvOBJECT( referent ) || !SvMAGICAL( referent ) )
+        return( 0 );
+    if( mg_clone_has_opaque_magic( referent ) )
+        return( sv_derived_from( rv, "DBI::common" ) );
+    mg = mg_find( referent, PERL_MAGIC_tied );
+    return( mg && mg->mg_obj && SvROK( mg->mg_obj ) &&
+        SvTYPE( SvRV( mg->mg_obj ) ) == SVt_PVHV && SvOBJECT( SvRV( mg->mg_obj ) ) &&
+        mg_clone_has_opaque_magic( SvRV( mg->mg_obj ) ) &&
+        sv_derived_from( rv, "DBI::common" ) && sv_derived_from( mg->mg_obj, "DBI::common" ) );
+}
+
+/* Copy the reference slot, not the handle, preserving weak references. */
+static SV*
+mg_clone_share_dbi( pTHX_ SV* rv, mg_clone_ctx* ctx )
+{
+    SV** seen = mg_clone_fetch( aTHX_ ctx, rv );
+    SV* copy;
+    if( seen )
+        return( SvREFCNT_inc( *seen ) );
+    copy = newRV_inc( SvRV( rv ) );
+    SAVEFREESV( copy );
+    mg_clone_store( aTHX_ ctx, rv, copy );
+    if( SvWEAKREF( rv ) )
+        av_push( ctx->weakrefs, SvREFCNT_inc_simple_NN( copy ) );
+    return( SvREFCNT_inc( copy ) );
+}
+
 /* Must this referent be cloned by its own class rather than by us? */
 static int
 mg_clone_needs_delegation( SV* referent )
@@ -787,6 +825,9 @@ mg_clone_elem( pTHX_ SV* e, mg_clone_ctx* ctx, int depth, int rdepth, mg_clone_q
         SV* referent = SvRV( e );
         SV* new_rv;
 
+        if( mg_clone_is_dbi_handle( aTHX_ e ) )
+            return( mg_clone_share_dbi( aTHX_ e, ctx ) );
+
         if( mg_clone_needs_delegation( referent ) )
         {
             new_rv = mg_clone_delegate( aTHX_ e, ctx, depth, rdepth, q );
@@ -928,6 +969,12 @@ mg_clone_rv_chain( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth, mg_c
         if( ( already = mg_clone_fetch( aTHX_ ctx, current ) ) )
         {
             leaf_clone = SvREFCNT_inc( *already );
+            break;
+        }
+
+        if( mg_clone_is_dbi_handle( aTHX_ current ) )
+        {
+            leaf_clone = mg_clone_share_dbi( aTHX_ current, ctx );
             break;
         }
 
@@ -1198,6 +1245,9 @@ mg_clone_sv( pTHX_ SV* ref, mg_clone_ctx* ctx, int depth, int rdepth )
     /* depth == 0 means share, and must win over the iterative fallback. */
     if( depth == 0 )
         return( SvREFCNT_inc( ref ) );
+
+    if( mg_clone_is_dbi_handle( aTHX_ ref ) )
+        return( mg_clone_share_dbi( aTHX_ ref, ctx ) );
 
     if( rdepth > MG_CLONE_MAX_DEPTH )
     {

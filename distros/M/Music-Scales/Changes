@@ -1,5 +1,13 @@
 Revision history for Perl module Music::Scales
 
+0.15 2026-12-15 13:43:59
+	- Remove mystery whitespace (like EOL extra spaces).
+	- Add spaces to lists of items, etc.
+	- Add double-accidental support.
+	- Modernized exporting.
+	- Vastly improved testing.
+	- Fix 6-note scales.
+
 0.14 2026-12-14 20:23:36
 	- Do not export anything by default anymore.
 	- Fixed ancient bug: https://rt.cpan.org/Public/Bug/Display.html?id=5170

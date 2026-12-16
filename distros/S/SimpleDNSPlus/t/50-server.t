@@ -16,6 +16,7 @@ use SimpleDNSPlus::Transport;
 
 my %RECORDED = (
   '5.0' => ['5.0.125.0', 'v1'],
+  '5.1' => ['5.1.138.0', 'v1'],
   '5.2' => ['5.2.129.0', 'v1'],
   '5.3' => ['5.3.104.0', 'v1'],
   '6.0' => ['6.0.120.0', 'v1'],
@@ -157,7 +158,7 @@ subtest 'versions are compared number by number' => sub {
 
 subtest 'behind a proxy that replaces the Server header, the configuration says the version' =>
   sub {
-  my %behind = map { $_ => $RECORDED{$_} } qw(5.2 5.3 6.0 8.0);
+  my %behind = map { $_ => $RECORDED{$_} } qw(5.1 5.2 5.3 6.0 8.0);
   for my $name (sort keys %behind) {
     my ($version, $api) = @{ $behind{$name} };
     my $replay = Local::Replay->new(server => $name, group => 'detect', behind => $NGINX);

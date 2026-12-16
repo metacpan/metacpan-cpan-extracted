@@ -42,7 +42,7 @@ sub request_arguments {
 subtest 'what is recorded' => sub {
   is_deeply(
     [Local::Replay->servers],
-    [qw(5.0 5.2 5.3 6.0 8.0 8.0-v1-off 9.1 9.1-v1-on)],
+    [qw(5.0 5.1 5.2 5.3 6.0 8.0 8.0-v1-off 9.1 9.1-v1-on)],
     'the servers'
   );
 

@@ -19,11 +19,11 @@ App::makefilepl2cpanfile - Convert Makefile.PL to a cpanfile automatically
 
 =head1 VERSION
 
-This document describes App::makefilepl2cpanfile version 0.07.
+This document describes App::makefilepl2cpanfile version 0.08.
 
 =cut
 
-our $VERSION = '0.07';
+our $VERSION = '0.08';
 
 # -----------------------------------------------------------------------
 # Constants
@@ -108,6 +108,24 @@ Readonly::Scalar my $PAIR_RE => qr/
 	)
 	\s* => \s*
 	$VALUE_TOKEN_RE?    # $3-$5: the value, if any
+/x;
+
+# A conditional entry as written in a Makefile.PL hash:
+#
+#	($] >= 5.018 ? ('TOML::Tiny' => 0) : ()),
+#
+# Only this shape is understood: a test of $] against a plain number, and an
+# empty false branch.  SECURITY: the condition is copied to the cpanfile as
+# Perl code, so $1 and $2 may hold nothing but a fixed operator and digits.
+# Both regexes are anchored and have no nested quantifiers: they are linear.
+Readonly::Scalar my $COND_OPEN_RE => qr/
+	\A \s*+ \(?+ \s*+
+	\$\] \s*+ (>=|<=|==|!=|>|<) \s*+
+	( [0-9]++ (?: \.[0-9]++ )?+ ) \s*+
+	\? \s*+ \(
+/x;
+Readonly::Scalar my $COND_ELSE_RE => qr/
+	\) \s*+ : \s*+ \( \s*+ \) \s*+ \)?+ \s*+ ,?+ \s*+ \z
 /x;
 
 # A version number: optional 'v', ASCII digits, '.' and '_', at least one
@@ -367,6 +385,13 @@ C<'E<gt>= 1.2, E<lt> 2.0'>.  It is C<0> when there is no requirement.
 
 =item * C<comment> is the text of the C<#> comment after the entry, or
 C<undef> when there is none.
+
+=item * C<condition> is present only for an entry written as
+C<($] E<gt>= 5.018 ? ('Module' =E<gt> 0) : ())>.  It holds the test
+(C<'$] E<gt>= 5.018'>) and the F<cpanfile> line ends C<if $] E<gt>= 5.018;>,
+so the module is asked for only on the Perls that can use it.  Only a
+comparison of C<$]> with a plain number, with an empty false branch, is
+recognised; any other form is read as an ordinary, unconditional entry.
 
 =back
 
@@ -1130,6 +1155,17 @@ sub _extract_pairs {
 			$line = substr $line, 0, index($line, '#');
 		}
 
+		# ($] >= 5.018 ? ('A' => 0) : ()) makes every entry on the line
+		# conditional.  The condition is kept so that _fmt_dep can write
+		# "requires 'A' if $] >= 5.018;"; reading the entry as unconditional
+		# made a cpanfile ask for modules that the Perl in use cannot build.
+		# An empty false branch is required, or the line is read as before.
+		my $condition;
+		if ($line =~ $COND_OPEN_RE) {
+			my ($op, $num) = ($1, $2);
+			$condition = "\$] $op $num" if $line =~ $COND_ELSE_RE;
+		}
+
 		# A line may hold several entries ('A' => 0, 'B' => 0); take them all.
 		my @pairs;
 		# Opening and closing quotes must match: with ['"]...['"] the key
@@ -1156,6 +1192,7 @@ sub _extract_pairs {
 			$deps->{$phase}{$rel}{$mod} //= {
 				version => $ver,
 				comment => $i == $#pairs ? $comment : undef,
+				(defined $condition ? (condition => $condition) : ()),
 			};
 		}
 	}
@@ -1397,7 +1434,8 @@ sub _phase_entries {
 #           the optional version constraint and inline comment.
 # Entry:    $_[0] - relationship keyword (e.g. 'requires', 'recommends').
 #           $_[1] - module name string.
-#           $_[2] - entry hashref { version => ..., comment => ... }.
+#           $_[2] - entry hashref { version => ..., comment => ...,
+#                   condition => ... } (condition is optional).
 #           $_[3] - indentation prefix ('' for runtime, "\t" for phase blocks).
 # Exit:     A complete formatted line, including trailing newline.
 sub _fmt_dep {
@@ -1405,6 +1443,11 @@ sub _fmt_dep {
 
 	my $line = "${indent}$rel '$mod'";
 	$line .= ", '$entry->{version}'" if _has_version($entry->{version});
+
+	# SECURITY: only _extract_pairs sets a condition, and only from
+	# $COND_OPEN_RE (a fixed operator and digits), so it is safe to write
+	# as code.  Merged and configured entries have none.
+	$line .= " if $entry->{condition}" if defined $entry->{condition};
 
 	# Premise 1: every producer of entries stores a comment that is undef
 	# or non-empty (_extract_pairs turns an empty comment into undef; merged

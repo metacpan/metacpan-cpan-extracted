@@ -2,21 +2,23 @@ package Test2::Harness::UI::Controller::Project;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use Time::Elapsed qw/elapsed/;
 use List::Util qw/sum/;
 use Text::Xslate();
-use Test2::Harness::UI::Util qw/share_dir format_duration parse_duration is_invalid_subtest_name/;
+use DBIx::QuickORM::Value qw/sql/;
+use Test2::Harness::Util qw/looks_like_uuid/;
+use Test2::Harness::UI::Util qw/share_dir shown_error is_tz_offset day_start/;
 use Test2::Harness::UI::Response qw/resp error/;
 use Test2::Harness::Util::JSON qw/encode_json decode_json/;
-use Test2::Harness::UI::UUID qw/uuid_deflate uuid_inflate/;
 
 use parent 'Test2::Harness::UI::Controller';
-use Test2::Harness::UI::Util::HashBase;
+use Object::HashBase;
 
 sub display_duration {
-    my $dur = shift // return "N/A";
+    my $self = shift;
+    my $dur  = shift // return "N/A";
     return elapsed($dur) || sprintf('%1.1f seconds', $dur);
 }
 
@@ -26,26 +28,13 @@ sub users {
     my $self = shift;
     my ($project) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
+    my @rows = $self->orm->handle('users')->join('runs')->where({'runs.project_id' => $project->field('project_id')})->group_by('users.user_id', 'users.username')->fields({user_id => 'users.user_id', username => 'users.username'})->all;
 
-    my $query = <<"    EOT";
-        SELECT users.user_id AS user_id, users.username AS username
-          FROM users
-          JOIN runs USING(user_id)
-         WHERE runs.project_id = ?
-         GROUP BY user_id
-    EOT
-
-    my $sth = $dbh->prepare($query);
-    $sth->execute(uuid_deflate($project->project_id)) or die $sth->errstr;
-
-    my $owner = $project->owner;
+    my $owner = $project->field('owner');
     my @out;
-    for my $row (@{$sth->fetchall_arrayref // []}) {
-        my ($user_id, $username) = @$row;
-        $user_id = uuid_inflate($user_id);
-        my $is_owner = ($owner && $user_id eq $owner->user_id) ? 1 : 0;
+    for my $row (@rows) {
+        my ($user_id, $username) = $row->fields(qw/user_id username/);
+        my $is_owner = ($owner && $user_id eq $owner) ? 1 : 0;
         push @out => {user_id => $user_id, username => $username, owner => $is_owner};
     }
 
@@ -54,24 +43,17 @@ sub users {
     return \@out;
 }
 
-
 sub handle {
     my $self = shift;
     my ($route) = @_;
 
     my $req = $self->request;
-    my $it = $route->{id} or die error(404 => 'No id');
+    my $it  = $route->{id} or die error(404 => 'No id');
 
     my $n     = $route->{n}     // 25;
     my $stats = $route->{stats} // 0;
 
-    my $schema = $self->{+CONFIG}->schema;
-
-    my $project;
-    $project = $schema->resultset('Project')->single({name => $it});
-    if (my $uuid = uuid_inflate($it)) {
-        $project //= $schema->resultset('Project')->single({project_id => $uuid});
-    }
+    my $project = $self->orm->handle('projects')->where({name => $it})->first || $self->find_uuid(projects => $it);
     die error(404 => 'Invalid Project') unless $project;
 
     return $self->html($req, $project, $n)
@@ -96,7 +78,7 @@ sub html {
     my $content = $tx->render(
         'project.tx',
         {
-            project  => $project,
+            project  => $project->TO_JSON,
             base_uri => $req->base->as_string,
             n        => $n,
             users    => $self->users($project),
@@ -111,15 +93,14 @@ sub stats {
     my $self = shift;
     my ($req, $project, $n) = @_;
 
-    my $json = $req->content;
+    my $json  = $req->content;
     my $stats = decode_json($json);
 
     my $res = resp(200);
 
     $res->stream(
-        env          => $req->env,
         content_type => 'application/x-jsonl; charset=utf-8',
-        cache => 0,
+        cache        => 0,
 
         done => sub {
             return 0 if @$stats;
@@ -127,7 +108,7 @@ sub stats {
         },
 
         fetch => sub {
-            my $s = shift(@$stats) or return;
+            my $s    = shift(@$stats) or return;
             my $data = $self->build_stat($project => $s);
             return encode_json($data) . "\n";
         },
@@ -156,24 +137,32 @@ sub build_stat {
 
     return {%$stat, error => "Invalid type '$type'"} unless $VALID_TYPES{$type};
 
-    $stat->{users} //= [];
+    # The users reach where() as values, so they must be plain user ids and never structures.
+    my $users = $stat->{users} //= [];
+    return {%$stat, error => "'users' must be a list of user ids"} unless ref($users) eq 'ARRAY' && !grep { ref($_) || !looks_like_uuid($_) } @$users;
+
+    my $tz = $stat->{tz_offset};
+    return {%$stat, error => "'tz_offset' must be whole minutes from -1440 to 1440"} unless !defined($tz) || is_tz_offset($tz);
 
     eval {
         my $meth = "_build_stat_$type";
         $self->$meth($project => $stat);
         1;
-    } or return {%$stat, error => $@};
+    } or return {%$stat, error => shown_error($self->config, $@, keep_message => 1)};
 
     return $stat;
 }
 
+# Returns the start of the day as UTC. $offset is the viewer's zone in minutes behind UTC, as Date.getTimezoneOffset() returns it.
 sub parse_date {
-    my $raw = shift;
+    my $self = shift;
+    my ($raw, $offset) = @_;
 
     my ($m, $d, $y) = split '/', $raw;
-    return sprintf("%04d-%02d-%02d", $y, $m, $d);
+    return day_start($y, $m, $d, $offset);
 }
 
+# Returns the extra conditions on reporting rows that the stat's n, users, and dates ask for.
 sub get_add_query {
     my $self = shift;
     my ($project, $stat, %overrides) = @_;
@@ -185,141 +174,110 @@ sub get_add_query {
 
     my $range = $start && $end;
 
-    return ('') unless $n || @$users || $range;
+    return {} unless $n || @$users || $range;
 
-    return ("AND run_ord > (SELECT MAX(run_ord) - ? FROM runs)\n", $n)
-        unless @$users || $range;
+    my $orm        = $self->orm;
+    my $project_id = $project->field('project_id');
 
-    my @add_vals;
+    my %add;
+    $add{'reporting.user_id'} = {-in => [@$users]} if @$users;
 
-    my $user_query = 'user_id in (' . join(',' => map { '?' } @$users) . ')';
-    push @add_vals => map { uuid_deflate($_) } @$users;
+    return \%add unless $n || $range;
 
-    return ("AND $user_query\n", @add_vals) unless $n || $range;
-
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
+    # The window is a set of runs, and reporting rows match by run_id. Their run_ord can differ from the run's, as
+    # when an older Sync copied another database's.
+    my %runs = (project_id => $project_id);
 
     if ($range) {
-        my $query = <<"        EOT";
-            SELECT min(run_ord) AS min, max(run_ord) AS max
-              FROM runs
-             WHERE project_id = ?
-               AND added >= ?
-               AND added <= ?
-        EOT
+        # The end date is a whole day, so stop before the day after it. Days start at midnight in the viewer's zone.
+        $start = $self->parse_date($start, $stat->{tz_offset});
+        $end   = $self->parse_date($end,   $stat->{tz_offset})->add(days => 1);
 
-        $start = parse_date($start);
-        $end   = parse_date($end);
-
-        my $sth = $dbh->prepare($query);
-        $sth->execute(uuid_deflate($project->project_id), $start, $end) or die $sth->errstr;
-
-        my $ords = $sth->fetchrow_hashref;
-
-        my $ord_query = "run_ord >= ? AND run_ord <= ?";
-        push @add_vals => ($ords->{min}, $ords->{max});
-        return ("AND $user_query AND $ord_query", @add_vals) if @$users;
-        return ("AND $ord_query", @add_vals);
+        $runs{added} = {'>=' => $start, '<' => $end};
+    }
+    else {
+        # The oldest of the last $n runs, by these users when given. With fewer runs than that, every run counts.
+        $runs{user_id} = {-in => [@$users]} if @$users;
+        my $oldest = $orm->handle('runs')->where(\%runs)->fields(['run_ord'])->order_by({-desc => 'run_ord'})->offset($n - 1)->one or return \%add;
+        $runs{run_ord} = {'>=' => $oldest->field('run_ord')};
     }
 
-    my $query = <<"    EOT";
-        SELECT run_ord, run_id
-          FROM reporting
-         WHERE project_id = ?
-           AND $user_query
-      GROUP BY run_ord, run_id
-      ORDER BY run_ord DESC
-         LIMIT ?
-    EOT
-
-    my $sth = $dbh->prepare($query);
-    $sth->execute(uuid_deflate($project->project_id), @add_vals, $n) or die $sth->errstr;
-
-    my @ids = map { $_->[1] } @{$sth->fetchall_arrayref};
-    return ('') unless @ids;
-
-    return ("AND run_id IN (" . join(',' => map { '?' } @ids)  . ")\n", map { $_ } @ids);
+    $add{'reporting.run_id'} = {-in => $orm->handle('runs')->where(\%runs)->fields(['run_id'])};
+    return \%add;
 }
-
 
 sub _build_stat_run_list {
     my $self = shift;
     my ($project, $stat) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
+    my $orm = $self->orm;
+    my $add = $self->get_add_query($project, $stat);
 
-    my ($add_query, @add_vals) = $self->get_add_query($project, $stat);
+    my @ids = map { $_->field('run_id') } $orm->handle('reporting')->where({'reporting.project_id' => $project->field('project_id'), %$add})->group_by('run_id')->all;
 
-    my $query = <<"    EOT";
-        SELECT run_id
-          FROM reporting
-         WHERE project_id = ?
-           $add_query
-      ORDER BY run_id DESC
-    EOT
+    my @runs = $orm->handle('runs')->where({run_id => {-in => \@ids}})->order_by({-desc => 'run_ord'})->all;
 
-    my $sth = $dbh->prepare($query);
-    $sth->execute(uuid_deflate($project->project_id), @add_vals) or die $sth->errstr;
+    $stat->{runs} = Test2::Harness::UI::ORM::Table::Run->batch_json(\@runs);
+}
 
-    my @ids = map { uuid_inflate($_->[0]) } @{$sth->fetchall_arrayref};
+# Speed matters here: these aggregate the large reporting table, so keep each query one GROUP BY over reporting.
+sub _reporting_stats {
+    my $self = shift;
+    my ($project, $stat, %params) = @_;
 
-    my @items = map { $_->TO_JSON } $schema->resultset('Run')->search({run_id => {'-in' => \@ids}}, {order_by => {'-DESC' => 'run_ord'}})->all;
+    my $add = $self->get_add_query($project, $stat);
 
-    $stat->{runs} = \@items;
+    my $h = $self->orm->handle('reporting');
+    $h = $h->left_join($params{join}) if $params{join};
+
+    $h = $h->where({'reporting.project_id' => $project->field('project_id'), %{$params{where}}, %$add})->group_by(@{$params{group_by}})->fields($params{fields});
+    $h = $h->order_by($params{order_by}) if $params{order_by};
+
+    return $h->data_only->all;
 }
 
 sub _build_stat_expensive_files {
     my $self = shift;
     my ($project, $stat) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
-
-    my ($add_query, @add_vals) = $self->get_add_query($project, $stat);
-
-    my $query = <<"    EOT";
-        SELECT test_files.filename      AS filename,
-               SUM(duration)            AS total_duration,
-               AVG(duration)            AS average_duration,
-               COUNT(DISTINCT(run_ord)) AS runs,
-               COUNT(duration)          AS tries,
-               COUNT(DISTINCT(user_id)) AS users,
-               SUM(pass)                AS pass,
-               SUM(fail)                AS fail,
-               SUM(retry)               AS retry,
-               SUM(abort)               AS abort
-          FROM reporting
-     LEFT JOIN test_files USING(test_file_id)
-         WHERE project_id    = ?
-           AND subtest      IS     NULL
-           AND test_file_id IS NOT NULL
-           $add_query
-      GROUP BY filename
-    EOT
-
-    my $sth = $dbh->prepare($query);
-    $sth->execute(uuid_deflate($project->project_id), @add_vals) or die $sth->errstr;
+    my @cols = qw/filename total_duration average_duration runs tries users pass fail retry abort/;
+    my @data = $self->_reporting_stats(
+        $project, $stat,
+        join     => 'test_files',
+        where    => {'reporting.subtest' => undef, 'reporting.test_file_id' => {'!=' => undef}},
+        group_by => ['test_files.filename'],
+        fields   => {
+            filename         => 'test_files.filename',
+            total_duration   => sql('SUM(reporting.duration)'),
+            average_duration => sql('AVG(reporting.duration)'),
+            runs             => sql('COUNT(DISTINCT(reporting.run_id))'),
+            tries            => sql('COUNT(reporting.duration)'),
+            users            => sql('COUNT(DISTINCT(reporting.user_id))'),
+            pass             => sql('SUM(reporting.pass)'),
+            fail             => sql('SUM(reporting.fail)'),
+            retry            => sql('SUM(reporting.retry)'),
+            abort            => sql('SUM(reporting.abort)'),
+        },
+    );
 
     my @rows;
-    for my $row (sort { $b->[1] <=> $a->[1] } @{$sth->fetchall_arrayref}) {
+    for my $row (sort { $b->[1] <=> $a->[1] } map { [@{$_}{@cols}] } @data) {
         splice(
             @$row, 6, 0,
             int($row->[6] / $row->[4] * 100) . '%',
             int($row->[7] / $row->[4] * 100) . '%',
         );
-        $row->[1] = {formatted => display_duration($row->[1]), raw => $row->[1]};
-        $row->[2] = {formatted => display_duration($row->[2]), raw => $row->[2]};
+        $row->[1] = {formatted => $self->display_duration($row->[1]), raw => $row->[1]};
+        $row->[2] = {formatted => $self->display_duration($row->[2]), raw => $row->[2]};
         unshift @$row => {};
         push @rows => $row;
     }
 
     $stat->{table} = {
-        class => 'expense',
+        class    => 'expense',
         sortable => 1,
-        header => ['Test File', 'Total Time', 'Average Time', 'Runs', 'Jobs', 'Users', 'Pass Rate', 'Failure Rate', 'Passes', 'Fails', 'Retries', 'Aborts'],
-        rows => \@rows,
+        header   => ['Test File', 'Total Time', 'Average Time', 'Runs', 'Jobs', 'Users', 'Pass Rate', 'Failure Rate', 'Passes', 'Fails', 'Retries', 'Aborts'],
+        rows     => \@rows,
     };
 }
 
@@ -327,52 +285,44 @@ sub _build_stat_expensive_subtests {
     my $self = shift;
     my ($project, $stat) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
-
-    my ($add_query, @add_vals) = $self->get_add_query($project, $stat);
-
-    my $query = <<"    EOT";
-        SELECT test_files.filename      AS filename,
-               subtest                  AS subtest,
-               SUM(duration)            AS total_duration,
-               AVG(duration)            AS average_duration,
-               COUNT(DISTINCT(run_ord)) AS runs,
-               COUNT(duration)          AS tries,
-               COUNT(DISTINCT(user_id)) AS users,
-               SUM(pass)                AS pass,
-               SUM(fail)                AS fail,
-               SUM(abort)               AS abort
-          FROM reporting
-     LEFT JOIN test_files USING(test_file_id)
-         WHERE project_id    = ?
-           AND subtest      IS NOT NULL
-           AND test_file_id IS NOT NULL
-           $add_query
-      GROUP BY filename, subtest
-    EOT
-
-    my $sth = $dbh->prepare($query);
-    $sth->execute(uuid_deflate($project->project_id), @add_vals) or die $sth->errstr;
+    my @cols = qw/filename subtest total_duration average_duration runs tries users pass fail abort/;
+    my @data = $self->_reporting_stats(
+        $project, $stat,
+        join     => 'test_files',
+        where    => {'reporting.subtest' => {'!=' => undef}, 'reporting.test_file_id' => {'!=' => undef}},
+        group_by => ['test_files.filename', 'reporting.subtest'],
+        fields   => {
+            filename         => 'test_files.filename',
+            subtest          => 'reporting.subtest',
+            total_duration   => sql('SUM(reporting.duration)'),
+            average_duration => sql('AVG(reporting.duration)'),
+            runs             => sql('COUNT(DISTINCT(reporting.run_id))'),
+            tries            => sql('COUNT(reporting.duration)'),
+            users            => sql('COUNT(DISTINCT(reporting.user_id))'),
+            pass             => sql('SUM(reporting.pass)'),
+            fail             => sql('SUM(reporting.fail)'),
+            abort            => sql('SUM(reporting.abort)'),
+        },
+    );
 
     my @rows;
-    for my $row (sort { $b->[2] <=> $a->[2] } @{$sth->fetchall_arrayref}) {
+    for my $row (sort { $b->[2] <=> $a->[2] } map { [@{$_}{@cols}] } @data) {
         splice(
             @$row, 7, 0,
             int($row->[7] / $row->[5] * 100) . '%',
             int($row->[8] / $row->[5] * 100) . '%',
         );
-        $row->[2] = {formatted => display_duration($row->[2]), raw => $row->[2]};
-        $row->[3] = {formatted => display_duration($row->[3]), raw => $row->[3]};
+        $row->[2] = {formatted => $self->display_duration($row->[2]), raw => $row->[2]};
+        $row->[3] = {formatted => $self->display_duration($row->[3]), raw => $row->[3]};
         unshift @$row => {};
         push @rows => $row;
     }
 
     $stat->{table} = {
-        class => 'expense',
+        class    => 'expense',
         sortable => 1,
-        header => ['Test File', 'Subtest', 'Total Time', 'Average Time', 'Runs', 'Jobs', 'Users', 'Pass Rate', 'Failure Rate', 'Passes', 'Fails', 'Aborts'],
-        rows => \@rows,
+        header   => ['Test File', 'Subtest', 'Total Time', 'Average Time', 'Runs', 'Jobs', 'Users', 'Pass Rate', 'Failure Rate', 'Passes', 'Fails', 'Aborts'],
+        rows     => \@rows,
     };
 }
 
@@ -380,49 +330,41 @@ sub _build_stat_expensive_users {
     my $self = shift;
     my ($project, $stat) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
-
-    my ($add_query, @add_vals) = $self->get_add_query($project, $stat);
-
-    my $query = <<"    EOT";
-        SELECT users.username  AS username,
-               SUM(duration)   AS total_duration,
-               AVG(duration)   AS average_duration,
-               COUNT(duration) AS runs,
-               SUM(pass)       AS pass,
-               SUM(fail)       AS fail,
-               SUM(abort)      AS abort
-          FROM reporting
-     LEFT JOIN users USING(user_id)
-         WHERE project_id = ?
-           AND job_key    IS NULL
-           AND subtest    IS NULL
-           $add_query
-      GROUP BY username
-    EOT
-
-    my $sth = $dbh->prepare($query);
-    $sth->execute(uuid_deflate($project->project_id), @add_vals) or die $sth->errstr;
+    my @cols = qw/username total_duration average_duration runs pass fail abort/;
+    my @data = $self->_reporting_stats(
+        $project, $stat,
+        join     => 'users',
+        where    => {'reporting.job_key' => undef, 'reporting.subtest' => undef},
+        group_by => ['users.username'],
+        fields   => {
+            username         => 'users.username',
+            total_duration   => sql('SUM(reporting.duration)'),
+            average_duration => sql('AVG(reporting.duration)'),
+            runs             => sql('COUNT(reporting.duration)'),
+            pass             => sql('SUM(reporting.pass)'),
+            fail             => sql('SUM(reporting.fail)'),
+            abort            => sql('SUM(reporting.abort)'),
+        },
+    );
 
     my @rows;
-    for my $row (sort { $b->[1] <=> $a->[1] } @{$sth->fetchall_arrayref}) {
+    for my $row (sort { $b->[1] <=> $a->[1] } map { [@{$_}{@cols}] } @data) {
         splice(
             @$row, 4, 0,
             int($row->[4] / $row->[3] * 100) . '%',
             int($row->[5] / $row->[3] * 100) . '%',
         );
-        $row->[1] = {formatted => display_duration($row->[1]), raw => $row->[1]};
-        $row->[2] = {formatted => display_duration($row->[2]), raw => $row->[2]};
+        $row->[1] = {formatted => $self->display_duration($row->[1]), raw => $row->[1]};
+        $row->[2] = {formatted => $self->display_duration($row->[2]), raw => $row->[2]};
         unshift @$row => {};
         push @rows => $row;
     }
 
     $stat->{table} = {
-        class => 'expense',
+        class    => 'expense',
         sortable => 1,
-        header => ['User', 'Total Time', 'Average Time', 'Runs', 'Pass Rate', 'Fail Rate', 'Passes', 'Fails', 'Aborts'],
-        rows => \@rows,
+        header   => ['User', 'Total Time', 'Average Time', 'Runs', 'Pass Rate', 'Fail Rate', 'Passes', 'Fails', 'Aborts'],
+        rows     => \@rows,
     };
 }
 
@@ -430,56 +372,51 @@ sub _build_stat_user_summary {
     my $self = shift;
     my ($project, $stat) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
+    my @data = $self->_reporting_stats(
+        $project, $stat,
+        where    => {},
+        group_by => ['has_file', 'has_subtest'],
+        fields   => {
+            total_duration    => sql('SUM(duration)'),
+            average_duration  => sql('AVG(duration)'),
+            runs              => sql('COUNT(DISTINCT(run_id))'),
+            users             => sql('COUNT(DISTINCT(user_id))'),
+            pass              => sql('SUM(pass)'),
+            fail              => sql('SUM(fail)'),
+            retry             => sql('SUM(retry)'),
+            abort             => sql('SUM(abort)'),
+            has_file          => sql('CASE WHEN test_file_id IS NULL THEN FALSE ELSE TRUE END'),
+            has_subtest       => sql('CASE WHEN subtest      IS NULL THEN FALSE ELSE TRUE END'),
+            total_subtests    => sql('COUNT(subtest)'),
+            total_test_files  => sql('COUNT(test_file_id)'),
+            unique_subtests   => sql('COUNT(DISTINCT(subtest))'),
+            unique_test_files => sql('COUNT(DISTINCT(test_file_id))'),
+        },
+    );
 
-    my ($add_query, @add_vals) = $self->get_add_query($project, $stat);
+    # Run rows have neither a file nor a subtest, job rows have a file, and subtest rows have both.
+    my %groups = map { (($_->{has_file} ? 'file' : 'none') . ($_->{has_subtest} ? '+subtest' : '') => $_) } @data;
 
-    my $query = <<"    EOT";
-        SELECT SUM(duration)            AS total_duration,
-               AVG(duration)            AS average_duration,
-               COUNT(DISTINCT(run_ord)) AS runs,
-               COUNT(DISTINCT(user_id)) AS users,
-               SUM(pass)                AS pass,
-               SUM(fail)                AS fail,
-               SUM(retry)               AS retry,
-               SUM(abort)               AS abort,
-               CASE WHEN test_file_id IS NULL THEN FALSE ELSE TRUE END AS has_file,
-               CASE WHEN subtest      IS NULL THEN FALSE ELSE TRUE END AS has_subtest,
-               COUNT(subtest) AS total_subtests,
-               COUNT(test_file_id) AS total_test_files,
-               COUNT(DISTINCT(subtest)) AS unique_subtests,
-               COUNT(DISTINCT(test_file_id)) AS unique_test_files
-          FROM reporting
-         WHERE project_id    = ?
-           $add_query
-      GROUP BY has_file, has_subtest
-      ORDER BY has_File, has_subtest
-    EOT
-
-    my $sth = $dbh->prepare($query);
-    $sth->execute(uuid_deflate($project->project_id), @add_vals) or die $sth->errstr;
-
-    my $runs = $sth->fetchrow_hashref;
+    my $runs = $groups{none} // {};
 
     return $stat->{text} = "No run data." unless $runs->{runs};
 
-    my $jobs = $sth->fetchrow_hashref;
-    my $subs = $sth->fetchrow_hashref;
+    my $jobs = $groups{file}           // {};
+    my $subs = $groups{'file+subtest'} // {};
 
     $stat->{pair_sets} = [];
 
     push @{$stat->{pair_sets}} => [
         ['User Summary'],
         ["Total unique users"    => $runs->{users} // 0],
-        ["Average time per user" => display_duration(($runs->{total_duration} // 0) / $runs->{users})],
+        ["Average time per user" => $self->display_duration(($runs->{total_duration} // 0) / $runs->{users})],
         ["Average runs per user" => $runs->{runs} / $runs->{users}],
     ] if $runs->{runs} && $runs->{users};
 
     push @{$stat->{pair_sets}} => [
         ['Run Summary'],
-        ["Total time spent running tests" => display_duration($runs->{total_duration}   // 0)],
-        ["Average time per test run"      => display_duration($runs->{average_duration} // 0)],
+        ["Total time spent running tests" => $self->display_duration($runs->{total_duration}   // 0)],
+        ["Average time per test run"      => $self->display_duration($runs->{average_duration} // 0)],
         ["Total runs"            => $runs->{runs}  // 0],
         ["Total incomplete runs" => $runs->{abort} // 0],
         ["Total passed runs"     => $runs->{pass}  // 0],
@@ -488,7 +425,7 @@ sub _build_stat_user_summary {
 
     push @{$stat->{pair_sets}} => [
         ['Job Summary'],
-        ["Average time per job"    => display_duration($runs->{total_duration} / $jobs->{total_test_files})],
+        ["Average time per job"    => $self->display_duration($jobs->{total_duration} / $jobs->{total_test_files})],
         ["Total unique test files" => $jobs->{unique_test_files} // 0],
         ["Total jobs executed"     => $jobs->{total_test_files}  // 0],
         ["Total passed files"      => $jobs->{pass}              // 0],
@@ -498,7 +435,7 @@ sub _build_stat_user_summary {
 
     push @{$stat->{pair_sets}} => [
         ['Subtest Summary'],
-        ["Average time per subtest" => display_duration($subs->{total_duration} / $subs->{total_subtests})],
+        ["Average time per subtest" => $self->display_duration($subs->{total_duration} / $subs->{total_subtests})],
         ["Total unique subtests"    => $subs->{unique_subtests} // 0],
         ["Total subtests executed"  => $subs->{total_subtests}  // 0],
         ["Total passed subtests"    => $subs->{pass}            // 0],
@@ -511,30 +448,14 @@ sub _build_stat_uncovered {
     my $self = shift;
     my ($project, $stat) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-
-    my $users = $stat->{users};
-    my $field = $schema->resultset('RunField')->search(
-        {
-            'me.name'        => 'coverage',
-            'me.data'        => \'IS NOT NULL',
-            'run.project_id' => $project->project_id,
-            'run.has_coverage' => 1,
-            @$users ? (user_id => {'-in' => [map { uuid_deflate($_) } @$users]}) : ()
-        },
-        {
-            join     => 'run',
-            order_by => {'-DESC' => 'run.added'},
-            rows     => 1
-        },
-    )->first;
+    my $pair = $self->_coverage_fields($project, $stat)->one;
 
     return $stat->{text} = "No coverage data."
-        unless $field;
+        unless $pair;
 
-    my $untested = $field->data->{untested};
-    my $files = $untested->{files} // [];
-    my $subs  = $untested->{subs}  // {};
+    my $untested = $pair->row('run_fields')->field('data')->{untested};
+    my $files    = $untested->{files} // [];
+    my $subs     = $untested->{subs}  // {};
 
     my $data = {};
     for my $file (sort @$files, keys %$subs) {
@@ -553,33 +474,19 @@ sub _build_stat_coverage {
 
     my $n = $stat->{n};
 
-    my $schema = $self->{+CONFIG}->schema;
-
-    my $users = $stat->{users};
-    my @items = reverse $schema->resultset('RunField')->search(
-        {
-            'me.name'        => 'coverage',
-            'me.data'        => \'IS NOT NULL',
-            'run.project_id' => $project->project_id,
-            'run.has_coverage' => 1,
-            @$users ? (user_id => {'-in' => [map { uuid_deflate($_) } @$users]}) : ()
-        },
-        {
-            join     => 'run',
-            order_by => {'-DESC' => 'run.added'},
-            $n ? (rows => $n) : (),
-        },
-    )->all;
+    my $h = $self->_coverage_fields($project, $stat);
+    $h = $h->limit($n) if $n;
+    my @items = reverse map { $_->row('run_fields') } $h->all;
 
     my $labels = [];
     my $subs   = [];
     my $files  = [];
     for my $item (@items) {
-        next unless $item->data;
+        my $data = $item->field('data') or next;
         push @$labels => '';
-        my $metrics = $item->data->{metrics} // $item->data;
+        my $metrics = $data->{metrics} // $data;
         push @$files => int($metrics->{files}->{tested} / $metrics->{files}->{total} * 100) if $metrics->{files}->{total};
-        push @$subs  => int($metrics->{subs}->{tested} / $metrics->{subs}->{total} * 100) if $metrics->{subs}->{total};
+        push @$subs  => int($metrics->{subs}->{tested} / $metrics->{subs}->{total} * 100)   if $metrics->{subs}->{total};
     }
 
     return $stat->{text} = "No sub or file data."
@@ -588,37 +495,52 @@ sub _build_stat_coverage {
     $stat->{chart} = {
         type => 'line',
         data => {
-            labels => $labels,
+            labels   => $labels,
             datasets => [
                 {
-                    label => 'Subroutine Coverage',
-                    data => $subs,
-                    borderColor => 'rgb(50, 255, 50)',
+                    label           => 'Subroutine Coverage',
+                    data            => $subs,
+                    borderColor     => 'rgb(50, 255, 50)',
                     backgroundColor => 'rgb(50, 255, 50)',
                 },
                 {
-                    label => 'File Coverage',
-                    data => $files,
-                    borderColor => 'rgb(50, 50, 255)',
+                    label           => 'File Coverage',
+                    data            => $files,
+                    borderColor     => 'rgb(50, 50, 255)',
                     backgroundColor => 'rgb(50, 50, 255)',
                 }
             ],
         },
         options => {
             elements => {
-                point => { radius => 3 },
-                line =>  { borderWidth => 1 },
+                point => {radius      => 3},
+                line  => {borderWidth => 1},
             },
             scales => {
                 y => {
                     beginAtZero => \1,
-                    ticks => {
+                    ticks       => {
                         callback => 'percent',
                     },
                 },
             },
         },
     };
+}
+
+sub _coverage_fields {
+    my $self = shift;
+    my ($project, $stat) = @_;
+
+    my $users = $stat->{users};
+
+    return $self->orm->handle('run_fields')->join('runs')->where({
+        'run_fields.name'   => 'coverage',
+        'run_fields.data'   => {'!=' => undef},
+        'runs.project_id'   => $project->field('project_id'),
+        'runs.has_coverage' => 1,
+        @$users ? ('runs.user_id' => {-in => [@$users]}) : (),
+    })->order_by({-desc => 'runs.added'});
 }
 
 1;
@@ -631,24 +553,48 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Controller::Project
+Test2::Harness::UI::Controller::Project - The project statistics page.
 
 =head1 DESCRIPTION
 
-=head1 SYNOPSIS
+Internal to Test2-Harness-UI. C<:id> is a project name or id.
 
-TODO
+=over 4
+
+=item C</project/:id>
+
+=item C</project/:id/:n>
+
+Returns the HTML page, for the latest C<:n> runs. C<:n> defaults to 25.
+
+=item C</project/:id/stats>
+
+Takes a JSON list of the statistics to build in the request body, and
+streams each result as a JSON line. The statistics are C<run_list>,
+C<coverage>, C<uncovered>, C<user_summary>, C<expensive_users>,
+C<expensive_files>, and C<expensive_subtests>.
+
+=for highlighter language=json
+
+    [{"type": "run_list", "start_date": "12/01/2026", "end_date": "12/03/2026", "tz_offset": 480}]
+
+A date range covers whole days, the end date included. C<tz_offset> is the
+viewer's zone in minutes behind UTC, the value C<Date.getTimezoneOffset()>
+returns in JavaScript (480 for UTC-8). Days start at midnight in that zone,
+or in UTC without it.
+
+=back
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -656,17 +602,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

@@ -1,5 +1,19 @@
 Revision history for Log-Abstraction
 
+0.43	Tue Dec 15 11:07:20 AM EST 2026
+	[ Enhancements ]
+	- The minimum Perl is now 5.16 (was 5.26).
+
+	[ Bug Fixes ]
+	- t/rt_180018.t failed with a Test::Compile older than version 3.
+	- A journald send that failed with SIGPIPE (seen on Haiku) killed the
+	  program; SIGPIPE is now ignored during the send, so it is reported
+	  as a failed send.
+	  Fixes https://www.cpantesters.org/cpan/report/432d2476-ef3f-11f1-8476-fa912add0ea1
+	- t/rt_181461.t failed to compile on 64-bit perls (Strawberry Perl): its
+	  fake "no 64-bit integers" pack() also broke Config.pm.  It now
+	  applies only to the test and to Log::Abstraction.
+
 0.42	Thu Dec  3 12:23:42 PM EST 2026
 	[ Incompatibilities ]
 	- A CODE or object logger that dies no longer stops the program: the

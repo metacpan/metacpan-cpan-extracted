@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::RawSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Scalar::Util qw/blessed/;
 use DBIx::QuickORM::Util qw/is_sql/;
@@ -16,13 +16,13 @@ with 'DBIx::QuickORM::Role::WhereBuilder';
 
 =head1 NAME
 
-DBIx::QuickORM::WhereBuilder::RawSQL - A where that is SQL already.
+DBIx::QuickORM::WhereBuilder::RawSQL - Where builder for conditions written as SQL.
 
 =head1 DESCRIPTION
 
-The where builder for SQL you write yourself: an C<sql()> marker
-(L<DBIx::QuickORM::Value>) or a plain string. It is first in the ORM's
-default chain.
+This where builder handles conditions that you write as SQL, given as an
+C<sql()> marker (L<DBIx::QuickORM::Value>) or a plain string. It is the first
+builder in the ORM's default C<where_builders> list.
 
 =head1 SYNOPSIS
 
@@ -48,7 +48,7 @@ B<NOTES:>
 
 =item 1.
 
-A plain string is used as written, with no binds. Never put untrusted input in one. Pass values through C<sql()>.
+A plain string is used as written, with no binds. Never put untrusted input in a plain string. Pass values through C<sql()>. On MySQL, Percona, MariaDB and PostgreSQL, text interpolated into the SQL can add statements of its own. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =item 2.
 
@@ -70,7 +70,7 @@ B<Arguments:>
 
 =item 1.
 
-$where - Required: The handle's C<where>.
+$where - Required: The condition given to C<where()> on the handle.
 
 =back
 
@@ -142,7 +142,6 @@ sub build_where {
     my ($sql, @binds) = ref($where) ? ($where->value, map { [undef, $_] } @{$where->binds}) : ($where);
     return length($sql) ? ("( $sql )", \@binds) : ('', []);
 }
-
 
 no Importer;    # imported functions are not methods
 

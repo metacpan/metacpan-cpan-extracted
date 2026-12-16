@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed weaken/;
@@ -65,7 +65,7 @@ The examples on this page run on PostgreSQL, with the C<$dialect> and C<$dbh> ab
 
 =item 2.
 
-To use a dialect of your own, often a subclass of a shipped one, pass it to C<new()> as C<< dialect => 'My::Dialect' >> (see L<DBIx::QuickORM>). If a dialect lacks a method every dialect needs, the base version croaks and names the missing method.
+To use a dialect of your own, often a subclass of a shipped dialect, pass it to C<new()> as C<< dialect => 'My::Dialect' >> (see L<DBIx::QuickORM>). If a dialect lacks a method that every dialect needs, the base version croaks with a message that includes the method's name.
 
 =item 3.
 
@@ -117,7 +117,7 @@ The dialect holds the handle weakly.
 
 =item 2.
 
-The handle is undef for a dialect made by C<for_name()>.
+The handle is undef for a dialect that C<for_name()> made from a dialect name or class name.
 
 =back
 
@@ -131,8 +131,9 @@ The handle is undef for a dialect made by C<for_name()>.
 
 =item $dialect = DBIx::QuickORM::Dialect->for_dbh($dbh, $class_or_object)
 
-Returns the dialect object for a connected handle. The handle's driver picks
-the dialect, and the server's version is read from the handle.
+Returns the dialect object for a connected handle. The dialect is chosen by
+the name of the handle's driver, and the server's version is read from the
+handle.
 
 B<Arguments:>
 
@@ -231,15 +232,15 @@ B<NOTES:>
 
 =item 1.
 
-Without C<$version> the dialect assumes the newest server, so it refuses no feature because of the server's age.
+The default C<$version> is the newest server version, so no feature is refused because of the server's age.
 
 =item 2.
 
-A class name needs a C<::>. A name without one is read as a dialect name.
+A class name needs a C<::>. If the name has no C<::>, it is read as a dialect name.
 
 =item 3.
 
-Given an object, C<for_name()> returns a shallow copy of it, not the object itself. The copy shares any handle the object holds. Its C<server_version> comes from C<$version>, or is the newest when there is no C<$version>.
+Given an object, C<for_name()> returns a shallow copy of it, not the object itself. If the object holds a handle, the copy shares it. C<server_version()> on the copy returns the number for C<$version>, or for the newest version when C<$version> is not given.
 
 =item 4.
 
@@ -249,7 +250,7 @@ Croaks if the name is unknown, or if C<version_number()> cannot read the version
 
 =item $number = $dialect->version_number($string)
 
-Converts a version string to the number C<server_version> holds. Returns
+Converts a version string to a number in the form returned by C<server_version()>. Returns
 undef if the string does not start with a number.
 
 B<Arguments:>
@@ -274,11 +275,11 @@ B<NOTES:>
 
 =item 1.
 
-A missing minor or patch part counts as 0.
+If the minor or patch part is missing, it counts as 0.
 
 =item 2.
 
-L<DBIx::QuickORM::Dialect::PostgreSQL> numbers versions its own way.
+L<DBIx::QuickORM::Dialect::PostgreSQL> returns numbers in the server's own form, such as C<110000> for 11.0.
 
 =back
 
@@ -349,7 +350,7 @@ B<NOTES:>
 
 =item 1.
 
-C<for_dbh()> makes the same choice for the driver's dialect class. That is how L<DBIx::QuickORM::Dialect::MySQL> picks MariaDB.
+C<for_dbh()> builds the dialect from the class returned by this method. L<DBIx::QuickORM::Dialect::MySQL> returns the MariaDB dialect for a MariaDB server.
 
 =back
 
@@ -384,15 +385,15 @@ Returns the character that quotes identifiers, C<"> by default.
 
 =item $bool = $dialect->supports_savepoints
 
-Whether the database has savepoints, so transactions can nest. True by
-default.
+Returns true if the database has savepoints, so transactions can nest. The
+default is true.
 
     my $nests = $dialect->supports_savepoints;    # 1
 
 =item $bool = $dialect->supports_isolation
 
-Whether C<begin_sql()> can set a transaction isolation level. False by
-default.
+Returns true if C<begin_sql()> can set a transaction isolation level. The
+default is false.
 
     my $levels = $dialect->supports_isolation;    # 1 on PostgreSQL
 
@@ -402,7 +403,7 @@ B<NOTES:>
 
 =item 1.
 
-When it is true, every root transaction states an isolation level, unless the transaction's isolation is C<server> (see L<DBIx::QuickORM::Manual::Transactions>).
+When it is true, the ORM sets an isolation level on every root transaction, unless the transaction's isolation is C<server> (see L<DBIx::QuickORM::Manual::Transactions>).
 
 =back
 
@@ -412,15 +413,65 @@ When it is true, every root transaction states an isolation level, unless the tr
 
 =item $bool = $dialect->supports_returning_delete
 
-Whether C<INSERT>, C<UPDATE>, and C<DELETE> take a C<RETURNING> clause. True
-by default.
+Each returns true if its statement (C<INSERT>, C<UPDATE>, or C<DELETE>)
+takes a C<RETURNING> clause. The default is true.
 
     my $returning = $dialect->supports_returning_insert;    # 1
 
+=item $bool = $dialect->supports_write_read_batch
+
+Returns true if the dialect can read a row back in the same request as the
+write, by sending the write and a C<SELECT ... FOR UPDATE> as one
+multi-statement batch. The default is false.
+
+    my $batch = $dialect->supports_write_read_batch;    # 1 on MySQL
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If it returns true, the dialect must also provide C<enable_multi_statements()> and C<batch_prepare_attrs()>.
+
+=item 2.
+
+With the default C<read_back> list, the batch is used only for writes where the dialect does not support C<RETURNING>.
+
+=back
+
+=item $bool = $dialect->supports_select_for_update
+
+Returns true if C<SELECT ... FOR UPDATE> locks the rows it reads. The default
+is false. When true, the ORM adds C<FOR UPDATE> to the read-back query under
+the C<'batch'> and C<'load_txn'> entries of C<read_back>.
+
+    my $lock = $dialect->supports_select_for_update;    # 1 on PostgreSQL and MySQL
+
+=item ($sql, @binds) = $dialect->insert_id_after_no_row_sql($table, $field)
+
+Returns a query and its binds. The query reads the key generated for C<$field>
+by an insert into C<$table> that reported no row, which a trigger can cause.
+The query returns one row with the key. It returns NULL or no row if the key
+is not known. The default returns an empty list, which means the dialect
+cannot know the key.
+
+    my ($sql, @binds) = $dialect->insert_id_after_no_row_sql('orders', 'id');    # () on SQLite and MySQL
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The PostgreSQL dialect returns a query here. See L<DBIx::QuickORM::Dialect::PostgreSQL>.
+
+=back
+
 =item $bool = $dialect->having_uses_alias
 
-Whether a C<having> clause that names a computed field sends that name to the
-database. False by default.
+Returns true if a C<having> clause that uses a computed field sends the
+field's name to the database. The default is false.
 
     my $alias = $dialect->having_uses_alias;    # 0
 
@@ -483,14 +534,14 @@ C<$formatter> may be undef. L<DBIx::QuickORM::Type::DateTime> then formats value
 
 =item $bool = $dialect->supports_temp_views
 
-Whether the database has temporary views. True by default.
+Returns true if the database has temporary views. The default is true.
 
     my $views = $dialect->supports_temp_views;    # 1
 
 =item $bool = $dialect->temp_ddl_transactional
 
-Whether a rollback undoes creating or dropping a temporary table. True by
-default.
+Returns true if a rollback undoes creating or dropping a temporary table. The
+default is true.
 
     my $undone = $dialect->temp_ddl_transactional;    # 1
 
@@ -506,8 +557,8 @@ When it is false, the Connection drops a rolled-back temporary table itself, and
 
 =item @keys = $dialect->db_type_keys
 
-Returns the keys, in order, that a per-database value (C<db_type>,
-C<collate>, C<schema_sql>, C<view_sql>) is looked up by. By default they are
+Returns the keys used to look up a per-database value (C<db_type>,
+C<collate>, C<schema_sql>, C<view_sql>), in the order they are tried. By default they are
 the lowercased C<name()>, then C<any>.
 
     my @keys = $dialect->db_type_keys;    # ('postgresql', 'any')
@@ -519,22 +570,25 @@ the lowercased C<name()>, then C<any>.
 
 =cut
 
-sub name                      { ((ref($_[0]) || $_[0]) =~ m/(\w+)$/)[0] }
-sub dialect_for_dbh           { $_[0] }
-sub unsupported               { undef }
-sub quote_char                { '"' }
-sub supports_savepoints       { 1 }
-sub supports_isolation        { 0 }
-sub supports_returning_insert { 1 }
-sub supports_returning_update { 1 }
-sub supports_returning_delete { 1 }
-sub having_uses_alias         { 0 }
-sub bind_limit                { 999 }
-sub byte_limit                { undef }
-sub datetime_format           { ('DateTime::Format::Pg', 'DateTime::Format::Pg') }
-sub supports_temp_views       { 1 }
-sub temp_ddl_transactional    { 1 }
-sub db_type_keys              { (lc $_[0]->name, 'any') }
+sub name                       { ((ref($_[0]) || $_[0]) =~ m/(\w+)$/)[0] }
+sub dialect_for_dbh            { $_[0] }
+sub unsupported                { undef }
+sub quote_char                 { '"' }
+sub supports_savepoints        { 1 }
+sub supports_isolation         { 0 }
+sub supports_returning_insert  { 1 }
+sub supports_returning_update  { 1 }
+sub supports_returning_delete  { 1 }
+sub supports_write_read_batch  { 0 }
+sub supports_select_for_update { 0 }
+sub insert_id_after_no_row_sql { () }
+sub having_uses_alias          { 0 }
+sub bind_limit                 { 999 }
+sub byte_limit                 { undef }
+sub datetime_format            { ('DateTime::Format::Pg', 'DateTime::Format::Pg') }
+sub supports_temp_views        { 1 }
+sub temp_ddl_transactional     { 1 }
+sub db_type_keys               { (lc $_[0]->name, 'any') }
 
 =pod
 
@@ -670,7 +724,7 @@ The Connection calls it on every handle it opens or is given.
 
 =item $ns = $dialect->namespace($dbh)
 
-Returns the namespace the connection works in, or undef if it has none. By
+Returns the namespace the connection works in, or undef if the connection has no namespace. By
 default it returns C<current_schema()>.
 
 B<Arguments:>
@@ -702,7 +756,7 @@ sub namespace {
 
 =item $dialect->release_inherited($dbh)
 
-Lets go of a handle a forked child inherited, without closing the parent's
+Releases a handle inherited by a forked child, without closing the parent's
 session. By default it sets C<InactiveDestroy> on the handle.
 
 B<Arguments:>
@@ -741,8 +795,8 @@ sub release_inherited {
 
 =item $bool = $dialect->supports_second_connection($dbh)
 
-Whether another connection, from this process or a forked child, reaches the
-same data as this handle. True by default.
+Returns true if another connection, from this process or a forked child,
+reaches the same data as this handle. The default is true.
 
 B<Arguments:>
 
@@ -762,14 +816,14 @@ B<NOTES:>
 
 =item 1.
 
-When it is false, aside and forked queries refuse to run.
+When it is false, C<aside()> and C<forked()> on a handle croak, and C<maybe_aside()> and C<maybe_forked()> leave the handle as it was.
 
 =back
 
 =item $bool = $dialect->supports_async
 
-Whether a query can run on the handle without waiting for it. False by
-default.
+Returns true if a query can run on the handle without waiting for it. The
+default is false.
 
     my $async = $dialect->supports_async;    # 1 on PostgreSQL
 
@@ -779,7 +833,7 @@ B<NOTES:>
 
 =item 1.
 
-A dialect that returns true also provides C<async_prepare_attrs()>, C<async_ready()>, C<async_result()>, and C<cancel_async()>.
+If it returns true, the dialect must also provide C<async_prepare_attrs()>, C<async_ready()>, C<async_result()>, and C<cancel_async()>.
 
 =back
 
@@ -807,7 +861,7 @@ The ORM prepares each async statement fresh and executes it once.
 =item $dialect->cancel_async($dbh, $sth)
 
 C<async_ready()> returns whether the async statement's result is in.
-C<async_result()> waits for the result. C<cancel_async()> gives up on the
+C<async_result()> waits for the result. C<cancel_async()> cancels the
 statement.
 
 B<Arguments:>
@@ -831,7 +885,7 @@ $sth - Required: A statement prepared with C<async_prepare_attrs()> and executed
 
     my $slow = $dbh->prepare('SELECT pg_sleep(10)', $dialect->async_prepare_attrs);
     $slow->execute;
-    $dialect->cancel_async($dbh, $slow);             # gives up on it
+    $dialect->cancel_async($dbh, $slow);             # cancels it
 
 =back
 
@@ -845,8 +899,8 @@ sub supports_second_connection { 1 }
 
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-Returns a string naming the database a scan of this handle describes, or
-undef if no other connection could see the same tables. By default it joins
+Returns a string that identifies the database scanned through this handle.
+Returns undef if no other connection could see the same tables. By default it joins
 the driver, the DSN, the user name, and the namespace.
 
 B<Arguments:>
@@ -859,13 +913,13 @@ $dbh - Required: The handle.
 
 =item 2.
 
-$namespace - Required: What C<namespace()> returned.
+$namespace - Required: The value returned by C<namespace()>.
 
 =back
 
     my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));
 
-A dialect adds anything else that changes what its scan sees (a sketch):
+If your dialect has a setting that changes which tables a scan finds, add it to the key (a sketch):
 
     package My::Dialect;
     use parent 'DBIx::QuickORM::Dialect';
@@ -907,10 +961,94 @@ sub scan_cache_key {
 }
 sub supports_async { 0 }
 
-# What every dialect must provide: the base croaks naming the method a dialect lacks.
-for my $method (qw/init_session async_prepare_attrs async_ready async_result cancel_async tables_sql fields_sql pk_sql unique_sql fk_sql/) {
+=pod
+
+=over 4
+
+=item $dialect->enable_multi_statements($dbh)
+
+Turns multi-statements on for the handle, then checks that a batch of two
+statements runs. Croaks if either fails.
+
+B<Arguments:>
+
+=over 4
+
+=item 1.
+
+$dbh - Required: The handle.
+
+=back
+
+    $dialect->enable_multi_statements($dbh);
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The Connection calls it on each new handle where C<supports_write_read_batch()> on the dialect returns true, unless C<multi_statements> is 0.
+
+=item 2.
+
+If the check fails, multi-statements are turned off again before it croaks.
+
+=back
+
+=item $bool = $dialect->maybe_enable_multi_statements($dbh)
+
+Turns multi-statements on for the handle where the dialect and server allow
+it. Returns 1 if they are now on, 0 if not. It never croaks.
+
+    my $multi = $dialect->maybe_enable_multi_statements($dbh);    # 1 on MySQL
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If C<enable_multi_statements()> croaks, this returns 0, discards the error, and leaves C<$@> as it was. To see the error, call C<enable_multi_statements()> in an C<eval>.
+
+=item 2.
+
+For a dialect that does not provide its own C<enable_multi_statements()>, this always returns 0.
+
+=back
+
+=back
+
+=cut
+
+sub maybe_enable_multi_statements {
+    my $self = shift;
+    my ($dbh) = @_;
+    local $@;
+    return eval { $self->enable_multi_statements($dbh); 1 } ? 1 : 0;
+}
+
+=pod
+
+=over 4
+
+=item $attrs = $dialect->batch_prepare_attrs
+
+Returns the attributes to pass to C<prepare()> for a multi-statement batch.
+
+    my $sth = $dbh->prepare('SELECT 1; SELECT 2', $dialect->batch_prepare_attrs);
+
+=back
+
+=cut
+
+# A dialect must provide these methods, the async and batch ones only when it supports that feature. The base
+# versions croak with the method's name.
+my %NEEDED_WHEN = (async => ' when it supports async queries', batch => ' when it supports the write and read batch');
+for my $method (qw/init_session async_prepare_attrs async_ready async_result cancel_async enable_multi_statements batch_prepare_attrs tables_sql fields_sql pk_sql unique_sql fk_sql/) {
+    my $when = $method =~ m/async/ ? $NEEDED_WHEN{async} : $method =~ m/batch|multi/ ? $NEEDED_WHEN{batch} : '';
     no strict 'refs';
-    *{$method} = sub { croak((ref($_[0]) || $_[0]) . " must provide $method(), which every dialect needs" . ($method =~ m/async/ ? ' when it supports async queries' : '')) };
+    *{$method} = sub { croak((ref($_[0]) || $_[0]) . " must provide $method(), which every dialect needs$when") };
 }
 
 # The class of a dialect given by class name (loaded when missing) or object.
@@ -927,7 +1065,8 @@ sub _given_class {
     return $dialect;
 }
 
-# A dialect given to new() in place of the driver's: a class name (loaded when missing) or an object, built for this handle.
+# new() can take a dialect to use in place of the driver's dialect, as a class name (loaded when missing) or an
+# object. Returns that dialect, built for this handle.
 sub _given_dialect {
     my $class = shift;
     my ($dbh, $given) = @_;
@@ -999,8 +1138,8 @@ sub text_to_db   { }
 =item @indexes = $dialect->text_columns($sth, \%fields)
 
 Returns the indexes of the fetched columns that C<text_from_db()> converts.
-By default that is every column whose field is not binary, or none when the
-dialect keeps the base C<text_from_db()>.
+By default it returns every column whose field is not binary. It returns an
+empty list when the dialect does not override C<text_from_db()>.
 
     my @text = $dialect->text_columns($sth, $fields);
     $dialect->text_from_db(@values[@text]);
@@ -1015,7 +1154,7 @@ $sth - Required: The executed statement.
 
 =item 2.
 
-\%fields - Required: The fields the query selects, by name.
+\%fields - Required: The fields selected by the query, keyed by name.
 
 =back
 
@@ -1027,7 +1166,7 @@ sub text_columns {
     my $self = shift;
     my ($sth, $fields) = @_;
 
-    # Most dialects keep the base text_from_db, which does nothing, so their rows skip the call.
+    # Most dialects keep the base text_from_db(), which does nothing, so no column needs the call.
     return () if $self->can('text_from_db') == \&text_from_db;
 
     my $names = $sth->{NAME};
@@ -1094,7 +1233,7 @@ sub bind_attrs {
 
 =item $id = $dialect->last_insert_id($dbh, $table, $field)
 
-Returns the value the database generated for the field by the last insert.
+Returns the value generated by the database for the field in the last insert.
 
 B<Arguments:>
 
@@ -1102,7 +1241,7 @@ B<Arguments:>
 
 =item 1.
 
-$dbh - Required: The handle that inserted.
+$dbh - Required: The handle that ran the insert.
 
 =item 2.
 
@@ -1202,7 +1341,7 @@ $errstr - Optional: The error message, for dialects that read it.
     eval { $dbh->do('INSERT INTO users (name) VALUES (NULL)') };
     my $kind = $dialect->error_kind($dbh->err, $dbh->state, $dbh->errstr);    # 'not_null_violation'
 
-The SQLSTATEs the base knows:
+The SQLSTATEs that the base maps to a kind:
 
 =for highlighter language=text
 
@@ -1227,7 +1366,7 @@ sub error_kind {
     return $kind;
 }
 
-# {{{ Temporary tables and views
+# {{{ Schema building
 
 =pod
 
@@ -1251,7 +1390,7 @@ $name - Required: The table name.
 
 =item 2.
 
-\%spec - Required: A table spec, as C<spec()> on L<DBIx::QuickORM::SchemaBuilder::Table> returns it, with each column's C<db_type> and C<collate> resolved to a string.
+\%spec - Required: A table spec returned by C<spec()> on L<DBIx::QuickORM::SchemaBuilder::Table>, with each column's C<db_type> and C<collate> resolved to a string.
 
 =back
 
@@ -1259,7 +1398,7 @@ $name - Required: The table name.
 
 =item * temp => $bool - Optional: Create a temporary table.
 
-=item * foreign_keys => \@fks - Optional: Foreign keys to declare in the table, as C<foreign_key_sql()> takes them.
+=item * foreign_keys => \@fks - Optional: Foreign keys to declare in the table. Each is a hashref with the keys C<columns>, C<table>, and C<their_columns>. It may also hold the optional keys listed under C<add_foreign_key_sql()>.
 
 =item * pretty => $bool - Optional: Put each column and constraint on its own line, with the columns aligned.
 
@@ -1346,11 +1485,11 @@ Croaks if given foreign keys for a temporary table. The references of a temporar
 
 =item 5.
 
-When tables reference each other, add their keys afterwards with C<add_foreign_key_sql()>.
+When tables reference each other, add their keys afterward with C<add_foreign_key_sql()>.
 
 =item 6.
 
-A spec's C<table_options> is a list of C<< {dialect => $sql} >> hashes, as C<table_options()> on L<DBIx::QuickORM::SchemaBuilder::Table> adds them. For each one, the SQL for this dialect is added after the closing parenthesis.
+A spec's C<table_options> is a list of C<< {dialect => $sql} >> hashes, built by C<table_options()> on L<DBIx::QuickORM::SchemaBuilder::Table>. For each one, the SQL for this dialect is added after the closing parenthesis.
 
 =back
 
@@ -1414,7 +1553,7 @@ B<Arguments:>
 
 =item 1.
 
-$table - Required: The table to add the key to.
+$table - Required for C<add_foreign_key_sql()> only: The table to add the key to.
 
 =item 2.
 
@@ -1449,7 +1588,7 @@ C<on_delete> and C<on_update> each take C<cascade>, C<set null>, C<set default>,
 
 =item $sql = $dialect->fk_action_sql($action)
 
-Returns a foreign key action as SQL. Croaks for anything but the five actions.
+Returns a foreign key action as SQL. The actions are C<cascade>, C<set null>, C<set default>, C<restrict>, and C<no action>, in any case. Croaks for any other value.
 
 B<Arguments:>
 
@@ -1466,7 +1605,7 @@ $action - Required: An action, such as C<set null>.
 =item $db_type = $dialect->column_type(\%column)
 
 Returns a builder column's type on this database. It passes the column's
-C<db_type> through C<pick_value()>. If that gives no type, it calls
+C<db_type> through C<pick_value()>. If that returns undef, it calls
 C<db_type_for()> on the column's C<type>.
 
 B<Arguments:>
@@ -1499,7 +1638,7 @@ B<NOTES:>
 
 =item 1.
 
-Croaks if neither gives a type.
+Croaks if the column has no C<db_type> for this database and its C<type> has no column type either.
 
 =back
 
@@ -1507,8 +1646,9 @@ Croaks if neither gives a type.
 
 =item $value = $dialect->pick_value(\%by_dialect)
 
-Returns a plain value as given. Given a per-database hash, it returns the
-first defined entry that C<db_type_keys()> names, or undef if there is none.
+Returns a plain value as given. Given a per-database hash, it tries the keys
+from C<db_type_keys()> in order and returns the first defined value. It
+returns undef if no value is defined.
 
 B<Arguments:>
 
@@ -1516,11 +1656,7 @@ B<Arguments:>
 
 =item 1.
 
-$value - Required: A plain value.
-
-=item 2.
-
-\%by_dialect - Required: Values by dialect key (see C<dialect_keys()>).
+$value or \%by_dialect - Required: A plain value, or a hashref of values by dialect key (see C<dialect_keys()>).
 
 =back
 
@@ -1534,8 +1670,8 @@ $value - Required: A plain value.
 
 =item ($found, $value) = $dialect->pick_entry(\%by_dialect)
 
-Returns a true C<$found> and the value of the first entry that
-C<db_type_keys()> names and that exists, even if the value is undef. Returns
+Returns a true C<$found> and the value of the first key from
+C<db_type_keys()> that exists in the hash, even if the value is undef. Returns
 an empty list if no such entry exists.
 
 B<Arguments:>
@@ -1620,11 +1756,11 @@ B<NOTES:>
 
 =item 1.
 
-Each dialect key may come once.
+Croaks if a dialect key is given twice.
 
 =item 2.
 
-A value must be a string, a reference to one, or undef. Croaks for any other value.
+A value must be a string, a reference to a string, or undef. With C<< code => 1 >> it may also be a code reference. Croaks for any other value.
 
 =back
 
@@ -1694,7 +1830,7 @@ B<NOTES:>
 
 =item 1.
 
-A dialect that writes enums into the column returns none.
+If the dialect writes enums into the column definition, C<create_enum_sql()> returns an empty list.
 
 =back
 
@@ -1991,7 +2127,7 @@ $select_sql - Required: The query, placeholders and all.
 
 =item 3.
 
-\@columns - Optional: The columns to insert into.
+\@columns - Optional, C<insert_select_sql()> only: The columns to insert into.
 
 =back
 
@@ -2177,7 +2313,7 @@ $expression - Required: The expression, as SQL.
 
 =item $sql = $dialect->index_using_sql($type)
 
-Returns the clause that picks an index type, for an index's C<using>. The
+Returns the C<USING> clause for the C<using> option of an index. The
 base croaks.
 
 B<Arguments:>
@@ -2223,7 +2359,7 @@ sub index_using_sql {
     croak "The " . $self->name . " dialect has no index types, so add_index() cannot take 'using'";
 }
 
-# }}} Temporary tables and views
+# }}} Schema building
 
 =pod
 
@@ -2303,7 +2439,7 @@ B<NOTES:>
 
 =item 1.
 
-The record of a view also has C<view> set to 1. The record of a materialized view has C<materialized> set to 1 as well. The fields of a view never have C<db_fills>, C<db_refuses_value>, or C<db_fills_after_insert>.
+The record of a view also has C<view> set to 1. The record of a materialized view has C<materialized> set to 1 as well. The fields of a view never have C<db_fills>, C<db_refuses_value>, C<db_fills_after_insert>, or C<auto_increment>.
 
 =item 2.
 
@@ -2319,7 +2455,13 @@ See C<field_facts()> for the keys of a field.
 
 =item $sql = $dialect->tables_sql($dbh, $temp)
 
-These return the queries C<scan()> runs, one per kind of metadata:
+=item $sql = $dialect->fields_sql($dbh, $temp)
+
+=item $sql = $dialect->unique_sql($dbh, $temp)
+
+=item $sql = $dialect->fk_sql($dbh, $temp)
+
+These return the queries run by C<scan()>, one per kind of metadata:
 C<tables_sql()>, C<fields_sql()>, C<pk_sql()>, C<unique_sql()>, and
 C<fk_sql()>. Each dialect provides them. The base does not.
 
@@ -2333,7 +2475,7 @@ $dbh - Required: The handle.
 
 =item 2.
 
-$temp - Required: As C<scan()> takes it, or undef.
+$temp - Required: The name of a temporary table or view to scan instead, or undef.
 
 =back
 
@@ -2345,7 +2487,7 @@ The queries and the rows they return:
 
 =item * C<tables_sql()>: C<(table, kind)>. The kind is undef for a table, otherwise C<view> or C<materialized>.
 
-=item * C<fields_sql()>: C<(table, field, db_type, base_db_type, db_fills, db_refuses_value)>, as C<field_facts()> takes them. A dialect may add a seventh, C<db_fills_after_insert>.
+=item * C<fields_sql()>: C<(table, field, db_type, base_db_type, db_fills, db_refuses_value)>. The last four are the arguments of C<field_facts()>. A dialect may add a seventh column, C<db_fills_after_insert>.
 
 =item * C<pk_sql()>: C<(table, field)> in key order.
 
@@ -2376,7 +2518,8 @@ sub scan {
         my ($table, $field, @types) = @$row;
         my $t = $tables{$table} or next;
         my $f = $t->{fields}->{$field} = {%{$self->field_facts(@types)}, table => $table, name => $field};
-        delete @{$f}{qw/db_fills db_refuses_value db_fills_after_insert/} if $t->{view};    # a base table's default shows through a view
+        # a base table's default shows through a view
+        delete @{$f}{qw/db_fills db_refuses_value db_fills_after_insert auto_increment/} if $t->{view};
     }
 
     for my $row (@{$self->_rows($dbh, $self->pk_sql($dbh, $temp))}) {
@@ -2397,8 +2540,9 @@ sub scan {
 
 =item \%table = $dialect->scan_temp($dbh, $name)
 
-Returns the map record of the temporary table or view C<$name>, marked
-C<temp>, or undef if the session has none by that name. By default it calls
+Returns the map record of the temporary table or view C<$name>, with C<temp>
+set to 1. Returns undef if the session has no temporary table or view with
+that name. By default it calls
 C<scan()> with C<$name>.
 
 B<Arguments:>
@@ -2485,9 +2629,9 @@ The facts:
 
 =item * C<type>: the lowercased base name, without sizes, array markers, C<unsigned>, or C<zerofill>.
 
-=item * C<size>: the number the first parentheses start with, if they start with one.
+=item * C<size>: the leading number inside the first parentheses, when a number is there.
 
-=item * C<affinity>: as C<affinity()> returns it, for C<$base_db_type> when that is given.
+=item * C<affinity>: the result of C<affinity()> for C<$base_db_type>, or for C<$db_type> when no base type is given.
 
 =item * C<db_fills>, C<db_refuses_value>, C<db_fills_after_insert>: 1 when given true, and absent otherwise.
 
@@ -2580,7 +2724,7 @@ sub _dialect_and_facts {
 # The attributes new() takes from the server: its version, and anything else a dialect reads in the same query.
 sub _server_facts { (server_version => $_[0]->_server_version($_[1])) }
 
-# A dialect that can read both in one query overrides this.
+# A dialect that can read the namespace and the scan cache key in one query overrides this.
 sub _namespace_and_scan_key {
     my $self  = shift;
     my ($dbh) = @_;
@@ -2694,8 +2838,8 @@ sub _add_fks {
         for my $rows (values %{$keys->{$table}}) {
             my $other = $rows->[0]->[1];
 
-            # An undef other field means the other table's primary key, in key order.
-            # A key on a table with none is unusable.
+            # An undef other field means the other table's primary key, in key order. Such a foreign key is usable only
+            # when the other table's primary key has as many columns as the foreign key.
             my $other_pk = $tables->{$other} ? $tables->{$other}->{pk} : undef;
             my $usable   = !grep { !defined $_->[2] } @$rows;
             $usable ||= $other_pk && @$other_pk == @$rows;
@@ -2711,8 +2855,8 @@ sub _add_fks {
 
 sub _inline_pk { () }
 
-# Sets a column's db_type, identity, and collate, given per dialect or plainly, to this dialect's value, in place. $what names
-# the column in errors.
+# Replaces a column's db_type, identity, and collate with the values for this dialect, in place. Each may be one
+# value for every dialect, or a hash of values per dialect. $what identifies the column in error messages.
 sub _resolve_column {
     my $self = shift;
     my ($column, $what) = @_;
@@ -2726,7 +2870,7 @@ sub _resolve_column {
 
     return unless ref $column->{collate};
 
-    # An undef entry means no collation on this dialect, a missing one is a mistake.
+    # An undef entry means no collation on this dialect, but a missing entry is a mistake.
     my ($found, $collate) = $self->pick_entry($column->{collate});
     croak "$what has no collation for " . $self->name . ". Give one, or undef for none" unless $found;
     if (defined $collate) { $column->{collate} = $collate }
@@ -2888,7 +3032,6 @@ sub _identity_helper_name {
     return "${table}_${column}_${kind}_" . substr(sha1_hex($key), 0, 8);
 }
 
-# A column's DEFAULT value: SQL as given, anything else a quoted literal.
 sub _default_sql {
     my $self = shift;
     my ($field) = @_;

@@ -1,7 +1,7 @@
 #!/usr/bin/perl -w
 use strict;
 
-our $VERSION = '1.23'; # VERSION
+our $VERSION = '1.24'; # VERSION
 
 use lib 'lib';
 
@@ -9,6 +9,10 @@ use Term::ReadKey;
 use Getopt::Long;
 use Crypt::OpenPGP;
 use Crypt::OpenPGP::KeyRing;
+
+## Messages, signatures and decrypted text are binary data: without this,
+## Windows turns every LF written to STDOUT into CRLF and corrupts them.
+binmode STDOUT;
 
 my %opts;
 Getopt::Long::Configure('no_ignore_case');
@@ -368,11 +372,18 @@ Enter the index of the signing key you wish to use: ";
 sub prompt {
     my($prompt, $def, $noecho) = @_;
     print STDERR $prompt . ($def ? "[$def] " : "");
-    if ($noecho) {
-        ReadMode('noecho');
+    ## Only touch the terminal mode when STDIN is a terminal: on Windows,
+    ## ReadMode dies ("GetConsoleMode failed") when input is piped in.
+    my $tty = -t STDIN;
+    my $ans;
+    if ($tty) {
+        ReadMode('noecho') if $noecho;
+        $ans = ReadLine(0);
+        ReadMode('restore');
+    } else {
+        $ans = <STDIN>;
     }
-    chomp(my $ans = ReadLine(0));
-    ReadMode('restore');
+    chomp $ans if defined $ans;
     print STDERR "\n";
     defined $ans && $ans ne '' ? $ans : $def;
 }

@@ -33,7 +33,7 @@ print $result->is_anycast;           # 0
 
 ### A paid plan's fields
 
-A paid plan answers more: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address (`reverse_ip`), `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup, each on a plan that includes it. A free key's answer leaves each of them out:
+A paid plan answers more: the VPN, proxy, hosting, CDN, bot, carrier, satellite, place and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address (`reverse_ip`), `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup, each on a plan that includes it. A free key's answer leaves each of them out:
 
 ```perl
 my $result = $client->lookup('146.70.116.130');
@@ -45,6 +45,8 @@ print $result->abuse->{email};        # where to report abuse from the address, 
 ```
 
 `is_ispproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy (`is_dcproxy`). `ispproxy` names the proxy network where one is known and how sure we are (`confidence`: `high`, `medium` or `low`), and is `{}` when `is_ispproxy` is false.
+
+`is_place` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names it (`category`, `name`, `brand`, `city`, `country`, `iata` and `confidence`) and, where your plan includes them, the place's own `latitude` and `longitude`, each `undef` where we do not know the point, never `0`. It is `{}` when `is_place` is false.
 
 ### Is that crawler who it says it is?
 
@@ -364,7 +366,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-A free key's answers are the basics, which leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags (`is_ispproxy` among them) and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, the detail behind them (`bot` says whose bot uses the address), `company` and `abuse`, and the paid members inside `location` and `asn`, such as `location->{city}`. Every answer carries `cap_reached`, which is always false and stays for the clients that read it; a true one is raised as `quota_exceeded`, so you read it only from that error's `result`. `user_agent` is there only when the lookup sent one, on a paid plan that includes it. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
+A free key's answers are the basics, which leave out `is_vpn`, `is_hosting`, `is_cdn`, the five proxy flags (`is_ispproxy` among them) and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver`, `is_bittorrent` and `is_place`, the detail behind them (`bot` says whose bot uses the address, `place` which place the address's range serves), `company` and `abuse`, and the paid members inside `location` and `asn`, such as `location->{city}`. Every answer carries `cap_reached`, which is always false and stays for the clients that read it; a true one is raised as `quota_exceeded`, so you read it only from that error's `result`. `user_agent` is there only when the lookup sent one, on a paid plan that includes it. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
 
 ```perl
 if ($result->is_hosting // 0) { ... }          # absent counts as false

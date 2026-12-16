@@ -92,6 +92,31 @@ subtest where_builders => sub {
     like(dies { $b->select($t, $D, where => 'id > 1', where_builders => [$chain[1]]) }, qr/^No where builder can build this where: id > 1/, "A where no builder takes croaks");
 };
 
+subtest repeated_shapes => sub {
+    my $fresh = DBIx::QuickORM::SQLBuilder::SQLAbstract->new;
+    my @list  = ('id', 'we"ird');
+
+    is([$fresh->select($t, $D, fields => \@list, where => {id => 1})],             ['SELECT "id", "we""ird" FROM "users" WHERE ( "id" = ? )',         [[id => 1]]],            "A field list is quoted");
+    is([$fresh->select($t, $D, fields => \@list, where => {id => 2})],             ['SELECT "id", "we""ird" FROM "users" WHERE ( "id" = ? )',         [[id => 2]]],            "and the same list again binds the new value");
+    is([$fresh->select($t, $D, fields => \@list, where => {id => undef})],         ['SELECT "id", "we""ird" FROM "users" WHERE ( "id" IS NULL )',     []],                     "an undef value still becomes IS NULL");
+    is([$fresh->select($t, $D, fields => \@list, where => {id => [1, 2]})],        ['SELECT "id", "we""ird" FROM "users" WHERE ( "id" IN ( ?, ? ) )', [[id => 1], [id => 2]]], "an arrayref still becomes an IN list");
+    is([$fresh->select($t, $D, fields => \@list, where => {id => sql('> ?', 3)})], ['SELECT "id", "we""ird" FROM "users" WHERE ( "id" > ? )',         [[undef, 3]]],           "and sql() is still used as literal SQL");
+
+    is([$fresh->select($t, $D,                               fields => ['id'])],       ['SELECT "id" FROM "users"',           []], "Another list gets its own SQL");
+    is([$fresh->select($t, $D,                               fields => ['id.name'])],  ['SELECT "id"."name" FROM "users"',    []], "and a qualified name does not reuse the SQL for its parts");
+    is([$fresh->select($t, 'DBIx::QuickORM::Dialect::MySQL', fields => \@list)],       ['SELECT `id`, `we"ird` FROM `users`', []], "The same list under another dialect is quoted for that dialect");
+    is([$fresh->select($t, $D,                               fields => {id => 'id'})], ['SELECT "id" AS "id" FROM "users"',   []], "Computed fields with the same names do not reuse the list's SQL");
+
+    push @list => 'name';
+    is([$fresh->select($t, $D, fields => \@list)], ['SELECT "id", "we""ird", "name" FROM "users"', []], "After a list changes in place, the SQL matches its new contents");
+    pop @list;
+
+    is([$fresh->select($t, $D, fields => \@list, limit => 1)],                   ['SELECT "id", "we""ird" FROM "users" LIMIT 1',          []], "The limit is added on each call");
+    is([$fresh->select($t, $D, fields => \@list, limit => 2, offset => 4)],      ['SELECT "id", "we""ird" FROM "users" LIMIT 2 OFFSET 4', []], "with the offset");
+    is([$fresh->select($t, $D, fields => \@list, order_by => 'id')],             ['SELECT "id", "we""ird" FROM "users" ORDER BY "id"',    []], "An order is still added");
+    is([$fresh->select($t, $D, fields => \@list, having => {}, order_by => [])], ['SELECT "id", "we""ird" FROM "users"',                  []], "With an empty having or order, no clause is added");
+};
+
 subtest count => sub {
     is([$b->count($t, $D)], ['SELECT COUNT(*) AS count FROM "users"', []], "count");
     is([$b->count($t, $D, where => {id => 1})], ['SELECT COUNT(*) AS count FROM "users" WHERE ( "id" = ? )', [[id => 1]]], "with a where");

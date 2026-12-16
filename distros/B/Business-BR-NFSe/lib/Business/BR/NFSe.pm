@@ -6,11 +6,12 @@ use Encode      qw(encode);
 use MIME::Base64 qw(encode_base64);
 use Digest::SHA  qw(sha256);
 use IO::Compress::Gzip qw(gzip $GzipError);
+use IO::Uncompress::Gunzip qw(gunzip $GunzipError);
 use JSON;
 use HTTP::Tiny;
 use Crypt::PK::RSA;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 
 sub new {
@@ -42,6 +43,11 @@ sub new {
         _namespace          => 'http://www.sped.fazenda.gov.br/nfse',
         _versao             => '1.01',
         _url                => $args{url} // 'https://sefin.nfse.gov.br/SefinNacional/nfse',
+        adn_url             => $args{adn_url} // (
+            ($args{ambiente} // '1') eq '2'
+                ? 'https://adn.producaorestrita.nfse.gov.br'
+                : 'https://adn.nfse.gov.br'
+        ),
         http => HTTP::Tiny->new(
             SSL_options => {
                 SSL_cert_file => $args{cert_pem_path},
@@ -190,11 +196,83 @@ sub emitir {
 }
 
 
-sub danfse {
+# URL pública de consulta da NFS-e (a partir da chave de acesso de 50 dígitos).
+# Desde 2026-08-03 é o caminho oficial para o cidadão consultar/baixar o DANFSe.
+sub consulta_url {
     my ($self, $chave_acesso) = @_;
-    croak "danfse() precisa de uma chave de acesso." unless defined $chave_acesso;
-    my $res = $self->{http}->get('https://adn.nfse.gov.br/danfse/' . $chave_acesso);
-    return $res->{success} ? $res->{content} : ();
+    croak "consulta_url() precisa de uma chave de acesso de 50 dígitos."
+        unless defined $chave_acesso && $chave_acesso =~ /\A\d{50}\z/;
+    return 'https://www.nfse.gov.br/ConsultaPublica?tpc=1&chave=' . $chave_acesso;
+}
+
+
+# A API do ADN que gerava o PDF (https://adn.nfse.gov.br/danfse/{chave}) foi
+# suspensa em 2026-08-03 pela NT 008/2026. Agora o próprio emissor gera o
+# DANFSe a partir do XML da NFS-e e dos seus eventos, como manda o Anexo I.
+#
+# Os módulos de PDF, QR Code e XML só são carregados aqui dentro. Se faltar
+# algum, o erro diz exatamente o que instalar, sem quebrar emitir()/consultar.
+sub danfse {
+    my ($self, $chave_acesso, %opts) = @_;
+
+    my ($xml, $events) = ($opts{xml}, $opts{events});
+    if (!defined $xml) {
+        croak "danfse() precisa de uma chave de acesso de 50 dígitos (ou xml => \$xml)."
+            unless defined $chave_acesso && $chave_acesso =~ /\A\d{50}\z/;
+        ($xml, $events) = $self->_fetch_nfse_and_events($chave_acesso);
+    }
+    $events ||= [];
+
+    my %render_opts = %opts;
+    delete @render_opts{qw(xml events)};
+
+    require Business::BR::NFSe::DANFSe;
+    return Business::BR::NFSe::DANFSe->render($xml, events => $events, %render_opts);
+}
+
+
+# Uma consulta só ao ADN devolve a NFS-e e todos os seus eventos. Só alcança
+# notas em que o CNPJ do certificado aparece.
+sub _fetch_nfse_and_events {
+    my ($self, $chave_acesso) = @_;
+
+    my $url = $self->{adn_url} . '/contribuintes/NFSe/' . $chave_acesso . '/Eventos';
+    my $res = $self->{http}->get($url, {
+        headers => { Accept => 'application/json' },
+    });
+    croak "danfse(): GET $url falhou: " . ($res->{status} // '?') . ' ' . ($res->{reason} // '')
+        unless $res->{success};
+
+    my $body = eval { decode_json($res->{content}) };
+    croak "danfse(): resposta inválida do ADN: $@" unless $body && ref $body eq 'HASH';
+
+    my $documents = $body->{LoteDFe} || [];
+    croak "danfse(): resposta do ADN sem LoteDFe" unless ref $documents eq 'ARRAY';
+
+    my ($nfse) = grep {
+        ref $_ eq 'HASH' && ($_->{TipoDocumento} // '') eq 'NFSE'
+    } @$documents;
+    croak "danfse(): nenhuma NFS-e devolvida pelo ADN para $chave_acesso" unless $nfse;
+
+    my @events = map { _gunzip_b64($_->{ArquivoXml}) }
+                 grep { ref $_ eq 'HASH' && ($_->{TipoDocumento} // '') ne 'NFSE' }
+                 @$documents;
+
+    return (_gunzip_b64($nfse->{ArquivoXml}), \@events);
+}
+
+
+sub _gunzip_b64 {
+    my ($b64) = @_;
+    croak 'danfse(): documento do ADN sem ArquivoXml'
+        unless defined $b64 && length $b64;
+
+    require MIME::Base64;
+    my $gzip = MIME::Base64::decode_base64($b64);
+    my $xml = '';
+    gunzip(\$gzip => \$xml)
+        or croak 'danfse(): falha ao descompactar documento do ADN: ' . $GunzipError;
+    return $xml;
 }
 
 
@@ -331,6 +409,12 @@ Padrão: '17.99'. Verifique o percentual da empresa prestadora pela alíquota do
 
 1=Produção, 2=Homologação. Padrão: 1.
 
+=item adn_url
+
+URL base do Ambiente de Dados Nacional (ADN), usada por C<< danfse() >> para
+buscar o XML e os eventos. Padrão: C<https://adn.nfse.gov.br>, ou
+C<https://adn.producaorestrita.nfse.gov.br> quando C<ambiente> for 2.
+
 =back
 
 =head1 Emissão de Notas de Serviço Eletrônicas (NFS-e)
@@ -384,13 +468,58 @@ Este método devolve um hashref com a resposta do HTTP::Tiny, com informações
 a respeito da emissão (ou do erro gerado). Em caso de sucesso, um dos elementos
 retornados será a chave de acesso da NFSe.
 
-=head1 Obtendo o DANFSe (PDF da Nota de Serviço)
+=head1 Consulta pública e DANFSe
 
-=head2 danfse( $chave )
+=head2 consulta_url( $chave )
 
-Recebe uma chave de acesso (retornada ao chamar C<< emitir() >>) e retorna o
-pdf da DANFSe em bytes, pronto para ser gravado em arquivo ou servido na sua
-aplicação.
+Recebe uma chave de acesso de 50 dígitos (retornada por C<< emitir() >>) e
+devolve a URL pública de consulta da NFS-e no portal nacional:
+
+    https://www.nfse.gov.br/ConsultaPublica?tpc=1&chave=CHAVE
+
+É o link que deve ser mostrado ao usuário. Não exige certificado.
+
+=head2 danfse( $chave, %opções )
+
+Gera o DANFSe v2.0 em PDF a partir do XML da NFS-e e dos eventos, conforme o
+Anexo I da NT SE/CGNFS-e nº 008 (v1.02). Desde 03/08/2026 a API nacional que
+gerava o PDF (C<adn.nfse.gov.br/danfse>) foi suspensa; a obrigação passou para
+o sistema emissor.
+
+Sem opções, consulta o ADN (C</contribuintes/NFSe/{chave}/Eventos>), usando o
+certificado do objeto, e gera o PDF. A consulta só alcança notas em que o CNPJ
+do certificado aparece. Para gerar sem ir à rede, informe o XML e os eventos:
+
+    my $pdf = $nfse->danfse($chave);
+    my $pdf = $nfse->danfse(undef, xml => $xml, events => \@xmls_de_eventos);
+
+Opções:
+
+=over 4
+
+=item xml
+
+XML da NFS-e. Quando informado, C<$chave> pode ser C<undef>.
+
+=item events
+
+Arrayref com o XML dos eventos (cancelamento, substituição...). Os eventos
+decidem a marca d'água CANCELADA/SUBSTITUÍDA.
+
+=item status
+
+Força 'cancelled' ou 'replaced', ignorando os eventos.
+
+=item font_regular, font_bold
+
+Caminhos para arquivos TTF (ex.: Liberation Sans). Sem eles, usa
+Helvetica/Helvetica-Bold, de métricas equivalentes às da Arial.
+
+=back
+
+O PDF só é gerado se os módulos opcionais C<XML::LibXML>, C<PDF::API2> e
+C<QRCode::Encoder> estiverem instalados. Eles são carregados apenas dentro de
+C<danfse()>; os demais métodos do módulo continuam funcionando sem eles.
 
 
 =head1 LICENÇA / LICENSE

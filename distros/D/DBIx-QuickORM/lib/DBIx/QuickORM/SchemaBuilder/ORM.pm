@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::ORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -19,13 +19,13 @@ use Object::HashBase qw{
 
 =head1 NAME
 
-DBIx::QuickORM::SchemaBuilder::ORM - What schema building creates around the tables.
+DBIx::QuickORM::SchemaBuilder::ORM - Session settings, extensions, and extra SQL for schema building.
 
 =head1 DESCRIPTION
 
-The builder that the C<schema> block in an C<orm> block gets (see
-L<DBIx::QuickORM::DSL>). It holds the session settings, extensions, and SQL
-to run before or after the tables.
+A C<schema> block inside an C<orm> block is passed this builder (see
+L<DBIx::QuickORM::DSL>). Use it to add session settings, extensions, and SQL
+that runs before or after the tables.
 
 =head1 SYNOPSIS
 
@@ -112,7 +112,7 @@ On SQLite, the setting is written as a C<PRAGMA>.
 
 =item 2.
 
-With C<deploy>, the schema is built on the ORM's own connection, so the setting stays in effect there.
+With C<build_schema>, the schema is built on the ORM's own connection, so the setting stays in effect there.
 
 =back
 
@@ -187,7 +187,7 @@ B<Arguments:>
     $builder->schema_footer(
         postgresql => 'CREATE INDEX users_name_lower ON users (lower(name))',
         any_mysql  => 'CREATE INDEX users_name_prefix ON users (name(20))',
-    );    # none on SQLite and DuckDB
+    );    # no index on SQLite and DuckDB
 
 B<NOTES:>
 
@@ -199,7 +199,7 @@ The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
 
 =item 2.
 
-If a dialect has no entry, or an undef one, nothing is added for it.
+If a dialect has no entry, or its entry is undef, nothing is added for that dialect.
 
 =back
 
@@ -224,7 +224,7 @@ sub _sql_pairs {
 
 =item $spec = $builder->spec
 
-Returns the description as plain data, with each list in the order given.
+Returns a hashref with the C<settings>, C<extensions>, C<header>, and C<footer> lists, each in the order added.
 
     my $builder = DBIx::QuickORM::SchemaBuilder::ORM->new;
     $builder->extension('citext');

@@ -9,7 +9,7 @@ use parent 'Log::Abstraction::Backend';
 use Readonly ();
 use Scalar::Util ();
 
-our $VERSION = '0.42';
+our $VERSION = '0.43';
 
 # The Log::Any method for each internal level name
 Readonly::Hash my %METHOD => (
@@ -30,7 +30,7 @@ Log::Abstraction::Backend::LogAny - send messages on to Log::Any
 
 =head1 VERSION
 
-0.42
+0.43
 
 =head1 DESCRIPTION
 

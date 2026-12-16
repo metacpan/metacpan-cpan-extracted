@@ -2023,6 +2023,197 @@ my @SUPER_MOVES = (
 );
 my %SUPER_MOVES = @SUPER_MOVES;
 
+# The styles and forms the girls take without a name of their own (Acme::PrettyCure::Style) (#85):
+# Cure Answer is Cure Answer still in the Star Kiraring Form. The forms with a name of their own are
+# girls (`forms` of the girls), and so are those the team takes together (`team_form`); the forms only
+# for the time of a finishing move (Mode Elegant, the Mix Tropical Style) are not here. In the order
+# of the series, and in a series in the order they came in it. A list of pairs, as @SUPER_MOVES.
+#
+#   title    its name, as ja.wikipedia.org writes it
+#   series   the series it is of
+#   members  the girls who take it: one girl, or all of them together
+#   lines    what is said when they take it, a line each: [ who, words ], where who is a name of
+#            `members`, an array ref of the names of some of them who say it at once, `together` for
+#            a line all of them say, or `{ fairy => name }` for a line of a fairy (or of the fairies
+#            of the team, by the name of them all). Only the lines ja.wikipedia.org says who says;
+#            none when they are not known
+my @STYLES = (
+
+    # Mahō Tsukai: the styles of the Linkle Stones. Miracle and Magical take each of them together
+    # (Alexandrite with Felice); the words to transform are the same in every style.
+    DiamondStyle => {
+        title   => 'ダイヤスタイル',
+        series  => 'MahoGirls',
+        members => [qw(CureMiracle CureMagical)],
+    },
+    RubyStyle => {
+        title   => 'ルビースタイル',
+        series  => 'MahoGirls',
+        members => [qw(CureMiracle CureMagical)],
+    },
+    SapphireStyle => {
+        title   => 'サファイアスタイル',
+        series  => 'MahoGirls',
+        members => [qw(CureMiracle CureMagical)],
+    },
+    TopazStyle => {
+        title   => 'トパーズスタイル',
+        series  => 'MahoGirls',
+        members => [qw(CureMiracle CureMagical)],
+    },
+    EmeraldStyle => {
+        title   => 'エメラルドスタイル',
+        series  => 'MahoGirls',
+        members => [qw(CureFelice)],
+    },
+    AlexandriteStyle => {
+        title   => 'アレキサンドライトスタイル',
+        series  => 'MahoGirls',
+        members => [qw(CureMiracle CureMagical CureFelice)],
+    },
+
+    # Happiness Charge: the form changes of each girl, by her cards; each girl has an Innocent Form
+    # of her own.
+    CherryFlamenco => {
+        title   => 'チェリーフラメンコ',
+        series  => 'HappinessCharge',
+        members => [qw(CureLovely)],
+    },
+    LollipopHipHop => {
+        title   => 'ロリポップヒップホップ',
+        series  => 'HappinessCharge',
+        members => [qw(CureLovely)],
+    },
+    SherbetBallet => {
+        title   => 'シャーベットバレエ',
+        series  => 'HappinessCharge',
+        members => [qw(CurePrincess)],
+    },
+    MacadamiaHulaDance => {
+        title   => 'マカダミアフラダンス',
+        series  => 'HappinessCharge',
+        members => [qw(CurePrincess)],
+    },
+    PopcornCheer => {
+        title   => 'ポップコーンチア',
+        series  => 'HappinessCharge',
+        members => [qw(CureHoney)],
+    },
+    CoconutSamba => {
+        title   => 'ココナッツサンバ',
+        series  => 'HappinessCharge',
+        members => [qw(CureHoney)],
+    },
+    PineArabian => {
+        title   => 'パインアラビアン',
+        series  => 'HappinessCharge',
+        members => [qw(CureFortune)],
+    },
+    AnmitsuKomachi => {
+        title   => 'あんみつこまち',
+        series  => 'HappinessCharge',
+        members => [qw(CureFortune)],
+    },
+    InnocentFormFortune => {
+        title   => 'イノセントフォーム',
+        series  => 'HappinessCharge',
+        members => [qw(CureFortune)],
+    },
+    InnocentFormPrincess => {
+        title   => 'イノセントフォーム',
+        series  => 'HappinessCharge',
+        members => [qw(CurePrincess)],
+    },
+    InnocentFormHoney => {
+        title   => 'イノセントフォーム',
+        series  => 'HappinessCharge',
+        members => [qw(CureHoney)],
+    },
+    InnocentFormLovely => {
+        title   => 'イノセントフォーム',
+        series  => 'HappinessCharge',
+        members => [qw(CureLovely)],
+    },
+
+    ALaModeStyle => {
+        title   => 'アラモードスタイル',
+        series  => 'ALaMode',
+        members => [qw(CureWhip CureCustard CureGelato CureMacaron CureChocolat CureParfait)],
+    },
+
+    # HUGtto: the five say the first words of the Cheerful Style; who says "ミライパッド・オープン!"
+    # after them, and the words of the Mother Heart Style, ja.wikipedia.org does not say.
+    CheerfulStyle => {
+        title   => 'チアフルスタイル',
+        series  => 'Hugtto',
+        members => [qw(CureYell CureAnge CureEtoile CureMacherie CureAmour)],
+        lines   => [ [ together => 'メモリアルキュアクロック! チアフル!' ] ],
+    },
+    MotherHeartStyle => {
+        title   => 'マザーハートスタイル',
+        series  => 'Hugtto',
+        members => [qw(CureYell CureAnge CureEtoile CureMacherie CureAmour)],
+    },
+
+    # Star Twinkle: who says "イマジネーションの輝き! なりたい自分に!", ja.wikipedia.org does not say.
+    TwinkleStyle => {
+        title   => 'トゥインクルスタイル',
+        series  => 'StarTwinkle',
+        members => [qw(CureStar CureMilky CureSoleil CureSelene CureCosmo)],
+    },
+
+    # Healin' Good: the four Healing Animals call it, and the girls take it.
+    SpecialHealingoodStyle => {
+        title   => 'スペシャルヒーリングっどスタイル',
+        series  => 'Healingood',
+        members => [qw(CureGrace CureFontaine CureSparkle CureEarth)],
+        lines   => [ [ { fairy => 'ヒーリングアニマル' } => 'ヒーリングアニマルパワー・全開!' ] ],
+    },
+
+    # Delicious Party: who says each of "笑顔のパワー!" and the three after it, ja.wikipedia.org does not
+    # say.
+    PartyUpStyle => {
+        title   => 'パーティアップスタイル',
+        series  => 'Delicious',
+        members => [qw(CurePrecious CureSpicy CureYumYum CureFinale)],
+        lines   => [
+            [ { fairy => 'コメコメ' } => 'コメコメの力をみんなに!' ],
+            [ together            => 'パーティキャンドルタクト!' ],
+            [ { fairy => 'コメコメ' } => 'プリキュア・パーティアップ!' ],
+        ],
+    },
+
+    DiamondRibbonStyle => {
+        title   => 'ダイヤモンドリボンスタイル',
+        series  => 'Wonderful',
+        members => [qw(CureWonderful CureFriendy CureNyammy CureLillian)],
+        lines   => [
+            [ { fairy => 'ニコ' } => 'ニコの力をみんなに!' ],
+            [ together         => 'ひらけ! ニコエボリューション!!' ],
+        ],
+    },
+
+    IdolHeartRibbonStyle => {
+        title   => 'アイドルハートリボンスタイル',
+        series  => 'YouAndIdol',
+        members => [qw(CureIdol)],
+    },
+
+    StarKiraringForm => {
+        title   => 'スターキラリングフォーム',
+        series  => 'StarDetective',
+        members => [qw(CureAnswer CureMystic CureEclair CureArcana)],
+        lines   => [
+            [ CureAnswer => '答え!!' ],
+            [ CureMystic => '神秘!!' ],
+            [ CureEclair => 'きらめき!!' ],
+            [ CureArcana => '秘密!!' ],
+            [ together   => 'スターキラリングフォーム!!' ],
+        ],
+    },
+);
+my %STYLES = @STYLES;
+
 # The girls, by the last part of their package name (Acme::PrettyCure::Girl::<name>). A girl with
 # `isa` is another form of that girl: she has all her data, but what she gives here.
 #
@@ -3493,12 +3684,21 @@ sub girl_names ($class) { sort keys %GIRLS }
 # The data of a finishing move by its name, or undef.
 sub super_move ($class, $name) { $SUPER_MOVES{$name} }
 
-# The names of the finishing moves, in order (`@SUPER_MOVES`).
-sub super_move_names ($class) {
+# The names of a list of pairs, in order.
+my sub names_of_pairs (@pairs) {
     my @names;
-    for my ($name, $move) (@SUPER_MOVES) { push @names, $name }
+    for my ($name, $value) (@pairs) { push @names, $name }
     return @names;
 }
+
+# The names of the finishing moves, in order (`@SUPER_MOVES`).
+sub super_move_names ($class) { names_of_pairs(@SUPER_MOVES) }
+
+# The data of a style by its name, or undef.
+sub style ($class, $name) { $STYLES{$name} }
+
+# The names of the styles, in order (`@STYLES`).
+sub style_names ($class) { names_of_pairs(@STYLES) }
 
 # The calls to transform with (`calls` of the series and of the girls), as pairs of the name of the
 # method and the words, sorted by the name: each name once.
@@ -3538,6 +3738,6 @@ Acme::PrettyCure::Data - プリキュアの作品、チーム、キャラクタ�
 
 =head1 FUNCTIONS
 
-C<series($name)>、C<series_names>（放送の順）、C<team($name)>、C<team_names>（C<AllStar> と、作品をまたぐ映画）、C<movie($name)>、C<movie_names>（公開の順）、C<girl($name)>（別の姿は元の子のデータと合わせて）、C<girl_names>、C<super_move($name)>、C<super_move_names>（作品の順、作品の中では出た順）、C<members($name)>（作品、チーム、映画のキャラクターの名前）。
+C<series($name)>、C<series_names>（放送の順）、C<team($name)>、C<team_names>（C<AllStar> と、作品をまたぐ映画）、C<movie($name)>、C<movie_names>（公開の順）、C<girl($name)>（別の姿は元の子のデータと合わせて）、C<girl_names>、C<super_move($name)>、C<super_move_names>（作品の順、作品の中では出た順）、C<style($name)>、C<style_names>（作品の順、作品の中では出た順）、C<members($name)>（作品、チーム、映画のキャラクターの名前）。
 
 =cut

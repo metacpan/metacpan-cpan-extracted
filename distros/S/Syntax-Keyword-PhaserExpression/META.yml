@@ -9,7 +9,7 @@ configure_requires:
   Module::Build: '0.4004'
   XS::Parse::Keyword::Builder: '0.13'
 dynamic_config: 1
-generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -18,12 +18,12 @@ name: Syntax-Keyword-PhaserExpression
 provides:
   Syntax::Keyword::PhaserExpression:
     file: lib/Syntax/Keyword/PhaserExpression.pm
-    version: '0.01'
+    version: '0.02'
 requires:
   XS::Parse::Keyword: '0.13'
   perl: '5.018'
 resources:
   IRC: irc://irc.perl.org/#io-async
   license: http://dev.perl.org/licenses/
-version: '0.01'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: '0.02'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

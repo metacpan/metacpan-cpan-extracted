@@ -38,6 +38,7 @@ sub make_probe
         encrypt => 0,
         type => 'json',
         _autosave_ready => 1,
+        _autosave_pid => $$,
         _autosaved => 0,
         %opts,
     }, 'Cookie::Jar::AutosaveProbe' ) );

@@ -65,7 +65,7 @@
          },
          "requires" : {
             "Carp" : "0",
-            "Config::Abstraction" : "0.4",
+            "Config::Abstraction" : "0.46",
             "ExtUtils::MakeMaker" : "6.64",
             "File::Basename" : "0",
             "IO::Handle" : "0",
@@ -75,7 +75,7 @@
             "MIME::Base64" : "0",
             "MIME::QuotedPrint" : "0",
             "POSIX" : "0",
-            "Params::Get" : "0.15",
+            "Params::Get" : "0.18",
             "Readonly" : "0",
             "Readonly::Values::Syslog" : "0.04",
             "Return::Set" : "0.04",
@@ -87,7 +87,7 @@
             "Time::Local" : "0",
             "autodie" : "0",
             "parent" : "0",
-            "perl" : "5.026"
+            "perl" : "5.016"
          }
       },
       "test" : {
@@ -103,7 +103,7 @@
             "POSIX" : "0",
             "Test::DescribeMe" : "0",
             "Test::Memory::Cycle" : "0",
-            "Test::Mockingbird" : "0.1",
+            "Test::Mockingbird" : "0.15",
             "Test::Most" : "0",
             "Test::Needs" : "0",
             "Test::Returns" : "0",
@@ -124,6 +124,6 @@
          "web" : "https://github.com/nigelhorne/Log-Abstraction"
       }
    },
-   "version" : "0.42",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.43",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

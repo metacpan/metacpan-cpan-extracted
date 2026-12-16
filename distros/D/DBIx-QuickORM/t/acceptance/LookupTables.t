@@ -41,7 +41,8 @@ do_for_all_dbs {
             $_[0]->rollback;
         });
         is($lost->canon_status, {cause => 'rolled_back'}, "A row read in a transaction that rolled back is not canonical");
-        like(dies { $lost->update({name => 'x'}) }, qr/is no longer canonical: it was read or written in a transaction that rolled back\./, "and cannot write");
+        like(dies { $lost->update({name => 'x'}) }, qr/Cannot update the row: it was read or written in a transaction that rolled back\. Refresh the row/, "and cannot write");
+        ok(lives { $lost->refresh->update({name => 'x'}) }, "until a refresh");
 
         like(dies { DBIx::QuickORM->new(dbh => $db->connect, lookup => 'Scoped', retain_cache => 1) }, qr/'retain_cache' needs a lookup table that caches/, "retain_cache croaks");
     };

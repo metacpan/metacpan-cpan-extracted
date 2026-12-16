@@ -205,3 +205,132 @@ td.project a:hover, td.user a:hover {
     cursor: pointer;
     background: #EEEEFF;
 }
+
+/* A grid of same-size cells, each a label column and a box column, so labels
+   and boxes line up in columns however many cells fit on a line. */
+div#run_filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 23em);
+    align-items: center;
+    gap: 1.4em 24px;    /* the rows' gap holds a box's note */
+    margin-bottom: 1.4em;
+}
+
+div#run_filters .filter, span.filter_actions {
+    display: grid;
+    grid-template-columns: 8em 15em;
+    align-items: center;
+    font-weight: bold;
+}
+
+span.filter_actions_buttons {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: normal;
+}
+
+/* A fixed width, so chips and notes make a box taller, never wider, and nothing beside it moves. */
+span.filter_box {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+    min-height: 1.9em;
+    padding: 2px 4px;
+    border: 1px solid #A0A0A0;
+    border-radius: 4px;
+    background: #FFFFFF;
+    font-weight: normal;
+}
+
+span.filter_chip {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 2px 0 6px;
+    border: 1px solid #8090B0;
+    border-radius: 10px;
+    background: #E4ECF8;
+    margin-right: 3px;
+    white-space: nowrap;
+}
+
+button.filter_chip_remove {
+    padding: 0 3px;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+input.filter_input {
+    flex: 1;
+    min-width: 6em;
+    border: none;
+    outline: none;
+}
+
+input.filter_date {
+    font-weight: normal;
+}
+
+select.filter_choice {
+    box-sizing: border-box;
+    width: 100%;
+    height: 1.9em;    /* as tall as a selector box */
+    font: inherit;
+    font-weight: normal;
+}
+
+/* The label column of a machine or branch box: its name, and under it how its chips match. */
+span.filter_label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+select.filter_match {
+    font: inherit;
+    font-size: smaller;
+    font-weight: normal;
+}
+
+span.filter_date_box {
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+span.filter_date_box input.filter_date {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 1.9em;    /* as tall as a selector box */
+    font: inherit;
+    font-weight: normal;
+}
+
+button.filter_clear {
+    padding: 0 4px;
+    border: none;
+    background: none;
+    color: #606060;
+    font-size: larger;
+    cursor: pointer;
+}
+
+button.filter_reset {
+    white-space: nowrap;
+}
+
+div.run_pager {
+    margin: 4px 0;
+}
+
+div.run_pager select {
+    margin: 0 4px;
+}

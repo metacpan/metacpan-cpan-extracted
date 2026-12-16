@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::RowData;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 1;
 
@@ -25,7 +25,7 @@ C<$orm> methods take it in place of a row.
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
 
-=head1 WHAT IT HOLDS
+=head1 WHAT ROW DATA HOLDS
 
 =for highlighter language=perl
 
@@ -67,7 +67,7 @@ C<< data => 1 >> and C<data_only()> return shallow copies, which you may change.
 
 =back
 
-=head1 IN A ROW OBJECT
+=head1 ROW DATA IN A ROW OBJECT
 
     my $user = $orm->find(users => $id);
     my $data = $user->row_data;
@@ -89,7 +89,7 @@ Treat the hash a row holds as read-only. Change a row with C<update()>.
 
 =item 2.
 
-C<< canonical => 1 >> returns that same hash, the one the cache and the rows share. Never change it.
+With C<< canonical => 1 >> you get the hash shared by the cache and the row objects, not a copy. Never change it.
 
 =item 3.
 
@@ -137,7 +137,7 @@ A fieldhash entry is freed along with its hash, so nothing leaks.
 
 =back
 
-=head1 IN PLACE OF ROWS
+=head1 ROW DATA IN PLACE OF ROWS
 
     my $data = $orm->find(users => $id, data => 1, canonical => 1);    # the cache's own hash
 
@@ -154,11 +154,11 @@ B<NOTES:>
 
 =item 1.
 
-Every C<$orm> method that takes C<$row_or_data> takes either one.
+Where a C<$orm> method is documented with C<$row_or_data>, you can pass a row object or a row data hashref.
 
 =item 2.
 
-These methods return rows whether you gave them a row or row data. Pass C<< data => 1 >> to get row data back.
+C<update_row()>, C<insert_fk()>, and C<insert_many_fk()> return row objects whether you gave them a row or row data. Pass C<< data => 1 >> to get row data back.
 
 =item 3.
 
@@ -166,7 +166,7 @@ No row object is needed, so code holding only hashes can still update, delete, a
 
 =item 4.
 
-The example asks for C<< canonical => 1 >> because C<update_row()> and C<delete_row()> need the cache's own hash. If given a copy from C<< data => 1 >> alone, they croak under C<enforce_canon>.
+The example passes C<< canonical => 1 >> because C<update_row()> and C<delete_row()> need the cache's own hash. If given a copy from C<< data => 1 >> alone, they croak under C<enforce_canon>.
 
 =back
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Cpanel::JSON::XS();
 
@@ -20,8 +20,8 @@ DBIx::QuickORM::Type::JSON - Perl data structures stored as JSON text.
 =head1 DESCRIPTION
 
 A field type that inflates JSON text into Perl data and deflates Perl data
-into canonical JSON text (hash keys sorted). JSON fields, and text fields
-named like C<json>, get it by default.
+into canonical JSON text (hash keys sorted). JSON fields get it by default,
+and so do text fields whose name has C<json> as a word, such as C<meta_json>.
 
 =head1 SYNOPSIS
 
@@ -71,7 +71,7 @@ Any JSON value may be stored, even a plain string or number at the top level.
 
 =item 3.
 
-Every read decodes the text again, so changing the data read changes neither the row nor the next read.
+The text is decoded again on every read, so changing the returned data changes neither the row nor the next read.
 
 =item 4.
 
@@ -92,8 +92,8 @@ my $JSON_BYTES = Cpanel::JSON::XS->new->utf8(1)->allow_nonref(1);
 
 =item @types = $type->base_types
 
-Returns the database types that C<autotype> gives this type to, C<json> and
-C<jsonb>.
+Returns C<json> and C<jsonb>. Fields of these database types get this type
+through C<autotype>.
 
     my @types = DBIx::QuickORM::Type::JSON->base_types;    # ('json', 'jsonb')
 
@@ -270,7 +270,7 @@ sub inflate {
 
 =item $data = $type->TO_JSON(\%field, $conn, $raw)
 
-Converts JSON text into the decoded data, as C<inflate()> does.
+Converts JSON text into the decoded data.
 
     my $data = DBIx::QuickORM::Type::JSON->TO_JSON('{"a":[1,2]}');    # {a => [1, 2]}
 
@@ -300,7 +300,7 @@ sub TO_JSON { ref($_[-1]) ? $_[-1] : $_[0]->inflate($_[-1]) }
 
 =item $raw = $type->deflate($value, \%field, $conn)
 
-Returns canonical JSON text for a reference, and a plain value as given.
+Given a reference, it returns canonical JSON text. Given a plain value, it returns the value unchanged.
 
 B<Arguments:>
 

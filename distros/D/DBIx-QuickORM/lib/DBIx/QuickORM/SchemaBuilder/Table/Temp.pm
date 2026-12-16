@@ -2,7 +2,7 @@ package DBIx::QuickORM::SchemaBuilder::Table::Temp;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -18,9 +18,9 @@ DBIx::QuickORM::SchemaBuilder::Table::Temp - Describe a temporary table, then bu
 
 =head1 DESCRIPTION
 
-The builder that C<< $orm->temp_table >> returns or passes to its callback.
-It describes the table as L<DBIx::QuickORM::SchemaBuilder::Table> does,
-then creates it as a temporary table on the ORM's current connection.
+C<< $orm->temp_table >> returns this builder, or passes it to its callback.
+Describe the table with the methods of L<DBIx::QuickORM::SchemaBuilder::Table>.
+C<build()> then creates it as a temporary table on the ORM's current connection.
 
 =head1 SYNOPSIS
 

@@ -22,7 +22,7 @@ use DBIx::QuickORM::SchemaBuilder::View;
 
         # SYNOPSIS
         view example_users => sub {
-            elective;    # none on SQLite and DuckDB
+            elective;    # no view on SQLite and DuckDB
             schema {
                 view_sql
                     postgresql => q{SELECT id, name FROM users WHERE email ILIKE '%@example.com'},
@@ -60,7 +60,14 @@ $view->add_sql(
 
 # spec
 {
-    my $spec = $view->spec;          # {entries => [{sql => {any => sub {...}}, depends => ['users'], columns => {shout => 'text'}}]}
+    my $spec = $view->spec;
+    # {
+    #     entries => [{
+    #         sql     => {any => sub {...}},
+    #         depends => ['users'],
+    #         columns => {shout => 'text'},
+    #     }],
+    # }
 
     is($spec,                                    {entries => [{sql => {any => T()}, depends => ['users'], columns => {shout => 'text'}}]}, "an entry per add_sql call");
     is(ref($spec->{entries}->[0]->{sql}->{any}), 'CODE',                                                                                   "the query as given");

@@ -14,7 +14,7 @@ our @EXPORT_OK = qw(
 	generate_custom_perl_workflow
 );
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 
 Readonly my $DEFAULT_TIMEOUT_MINUTES => 60;
 
@@ -376,17 +376,6 @@ sub generate_custom_perl_workflow($opts = {}) {
 	for my $version (@perl_versions) {
 		$yaml .= "          - \"$version\"\n";
 	}
-	# shogo82148/build-perl perl-5.40.4-thr-win32-x64.zip ships a perl.exe and a
-	# libperl540.a from two different builds.  Any XS module compiled against that
-	# libperl540.a (key 0x12c00080) mismatches the running perl.exe (needs
-	# 0x12d00080).  Even Win32::Process (a core Windows XS module bundled in the
-	# zip) fails to load, so no XS-using test can pass on this combination.
-	# Exclude until the upstream distribution is fixed.
-	if ((grep { $_ eq '5.40' } @perl_versions) && (grep { $_ eq 'windows-latest' } @os)) {
-		$yaml .= "        exclude:\n";
-		$yaml .= "          - os: windows-latest\n";
-		$yaml .= "            perl: \"5.40\"\n";
-	}
 	$yaml .= "    name: Perl \${{ matrix.perl }} on \${{ matrix.os }}\n";
 	$yaml .= "    env:\n";
 	$yaml .= "      AUTOMATED_TESTING: 1\n";
@@ -397,9 +386,21 @@ sub generate_custom_perl_workflow($opts = {}) {
 
 	$yaml .= "      - name: Setup Perl\n";
 	$yaml .= "        id: setup-perl\n";
-	$yaml .= "        uses: shogo82148/actions-setup-perl\@v1.44.5\n";
+	$yaml .= "        uses: shogo82148/actions-setup-perl\@v1.44.6\n";
 	$yaml .= "        with:\n";
-	$yaml .= "          perl-version: \${{ matrix.perl }}\n\n";
+	$yaml .= "          perl-version: \${{ matrix.perl }}\n";
+	# shogo82148/build-perl perl-5.40.4-thr-win32-x64.zip ships a perl.exe and a
+	# libperl540.a from two different builds.  Any XS module compiled against that
+	# libperl540.a (key 0x12c00080) mismatches the running perl.exe (needs
+	# 0x12d00080), so no XS-using test can pass on the default distribution.
+	# Strawberry Perl is a separate build, so use it for that one combination.
+	if ((grep { $_ eq '5.40' } @perl_versions) && (grep { $_ eq 'windows-latest' } @os)) {
+		$yaml .= "          # The default Windows 5.40 build cannot load XS modules (\"loadable library\n";
+		$yaml .= "          # and perl binaries are mismatched\"), so use Strawberry Perl there.\n";
+		$yaml .= "          # https://github.com/shogo82148/actions-setup-perl/issues/2310\n";
+		$yaml .= "          distribution: \${{ (runner.os == 'Windows' && matrix.perl == '5.40') && 'strawberry' || 'default' }}\n";
+	}
+	$yaml .= "\n";
 
 	# Hash the actual Perl binary files so the cache key changes whenever the
 	# binary changes, even across silent Strawberry Perl re-releases that keep the
@@ -624,28 +625,26 @@ sub _normalize_version($version) {
 
 =head1 LIMITATIONS
 
-=head2 Windows + Perl 5.40 excluded from the generated matrix
+=head2 Windows + Perl 5.40 uses Strawberry Perl
 
 The shogo82148 C<perl-5.40.4-thr-win32-x64.zip> distribution ships a
 C<perl.exe> and a C<libperl540.a> from two different builds.  Any XS module
 compiled against that C<libperl540.a> receives handshake key
-C<0x12c00080>, but C<perl.exe> needs C<0x12d00080>.  Even
-C<Win32::Process> - a core Windows XS module bundled in the zip and loaded
-transitively by C<IPC::System::Simple> - fails to load with this mismatch,
-so no XS-using test can pass on this combination.
+C<0x12c00080>, but C<perl.exe> needs C<0x12d00080>, so XS modules fail to load
+with "loadable library and perl binaries are mismatched".  Recompiling them
+does not help: the compilation itself links against the broken
+C<libperl540.a>.
 
-Recompiling XS modules (e.g. via C<cpanm --reinstall YAML::XS>) does not
-help: the compilation itself links against the broken C<libperl540.a> and
-inherits the wrong key.
+The generated workflow therefore sets C<distribution: strawberry> in the
+C<Setup Perl> step for C<{os: windows-latest, perl: '5.40'}> only, and the
+default distribution everywhere else.  The setting is only emitted when both
+C<windows-latest> and C<5.40> are present in the matrix, so workflows that
+restrict their OS or Perl lists are unaffected.  (Earlier releases excluded
+that combination from the matrix instead.)
 
-The generated workflow therefore includes a C<matrix.exclude> entry for
-C<{os: windows-latest, perl: '5.40'}>.  This entry is only emitted when
-both C<windows-latest> and C<5.40> are present in the matrix, so workflows
-that restrict their OS or Perl lists are unaffected.
-
-Remove the exclusion once the upstream shogo82148/build-perl distribution
-is fixed and the C<perl.exe> and C<libperl540.a> in the 5.40.x zip are
-built from the same source tree.
+Remove the setting once the upstream distribution is fixed and the
+C<perl.exe> and C<libperl540.a> in the 5.40.x zip are built from the same
+source tree.
 
 See L<https://github.com/shogo82148/actions-setup-perl/issues/2310> for further information.
 

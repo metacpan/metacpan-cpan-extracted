@@ -1,13 +1,17 @@
 .editorconfig
 Build.PL
 Changes
+hax/cv_set_anysv_refcounted.c.inc
+hax/perl-backcompat.c.inc
 lib/Syntax/Keyword/PhaserExpression.pm
 lib/Syntax/Keyword/PhaserExpression.xs
+LICENSE
 MANIFEST			This list of files
+META.json
+META.yml
+README
 t/00use.t
 t/01begin.t
+t/03check.t
+t/04init.t
 t/99pod.t
-README
-LICENSE
-META.yml
-META.json

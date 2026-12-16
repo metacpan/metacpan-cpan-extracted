@@ -160,6 +160,18 @@ do_for_all_dbs {
         ref_is($orm->connection, $parent, "and the parent keeps its connection");
     };
 
+    subtest reused_statements => sub {
+        my $orm  = $new->();
+        my $read = sub { $orm->clear_cache; my $row = $orm->handle('things')->where({id => 1})->one; $row ? $row->field('name') : undef };
+        my $name = $read->();
+        ok(defined($name), "A handle read by plain equality finds the row");
+        is($read->(), $name, "and finds it again through the reused statement");
+        $orm->reconnect;
+        is($read->(),                                            $name, "After reconnect() the new connection prepares the statement again");
+        is(in_child(sub { ($read->() // '') eq $name ? 0 : 1 }), 0,     "A forked child reads it on its own connection");
+        is($read->(),                                            $name, "and the parent's reused statement still works");
+    };
+
     subtest live_transactions => sub {
         my $orm = $new->();
 

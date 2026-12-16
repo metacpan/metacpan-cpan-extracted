@@ -1,0 +1,12 @@
+Revision history for IBGE-Municipios
+
+0.03	2026-12-15
+    - added reverse lookup nome($codigo) returning city and state.
+    - corrected municipality names: 1400605 (São Luiz do Anauá),
+      2400208 (Assú) and 2401206 (Arez).
+
+0.02	2026-02-25
+    - updated IBGE list.
+
+0.01    2014-11-22
+    - initial release.

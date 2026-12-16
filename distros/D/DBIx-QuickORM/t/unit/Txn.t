@@ -74,8 +74,10 @@ subtest commit_and_rollback_fail => sub {
     my $orm  = orm();
     my $conn = $orm->connection;
     my $pre  = $orm->insert(t => {id => 2, v => 'y'});
+    $orm->insert(t => {id => 3, v => 'z'});
     my $txn  = $orm->txn;
     my $row  = $orm->insert(t => {id => 1, v => 'x'});
+    my $read = $orm->find(t => 3);
 
     {
         local @FAIL{qw/COMMIT ROLLBACK/} = (1, 1);
@@ -84,6 +86,9 @@ subtest commit_and_rollback_fail => sub {
     is($conn->txns, [], "The transaction is dropped");
     ok(!$conn->lookup->_in_txn && !$orm->is_canon(t => $row), "and the transaction's lookup levels are emptied");
     ok($orm->is_canon(t => $pre), "but a row held from before the transaction is canon again");
+    is($orm->canon_status(t => $row),  {cause => 'not_in_db'},   "The transaction's insert is treated as rolled back");
+    is($orm->canon_status(t => $read), {cause => 'rolled_back'}, "and so is a row it read");
+    like(dies { $orm->update_row(t => $read, {v => 'w'}) }, qr/rolled back/, "which cannot write until refreshed");
     $conn->dbh->do('ROLLBACK');
 };
 

@@ -2,18 +2,16 @@ package Test2::Harness::UI::Controller::Download;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
-use Data::GUID;
 use List::Util qw/max/;
 use Text::Xslate(qw/mark_raw/);
 use Test2::Harness::UI::Util qw/share_dir/;
 use Test2::Harness::UI::Response qw/resp error/;
 use Test2::Harness::Util::JSON qw/encode_json decode_json/;
-use Test2::Harness::UI::UUID qw/uuid_inflate/;
 
 use parent 'Test2::Harness::UI::Controller';
-use Test2::Harness::UI::Util::HashBase qw/-title/;
+use Object::HashBase qw/<title/;
 
 sub handle {
     my $self = shift;
@@ -30,23 +28,22 @@ sub handle {
     my $run;
 
     if ($self->{+CONFIG}->single_run) {
-        $run = $user->runs->first or die error(404 => 'Invalid run');
+        $run = $self->orm->handle('runs')->where({user_id => $user->field('user_id')})->one or die error(404 => 'Invalid run');
     }
     else {
         my $it = $route->{id} or die error(404 => 'No id');
-        $it = uuid_inflate($it) or die error(404 => 'Invalid Run');
-        my $schema = $self->{+CONFIG}->schema;
-        $run = $schema->resultset('Run')->search({run_id => $it})->first or die error(404 => 'Invalid Run');
+        $run = $self->find_uuid(runs => $it) or die error(404 => 'Invalid Run');
     }
 
-    my $log = $run->log_file;
-    my $type = $log->name =~ m/\.bz2/ ? 'application/x-bzip2' : 'application/gzip';
+    my $log  = $run->follow_fk('log_files')->only or die error(404 => 'No log file');
+    my $name = $log->field('name');
+    my $type = $name =~ m/\.bz2/ ? 'application/x-bzip2' : 'application/gzip';
 
     $res->content_type($type);
-    my $safe_name = $log->name;
+    my $safe_name = $name;
     $safe_name =~ s/[\r\n]//g;
     $res->header('Content-Disposition' => "attachment; filename=\"" . $safe_name . "\"");
-    $res->body($log->data);
+    $res->body($log->field('data'));
     return $res;
 }
 
@@ -60,24 +57,24 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Controller::Download
+Test2::Harness::UI::Controller::Download - Sends a run's uploaded log file.
 
 =head1 DESCRIPTION
 
-=head1 SYNOPSIS
-
-TODO
+Internal to Test2-Harness-UI. Serves C</download/:id> with the log file of
+the run as a download. In single-run mode it ignores C<:id> and sends the log
+of the only run.
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -85,18 +82,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut
-

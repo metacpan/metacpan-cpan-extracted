@@ -129,7 +129,7 @@ do_for_all_dbs {
         my $inside = $orm->find(people => 9);
         $inside->update({name => 'rolled'});
         $txn->rollback;
-        is($inside->canon_status->{cause}, 'not_cached', "A row written in a transaction that rolled back has no cached copy");
+        is($inside->canon_status->{cause}, 'rolled_back', "A row written in a transaction that rolled back says so");
     };
 
     subtest deleted => sub {

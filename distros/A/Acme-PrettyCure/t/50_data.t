@@ -258,6 +258,17 @@ subtest 'no name twice in Data.pm' => sub {
     is(\@twice, [], 'each series, team and girl once');
 };
 
+# Whether a line of a finishing move or a style (Acme::PrettyCure::Ensemble) is [ who, words ], who
+# being one of the members, an array ref of some of them, `together`, or `{ fairy => name }`.
+sub is_line ($line, $member) {
+    my $by = ref $line eq 'ARRAY' && @$line == 2 ? $line->[0] : return false;
+    my $who_is_known =
+          ref $by eq 'ARRAY' ? ($by->@* > 1 && !grep { !$member->{$_} } $by->@*)
+        : ref $by eq 'HASH'  ? (keys %$by == 1 && length $by->{fairy})
+        :                      ($member->{$by} || $by eq 'together');
+    return $who_is_known && length $line->[1] ? true : false;
+}
+
 # The finishing moves (#52): of a series, by girls of it, each line said by one of them or all, and a
 # method of their own.
 subtest 'super moves' => sub {
@@ -277,19 +288,42 @@ subtest 'super moves' => sub {
             ok((grep { root($_) eq root($member) } $data->members($m->{series})),
                 "$name: $member is of $m->{series}");
         }
-        for my $line (($m->{lines} // [])->@*) {
+        ok(is_line($_, \%member),
+            "$name: a line is said by a member, by some of them, together, or by a fairy")
+            for ($m->{lines} // [])->@*;
+    }
+};
+
+# The styles without a name of their own (#85): of a series, by girls of it (but not of another form
+# with a name of her own), each line said by one of them, some or all of them, or a fairy.
+subtest 'styles' => sub {
+    my @names = $data->style_names;
+    ok(scalar @names, 'the styles are read');
+    my %seen;
+    is([ grep { $seen{$_}++ } @names ], [], 'each style once');
+
+    for my $name (@names) {
+        my $s = $data->style($name);
+        ok(
+            !$data->series($name) && !$girl{$name} && !$data->super_move($name),
+            "$name is not also a series, a girl or a finishing move"
+        );
+        ok(length $s->{title},          "$name has a title");
+        ok($data->series($s->{series}), "$name: its series is a series");
+        ok(scalar $s->{members}->@*,    "$name has members");
+        my %member = map { $_ => 1 } $s->{members}->@*;
+
+        for my $member ($s->{members}->@*) {
             ok(
-                ref $line eq 'ARRAY'
-                    && @$line == 2
-                    && (
-                    ref $line->[0] eq 'ARRAY'
-                    ? ($line->[0]->@* > 1 && !grep { !$member{$_} } $line->[0]->@*)
-                    : ($member{ $line->[0] } || $line->[0] eq 'together')
-                    )
-                    && length $line->[1],
-                "$name: a line is said by a member, by some of them, or together"
+                $girl{$member} && !$data->girl($member)->{isa},
+                "$name: $member is a girl as first made"
             );
+            ok((grep { root($_) eq $member } $data->members($s->{series})),
+                "$name: $member is of $s->{series}");
         }
+        ok(is_line($_, \%member),
+            "$name: a line is said by a member, by some of them, together, or by a fairy")
+            for ($s->{lines} // [])->@*;
     }
 };
 

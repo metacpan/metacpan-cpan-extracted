@@ -170,8 +170,8 @@ do_for_all_dbs {
             $orm->insert(t => {id => 40, name => 'x'});
         };
         is($warnings,      [match qr/^The transaction opened at \Q$FILE\E line $line went out of scope without commit\(\) or rollback\(\), so it was rolled back$/], "An unfinished transaction going out of scope warns, naming where it was opened");
-        is($depth->(),     0,                                                                                                                                     "and is closed");
-        is($name_of->(40), undef,                                                                                                                                 "by rolling back");
+        is($depth->(),     0,                                                                                                                                        "and is closed");
+        is($name_of->(40), undef,                                                                                                                                    "by rolling back");
 
         return unless $savepoints;
 
@@ -233,7 +233,9 @@ do_for_all_dbs {
         $txn = $orm->txn;
         ref_is($orm->refresh_row('t', {id => 60}), $before, "Read again in another transaction");
         $txn->rollback;
-        ok($canon->($before) && $canon->($other), "rows held from before are canon after a root rollback");
+        ok(!$canon->($before), "A row held from before and read in a transaction that rolls back is not canon after it");
+        like(dies { $orm->update_row('t', $before, {name => 'x'}, enforce_canon => 0) }, qr/read or written in a transaction that rolled back/, "and writing it croaks, even with enforce_canon => 0");
+        ok($canon->($other), "A row the transaction did not touch is canon after the root rollback");
 
         $txn = $orm->txn;
         my $updated = $orm->update_row('t', {id => 61}, {name => 'changed'}, enforce_canon => 0);
@@ -404,8 +406,49 @@ do_for_all_dbs {
             return;
         }
 
-        my @rc  = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL READ COMMITTED') : ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'BEGIN');
-        my @ser = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL SERIALIZABLE')   : ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',   'BEGIN');
+        # With multi-statements on, the MySQL family sends the level and BEGIN in one call.
+        my $multi = $conn->{batch};
+        my @rc    = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL READ COMMITTED') : ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'BEGIN');
+        my @ser   = $family eq 'PostgreSQL' ? ('BEGIN ISOLATION LEVEL SERIALIZABLE')   : ('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE',   'BEGIN');
+        if ($family ne 'PostgreSQL') {
+            my $single = DBIx::QuickORM->new(dbh => $db->connect, multi_statements => 0);
+            is($begins->($single), [@rc], "Without multi-statements, the level and BEGIN go in two calls");
+            @rc  = (join '; ' => @rc)  if $multi;
+            @ser = (join '; ' => @ser) if $multi;
+
+            if ($multi) {
+                my $mock = mock ref($conn->dialect) => (override => [begin_sql => sub { ('SET TRANSACTION ISOLATION LEVEL BOGUS', 'BEGIN') }]);
+                ok(
+                    dies {
+                        $orm->txn(sub { 1 })
+                    },
+                    "A level the server refuses croaks"
+                );
+                is($depth->(), 0, "and opens no transaction");
+                undef $mock;
+                ok(
+                    lives {
+                        $orm->txn(sub { $orm->insert(t => {id => 84, name => 'sync'}) })
+                    },
+                    "and the next transaction runs"
+                );
+
+                # The SET works, then the second statement fails: the call still croaks and leaves nothing behind.
+                $mock = mock ref($conn->dialect) => (override => [begin_sql => sub { ('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'SELECT nosuch()') }]);
+                my ($err, $warned);
+                $warned = warnings {
+                    $err = dies {
+                        $orm->txn(sub { 1 })
+                    }
+                };
+                ok($err, "A failure after the SET croaks");
+                unlike("$err", qr/out of sync/i, "and is the statement's own error");
+                is($warned,    [], "with no warning");
+                is($depth->(), 0,  "and opens no transaction");
+                undef $mock;
+                is(scalar $dbh->selectrow_array('SELECT 42'), 42, "The next statement is in sync");
+            }
+        }
         is($begins->($orm),                              \@rc,  "Every root transaction states read committed by default");
         is($begins->($orm, isolation => 'Serializable'), \@ser, "A level given in any case is stated instead");
 
@@ -481,7 +524,9 @@ do_for_all_dbs {
             my $do    = \&DBIx::QuickORM::Connection::_do;
             my $begun = 0;
             no warnings 'redefine';
-            local *DBIx::QuickORM::Connection::_do = sub { $fail->('deadlock') if $_[1] =~ m/^BEGIN/ && !$begun++; goto &$do };
+            my $batch = \&DBIx::QuickORM::Connection::_do_batch;
+            local *DBIx::QuickORM::Connection::_do       = sub { $fail->('deadlock') if $_[1] =~ m/^BEGIN/   && !$begun++; goto &$do };
+            local *DBIx::QuickORM::Connection::_do_batch = sub { $fail->('deadlock') if $_[1] =~ m/\bBEGIN$/ && !$begun++; goto &$batch };
             $tries = 0;
             is($orm->txn(sub { ++$tries }, retry => 1), 1, "A retriable error opening the transaction is retried too");
             is($begun,                                  2, "with a new BEGIN");
@@ -515,14 +560,26 @@ do_for_all_dbs {
             },
             "The block may come last"
         );
-        is($tries, 1, "after the named arguments");
-        is($orm->txn(retry => 1, sub { 'last' }),                  'last', "and its result comes back");
+        is($tries,                                                 1,           "after the named arguments");
+        is($orm->txn(retry => 1, sub { 'last' }),                  'last',      "and its result comes back");
         is($orm->connection->txn(retry => 1, sub { 'conn last' }), 'conn last', "on a Connection too");
 
         like(dies { $orm->txn(retry => 1) }, qr/^'retry' needs a block/, "retry needs a block");
-        like(dies { $orm->txn(sub { 1 }, retry => 1, sub { 2 }) },              qr/^txn\(\) takes one block, first or last/, "Two blocks croak");
-        like(dies { $orm->txn('retry') },                                       qr/^txn\(\) takes one block, first or last/, "and so does a name with no value");
-        like(dies { $orm->connection->txn(sub { 1 }, retry => 1, sub { 2 }) }, qr/^txn\(\) takes one block, first or last/, "on a Connection too");
+        like(
+            dies {
+                $orm->txn(sub { 1 }, retry => 1, sub { 2 })
+            },
+            qr/^txn\(\) takes one block, first or last/,
+            "Two blocks croak"
+        );
+        like(dies { $orm->txn('retry') }, qr/^txn\(\) takes one block, first or last/, "and so does a name with no value");
+        like(
+            dies {
+                $orm->connection->txn(sub { 1 }, retry => 1, sub { 2 })
+            },
+            qr/^txn\(\) takes one block, first or last/,
+            "on a Connection too"
+        );
         is($orm->connection->txn(isolation => 'server', sub { 'iso last' }), 'iso last', "A Connection takes isolation before the block");
         like(
             dies {

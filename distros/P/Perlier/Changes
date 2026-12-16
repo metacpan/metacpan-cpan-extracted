@@ -1,5 +1,16 @@
 Revision history for Perlier
 
+1.3.2 2026-12-15T22:30:58Z
+
+    [Fixed]
+    - A fileglob of names that end in `-`, as `<$dir/*->`, is formatted
+      again; 1.3.1 left the statement as written.
+    - `print STDOUT * 3` is printed `print STDOUT *3` again: perl prints
+      the glob `*3` there, and 1.3.1 formatted it as a multiplication.
+    - `K < 1.5 && $o->x`, with a method named like an operator word, and
+      `$o->` before a method on the next line are formatted; they were
+      left as written.
+
 1.3.1 2026-12-15T09:42:56Z
 
     [Fixed]

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -14,8 +14,8 @@ DBIx::QuickORM::Role - Namespace for the DBIx::QuickORM roles.
 
 =head1 DESCRIPTION
 
-The namespace the C<DBIx::QuickORM::Role::*> roles live under. This module
-itself is internal to the distribution.
+This module is internal to the distribution. It holds the namespace for the
+C<DBIx::QuickORM::Role::*> roles.
 
 Compose these roles to extend the ORM:
 

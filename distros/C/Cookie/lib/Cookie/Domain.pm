@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Cookies API for Server & Client - ~/lib/Cookie/Domain.pm
-## Version v0.2.0
+## Version v0.2.1
 ## Copyright(c) 2025 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/05/06
-## Modified 2026/12/11
+## Modified 2026/12/15
 ## You can use, copy, modify and  redistribute  this  package  and  associated
 ## files under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -41,7 +41,7 @@ BEGIN
             )*
         )
     $/x;
-    our $VERSION = 'v0.2.0';
+    our $VERSION = 'v0.2.1';
 };
 
 use strict;
@@ -96,7 +96,7 @@ sub cron_fetch
     else
     {
         $this //= __PACKAGE__;
-        $self = $this->new( $opts );
+        $self = $this->new( $opts ) || return( $this->pass_error );
     }
     $opts->{file} //= '';
     my $file = $opts->{file} || $self->file;
@@ -104,6 +104,7 @@ sub cron_fetch
     require LWP::UserAgent;
     my $ua = LWP::UserAgent->new(
         agent => "Cookie::Domain/" . $VERSION,
+        max_size => 4 * 1024 * 1024,
     );
     my $meta = $self->meta;
     my $req_headers = {};
@@ -116,8 +117,9 @@ sub cron_fetch
     # If we have already a local file and it is not empty, let's use the etag when making the request
     if( $meta->{etag} && $file->exists && !$file->is_empty )
     {
-        $meta->{etag} =~ s/^\"([^"]+)\"$/$1/;
-        $req_headers->{'If-None-Match'} = qq{"$meta->{etag}"};
+        my $etag = $meta->{etag};
+        $etag =~ s/^\"([^"]+)\"$/$1/;
+        $req_headers->{'If-None-Match'} = qq{"$etag"};
     }
     elsif( !$meta->{etag} )
     {
@@ -151,77 +153,77 @@ sub cron_fetch
         return( $self->error( "Error trying to perform an HTTP GET request to ", URL, ": $@" ) );
     }
     my $code = $resp->code;
-    # try-catch
-    my $data = eval
+    if( $code == 304 )
     {
-        $resp->decoded_content( default_charset => 'utf-8', alt_charset => 'utf-8' );
-    };
-    if( $@ )
-    {
-        return( $self->error( "Error decoding response content: $@" ) );
-    }
-    my $last_mod = $resp->header( 'Last-Modified' );
-
-    my $tz;
-    # DateTime::Lite::TimeZone::Local will die ungracefully if the local timezeon is not set with the error:
-    # "Cannot determine local time zone"
-    # try-catch
-    $tz = eval
-    {
-        DateTime::Lite::TimeZone->new( name => 'local' );
-    };
-    if( $@ )
-    {
-        $tz = DateTime::Lite::TimeZone->new( name => 'UTC' );
-    }
-
-    if( $last_mod )
-    {
-        $last_mod = $self->_parse_timestamp( $last_mod )->set_time_zone( $tz );
-    }
-    else
-    {
-        $last_mod = DateTime::Lite->now( time_zone => $tz );
-    }
-    my $epoch = $last_mod->epoch;
-    if( $resp->header( 'etag' ) )
-    {
-        $dont_have_etag = $resp->header( 'etag' ) eq ( $meta->{etag} // '' ) ? 0 : 1;
-        $meta->{etag} = $resp->header( 'etag' );
-        $meta->{etag} =~ s/^\"([^"]+)\"$/$1/;
-    }
-
-    if( $code == 304 || 
-        ( !$file->is_empty && $mtime && $mtime == $epoch ) )
-    {
-        if( !$self->suffixes->length )
+        return( $self->error( "Remote server returned 304 without an existing public suffix file." ) ) if( !$file->exists || $file->is_empty );
+        if( !$self->suffixes->length || "$file" ne "" . $self->file )
         {
-            $self->load_public_suffix || return( $self->pass_error );
+            $self->load_public_suffix( $file ) || return( $self->pass_error );
+            $self->file( $file );
         }
-        # Did not have an etag, but I do have one now
+        if( $resp->header( 'etag' ) )
+        {
+            $meta->{etag} = $resp->header( 'etag' );
+            $meta->{etag} =~ s/^\"([^"]+)\"$/$1/;
+        }
+        # Save a newly obtained ETag in the optional JSON cache.
         if( $dont_have_etag && $meta->{etag} && $self->json_file )
         {
             $self->save_as_json || return( $self->pass_error );
         }
         return( $self );
     }
-    elsif( $code ne 200 )
+    return( $self->error( "Failed to get the remote public domain list. Server responded with code '$code'." ) ) if( $code != 200 );
+    return( $self->error( "Incomplete public suffix download." ) ) if( defined( $resp->header( 'Client-Aborted' ) ) || defined( $resp->header( 'X-Died' ) ) );
+
+    # Decode the complete response before validating its contents.
+    my $data = eval
     {
-        return( $self->error( "Failed to get the remote public domain list. Server responded with code '$code': ", $resp->as_string ) );
-    }
-    elsif( !length( $data ) )
+        $resp->decoded_content( default_charset => 'utf-8', alt_charset => 'utf-8' );
+    };
+    return( $self->error( "Error decoding response content: $@" ) ) if( $@ );
+    return( $self->error( "Public suffix data exceeds the size limit." ) ) if( defined( $data ) && length( $data ) > 4 * 1024 * 1024 );
+    $self->_validate_public_suffix( $data ) || return( $self->pass_error );
+
+    my $last_mod = $resp->header( 'Last-Modified' );
+    my $dt = $last_mod ? $self->_parse_timestamp( $last_mod ) : undef;
+    my $epoch = $dt ? $dt->epoch : time();
+    my @st = lstat( "$file" );
+    return( $self->error( "Public suffix target is not a regular file." ) ) if( @st && !S_ISREG( $st[2] ) );
+    # Stage the download in the destination directory; do not replace the live list until parsing succeeds.
+    my $tmp = $self->new_tempfile( dir => $file->parent, extension => 'txt' ) || return( $self->pass_error );
+    sysopen( my $fh, "$tmp", O_WRONLY | O_CREAT | O_EXCL, 0600 ) || return( $self->error( "Unable to create public suffix temporary file: $!" ) );
+    $tmp->auto_remove(1);
+    if( !binmode( $fh, ':encoding(UTF-8)' ) || !print( $fh $data ) )
     {
-        return( $self->error( "Remote server returned no data." ) );
+        my $err = $!;
+        close( $fh );
+        return( $self->error( "Unable to write public suffix temporary file: $err" ) );
     }
-    $file->unload_utf8( $data, { lock => 1 } ) || return( $self->error( "Unable to open public suffix data file \"$file\" in write mode: ", $file->error ) );
-    $file->unlock;
-    $file->utime( $epoch, $epoch );
-    $self->load_public_suffix || return( $self->pass_error );
+    close( $fh ) || return( $self->error( "Unable to close public suffix temporary file: $!" ) );
+    my $candidate = Cookie::Domain->new( no_load => 1 ) || return( $self->pass_error( Cookie::Domain->error ) );
+    $candidate->load_public_suffix( $tmp ) || return( $self->pass_error( $candidate->error ) );
+    # The bundled list is public data and may be shared by multiple users.
+    CORE::chmod( @st ? ( $st[2] & 0777 ) : 0644, "$tmp" ) || return( $self->error( "Unable to set public suffix file permissions: $!" ) );
+    CORE::utime( $epoch, $epoch, "$tmp" ) || return( $self->error( "Unable to set public suffix modification time: $!" ) );
+    CORE::rename( "$tmp", "$file" ) || return( $self->error( "Unable to replace public suffix file: $!" ) );
+    $tmp->auto_remove(0);
+    $self->file( $file );
+    $self->suffixes( $candidate->suffixes );
+    $meta->{db_last_modified} = $epoch;
+    if( defined( my $etag = $resp->header( 'etag' ) ) )
+    {
+        $etag =~ s/^\"([^"]+)\"$/$1/;
+        $meta->{etag} = $etag;
+    }
+    else
+    {
+        CORE::delete( $meta->{etag} );
+    }
     if( $self->json_file )
     {
         $self->save_as_json || return( $self->pass_error );
     }
-
     return( $self );
 }
 
@@ -387,14 +389,17 @@ sub load_public_suffix
     }
     $file->open( '<', { binmode => 'utf-8' }) || return( $self->error( "Unable to open the public suffix data file in read mode: ", $file->error ) );
     my $ref = {};
-    $file->line(sub
+    my $error;
+    my $read = $file->line(sub
     {
         my $l = shift( @_ );
         chomp( $l );
         $l =~ s,//.*$,,;
-        $l =~ s,[[:blank:]\h]+$,,g;
+        $l =~ s,^[[:blank:]\h]+|[[:blank:]\h\r]+$,,g;
         return(1) if( !CORE::length( $l ) );
         my $orig;
+        my $is_neg = $l =~ s,^\!,,;
+        my $is_wild = $l =~ s,^\*\.,,;
         if( $l !~ /^[\x00-\x7f]*$/ )
         {
             $orig = $l;
@@ -404,12 +409,19 @@ sub load_public_suffix
             {
                 Net::IDN::Encode::domain_to_ascii( $l );
             };
-            if( $@ )
+            if( $@ || !defined( $l ) )
             {
-                return( $self->error( "An unexpected error occurred while parsing the public suffix data file content: $@" ) );
+                $error = "An unexpected error occurred while parsing the public suffix data file content: $@";
+                return;
             }
         }
-        my $is_neg = $l =~ s,^\!,,;
+        if( $l !~ /\A(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\z/ || ( $is_neg && $is_wild ) )
+        {
+            $error = "Invalid rule in public suffix data file.";
+            return;
+        }
+        $l = lc( $l );
+        $l = "*.$l" if( $is_wild );
         my @labels = split( /\./, $l );
         my $h = $ref;
         foreach my $label ( reverse( @labels ) )
@@ -418,9 +430,12 @@ sub load_public_suffix
         }
         $h->{_is_neg} = $is_neg if( $is_neg );
         $h->{_original} = $orig if( defined( $orig ) );
+        return(1);
     });
 
-    $file->close;
+    $file->close || return( $self->pass_error( $file->error ) );
+    return( $self->error( $error ) ) if( defined( $error ) );
+    return( $self->pass_error( $file->error ) ) if( !defined( $read ) );
     # Although this is a private extension, it is still valid nevertheless, and is missing as of 2024-02-02
     if( !CORE::exists( $ref->{test} ) )
     {
@@ -452,8 +467,9 @@ sub save_as_json
     };
     if( $@ || !defined( $tz ) )
     {
-        $tz = DateTime::TimeZone->new( name => 'UTC' );
+        $tz = DateTime::Lite::TimeZone->new( name => 'UTC' );
     }
+    return( $self->pass_error( DateTime::Lite::TimeZone->error ) ) if( !defined( $tz ) );
     my $dt_fmt = DateTime::Format::Lite->new(
         pattern   => '%FT%T%z',
         locale    => 'en_GB',
@@ -513,7 +529,11 @@ sub stat
     if( $name !~ /^[\x00-\x7f]*$/ )
     {
         $idn = $name;
-        $name = Net::IDN::Encode::domain_to_ascii( $name );
+        local $@;
+        my $ascii = eval { Net::IDN::Encode::domain_to_ascii( $name ) };
+        return( $self->error( "Invalid international domain name: $@" ) ) if( $@ );
+        return( $self->error( "Invalid international domain name." ) ) if( !defined( $ascii ) || !length( $ascii ) );
+        $name = $ascii;
         $name = lc( $name );
         $name =~ s/^[[:blank:]\h]+|[[:blank:]\h]+$//g;
         $name =~s/\.$//;
@@ -647,6 +667,41 @@ sub stat
 
 sub suffixes { return( shift->_set_get_hash_as_mix_object( 'suffixes', @_ ) ); }
 
+# Require both complete sections and enough distinct rules to reject an error page or a truncated list.
+sub _validate_public_suffix
+{
+    my( $self, $data ) = @_;
+    return( $self->error( "Remote server returned no public suffix data." ) ) if( !defined( $data ) || !length( $data ) );
+    return( $self->error( "Invalid characters in public suffix data." ) ) if( $data =~ /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x{fffd}]/ );
+    my @markers = ( 'BEGIN ICANN DOMAINS', 'END ICANN DOMAINS', 'BEGIN PRIVATE DOMAINS', 'END PRIVATE DOMAINS' );
+    my $section = 0;
+    my( %icann, %private );
+    foreach my $line ( split( /\r?\n/, $data ) )
+    {
+        if( $line =~ m,\A// ===(.*?)===\s*\z, )
+        {
+            return( $self->error( "Invalid or out-of-order public suffix section marker." ) ) if( $section >= @markers || $1 ne $markers[$section] );
+            $section++;
+            next;
+        }
+        $line =~ s,//.*$,,;
+        $line =~ s/^[ \t]+|[ \t]+$//g;
+        next if( !length( $line ) );
+        return( $self->error( "Public suffix rule found outside a recognised section." ) ) if( $section != 1 && $section != 3 );
+        if( $section == 1 )
+        {
+            $icann{$line} = 1;
+        }
+        else
+        {
+            $private{$line} = 1;
+        }
+    }
+    return( $self->error( "Incomplete public suffix list." ) ) if( $section != 4 || keys( %icann ) < 1000 || keys( %private ) < 100 );
+    return( $self->error( "Required public suffix rules are missing." ) ) if( !exists( $icann{com} ) || !exists( $icann{org} ) || !exists( $icann{'co.uk'} ) );
+    return(1);
+}
+
 # NOTE: Cookie::Domain::Result class
 {
     package
@@ -712,7 +767,7 @@ Cookie::Domain - Domain Name Public Suffix Query Interface
 
 =head1 VERSION
 
-    v0.2.0
+    v0.2.1
 
 =head1 DESCRIPTION
 
@@ -768,11 +823,13 @@ This method can also be called as a package subroutine, such as C<Cookie::Domain
 
 Its purpose is to perform a remote connection to L<https://publicsuffix.org/list/effective_tld_names.dat> and check for an updated copy of the public suffix data file.
 
-It checks if the remote file has changed by using the http header field C<Last-Modified> in the server response, or if there is already an C<etag> stored in the cache, it performs a conditional http query using C<If-None-Matched>. See L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/ETag> for more information on those types of query.
+It checks if the remote file has changed by using the http header field C<Last-Modified> in the server response, or if there is already an C<etag> stored in the cache, it performs a conditional http query using C<If-None-Match>. See L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/ETag> for more information on those types of query.
 
 This is important to save bandwidth and useless processing.
 
-If the file has indeed changed, L</save_as_json> is invoked to refresh the cache.
+A new HTTP 200 response is checked before installation. It must contain the ordered ICANN and PRIVATE section markers, at least 1000 distinct ICANN rules and 100 distinct private rules, and the rules C<com>, C<org> and C<co.uk>. All rules must parse successfully. The downloaded list is staged in the destination directory and replaces the previous file by rename only after validation. An incomplete or invalid response leaves the previous file and suffix data intact. These checks are a sanity check, not cryptographic verification of the list.
+
+If the file has indeed changed and a JSON cache is configured, L</save_as_json> is invoked to refresh it.
 
 It returns the object it was called with for chaining.
 
@@ -861,7 +918,7 @@ This is similar to the method L</load_json> above.
 
 This takes a file path to the Public Suffix data as the only argument, read its content, parse it using the algorithm described at L<https://publicsuffix.org/list/> and set it onto the data accessible with L</suffixes> and also onto the package-wide global variable to make the data available across object instantiations.
 
-If an error occurs, it set an error object using L<Module::Generic/error> and returns L<perlfunc/undef>
+If any rule is invalid, the existing suffix data is retained. If an error occurs, it sets an error object using L<Module::Generic/error> and returns L<perlfunc/undef>.
 
 It returns its current object for chaining.
 

@@ -6314,6 +6314,10 @@ Returns a new L<Module::Generic::File> object representing the current working d
 
 This will attempt to remove the underlying directory or file and returns the current object upon success or undef and set the exception object if an error occurred.
 
+=head2 dev_null
+
+Alias for L</devnull>
+
 =head2 device
 
 This is a shortcut to L<Module::Generic::Finfo/device>

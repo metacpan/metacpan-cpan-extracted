@@ -2,13 +2,11 @@ package Test2::Harness::UI::Queries;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use Carp qw/croak/;
 
-use Test2::Harness::UI::Util::HashBase qw/-config/;
-
-use Test2::Harness::UI::UUID qw/uuid_deflate/;
+use Object::HashBase qw/<config/;
 
 sub init {
     my $self = shift;
@@ -20,38 +18,8 @@ sub init {
 sub projects {
     my $self = shift;
 
-    my $dbh = $self->{+CONFIG}->connect;
-
-    my $sth = $dbh->prepare('SELECT name FROM projects ORDER BY name ASC');
-    $sth->execute() or die $sth->errstr;
-    my $rows = $sth->fetchall_arrayref;
-    return [map { $_->[0] } @$rows];
-}
-
-sub versions   { $_[0]->_from_project(version  => $_[1]) }
-sub categories { $_[0]->_from_project(category => $_[1]) }
-sub tiers      { $_[0]->_from_project(tier     => $_[1]) }
-sub builds     { $_[0]->_from_project(build    => $_[1]) }
-
-sub _from_project {
-    my $self = shift;
-    my ($field, $project_name) = @_;
-
-    croak "project_name is required"
-        unless defined $project_name;
-
-    my %VALID_FIELDS = map { $_ => 1 } qw/version category tier build/;
-    croak "Invalid field: $field" unless $VALID_FIELDS{$field};
-
-    my $dbh = $self->{+CONFIG}->connect;
-
-    my $schema = $self->{+CONFIG}->schema;
-    my $project = $schema->resultset('Project')->find({name => $project_name}) or return [];
-
-    my $sth = $dbh->prepare("SELECT distinct($field) FROM runs WHERE project_id = ? ORDER BY $field ASC");
-    $sth->execute(uuid_deflate($project->project_id)) or die $sth->errstr;
-    my $rows = $sth->fetchall_arrayref;
-    return [map { $_->[0] } @$rows];
+    my @rows = $self->{+CONFIG}->orm->handle('projects')->fields(['name'])->order_by({-asc => 'name'})->data_only->all;
+    return [map { $_->{name} } @rows];
 }
 
 1;
@@ -64,24 +32,43 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Queries
+Test2::Harness::UI::Queries - Named queries for the web UI.
 
 =head1 DESCRIPTION
 
+Holds the queries the C</query/:name> route may run
+(L<Test2::Harness::UI::Controller::Query>). The upload page uses it too.
+
 =head1 SYNOPSIS
 
-TODO
+    use Test2::Harness::UI::Queries;
+
+    my $names = Test2::Harness::UI::Queries->new(config => $config)->projects;
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item $config = $queries->config
+
+Returns the L<Test2::Harness::UI::Config>.
+
+=item $names = $queries->projects
+
+Returns an arrayref of every project name, sorted.
+
+=back
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -89,17 +76,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

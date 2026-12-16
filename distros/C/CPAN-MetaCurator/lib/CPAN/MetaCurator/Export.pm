@@ -16,197 +16,11 @@ use HTML::Escape 'escape_html';
 
 use Mew;
 
-use Switch::Declare;		# For switch.
-use Syntax::Keyword::Match;	# For match.
-
-use Tree::DAG_Node;
-
 has -dag_nodetree_path => (Str, default => sub{return ''}, chained => 1);
 
 has jstree_html_path => (Str, default => sub{return ''}, chained => 1);
 
-our $leaf_id;
-our %seen;
-
-our $VERSION = '1.34';
-
-# --------------------------------------------------
-
-sub build_dag_item
-{
-	my($self, $item, $token) = @_;
-
-	my(@components);
-	my($text, $type);
-
-	@components	= split(' - ', $token);
-	$text		= ($#components < 1) ? $components[0] : $components[1];
-	$type		= switch ($components[0])
-	{
-		case /^\[?\[?[A-Za-z]+\d?\d?\]?\]?$/	{'topic'}
-		case /^http/							{'uri'}
-		default									{'text'}
-	};
-
-	match ($type : eq)
-	{
-		case('topic')	{
-							$$item{text} = ($components[0] =~ /^\[?\[?([A-Za-z]+\d?\d?)\]?\]?$/) ? $1 : $components[0];
-							$$item{text} = "[Topic] <button class='btn btn-info'>$$item{text}</button>"
-						}
-		case('uri')		{$$item{text} = "<a href = '" . escape_html($components[0]) . "' target = '_blank'>$text</a>"}
-		case('text')	{$$item{text} = $token}
-	}
-
-	return Tree::DAG_Node -> new({name => $$item{text}, attributes => {id => ++$leaf_id, description => '', uri => $$item{text}} });
-
-} # End of build_dag_item.
-
-# --------------------------------------------------
-
-sub build_dag_tree
-{
-	my($self, $daughter, $pad, $topic) = @_;
-	my(@lines)		= split(/\n/, $$topic{text});
-	@lines			= grep{length} map{s/^\s+//; s/:\s*$//; $_} @lines;
-	my($index)		= -1;
-
-	my(%inside, $item);
-	my($leaf, $line, $line_count);
-	my($module);
-	my(%node_type, $note, $note_count);
-	my(@pre_pre);
-	my($see_also_root);
-	my($token);
-
-	$inside{pre_pre}	= false;
-	$inside{see_also}	= false;
-	$item				= {description => '', href => '', id => 0, text => '', uri => ''};
-
-	while ($index < $#lines)
-	{
-		$index++;
-
-		$line	= $lines[$index];
-		$token	= ($line =~ /^o (.+)/) ? $1 : '';
-
-		$self -> logger -> debug("Processing line $index: <$line>. token: $token");
-
-		# If the topic is ChangeLog[12]:
-		# $token ne '':
-		# a. V 1.23 many times
-		# Else it's a normal topic:
-		# $token ne '':
-		# a. See also
-		# b. An acronym
-		# Otherwise:
-		# c. A description
-		# d. A href
-		# e. <pre>
-		# f. </pre>
-
-		if ($token =~ /See also/)
-		{
-			$inside{see_also}	= true;
-			$see_also_root		= Tree::DAG_Node -> new({name => '&#8853; See also', attributes => {id => ++$leaf_id, description => '', uri => ''} });
-
-			$daughter -> add_daughter($see_also_root);
-		}
-		elsif ($token)
-		{
-			$inside{see_also}	= false;
-			$line_count			= 0;
-			$module				= $token;
-			$note_count			= 0;
-
-			$self -> gather_statistics(\%node_type, $pad, $module, $topic);
-
-			if (! $seen{$module} && ($$topic{title} ne 'Acronyms') )
-			{
-				$seen{$module} = $self -> insert_hashref('modules', {name => $module});
-			}
-		}
-		elsif ($line =~ /<pre>/)
-		{
-			# Fix me. What happens if there are 2 sets of <pre>...</pre> within 1 topic?
-
-			$inside{pre_pre} = true;
-		}
-		elsif ($line =~ m|</pre>|)
-		{
-			$inside{pre_pre} = false;
-		}
-		elsif ($inside{pre_pre})
-		{
-		}
-		else
-		{
-			$line_count++;
-
-			$token = ($line =~ /^- (.+)/) ? $1 : '';
-
-			if ($inside{see_also})
-			{
-				# Fix me. References to topics can be forward references.
-
-				$leaf = $self -> build_dag_item($item, $token);
-
-				$see_also_root -> add_daughter($leaf);
-			}
-			elsif ( ($line_count == 1) && ($$topic{title} !~ /Author|ChangeLog/) )
-			{
-				$$item{description} = $token;
-			}
-			elsif ( ($line_count == 2) && ($$topic{title} !~ /Author|ChangeLog/) )
-			{
-				$$item{text}	= $token; # Module name.
-				$leaf			= Tree::DAG_Node -> new({name => $module, attributes => {id => ++$leaf_id, description => $$item{description}, uri => $$item{text}} });
-
-				$daughter -> add_daughter($leaf);
-			}
-			else
-			{
-				$note_count++;
-
-				if ($note_count == 1)
-				{
-					$note = Tree::DAG_Node -> new({name => "&#8853; Notes for: $module", attributes => {id => ++$leaf_id, description => '', uri => ''} });
-
-					$daughter -> add_daughter($note);
-				}
-
-				$leaf = $self -> build_dag_item($item, $token);
-
-				$note -> add_daughter($leaf);
-			}
-		}
-	}
-
-} # End of build_dag_tree.
-
-# -----------------------------------------------
-
-sub build_tree
-{
-	my($self, $pad)	= @_;
-	my($origin)		= shift @{$$pad{topics} }; # I.e.: {id => 1, parent_id => 1, text => 'Root', title => 'MetaCurator'}.
-	$leaf_id		= 0;
-	my($root)		= Tree::DAG_Node -> new({name => $$origin{title}, attributes => {id => $leaf_id, description => 'Root'} });
-
-	my($daughter);
-
-	for my $topic (@{$$pad{topics} })
-	{
-		$daughter = Tree::DAG_Node -> new({name => $$topic{title}, attributes => {id => ++$leaf_id, description => 'Topic'} });
-
-		$root -> add_daughter($daughter);
-
-		$self -> build_dag_tree($daughter, $pad, $topic);
-	}
-
-	return $root;
-
-} # End of build_tree.
+our $VERSION = '1.35';
 
 # --------------------------------------------------
 
@@ -255,7 +69,7 @@ sub export_tree
 	}
 
 	# Phase 3: Scan the DAG_Node tree to get the topic ids.
-	# These will be used to resolve forward references of topics.
+	# These will be used to resolve forward references to topics.
 
 	my($attributes);
 	my($id);
@@ -308,7 +122,7 @@ sub export_tree
 				push @list, '</ul></li></ul>'	if ($previous_depth == 3); # Close ul & li opened in subtree below. Eg: CssStuff with no entries below See also.
 				push @list, qq|\t<li data-jstree='{"opened": false}' id = '$$attributes{id}'>$name|;
 			}
-			elsif ($$options{_depth} == 2) # Module name || 'Notes for ...' || 'See also'.
+			elsif ($$options{_depth} == 2) # Module name || 'See also'.
 			{
 				$$pad{count}{leaf}++;
 

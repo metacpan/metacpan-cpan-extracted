@@ -1,6 +1,6 @@
 package App::optex::up;
 
-our $VERSION = "2.01";
+our $VERSION = "2.02";
 
 =encoding utf-8
 
@@ -142,7 +142,9 @@ makes a column of each line.
 
 It is ignored with C<--output>, which writes the pages as without it.
 It cannot be used with rows (C<-R>, C<-C2,2>, C<-G>) or PDF output
-(C<--device>), and C<--auto-paginate> is ignored.
+(C<--device>).  With C<--auto-paginate>, when only one column fits,
+it is turned off, and the page mode as well: one column has nothing
+to put on the right.
 
 Without this option, when the output has pages and the pager is
 C<less>, C<j> and C<k>, the down and up arrows, C<d> and C<u>, C<^D>
@@ -198,6 +200,23 @@ command.  For a paper, the size is that of a sheet, which follows
 C<--device>, C<--output>, C<--page>, C<--width>, the number of rows
 and C<--pdf-opts>.  For the terminal, it is the size of the terminal,
 or the width given by C<-w>.
+
+=item B<--debug>=I<LEVEL>
+
+Print what is decided to stderr, as C<debug: key=value ...>: the
+device, the size of the screen or the sheet and where it comes from,
+the panes, the pages, the pager and the keys for C<less>, the
+highlighter and its style, and the options for C<ansicolumn>, one a
+line as C<ac_opts: '...'>.  At level 2, the command line too.  The
+style of the highlighter is told by L<Text::ANSI::Highlight>, which
+is loaded only for this.  C<nup -d> gives it.
+
+=item B<--dryrun>
+
+Print the pipeline which would be run, quoted for the shell, one
+command a line, and exit without running anything: the command and
+C<ansicolumn>, or C<ansicolumn> with the files in file view, and the
+pager.  With C<--geometry>, nothing is printed.  C<nup -dn> gives it.
 
 =item B<--pdf-opts>=I<OPTIONS>
 
@@ -323,6 +342,14 @@ sub shell_escape {
     $_[0] =~ s/([<>&|;'"\$`\\ ])/\\$1/gr;
 }
 
+# Quote the words of a command for the shell, as mdee does: a word as
+# it is when it has none but the safe characters, in '...' otherwise.
+sub quote_args {
+    join ' ', map {
+        /\A[-A-Za-z0-9_.\/:=,+%@]+\z/ ? $_ : "'" . s/'/'\\''/gr . "'"
+    } @_;
+}
+
 # Take the number given to an option (-X N, -XN, --name N, --name=N) out
 # of the options for ansicolumn, and return it.
 sub take_option {
@@ -357,7 +384,55 @@ my $config = Getopt::EX::Config->new(
     'pdf-opts'     => '',
     'geometry'     => undef,
     'highlight'    => undef,
+    'debug'        => 0,
+    'dryrun'       => undef,
 );
+
+# --debug=N: the decisions on stderr, as "debug: key=value ...", for
+# the level N and above.  The elements of an array go one a line, as
+# "name: 'value'".
+sub debug {
+    my $level = shift;
+    return if $config->{debug} < $level;
+    print STDERR "debug: @_\n";
+}
+
+sub debug_list {
+    my $name = shift;
+    return if $config->{debug} < 1;
+    print STDERR "$name: '$_'\n" for @_;
+}
+
+# The style of the highlighter NAME (NAME:STYLE gives it), and the
+# background, by Text::ANSI::Highlight, which is loaded only for the
+# debug: the default style of the highlighter for the background.
+sub highlight_style {
+    my($name, $style) = split /:/, shift, 2;
+    my $mode = eval {
+        require Text::ANSI::Highlight;
+        Text::ANSI::Highlight::background_mode();
+    } // return ('?', '?');
+    return ($style, $mode) if defined $style and $style ne '';
+    my $module = Text::ANSI::Highlight->highlighter($name) // return ('-', $mode);
+    # pandoc takes the styles of skylighting
+    $module = 'skylighting' if $module eq 'pandoc';
+    my $package = "Text::ANSI::Highlight::$module";
+    eval "require $package; 1" or return ('?', $mode);
+    no strict 'refs';
+    my $dark = ${"${package}::DEFAULT_DARK_STYLE"};
+    (($mode eq 'dark' && $dark) || ${"${package}::DEFAULT_STYLE"} // '-', $mode);
+}
+
+# --dryrun: print the stages of the pipeline, as mdee -n does, and exit
+# without running anything.  With --debug=2, the command is told too.
+sub pipeline {
+    my @stages = grep { defined and $_ ne '' } @_;
+    debug 2, 'command: ' . join ' | ', @stages;
+    if ($config->{dryrun}) {
+        print join(" \\\n    | ", @stages), "\n";
+        exit 0;
+    }
+}
 
 # The number of panes that the row of --lateral has room for.
 our $LATERAL_PANES = 10000;
@@ -368,6 +443,7 @@ our $LATERAL_PANES = 10000;
 sub add_lesskey {
     my $keys = shift;
     return if $keys eq '';
+    debug 1, "lesskey=$keys";
     my $user = $ENV{LESSKEY_CONTENT} // '';
     $ENV{LESSKEY_CONTENT} = $user eq '' ? $keys : "$user\n#command\n$keys";
 }
@@ -408,7 +484,8 @@ sub finalize {
         'lateral|L!',
         'pager:s', 'no-pager|nopager',
         'device|T=s', 'output|o=s',
-        'pdf-opts=s', 'geometry', 'highlight=s');
+        'pdf-opts=s', 'geometry', 'highlight=s',
+        'debug=i', 'dryrun');
     my @passthru = $config->argv;
 
     ##
@@ -493,6 +570,8 @@ sub finalize {
         $ansi2pdf .= ' -l ' . $page * ($config->{row} || 1) if $page;
         $ansi2pdf .= " -w $width" if $width;
     }
+    debug 1, "device=$device output=" . ($output // '-')
+        . " ansi2pdf=" . ($ansi2pdf // '-');
 
     ##
     ## Size of the screen or the sheet, and the layout in it
@@ -502,10 +581,14 @@ sub finalize {
     ##
 
     my($term_width, $term_height) = $ansi2pdf ? pdf_size($ansi2pdf) : term_size();
+    my $source = $ansi2pdf ? 'ansi2pdf' : $term_width ? 'tty'
+               : $ENV{COLUMNS} ? 'COLUMNS' : 'default';
     $term_width  ||= $ENV{COLUMNS} || 80;
     $term_height ||= $ENV{LINES}   || 24;
     my $screen_width = $term_width;
     $term_width = $width if $width and not $ansi2pdf;
+    debug 1, "term=${screen_width}x$term_height ($source)"
+        . " width=" . ($width // "-") . " layout_width=$term_width";
 
     my $pane_width   = $config->{'pane-width'};
     my $cols         = $config->{pane} // max(1, int($term_width / $pane_width));
@@ -520,12 +603,15 @@ sub finalize {
             . (defined $output ? ' -o ' . shell_escape($output) : '');
         $config->{'no-pager'} = undef;
     }
+    debug 1, "pane_width=$pane_width cols=$cols rows=" . ($rows // '-')
+        . " height=" . ($height // '-');
 
     ##
     ## --geometry: print the size and the kind of the device, and exit
     ##
 
     if ($config->{geometry}) {
+        exit 0 if $config->{dryrun};
         my $lines = $ansi2pdf ? $height * ($rows || 1) : $term_height;
         say join ' ', $term_width, $lines, $ansi2pdf ? 'pdf' : 'tty';
         exit 0;
@@ -534,6 +620,15 @@ sub finalize {
     ##
     ## Pager
     ##
+
+    # -A with --lateral: one column has nothing to put on the right, and
+    # --lateral is turned off, so that -A takes the pages away.  The
+    # marks of the ends of the row (%L and %R of a label) are taken
+    # away as well (MANPAGER='nup -A -L')
+    if ($lateral and $config->{'auto-paginate'} and $cols <= 1) {
+        $lateral = undef;
+        push @passthru, '--mark', 'LEFT_END=', '--mark', 'RIGHT_END=';
+    }
 
     my $border_style = $config->{'border-style'};
     my $no_page      = !$config->{paginate}
@@ -582,6 +677,11 @@ sub finalize {
     ##
 
     my $lateral_width = max(1, int($term_width / $cols));
+    debug 1, "paginate=" . ($no_page ? 0 : 1) . " ("
+        . (!$config->{paginate} ? '--no-paginate'
+           : $no_page ? '-A with one column'
+           : $lateral ? '--lateral' : 'default')
+        . ") lateral=" . ($lateral ? 1 : 0) . " lateral_width=$lateral_width";
 
     if ($lateral and $less) {
 
@@ -686,6 +786,11 @@ sub finalize {
     push @ac_opts, "--pane-osc"       if $ansi2pdf;
     push @ac_opts, @passthru;
 
+    my $no_pager = $config->{'no-pager'} || $pager eq '';
+    debug 1, "pager=" . ($no_pager ? '-' : $pager)
+        . " less=$version align_shift=" . ($align_shift ? 1 : 0)
+        . " align_record=" . ($align_record ? 1 : 0);
+
     ##
     ## The command is ansicolumn (file view mode of nup): give it the
     ## options, and filter its output by the pager
@@ -698,15 +803,24 @@ sub finalize {
         # Without the module, ansicolumn fails by the option: look for
         # it, without loading.
         if (my $name = $config->{highlight}) {
-            unshift @ac_opts, "--highlight=$name"
-                if $name =~ /\A\w+(?::\S+)?\z/	# NAME, or NAME:STYLE
-                and grep { !ref and -f "$_/Text/ANSI/Highlight/IO.pm" } @INC;
+            my $io = grep { !ref and -f "$_/Text/ANSI/Highlight/IO.pm" } @INC;
+            my $given = $name =~ /\A\w+(?::\S+)?\z/;	# NAME, or NAME:STYLE
+            unshift @ac_opts, "--highlight=$name" if $given and $io;
+            if ($config->{debug} > 0) {
+                my($style, $mode) = $given ? highlight_style($name) : ('-', '-');
+                debug 1, "highlight=" . ($name =~ s/:.*//sr) . " io=" . ($io ? 1 : 0)
+                    . " style=$style background=$mode"
+                    . " TERM_BGCOLOR=" . ($ENV{TERM_BGCOLOR} // '-');
+            }
         }
+        debug_list 'ac_opts', @ac_opts;
 
         # the options go before those of the user, which win
         splice @$argv, 1, 0, @ac_opts;
 
-        if ($config->{'no-pager'} || $pager eq '') {
+        pipeline quote_args(@$argv), $no_pager ? () : $pager;
+
+        if ($no_pager) {
             return;  # No filter needed
         }
         $mod->setopt(default => "-Mutil::filter --of='$pager' --ef='>&1'");
@@ -716,6 +830,10 @@ sub finalize {
     ##
     ## Any other command: filter its output by ansicolumn and the pager
     ##
+
+    debug_list 'ac_opts', @ac_opts;
+    pipeline quote_args(@$argv), quote_args('ansicolumn', @ac_opts),
+        $no_pager ? () : $pager;
 
     my $column = join ' ', 'ansicolumn', map { shell_escape($_) } @ac_opts;
     my $filter = ($config->{'no-pager'} || $pager eq '') ? $column : "$column|$pager";

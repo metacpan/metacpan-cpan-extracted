@@ -1,3 +1,97 @@
+0.001000  2026-12-15 11:46:34-08:00 America/Los_Angeles
+
+    - With --yathui-db-durations or --yathui-db-coverage, a run for a project that does not exist yet warns and gets no data, instead of dying.
+    - The database layer moved from DBIx::Class to DBIx::QuickORM, defined in Test2::Harness::UI::ORM. Test2::Harness::UI::Schema is removed with no compatibility layer.
+    - Config->orm() replaces Config->schema(). See the new Test2::Harness::UI::Manual::Upgrading guide.
+    - MySQL and MariaDB connect through DBD::MariaDB only. Change dbi:mysql: DSNs to dbi:MariaDB:.
+    - SQLite is supported, and MariaDB is a database choice of its own.
+    - Requires Perl 5.14, Test2::Harness 1.000183, DBIx::QuickORM 0.000038, DBIx::QuickDB 0.000067, and UUID 0.35, and no longer DBIx::Class, Data::GUID, or the DateTime formatters.
+    - share/schema/ holds postgresql.sql, mysql.sql, mariadb.sql, and sqlite.sql, generated from the ORM.
+    - New databases store UUIDs in plain byte order and get version 7 ids, a users.role default, and room for 36-character API keys.
+    - On older MySQL installs ids now show in plain byte order. The new legacy_uuid_lookup setting, on by default for MariaDB DSNs, still finds rows and API keys by the old ids.
+    - New --yathui-db-legacy-uuid-lookup option sets legacy_uuid_lookup.
+    - New uuid_stored_forms() in Test2::Harness::UI::UUID returns both byte orders a MySQL row may hold for an id, for hand-written SQL.
+    - The --schema option of yath ui and the --yathui-schema option take postgresql, mysql, mariadb, or sqlite.
+    - Every new time is stored in UTC on every database, the JSON sends UTC ISO 8601 times, and pages show them in the viewer's zone.
+    - /recent sends added as UTC ISO 8601 text like every other route, and yath recent shows it in the local zone.
+    - New optional upgrade SQL under share/schema/changes/: lookup_indexes adds indexes, and api_key_value lets older MySQL databases store new API keys.
+    - New databases index events by (job_key, nested, event_ord) for job pages, and new upgrade SQL share/schema/changes/event_poll_indexes adds it to older ones.
+    - New databases get indexes for project statistics and the durations lookup, and new upgrade SQL share/schema/changes/report_indexes adds them to older ones.
+    - New databases leave out eleven indexes nothing needs, and new optional upgrade SQL share/schema/changes/drop_unused_indexes drops them from older ones.
+    - New upgrade SQL share/schema/changes/column_defaults/MySQL.sql gives older MySQL databases the column defaults new ones have.
+    - On a database without sessions.created the sweeper warns and skips deleting sessions, instead of dying.
+    - New yath-ui-index-check.pl compares a database's indexes with the schema's and prints SQL tailored to it, without changing anything.
+    - New Test2::Harness::UI::Manual::IndexMigration explains how to tailor the index upgrade SQL to a long-lived database.
+    - The PSGI apps keep one database connection per worker and no longer need Plack::Middleware::DBIx::DisconnectAll.
+    - Connections idle 30 seconds, or whose last query failed, are checked before their next query and replaced if the database dropped them.
+    - The importer keeps polling after a poll fails, and dies after 30 failed polls in a row.
+    - Two importers can no longer both import one run.
+    - Users the UIDB renderer and Sync create get the user role explicitly, so an older MySQL database without that column default no longer makes them admins.
+    - If an uploaded log names a run that already exists, the upload answers 409 "run already exists" and writes nothing.
+    - Imports send fewer queries, and concurrent imports of the same test or source file no longer fail on its unique key.
+    - An import now fails if a binary, run field, or job field cannot be inserted, instead of only warning.
+    - Retried jobs drop their earlier coverage on MySQL too.
+    - Run lists, recent runs, and yath recent fetch users, projects, fields, and files with one query per batch instead of per row.
+    - Pages poll short JSON requests under /poll for new and changed runs, jobs, and events, instead of holding a /stream connection open. The /stream routes are removed.
+    - Run lists page through older runs with Older and Newer controls, the page is kept in the URL, and only the newest page updates live.
+    - Run lists show 25 runs a page by default, and a selector between Newer and Older picks 10, 25, 50, 100, or 250.
+    - Job pages load events 1000 at a time and ask for the rest at once.
+    - Run pages load jobs 500 at a time and ask for the rest at once.
+    - A job page opened just as a failing job finishes no longer misses the job's last events.
+    - The resources page stops polling and says so once the sweeper has removed the resource data it shows.
+    - A run's job list puts failed jobs first, then orders by status, try, job order, and name on every database.
+    - Run and job field lists are ordered by name on every database.
+    - The files and interactions routes fetch less, and the user is looked up once per request.
+    - Field lists mark fields that have data, so their data can be opened again.
+    - Loading a subtest's events works for the last subtest of a job and stops at the right event.
+    - Project statistics count the project's own last N runs, include the end date of a range, and show the right averages and user summaries.
+    - Project statistics date ranges start and end at midnight in the viewer's zone.
+    - Project statistics for the last N runs of chosen users count runs the same way as without a user filter, and no longer read every reporting row of those users.
+    - Project statistics pick reporting rows by run, so rows whose run_ord differs from their run's, as an older Sync wrote, land in the right window.
+    - Test durations are each file's longest time over runs added in the last 7 days, set by ?days= or --yathui-db-duration-days, which replaces --yathui-db-duration-limit.
+    - The coverage route reads a run's coverage a few test files at a time without joins, so large runs no longer time out.
+    - The coverage of a retried test is the union of its tries' coverage. coverage_data() no longer takes a query.
+    - The coverage route saves a finished run's coverage in the new coverage_exports table and sends it from there. New optional upgrade SQL share/schema/changes/coverage_exports adds the table.
+    - The files JSON's last_run_stamp is no longer off by the local zone's offset.
+    - The user settings page works with several email addresses, and a failed email insert no longer sends a code.
+    - Requests without a User-Agent header, and uploads whose log names no run id, no longer fail.
+    - The resource page polls for new snapshots until its run completes, and shows a batch only under its own run or host.
+    - The coverage route answers 404 instead of 405 for an unknown run.
+    - The versions, categories, tiers, and builds query routes are removed, since they read columns runs does not have and always failed.
+    - The sweeper binds its cutoff instead of pasting the interval into SQL, which allowed SQL injection, and the web route refuses a count that is not a whole number.
+    - The sweeper deletes coverage before the jobs it refers to, and works on databases built before the ON DELETE rules.
+    - The sweeper commits each group of jobs as it goes, so the next sweep finishes a run a failed sweep left partly swept.
+    - The sweeper deletes runs with far fewer queries.
+    - A full sweep also deletes sessions that no browser has used for longer than its interval, and the new sessions option of sweep() turns that on or off.
+    - yath-ui-sweeper.pl deletes sessions as well as runs, and still keeps coverage.
+    - Deleting a run, from the web or by the sweeper, also deletes its log file, and the web delete runs in one transaction.
+    - Verifying an email runs in one transaction, an email with a pending verification code can be deleted, and the primary email cannot.
+    - yath-ui-sweeper.pl takes the interval only as its fourth argument, after USER and PASSWORD, and refuses older call shapes that would sweep with the default interval.
+    - Sync takes ORMs, copies between any two supported databases, writes only string UUIDs, and no longer drops jobs, reporting, or coverage rows.
+    - The dumper pages each table by primary key, so no row is dumped twice or missed and large tables no longer slow down.
+    - The sweeper, dumper, and loader now die when a worker process fails, naming the runs, tables, or files it was working on.
+    - The loader inserts 1000 rows at a time unless IGNORE_DUPLICATES is set, detects duplicates on every database, and leaves new runs numbered after the loaded ones.
+    - The CPAN permissions importer works on MySQL and SQLite and reads authors and projects once.
+    - find_job() moved from Test2::Harness::UI::Util to a Test2::Harness::UI::Controller method.
+    - App::Yath::Tester::UI can use SQLite, and orm() replaces its schema() method.
+    - Declares Parallel::Runner and Scope::Guard, which the sweeper, dumper, loader, and sync use.
+    - Server errors show browsers "Internal error" with an id that the server log has the full error under, unless in single-user or dev mode.
+    - yath recent with --yathui-url shows --max runs instead of always 10.
+    - The resource routes no longer take global as an id, which showed every run's resources, and their 404 names what was looked for.
+    - The unused /project/:id/:n/:count route is removed, since nothing read its count.
+    - Test2::Harness::UI::Util::Errors is removed, since nothing used it.
+    - The UIDB renderer marks a run broken when yath exits without finishing it, as the program ends instead of during global destruction.
+    - Every module now has documentation.
+    - Run lists can be filtered by user, project, machine, branch, and date, with the filters kept in the URL.
+    - The run list filter bar can show only pinned runs, or only runs that are not pinned.
+    - The machine and branch filters can match the start, the end, or any part of the name, ignoring case, as well as the whole name.
+    - New databases index runs by (user_id, run_ord) and (pinned, run_ord) for the run list filters, and new upgrade SQL share/schema/changes/run_field_filter_indexes adds them to older ones.
+    - A UI run from a checkout serves the checkout's templates and JavaScript, even when an older release is installed.
+    - A "Last filter" link beside Dashboard goes back to the run list last loaded with a filter.
+    - A user name in a run list sets the user filter by name, keeping the list's other filters, instead of opening the user's page by id.
+    - Run lists show project and user names as text, so a name with HTML characters no longer breaks or injects markup.
+    - Pages load their scripts and styles with the UI version in the URL, so browsers fetch them again after an upgrade.
+
 0.000150  2026-10-01 11:01:53-07:00 America/Los_Angeles
 
     - Database sync no longer closes the caller's database connections when its loader process exits.

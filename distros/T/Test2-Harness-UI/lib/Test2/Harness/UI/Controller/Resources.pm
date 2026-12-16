@@ -2,19 +2,17 @@ package Test2::Harness::UI::Controller::Resources;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
-use DateTime;
-use Scalar::Util qw/blessed/;
+use Test2::Harness::Util qw/looks_like_uuid/;
 use Test2::Harness::UI::Response qw/resp error/;
-use Test2::Harness::UI::Util qw/share_dir find_job/;
-use Test2::Harness::UI::Util::DateTimeFormat qw/DTF/;
+use Test2::Harness::UI::Util qw/share_dir/;
+use Test2::Harness::UI::UUID qw/uuid_lookup/;
 use Test2::Harness::Util::JSON qw/encode_json decode_json/;
 use Test2::Util::Times qw/render_duration/;
-use Test2::Harness::UI::UUID qw/uuid_inflate uuid_deflate/;
 
 use parent 'Test2::Harness::UI::Controller';
-use Test2::Harness::UI::Util::HashBase qw/-title/;
+use Object::HashBase qw/<title/;
 
 sub handle {
     my $self = shift;
@@ -28,7 +26,8 @@ sub handle {
     my $id = $route->{id} or die error(404 => 'No id provided');
 
     # Specific instant
-    my $batch = uuid_inflate($route->{batch});
+    my $batch = $route->{batch};
+    $batch = undef unless $batch && looks_like_uuid($batch);
 
     if ($route->{data}) {
         return $self->data_stamps($req, $id) unless $batch;
@@ -47,7 +46,7 @@ sub handle {
     my $stamp_uri = join '/' => $base_uri . 'resources', 'data', $id;
     my $res_uri   = join '/' => $base_uri . 'resources', $id;
     $stamp_uri =~ s{/$}{}g;
-    $res_uri =~ s{/$}{}g;
+    $res_uri   =~ s{/$}{}g;
 
     my $content = $tx->render(
         'resources.tx',
@@ -69,135 +68,68 @@ sub get_thing {
     my $self = shift;
     my ($id) = @_;
 
-    my $schema = $self->{+CONFIG}->schema;
-
-    my ($thing, $stamp_start, $done_check);
+    my $thing;
     my $search_args = {};
-    my $stamp_args  = {start => \$stamp_start};
 
-    my $host_rs = $schema->resultset('Host');
-    my $res_rs  = $schema->resultset('Resource');
-    my $run_rs  = $schema->resultset('Run');
-
-    if (!$id || lc($id) eq 'global') {
-        $thing = undef;
-        $search_args->{global} = 1;
+    if ($thing = $self->find_uuid(runs => $id)) {
+        $search_args->{run_id} = $thing->field('run_id');
+    }
+    elsif ($thing = $self->find_uuid(hosts => $id) || $self->orm->handle('hosts')->where({hostname => $id})->first) {
+        $search_args->{host_id} = $thing->field('host_id');
     }
     else {
-        my $uuid = uuid_inflate($id);
-        if ($uuid && eval { $thing = $run_rs->search({run_id => $uuid})->first }) {
-            $search_args->{run_id} = $uuid;
-            $done_check = sub {
-                return 1 if $thing->complete;
-                return 0;
-            };
-        }
-        elsif (($uuid && eval { $thing = $host_rs->search({host_id => $uuid})->first }) || eval { $thing = $host_rs->search({hostname => $id})->first }) {
-            $search_args->{host_id} = $thing->host_id;
-        }
-        else {
-            die error(404 => 'Invalid Job ID or Host ID');
-        }
+        die error(404 => 'No run or host has this id or hostname');
     }
 
-    return ($thing, $search_args, $stamp_args, $done_check);
+    return ($thing, $search_args);
 }
 
+# The stamps after the batch the browser saw last, oldest first.
 sub get_stamps {
     my $self = shift;
-    my %params = @_;
+    my ($search_args, $since) = @_;
 
-    my $search_args = $params{search_args} || {};
-    my $start = $params{start};
+    my $orm   = $self->orm;
+    my %where = %$search_args;
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $dbh = $schema->storage->dbh;
+    my $where = \%where;
+    if ($since) {
+        die error(400 => "'since' must be a batch id") unless looks_like_uuid($since);
 
-    my $fields = "";
-    my @vals;
-    if ($search_args->{run_id}) {
-        $fields = "run_id = ?";
-        push @vals => uuid_deflate($search_args->{run_id});
-    }
-    elsif ($search_args->{host_id}) {
-        $fields = "host_id = ?";
-        push @vals => uuid_deflate($search_args->{host_id});
-    }
+        # The sweeper deletes old batches. The browser stops polling on a 404.
+        my $last = $orm->handle('resource_batch')->where({%where, resource_batch_id => $since})->first;
+        die error(404 => "The batch named by 'since' is gone") unless $last;
 
-    if ($$start) {
-        $fields .= " AND stamp > ?";
-        push @vals => $$start;
+        # Batches can share a stamp, so the id breaks ties.
+        my ($stamp, $id) = $last->fields(qw/stamp resource_batch_id/);
+        $where = {%where, -or => [{stamp => {'>' => $stamp}}, {stamp => $stamp, resource_batch_id => {'>' => $id}}]};
     }
 
-    my $sth = $dbh->prepare("SELECT resource_batch_id, stamp FROM resource_batch WHERE " . $fields . " ORDER BY stamp ASC");
-    $sth->execute(@vals) or die $sth->errstr;
-    my $rows = $sth->fetchall_arrayref;
-
-    return unless @$rows;
-
-    $_->[0] = uuid_inflate($_->[0]) for @$rows;
-
-    $$start = $rows->[-1]->[1];
-
-    return $rows;
+    my @rows = $orm->handle('resource_batch')->where($where)->fields(['resource_batch_id', 'stamp'])->order_by([qw/stamp resource_batch_id/])->all;
+    return [map { [$_->field('resource_batch_id'), $_->utc_datetime('stamp')->strftime('%Y-%m-%dT%H:%M:%S.%3NZ')] } @rows];
 }
 
+# The browser polls this with the last batch id it saw as 'since'. It ends with {complete => 1} once nothing more can come.
 sub data_stamps {
     my $self = shift;
     my ($req, $id) = @_;
 
+    my ($thing, $search_args) = $self->get_thing($id);
+    my $since = $req->parameters->{since};
+
+    my @out;
+    push @out => {run_id  => $search_args->{run_id}}  if $search_args->{run_id}  && !$since;
+    push @out => {host_id => $search_args->{host_id}} if $search_args->{host_id} && !$since;
+
+    my $stamps = $self->get_stamps($search_args, $since);
+    push @out => {stamps => $stamps} if @$stamps;
+
+    push @out => {complete => 1} if $search_args->{run_id} && $thing->complete;
+
     my $res = resp(200);
-    my ($thing, $search_args, $stamp_args, $done_check) = $self->get_thing($id);
-
-    my ($complete, @out);
-
-    if (my $run_id = $search_args->{run_id}) {
-        push @out => { run_id => $run_id };
-    }
-    if (my $host_id = $search_args->{host_id}) {
-        push @out => { host_id => $host_id };
-    }
-
-    my $start   = time;
-    my $advance = sub {
-        return 0 if @out;
-        return 1 if $complete;
-        return 1 if (time - $start) > 600;
-
-        if ($thing) {
-            if (my $stamps = $self->get_stamps(%$stamp_args, search_args => $search_args)) {
-                push @out => {stamps => $stamps};
-            }
-
-            # Finish if run is done
-            if ($done_check && $done_check->()) {
-                push @out => {complete => 1};
-            }
-
-            return 0;
-        }
-
-        push @out => {complete => 1};
-        return 1;
-    };
-
-    $res->stream(
-        env          => $req->env,
-        content_type => 'application/x-jsonl; charset=utf-8',
-        done         => $advance,
-
-        fetch => sub {
-            return () if $complete;
-
-            $advance->() unless @out;
-
-            my $item = shift @out or return ();
-            $complete = 1 if $item->{complete};
-
-            return encode_json($item) . "\n";
-        },
-    );
-
+    $res->header('Cache-Control' => 'no-store');
+    $res->content_type('application/x-jsonl; charset=utf-8');
+    $res->body(join '' => map { encode_json($_) . "\n" } @out);
     return $res;
 }
 
@@ -206,7 +138,7 @@ sub data {
     my ($req, $id, $batch) = @_;
 
     my $res = resp(200);
-    my ($thing, $search_args, $stamp_args, $done_check) = $self->get_thing($id);
+    my (undef, $search_args) = $self->get_thing($id);
 
     $res->content_type('application/json');
     $res->raw_body({
@@ -217,17 +149,18 @@ sub data {
 }
 
 sub render_stamp_resources {
-    my $self = shift;
+    my $self   = shift;
     my %params = @_;
 
     my $search_args = $params{search_args};
-    my $batch_id    = uuid_inflate($params{batch});
+    my $batch_id    = $params{batch};
 
-    my $schema = $self->{+CONFIG}->schema;
-    my $res_rs = $schema->resultset('Resource');
+    # Only a batch of the run or host in the URL.
+    my $orm   = $self->orm;
+    my $batch = uuid_lookup($batch_id, $self->{+CONFIG}->legacy_uuid_lookup, sub { $orm->handle('resource_batch')->where({%$search_args, resource_batch_id => $_[0]})->first }) or return [];
 
     my @res_list;
-    my $resources = $res_rs->search({resource_batch_id => $batch_id}, {order_by => {'-asc' => 'batch_ord'}});
+    my $resources = $orm->handle('resources')->where({resource_batch_id => $batch->field('resource_batch_id')})->order_by({-asc => 'batch_ord'});
     while (my $res = $resources->next) {
         push @res_list => $self->render_resource($res);
     }
@@ -239,7 +172,7 @@ sub render_resource {
     my $self = shift;
     my ($r) = @_;
 
-    my $data = $r->data;
+    my $data = $r->field('data');
 
     for my $group (@{$data || []}) {
         for my $table (@{$group->{tables} || []}) {
@@ -260,9 +193,8 @@ sub render_resource {
         }
     }
 
-    return {resource => $r->module, groups => $data};
+    return {resource => $r->field('module'), groups => $data};
 }
-
 
 1;
 
@@ -274,24 +206,47 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Controller::Resources
+Test2::Harness::UI::Controller::Resources - Shows the resource snapshots sent during runs.
 
 =head1 DESCRIPTION
 
-=head1 SYNOPSIS
+Internal to Test2-Harness-UI. With C<--yathui-resources>, yath sends
+snapshots of its resources, such as job slots, while a run goes. C<:id> is a
+run, or a host by id or name. C<:batch> names one snapshot. Without it the
+page follows the newest.
 
-TODO
+=over 4
+
+=item C</resources/:id>
+
+=item C</resources/:id/:batch>
+
+Returns the HTML page.
+
+=item C</resources/data/:id>
+
+Returns the snapshot times as JSON lines, as UTC ISO 8601 text. With
+C<?since=:batch> it returns only the batches after that one, in stamp order
+with ties broken by id. If that batch is not one of the run's or host's, as
+when the sweeper deleted it, it answers 404, and the page stops polling. The
+last line is C<{"complete":1}> once the run is complete.
+
+=item C</resources/data/:id/:batch>
+
+Returns one snapshot as JSON.
+
+=back
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -299,17 +254,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

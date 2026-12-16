@@ -7,6 +7,7 @@ Firebird.h
 Firebird.pm
 Firebird.xs
 inc/FirebirdMaker.pm
+lib/DBD/Firebird/Cookbook.pod
 lib/DBD/Firebird/GetInfo.pm
 lib/DBD/Firebird/Service.pm
 lib/DBD/Firebird/TableInfo.pm
@@ -60,6 +61,7 @@ t/95-biginteger.t
 t/96-boolean.t
 t/97-db-triggers.t
 t/98-int128-decfloat.t
+t/dbi-batch.t
 t/dbi-blob-stream.t
 t/dbi-cancel.t
 t/dbi-catalog_info.t
@@ -75,6 +77,7 @@ t/dbi-statement-timeout.t
 t/dbi-last_insert_id.t
 t/dbi-primary_key_info.t
 t/dbi-rowcount.t
+t/dbi-scrollable.t
 t/dbi-schemas.t
 t/dbi-table_info.t
 t/dbi-tables.t

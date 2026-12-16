@@ -13,7 +13,7 @@ use SimpleDNSPlus::ZoneFile;
 my @warnings;
 local $SIG{__WARN__} = sub { push @warnings, $_[0] };
 
-# Every zone file the six server versions returned while the fixtures were captured has to be
+# Every zone file the seven server versions returned while the fixtures were captured has to be
 # read, and has to come out of the writer as a file that reads the same. Where a server gave
 # the same zone as a zone file and as the records of the v2 API, the two have to agree.
 

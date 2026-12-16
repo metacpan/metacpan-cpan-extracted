@@ -1,5 +1,31 @@
 Revision history for Perl module Cookie
 
+v0.5.1 2026-12-16T07:51:42+0900
+    [Security]
+    - Preserve literal cookie names throughout parsing, extraction and serialisation.
+      Prevent encoded-name aliases from shadowing protected cookies (CVE request pending).
+    - Bind signature-only HMAC-SHA-256 authentication to the literal name and value using
+      the versioned S1 format.
+    - Match cookie paths at literal segment boundaries and derive the default path
+      according to RFC 6265.
+    - Give valid Max-Age precedence over Expires and remove expired replacements.
+    - Skip individual unrepresentable LWP records rather than rejecting the whole jar.
+      Preserve the existing protection against injected records.
+    - Use private atomic JSON and LWP saves, and restrict autosave to the creating PID.
+    - Validate downloaded public suffix lists before atomic installation.
+    [Bug fixes]
+    - Return an error instead of throwing when IDN host conversion fails in stat().
+    - Use DateTime::Lite::TimeZone for the UTC fallback when saving the suffix cache.
+    [Breaking changes]
+    - Reject legacy value-only signatures without a compatibility fallback.
+      Invalidate affected cookies and reissue only from trusted application state.
+      The authenticated C1 encryption format remains unchanged.
+    - Cookie names are no longer URI-encoded or decoded. Invalid names cannot be
+      serialised. Applications relying on automatic escaping must migrate their names.
+    - LWP saves may omit unsafe records. Use JSON for lossless storage.
+    [Tests]
+    - Add regression tests for all ten findings in the CPANSec follow-up report.
+
 v0.5.0 2026-12-14T22:12:24+0900
     [Security]
     - Introduced Cookie::Crypto with authenticated encryption using HKDF-SHA-256,

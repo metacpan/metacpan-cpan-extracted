@@ -160,25 +160,11 @@ subtest 'basic' => sub
     }
     $resp = $ua->request( $req );
     diag( "Server response is: ", $resp->as_string ) if( $DEBUG );
-    $rv = $jar->extract( $resp ) || do
-    {
-        diag( "extract returned an error: ", $jar->error ) if( $DEBUG );
-    };
+    $rv = $jar->extract( $resp );
     is( $resp->code, Apache2::Const::HTTP_OK, 'server received all 3 cookies' );
-    my $csrf_cookie = $jar->get( 'csrf_token' => $host );
-    ok( $csrf_cookie, 'found csrf_token cookie' );
-    SKIP:
-    {
-        if( !defined( $csrf_cookie ) )
-        {
-            skip( "csrf_token cookie not found", 1 );
-        }
-        ok( $csrf_cookie->is_expired, 'server has expired the csrf cookie' );
-        if( $DEBUG && !$csrf_cookie->is_expired )
-        {
-            diag( "csrf_token cookie is not expired, but it should be. Its expiration timestamp is: '", $csrf_cookie->expires, "' (", overload::StrVal( $csrf_cookie->expires ), ") and its is_expired method returned '", $csrf_cookie->is_expired, "'" );
-        }
-    };
+    ok( defined( $rv ), 'expiry response extracted successfully' ) || diag( $jar->error );
+    # An expired replacement deletes the cookie from the repository.
+    ok( !defined( $jar->get( 'csrf_token' => $host ) ), 'expired csrf_token cookie removed from the jar' );
     
     $req = HTTP::Request->new( GET => "${proto}://${hostport}/account/" );
     $req->header( Host => "${mp_host}:${port}" );
@@ -190,8 +176,8 @@ subtest 'basic' => sub
     }
     $h = $req->header( 'Cookie' );
     like( $h, qr/session_token=${token}/ );
-    # should not be here anymore, because we acknowledged it expired
-    unlike( $h, qr/csrf_token=${csrf}/ );
+    # The expired cookie must not be sent again, regardless of its value.
+    unlike( $h, qr/(?:^|;[[:blank:]]*)csrf_token=/ );
     like( $h, qr/site_prefs=lang%3Den-GB/ );
 };
 
@@ -305,4 +291,3 @@ subtest 'signed' => sub
 done_testing();
 
 __END__
-

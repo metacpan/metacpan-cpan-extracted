@@ -20,7 +20,7 @@ WriteMakefile(
 	PREREQ_PM => {
 		'autodie' => 0,
 		'Carp'	 => 0,
-		'Config::Abstraction' => 0.40,
+		'Config::Abstraction' => 0.46,
 		'ExtUtils::MakeMaker' => 6.64,	# Minimum version for TEST_REQUIRES
 		'File::Basename' => 0,
 		'IO::Handle' => 0,	# autoflush on open log files
@@ -31,7 +31,7 @@ WriteMakefile(
 		'Log::Log4perl' => 0,
 		'MIME::Base64' => 0,	# non-ASCII email
 		'MIME::QuotedPrint' => 0,
-		'Params::Get' => 0.15,
+		'Params::Get' => 0.18,
 		'parent' => 0,	# the Log::Abstraction::Backend::* classes
 		'POSIX' => 0,
 		'Readonly' => 0,
@@ -43,8 +43,7 @@ WriteMakefile(
 		'Sub::Private' => 0.07,
 		'Time::HiRes' => 0,
 		'Time::Local' => 0,
-	},
-	TEST_REQUIRES => {
+	}, TEST_REQUIRES => {
 		'Config' => 0,
 		'Data::Dumper' => 0,
 		'Encode' => 0,
@@ -56,7 +55,7 @@ WriteMakefile(
 		'POSIX' => 0,
 		'Test::DescribeMe' => 0,
 		'Test::Memory::Cycle' => 0,
-		'Test::Mockingbird' => 0.10,
+		'Test::Mockingbird' => 0.15,
 		'Test::Most' => 0,
 		'Test::Needs' => 0,
 		'Test::Returns' => 0,
@@ -114,7 +113,6 @@ WriteMakefile(
 			}
 		},
 	},
-	# Params::Validate::Strict (needed by Return::Set, Sub::Private and
-	# Config::Abstraction) needs 5.26
-	MIN_PERL_VERSION	=> '5.026'
+	# __SUB__ needs 5.16
+	MIN_PERL_VERSION	=> '5.016'
 );

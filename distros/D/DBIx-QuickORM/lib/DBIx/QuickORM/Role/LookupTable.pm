@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::LookupTable;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Role::Tiny;
 
@@ -46,7 +46,8 @@ documentation uses.
     sub canon_status {
         my ($self, $table, $data) = @_;
         my $state = DBIx::QuickORM::RowState->state($data) or return undef;
-        return {cause => $state eq 'deleted' ? 'deleted' : 'not_in_db'};
+        my $gone = $state eq 'vivified' || (DBIx::QuickORM::RowState->rolled_back($data) // '') eq 'inserted';
+        return {cause => $gone ? 'not_in_db' : $state};
     }
 
     sub is_canon { my ($self, $table, $data) = @_; $self->canon_status($table, $data) ? 0 : 1 }
@@ -92,11 +93,11 @@ Compose the role in the root class of an implementation. Composing it again in a
 
 =item 4.
 
-Row state (deleted, vivified) belongs to L<DBIx::QuickORM::RowState>, not the lookup table. Mark the hashes you hold through C<row_states()> on the connection.
+Row state (deleted, vivified, rolled back) belongs to L<DBIx::QuickORM::RowState>, not the lookup table. Mark the hashes you hold through C<row_states()> on the connection. Inside a transaction, mark the row data you return with C<mark_stored()>, so a rollback blocks its writes.
 
 =item 5.
 
-The connection, not the lookup table, says whether a transaction is open. C<txns()> on the connection lists the open ones.
+The connection, not the lookup table, tracks whether a transaction is open. C<txns()> on the connection lists the open transactions.
 
 =back
 
@@ -112,9 +113,10 @@ C<$lookup>.
 
 =item $row_data = $lookup->lookup_value($table, $field, $value)
 
-Does what C<lookup()> does, but takes the plain key value, for a table whose
-primary key is one untyped field. The fast path of C<find()> on the connection
-uses it.
+Returns the canonical row data for a key given as a plain value, or undef if
+the lookup table does not hold the row. It is called only for a table whose
+primary key is one untyped field. C<find()> on the connection uses it as a fast
+path.
 
 B<Arguments:>
 
@@ -134,7 +136,7 @@ $value - Required: The key value.
 
 =back
 
-    my $data = $lookup->lookup_value(users => 'id', $id);    # as lookup(users => {id => $id})
+    my $data = $lookup->lookup_value(users => 'id', $id);    # the canonical row data for this id, or undef
 
 =back
 
@@ -199,8 +201,8 @@ sub differ {
 =item $text = $lookup->canon_reason(\%status)
 
 Turns the cause in a C<canon_status()> result into sentences for the error
-thrown when row data is not canonical. When the call behind the cause is known,
-the text names it.
+thrown when row data is not canonical. When the call that caused it was
+recorded, the text reports that call.
 
 B<Arguments:>
 
@@ -234,11 +236,11 @@ B<NOTES:>
 
 =item 1.
 
-The role's C<canon_reason()> covers the causes every shipped implementation may give.
+C<canon_reason()> in this role covers every cause returned by the lookup tables that ship with QuickORM.
 
 =item 2.
 
-If a cause can name a call, but none was recorded because C<debug> is off, the text says how to record one.
+Some causes come with a recorded call. If C<debug> is off, no call is recorded, and the text tells you how to turn C<debug> on.
 
 =item 3.
 
@@ -251,10 +253,12 @@ Call the role's version by its full name. C<SUPER::> cannot reach it from a clas
 =cut
 
 my %CANON_REASON = (
-    replaced      => ['the row was fetched or written again elsewhere in the code, leaving this copy stale.', 'Last replaced by'],
-    cache_cleared => ['its cached copy was cleared.',                                                         'Last cleared by'],
-    deleted       => ['the row was deleted.',                                                                 'Deleted by'],
+    replaced      => ['the row was fetched or written again elsewhere in the code, leaving this copy stale.',                                                                       'Last replaced by'],
+    cache_cleared => ['its cached copy was cleared.',                                                                                                                               'Last cleared by'],
+    deleted       => ['the row was deleted.',                                                                                                                                       'Deleted by'],
+    key_lost      => ['its primary key is unknown: a write set it with sql() that the database could not return, or an insert reported no row and may or may not have written it.', 'Written by'],
     not_in_db     => ['the row is not in the database.'],
+    rolled_back   => ['it was read or written in a transaction that rolled back.'],
     txn           => ['it was read before the open transaction began, and rows from before a transaction are not canonical in it.'],
     not_cached    => ['the row cache holds no copy of it (it was read around the cache, its transaction rolled back, or the cache was cleared).', 'Last cache clear:'],
 );
@@ -290,18 +294,18 @@ B<NOTES:>
 
 =item 1.
 
-If it returns false, C<lookup()> and C<lookup_value()> must return undef. C<cache> options then always miss, and the ORM croaks if C<retain_cache> is set.
+If C<caches()> returns false, C<lookup()> and C<lookup_value()> must return undef. Reads then always query the database, whatever their C<cache> option, and the ORM croaks if C<retain_cache> is true.
 
 =back
 
 =item $debug = $lookup->debug
 
-Returns the L<DBIx::QuickORM::Debug> object of the ORM, or undef if the ORM has none.
+Returns the L<DBIx::QuickORM::Debug> object of the ORM, or undef when the ORM has no debug object.
 
 =item $row_data = $lookup->ingest($table, \%row_data)
 
-Takes a row read from the database. Returns the row data to use for it, which
-is either the given hash or a canonical one the lookup table holds.
+Takes a row read from the database. Returns the row data to use for it. That is
+either the given hash, or the canonical hash already held by the lookup table.
 
 B<Arguments:>
 
@@ -321,7 +325,7 @@ $table - Required: The table name.
 
 =item \@row_data = $lookup->ingest_many($table, \@rows)
 
-Does what C<ingest()> does for each row, in order. It may return the given arrayref.
+Takes rows read from the database and returns the row data to use for each, in the same order. It may return the given arrayref.
 
 B<Arguments:>
 
@@ -346,7 +350,7 @@ $table - Required: The table name.
 
 =item $row_data = $lookup->store($table, \%row_data)
 
-Takes a row that an insert wrote. Returns the row data to use.
+Takes a row just inserted into the database. Returns the row data to use.
 
 B<Arguments:>
 
@@ -366,7 +370,7 @@ $table - Required: The table name.
 
 =item $row_data = $lookup->update_entry($table, \%old_pk, \%old_data, \%row_data)
 
-Called after an update gave the row new row data, possibly under a new
+Called after a row is updated with new row data, possibly under a new
 primary key. Returns the row data to use.
 
 B<Arguments:>
@@ -402,7 +406,7 @@ $table - Required: The table name.
 
 =item $row_data = $lookup->lookup($table, \%pk)
 
-Returns the canonical row data for the key, or undef if the lookup table holds none.
+Returns the canonical row data for the key, or undef if the lookup table does not hold that row.
 
 B<Arguments:>
 
@@ -446,8 +450,8 @@ $table - Required: The table name.
 
 =item $lookup->forget($table, \%pk)
 
-Drops everything, a table, or one row, including what an open transaction
-holds from before it began.
+Drops every row, one table's rows, or one row. Inside a transaction, it also
+drops the rows read before the transaction began.
 
 B<Arguments:>
 
@@ -605,7 +609,7 @@ The connection calls it after the database commits or rolls back, once the trans
 =item $lookup->clear_txn_levels
 
 Called when a transaction's outcome is unknown. Every level above the outside
-one must then hold nothing.
+level must then be empty.
 
     my $txn = $orm->txn;
     $orm->insert(users => {name => 'Ann'});

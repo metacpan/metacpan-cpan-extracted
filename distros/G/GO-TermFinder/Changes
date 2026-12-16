@@ -1,5 +1,10 @@
 Revision history for GO-TermFinder group of modules.
 
+0.95  2026-12-15
+
+    - Enable strict and warnings in the generated SWIG Perl wrapper.
+    - List provided packages in the source distribution metadata.
+
 0.94  2026-12-14
 
     - Keep the recorded Graphviz fixture off an integer pixel boundary so

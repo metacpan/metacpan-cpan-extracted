@@ -2,9 +2,8 @@ package Parse::Keyword;
 use strict;
 use warnings;
 use 5.014;
-# ABSTRACT: DEPRECATED: write syntax extensions in perl
 
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 
 use Devel::CallParser;
 use XSLoader;
@@ -13,8 +12,6 @@ XSLoader::load(
     __PACKAGE__,
     $VERSION,
 );
-
-
 
 sub import {
     my $package = shift;
@@ -52,7 +49,6 @@ sub import {
     }
 }
 
-
 1;
 
 __END__
@@ -64,10 +60,6 @@ __END__
 =head1 NAME
 
 Parse::Keyword - DEPRECATED: write syntax extensions in perl
-
-=head1 VERSION
-
-version 0.11
 
 =head1 SYNOPSIS
 
@@ -96,6 +88,19 @@ version 0.11
 
       return (sub { ($try, $catch) }, 1);
   }
+
+=head1 DO NOT USE!
+
+This module has fundamental errors in the way it handles closures, which are
+not fixable. Runtime keywords will never be able to work properly with the
+current design of this module. There are certain cases where this module may
+be safe to use (keywords that only have effect at compile time, or keywords
+that never call any of the C<parse_*> functions), but that is limiting enough
+to make this module mostly worthless.
+
+This module is only getting minimal maintenance to keep it functioning in its
+current form with new perl releases. If a new perl release requires more than
+a trivial fix to this module, it will remain broken.
 
 =head1 DESCRIPTION
 
@@ -176,20 +181,7 @@ Returns the name of the package that the keyword which is currently being
 parsed was called in. This should be used instead of C<caller> if you want to
 do something like install a subroutine in the calling package.
 
-=head1 DO NOT USE!
-
-This module has fundamental errors in the way it handles closures, which are
-not fixable. Runtime keywords will never be able to work properly with the
-current design of this module. There are certain cases where this module may
-be safe to use (keywords that only have effect at compile time, or keywords
-that never call any of the C<parse_*> functions), but that is limiting enough
-to make this module mostly worthless.
-
-This module is only getting minimal maintenance to keep it functioning in its
-current form with new perl releases. If a new perl release requires more than
-a trivial fix to this module, it will remain broken.
-
-=head1 BUGS
+=head1 KNOWN ISSUES
 
 Peeking into the next line is currently (as of 5.19.2) broken in perl if the
 current line hasn't been fully consumed. This module works around this by just
@@ -208,41 +200,40 @@ L<Exporter::Lexical>.
 
 =head1 SEE ALSO
 
-L<Devel::CallParser>
-
-L<Keyword::API>
-
-L<Devel::Declare>
-
-=head1 SUPPORT
-
-You can find this documentation for this module with the perldoc command.
-
-    perldoc Parse::Keyword
-
-You can also look for information at:
-
 =over 4
 
-=item * MetaCPAN
+=item * L<Devel::CallParser>
 
-L<https://metacpan.org/release/Parse-Keyword>
+=item * L<Keyword::API>
 
-=item * RT: CPAN's request tracker
-
-L<http://rt.cpan.org/NoAuth/Bugs.html?Dist=Parse-Keyword>
-
-=item * Github
-
-L<https://github.com/haarg/Parse-Keyword>
+=item * L<Devel::Declare>
 
 =back
 
-=for Pod::Coverage   install_keyword_handler
+=for Pod::Coverage install_keyword_handler
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://rt.cpan.org/Public/Dist/Display.html?Name=Parse-Keyword> or by
+email to
+L<bug-Parse-Keyword@rt.cpan.org|mailto:bug-Parse-Keyword@rt.cpan.org>.
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
+
+=for stopwords Jesse Luehrs
 
 =head1 AUTHOR
 
 Jesse Luehrs <doy@tozt.net>
+
+=head1 CONTRIBUTOR
+
+=for stopwords Graham Knop
+
+Graham Knop <haarg@haarg.org>
 
 =head1 COPYRIGHT AND LICENSE
 

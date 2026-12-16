@@ -126,7 +126,9 @@ subtest 'Log::Abstraction works without Log::Any' => sub {
 };
 
 subtest 't/10-compile.t skips the adapter without Log::Any' => sub {
-	plan skip_all => 'Test::Compile not installed' unless(eval { require Test::Compile; 1 });
+	# Before version 3, Test::Compile put @INC, unquoted, into a shell
+	# command, which the hook that hides Log::Any breaks
+	plan skip_all => 'Test::Compile 3 not installed' unless(eval { require Test::Compile; Test::Compile->VERSION(3); 1 });
 	my $compile_test = File::Spec->catfile('t', '10-compile.t');
 	plan skip_all => "$compile_test not found" unless(-r $compile_test);
 

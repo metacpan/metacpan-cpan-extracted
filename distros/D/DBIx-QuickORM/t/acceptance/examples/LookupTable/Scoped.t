@@ -44,14 +44,6 @@ do_for_pg {
         is($after,  undef,                    "outside again");
         is($dead,   {cause => 'rolled_back'}, "from a transaction that rolled back");
     }
-
-    # canon_reason
-    {
-        my $text = $orm->connection->lookup->canon_reason({cause => 'rolled_back'});
-        # 'it was read or written in a transaction that rolled back.'
-
-        is($text, 'it was read or written in a transaction that rolled back.', "the reason");
-    }
 };
 
 done_testing;

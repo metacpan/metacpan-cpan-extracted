@@ -11,6 +11,7 @@ cpanfile
 lib/Acme/PrettyCure.pm
 lib/Acme/PrettyCure/CLI.pm
 lib/Acme/PrettyCure/Data.pm
+lib/Acme/PrettyCure/Ensemble.pm
 lib/Acme/PrettyCure/Fairy.pm
 lib/Acme/PrettyCure/Girl.pm
 lib/Acme/PrettyCure/Girl/AngelBerry.pm
@@ -147,6 +148,7 @@ lib/Acme/PrettyCure/Image.pm
 lib/Acme/PrettyCure/Image/PNG.pm
 lib/Acme/PrettyCure/Image/Terminal.pm
 lib/Acme/PrettyCure/Movie.pm
+lib/Acme/PrettyCure/Style.pm
 lib/Acme/PrettyCure/SuperMove.pm
 lib/Acme/PrettyCure/Team.pm
 lib/Acme/PrettyCure/Work.pm
@@ -205,6 +207,7 @@ t/20_precious.t
 t/20_princess.t
 t/20_scarlet.t
 t/20_sky.t
+t/20_style.t
 t/20_super_move.t
 t/20_transform_call.t
 t/20_work.t

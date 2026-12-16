@@ -73,7 +73,7 @@ my %WriteMakefileArgs = (
     "Test::Pod" => "1.14",
     "Test::Pod::Coverage" => "1.04"
   },
-  "VERSION" => "0.89",
+  "VERSION" => "0.90",
   "test" => {
     "TESTS" => "t/*.t t/author/*.t"
   }

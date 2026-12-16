@@ -1,7 +1,7 @@
 package Net::SAML2::Role::XMLLang;
 use Moose::Role;
 
-our $VERSION = '0.89'; # VERSION
+our $VERSION = '0.90'; # VERSION
 
 # ABSTRACT: Common behaviour for XML language settings
 
@@ -34,7 +34,7 @@ Net::SAML2::Role::XMLLang - Common behaviour for XML language settings
 
 =head1 VERSION
 
-version 0.89
+version 0.90
 
 =head1 CONSTRUCTOR ARGUMENTS
 

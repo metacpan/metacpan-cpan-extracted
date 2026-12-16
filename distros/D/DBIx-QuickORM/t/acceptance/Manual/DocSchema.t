@@ -207,7 +207,7 @@ do_for_pg {
             user => $user,
             pass => $pass,
         },
-        deploy      => 1,
+        build_schema => 1,
     );
 
     is([sort keys %{$orm->db_map->tables}], [qw/posts users/], "schema building creates the tables");

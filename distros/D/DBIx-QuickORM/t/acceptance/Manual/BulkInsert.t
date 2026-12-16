@@ -31,7 +31,10 @@ do_for_pg {
     $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);
 
     # how many rows went in
-    my $count = $orm->insert_many(users => [{name => 'Eve'}, {name => 'Fay'}], count => 1);    # 2
+    my $count = $orm->insert_many(
+        users => [{name => 'Eve'}, {name => 'Fay'}],
+        count => 1,
+    );    # 2
 
     is([map { $_->field('name') } @$users], ['Ann', 'Bob'], "insert_many returns an arrayref of the new rows");
     ok($id,                   "with the keys the database generated");
@@ -66,15 +69,21 @@ do_for_pg {
         delete $dbh->{Callbacks};
     }
 
-    # WITHOUT THE SAVEPOINT, in its own scope since the example declares $ok again
+    # INSERTING WITHOUT A SAVEPOINT, in its own scope since the example declares $ok again
     {
         my $savepoints = 0;
         local $dbh->{Callbacks} = {do => sub { $savepoints++ if $_[1] =~ m/^SAVEPOINT/; return }};
 
         my $ok = eval {
             $orm->txn(sub {
-                $orm->insert_many(users => [{name => 'Jo'}, {name => 'Kim'}], savepoint => 0);
-                $orm->insert_many(users => [{name => 'Lu'}, {name => 'Mo'}],  savepoint => 0);
+                $orm->insert_many(
+                    users     => [{name => 'Jo'}, {name => 'Kim'}],
+                    savepoint => 0,
+                );
+                $orm->insert_many(
+                    users     => [{name => 'Lu'}, {name => 'Mo'}],
+                    savepoint => 0,
+                );
             });
             1;
         };
@@ -87,7 +96,7 @@ do_for_pg {
     }
 };
 
-# MYSQL, on the MySQL family, with DocSchema's users table as generated for MySQL, except CURRENT_TIMESTAMP(6):
+# ROWS RETURNED ON MYSQL, on the MySQL family, with DocSchema's users table as generated for MySQL, except CURRENT_TIMESTAMP(6):
 # MySQL 8.0 and later refuse a datetime(6) default without the precision.
 my %family = map { $_->{name} => $_->{family} } grep { $_->{family} eq 'MySQL' || $_->{family} eq 'MariaDB' } db_sets();
 local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
@@ -111,7 +120,12 @@ local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
     # every row carries its whole primary key
-    my $rows = $orm->insert_many(users => [{id => 1, name => 'A'}, {id => 2, name => 'B'}]);
+    my $rows = $orm->insert_many(
+        users => [
+            {id => 1, name => 'A'},
+            {id => 2, name => 'B'},
+        ],
+    );
 
     my $name = $rows->[0]->field('name');    # fetched now, because the row held only its key
 

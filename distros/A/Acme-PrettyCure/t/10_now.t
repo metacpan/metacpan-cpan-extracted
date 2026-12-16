@@ -6,12 +6,15 @@ use Test::PrettyCure;
 
 use Acme::PrettyCure;
 
-# Today is after the last series in the data (the data is updated a few times a year, after the
-# series start), so `now` is its girls.
+use Time::Piece ();
+
+# `now` is the girls of the last series in the data that has started by today. The very last one may
+# not have yet: a new series is added in January, before its first day (author/periodic-update.md).
+my $today  = Time::Piece::localtime()->ymd;
 my @now    = map { ref } Acme::PrettyCure->now;
-my ($last) = reverse Acme::PrettyCure->works;
+my ($last) = grep { $_->first_aired->ymd le $today } reverse Acme::PrettyCure->works;
 my @last   = map { ref } $last->girls;
 
-is \@now, \@last, 'now: the girls of the last series in the data (' . $last->name . ')';
+is \@now, \@last, 'now: the girls of the last series started (' . $last->name . ')';
 
 done_testing;

@@ -20,7 +20,7 @@ requires "Storable" => "0";
 requires "UUID" => "0.36";
 requires "perl" => "5.014000";
 suggests "DBD::DuckDB" => "0";
-suggests "DBD::MariaDB" => "0";
+suggests "DBD::MariaDB" => "1.23";
 suggests "DBD::Pg" => "0";
 
 on 'test' => sub {
@@ -35,7 +35,7 @@ on 'configure' => sub {
 
 on 'develop' => sub {
   requires "DBD::DuckDB" => "0";
-  requires "DBD::MariaDB" => "0";
+  requires "DBD::MariaDB" => "1.23";
   requires "DBD::Pg" => "0";
   requires "Test::Pod" => "1.41";
 };

@@ -16,14 +16,26 @@ my %options = (
 	'MIME::Base64'       => 0,
 	'Digest::SHA'        => 0,
 	'IO::Compress::Gzip' => 0,
+	'IO::Uncompress::Gunzip' => 0,
+	'JSON'               => 0,
 	'HTTP::Tiny'         => 0,
 	'Crypt::PK::RSA'     => 0,
+	'IBGE::Municipios'   => '0.03',
     },
     META_MERGE => {
         resources => {
             license     => 'http://dev.perl.org/licenses/',
             bugtracker  => 'https://github.com/garu/Business-BR-NFSe/issues/',
             repository  => 'https://github.com/garu/Business-BR-NFSe',
+        },
+        prereqs => {
+            runtime => {
+                recommends => {
+                    'XML::LibXML'     => 0,
+                    'PDF::API2'       => 0,
+                    'QRCode::Encoder' => 0,
+                },
+            },
         },
     },
     dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },

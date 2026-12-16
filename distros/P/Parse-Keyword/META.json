@@ -68,7 +68,7 @@
    "provides" : {
       "Parse::Keyword" : {
          "file" : "lib/Parse/Keyword.pm",
-         "version" : "0.11"
+         "version" : "0.12"
       }
    },
    "release_status" : "stable",
@@ -84,7 +84,7 @@
          "web" : "https://github.com/haarg/Parse-Keyword"
       }
    },
-   "version" : "0.11",
+   "version" : "0.12",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040000"
@@ -259,72 +259,42 @@
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::SingleEncoding",
-                        "name" : "@Default/SingleEncoding",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Name",
-                        "name" : "@Default/Name",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Version",
-                        "name" : "@Default/Version",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Region",
-                        "name" : "@Default/prelude",
+                        "name" : "-SingleEncoding",
                         "version" : "4.020"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
-                        "name" : "SYNOPSIS",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Generic",
-                        "name" : "DESCRIPTION",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Generic",
-                        "name" : "OVERVIEW",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Collect",
-                        "name" : "ATTRIBUTES",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Collect",
-                        "name" : "METHODS",
-                        "version" : "4.020"
-                     },
-                     {
-                        "class" : "Pod::Weaver::Section::Collect",
-                        "name" : "FUNCTIONS",
+                        "name" : "NAME",
                         "version" : "4.020"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Leftovers",
-                        "name" : "@Default/Leftovers",
+                        "name" : "Leftovers",
                         "version" : "4.020"
                      },
                      {
-                        "class" : "Pod::Weaver::Section::Region",
-                        "name" : "@Default/postlude",
+                        "class" : "Pod::Weaver::Section::Bugs",
+                        "name" : "Bugs",
+                        "version" : "4.020"
+                     },
+                     {
+                        "class" : "Pod::Weaver::Section::GenerateSection",
+                        "name" : "AuthorStopWords",
                         "version" : "4.020"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Authors",
-                        "name" : "@Default/Authors",
+                        "name" : "Authors",
                         "version" : "4.020"
                      },
                      {
+                        "class" : "Pod::Weaver::Section::Contributors",
+                        "name" : "Contributors",
+                        "version" : "0.009"
+                     },
+                     {
                         "class" : "Pod::Weaver::Section::Legal",
-                        "name" : "@Default/Legal",
+                        "name" : "Legal",
                         "version" : "4.020"
                      }
                   ]
@@ -558,7 +528,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "v0.11",
+                  "tag" : "v0.12",
                   "tag_format" : "v%v",
                   "tag_message" : "v%v%t"
                },

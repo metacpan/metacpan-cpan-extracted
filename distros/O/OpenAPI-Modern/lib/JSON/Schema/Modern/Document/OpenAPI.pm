@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Document::OpenAPI;
 # ABSTRACT: One OpenAPI v3.0, v3.1 or v3.2 document
 # KEYWORDS: JSON Schema data validation request response OpenAPI
 
-our $VERSION = '0.155';
+our $VERSION = '0.156';
 
 use 5.020;
 use utf8;
@@ -733,7 +733,9 @@ sub validate ($class, %args) {
 }
 
 sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
-  croak 'cannot upgrade an invalid document' if $self->errors;
+  croak 'cannot upgrade an invalid document:', "\n",
+      JSON::Schema::Modern::Result->new(errors => [ $self->errors ])
+    if $self->errors;
 
   croak 'new openapi version must be a dotted tuple or triple'
     if $to_version !~ /^(3\.\d+)(?:\.\d+)?\z/a;
@@ -743,7 +745,9 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
 
   ($to_version) = grep /^$to_version\./, SUPPORTED_OAD_VERSIONS->@* if $to_version =~  /^(3\.\d+)\z/a;
 
-  my $schema = $self->schema;
+  # make sure we do not alter our current document!
+  my $new_doc = Mojo::JSON::Pointer->new(clone $self->schema);
+  my $schema = $new_doc->data;
 
   my $from_version = $schema->{openapi};
   return $schema if $from_version eq $to_version;
@@ -763,31 +767,28 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
 
       # convert {"schema": {"type": "string", "format": "binary"}} to {}
       if ($media_type eq 'application/octet-stream') {
-        my $media_type_obj = $self->get($media_type_path);
+        my $media_type_obj = $new_doc->get($media_type_path);
         my $schema = $media_type_obj->{schema};
         if ($schema and keys %$schema == 2
             and ($schema->{type}//'') eq 'string' and ($schema->{format}//'') eq 'binary') {
           delete $media_type_obj->{schema};
-          delete $self->_entities->{$media_type_path.'/schema'};
         }
       }
     }
 
-    foreach my $schema_path ($self->get_entity_locations('schema')) {
-      my $subschema = $self->get($schema_path);
+    foreach my $schema_path (sort { length $b <=> length $a || $a cmp $b } $self->get_entity_locations('schema')) {
+      my $subschema = $new_doc->get($schema_path);
+      next if ref $subschema ne 'HASH';
 
-      if (exists $subschema->{nullable}) {
-        $subschema->{type} = [ $subschema->{type}, 'null' ]
-          if delete $subschema->{nullable} and exists $subschema->{type};
-      }
+      # note that 'nullable' is ignored when there is no adjacent 'type'
+      $subschema->{type} = [ $subschema->{type}, 'null' ]
+        if delete $subschema->{nullable} and exists $subschema->{type};
 
       $subschema->{const} = (delete $subschema->{enum})->[0]
         if exists $subschema->{enum} and $subschema->{enum}->@* == 1;
 
       $subschema->{exclusiveMinimum} = delete $subschema->{minimum} if delete $subschema->{exclusiveMinimum};
       $subschema->{exclusiveMaximum} = delete $subschema->{maximum} if delete $subschema->{exclusiveMaximum};
-
-      $subschema->{examples} = [ delete $subschema->{example} ] if exists $subschema->{example};
 
       if (exists $subschema->{format}) {
         if ($subschema->{format} eq 'binary') {
@@ -799,14 +800,72 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
           delete $subschema->{format};
         }
       }
+
+      # a wrapper around $ref is no longer needed: promote to the containing schema, or
+      # wrap it in a (possibly-already-existing) allOf with sibling $refs
+      foreach my $applicator (qw(allOf anyOf oneOf)) {
+        if (exists $subschema->{$applicator} and $subschema->{$applicator}->@* == 1
+              and keys($subschema->{$applicator}[0]->%*) == 1
+              and ($subschema->{$applicator}[0]->%*)[0] eq '$ref') {
+          if (exists $subschema->{'$ref'}) {
+            if (exists $subschema->{allOf}) {
+              push $subschema->{allOf}->@*,
+                { '$ref' => delete $subschema->{'$ref'} },
+                { '$ref' => $subschema->{$applicator}[0]{'$ref'} };
+            }
+            else {
+              $subschema->{allOf} = [
+                { '$ref' => delete $subschema->{'$ref'} },
+                { '$ref' => $subschema->{$applicator}[0]{'$ref'} },
+              ];
+            }
+          }
+          else {
+            if ($applicator ne 'allOf' and exists $subschema->{allOf}
+                and grep +(exists $_->{'$ref'}), $subschema->{allOf}->@*) {
+              push $subschema->{allOf}->@*, { '$ref' => $subschema->{$applicator}[0]{'$ref'} };
+            }
+            else {
+              $subschema->{'$ref'} = $subschema->{$applicator}[0]{'$ref'};
+            }
+          }
+          delete $subschema->{$applicator};
+        }
+      }
     }
   }
 
+  # these 3.0, 3.1 keywords were deprecated in 3.2
   if ($to_oas_version ge '3.2') {
-    foreach my $schema_path ($self->get_entity_locations('response')) {
-      my $subschema = $self->get($schema_path);
-      delete $subschema->{description}
-        if exists $subschema->{description} and $subschema->{description} eq '';
+    foreach my $response_path (sort $self->get_entity_locations('response')) {
+      my $response = $new_doc->get($response_path);
+      delete $response->{description}
+        if exists $response->{description} and $response->{description} eq '';
+
+      # remove responses => { default => {} } when it is the only response
+      # we could also remove all empty responses for other response codes, and then remove 'default'
+      # as well, but they may be left intentionally as a placeholder
+      my @path = unjsonp($response_path);
+      if ($path[-1] eq 'default' and not keys %$response
+          and ($self->get_entity_at_location(jsonp(@path[0..$#path-2]))//'') eq 'operation') {
+        my $responses = $new_doc->get(jsonp(@path[0..$#path-1]));
+        if (keys %$responses == 1) {
+          my $operation = $new_doc->get(jsonp(@path[0..$#path-2]));
+          delete $operation->{responses};
+        }
+      }
+    }
+
+    foreach my $schema_path ($self->get_entity_locations('schema')) {
+      my $subschema = $new_doc->get($schema_path);
+      next if ref $subschema ne 'HASH';
+
+      $subschema->{examples} = [ delete $subschema->{example} ] if exists $subschema->{example};
+
+      if ($subschema->{xml}) {
+        $subschema->{xml}{nodeType} = 'attribute' if delete $subschema->{xml}{attribute};
+        $subschema->{xml}{nodeType} = 'element' if delete $subschema->{xml}{wrapped};
+      }
     }
   }
 
@@ -830,6 +889,7 @@ sub _traverse_schema ($self, $state) {
     initial_schema_uri => canonical_uri($state),
     traversed_keyword_path => $state->{traversed_keyword_path}.$state->{keyword_path},
     metaschema_uri => $state->{json_schema_dialect},  # can be overridden with the '$schema' keyword
+    state => { oas_version => $self->oas_version },
   });
 
   push $state->{errors}->@*, $subschema_state->{errors}->@*;
@@ -930,7 +990,7 @@ JSON::Schema::Modern::Document::OpenAPI - One OpenAPI v3.0, v3.1 or v3.2 documen
 
 =head1 VERSION
 
-version 0.155
+version 0.156
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

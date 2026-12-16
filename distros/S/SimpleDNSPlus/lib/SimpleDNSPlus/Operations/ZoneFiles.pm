@@ -12,7 +12,7 @@ use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::XML;
 use SimpleDNSPlus::ZoneFile;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 SimpleDNSPlus::Operations->declare(
   set_zone_file => { v1 => '5.0', v2 => '8.0' },
@@ -22,7 +22,7 @@ SimpleDNSPlus::Operations->declare(
 my $CHECK = 'SimpleDNSPlus::Arguments';
 
 # The version that brought the status of one zone, and suspending with it.
-my $FIRST_WITH_ZONE_STATUS = '5.2';
+my $FIRST_WITH_ZONE_STATUS = '5.1';
 
 my $FIRST_WITH_VERSIONS = '6.0';
 my $NEEDS_VERSIONS      = "Simple DNS Plus $FIRST_WITH_VERSIONS";
@@ -94,7 +94,8 @@ sub _v1_zone_file {
 
 # The command that takes a zone file is the one that makes a zone, so a zone that is not
 # there is made, as the other API does. 5.2 resumes a suspended zone that is sent its
-# records, where later versions leave it suspended, so such a zone is suspended again.
+# records, where 5.1 and the versions from 6.0 on leave it suspended, so such a zone is
+# suspended again.
 sub _v1_set_zone_file {
   my ($self, $zone, $text) = @_;
   my %found = $self->_v1_zone_as_found($zone);

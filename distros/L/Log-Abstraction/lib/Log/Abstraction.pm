@@ -258,11 +258,11 @@ Log::Abstraction - Logging Abstraction Layer
 
 =head1 VERSION
 
-0.42
+0.43
 
 =cut
 
-our $VERSION = '0.42';
+our $VERSION = '0.43';
 
 =head1 SYNOPSIS
 

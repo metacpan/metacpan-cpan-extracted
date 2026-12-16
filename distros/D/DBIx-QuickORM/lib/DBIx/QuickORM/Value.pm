@@ -2,7 +2,7 @@ package DBIx::QuickORM::Value;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -61,7 +61,7 @@ B<NOTES:>
 
 =item 1.
 
-A marker overrides the C<raw> flag of the call and what C<is_inflated()> on the field's type returns.
+A marker takes priority over the C<raw> flag of the call, and over C<is_inflated()> on the field's type.
 
 =item 2.
 
@@ -77,7 +77,7 @@ For more details see L<DBIx::QuickORM::Manual::Values>.
 
 =item $kind = $marker->kind
 
-Returns the kind of marker as a string, which says how the ORM sends the value.
+Returns the kind of marker as a string. The ORM sends the value according to its kind.
 
 B<NOTES:>
 
@@ -125,7 +125,7 @@ B<Arguments:>
 
 =item 1.
 
-$value - Required: The value as the database takes it.
+$value - Required: The value in database form.
 
 =back
 
@@ -263,27 +263,23 @@ B<NOTES:>
 
 =item 1.
 
-The ORM quotes nothing in the SQL.
+The ORM quotes nothing in the SQL. Pass values as binds, never interpolated into the text. On MySQL, Percona, MariaDB and PostgreSQL, text interpolated into the SQL can add statements of its own. Bound values cannot. See L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>.
 
 =item 2.
 
-The field's new value comes back through C<RETURNING>.
+The row object gets the value computed by the database, usually along with the write. When it does not, the ORM sends one more query the first time you read the field. L<DBIx::QuickORM::Manual::ReadBack/ENTRIES> says which C<read_back> entries skip the read-back.
 
 =item 3.
 
-When there is no C<RETURNING> (an insert with C<< as_given => 1 >>, or an update on MySQL or MariaDB), the first read of the field from the row runs one more query.
+Croaks if used in compare-and-swap values or primary key lookups.
 
 =item 4.
 
-Croaks if used in compare-and-swap values or primary key lookups.
+If you use C<sql()> to set a primary key in an update, and the database does not support C<UPDATE ... RETURNING>, the row loses its key (see C<update_row()> in L<DBIx::QuickORM::Connection>).
 
 =item 5.
 
-Croaks if used to set a primary key in an update without C<RETURNING>.
-
-=item 6.
-
-Without C<RETURNING>, an insert falls back to the last insert id for a single-field key.
+If you set a single-field key with C<sql()> in an insert, and the database does not support C<RETURNING>, the ORM reads the key from the insert id. Only an C<AUTO_INCREMENT> column sets the insert id. See L<DBIx::QuickORM::Manual::ReadBack/READING THE KEY>.
 
 =back
 

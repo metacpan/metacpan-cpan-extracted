@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Errors;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -14,8 +14,9 @@ DBIx::QuickORM::Manual::Errors - Catching and retrying database errors, by examp
 
 =head1 DESCRIPTION
 
-A database error is thrown as a L<DBIx::QuickORM::Exception::DB> that says
-what kind of error it was and whether trying again may help.
+A database error is thrown as a L<DBIx::QuickORM::Exception::DB> object.
+C<kind()> on it returns the kind of error, and C<retriable()> returns whether
+trying again may help.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
@@ -106,7 +107,7 @@ B<NOTES:>
 
 =item 1.
 
-Only a retriable error makes the block run again. The ORM rethrows the last failure, or any other error.
+The block runs again only after a retriable error. Any other error is rethrown at once. If every attempt fails, the last error is rethrown.
 
 =item 2.
 
@@ -144,7 +145,7 @@ B<NOTES:>
 
 =item 1.
 
-A failed statement marks its transaction failed, even when the error is caught. From then on, every statement croaks until a rollback, and a commit rolls back and croaks.
+If a statement fails, its transaction fails too, even when you catch the error. From then on, every statement croaks until you roll back, and calling C<commit()> rolls back and croaks.
 
 =item 2.
 

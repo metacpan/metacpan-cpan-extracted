@@ -6,7 +6,7 @@ use Opcodes;
 use Opcode qw(opset_to_ops full_opset);
 use strict;
 
-plan( tests => 18 );
+plan( tests => 22 );
 
 # --- ensure all matching Opcode
 
@@ -61,6 +61,22 @@ ok Opcodes::argnum($bless) == 145, "bless: S S? 145";
 
 # check if return maybranch
 ok Opcodes::maybranch(opname2code('return')), "return: maybranch";
+ok !Opcodes::maybranch(opname2code('pushmark')), "pushmark: not maybranch";
+SKIP: {
+  skip "iter bypasses its and since 5.27.3", 1 if $] < 5.027003;
+  ok Opcodes::maybranch(opname2code('iter')), "iter: maybranch";
+}
+
+# the classes added with 5.22
+SKIP: {
+  skip "no METHOP, UNOP_AUX in $]", 2 if $] < 5.021007;
+  my $meth = opname2code('method_named');
+  ok ((opargs($meth) & OA_CLASS_MASK) == OA_METHOP && Opcodes::opclass($meth) == 14,
+      "method_named: OA_METHOP 14 .");
+  my $aux = opname2code('multideref');
+  ok ((opargs($aux) & OA_CLASS_MASK) == OA_UNOP_AUX && Opcodes::opclass($aux) == 15,
+      "multideref: OA_UNOP_AUX 15 +");
+}
 
 # --- finally, check some opname assertions
 

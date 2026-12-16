@@ -1,5 +1,18 @@
 Revision history for Perl module Crypt::OpenPGP
 
+1.24 -- Tue Dec 15 22:23:28 AST 2026
+
+    [Changes since 1.23]
+    - Fix pgplet on Windows when input or output is piped (#24)
+    - Quiet error when testing from git
+
+    [Detailed Changelog]
+    - ed9d538 Increment Repo Version
+    - 9972fa6 Fix pgplet on Windows when input or output is piped (#24)
+    - a3f7dfc Quiet error when testing from git
+    - bc97d11 Increment version in Repo
+    - af96780 v1.23
+
 1.23 -- Tue Dec 08 19:31:21 AST 2026
 
     [Changes since 1.22]

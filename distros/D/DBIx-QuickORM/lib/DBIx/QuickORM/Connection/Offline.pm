@@ -2,7 +2,7 @@ package DBIx::QuickORM::Connection::Offline;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -29,7 +29,7 @@ This module is internal to the DBIx-QuickORM distribution.
 
 =item \%names = $conn->raw_tables
 
-Returns a hashref of the tables and views the map lacks, keyed by name.
+Returns a hashref of the tables and views missing from the map, keyed by name.
 
 B<NOTES:>
 
@@ -37,7 +37,7 @@ B<NOTES:>
 
 =item 1.
 
-Each value is C<sql> when the schema gives the table as SQL, and C<none> when its table class has no schema.
+Each value is C<sql> when the schema defines the table as SQL, and C<none> when its table class has no schema.
 
 =back
 

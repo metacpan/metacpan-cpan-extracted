@@ -250,21 +250,39 @@ sub match_with_ldap {
     }
 
     foreach my $server (@{$conf->{servers}}) {
-        my $opts = $conf->{opts} || {};
-        my $ldap = Net::LDAP->new($server, %$opts) or next;
-        my $msg  = undef;
-
-        if ($conf->{tls_opts} ) {
-            $msg = $ldap->start_tls(%{$conf->{tls_opts}});
-        }
-
-        $msg = $ldap->bind($ldapuser, password => $pass);
+        my $ldap = _ldap_session($conf, $server) or next;
+        my $msg  = $ldap->bind($ldapuser, password => $pass);
         $ldap->unbind(); # take down session
 
         return 1 unless $msg->code();
     }
 
     return undef;
+}
+
+sub _ldap_session {
+    my ($conf, $server) = @_;
+    my $ldap = Net::LDAP->new($server, %{ $conf->{opts} || {} }) or return;
+    return $ldap unless $conf->{tls_opts};
+    return $ldap if $ldap->socket->isa('IO::Socket::SSL');
+
+    my %tls_opts = %{ $conf->{tls_opts} };
+    my $opts_verify = ref {} eq ref $conf->{opts} ? $conf->{opts}{verify} : undef;
+    $tls_opts{verify} = $opts_verify
+      if defined $opts_verify and not exists $tls_opts{verify};
+
+    my $msg = try { $ldap->start_tls(%tls_opts) } catch {
+        (my $reason = "$_") =~ s/ at \S+ line \d+\.?\s*\z//;
+        error sprintf 'LDAP StartTLS with %s could not start, server skipped: %s'
+          . ' (check tls_opts in the ldap setting)', $server, $reason;
+        undef;
+    };
+    return $ldap if $msg and not $msg->code();
+
+    error sprintf 'LDAP StartTLS with %s failed, server skipped: %s',
+      $server, $msg->error() if $msg;
+    $ldap->disconnect();
+    return;
 }
 
 sub _ldap_search {
@@ -275,13 +293,8 @@ sub _ldap_search {
     return undef if (defined $attrs and ref [] ne ref $attrs);
 
     foreach my $server (@{$conf->{servers}}) {
-        my $opts = $conf->{opts} || {};
-        my $ldap = Net::LDAP->new($server, %$opts) or next;
+        my $ldap = _ldap_session($conf, $server) or next;
         my $msg  = undef;
-
-        if ($conf->{tls_opts}) {
-            $msg = $ldap->start_tls(%{$conf->{tls_opts}});
-        }
 
         if ( $user and $user ne 'anonymous' ) {
             $msg = $ldap->bind($user, password => $pass);

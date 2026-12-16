@@ -68,7 +68,10 @@ subtest 'custom include_key and a TOML / INI / conf include' => sub {
 	write_file("$dir/a.toml", "t = 1\n");
 	write_file("$dir/b.ini", "[s]\ni = 2\n");
 	my $c = Config::Abstraction->new(config_dirs => [$dir], allow_includes => 1, include_key => '@include');
-	is($c->get('t'), 1, 'TOML');
+	SKIP: {
+		skip 'TOML::Tiny not installed', 1 unless eval { require TOML::Tiny; 1 };
+		is($c->get('t'), 1, 'TOML');
+	}
 	is($c->get('s.i'), 2, 'INI');
 };
 

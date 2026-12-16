@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Joins;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -45,7 +45,7 @@ B<NOTES:>
 
 =item 1.
 
-A join handle is a handle, so C<all()>, C<first()>, C<one()>, C<only()>, C<iter()>, and C<count()> work as they do on a table.
+A join handle is a handle, so the read methods, such as C<all()>, C<iter()>, and C<count()>, work on it.
 
 =item 2.
 
@@ -57,7 +57,7 @@ C<join()> and C<inner_join()> are the same.
 
 =item 4.
 
-The foreign key between the tables picks the join condition. If the tables have more than one foreign key between them, give C<link> (L</SELF JOINS>). If they have none, give C<via> (L<DBIx::QuickORM::Manual::ForeignKeys/"KEYS THE DATABASE DOES NOT DECLARE">).
+The join condition comes from the foreign key between the tables. If the tables have more than one foreign key between them, give C<link> (L</SELF JOINS>). If there is no foreign key between them, give C<via> (L<DBIx::QuickORM::Manual::ForeignKeys/"UNDECLARED FOREIGN KEYS">).
 
 =back
 
@@ -79,7 +79,7 @@ B<NOTES:>
 
 =item 1.
 
-Fields are named C<alias.field>. The alias is the table name unless C<as> gives another.
+Fields are named C<alias.field>. The default alias is the table name. Use the C<as> option to set a different alias.
 
 =back
 
@@ -126,7 +126,7 @@ C<link> takes a hashref of the form C<< {from_field => joined_field} >>.
 
 =item 2.
 
-A self reference offers each direction as its own mapping, so it needs C<link>.
+A table that references itself can be joined in either direction, so you must pass C<link> to say which.
 
 =back
 
@@ -153,7 +153,7 @@ B<NOTES:>
 
 =item 1.
 
-C<from> names a table already in the join, by its alias. The default is the handle's own table.
+The C<from> option takes the alias of a table already in the join. The default is the handle's own table.
 
 =back
 
@@ -177,11 +177,11 @@ Results are flat. A user with two posts appears in two join rows, which share on
 
 =item 2.
 
-A join row has no write methods. Write through the row that C<row()> returns.
+A join row has no write methods. Write through the row returned by C<row()>.
 
 =item 3.
 
-L<DBIx::QuickORM::Manual::ForeignKeys/"FROM AGGREGATE AND JOIN ROWS"> shows how to follow keys from a join row.
+L<DBIx::QuickORM::Manual::ForeignKeys/"FOLLOWING KEYS FROM AGGREGATE AND JOIN ROWS"> shows how to follow keys from a join row.
 
 =back
 

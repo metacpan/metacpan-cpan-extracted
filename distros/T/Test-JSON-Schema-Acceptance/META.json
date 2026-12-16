@@ -139,7 +139,6 @@
             "Dist::Zilla::Plugin::InstallGuide" : "1.200005",
             "Dist::Zilla::Plugin::Keywords" : "0.004",
             "Dist::Zilla::Plugin::License" : "5.038",
-            "Dist::Zilla::Plugin::MakeMaker" : "0",
             "Dist::Zilla::Plugin::Manifest" : "0",
             "Dist::Zilla::Plugin::MetaConfig" : "0",
             "Dist::Zilla::Plugin::MetaJSON" : "0",
@@ -190,7 +189,7 @@
    "provides" : {
       "Test::JSON::Schema::Acceptance" : {
          "file" : "lib/Test/JSON/Schema/Acceptance.pm",
-         "version" : "1.042"
+         "version" : "1.045"
       }
    },
    "release_status" : "stable",
@@ -205,7 +204,7 @@
          "web" : "https://github.com/karenetheridge/Test-JSON-Schema-Acceptance"
       }
    },
-   "version" : "1.042",
+   "version" : "1.045",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.045005"
@@ -234,7 +233,6 @@
                   "fatal_errors" : 1,
                   "quiet" : 1,
                   "run" : [
-                     "git submodule update --remote",
                      "if [[ -n $(git status --untracked --porcelain share) ]]; then bash -c \"echo -e '\\033[1;33m!!! submodule has changed! run './update-share' to commit updates to share/\\033[0m' >&2\"; fi"
                   ],
                   "version" : "0.050"
@@ -817,16 +815,6 @@
             "version" : "1.006"
          },
          {
-            "class" : "Dist::Zilla::Plugin::MakeMaker",
-            "config" : {
-               "Dist::Zilla::Role::TestRunner" : {
-                  "default_jobs" : 9
-               }
-            },
-            "name" : "@Author::ETHER/MakeMaker",
-            "version" : "6.040"
-         },
-         {
             "class" : "Dist::Zilla::Plugin::Git::Contributors",
             "config" : {
                "Dist::Zilla::Plugin::Git::Contributors" : {
@@ -1139,7 +1127,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "v1.042",
+                  "tag" : "v1.045",
                   "tag_format" : "v%V",
                   "tag_message" : "v%v%t%n%n%c"
                },
@@ -1287,6 +1275,24 @@
             },
             "name" : "@Author::ETHER/prereqs for @Author::ETHER",
             "version" : "6.040"
+         },
+         {
+            "class" : "inc::MakeMaker",
+            "config" : {
+               "Dist::Zilla::Plugin::MakeMaker" : {
+                  "make_path" : "make",
+                  "version" : "6.040"
+               },
+               "Dist::Zilla::Plugin::MakeMaker::Awesome" : {
+                  "version" : "0.49"
+               },
+               "Dist::Zilla::Role::TestRunner" : {
+                  "default_jobs" : "6",
+                  "version" : "6.040"
+               }
+            },
+            "name" : "=inc::MakeMaker",
+            "version" : null
          },
          {
             "class" : "Dist::Zilla::Plugin::Prereqs",
@@ -1439,7 +1445,7 @@
       "Richard Leach <richardleach@users.noreply.github.com>"
    ],
    "x_generated_by_perl" : "v5.45.5",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
    "x_spdx_expression" : "MIT",
    "x_static_install" : 0,
    "x_use_unsafe_inc" : 0

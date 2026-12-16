@@ -51,11 +51,11 @@ Config::Abstraction - Merge and manage configuration data from different sources
 
 =head1 VERSION
 
-Version 0.45
+Version 0.46
 
 =cut
 
-our $VERSION = '0.45';
+our $VERSION = '0.46';
 
 =head1 SYNOPSIS
 
@@ -1274,7 +1274,8 @@ sub _decrypt_enc_value
 
 	# Decode and validate payload length before requiring CryptX: a structurally
 	# invalid token should be rejected regardless of whether the crypto library
-	# is installed.  MIME::Base64 is a core module and always available.
+	# is installed.  MIME::Base64 is a core module, but encode_base64url and
+	# decode_base64url need 3.11, which is newer than the one in Perl 5.10.
 	require MIME::Base64;
 	my $raw = MIME::Base64::decode_base64url($b64);
 
@@ -3530,7 +3531,10 @@ sub _process_includes
 		}
 
 		foreach my $t (@targets) {
-			my $tr = Cwd::abs_path($t);
+			# Test the name first: Cwd::abs_path() dies on a file that does not
+			# exist on some older Perls (seen on 5.10 on Windows) instead of
+			# returning undef.
+			my $tr = -f $t ? Cwd::abs_path($t) : undef;
 			if(!defined($tr) || !-f $tr) {
 				Carp::carp(ref($self) . ": $key '$inc' in $path not found") if($t eq $target);
 				next;

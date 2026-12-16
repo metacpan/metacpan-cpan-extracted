@@ -37,6 +37,13 @@ via API REST do Emissor Nacional (Sefin)
         say "ERRO $resp->{status}: $resp->{content}\n";
     }
 
+    # Link público para o usuário consultar/baixar o DANFSe:
+    my $url = $nfse->consulta_url($chave_acesso);
+    # => https://www.nfse.gov.br/ConsultaPublica?tpc=1&chave=...
+
+    # PDF gerado localmente (NT 008/2026), a partir do XML e dos eventos:
+    my $pdf = $nfse->danfse($chave_acesso);
+
 ### DESCRIPTION
 
 This module provides a way to query and emit Brazilian service tax invoices
@@ -44,6 +51,11 @@ via the government's official REST API. Since the main audience
 for this module are Brazilian developers, the documentation is provided
 in portuguese only. If you need help with this module but don't speak
 portuguese, please contact the author.
+
+O DANFSe v2.0 é gerado localmente a partir do XML da NFS-e e dos eventos
+(NT 008/2026, já que a API nacional de PDF foi suspensa em 03/08/2026). Para
+isso, `danfse()` carrega `XML::LibXML`, `PDF::API2` e `QRCode::Encoder` sob
+demanda; os demais métodos funcionam sem esses módulos.
 
 ### DESCRIÇÃO
 

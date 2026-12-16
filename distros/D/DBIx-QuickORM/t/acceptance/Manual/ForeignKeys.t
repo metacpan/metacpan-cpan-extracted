@@ -67,7 +67,7 @@ do_for_pg {
         is($note->field('user_id'),                $ann_id,            "and from row data");
     }
 
-    # WITHOUT ROW OBJECTS
+    # FOLLOWING KEYS WITHOUT ROW OBJECTS
     {
         my $data = $orm->handle('posts')->data_only->where({id => $post_id})->only;               # a hashref
 
@@ -79,9 +79,9 @@ do_for_pg {
         is($by_key->field('name'), 'Ann',  "and from a primary key alone");
     }
 
-    # FROM AGGREGATE AND JOIN ROWS
+    # FOLLOWING KEYS FROM AGGREGATE AND JOIN ROWS
     {
-        my $stat = $orm->handle('posts')->group_by('user_id')->fields({user_id => 'user_id', posts => [count => '*']})->order_by('user_id')->one;
+        my $stat = $orm->handle('posts')->group_by('user_id')->fields({user_id => 'user_id', posts => [count => '*'],})->order_by('user_id')->one;
 
         my $user = $stat->follow_fk('users')->only;                                               # user_id kept its key
 
@@ -116,7 +116,7 @@ do_for_pg {
         is($nobody,                                undef,   "a NULL key points at nothing");
     }
 
-    # KEYS THE DATABASE DOES NOT DECLARE
+    # UNDECLARED FOREIGN KEYS
     {
         # comments.user_id holds a users.id, but declares no foreign key
         my $comment = $orm->insert(comments => {

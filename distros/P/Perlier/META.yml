@@ -28,7 +28,7 @@ no_index:
 provides:
   Perlier:
     file: lib/Perlier.pm
-    version: v1.3.1
+    version: v1.3.2
   Perlier::Cache:
     file: lib/Perlier/Cache.pm
   Perlier::Config:
@@ -69,7 +69,7 @@ provides:
     file: lib/Perlier.pm
   Perlier::Tree:
     file: lib/Perlier/Tree.pm
-    version: v1.3.1
+    version: v1.3.2
   Perlier::Verify:
     file: lib/Perlier/Verify.pm
 requires:
@@ -80,6 +80,6 @@ resources:
   bugtracker: https://github.com/pmb0/perlier/issues
   homepage: https://github.com/pmb0/perlier
   repository: https://github.com/pmb0/perlier.git
-version: 1.3.1
+version: 1.3.2
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 0

@@ -3,6 +3,10 @@ use warnings;
 use Test::More;
 use open qw(:std :encoding(utf-8));
 
+# Test::More has copied STDOUT and STDERR before the line above: the
+# names of the tests in Japanese need the layer on its handles too
+binmode $_, ':encoding(utf-8)' for map { Test::More->builder->$_ } qw(output failure_output todo_output);
+
 use lib '.';
 use t::Util;
 

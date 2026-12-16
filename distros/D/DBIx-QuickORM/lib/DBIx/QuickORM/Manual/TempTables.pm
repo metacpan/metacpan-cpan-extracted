@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::TempTables;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -10,7 +10,7 @@ our $VERSION = '0.000037';
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::TempTables - Temporary tables and views, and the views the scan finds, by example.
+DBIx::QuickORM::Manual::TempTables - Temporary tables and views, and database views found by the scan, by example.
 
 =head1 DESCRIPTION
 
@@ -30,7 +30,7 @@ documentation uses. C<$id> is a user's id.
     my $scores = $orm->temp_table(sub {
         column 'user_id' => sub { db_type 'integer'; primary_key; references 'users', 'id' };
         column 'score'   => {db_type => 'integer'};
-        column 'token'   => sub { type 'UUID' };    # the type picks the column type
+        column 'token'   => sub { type 'UUID' };    # no db_type: the column type comes from the type class
         add_index 'score';
     });
 
@@ -39,8 +39,8 @@ documentation uses. C<$id> is a user's id.
 
 The block takes the column keywords of
 L<DBIx::QuickORM::Manual::SchemaBuilding>. C<temp_table()> returns a
-L<DBIx::QuickORM::Source::Table::Temp>. Its C<name()> is made up unless you
-pass C<< name => ... >>.
+L<DBIx::QuickORM::Source::Table::Temp>. A generated table name is the default.
+Pass C<< name => ... >> to choose the name, and call C<name()> to read it.
 
 The block also gets the L<DBIx::QuickORM::SchemaBuilder::Table::Temp>
 object, so you can call methods on it:
@@ -48,7 +48,7 @@ object, so you can call methods on it:
     my $ranks = $orm->temp_table(sub {
         my $t = shift;
         $t->add_column('user_id', {db_type => 'integer', primary_key => 1});
-        $t->add_field('rank', {db_type => 'integer'});    # the same as add_column()
+        $t->add_field('rank', {db_type => 'integer'});    # adds a column
     });
 
 Without the DSL or a block, pass a hashref of columns:
@@ -72,7 +72,7 @@ B<NOTES:>
 
 =item 1.
 
-C<:temp> goes in a C<use> of its own, after any DSL blocks in the package.
+Import C<:temp> with a C<use> statement of its own, after any DSL blocks in the package.
 
 =item 2.
 
@@ -84,11 +84,11 @@ If you pass a hashref of columns, the columns are created in name order. Use a b
 
 =item 4.
 
-C<add_index> takes columns, and optionally C<name>, C<unique>, and C<using> (PostgreSQL and MySQL only). It cannot make partial or expression indexes.
+C<add_index> takes columns, and optionally C<name>, C<unique>, C<dialect>, and C<using> (PostgreSQL, MySQL and MariaDB only). It cannot make partial indexes. On PostgreSQL, pass the C<using> option as C<\$sql>, such as C<\q{btree (lower(name))}>, for an expression index.
 
 =back
 
-=head2 From a query
+=head2 Temporary tables from a query
 
     my $busy = $orm->temp_table(
         pk => ['id'],
@@ -114,8 +114,8 @@ The query copies no key. C<pk> tells the ORM which fields identify a row, so it 
 
 =back
 
-To choose the columns and keys yourself, describe the table and return what
-fills it:
+To choose the columns and keys yourself, describe the table in the block, and
+return the handle or SQL whose rows fill it:
 
     my $staged = $orm->temp_table(sub {
         column 'id'    => {db_type => 'integer', primary_key => 1};
@@ -133,7 +133,7 @@ The block may return a handle or C<\[$sql, @binds]>. Anything else it returns is
 
 =item 2.
 
-C<fill> does the same anywhere in the block, as a keyword or C<< $t->fill(...) >>.
+Instead of returning the handle or C<\[$sql, @binds]> from the block, you can pass it to the C<fill> keyword, or to C<< $t->fill(...) >>, anywhere in the block.
 
 =item 3.
 
@@ -145,7 +145,7 @@ When C<\[$sql, @binds]> fills the table, the ORM matches columns by position, in
 
 =back
 
-=head2 Kept on a handle
+=head2 Temporary tables kept on a handle
 
     my $h    = $orm->handle('posts')->where({views => 0});
     my $t    = $h->temp_table(pk => ['id']);    # creates it
@@ -160,19 +160,19 @@ B<NOTES:>
 
 =item 1.
 
-The handle gives back the same object, even once its table is gone. C<< rebuild => 1 >> makes a new one.
+C<temp_table()> on the same handle returns the same object, even after its table is dropped. Pass C<< rebuild => 1 >> to create the table again.
 
 =item 2.
 
-C<temp_view()> on a handle works the same way.
+C<temp_view()> on the same handle also returns the same object, even after its view is dropped. Pass C<< rebuild => 1 >> to create the view again.
 
 =item 3.
 
-A handle made from it by a modifier, such as C<where()>, does not keep the table.
+If you call a modifier such as C<where()> on the handle, the new handle does not keep the table.
 
 =item 4.
 
-C<temp_table()> croaks on a handle in C<async>, C<aside>, or C<forked> mode. C<sync()> gives a copy without the mode.
+C<temp_table()> croaks on a handle in C<async>, C<aside>, or C<forked> mode. C<sync()> returns a copy of the handle without the mode.
 
 =back
 
@@ -189,13 +189,13 @@ A column's type is the first of:
 
 =item * C<db_type 'varchar(20)'>, as written.
 
-=item * C<< db_type {postgresql => ..., any_mysql => ..., any => ...} >>, by dialect as in L<DBIx::QuickORM::Manual::SchemaBuilding/"Per-database values">.
+=item * C<< db_type {postgresql => ..., any_mysql => ..., any => ...} >>, keyed by dialect name (L<DBIx::QuickORM::Manual::SchemaBuilding/"Per-database values">). The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
 
-=item * The column type that C<type> picks. UUID is C<uuid>, or C<binary(16)> on MySQL and on MariaDB before 10.7. JSON is C<jsonb> on PostgreSQL, C<json> elsewhere. DateTime is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB, C<datetime> on SQLite.
+=item * The column type chosen by the C<type> class. UUID is C<uuid>, or C<binary(16)> on MySQL and on MariaDB before 10.7. JSON is C<jsonb> on PostgreSQL, C<json> elsewhere. DateTime is C<timestamptz> on PostgreSQL and DuckDB, C<datetime(6)> on MySQL and MariaDB, C<datetime> on SQLite.
 
 =back
 
-If none of these gives a type, the build croaks.
+If none of these sets a type, the build croaks.
 
 B<NOTES:>
 
@@ -207,11 +207,11 @@ An enum column is C<text> with a C<CHECK> on PostgreSQL, DuckDB, and SQLite, and
 
 =item 2.
 
-In an ORM class, C<enum 'mood'> uses the class's named enum the same way.
+In an ORM class, C<enum 'mood'> in a column uses the values of the class's named enum C<mood>.
 
 =item 3.
 
-C<identity> is an identity on PostgreSQL 10+, C<AUTO_INCREMENT> on MySQL and MariaDB (the column must be a key), the rowid on SQLite (a sole C<integer> primary key only), and a temporary sequence on DuckDB.
+C<identity> is an identity on PostgreSQL 10+, C<AUTO_INCREMENT> on MySQL and MariaDB (the column must be a key), and a temporary sequence on DuckDB. On SQLite it is the rowid when the column is the sole C<integer> primary key. On SQLite, an identity column outside the primary key is numbered by a trigger and a helper table. An identity column in the primary key must be its sole C<integer> column.
 
 =item 4.
 
@@ -251,11 +251,11 @@ B<NOTES:>
 
 =item 1.
 
-C<references> and C<foreign_key> add the key to the ORM's map only. C<follow_fk()> and joins use it in either direction.
+C<references> and C<foreign_key> declare the key to the ORM only, so the database does not enforce it. C<follow_fk()> and joins use the key in either direction.
 
 =item 2.
 
-The ORM does not create the key in the database, so the database enforces nothing. Most databases refuse a key from a temporary table to an ordinary one.
+Most databases refuse a key from a temporary table to an ordinary one.
 
 =item 3.
 
@@ -299,7 +299,7 @@ Each C<?> in the SQL text is taken for a placeholder, so a question mark inside 
 
 =item 4.
 
-C<pk> gives the view a primary key.
+Pass C<pk> to set the view's primary key.
 
 =back
 
@@ -310,7 +310,7 @@ C<pk> gives the view a primary key.
 
     my @names = $orm->temp_tables;    # what is left, sorted by name
 
-C<temp()> gives a new object for a name, and C<temp_tables()> lists the names.
+C<temp()> returns a new object for a name, and C<temp_tables()> returns the names.
 
 B<NOTES:>
 
@@ -326,7 +326,7 @@ In a long-running process, drop what you no longer need. Drop views before the t
 
 =item 3.
 
-Once a temporary table or view is gone, C<handle()> and C<drop()> on its object croak, and C<is_live()> returns false. C<< $orm->handle($name) >> croaks too, as does a handle made before, even when a newer table took the name.
+Once a temporary table or view is gone, C<handle()> and C<drop()> on its object croak, and C<is_live()> returns false. C<< $orm->handle($name) >> croaks too. A handle made before the drop croaks as well, even when a newer table took the name.
 
 =item 4.
 
@@ -339,6 +339,10 @@ A forked child cannot use the parent's temporary tables and views. The child ope
 =item 6.
 
 C<aside> and C<forked> queries run on a second connection, so they croak on a temporary table or view.
+
+=item 7.
+
+Dropping a temporary table or view through the ORM also drops the prepared statements that name it, so a new table or view under that name can safely use other column types. If you drop and create the table again with SQL on the C<dbh>, the old statements stay, and PostgreSQL refuses them once a column's type has changed ("cached plan must not change result type").
 
 =back
 
@@ -362,7 +366,7 @@ A temporary table or view created and dropped inside the transaction stays gone.
 
 =item 2.
 
-MySQL and MariaDB do not roll these back, so the ORM does it. It drops what the transaction created, and holds back drops until the outermost commit.
+MySQL and MariaDB do not roll these back, so the ORM does it. On rollback it drops the temporary tables and views created in the transaction. A temporary table or view that you drop inside a transaction is not dropped until the outermost commit.
 
 =item 3.
 
@@ -385,8 +389,8 @@ This example uses the L<Extended|DBIx::QuickORM::Manual::DocSchema::Extended> do
 
     my $post = $orm->find(popular_posts => $post_id);
 
-The scan finds views, and PostgreSQL's materialized views. They work as
-tables for handles, joins, and aggregates.
+The scan finds views, and PostgreSQL's materialized views. Handles, joins,
+and aggregates work on them too.
 
 B<NOTES:>
 
@@ -394,15 +398,15 @@ B<NOTES:>
 
 =item 1.
 
-A view has no primary key unless C<pks>, or C<pk> in its C<view> sub, gives one.
+A view has no primary key unless you set one with C<pks>, or with C<pk> in its C<view> sub.
 
 =item 2.
 
-If a view has a key, its rows are cached, and C<find()>, C<update()>, C<delete()>, and C<refresh()> work. Whether a write through a view succeeds is up to the database.
+If a view has a key, its rows are cached, and C<find()>, C<update()>, C<delete()>, and C<refresh()> work on them. Whether a write through a view succeeds is up to the database.
 
 =item 3.
 
-The cache clears rows by table name. A write to a table does not clear rows read through its views, nor the reverse. Call C<refresh()> on rows that must be current.
+A write to a table does not update rows read through its views, and a write through a view does not update rows read from the table. Row objects you already fetched keep the old values, and C<find()> can return the old values too while the row is cached. Call C<refresh()> on rows that must be current.
 
 =back
 

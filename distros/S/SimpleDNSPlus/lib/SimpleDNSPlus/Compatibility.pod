@@ -13,10 +13,10 @@ module does.
 
 It was written from what one installation of each of these versions answered:
 
-  5.0.125   5.2.129   5.3.104   6.0.120   8.0.110   9.1.117
+  5.0.125   5.1.138   5.2.129   5.3.104   6.0.120   8.0.110   9.1.117
 
-Versions between them, 5.1 for one, were not tried. The module goes by the number of the
-version, so it treats a 5.1 as it treats a 5.0 and a 7.0 as a 6.0.
+Versions between them, 7.0 for one, were not tried. The module goes by the number of the
+version, so it treats a 7.0 as it treats a 6.0.
 
 =head1 THE TWO APIS
 
@@ -39,54 +39,54 @@ C<yes> is an operation that the version has. C<-> is one that it has not: the me
 with a L<SimpleDNSPlus::Error::Unsupported> before anything is sent, and
 L<SimpleDNSPlus/supports> says so beforehand.
 
-  Operation            5.0  5.2  5.3  6.0  8.0  9.1
+  Operation            5.0  5.1  5.2  5.3  6.0  8.0  9.1
 
-  zones                yes  yes  yes  yes  yes  yes
-  zone                 yes  yes  yes  yes  yes  yes
-  zone_state            -   yes  yes  yes  yes  yes
-  create_zone          yes  yes  yes  yes  yes  yes
-  update_zone          yes  yes  yes  yes  yes  yes
-  delete_zone          yes  yes  yes  yes  yes  yes
-  suspend_zone          -   yes  yes  yes  yes  yes
-  resume_zone           -   yes  yes  yes  yes  yes
+  zones                yes  yes  yes  yes  yes  yes  yes
+  zone                 yes  yes  yes  yes  yes  yes  yes
+  zone_state            -   yes  yes  yes  yes  yes  yes
+  create_zone          yes  yes  yes  yes  yes  yes  yes
+  update_zone          yes  yes  yes  yes  yes  yes  yes
+  delete_zone          yes  yes  yes  yes  yes  yes  yes
+  suspend_zone          -   yes  yes  yes  yes  yes  yes
+  resume_zone           -   yes  yes  yes  yes  yes  yes
 
-  zone_groups           -   yes  yes  yes  yes  yes
-  add_zone_group        -   yes  yes  yes  yes  yes
-  rename_zone_group     -   yes  yes  yes  yes  yes
-  remove_zone_group     -   yes  yes  yes  yes  yes
+  zone_groups           -   yes  yes  yes  yes  yes  yes
+  add_zone_group        -   yes  yes  yes  yes  yes  yes
+  rename_zone_group     -   yes  yes  yes  yes  yes  yes
+  remove_zone_group     -   yes  yes  yes  yes  yes  yes
 
-  zone_file            yes  yes  yes  yes  yes  yes
-  set_zone_file        yes  yes  yes  yes  yes  yes
+  zone_file            yes  yes  yes  yes  yes  yes  yes
+  set_zone_file        yes  yes  yes  yes  yes  yes  yes
 
-  records              yes  yes  yes  yes  yes  yes
-  add_record           yes  yes  yes  yes  yes  yes
-  replace_records      yes  yes  yes  yes  yes  yes
-  remove_records       yes  yes  yes  yes  yes  yes
-  change_records       yes  yes  yes  yes  yes  yes
-  set_records          yes  yes  yes  yes  yes  yes
+  records              yes  yes  yes  yes  yes  yes  yes
+  add_record           yes  yes  yes  yes  yes  yes  yes
+  replace_records      yes  yes  yes  yes  yes  yes  yes
+  remove_records       yes  yes  yes  yes  yes  yes  yes
+  change_records       yes  yes  yes  yes  yes  yes  yes
+  set_records          yes  yes  yes  yes  yes  yes  yes
 
-  update_host          yes  yes  yes  yes  yes  yes
-  remove_host          yes  yes  yes  yes  yes  yes
+  update_host          yes  yes  yes  yes  yes  yes  yes
+  remove_host          yes  yes  yes  yes  yes  yes  yes
 
-  zone_versions         -    -    -   yes  yes  yes
+  zone_versions         -    -    -    -   yes  yes  yes
 
-  statistics           yes  yes  yes  yes  yes  yes
-  clear_cache          yes  yes  yes  yes  yes  yes
-  options               -    -    -    -   yes  yes
-  set_options           -    -    -    -   yes  yes
-  ip_block              -    -    -    -   yes  yes
-  set_ip_block          -    -    -    -   yes  yes
-  plugins               -    -    -    -   yes  yes
-  set_plugins           -    -    -    -   yes  yes
-  plugin_state          -    -    -    -   yes  yes
+  statistics           yes  yes  yes  yes  yes  yes  yes
+  clear_cache          yes  yes  yes  yes  yes  yes  yes
+  options               -    -    -    -    -   yes  yes
+  set_options           -    -    -    -    -   yes  yes
+  ip_block              -    -    -    -    -   yes  yes
+  set_ip_block          -    -    -    -    -   yes  yes
+  plugins               -    -    -    -    -   yes  yes
+  set_plugins           -    -    -    -    -   yes  yes
+  plugin_state          -    -    -    -    -   yes  yes
 
-  dnssec_keys           -    -    -    -   yes  yes
-  dnssec_key            -    -    -    -   yes  yes
-  create_dnssec_key     -    -    -    -   yes  yes
-  update_dnssec_key     -    -    -    -   yes  yes
-  delete_dnssec_key     -    -    -    -   yes  yes
-  sign_zone             -    -    -    -   yes  yes
-  dnssec_ds             -    -    -    -   yes  yes
+  dnssec_keys           -    -    -    -    -   yes  yes
+  dnssec_key            -    -    -    -    -   yes  yes
+  create_dnssec_key     -    -    -    -    -   yes  yes
+  update_dnssec_key     -    -    -    -    -   yes  yes
+  delete_dnssec_key     -    -    -    -    -   yes  yes
+  sign_zone             -    -    -    -    -   yes  yes
+  dnssec_ds             -    -    -    -    -   yes  yes
 
 L<SimpleDNSPlus/request> sends any request the module has no method for, on every version.
 
@@ -96,15 +96,15 @@ Some operations are there on every version and take more on the later ones. What
 cannot do is refused with a L<SimpleDNSPlus::Error::Unsupported>, before anything is sent,
 since the servers themselves answer that all went well and do not do it.
 
-  What is asked                                        5.0  5.2  5.3  6.0  8.0  9.1
+  What is asked                                        5.0  5.1  5.2  5.3  6.0  8.0  9.1
 
-  A zone that is suspended (create_zone, update_zone)   -   yes  yes  yes  yes  yes
-  The default TTL of a zone (create_zone, update_zone)  -    -    -    -   yes  yes
-  The zones of an account (zones)                       -    -    -    -   yes  yes
-  A stored version of a zone (records, zone_file)       -    -    -   yes  yes  yes
-  A comment on one record (add_record and the like)     -   yes  yes  yes  yes  yes
-  A comment on the addresses of a host (update_host)    -   yes  yes  yes  yes  yes
-  A comment with characters outside ASCII               -    -    -   yes  yes  yes
+  A zone that is suspended (create_zone, update_zone)   -   yes  yes  yes  yes  yes  yes
+  The default TTL of a zone (create_zone, update_zone)  -    -    -    -    -   yes  yes
+  The zones of an account (zones)                       -    -    -    -    -   yes  yes
+  A stored version of a zone (records, zone_file)       -    -    -    -   yes  yes  yes
+  A comment on one record (add_record and the like)     -   yes  yes  yes  yes  yes  yes
+  A comment on the addresses of a host (update_host)    -   yes  yes  yes  yes  yes  yes
+  A comment with characters outside ASCII               -    -    -    -   yes  yes  yes
 
 A 5.0 keeps the comments of a zone file that is sent whole, with
 L<set_zone_file|SimpleDNSPlus::Operations::ZoneFiles/set_zone_file> and
@@ -112,7 +112,8 @@ L<set_records|SimpleDNSPlus::Operations::Records/set_records>.
 
 The types of record are another such table, which L<SimpleDNSPlus::RecordTypes> has: most
 are kept by every version, DS, DLV, DHCID and the NSEC types from 5.2 on, TLSA from 5.3, CAA
-from 6.0, and HTTPS, SVCB, CERT, DNSKEY and RRSIG by 9.1 alone.
+from 6.0, and HTTPS, SVCB, CERT, DNSKEY and RRSIG by 9.1 alone. A 5.1 has the rest of what a
+5.2 has, and drops records of the types that came with 5.2, so those are refused on it.
 
 =head1 WHAT THE MODULE DOES FOR THE SERVER
 
@@ -210,18 +211,18 @@ does.
 
 =head1 HOW THE SERVER IS REACHED
 
-  What                                  5.0  5.2  5.3  6.0  8.0  9.1
+  What                                  5.0  5.1  5.2  5.3  6.0  8.0  9.1
 
-  Basic authentication                  yes  yes  yes  yes  yes  yes
-  Digest authentication                  -    -   yes  yes  yes  yes
-  No authentication                      -    -   yes  yes  yes  yes
-  HTTPS                                  -    -   yes  yes  yes  yes
-  A path after the host in the address   -    -   yes  yes  yes  yes
+  Basic authentication                  yes  yes  yes  yes  yes  yes  yes
+  Digest authentication                  -    -    -   yes  yes  yes  yes
+  No authentication                      -    -    -   yes  yes  yes  yes
+  HTTPS                                  -    -    -   yes  yes  yes  yes
+  A path after the host in the address   -    -    -   yes  yes  yes  yes
 
 The module does not do Integrated Windows authentication, which 5.3 and later can be set
 to. See L<SimpleDNSPlus/AUTHENTICATION AND HTTPS>.
 
-B<5.0 and 5.2 authenticate a connection and not each request.> Behind a reverse proxy that
+B<5.0 to 5.2 authenticate a connection and not each request.> Behind a reverse proxy that
 shares its connections between clients, that lets in whoever comes next: see
 L<SimpleDNSPlus/BEHIND A REVERSE PROXY>.
 

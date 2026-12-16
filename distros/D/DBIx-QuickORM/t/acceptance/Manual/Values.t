@@ -45,7 +45,7 @@ do_for_pg {
     is($prefs, {theme => 'dark'}, "field() inflates a JSON field");
     is($day,   2,                 "and a timestamp");
 
-    # SQL
+    # THE sql() MARKER
     use DBIx::QuickORM::Value qw/raw inflated binary sql/;
 
     my $cy   = $orm->insert(users => {name => 'Cy', created => sql('now() - ?::interval', '1 day')});
@@ -65,7 +65,7 @@ do_for_pg {
     is($post->refresh->field('views'),      1,       "which the database incremented");
     is([map { $_->field('name') } @recent], ['Bob'], "sql() in a where, with binds");                                 # Bob was inserted now, Ann in 2024, Cy a day ago
 
-    # RAW
+    # THE raw() MARKER AND THE raw OPTION
     my $eve = $orm->insert(
         users => {
             name    => 'Eve',
@@ -79,7 +79,7 @@ do_for_pg {
 
     is($eve->field('created')->datetime_ref->month, 2, "a row's update takes raw() per value");
 
-    # INFLATED
+    # THE inflated() MARKER
     my $fay = $orm->insert(
         users => {
             name    => 'Fay',
@@ -123,7 +123,7 @@ do_for_pg {
 
     use DBIx::QuickORM::Value qw/binary/;
 
-    # BINARY
+    # THE binary() MARKER
     my $bytes = pack('C*', 0, 255, 10, 13);
     my $file  = $orm->insert(files => {name => 'blob', data => $bytes});    # a binary field binds as binary on its own
 

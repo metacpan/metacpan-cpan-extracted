@@ -20,8 +20,10 @@ PPI::Token::Operator - Token class for operators
   <<   >>   lt   gt   le   ge   cmp  ~~
   ==   !=   <=>  .    ..   ...  ,
   &    |    ^    &&   ||   //
+  &.   |.   ^.   ~.
   ?    :    **=  +=   -=   .=   *=   /=
   %=   x=   &=   |=   ^=   <<=  >>=  &&=
+  &.=  |.=  ^.=
   ||=  //=  <    >    <=   >=   <>   =>   ->
   and  or   xor  not  eq   ne   <<>>
 
@@ -43,7 +45,7 @@ use strict;
 use PPI::Token ();
 use PPI::Singletons '%OPERATOR';
 
-our $VERSION = '1.292';
+our $VERSION = '1.293';
 
 our @ISA = "PPI::Token";
 

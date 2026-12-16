@@ -106,7 +106,12 @@ do_for_pg {
         email => 'alice@example.com',
         prefs => {theme => 'dark'},
     });
-    my $post  = $orm->insert(posts => {user_id => $alice->field('id'), title => 'Hello'});
+    my $post = $orm->insert(
+        posts => {
+            user_id => $alice->field('id'),
+            title   => 'Hello',
+        },
+    );
 
     my $author = $post->follow_fk('users')->only;                 # a scanned foreign key
     my $year   = $alice->field('created')->datetime_ref->year;    # a lazy DateTime, from the field's type
@@ -115,8 +120,13 @@ do_for_pg {
     like($year, qr/^\d{4}$/, "the timestamp column inflates to a DateTime");
 
     {
-        my $entry = $orm->insert(audit_log => {user_id => $alice->field('id'), action => 'login'});
-        my $by    = $entry->follow_fk('users', via => {user_id => 'id'})->only;                       # named for this call
+        my $entry = $orm->insert(
+            audit_log => {
+                user_id => $alice->field('id'),
+                action  => 'login',
+            },
+        );
+        my $by = $entry->follow_fk('users', via => {user_id => 'id'})->only;                       # named for this call
 
         my $logged = DBIx::QuickORM->new(
             credentials => {
@@ -165,7 +175,10 @@ do_for_pg {
         $alice->delete;
 
         my $carol = $orm->find_or_insert(
-            users => {name => 'Carol', email => 'carol@example.com'},
+            users => {
+                name  => 'Carol',
+                email => 'carol@example.com',
+            },
             by    => ['email'],
         );
 
@@ -235,7 +248,12 @@ do_for_pg {
 
         use DBIx::QuickORM::Value qw/sql/;
 
-        my $ida = $orm->insert(users => {name => 'Ida', created => sql('now()')});
+        my $ida = $orm->insert(
+            users => {
+                name    => 'Ida',
+                created => sql('now()'),
+            },
+        );
         $orm->handle('posts')->where({id => $post_id})->update({views => sql('views + ?', 2)});
 
         like($ida->field('created')->datetime_ref->year, qr/^\d{4}$/, "sql() is sent as SQL in an insert");
@@ -247,7 +265,7 @@ do_for_pg {
     # PLAIN HASHREFS
     {
         my @data  = $orm->handle('posts')->data_only->all;    # copies of the row cache's hashrefs
-        my @bare  = $orm->handle('posts')->bare->all;         # hashrefs the cache never sees
+        my @bare  = $orm->handle('posts')->bare->all;         # hashrefs that are never put in the row cache
         my $title = $data[0]->{title};
 
         ref_ok($data[0], 'HASH', "data_only gives hashrefs");
@@ -479,13 +497,13 @@ do_for_pg {
                 user => $user,
                 pass => $pass,
             },
-            deploy      => 1,
+            build_schema => 1,
         );
 
         # or get only the SQL
         my $sql = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
 
-        ok($orm->db_map->table_ref('posts'), "deploy created the tables, and the ORM scanned them");
+        ok($orm->db_map->table_ref('posts'), "build_schema created the tables, and the ORM scanned them");
         like($sql, qr/CREATE TABLE "users"/, "build_sql gives the SQL");
 
     }

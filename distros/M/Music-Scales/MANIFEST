@@ -19,6 +19,10 @@ t/003_isscale.t
 t/004_scalePDL.t
 t/005_scaleMIDI.t
 t/006_variables.t
+t/007_offsets.t
+t/008_double_accidentals.t
+t/009_nums.t
+t/010_six_note_scales.t
 t/author-pod-coverage.t
 t/author-pod-spell.t
 t/author-pod-syntax.t

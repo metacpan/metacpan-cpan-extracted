@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ScanOverrides;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 1;
 
@@ -14,13 +14,13 @@ __END__
 
 =head1 NAME
 
-DBIx::QuickORM::Manual::ScanOverrides - Change or add to what the database scan finds.
+DBIx::QuickORM::Manual::ScanOverrides - Override or add to the tables, keys, and types found by the scan.
 
 =head1 DESCRIPTION
 
 The ORM scans the database for its tables, fields, keys, and types. The
-arguments of C<new()> and the DSL keywords on this page change what the scan
-found, or add what it cannot find.
+arguments of C<new()> and the DSL keywords on this page override the scan
+results, or add details that the scan does not find.
 
 =head1 SYNOPSIS
 
@@ -64,7 +64,7 @@ Arguments given to C<new()> take priority over the ORM class (L<DBIx::QuickORM::
 
 =item 2.
 
-C<override> takes any argument of C<new()> except the connection ones.
+C<override> takes any argument of C<new()> except the connection arguments.
 
 =back
 
@@ -99,7 +99,7 @@ C<override> takes any argument of C<new()> except the connection ones.
     my $post  = $orm->insert(posts => {user_id => $ann->field('id'), title => '  Hello  '});
     my $title = $post->field('title');  # 'Hello'
 
-In an ORM class, C<type> goes in the table's sub:
+In an ORM class, call C<type> inside the table's sub:
 
     orm {
         table users => sub {
@@ -126,7 +126,7 @@ The hashref form takes C<class>, C<format>, and C<generate>. Without C<class> th
 
 =item 3.
 
-C<generate> says when a key left out of an insert gets a value from its type (L<DBIx::QuickORM::Manual::Keys>).
+The C<generate> key controls when the type generates a value for a key field that you leave out of an insert (L<DBIx::QuickORM::Manual::Keys>).
 
 =item 4.
 
@@ -136,7 +136,7 @@ Either form replaces the field's hints. The ORM croaks if the hashref has any ot
 
 =head2 type_options
 
-C<type_options> gives hints for every field of a type:
+Use C<type_options> to set hints for every field of a type:
 
     my $orm = DBIx::QuickORM->new(
         credentials  => \%credentials,
@@ -151,7 +151,7 @@ B<NOTES:>
 
 =item 1.
 
-When a field has its own hints in C<types>, those take priority, one hint at a time.
+A hint set for a field in C<types> replaces the same hint from C<type_options>. The other hints from C<type_options> still apply to that field.
 
 =item 2.
 
@@ -197,7 +197,7 @@ B<NOTES:>
 
 =item 1.
 
-C<append_autotype> adds to the C<autotype> list, or to the default one.
+C<append_autotype> adds to the C<autotype> list, or to the default list when C<autotype> is not set.
 
 =item 2.
 
@@ -213,14 +213,13 @@ A type claims fields through C<base_types()> or C<matches()> (L<DBIx::QuickORM::
 
 =item 5.
 
-C<Boolean> also claims C<tinyint(1)> fields on MySQL and MariaDB. To leave those numbers, list C<Boolean::Strict> in its place (L<DBIx::QuickORM::Type::Boolean::Strict>).
+C<Boolean> also claims C<tinyint(1)> fields on MySQL and MariaDB. To keep those fields as numbers, list C<Boolean::Strict> in place of C<Boolean> (L<DBIx::QuickORM::Type::Boolean::Strict>).
 
 =back
 
 =head1 TIME ZONES
 
-The ORM sets the session time zone on every connection. It uses C<UTC> unless
-you give another zone.
+The ORM sets the session time zone when it connects. The default is C<UTC>.
 
     my $ny = DBIx::QuickORM->new(
         credentials => \%credentials,
@@ -229,7 +228,12 @@ you give another zone.
 
     my $ann = $ny->insert(users => {
         name    => 'Ann',
-        created => DateTime->new(year => 2024, month => 7, day => 1, hour => 9),    # no zone: 9:00 in New York
+        created => DateTime->new(    # no zone: 9:00 in New York
+            year  => 2024,
+            month => 7,
+            day   => 1,
+            hour  => 9,
+        ),
     });
 
     my $when   = $ann->field('created')->datetime;    # a copy
@@ -250,7 +254,7 @@ B<NOTES:>
 
 =item 1.
 
-The session time zone matters for timestamps with a time zone (C<users.created> is one on PostgreSQL). Their values come back in the session zone, and a DateTime with no zone is taken to be in it.
+The session time zone matters for timestamps with a time zone (such as C<users.created> on PostgreSQL). Their values come back in the session zone, and a DateTime with no zone is taken to be in the session zone.
 
 =item 2.
 
@@ -341,7 +345,7 @@ C<db_types> takes type names as the scan reports them. For example, PostgreSQL s
 
 =item 5.
 
-Leaving fields out can make held rows stale (L<DBIx::QuickORM::Manual::Caching/"FIELDS LEFT OUT OF A SELECT">).
+After a read that leaves fields out, C<update()> can croak on a row object you fetched earlier with every field, until you call C<refresh()> on it (L<DBIx::QuickORM::Manual::Caching/"FIELDS LEFT OUT OF A SELECT">).
 
 =back
 
@@ -380,11 +384,11 @@ B<NOTES:>
 
 =item 1.
 
-If a key matches one the database declares, the ORM ignores it. If a key covers the same fields but maps them differently, the ORM croaks.
+If a key matches a foreign key declared by the database, the ORM ignores it. If a key covers the same fields but maps them differently, the ORM croaks.
 
 =item 2.
 
-For a one-off call, C<via> does the same without declaring anything (L<DBIx::QuickORM::Manual::ForeignKeys/"KEYS THE DATABASE DOES NOT DECLARE">).
+For a one-off call, the C<via> argument adds the link without declaring a key (L<DBIx::QuickORM::Manual::ForeignKeys/"UNDECLARED FOREIGN KEYS">).
 
 =back
 
@@ -414,7 +418,7 @@ B<NOTES:>
 
 =item 1.
 
-C<pks> also gives a key to a table the database reports no primary key for.
+You can also use C<pks> to set the key of a table that has no primary key in the database.
 
 =item 2.
 
@@ -422,11 +426,11 @@ The ORM trusts the key you give. If two rows share it, writes change both.
 
 =item 3.
 
-The ORM croaks if C<pks> names a table that already has a primary key, or a field that does not exist.
+The ORM croaks if C<pks> is given for a table that already has a primary key, or for a field that does not exist.
 
 =item 4.
 
-A write to a view's base table does not clear the view's cached rows. Call C<refresh()> on view rows that must be current.
+After a write to the base table of a view, row objects you already fetched from the view still hold the old values, and C<find()> on the view can return the old values too while the row is cached. Call C<refresh()> on the ones that must be current.
 
 =back
 
@@ -527,7 +531,7 @@ B<NOTES:>
 
 =item 1.
 
-Without C<elective>, the ORM croaks if an argument names a missing table.
+Without C<elective>, the ORM croaks if an argument refers to a missing table.
 
 =item 2.
 

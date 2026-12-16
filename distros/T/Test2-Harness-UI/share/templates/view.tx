@@ -1,4 +1,9 @@
-<script>stream_uri  = '<: $stream_uri :>';</script>
+<script>poll_uri = '<: $poll_uri :>';</script>
+<script>is_run_list = <: $run_list ? 'true' : 'false' :>;</script>
+
+: if $filters {
+<div id="run_filters" data-kind="<: $filters.kind :>" data-name="<: $filters.name :>"></div>
+: }
 
 <div id="run_list">
 </div>

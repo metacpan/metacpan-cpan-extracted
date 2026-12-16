@@ -85,7 +85,7 @@ do_for_pg {
 
         my @bobs = $h->all;
 
-        # The handle asks the SQL builder for this:
+        # The handle makes this call to the SQL builder:
         my ($sql, $binds) = $orm->sql_builder->select(
             $h->source,
             $orm->connection->dialect,
@@ -106,7 +106,7 @@ do_for_pg {
 
         my $n = $orm->handle('users')->where({name => 'Bob'})->count;
 
-        # The handle asks the SQL builder for this:
+        # The handle makes this call to the SQL builder:
         my ($sql, $binds) = $orm->sql_builder->count(
             $orm->handle('users')->source,
             $orm->connection->dialect,
@@ -128,7 +128,7 @@ do_for_pg {
         my $h = $orm->handle('posts')->where({id => 7});
         $h->update({views => sql('views + ?', 1)});
 
-        # The handle asks the SQL builder for this:
+        # The handle makes this call to the SQL builder:
         my ($sql, $binds) = $orm->sql_builder->update(
             $h->source,
             $orm->connection->dialect,
@@ -147,7 +147,7 @@ do_for_pg {
 
         $orm->handle('posts')->where({views => 0})->delete;
 
-        # The handle asks the SQL builder for this:
+        # The handle makes this call to the SQL builder:
         my ($sql, $binds) = $orm->sql_builder->delete(
             $orm->handle('posts')->source,
             $orm->connection->dialect,
@@ -165,7 +165,7 @@ do_for_pg {
 
         my $either = $orm->handle('users')->where({name => 'Bob'})->or({name => 'Ann'});
 
-        # The handle asks the SQL builder for this:
+        # The handle makes this call to the SQL builder:
         my $where = $orm->sql_builder->combine_where(
             op    => 'or',
             left  => {name => 'Bob'},

@@ -24,6 +24,11 @@
 \bpm_to_blib\.ts$
 \bpm_to_blib$
 \bblibdirs\.ts$         # 6.18 through 6.25 generated this
+^Dumbbench\.c$
+^Dumbbench\.xsc$
+^Dumbbench\.bs$
+\.o$
+\.obj$
 
 # Avoid Module::Build generated and utility files.
 \bBuild$
@@ -68,3 +73,11 @@
 \A\.github\b
 
 \.gitattributes\b
+
+^\.downstream\.json
+
+^cpan_tester_reports/
+\.claude/
+^AGENTS\.md
+^CLAUDE\.md
+^\.claude

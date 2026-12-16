@@ -521,13 +521,14 @@ sub captured_answers {
   }
 
   # The commands that answer in XML on each version, by the name of the root element.
-  my @since_52 = qw(config status zonegroups zones zonestatus);
+  my @since_51 = qw(config status zonegroups zones zonestatus);
   my %expected = (
     '5.0'       => [qw(status zones)],
-    '5.2'       => [sort @since_52, 'aliaszones'],
-    '5.3'       => [sort @since_52, 'aliaszones'],
-    '6.0'       => [sort @since_52, 'zoneversions'],
-    '8.0'       => [sort @since_52, 'zoneversions'],
+    '5.1'       => [sort @since_51, 'aliaszones'],
+    '5.2'       => [sort @since_51, 'aliaszones'],
+    '5.3'       => [sort @since_51, 'aliaszones'],
+    '6.0'       => [sort @since_51, 'zoneversions'],
+    '8.0'       => [sort @since_51, 'zoneversions'],
     '9.1-v1-on' => [qw(status zonegroups zones zonestatus zoneversions)],
   );
   is_deeply([sort keys %read], [sort keys %expected], 'the servers that answer in XML');
@@ -560,7 +561,7 @@ sub zone_lists {
 
   my @others =
     qw(capture.test capture-grp.test capture-sec.test capture-types.test xn--caf-dma.test);
-  for my $server ('5.2', '5.3', '6.0', '8.0') {
+  for my $server ('5.1', '5.2', '5.3', '6.0', '8.0') {
     for my $label ('zone list, format=xml', 'zone list, listtype=xml') {
       my $list = parsed_answer($server, '06-v1-zone-lists', $label);
       is_deeply(names_of($list->children('zone')), \@others, "$server: $label: the zone names");
@@ -582,6 +583,7 @@ sub zone_lists {
 
 sub zone_groups_and_alias_zones {
   my %names = (
+    '5.1'       => 'Capture',
     '5.2'       => 'Capture',
     '5.3'       => 'capture',
     '6.0'       => 'Capture',
@@ -600,7 +602,7 @@ sub zone_groups_and_alias_zones {
     like($groups->child('zonegroup')->attribute('id'), qr/\A[1-9]\d*\z/, "$server: a group id");
   }
 
-  for my $server ('5.2', '5.3') {
+  for my $server ('5.1', '5.2', '5.3') {
     my $aliases = parsed_answer($server, '13-v1-aliases', 'alias zone list, format=xml');
     is($aliases->name,             'aliaszones',   "$server: the root");
     is($aliases->attribute('for'), 'capture.test', "$server: the zone the aliases are for");
@@ -616,18 +618,25 @@ sub zone_groups_and_alias_zones {
 sub server_status {
   my @sections = qw(general InReq DropReq OutResp OutReq InResp);
 
-  my $status_50 = parsed_answer('5.0', '02-v1-status', 'status as XML');
-  is($status_50->name, 'status', '5.0: the root');
-  is_deeply([map { $_->attribute('id') } $status_50->children('section')],
-    \@sections, '5.0: the sections');
-  is($status_50->text, q{}, '5.0: written on one line, with nothing between the sections');
-  my ($state_50) =
-    grep { $_->attribute('id') eq 'state' } $status_50->child('section')->children('item');
-  is_deeply(
-    $state_50->attributes,
-    { id => 'state', text => 'Current state', value => '1', valueText => 'Running' },
-    '5.0: the state of the server'
-  );
+  for my $server ('5.0', '5.1') {
+    my $status = parsed_answer($server, '02-v1-status', 'status as XML');
+    is($status->name, 'status', "$server: the root");
+    is_deeply([map { $_->attribute('id') } $status->children('section')],
+      \@sections, "$server: the sections");
+    is($status->text, q{}, "$server: written on one line, with nothing between the sections");
+    my ($state) =
+      grep { $_->attribute('id') eq 'state' } $status->child('section')->children('item');
+    is_deeply(
+      $state->attributes,
+      { id => 'state', text => 'Current state', value => '1', valueText => 'Running' },
+      "$server: the state of the server"
+    );
+  }
+
+  # 5.1 already counts the requests for the root that it drops, in words of its own.
+  my %dropped_51 = map { $_->attribute('id') => $_->attribute('text') }
+    (parsed_answer('5.1', '02-v1-status', 'status as XML')->children('section'))[2]->children;
+  is($dropped_51{ignoreroot}, 'Ignored request for <root>', '5.1: a text with entities');
 
   # From 5.2 on the answer declares utf-16, is sent as UTF-8, and is laid out over lines
   # that end in CRLF.
@@ -658,8 +667,13 @@ sub server_status {
 }
 
 sub zone_status {
-  my %file_of =
-    ('5.2' => 'capture.test.dns', '5.3' => 'capture.test.dns', '6.0' => q{-}, '8.0' => q{-});
+  my %file_of = (
+    '5.1' => 'capture.test.dns',
+    '5.2' => 'capture.test.dns',
+    '5.3' => 'capture.test.dns',
+    '6.0' => q{-},
+    '8.0' => q{-}
+  );
   for my $server (sort keys %file_of) {
     my $status = parsed_answer($server, '07-v1-zone-details', 'status of capture.test');
     is($status->name, 'zonestatus', "$server: the root");
@@ -686,8 +700,10 @@ sub zone_status {
   is($secondary->attribute('lastRefresh'),
     '1970-01-01T00:00:00', '9.1 with v1 on: its last refresh');
 
-  my $suspended = parsed_answer('5.2', '12-v1-suspend', 'status of a suspended zone');
-  is($suspended->attribute('suspended'), 'true', '5.2: a suspended zone');
+  for my $server ('5.1', '5.2') {
+    my $suspended = parsed_answer($server, '12-v1-suspend', 'status of a suspended zone');
+    is($suspended->attribute('suspended'), 'true', "$server: a suspended zone");
+  }
   return;
 }
 
@@ -724,8 +740,13 @@ sub zone_versions {
 }
 
 sub configuration {
-  my %version =
-    ('5.2' => '5.2.129.0', '5.3' => '5.3.104.0', '6.0' => '6.0.120.0', '8.0' => '8.0.110.0');
+  my %version = (
+    '5.1' => '5.1.138.0',
+    '5.2' => '5.2.129.0',
+    '5.3' => '5.3.104.0',
+    '6.0' => '6.0.120.0',
+    '8.0' => '8.0.110.0'
+  );
   for my $server (sort keys %version) {
     my $config = parsed_answer($server, '15-v1-misc', 'configuration');
     is($config->name,                 'config',          "$server: the root");

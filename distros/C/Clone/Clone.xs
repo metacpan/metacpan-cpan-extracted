@@ -34,8 +34,33 @@
 #define MAX_DEPTH 4000
 #endif
 
-#define CLONE_STORE(x,y)						\
+/* Hold a reference on a source registered in hseen, so perl code run mid-clone
+ * cannot free it and recycle its address for another SV.  The references sit
+ * in an AV under the key "src" (shorter than any address key), freed with hseen. */
+static void
+clone_keep_source(HV *hseen, SV *src)
+{
+    SV **svp = hv_fetchs(hseen, "src", 0);
+    AV *kept;
+
+    if (svp)
+        kept = (AV *) *svp;
+    else {
+        kept = newAV();
+        if (!hv_stores(hseen, "src", (SV *) kept)) {
+            SvREFCNT_dec((SV *) kept);
+            croak("Can't store source list in seen hash (hseen)");
+        }
+    }
+    av_push(kept, SvREFCNT_inc_simple_NN(src));
+}
+
+/* Record clone y under key x (from seen_key) and hold s, the SV cloned in this
+ * interpreter.  x may be a threads::shared SV owned by another interpreter:
+ * never take or drop a reference on it here. */
+#define CLONE_STORE(x,s,y)						\
 do {									\
+    clone_keep_source(hseen, (SV *) (s));				\
     if (!hv_store(hseen, CLONE_KEY(x), PTRSIZE, SvREFCNT_inc(y), 0)) {	\
 	SvREFCNT_dec(y); /* Restore the refcount */			\
 	croak("Can't store clone in seen hash (hseen)");		\
@@ -46,7 +71,7 @@ do {									\
 	TRACEME(("clone = 0x%" UVxf "(%d)\n",				\
 		 PTR2UV(y), SvREFCNT(y)));				\
 	TRACEME(("ref = 0x%" UVxf "(%d)\n",				\
-		 PTR2UV(x), SvREFCNT(x)));				\
+		 PTR2UV(s), SvREFCNT(s)));				\
     }									\
 } while (0)
 
@@ -79,6 +104,7 @@ static void av_store_cloned(AV *, AV *, HV *, int, int, AV *, clone_queue *);
 static SV *clone_container_iterative(SV *, HV *, int, AV *);
 static SV *rv_clone_chain(SV *, HV *, int, AV *, clone_queue *);
 static SV *rv_clone_iterative(SV *, HV *, int, AV *);
+static SV *clone_elem(SV *, HV *, int, AV *, clone_queue *);
 static int clone_magic(SV *, SV *, HV *, int, AV *);
 
 #ifdef DEBUG_CLONE
@@ -101,6 +127,72 @@ is_threads_shared_tie(SV *obj)
   stash = SvSTASH(SvRV(obj));
   return stash && HvNAME(stash)
       && strEQ(HvNAME(stash), "threads::shared::tie");
+}
+
+/* hseen key: a threads::shared proxy, new on every fetch, is keyed by the
+ * shared SV in mg_ptr of its tie or shared_scalar magic; thread handles
+ * (shared_scalar magic, no set hook) and other SVs by their own address. */
+static SV *
+seen_key(SV *sv)
+{
+  MAGIC *mg;
+
+  if (!SvMAGICAL(sv))
+    return sv;
+
+  if (SvTYPE(sv) == SVt_PVAV || SvTYPE(sv) == SVt_PVHV) {
+    mg = mg_find(sv, PERL_MAGIC_tied);
+    if (mg && mg->mg_ptr && is_threads_shared_tie(mg->mg_obj))
+      return (SV *) mg->mg_ptr;
+    return sv;
+  }
+
+  mg = mg_find(sv, PERL_MAGIC_shared_scalar);
+  if (mg && mg->mg_ptr && mg->mg_virtual && mg->mg_virtual->svt_set)
+    return (SV *) mg->mg_ptr;
+  return sv;
+}
+
+/* A threads::shared element proxy writes through to shared data it does
+ * not keep alive: return a mortal copy of its value to clone instead.  A
+ * shared scalar is read first, so that SvROK reflects its current value. */
+static SV *
+shared_value(SV *sv)
+{
+  MAGIC *mg;
+
+  if (!SvMAGICAL(sv))
+    return sv;
+
+  for (mg = SvMAGIC(sv); mg; mg = mg->mg_moremagic)
+    if ((mg->mg_type == PERL_MAGIC_tiedelem
+         || mg->mg_type == PERL_MAGIC_tiedscalar)
+        && is_threads_shared_tie(mg->mg_obj))
+      return sv_2mortal(newSVsv(sv));
+
+  if (SvTYPE(sv) < SVt_PVAV && seen_key(sv) != sv)
+    mg_get(sv);
+  return sv;
+}
+
+/* Clone the threads::shared element proxy `elem` through `val`, the copy
+ * of its value from shared_value(), and record the clone under the
+ * element's key, so that two references to one element give one clone. */
+static SV *
+shared_elem_clone(SV *elem, SV *val, HV *hseen, int depth, int rdepth,
+                  AV *weakrefs, clone_queue *q)
+{
+  SV *key = seen_key(elem);
+  SV **seen;
+  SV *clone;
+
+  if ((seen = CLONE_FETCH(key)))
+    return SvREFCNT_inc(*seen);
+
+  clone = q ? clone_elem(val, hseen, rdepth, weakrefs, q)
+            : sv_clone(val, hseen, depth, rdepth, weakrefs);
+  CLONE_STORE(key, elem, clone);
+  return clone;
 }
 
 static SV *
@@ -185,12 +277,13 @@ clone_shell(SV *ref, HV *hseen, clone_queue *q)
 {
     SV **seen;
     SV *clone;	/* named to match CLONE_STORE's TRACEME under DEBUG_CLONE */
+    SV *key = seen_key(ref);
 
-    if ((seen = CLONE_FETCH(ref)))
+    if ((seen = CLONE_FETCH(key)))
         return SvREFCNT_inc(*seen);
 
     clone = (SvTYPE(ref) == SVt_PVHV) ? (SV *) newHV() : (SV *) newAV();
-    CLONE_STORE(ref, clone);
+    CLONE_STORE(key, ref, clone);
     clone_queue_push(q, ref, clone);
 
     return clone;
@@ -201,8 +294,14 @@ clone_shell(SV *ref, HV *hseen, clone_queue *q)
 static SV *
 clone_elem(SV *e, HV *hseen, int rdepth, AV *weakrefs, clone_queue *q)
 {
+    SV *val;
+
     if (!e)
         return NULL;
+
+    val = shared_value(e);
+    if (val != e)
+        return shared_elem_clone(e, val, hseen, -1, rdepth, weakrefs, q);
 
     if (SvROK(e)) {
         SV *referent = SvRV(e);
@@ -212,7 +311,17 @@ clone_elem(SV *e, HV *hseen, int rdepth, AV *weakrefs, clone_queue *q)
          * skips the chain walk for a chain of length one. */
         if (referent
             && (SvTYPE(referent) == SVt_PVAV || SvTYPE(referent) == SVt_PVHV)) {
-            SV *new_rv = newRV_noinc(clone_shell(referent, hseen, q));
+            /* The RV itself may sit in several slots or be the target of
+             * a \$slot chain: track it so it stays one RV in the clone. */
+            int visible = (SvREFCNT(e) > 1) || SvMAGICAL(e);
+            SV **seen;
+            SV *new_rv;
+
+            if (visible && (seen = CLONE_FETCH(e)))
+                return SvREFCNT_inc(*seen);
+            new_rv = newRV_noinc(clone_shell(referent, hseen, q));
+            if (visible)
+                CLONE_STORE(e, e, new_rv);
             if (SvOBJECT(referent))
                 sv_bless(new_rv, SvSTASH(referent));
             if (SvWEAKREF(e))
@@ -302,33 +411,74 @@ hv_store_cloned(HV *src, HV *dst, HV *hseen, int depth, int rdepth,
                 AV *weakrefs, clone_queue *q)
 {
     HE *next;
+    AV *pending = NULL;
+    I32 i;
     int recur = depth > 0 ? depth - 1 : -1;	/* see av_store_cloned */
 
     /* Pre-size the target hash to avoid incremental resizing */
     if (HvKEYS(src) > 0)
         hv_ksplit(dst, HvKEYS(src));
 
+    /* Pass 1 walks the source without running perl code beyond a tie's
+     * NEXTKEY: plain values are stored at once, and values whose clone
+     * may call out (FETCH, __WARN__) are deferred with an owned key. */
     hv_iterinit(src);
     while ((next = hv_iternext(src))) {
         I32 klen;
         char *kpv;
         SV *val = hv_iterval(src, next);
 
+        if (val && (SvROK(val) || SvMAGICAL(val) || SvTYPE(val) > SVt_PVMG)) {
+            if (!pending) {
+                ENTER;
+                pending = newAV();
+                SAVEFREESV(pending);	/* also released if a clone croaks */
+            }
+            /* A tie's key SV is the one its FETCH sees as $_[1]. */
+            av_push(pending, HeKLEN(next) == HEf_SVKEY
+                                 ? SvREFCNT_inc_simple_NN(HeKEY_sv(next))
+                                 : newSVhek(HeKEY_hek(next)));
+            av_push(pending, SvREFCNT_inc_simple_NN(val));
+            continue;
+        }
+
         val = q ? clone_elem(val, hseen, rdepth, weakrefs, q)
                 : sv_clone(val, hseen, recur, rdepth, weakrefs);
-
-        /* Read the key after the value: a tie's FETCH may rewrite it. */
-        kpv = hv_iterkey(next, &klen);
 
         /* hv_iterkey + HeHASH avoid a mortal SV per key.  A key read through
          * a tie is an SV (HEf_SVKEY) with no HEK flags or hash: HeUTF8 reads
          * its flag from that SV, and hash 0 makes hv_store compute one. */
+        kpv = hv_iterkey(next, &klen);
         if (HeUTF8(next))
             klen = -klen;
         TRACEME(("clone item %.*s\n", (int)(klen > 0 ? klen : -klen), kpv));
         hv_store(dst, kpv, klen, val,
                  HeKLEN(next) == HEf_SVKEY ? 0 : HeHASH(next));
     }
+
+    if (!pending)
+        return;
+
+    /* Pass 2 uses only the owned keys and values: a callout may free the
+     * source's entries or reset its iterator.  The key is read after the
+     * value is cloned, as a tie's FETCH may rewrite it. */
+    for (i = 0; i + 1 <= av_len(pending); i += 2) {
+        SV *keysv = AvARRAY(pending)[i];
+        SV **slot = AvARRAY(pending) + i + 1;
+        SV *val = *slot;
+
+        /* Release our hold while another owner keeps the value, so that
+         * sv_clone sees the source's reference count; sv_clone holds its
+         * source while cloning it, so a FETCH cannot free it under us. */
+        if (SvREFCNT(val) > 1) {
+            *slot = NULL;
+            SvREFCNT_dec(val);
+        }
+        val = q ? clone_elem(val, hseen, rdepth, weakrefs, q)
+                : sv_clone(val, hseen, recur, rdepth, weakrefs);
+        hv_store_ent(dst, keysv, val, 0);
+    }
+    LEAVE;
 }
 
 /* Fill every queued shell.  Tasks appended while draining are picked up
@@ -408,6 +558,8 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
     SV *leaf_clone;
     SV *result;
     SV **seen;
+    SV *elem_key;	/* key of a shared element whose value is `current` */
+    SV *elem_src = NULL;	/* the element proxy elem_key was read from */
     I32 i;
 
     if (!ref || !SvROK(ref)) return NULL;
@@ -439,12 +591,14 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
      * before adding the wrapper would hand a bare HV/AV back to a caller
      * expecting an RV ("Bizarre copy of HASH"). */
     leaf_clone = NULL;
+    elem_key = NULL;
     current = ref;
     while (current && SvROK(current)) {
         SV **already;
         SV *placeholder;
+        SV *key = seen_key(current);
 
-        if ((already = CLONE_FETCH(current))) {
+        if ((already = CLONE_FETCH(key))) {
             /* Cycle, or an RV shared with somewhere already cloned. */
             leaf_clone = SvREFCNT_inc(*already);
             break;
@@ -462,10 +616,27 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
          * chain if cloning croaked before the rebuild below could hand it
          * on -- hseen is released during unwinding, nothing else is. */
         placeholder = newRV_noinc(newSV(0));
-        CLONE_STORE(current, placeholder);
+        CLONE_STORE(key, current, placeholder);
+        if (elem_key) {
+            CLONE_STORE(elem_key, elem_src, placeholder);
+            elem_key = NULL;
+        }
         SvREFCNT_dec(placeholder);
 
         current = SvRV(current);
+        if (current) {
+            /* \$shared[0]: carry on with a copy of the element's value. */
+            SV *val = shared_value(current);
+            if (val != current) {
+                elem_src = current;
+                elem_key = seen_key(current);
+                if ((already = CLONE_FETCH(elem_key))) {
+                    leaf_clone = SvREFCNT_inc(*already);
+                    break;
+                }
+                current = val;
+            }
+        }
     }
 
     /* If we did not hit a cached referent above, current is now the non-RV
@@ -474,7 +645,9 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
         if (SvTYPE(current) == SVt_PVAV || SvTYPE(current) == SVt_PVHV) {
             leaf_clone = clone_shell(current, hseen, q);
         } else {
-            seen = CLONE_FETCH(current);
+            SV *key = seen_key(current);
+
+            seen = CLONE_FETCH(key);
             if (seen) {
                 leaf_clone = SvREFCNT_inc(*seen);
             } else {
@@ -499,7 +672,7 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
                     default:
                         leaf_clone = newSVsv(current);
                         if ((SvREFCNT(current) > 1) || SvMAGICAL(current))
-                            CLONE_STORE(current, leaf_clone);
+                            CLONE_STORE(key, current, leaf_clone);
                         break;
                 }
             }
@@ -511,6 +684,8 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
      * than returning the original and leaving hseen inconsistent. */
     if (!leaf_clone)
         leaf_clone = newSV(0);
+    if (elem_key && !CLONE_FETCH(elem_key))
+        CLONE_STORE(elem_key, elem_src, leaf_clone);
 
     /* Rebuild the RV chain from the bottom up by retargeting each link's
      * placeholder at the clone below it.  Retargeting rather than building
@@ -519,7 +694,8 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
     result = leaf_clone;
     for (i = chain_len - 1; i >= 0; i--) {
         SV *rv = chain[i];
-        SV **php = CLONE_FETCH(rv);
+        SV *key = seen_key(rv);
+        SV **php = CLONE_FETCH(key);
         SV *new_rv;
 
         if (!php)			/* cannot happen: stored during the walk */
@@ -529,7 +705,7 @@ rv_clone_chain(SV * ref, HV* hseen, int rdepth, AV * weakrefs, clone_queue *q)
         SvREFCNT_dec(SvRV(new_rv));	/* drop the placeholder's undef  */
         SvRV_set(new_rv, result);	/* hands our reference to new_rv */
 
-        if (SvOBJECT(SvRV(rv)))
+        if (SvROK(rv) && SvOBJECT(SvRV(rv)))	/* a FETCH may have retargeted rv */
             sv_bless(new_rv, SvSTASH(SvRV(rv)));
         if (SvWEAKREF(rv))
             av_push(weakrefs, SvREFCNT_inc_simple_NN(new_rv));
@@ -565,6 +741,18 @@ rv_clone_iterative(SV * ref, HV* hseen, int rdepth, AV * weakrefs)
     return result;
 }
 
+/* True while mg is still in the magic list of sv. */
+static int
+has_magic(SV *sv, MAGIC *mg)
+{
+    MAGIC *m;
+
+    for (m = SvMAGIC(sv); m; m = m->mg_moremagic)
+        if (m == mg)
+            return 1;
+    return 0;
+}
+
 /* Copy the allowlisted magic entries of ref onto clone.  Returns the
  * number of tie-magic entries copied: the caller then skips element
  * iteration, as a tied container's data lives behind its tie. */
@@ -578,6 +766,9 @@ clone_magic(SV * ref, SV * clone, HV* hseen, int rdepth, AV * weakrefs)
     {
       SV *obj = (SV *) NULL;
       int obj_cloned = 0;
+      int is_tie = 0;
+      const char mg_type = mg->mg_type;
+      const SSize_t mg_len = mg->mg_len;
       TRACEME(("magic type: %c\n", mg->mg_type));
 
       /* Allowlist: copy only magic whose obj/ptr/len are plain data.
@@ -639,11 +830,19 @@ clone_magic(SV * ref, SV * clone, HV* hseen, int rdepth, AV * weakrefs)
                * The data will be read through the tie during hv_clone/av_clone. */
               if (is_threads_shared_tie(mg->mg_obj))
                 continue;
-              magic_ref++;
+              is_tie = 1;
               /* fall through */
             default:
               obj = sv_clone(mg->mg_obj, hseen, -1, rdepth, weakrefs);
               obj_cloned = 1;
+              /* Perl code run by that clone (a tied FETCH) may have removed
+               * magic from ref (untie), which frees mg: stop if it is gone
+               * or was replaced. */
+              if (!has_magic(ref, mg) || mg->mg_type != mg_type
+                  || mg->mg_ptr != mg_ptr || mg->mg_len != mg_len) {
+                SvREFCNT_dec(obj);
+                return magic_ref;
+              }
           }
         } else {
           TRACEME(("magic object for type %c in NULL\n", mg->mg_type));
@@ -656,6 +855,7 @@ clone_magic(SV * ref, SV * clone, HV* hseen, int rdepth, AV * weakrefs)
                  mg->mg_type,
                  mg_ptr,
                  mg->mg_len);
+        magic_ref += is_tie;
 
         /* Release the sv_clone() reference only if sv_magic() took its
          * own: it stores a self-referential obj unreferenced. */
@@ -705,12 +905,21 @@ static SV *
 sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
 {
     SV *clone;
+    SV *key;
+    SV *val;
     SV **seen = NULL;
     UV visible;
     int magic_ref = 0;
 
     if (!ref)
         return NULL;
+
+    if (SvMAGICAL(ref)) {
+        val = shared_value(ref);
+        if (val != ref)
+            return shared_elem_clone(ref, val, hseen, depth, rdepth,
+                                     weakrefs, NULL);
+    }
 
     rdepth++;
 
@@ -759,7 +968,15 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
             case SVt_PVIV:
             case SVt_PVNV:
             case SVt_PVMG:
-                return newSVsv(ref);
+                /* A scalar reachable from several slots is cloned once and
+                 * shared in the clone, under the recursive path's rule. */
+                visible = (SvREFCNT(ref) > 1) || SvMAGICAL(ref);
+                if (visible && (seen = CLONE_FETCH(ref)))
+                    return SvREFCNT_inc(*seen);
+                clone = newSVsv(ref);
+                if (visible)
+                    CLONE_STORE(ref, ref, clone);
+                return clone;
             default:
                 break;
         }
@@ -798,36 +1015,15 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
    * check below replaces that with a targeted condition. */
   visible = (SvREFCNT(ref) > 1) || SvMAGICAL(ref)
           || (SvTYPE(ref) == SVt_PVHV && SvOOK(ref));
+  key = SvMAGICAL(ref) ? seen_key(ref) : ref;
 
   TRACEME(("ref = 0x%" UVxf "(%d)\n", PTR2UV(ref), SvREFCNT(ref)));
 
-  if (visible && (seen = CLONE_FETCH(ref)))
+  if (visible && (seen = CLONE_FETCH(key)))
     {
       TRACEME(("fetch ref (0x%" UVxf ")\n", PTR2UV(ref)));
       return SvREFCNT_inc(*seen);
     }
-
-  /* threads::shared tiedelem PVLVs are proxies to shared data.
-   * They would normally be returned by SvREFCNT_inc (like other PVLVs),
-   * but that shares the proxy — mutations go back to the shared var.
-   * Copy through magic to get a plain unshared value. (GH #18) */
-  if (SvTYPE(ref) == SVt_PVLV && SvMAGICAL(ref))
-  {
-    MAGIC *mg;
-    for (mg = SvMAGIC(ref); mg; mg = mg->mg_moremagic)
-    {
-      if ((mg->mg_type == PERL_MAGIC_tiedelem
-           || mg->mg_type == PERL_MAGIC_tiedscalar)
-          && is_threads_shared_tie(mg->mg_obj))
-      {
-        TRACEME(("threads::shared tiedelem PVLV — copy value\n"));
-        clone = newSVsv(ref);
-        if (visible && ref != clone)
-          CLONE_STORE(ref, clone);
-        return clone;
-      }
-    }
-  }
 
   TRACEME(("switch: (0x%" UVxf ")\n", PTR2UV(ref)));
   switch (SvTYPE (ref))
@@ -941,7 +1137,7 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
     */
 
   if ( visible && ref != clone )
-      CLONE_STORE(ref,clone);
+      CLONE_STORE(key, ref, clone);
 
     /* If clone == ref (e.g. for PVLV, PVGV, PVCV types), we just
      * incremented the refcount — skip all internal cloning to avoid
@@ -997,6 +1193,9 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
    * between unwinds this scope along with every enclosing one. */
   ENTER;
   SAVEFREESV(clone);
+  /* Hold the source too: perl code run while its sub-graph is cloned (a
+   * tied FETCH) may drop the last other reference to it. */
+  SAVEFREESV(SvREFCNT_inc_simple_NN(ref));
 
     /* 1: TIED / MAGIC */
   if (SvMAGICAL(ref))
@@ -1053,19 +1252,30 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
          * unwinding from a croak inside the recursion would decrement
          * the source's referent a second time. */
         SV *old_referent = SvRV(clone);
+        /* Read the source referent's blessing and the weak flag now: perl
+         * code run while the referent is cloned may retarget or clear ref,
+         * freeing that referent.  The savestack holds the stash meanwhile. */
+        SV *referent = SvRV(ref);
+        HV *stash = SvOBJECT(referent) ? SvSTASH(referent) : NULL;
+        int weak = SvWEAKREF(ref) ? 1 : 0;
+#if PERL_VERSION >= 38
+        int is_pvobj = SvTYPE(referent) == SVt_PVOBJ;
+#endif
+        if (stash)
+            SAVEFREESV(SvREFCNT_inc_simple_NN((SV *) stash));
         TRACEME(("clone = 0x%" UVxf "(%d)\n", PTR2UV(clone), SvREFCNT(clone)));
         SvROK_off(clone);
         SvRV_set(clone, NULL);
         SvREFCNT_dec(old_referent);
-        SvRV_set(clone, sv_clone (SvRV(ref), hseen, depth, rdepth, weakrefs)); /* Clone the referent */
+        SvRV_set(clone, sv_clone (referent, hseen, depth, rdepth, weakrefs)); /* Clone the referent */
         SvROK_on(clone);
-        if (SvOBJECT(SvRV(ref)))
+        if (stash)
         {
 #if PERL_VERSION >= 38
             /* sv_bless rejects class stashes (Perl 5.38+): set directly */
-            if (SvTYPE(SvRV(ref)) == SVt_PVOBJ) {
+            if (is_pvobj) {
                 SV * const robj = SvRV(clone);
-                HV * const stash = (HV *)SvREFCNT_inc(SvSTASH(SvRV(ref)));
+                SvREFCNT_inc_simple_void_NN((SV *) stash);
                 /* The referent may come from the hseen cache already
                  * blessed (same instance in several slots).  Release the
                  * stash it holds first, exactly as sv_bless does, or the
@@ -1076,9 +1286,9 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
                 SvSTASH_set(robj, stash);
             } else
 #endif
-            sv_bless (clone, SvSTASH (SvRV (ref)));
+            sv_bless (clone, stash);
         }
-        if (SvWEAKREF(ref)) {
+        if (weak) {
             /* Defer weakening until after the entire clone graph is built.
              * sv_rvweaken decrements the referent's refcount, which can
              * destroy it if no other strong references exist yet.
@@ -1097,6 +1307,23 @@ sv_clone (SV * ref, HV* hseen, int depth, int rdepth, AV * weakrefs)
   SvREFCNT_inc_simple_NN(clone);
   LEAVE;
   return clone;
+}
+
+/* Weakens the references sv_clone() left strong and recorded (GH #15).
+ * Runs from the savestack, so a croak mid-clone weakens them too and the
+ * partial graph is freed; skips one a DESTROY already weakened. */
+static void
+clone_weaken_deferred(pTHX_ void *p)
+{
+    AV *weakrefs = (AV *) p;
+    I32 len = av_len(weakrefs);
+    I32 i;
+
+    for (i = 0; i <= len; i++) {
+        SV **svp = av_fetch(weakrefs, i, 0);
+        if (svp && *svp && SvROK(*svp) && !SvWEAKREF(*svp))
+            sv_rvweaken(*svp);
+    }
 }
 
 MODULE = Clone		PACKAGE = Clone
@@ -1122,29 +1349,17 @@ clone(self, depth=-1)
 	ENTER;
 	hseen = newHV();
 	weakrefs = newAV();
-	/* Register for automatic cleanup on scope exit.  If sv_clone()
-	 * or the weakening loop croaks, the longjmp would skip the
-	 * explicit SvREFCNT_dec below — SAVEFREESV ensures both are
-	 * freed during stack unwinding. */
+	/* Both are freed when this scope closes, by LEAVE or by the
+	 * unwinding of a croak inside sv_clone(). */
 	SAVEFREESV((SV *)hseen);
 	SAVEFREESV((SV *)weakrefs);
+	/* Registered after hseen and weakrefs, so the deferred weakening runs
+	 * on LEAVE or on a croak before either of them is freed. */
+	SAVEDESTRUCTOR_X(clone_weaken_deferred, weakrefs);
 	TRACEME(("ref = 0x%" UVxf "\n", PTR2UV(self)));
 	clone = sv_clone(self, hseen, depth, 0, weakrefs);
-	/* Now apply deferred weakening (GH #15).
-	 * All strong references in the clone graph are established,
-	 * so it is safe to weaken references without destroying referents. */
-	{
-	    I32 i;
-	    I32 len = av_len(weakrefs);
-	    for (i = 0; i <= len; i++) {
-	        SV **svp = av_fetch(weakrefs, i, 0);
-	        if (svp && *svp && SvROK(*svp)) {
-	            sv_rvweaken(*svp);
-	        }
-	    }
-	}
-	/* Frees hseen and weakrefs (and, on a croak, whatever clone
-	 * references were still in flight).  `clone` keeps the reference
+	/* Weakens the deferred references, then frees weakrefs and hseen (and,
+	 * on a croak, the clones still in flight).  `clone` keeps the reference
 	 * sv_clone() returned, and the rest of the graph hangs off it. */
 	LEAVE;
 	/* Cloning can run perl code (a tied FETCH, a DESTROY), and that

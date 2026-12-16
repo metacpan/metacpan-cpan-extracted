@@ -74,7 +74,9 @@ Functions names starting with "op" are automatically exported.
     Returns the opcode args encoded as integer of the opcode.
     See below or `opcode.pl` for the encoding details.
 
-        opflags 1-128 + opclass 1-13 << 9 + argnum 1-15.. << 13
+        opflags 1-128 + opclass 1-15 << OCSHIFT + argnum 1-15.. << OASHIFT
+
+    OCSHIFT is 8 and OASHIFT 12 since 5.13.5, 9 and 13 before.
 
 - argnum (OP)
 
@@ -118,6 +120,12 @@ Functions names starting with "op" are automatically exported.
         '%',  11,           # baseop_or_unop
         '-',  12,           # filestatop
         '}',  13,           # loopexop
+        '.',  14,           # methop    (since 5.21.5)
+        '+',  15,           # unop_aux  (since 5.21.7)
+
+    Note that this is not the op class number as used by [B](https://metacpan.org/pod/B), which
+    resolves the dynamic classes 6, 8, 11, 12 and 13 for the given op,
+    and has METHOP as 11 and UNOP\_AUX as 12.
 
 - opflags (OP)
 
@@ -130,7 +138,7 @@ Functions names starting with "op" are automatically exported.
         's' =>  OA_RETSCALAR,       # always produces scalar
         't' =>  OA_TARGET,          # needs target scalar
         'T' =>  OA_TARGET | OA_TARGLEX,     # ... which may be lexical
-        'i' =>  OA_RETINTEGER,      # always produces integer (this bit is in question)
+        'i' =>  OA_RETINTEGER,      # always produces integer (removed with 5.13.5)
         'I' =>  OA_OTHERINT,        # has corresponding int op
         'd' =>  OA_DANGEROUS,       # danger, unknown side effects
         'u' =>  OA_DEFGV,           # defaults to $_
@@ -168,6 +176,8 @@ Functions names starting with "op" are automatically exported.
 
     Note that not all OP classes which have op->op\_other, op->op\_first or op->op\_last
     (higher then UNOP) are actually returning an other next op than op->op\_next.
+    And since 5.27.3 the BASEOP `iter` returns the op\_other or op\_next of its
+    following `and`.
 
         opflags(OP) & 16384
 

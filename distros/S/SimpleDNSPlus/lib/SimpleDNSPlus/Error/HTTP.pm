@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'SimpleDNSPlus::Error';
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 sub status { return $_[0]{status} }
 sub body   { return $_[0]{body} }

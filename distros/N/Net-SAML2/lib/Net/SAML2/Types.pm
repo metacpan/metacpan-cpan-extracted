@@ -2,7 +2,7 @@ package Net::SAML2::Types;
 use warnings;
 use strict;
 
-our $VERSION = '0.89'; # VERSION
+our $VERSION = '0.90'; # VERSION
 
 # ABSTRACT: Custom Moose types for Net::SAML2
 
@@ -58,7 +58,7 @@ Net::SAML2::Types - Custom Moose types for Net::SAML2
 
 =head1 VERSION
 
-version 0.89
+version 0.90
 
 =head2 XsdID
 

@@ -72,7 +72,7 @@ do_for_all_dbs {
             ok($found->update({name => 'w'}), "$t: update");
             is($found->refresh->field('name'), 'w', "$t: refresh");
 
-            my $given = $orm->insert($t => {name => 'g'}, as_given => 1);
+            my $given = $orm->insert($t => {name => 'g'}, read_back => ['as_given']);
             ok($given->field('id'), "$t: as_given gets the generated key");
             is($given->field('name'), 'g', "$t: with the fields as sent");
 
@@ -105,8 +105,8 @@ do_for_all_dbs {
             my $row = $orm->insert($t => {id => ++$id, a => 4});
             is($row->field('b'), 8, "$t: the computed value is read back after insert");
 
-            ok($row->update({a => 5}),      "$t: update");
-            ok(!exists $row->row_data->{b}, "$t: the row holds only the key after an update") if $mysql;
+            ok($row->update({a => 5}), "$t: update");
+            is($row->row_data->{b},       10, "$t: the batch reads the computed value back after an update") if $mysql;
             is($row->field('b'),          10, "$t: the computed value is refreshed");
             is($row->refresh->field('b'), 10, "$t: and refresh reads it");
 

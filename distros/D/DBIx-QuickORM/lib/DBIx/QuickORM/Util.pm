@@ -2,7 +2,7 @@ package DBIx::QuickORM::Util;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -16,13 +16,13 @@ our @EXPORT_OK = qw/croak_at rethrow_at is_marker is_sql load_class/;
 
 =head1 NAME
 
-DBIx::QuickORM::Util - Functions the distribution's modules share.
+DBIx::QuickORM::Util - Functions shared by the distribution's modules.
 
 =head1 DESCRIPTION
 
-Functions the distribution's modules share: errors that name the line of the
-user's code, tests for value markers, and loading a class by name. This module
-is internal to the distribution.
+Functions shared by the distribution's modules. They report errors at the line
+of the user's code, test for value markers, and load a class by name. This
+module is internal to the distribution.
 
 =head1 SYNOPSIS
 
@@ -101,12 +101,12 @@ B<NOTES:>
 
 =item 1.
 
-An exception object is rethrown as it is.
+If C<$error> is an exception object, it is rethrown unchanged.
 
 =item 2.
 
-An error that already ends in the frame's location is rethrown as it is, so
-nested calls do not repeat the same line.
+If C<$error> already ends in the frame's location, it is rethrown unchanged,
+so nested calls do not repeat the same line.
 
 =back
 
@@ -148,7 +148,7 @@ $class - Required: Class name.
 
 =item 3.
 
-$missing_ok - Optional: Return false when the module is not installed.
+$missing_ok - Optional: When true, returns false if the module is not installed. Other load errors still croak.
 
 =back
 

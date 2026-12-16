@@ -138,7 +138,7 @@ sub additions {
     isa_ok($error, 'SimpleDNSPlus::Error::Unsupported', 'a comment with a record on 5.0');
     is(
       $error->message,
-      q{'a comment' of 'add_record' needs Simple DNS Plus 5.2},
+      q{'a comment' of 'add_record' needs Simple DNS Plus 5.1},
       'says what it needs'
     );
   }

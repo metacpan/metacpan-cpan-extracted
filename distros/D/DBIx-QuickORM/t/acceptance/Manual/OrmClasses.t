@@ -21,7 +21,7 @@ package My::App;
 use DBIx::QuickORM::DSL ':orm';
 
 orm {
-    row_class 'My::App::Row';    # every table's rows, unless a table names its own
+    row_class 'My::App::Row';    # the row class for every table that does not set a row class
 
     table posts => sub {
         default_fields qw/title status/;    # and the primary key

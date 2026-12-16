@@ -7,7 +7,7 @@ use lib 'lib';
 use Convert::ASN1;
 BEGIN { require './t/funcs.pl' }
 
-print "1..15\n";
+print "1..17\n";
 
 my ($asn, $ret);
 
@@ -55,3 +55,9 @@ btest 13, !defined($asn->decode(make_real("\x83\x05\x01\x01\x01\x01\x01\xff")));
 eval { alarm 0 };
 btest 14, ($asn->error || '') =~ /REAL decode error/;
 btest 15, time - $t < 2;
+
+# --- 16-17: a long-form exponent length octet of 0 is invalid and must be
+# reported as a REAL error, not as an INTEGER error from _dec_integer ---
+# first = 0x83, expLen-byte = 0x00, mant = 0x01
+btest 16, !defined($asn->decode(make_real("\x83\x00\x01")));
+btest 17, ($asn->error || '') =~ /^REAL decode error/;

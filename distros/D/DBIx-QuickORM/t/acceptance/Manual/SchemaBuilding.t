@@ -143,7 +143,7 @@ like(scalar(Frag::TableClass->build_sql(dialect => 'postgresql')), qr/CREATE TAB
     orm {
         table cols => schema {
             column id    => sub { db_type 'integer'; primary_key; identity };     # keywords
-            column email => {    # the same as keys
+            column email => {    # the same keywords, as hash keys
                 db_type  => 'citext',
                 not_null => 1,
                 unique   => 1,
@@ -288,7 +288,7 @@ SQL
                     duckdb     => 'nocase',
                 },
             };
-            column uuid => sub { type 'UUID' };    # the type picks the column type
+            column uuid => sub { type 'UUID' };    # no db_type: the column type comes from the type class
             column run => {
                 db_type  => 'bigint',
                 unique   => 1,
@@ -540,11 +540,11 @@ do_for_pg {
             user => $user,
             pass => $pass,
         },
-        deploy      => 1,
+        build_schema => 1,
     );
 
     $orm->insert(users => {name => 'Ann'});
-    is($orm->handle('users')->count, 1, "deploy built the tables");
+    is($orm->handle('users')->count, 1, "build_schema built the tables");
 };
 
 do_for_pg {
@@ -577,7 +577,7 @@ do_for_pg {
             user => $user,
             pass => $pass,
         },
-        deploy      => 1,
+        build_schema => 1,
     );
     $blog->insert(users => {email => 'Boss@Example.com', role => 'admin'});
     my @admins = $blog->handle('admins')->all;

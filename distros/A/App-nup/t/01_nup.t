@@ -55,6 +55,27 @@ sub nup_highlight {
     $out;
 }
 
+# The name, the version and the usage, without the headings of the
+# manual, and nothing of a section after them
+subtest 'help' => sub {
+    my $out = `$script --help 2>&1`;
+    like $out, qr/\A\nnup - .*\n\nVersion \d/, 'the name and the version first';
+    like $out, qr/--pane/, 'the options';
+    unlike $out, qr/^(NAME|VERSION|SYNOPSIS|=)/m, 'no headings';
+    unlike $out, qr/^\s*\z/m, 'no empty line at the end';
+
+    require File::Temp;
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    open my $in, '<', $script or die;
+    my $text = do { local $/; <$in> };
+    $text =~ s/^=cut$/=head1 EXTRA\n\nNot for help.\n\n=cut/m or die;
+    open my $fh, '>', "$dir/nup" or die;
+    print $fh $text;
+    close $fh;
+    chmod 0755, "$dir/nup";
+    unlike `$dir/nup --help 2>&1`, qr/EXTRA|Not for help/, 'no other section';
+};
+
 subtest 'file view mode (default)' => sub {
     my $out = nup('script/nup cpanfile');
     like $out, qr/optex -Mup/, 'uses optex -Mup';
@@ -224,7 +245,7 @@ subtest 'NUP_OPTS' => sub {
 
 subtest 'pdf options' => sub {
     like nup('-o out.pdf --pdf-opts="-m 15 -l 80" date'),
-        qr/--pdf-opts -m 15 -l 80 /, 'pdf-opts';
+        qr/--pdf-opts '-m 15 -l 80' /, 'pdf-opts';
     isnt system("$script -n --pdf date >/dev/null 2>&1"), 0, '--pdf is gone';
 };
 
@@ -244,32 +265,32 @@ subtest 'geometry option' => sub {
 };
 
 subtest 'page number at the top' => sub {
-    like nup('script/nup'), qr{--label S= %n/%N }, 'one file: at the bottom, with the number of all';
+    like nup('script/nup'), qr{--label 'S= %n/%N '}, 'one file: at the bottom, with the number of all';
     unlike nup('script/nup'), qr/--label NW=/, 'one file: not at the top';
-    like nup('script/nup cpanfile'), qr{--label S= %n/%N .*--label NW= %n \@1},
+    like nup('script/nup cpanfile'), qr{--label 'S= %n/%N ' .*--label 'NW= %n \@1'},
         'two files: at the top as well';
-    like nup('-V script/nup'), qr/--label NW= %n \@1/, '-V: at the top as well';
-    like nup('-V date'), qr/--label NW= %n \@1/, '-V with a command';
+    like nup('-V script/nup'), qr/--label 'NW= %n \@1'/, '-V: at the top as well';
+    like nup('-V date'), qr/--label 'NW= %n \@1'/, '-V with a command';
     unlike nup('date'), qr/--label NW=/, 'a command: not at the top';
     unlike nup('--no-page-number script/nup cpanfile'), qr/--label/,
         '--no-page-number: no label';
 };
 
 subtest 'marks of --lateral' => sub {
-    my $mark = qr/--mark LEFT=◂  --mark LEFT_END=◃  --mark RIGHT= ▸ --mark RIGHT_END= ▹ -/;
+    my $mark = qr/--mark 'LEFT=◂ ' --mark 'LEFT_END=◃ ' --mark 'RIGHT= ▸' --mark 'RIGHT_END= ▹' -/;
     my $out = nup('-L script/nup');
-    like $out, qr{--label S= %L%n/%N%R  --mark}, 'pages in a row: beside the page number';
+    like $out, qr{--label 'S= %L%n/%N%R ' --mark}, 'pages in a row: beside the page number';
     like $out, $mark, 'pages in a row: the marks';
     $out = nup('-L script/nup cpanfile');
-    like $out, qr/--label NW= %L%n%R \@1 --mark/, 'files side by side: beside the number at the top';
+    like $out, qr/--label 'NW= %L%n%R \@1' --mark/, 'files side by side: beside the number at the top';
     like $out, $mark, 'files side by side: the marks';
-    like nup('-L -V script/nup'), qr/--label NW= %L%n%R \@1 --mark/, '-L -V';
+    like nup('-L -V script/nup'), qr/--label 'NW= %L%n%R \@1' --mark/, '-L -V';
     unlike nup('script/nup'), qr/%[LR]|--mark/, 'no mark without -L';
     unlike nup('script/nup cpanfile'), qr/%[LR]|--mark/, 'no mark without -L, two files';
     unlike nup('-L -F script/nup'), qr/%[LR]|--mark/, 'no mark when -L is turned off';
-    like nup('-L --no-page-number script/nup'), qr/--label S= %L%R  --mark/,
+    like nup('-L --no-page-number script/nup'), qr/--label 'S= %L%R ' --mark/,
         'the marks without the page number';
-    like nup('-L --no-page-number script/nup cpanfile'), qr/--label NW= %L%R \@1 --mark/,
+    like nup('-L --no-page-number script/nup cpanfile'), qr/--label 'NW= %L%R \@1' --mark/,
         'the marks without the number, files side by side';
 };
 
@@ -329,9 +350,9 @@ subtest 'highlight' => sub {
         like nup_highlight('--hi=sourcehighlight script/nup'),
             qr/--highlight=sourcehighlight /, '--hi=sourcehighlight';
         like nup_highlight('--no-hi script/nup'),
-            qr{-Mup --filename --label S= %n/%N  -- ansicolumn script/nup$}, '--no-hi';
+            qr{-Mup --filename --label 'S= %n/%N ' -- ansicolumn script/nup$}, '--no-hi';
         like nup_highlight('--hi=sourcehighlight --no-hi script/nup'),
-            qr{-Mup --filename --label S= %n/%N  -- ansicolumn script/nup$},
+            qr{-Mup --filename --label 'S= %n/%N ' -- ansicolumn script/nup$},
             '--no-hi after --hi=NAME';
         # sky and gnu are the short names of the highlighters, given as they are
         like nup_highlight('--hi=sky script/nup'), qr/--highlight=sky /, '--hi=sky';
@@ -393,7 +414,7 @@ subtest 'column-opts option' => sub {
     like nup('--ac -w 100 -- -C2 cpanfile'),
         qr/-C 2 .* -w 100 -- ansicolumn cpanfile$/, '--ac is --column-opts';
     like nup('-L --column-opts --mark LEFT=x -- cpanfile'),
-        qr/--mark LEFT_END=.* --mark LEFT=x -- ansicolumn cpanfile$/, 'after the marks of nup';
+        qr/--mark 'LEFT_END=.* --mark LEFT=x -- ansicolumn cpanfile$/, 'after the marks of nup';
     unlike nup('--column-opts -L -- cpanfile'), qr/--label NW/, '-L in it is not --lateral of nup';
     like nup('cpanfile -w 100'), qr/-w 100 .*-- ansicolumn cpanfile$/, 'options after the files are for nup';
 };
@@ -408,6 +429,109 @@ subtest 'options after the file names' => sub {
     like nup('cpanfile --tabstop 4'), qr/nup: .*--ac/, 'with a word on --ac';
     like nup('ls -l -C 2'), qr/-- ls -l -C 2$/, 'the arguments of a command are left';
     like nup('- -L'), qr/-Mup .* -L .*-- ansicolumn -$/, 'after the standard input';
+};
+
+# nup with stdout and stderr apart, without the highlight; up.pm of
+# this distribution is the one optex runs
+sub nup_debug {
+    my @args = @_;
+    require File::Temp;
+    my $err = File::Temp->new;
+    local $ENV{PERL5LIB} = join ':', File::Spec->rel2abs('lib'), $ENV{PERL5LIB} // ();
+    my $pid = open(my $fh, '-|') // die "open: $!\n";
+    if ($pid == 0) {
+        open STDERR, '>', $err->filename or die;
+        open STDIN, '<', '/dev/null' or die;
+        exec $script, '--no-highlight', @args;
+        exit 1;
+    }
+    my $out = do { local $/; <$fh> } // '';
+    close $fh;
+    open my $efh, '<', $err->filename or die;
+    my $errout = do { local $/; <$efh> } // '';
+    ($out, $errout);
+}
+
+# -d tells what nup decides on stderr, and -n prints the command; with
+# both, up.pm tells its decisions and its pipeline, and nothing runs
+subtest 'debug and dryrun' => sub {
+    my($out, $err) = nup_debug('-dn', 'script/nup');
+    like $err, qr/^debug: mode=file view \(a file: script\/nup\)$/m, 'the mode';
+    like $err, qr/^debug: files=script\/nup$/m, 'the files';
+    like $err, qr/^debug: highlight=off$/m, 'the highlight';
+    like $err, qr/^args: '--no-highlight'$/m, 'the arguments one by one';
+    like $err, qr/^up_opts: '--filename'$/m, 'up_opts one by one';
+    unlike $err, qr/^debug: command:/m, 'no command at level 1';
+    like $out, qr/\Aoptex .*-Mup .*-- ansicolumn script\/nup\n/, 'the command of nup';
+    unlike $out, qr/\A.*--dryrun/, 'as it would be run';
+    like $out, qr/\nansicolumn .*script\/nup/, 'the pipeline of up.pm after it';
+    like $err, qr/^debug: .*cols=/m, 'the decisions of up.pm';
+
+    ($out, $err) = nup_debug('-dn', 'date');
+    like $err, qr/^debug: mode=command \(date is a command\)$/m, 'command mode';
+    like $err, qr/^debug: command=date alias=-$/m, 'the command';
+    like $out, qr/\ndate \\\n    \| ansicolumn/, 'its pipeline';
+
+    ($out, $err) = nup_debug('-dn', '-e', 'script/nup');
+    like $err, qr/^debug: mode=command \(-e\)$/m, 'command mode by -e';
+
+    ($out, $err) = nup_debug('-n', 'script/nup');
+    is $err, '', '-n alone: no debug';
+    unlike $out, qr/\nansicolumn/, '-n alone: up.pm is not run';
+
+    ($out, $err) = nup_debug('-n', '-L', 'script/nup');
+    like $out, qr/--label 'S= %L%n\/%N%R '/, '-n: quoted';
+    {
+        local $ENV{LINE} = $out;
+        my $argv = `bash -c 'eval "set -- \$LINE"; printf "[%s]" "\$@"'`;
+        like $argv, qr/\[--label\]\[S= %L%n\/%N%R \]/, '-n: pastes back into a shell';
+    }
+
+    ($out, $err) = nup_debug('-dn', '--geometry');
+    like $out, qr/\Aoptex .*--geometry .*-- ansicolumn\n\z/, '--geometry: the command only';
+    like $err, qr/^debug: term=/m, '--geometry: the decisions of up.pm';
+    ($out, $err) = nup_debug('-d', '--geometry');
+    like $out, qr/\A\d+ \d+ tty\n\z/, '-d --geometry: the size';
+    like $err, qr/^debug: term=/m, '-d --geometry: the decisions of up.pm';
+
+    {
+        local $ENV{NUP_OPTS} = '-d';
+        ($out, $err) = nup_debug('-dn', 'script/nup');
+        like $err, qr/^debug: command: optex/m, 'NUP_OPTS=-d with -d: level 2';
+    }
+
+    # textconv converts the files in its finalize: it is not run by -dn
+    {
+        require File::Temp;
+        my $dir = File::Temp::tempdir(CLEANUP => 1);
+        open my $fh, '>', "$dir/x.pdf" or die; close $fh;
+        ($out, $err) = nup_debug('-dn', "$dir/x.pdf");
+        like $out, qr/\Aoptex -Mtextconv -Mup /, 'textconv: in the command of nup';
+        like $out, qr/\nansicolumn .*\Q$dir\E\/x\.pdf \\\n/, 'textconv: the file in the pipeline';
+        like $err, qr/^debug: textconv=-Mtextconv .*not run by -n/m, 'textconv: told';
+    }
+
+    # the arguments of the command are left as they are
+    ($out, $err) = nup_debug('-dn', 'echo', '-Mup', '-Mtextconv');
+    like $out, qr/\necho -Mup -Mtextconv \\\n/, 'the arguments of the command';
+
+    # without optex: bash and getoptlong.sh alone in PATH
+    {
+        require File::Temp;
+        my $bin = File::Temp::tempdir(CLEANUP => 1);
+        for my $cmd (qw(bash getoptlong.sh)) {
+            # looked for in PATH: command -v is not a program everywhere
+            my($path) = grep { -x } map { "$_/$cmd" } split /:/, $ENV{PATH};
+            symlink $path // die("$cmd: not found\n"), "$bin/$cmd" or die "$cmd: $!";
+        }
+        local $ENV{PATH} = "$bin:/usr/bin:/bin";
+        SKIP: {
+            skip 'optex in /usr/bin or /bin', 2 if grep { -x "$_/optex" } qw(/usr/bin /bin);
+            ($out, $err) = nup_debug('-dn', 'script/nup');
+            like $out, qr/\Aoptex .*-- ansicolumn script\/nup\n\z/, 'without optex: the command of nup';
+            like $err, qr/^debug: optex not found/m, 'without optex: told';
+        }
+    }
 };
 
 done_testing;

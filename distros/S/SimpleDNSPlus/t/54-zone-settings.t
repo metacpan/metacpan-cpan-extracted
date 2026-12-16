@@ -29,6 +29,7 @@ my $DAY = '20260101';
 # for one.
 my %V1_SERVER = (
   '5.0' => { client => [],            group     => 7 },
+  '5.1' => { client => [],            is_recent => 1 },
   '5.2' => { client => [],            is_recent => 1 },
   '5.3' => { client => [],            is_recent => 1 },
   '6.0' => { client => [],            is_recent => 1 },
@@ -228,7 +229,7 @@ sub v1_group_of_a_primary_zone {
     is_deeply($dns->zone($ZONE), { %settings, Suspended => 1 },     'it is suspended');
   }
 
-  # Sent again, a suspended zone is resumed by 5.2 and left as it was by 6.0 and 8.0.
+  # Sent again, a suspended zone is resumed by 5.2 and left as it was by 5.1, 6.0 and 8.0.
   $asked->();
   $dns->update_zone($ZONE, Group => 0);
   is_deeply(

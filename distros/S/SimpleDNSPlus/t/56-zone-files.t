@@ -27,6 +27,7 @@ my $FIRST_SERIAL   = $FILES->first_serial;
 # and gives back the zone file it was sent as it was sent.
 my %SERVER = (
   '5.0' => {},
+  '5.1' => { is_recent => 1 },
   '5.2' => { is_recent => 1 },
   '5.3' => { is_recent => 1 },
   '6.0' => { is_recent => 1, is_modern => 1 },

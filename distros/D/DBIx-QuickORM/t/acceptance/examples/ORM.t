@@ -84,7 +84,7 @@ do_for_pg {
     my ($db) = @_;
     my ($dsn, $user, $pass) = ($db->connect_string, $db->username, $db->password);
 
-    # new: deploy
+    # new: build_schema
     {
         my $orm = My::ORM->new(
             credentials => {
@@ -92,10 +92,10 @@ do_for_pg {
                 user => $user,
                 pass => $pass,
             },
-            deploy => 1,
+            build_schema => 1,
         );
 
-        ok($orm->db_map->table_ref('posts'), "deploy creates the schema, then scans it");
+        ok($orm->db_map->table_ref('posts'), "build_schema creates the schema, then scans it");
     }
 
     # SYNOPSIS

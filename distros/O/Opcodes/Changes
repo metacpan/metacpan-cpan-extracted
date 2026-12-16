@@ -1,6 +1,13 @@
 -*- change-log -*-
 Based on CORE Opcode-1.16
 
+0.17	2026-12-16 rurban
+	* added OA_METHOP and OA_UNOP_AUX (5.22), documented the classes 14, 15
+	* fixed opflags OA_MAYSCALAR for the T ops. OA_TARGLEX is 16 since
+	  5.13.5, the former OA_RETINTEGER.
+	* maybranch: added argdefelem cmpchain_and entertrycatch catch
+	  helemexistsor anywhile paramtest, and iter since 5.27.3
+
 0.16	2025-09-08 rurban
 	* improved make release target and CI
 

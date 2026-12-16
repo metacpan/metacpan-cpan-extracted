@@ -5,16 +5,16 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.3.1';
+our $VERSION = '2.4.1';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn
-    is_bot is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
+    is_bot is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent is_place
 );
 # Each flag's detail: an object, or for Web IP a list of the web servers found.
 our @DETAILS = qw(
     vpn tor relay resproxy dcproxy mobproxy ispproxy pubproxy hosting cdn bot carrier satellite ssh smtp
-    web dns_resolver bittorrent
+    web dns_resolver bittorrent place
 );
 # Where the address is and who holds it, copied as served: objects, and the
 # reverse-DNS hostname's string.
@@ -168,12 +168,12 @@ not carry it. An ISP proxy is a proxy server in a datacenter, on address space a
 internet service provider registers or announces, so you can treat it apart from
 a datacenter proxy (C<is_dcproxy>).
 
-=head2 is_bot, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent
+=head2 is_bot, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent, is_place
 
 On a paid plan that includes them: C<1>, C<0>, or C<undef> on an answer of the basics, which does
 not carry them.
 
-=head2 vpn, tor, relay, resproxy, dcproxy, mobproxy, ispproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent
+=head2 vpn, tor, relay, resproxy, dcproxy, mobproxy, ispproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent, place
 
 The detail behind each flag, as plain hash references (C<web> an array reference
 of the web servers found), or C<undef> when your plan omits them. The basics
@@ -186,6 +186,12 @@ C<provider_name>), the first and last day it was listed (C<first_seen>,
 C<last_seen>) and how sure we are (C<confidence>: C<high>, C<medium> or C<low>,
 and a value the API adds later as served); it carries no hit counts, and is
 empty when C<is_ispproxy> is false.
+C<is_place> says the address's range serves a place, such as an airport, a hotel or
+a campus, on a paid plan that includes it, and C<place> names it (C<category>,
+C<name>, C<brand>, C<city>, C<country>, C<iata> and C<confidence>, and the
+place's own C<latitude> and C<longitude> on a paid plan that includes them). A
+point the API does not know is C<undef>, never C<0>; C<place> is empty when
+C<is_place> is false.
 
 =head2 location, asn, hostname
 

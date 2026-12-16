@@ -45,6 +45,7 @@ $JAR = bless( {
     file => $output,
     autosave => ( $mode ne 'disabled' ),
     _autosave_ready => ( $mode ne 'not_ready' ),
+    _autosave_pid => $$,
     _autosaved => 0,
 }, 'Cookie::Jar::AutosaveEndProbe' );
 my $addr = refaddr( $JAR );

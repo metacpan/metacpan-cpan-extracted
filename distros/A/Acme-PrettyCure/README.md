@@ -77,7 +77,7 @@ say $work->title;                   # Heart Catch Precure
 
 - `class` / `field` / `method` / `ADJUST` / `:isa` / `:param`（5.38、試験的）
 
-    [Acme::PrettyCure::Girl](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AGirl)、[Acme::PrettyCure::Team](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ATeam)、[Acme::PrettyCure::Work](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AWork)、[Acme::PrettyCure::Fairy](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AFairy)、[Acme::PrettyCure::SuperMove](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ASuperMove)、[Acme::PrettyCure::Image](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AImage) と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに `Team` を `:isa` で継いだクラス（futari / each / chain）
+    [Acme::PrettyCure::Girl](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AGirl)、[Acme::PrettyCure::Team](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ATeam)、[Acme::PrettyCure::Work](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AWork)、[Acme::PrettyCure::Fairy](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AFairy)、[Acme::PrettyCure::SuperMove](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3ASuperMove)、[Acme::PrettyCure::Style](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AStyle)、[Acme::PrettyCure::Ensemble](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AEnsemble)（必殺技とスタイルが `:isa` で継ぐ）、[Acme::PrettyCure::Image](https://metacpan.org/pod/Acme%3A%3APrettyCure%3A%3AImage) と、キャラクターごとのクラス。作品ごとの変身の流れは、ロールの代わりに `Team` を `:isa` で継いだクラス（futari / each / chain）
 
 - `field :reader`、フィールドの初期値での `__CLASS__`（5.40）
 
@@ -254,6 +254,12 @@ docker run --rm -it ghcr.io/kan/p5-acme-prettycure --lang en girls Smile
     ```
     docker run --rm -it -v precure-cache:/home/precure/.cache ghcr.io/kan/p5-acme-prettycure image CureBlack
     ```
+
+イメージは distroless（`gcr.io/distroless/base-debian13`）の上に Perl を置いたもので、シェルが無い。`--entrypoint sh` では中に入れないので、中を調べるときは `--entrypoint perl` を使う。
+
+```
+docker run --rm --entrypoint perl ghcr.io/kan/p5-acme-prettycure -MAcme::PrettyCure -E 'say Acme::PrettyCure->VERSION'
+```
 
 # I18N
 

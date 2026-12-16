@@ -2,7 +2,7 @@ package Crypt::OpenPGP::Certificate;
 use strict;
 use warnings;
 
-our $VERSION = '1.23'; # VERSION
+our $VERSION = '1.24'; # VERSION
 
 use Crypt::OpenPGP::S2k;
 use Crypt::OpenPGP::Key::Public;

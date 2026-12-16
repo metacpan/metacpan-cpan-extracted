@@ -232,7 +232,7 @@ do_for_pg {
         sub inflate { $_[1] }
         sub deflate { $_[1] }
 
-        # as JSON does: decoding beats deep-copying the decoded data
+        # the JSON type returns 1, since decoding beats deep-copying the decoded data
         sub inflate_on_each_read { 1 }
 
         package main;
@@ -291,7 +291,7 @@ do_for_pg {
         sub inflate { $_[1] }
         sub deflate { $_[1] }
 
-        # as UUID does: a UUID string in a where() matches a binary(16) column too
+        # the UUID type returns 1, so a UUID string in a where() matches a binary(16) column too
         sub deflate_in_queries { 1 }
 
         package main;
@@ -326,7 +326,7 @@ do_for_pg {
         sub inflate { my ($class, $raw,   $field) = @_; ($field->{affinity} // '') eq 'binary' ? unpack('H*', $raw) : $raw }
         sub deflate { my ($class, $value, $field) = @_; ($field->{affinity} // '') eq 'binary' ? pack('H*', $value) : $value }
 
-        # as UUID does: inflate changes binary values only
+        # the UUID type's rule: inflate changes binary values only
         sub inflate_is_identity {
             my ($class, $field) = @_;
             return ($field->{affinity} // '') ne 'binary';

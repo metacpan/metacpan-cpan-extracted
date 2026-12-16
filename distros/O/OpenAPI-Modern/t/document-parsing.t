@@ -2032,4 +2032,146 @@ subtest 'encoding contentTypes' => sub {
   );
 };
 
+subtest 'more OpenAPI dialect schema tests' => sub {
+  my $thing = 'foo';
+  my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+openapi => '3.2.0',
+info => { title => 'Test API', version => '1.2.3' },
+components => { schemas => { my_schema => { examples => [ bless(\$thing, 'Foo') ] } } },
+  });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/examples/0',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/examples/0'),
+        error => 'got Foo, not one of null, boolean, number, string, object, array',
+      },
+    ],
+    'error in "example" is detected',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      openapi => '3.2.0',
+      info => { title => 'Test API', version => '1.2.3' },
+      components => { schemas => { my_schema => { externalDocs => { url => 'http://example.com/foobar\.txt' } } } },
+    });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/externalDocs/url',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/externalDocs/url'),
+        error => 'not a valid uri-reference string',
+      },
+    ],
+    'error in "externalDocs" is detected',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      openapi => '3.1.2',
+      info => { title => 'Test API', version => '1.2.3' },
+      components => { schemas => { my_schema => { xml => { nodeType => 'wrapped' } } } },
+    });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/xml/nodeType',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/xml/nodeType'),
+        error => 'property is not permitted',
+      },
+    ],
+    '"nodeType" is not recognized in 3.1',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      openapi => '3.2.1',
+      info => { title => 'Test API', version => '1.2.3' },
+      components => { schemas => { my_schema => { xml => { nodeType => {} } } } },
+    });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/xml/nodeType',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/xml/nodeType'),
+        error => 'nodeType is not a string',
+      },
+    ],
+    '"nodeType" must be a string',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      openapi => '3.2.1',
+      info => { title => 'Test API', version => '1.2.3' },
+      components => { schemas => { my_schema => { xml => { namespace => 'http://example.com/foobar\.txt' } } } },
+    });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/xml/namespace',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/xml/namespace'),
+        error => 'not a valid uri string',
+      },
+    ],
+    '"namespace" must be a uri',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      openapi => '3.2.1',
+      info => { title => 'Test API', version => '1.2.3' },
+      components => { schemas => { my_schema => { xml => {
+        attribute => true,
+        wrapped => false,
+        nodeType => 'foo',
+      } } } },
+    });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/xml/nodeType',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/xml/nodeType'),
+        error => 'value does not match allowed values',
+      },
+      {
+        keywordLocation => '/components/schemas/my_schema/xml/attribute',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/xml/attribute'),
+        error => 'value should not be present when nodeType is present',
+      },
+      {
+        keywordLocation => '/components/schemas/my_schema/xml/wrapped',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/xml/wrapped'),
+        error => 'value should not be present when nodeType is present',
+      },
+    ],
+    'nodeType and deprecated fields are validated',
+  );
+};
+
 done_testing;

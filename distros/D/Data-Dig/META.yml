@@ -7,7 +7,7 @@ build_requires:
   Test::More: '0.96'
 configure_requires:
   ExtUtils::MakeMaker: '0'
-dynamic_config: 1
+dynamic_config: 0
 generated_by: 'ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
@@ -26,5 +26,5 @@ requires:
 resources:
   bugtracker: https://github.com/tmhall/perl-Data-Dig/issues
   repository: https://github.com/tmhall/perl-Data-Dig.git
-version: '0.026'
+version: '0.027'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

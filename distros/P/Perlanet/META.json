@@ -30,6 +30,7 @@
             "MooseX::ConfigFromFile" : "0",
             "Test::More" : "0",
             "Test::Warnings" : "0",
+            "XML::LibXML" : "0",
             "XML::OPML::SimpleGen" : "0"
          }
       },
@@ -59,6 +60,7 @@
             "MooseX::ConfigFromFile" : "0",
             "MooseX::Traits" : "0",
             "Template" : "0",
+            "URI" : "0",
             "URI::Fetch" : "0",
             "XML::Feed" : "0.22",
             "YAML" : "0",
@@ -70,7 +72,7 @@
    "provides" : {
       "Perlanet" : {
          "file" : "lib/Perlanet.pm",
-         "version" : "v3.3.5"
+         "version" : "v3.4.0"
       },
       "Perlanet::Entry" : {
          "file" : "lib/Perlanet/Entry.pm"
@@ -124,6 +126,6 @@
          "web" : "https://github.com/davorg-cpan/perlanet"
       }
    },
-   "version" : "v3.3.5",
+   "version" : "v3.4.0",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -42,7 +42,7 @@ use PPI::Document::Normalized ();
 use PPI::Normal::Standard     ();
 use PPI::Singletons           '%LAYER';
 
-our $VERSION = '1.292';
+our $VERSION = '1.293';
 
 # With the registration mechanism in place, load in the main set of
 # normalization methods to initialize the store.
@@ -66,7 +66,9 @@ Provide a set of key/value pairs, where the key is the full name of the
 function (in string form), and the value is the layer (see description
 of the layers above) in which it should be run.
 
-Returns true if all functions are registered, or C<undef> on error.
+Functions that are already registered keep their layer and are skipped.
+
+Returns true, or dies if a function name or layer is invalid.
 
 =cut
 
@@ -81,15 +83,13 @@ sub register {
 				or Carp::croak("Bad function name provided to PPI::Normal");
 		}
 
-		# Has it already been added?
-		if ( List::Util::any { $_ eq $function } map @{$_}, values %LAYER ) {
-			return 1;
-		}
-
 		# Check the layer to add it to
 		my $layer = shift;
-		defined $layer and $layer =~ /^(?:1|2)$/
-			or Carp::croak("Bad layer provided to PPI::Normal");
+		Carp::croak("Bad layer provided to PPI::Normal")
+		  if not defined $layer or $layer !~ /^(?:1|2)$/;
+
+		# Has it already been added?
+		next if List::Util::any { $_ eq $function } map @{$_}, values %LAYER;
 
 		# Add to the layer data store
 		push @{ $LAYER{$layer} }, $function;

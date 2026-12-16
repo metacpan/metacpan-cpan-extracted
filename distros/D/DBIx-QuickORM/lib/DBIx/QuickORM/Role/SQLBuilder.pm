@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::SQLBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Role::Tiny;
 
@@ -12,21 +12,21 @@ use Role::Tiny;
 
 =head1 NAME
 
-DBIx::QuickORM::Role::SQLBuilder - The role an SQL builder composes.
+DBIx::QuickORM::Role::SQLBuilder - The role composed by SQL builders.
 
 =head1 DESCRIPTION
 
 An SQL builder turns a handle's request into the SQL of a C<SELECT>,
-C<COUNT>, C<UPDATE>, or C<DELETE>. The ORM uses
-L<DBIx::QuickORM::SQLBuilder::SQLAbstract> as its SQL builder unless you give
-it another class that composes this role.
+C<COUNT>, C<UPDATE>, or C<DELETE>. L<DBIx::QuickORM::SQLBuilder::SQLAbstract>
+is the default SQL builder. To replace it, pass another class or object that
+composes this role as C<sql_builder> to C<new()> on the ORM.
 
 =head1 SYNOPSIS
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
 
-This builder tags each C<SELECT> and hands everything to the default
+This builder tags each C<SELECT> and passes everything else on to the default
 builder:
 
 =for highlighter language=perl
@@ -71,7 +71,7 @@ Each method returns SQL and binds, and runs nothing.
 
 =item 2.
 
-A bind is C<[$field, $value]>. The field decides how the value is bound. If the field is undef, the value is bound without a type.
+A bind is C<[$field, $value]>. The value is bound with the type of that field. If the field is undef, the value is bound without a type.
 
 =item 3.
 
@@ -83,11 +83,11 @@ Value markers (L<DBIx::QuickORM::Value>) must work as values in a C<where>.
 
 =item 5.
 
-A builder should render the C<WHERE> through the request's C<where_builders> (L<DBIx::QuickORM::Role::WhereBuilder>). A builder that ignores them renders every C<where> itself.
+A builder should render the C<WHERE> through the request's C<where_builders> (L<DBIx::QuickORM::Role::WhereBuilder>). If a builder ignores them, it has to render every form of C<where> itself.
 
 =item 6.
 
-Single-row operations write their own SQL and skip the builder. These are C<insert()>, and C<update()> and C<delete()> on a row.
+The ORM writes the SQL for some operations itself and does not call the builder, such as C<insert()>, C<insert_many()>, and C<find()> on the ORM, and C<update()>, C<delete()>, and C<refresh()> on a row.
 
 =item 7.
 
@@ -123,19 +123,19 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =over 4
 
-=item * fields => \@names - Optional: Field names, or a hashref of output names to a field name, an C<sql()> marker, or C<[$FUNC, $field]>. Without it, the select names every field.
+=item * fields => \@names - Optional: Field names, or a hashref of output names to a field name, an C<sql()> marker, or C<[$FUNC, $field]>. The default is every field of the source.
 
 =item * where => $where - Optional: The condition.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
-=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders, and used for C<having>.
+=item * arrays_as => $as - Optional: Controls how an arrayref of values for one field is written, C<'in'> or C<'or'>. The builder passes it on to the where builders, and uses it for C<having>.
 
 =item * group_by => \@fields - Optional: Field names.
 
 =item * having => $having - Optional: A condition in the C<where> syntax.
 
-=item * order_by => $order - Optional: The order, which may name output names.
+=item * order_by => $order - Optional: The order. It may refer to the output names given in C<fields>.
 
 =item * limit => $n - Optional: A non-negative integer.
 
@@ -143,7 +143,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =back
 
-A handle asks for a select like this:
+A handle calls C<select()> like this:
 
     my $h = $orm->handle('users')
         ->fields(['name'])
@@ -153,7 +153,7 @@ A handle asks for a select like this:
 
     my @bobs = $h->all;
 
-    # The handle asks the SQL builder for this:
+    # The handle makes this call to the SQL builder:
     my ($sql, $binds) = $orm->sql_builder->select(
         $h->source,
         $orm->connection->dialect,
@@ -203,13 +203,13 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
-=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders.
+=item * arrays_as => $as - Optional: Controls how an arrayref of values for one field is written, C<'in'> or C<'or'>. The builder passes it on to the where builders.
 
 =back
 
     my $n = $orm->handle('users')->where({name => 'Bob'})->count;
 
-    # The handle asks the SQL builder for this:
+    # The handle makes this call to the SQL builder:
     my ($sql, $binds) = $orm->sql_builder->count(
         $orm->handle('users')->source,
         $orm->connection->dialect,
@@ -246,7 +246,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
-=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders.
+=item * arrays_as => $as - Optional: Controls how an arrayref of values for one field is written, C<'in'> or C<'or'>. The builder passes it on to the where builders.
 
 =back
 
@@ -255,7 +255,7 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
     my $h = $orm->handle('posts')->where({id => 7});
     $h->update({views => sql('views + ?', 1)});
 
-    # The handle asks the SQL builder for this:
+    # The handle makes this call to the SQL builder:
     my ($sql, $binds) = $orm->sql_builder->update(
         $h->source,
         $orm->connection->dialect,
@@ -281,7 +281,7 @@ Other values arrive deflated by their field's type.
 
 =item ($sql, \@binds) = $builder->delete($source, $dialect, where => $where, where_builders => \@builders)
 
-Returns a C<DELETE> of the rows the C<where> matches.
+Returns a C<DELETE> for the rows matched by the C<where>.
 
 B<Arguments:>
 
@@ -303,13 +303,13 @@ $dialect - Required: A L<DBIx::QuickORM::Dialect>.
 
 =item * where_builders => \@builders - Optional: The where builders to render C<where> through.
 
-=item * arrays_as => $as - Optional: C<'in'> or C<'or'>, passed on to the where builders.
+=item * arrays_as => $as - Optional: Controls how an arrayref of values for one field is written, C<'in'> or C<'or'>. The builder passes it on to the where builders.
 
 =back
 
     $orm->handle('posts')->where({views => 0})->delete;
 
-    # The handle asks the SQL builder for this:
+    # The handle makes this call to the SQL builder:
     my ($sql, $binds) = $orm->sql_builder->delete(
         $orm->handle('posts')->source,
         $orm->connection->dialect,
@@ -340,7 +340,7 @@ B<Arguments:>
         ->where({name => 'Bob'})
         ->or({name => 'Ann'});
 
-    # The handle asks the SQL builder for this:
+    # The handle makes this call to the SQL builder:
     my $where = $orm->sql_builder->combine_where(
         op    => 'or',
         left  => {name => 'Bob'},

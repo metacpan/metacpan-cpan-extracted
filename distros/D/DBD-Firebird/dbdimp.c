@@ -1044,6 +1044,708 @@ static const struct {
 #define HAVE_FB_TIMEOUT 1
 #endif
 
+#define IB_NO_SCROLL_MSG "scrollable cursors need DBD::Firebird built with firebird/fb_c_api.h (in the Linux and macOS kits of Firebird 5.0.2 and later)"
+
+/*
+ * Scrollable cursors (fb_scrollable) need the object-oriented API, which a C
+ * program reaches through fb_c_api.h (in the Firebird 5.0.2 and later kits).
+ * The statement stays a legacy handle: fb_get_statement_interface() gives its
+ * IStatement, openCursor() opens the cursor, and each row is copied from the
+ * message buffer to the out_sqlda, so the usual conversion code reads it.
+ */
+#if defined(__has_include) && !defined(IB_NO_FB_C_API)
+#  if __has_include(<firebird/fb_c_api.h>)
+#    include <firebird/fb_c_api.h>
+#    define HAVE_FB_C_API 1
+#  elif __has_include(<fb_c_api.h>)
+#    include <fb_c_api.h>
+#    define HAVE_FB_C_API 1
+#  endif
+#endif
+
+#ifdef HAVE_FB_C_API
+
+static struct IMaster *ib_master(void)
+{
+    static struct IMaster *master = NULL;
+    if (!master)
+        master = fb_get_master_interface();
+    return master;
+}
+
+/* an error in an IStatus: record it on the handle, as for a status vector */
+static int ib_oo_error(SV *h, struct IStatus *st)
+{
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    const intptr_t *e;
+    int i = 0;
+
+    if (!(IStatus_getState(st) & IStatus_STATE_ERRORS))
+        return FALSE;
+
+    e = IStatus_getErrors(st);
+    while (e[i] != isc_arg_end && i < ISC_STATUS_LENGTH - 4)
+    {
+        int n = (e[i] == isc_arg_cstring) ? 3 : 2;
+        int k;
+        for (k = 0; k < n; k++, i++)
+            status[i] = (ISC_STATUS) e[i];
+    }
+    status[i] = isc_arg_end;
+    if (status[0] != isc_arg_gds)       /* never empty: ib_error_check */
+    {
+        status[0] = isc_arg_gds; status[1] = isc_random; status[2] = isc_arg_end;
+    }
+    ib_error_check(h, status);
+    return TRUE;
+}
+
+/* the message layout of an XSQLDA: the server's, with the types the driver
+   gave the XSQLVARs (binding a value may change one) */
+static struct IMessageMetadata *ib_sqlda_meta(SV *sth, struct IStatus *st,
+                                              struct IMessageMetadata *base,
+                                              XSQLDA *sqlda)
+{
+    struct IMetadataBuilder *b;
+    struct IMessageMetadata *meta;
+    int i;
+
+    b = IMessageMetadata_getBuilder(base, st);
+    if (ib_oo_error(sth, st))
+        return NULL;
+
+    for (i = 0; i < sqlda->sqld; i++)
+    {
+        XSQLVAR *var = &sqlda->sqlvar[i];
+        unsigned type = var->sqltype & ~1;
+
+        IMetadataBuilder_setType(b, st, i, type);
+        if (type != SQL_TEXT && type != SQL_VARYING)    /* else a charset */
+            IMetadataBuilder_setSubType(b, st, i, var->sqlsubtype);
+        IMetadataBuilder_setLength(b, st, i, var->sqllen);
+        IMetadataBuilder_setScale(b, st, i, var->sqlscale);
+        if (ib_oo_error(sth, st))
+        {
+            IMetadataBuilder_release(b);
+            return NULL;
+        }
+    }
+
+    meta = IMetadataBuilder_getMetadata(b, st);
+    IMetadataBuilder_release(b);
+    if (ib_oo_error(sth, st))
+        return NULL;
+    return meta;
+}
+
+/* the bytes of a value in a message, as in an XSQLVAR's sqldata */
+static unsigned ib_var_bytes(XSQLVAR *var)
+{
+    return var->sqllen + (((var->sqltype & ~1) == SQL_VARYING) ? 2 : 0);
+}
+
+/* close the scrollable cursor, if open */
+static void ib_scroll_close(SV *sth, imp_sth_t *imp_sth)
+{
+    if (imp_sth->scroll_rs)
+    {
+        struct IStatus *st = IMaster_getStatus(ib_master());
+        struct IResultSet *rs = (struct IResultSet *) imp_sth->scroll_rs;
+
+        /* an error (the transaction ended, which closed it) only leaves
+           the interface to release */
+        IResultSet_close(rs, st);
+        if (IStatus_getState(st) & IStatus_STATE_ERRORS)
+            IResultSet_release(rs);
+        IStatus_dispose(st);
+        imp_sth->scroll_rs = NULL;
+    }
+    if (imp_sth->scroll_meta)
+    {
+        IMessageMetadata_release((struct IMessageMetadata *) imp_sth->scroll_meta);
+        imp_sth->scroll_meta = NULL;
+    }
+    FREE_SETNULL(imp_sth->scroll_msg);
+    imp_sth->scroll_op = IB_SCROLL_NEXT;
+}
+
+/* execute: open the statement as a scrollable cursor */
+static int ib_scroll_open(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh)
+{
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    struct IStatus *st = IMaster_getStatus(ib_master());
+    struct IStatement *stmt = NULL;
+    struct ITransaction *tr = NULL;
+    struct IMessageMetadata *base, *in_meta = NULL, *out_meta = NULL;
+    unsigned char *in_msg = NULL;
+    struct IResultSet *rs = NULL;
+    int ok = FALSE, i;
+
+    fb_get_statement_interface(status, &stmt, &(imp_sth->stmt));
+    if (ib_error_check(sth, status))
+        goto done;
+    fb_get_transaction_interface(status, &tr, &(imp_dbh->tr));
+    if (ib_error_check(sth, status))
+        goto done;
+
+    /* the parameters */
+    base = IStatement_getInputMetadata(stmt, st);
+    if (ib_oo_error(sth, st))
+        goto done;
+    if (imp_sth->in_sqlda && imp_sth->in_sqlda->sqld > 0)
+    {
+        in_meta = ib_sqlda_meta(sth, st, base, imp_sth->in_sqlda);
+        IMessageMetadata_release(base);
+        if (!in_meta)
+            goto done;
+        Newxz(in_msg, IMessageMetadata_getMessageLength(in_meta, st), unsigned char);
+        for (i = 0; i < imp_sth->in_sqlda->sqld; i++)
+        {
+            XSQLVAR *var = &imp_sth->in_sqlda->sqlvar[i];
+            short *null = (short *) (in_msg + IMessageMetadata_getNullOffset(in_meta, st, i));
+
+            if (!var->sqldata || (var->sqlind && *(var->sqlind) == -1))
+                *null = -1;
+            else
+                Copy(var->sqldata, in_msg + IMessageMetadata_getOffset(in_meta, st, i),
+                     ib_var_bytes(var), char);
+        }
+    }
+    else
+        in_meta = base;
+
+    /* the columns */
+    base = IStatement_getOutputMetadata(stmt, st);
+    if (ib_oo_error(sth, st))
+        goto done;
+    out_meta = ib_sqlda_meta(sth, st, base, imp_sth->out_sqlda);
+    IMessageMetadata_release(base);
+    if (!out_meta)
+        goto done;
+
+    rs = IStatement_openCursor(stmt, st, tr, in_meta, in_msg, out_meta,
+                               IStatement_CURSOR_TYPE_SCROLLABLE);
+    if (ib_oo_error(sth, st))
+        goto done;
+
+    imp_sth->scroll_rs   = rs;
+    imp_sth->scroll_meta = out_meta;
+    out_meta = NULL;
+    Newxz(imp_sth->scroll_msg,
+          IMessageMetadata_getMessageLength((struct IMessageMetadata *) imp_sth->scroll_meta, st),
+          unsigned char);
+    imp_sth->scroll_op = IB_SCROLL_NEXT;
+    ok = TRUE;
+
+done:
+    if (in_msg)
+        Safefree(in_msg);
+    if (in_meta)
+        IMessageMetadata_release(in_meta);
+    if (out_meta)
+        IMessageMetadata_release(out_meta);
+    if (tr)
+        ITransaction_release(tr);
+    if (stmt)
+        IStatement_release(stmt);
+    IStatus_dispose(st);
+    return ok;
+}
+
+/* fetch the row the cursor moves to into the out_sqlda: 0 a row, 100 none,
+   -1 an error */
+static int ib_scroll_fetch(SV *sth, imp_sth_t *imp_sth)
+{
+    struct IStatus *st = IMaster_getStatus(ib_master());
+    struct IResultSet *rs = (struct IResultSet *) imp_sth->scroll_rs;
+    struct IMessageMetadata *meta = (struct IMessageMetadata *) imp_sth->scroll_meta;
+    unsigned char *msg = imp_sth->scroll_msg;
+    int rc, i, result;
+
+    switch (imp_sth->scroll_op)
+    {
+        case IB_SCROLL_PRIOR:    rc = IResultSet_fetchPrior(rs, st, msg); break;
+        case IB_SCROLL_FIRST:    rc = IResultSet_fetchFirst(rs, st, msg); break;
+        case IB_SCROLL_LAST:     rc = IResultSet_fetchLast(rs, st, msg); break;
+        case IB_SCROLL_ABSOLUTE: rc = IResultSet_fetchAbsolute(rs, st, imp_sth->scroll_arg, msg); break;
+        case IB_SCROLL_RELATIVE: rc = IResultSet_fetchRelative(rs, st, imp_sth->scroll_arg, msg); break;
+        default:                 rc = IResultSet_fetchNext(rs, st, msg); break;
+    }
+    imp_sth->scroll_op = IB_SCROLL_NEXT;
+
+    if (ib_oo_error(sth, st))
+        result = -1;
+    else if (rc != IStatus_RESULT_OK)
+        result = 100;
+    else
+    {
+        for (i = 0; i < imp_sth->out_sqlda->sqld; i++)
+        {
+            XSQLVAR *var = &imp_sth->out_sqlda->sqlvar[i];
+            short null = *(short *) (msg + IMessageMetadata_getNullOffset(meta, st, i));
+
+            if (var->sqlind)
+                *(var->sqlind) = null ? -1 : 0;
+            if (!null)
+                Copy(msg + IMessageMetadata_getOffset(meta, st, i), var->sqldata,
+                     ib_var_bytes(var), char);
+        }
+        result = 0;
+    }
+    IStatus_dispose(st);
+    return result;
+}
+
+
+/*
+ * Batches (execute_array): the rows of a DML statement go to the server
+ * through an IBatch, many in one round trip (Firebird 4.0+). Each row is
+ * bound with ib_fill_isqlda as for execute and copied into the batch
+ * message. A batch runs in a savepoint: a server before 6.0 fails the whole
+ * batch on a conversion error (after applying the rows before it), so then
+ * the savepoint is rolled back and those rows are left to the caller, which
+ * executes them one by one.
+ */
+#define IB_BATCH_TEXT_LEN   255                 /* a value coerced to text */
+#define IB_BATCH_BUFFER     (16 * 1024 * 1024)  /* the batch buffer */
+#define IB_BATCH_FLUSH      (8 * 1024 * 1024)   /* execute when this full */
+#define IB_BATCH_SAVEPOINT  "DBD_FB_BATCH"
+
+typedef struct {
+    unsigned type, len, sub;
+    int      scale;
+    bool     coerced;
+} ib_batch_field;
+
+typedef struct {
+    struct IStatus           *st;
+    struct IStatement        *stmt;
+    struct ITransaction      *tr;
+    struct IBatch            *batch;
+    struct IMessageMetadata  *meta;
+    unsigned char            *msg;
+    unsigned                 msg_len;
+    ib_batch_field           *layout;       /* of the open batch */
+    ib_batch_field           *row;          /* of the row being added */
+    int                      *rows;         /* tuple index of each message */
+    int                      count;
+    int                      nfields;
+    AV                       *status;
+} ib_batch_run;
+
+static int ib_fill_isqlda(SV *sth, imp_sth_t *imp_sth, SV *param, SV *value,
+                          IV sql_type);
+
+/* a parameter in a batch message: as bound, but a value coerced to text
+   (a date given as a string) as VARCHAR(255), the same for every row */
+static int ib_batch_field_of(imp_sth_t *imp_sth, int i, ib_batch_field *f)
+{
+    XSQLVAR *var = &imp_sth->in_sqlda->sqlvar[i];
+    unsigned type = var->sqltype & ~1;
+    unsigned desc = imp_sth->in_desc ? (imp_sth->in_desc[i].sqltype & ~1) : type;
+
+    f->coerced = (type == SQL_TEXT && desc != SQL_TEXT);
+    if (f->coerced)
+    {
+        if (var->sqllen > IB_BATCH_TEXT_LEN)
+            return FALSE;
+        f->type = SQL_VARYING; f->len = IB_BATCH_TEXT_LEN; f->sub = 0; f->scale = 0;
+    }
+    else
+    {
+        f->type = type; f->len = var->sqllen; f->sub = var->sqlsubtype;
+        f->scale = var->sqlscale;
+    }
+    return TRUE;
+}
+
+/* the status vector of an IStatus; FALSE if it has no error */
+static int ib_oo_status(struct IStatus *st, ISC_STATUS *status)
+{
+    const intptr_t *e;
+    int i = 0;
+
+    if (!(IStatus_getState(st) & IStatus_STATE_ERRORS))
+        return FALSE;
+    e = IStatus_getErrors(st);
+    while (e[i] != isc_arg_end && i < ISC_STATUS_LENGTH - 4)
+    {
+        int n = (e[i] == isc_arg_cstring) ? 3 : 2, k;
+        for (k = 0; k < n; k++, i++)
+            status[i] = (ISC_STATUS) e[i];
+    }
+    status[i] = isc_arg_end;
+    if (status[0] != isc_arg_gds)
+    {
+        status[0] = isc_arg_gds; status[1] = isc_random; status[2] = isc_arg_end;
+    }
+    return TRUE;
+}
+
+/* the tuple_status entry of an error: [err, errstr, state] */
+static SV *ib_batch_error_sv(ISC_STATUS *status)
+{
+    AV *e = newAV();
+    char *msg = ib_error_decode(status);
+
+    av_push(e, newSViv(isc_sqlcode(status)));
+    av_push(e, newSVpv(msg ? msg : "batch error", 0));
+    av_push(e, newSVpvs("S1000"));
+    return newRV_noinc((SV *) e);
+}
+
+/* move an error of the handle (from binding a value) to the tuple_status */
+static SV *ib_batch_take_error(SV *sth, imp_sth_t *imp_sth)
+{
+    AV *e = newAV();
+
+    av_push(e, newSVsv(DBIc_ERR(imp_sth)));
+    av_push(e, newSVsv(DBIc_ERRSTR(imp_sth)));
+    av_push(e, newSVpvs("S1000"));
+    sv_setsv(DBIc_ERR(imp_sth), &PL_sv_undef);
+    sv_setpvs(DBIc_ERRSTR(imp_sth), "");
+    sv_setpvs(DBIc_STATE(imp_sth), "");
+    return newRV_noinc((SV *) e);
+}
+
+static void ib_batch_close(ib_batch_run *r)
+{
+    if (r->batch)
+    {
+        IBatch_close(r->batch, r->st);
+        if (IStatus_getState(r->st) & IStatus_STATE_ERRORS)
+            IBatch_release(r->batch);
+        IStatus_init(r->st);
+        r->batch = NULL;
+    }
+    if (r->meta)
+    {
+        IMessageMetadata_release(r->meta);
+        r->meta = NULL;
+    }
+    FREE_SETNULL(r->msg);
+    r->count = 0;
+}
+
+/* open a batch for the layout of r->row; FALSE (and imp_dbh->no_batch on a
+   server without batches) if it cannot be done */
+static int ib_batch_open(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh,
+                         ib_batch_run *r)
+{
+    struct IMessageMetadata *base;
+    struct IMetadataBuilder *b;
+    struct IXpbBuilder *pb;
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    int i;
+
+    base = IStatement_getInputMetadata(r->stmt, r->st);
+    if (IStatus_getState(r->st) & IStatus_STATE_ERRORS)
+        return FALSE;
+    b = IMessageMetadata_getBuilder(base, r->st);
+    IMessageMetadata_release(base);
+    if (IStatus_getState(r->st) & IStatus_STATE_ERRORS)
+        return FALSE;
+    for (i = 0; i < r->nfields; i++)
+    {
+        ib_batch_field *f = &r->row[i];
+        IMetadataBuilder_setType(b, r->st, i, f->type);
+        if (f->coerced)
+            IMetadataBuilder_setCharSet(b, r->st, i, 0);
+        else if (f->type != SQL_TEXT && f->type != SQL_VARYING)
+            IMetadataBuilder_setSubType(b, r->st, i, f->sub);
+        IMetadataBuilder_setLength(b, r->st, i, f->len);
+        IMetadataBuilder_setScale(b, r->st, i, f->scale);
+    }
+    if (!(IStatus_getState(r->st) & IStatus_STATE_ERRORS))
+        r->meta = IMetadataBuilder_getMetadata(b, r->st);
+    IMetadataBuilder_release(b);
+    if (IStatus_getState(r->st) & IStatus_STATE_ERRORS)
+        return FALSE;
+
+    pb = IUtil_getXpbBuilder(IMaster_getUtilInterface(ib_master()), r->st,
+                             IXpbBuilder_BATCH, NULL, 0);
+    IXpbBuilder_insertInt(pb, r->st, IBatch_TAG_MULTIERROR, 1);
+    IXpbBuilder_insertInt(pb, r->st, IBatch_TAG_RECORD_COUNTS, 1);
+    IXpbBuilder_insertInt(pb, r->st, IBatch_TAG_BUFFER_BYTES_SIZE, IB_BATCH_BUFFER);
+    r->batch = IStatement_createBatch(r->stmt, r->st, r->meta,
+                                      IXpbBuilder_getBufferLength(pb, r->st),
+                                      IXpbBuilder_getBuffer(pb, r->st));
+    IXpbBuilder_dispose(pb);
+    if (ib_oo_status(r->st, status))
+    {
+        /* Firebird 3: "feature is not supported" */
+        if (status[1] == isc_wish_list)
+            imp_dbh->no_batch = TRUE;
+        r->batch = NULL;
+        IStatus_init(r->st);
+        return FALSE;
+    }
+
+    r->msg_len = IMessageMetadata_getMessageLength(r->meta, r->st);
+    Newxz(r->msg, r->msg_len, unsigned char);
+    Copy(r->row, r->layout, r->nfields, ib_batch_field);
+    r->count = 0;
+    return TRUE;
+}
+
+static int ib_batch_savepoint(SV *sth, imp_dbh_t *imp_dbh, const char *sql)
+{
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+
+    isc_dsql_execute_immediate(status, &(imp_dbh->db), &(imp_dbh->tr), 0,
+                               (char *) sql, imp_dbh->sqldialect, NULL);
+    return !ib_error_check(sth, status);
+}
+
+/* execute the open batch and record a status for each of its rows; FALSE
+   on an error that ends the whole call (set on the handle) */
+static int ib_batch_flush(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh,
+                          ib_batch_run *r)
+{
+    struct IBatchCompletionState *cs;
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    int j;
+
+    if (!r->batch)
+        return TRUE;
+    if (r->count == 0)
+    {
+        ib_batch_close(r);
+        return TRUE;
+    }
+
+    if (!ib_batch_savepoint(sth, imp_dbh, "SAVEPOINT " IB_BATCH_SAVEPOINT))
+        return FALSE;
+
+    cs = IBatch_execute(r->batch, r->st, r->tr);
+    if (ib_oo_status(r->st, status))
+    {
+        /* the whole batch failed: undo the rows it applied, the caller
+           executes them one by one */
+        IStatus_init(r->st);
+        ib_batch_close(r);
+        return ib_batch_savepoint(sth, imp_dbh,
+                                  "ROLLBACK TO SAVEPOINT " IB_BATCH_SAVEPOINT);
+    }
+
+    for (j = 0; j < r->count; j++)
+    {
+        int state = IBatchCompletionState_getState(cs, r->st, j);
+        SV *sv;
+
+        if (state == IBatchCompletionState_EXECUTE_FAILED)
+        {
+            struct IStatus *es = IMaster_getStatus(ib_master());
+            IBatchCompletionState_getStatus(cs, r->st, es, j);
+            if (ib_oo_status(es, status))
+                sv = ib_batch_error_sv(status);
+            else
+                sv = newSViv(-1);
+            IStatus_dispose(es);
+        }
+        else
+            sv = newSViv(state >= 0 ? state : -1);  /* SUCCESS_NO_INFO: -1 */
+        av_store(r->status, r->rows[j], sv);
+    }
+    IBatchCompletionState_dispose(cs);
+    ib_batch_close(r);
+
+    return ib_batch_savepoint(sth, imp_dbh,
+                              "RELEASE SAVEPOINT " IB_BATCH_SAVEPOINT " ONLY");
+}
+
+#endif /* HAVE_FB_C_API */
+
+/* can execute_array send this statement's rows in batches? */
+int ib_batch_usable(SV *sth, imp_sth_t *imp_sth)
+{
+#ifdef HAVE_FB_C_API
+    D_imp_dbh_from_sth;
+    int i;
+
+    if (imp_dbh->no_batch || !imp_sth->stmt || !imp_sth->in_sqlda
+        || imp_sth->in_sqlda->sqld <= 0 || !imp_sth->in_desc
+        || imp_sth->dml_returning || imp_sth->dml_cursor
+        || imp_sth->auto_returning || imp_sth->timeout > 0)
+        return FALSE;
+    switch (imp_sth->type)
+    {
+        case isc_info_sql_stmt_insert:
+        case isc_info_sql_stmt_update:
+        case isc_info_sql_stmt_delete:
+            break;
+        default:
+            return FALSE;
+    }
+    /* BLOBs and arrays are written before the statement runs */
+    for (i = 0; i < imp_sth->in_sqlda->sqld; i++)
+    {
+        int t = imp_sth->in_desc[i].sqltype & ~1;
+        if (t == SQL_BLOB || t == SQL_ARRAY)
+            return FALSE;
+    }
+    return TRUE;
+#else
+    return FALSE;
+#endif
+}
+
+/*
+ * Execute the rows of tuples (an array of array refs) in batches. Returns
+ * an array of the same length: the rows each changed, an error
+ * [err, errstr, state], or undef for a row the caller must execute itself.
+ * NULL on an error that stops it all (set on the handle).
+ */
+AV *ib_batch_execute(SV *sth, imp_sth_t *imp_sth, AV *tuples)
+{
+#ifdef HAVE_FB_C_API
+    D_imp_dbh_from_sth;
+    ISC_STATUS status[ISC_STATUS_LENGTH];
+    ib_batch_run r;
+    SSize_t k, n = av_len(tuples) + 1;
+    int ok = TRUE, i;
+    SV *param = sv_2mortal(newSViv(0));
+
+    Zero(&r, 1, ib_batch_run);
+    r.status  = newAV();
+    av_extend(r.status, n > 0 ? n - 1 : 0);
+    sv_2mortal((SV *) r.status);
+    r.nfields = imp_sth->in_sqlda->sqld;
+
+    if (!imp_dbh->tr && !ib_start_transaction(sth, imp_dbh))
+        return NULL;
+
+    r.st = IMaster_getStatus(ib_master());
+    fb_get_statement_interface(status, &r.stmt, &(imp_sth->stmt));
+    if (!ib_error_check(sth, status))
+        fb_get_transaction_interface(status, &r.tr, &(imp_dbh->tr));
+    if (ib_error_check(sth, status))
+    {
+        ok = FALSE;
+        goto done;
+    }
+    Newx(r.layout, r.nfields, ib_batch_field);
+    Newx(r.row, r.nfields, ib_batch_field);
+    Newx(r.rows, n > 0 ? n : 1, int);
+
+    for (k = 0; k < n && !imp_dbh->no_batch; k++)
+    {
+        SV **tp = av_fetch(tuples, k, 0);
+        AV *t;
+        int bound = TRUE, fits = TRUE;
+
+        /* not an array of the right size: execute gives the error */
+        if (!tp || !SvROK(*tp) || SvTYPE(SvRV(*tp)) != SVt_PVAV
+            || av_len((AV *) SvRV(*tp)) + 1 != r.nfields)
+            continue;
+        t = (AV *) SvRV(*tp);
+
+        for (i = 0; i < r.nfields && bound; i++)
+        {
+            SV **vp = av_fetch(t, i, 0);
+            sv_setiv(param, i + 1);
+            bound = ib_fill_isqlda(sth, imp_sth, param, vp ? *vp : &PL_sv_undef, 0);
+        }
+        if (!bound)
+        {
+            av_store(r.status, k, ib_batch_take_error(sth, imp_sth));
+            continue;
+        }
+        Zero(r.row, r.nfields, ib_batch_field);     /* memcmp: no padding */
+        for (i = 0; i < r.nfields && fits; i++)
+            fits = ib_batch_field_of(imp_sth, i, &r.row[i]);
+        if (!fits)
+            continue;
+
+        /* another layout, or the buffer is full: run what is there */
+        if (r.batch
+            && (memcmp(r.row, r.layout, r.nfields * sizeof(ib_batch_field))
+                || (unsigned long) (r.count + 1) * r.msg_len > IB_BATCH_FLUSH))
+        {
+            if (!(ok = ib_batch_flush(sth, imp_sth, imp_dbh, &r)))
+                break;
+        }
+        if (!r.batch && !ib_batch_open(sth, imp_sth, imp_dbh, &r))
+        {
+            if (imp_dbh->no_batch)
+                break;
+            continue;
+        }
+
+        Zero(r.msg, r.msg_len, unsigned char);
+        for (i = 0; i < r.nfields; i++)
+        {
+            XSQLVAR *var = &imp_sth->in_sqlda->sqlvar[i];
+            unsigned char *to = r.msg + IMessageMetadata_getOffset(r.meta, r.st, i);
+            short *null = (short *) (r.msg + IMessageMetadata_getNullOffset(r.meta, r.st, i));
+
+            if (!var->sqldata || (var->sqlind && *(var->sqlind) == -1))
+                *null = -1;
+            else if (r.row[i].coerced)
+            {
+                *(ISC_USHORT *) to = (ISC_USHORT) var->sqllen;
+                Copy(var->sqldata, to + 2, var->sqllen, char);
+            }
+            else
+                Copy(var->sqldata, to, ib_var_bytes(var), char);
+        }
+        IBatch_add(r.batch, r.st, 1, r.msg);
+        if (IStatus_getState(r.st) & IStatus_STATE_ERRORS)
+        {
+            IStatus_init(r.st);
+            continue;
+        }
+        r.rows[r.count++] = (int) k;
+    }
+
+    if (ok)
+        ok = ib_batch_flush(sth, imp_sth, imp_dbh, &r);
+
+done:
+    ib_batch_close(&r);
+    if (r.tr)
+        ITransaction_release(r.tr);
+    if (r.stmt)
+        IStatement_release(r.stmt);
+    IStatus_dispose(r.st);
+    Safefree(r.layout);
+    Safefree(r.row);
+    Safefree(r.rows);
+
+    /* as after execute of a DML statement */
+    if (ok && DBIc_has(imp_dbh, DBIcf_AutoCommit) && imp_dbh->tr)
+        ok = ib_commit_transaction(sth, imp_dbh);
+
+    if (!ok)
+        return NULL;
+    av_fill(r.status, n - 1);
+    return r.status;
+#else
+    do_error(sth, 2, "batches: " IB_NO_SCROLL_MSG);
+    return NULL;
+#endif
+}
+
+/* $sth->func($where, $n, 'fb_scroll'): where the next fetch goes */
+int ib_scroll_set(SV *sth, imp_sth_t *imp_sth, int op, int arg)
+{
+#ifdef HAVE_FB_C_API
+    if (!imp_sth->scroll_rs || !DBIc_ACTIVE(imp_sth))
+    {
+        do_error(sth, 2, imp_sth->scrollable
+            ? "fb_scroll: the statement has no open cursor (execute it first)"
+            : "fb_scroll: the statement was not prepared with fb_scrollable");
+        return FALSE;
+    }
+    imp_sth->scroll_op  = op;
+    imp_sth->scroll_arg = arg;
+    return TRUE;
+#else
+    do_error(sth, 2, "fb_scroll: " IB_NO_SCROLL_MSG);
+    return FALSE;
+#endif
+}
+
 /* fb_timeout value in milliseconds; undef or 0 is no timeout */
 static unsigned long ib_timeout_value(SV *value)
 {
@@ -1798,6 +2500,11 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
     imp_sth->timeout     = imp_dbh->timeout;
     imp_sth->timeout_set = imp_dbh->timeout_set;
     imp_sth->blob_stream = FALSE;
+    imp_sth->scrollable  = FALSE;
+    imp_sth->scroll_rs   = NULL;
+    imp_sth->scroll_meta = NULL;
+    imp_sth->scroll_msg  = NULL;
+    imp_sth->scroll_op   = IB_SCROLL_NEXT;
 
     /* prepare attributes come with ib_ names: DBD::Firebird::db::prepare
        renames fb_ ones */
@@ -1813,6 +2520,9 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
 
         if ((svp = DBD_ATTRIB_GET_SVP(attribs, "ib_blob_stream", 14)) != NULL)
             imp_sth->blob_stream = SvTRUE(*svp) ? TRUE : FALSE;
+
+        if ((svp = DBD_ATTRIB_GET_SVP(attribs, "ib_scrollable", 13)) != NULL)
+            imp_sth->scrollable = SvTRUE(*svp) ? TRUE : FALSE;
 
         if ((svp = DBD_ATTRIB_GET_SVP(attribs, "ib_time_all", 11)) != NULL)
         {
@@ -1956,6 +2666,27 @@ int dbd_st_prepare(SV *sth, imp_sth_t *imp_sth, char *statement, SV *attribs)
             break;
     }
 
+    if (imp_sth->scrollable)
+    {
+#ifdef HAVE_FB_C_API
+        if (imp_sth->type != isc_info_sql_stmt_select)
+        {
+            do_error(sth, 2, "fb_scrollable needs a SELECT statement (without FOR UPDATE)");
+            /* a prepared statement keeps its tables in use: drop it */
+            isc_dsql_free_statement(status, &(imp_sth->stmt), DSQL_drop);
+            imp_sth->stmt = 0;
+            ib_cleanup_st_prepare(imp_sth);
+            return FALSE;
+        }
+#else
+        do_error(sth, 2, "fb_scrollable: " IB_NO_SCROLL_MSG);
+        isc_dsql_free_statement(status, &(imp_sth->stmt), DSQL_drop);
+        imp_sth->stmt = 0;
+        ib_cleanup_st_prepare(imp_sth);
+        return FALSE;
+#endif
+    }
+
     /* INSERT/UPDATE/DELETE/MERGE ... RETURNING of one row is executed like a
        procedure (isc_dsql_execute2); the row is kept for last_insert_id */
     imp_sth->dml_returning =
@@ -2081,6 +2812,11 @@ int dbd_st_finish_internal(SV *sth, imp_sth_t *imp_sth, int honour_auto_commit)
         return TRUE;
     }
 
+#ifdef HAVE_FB_C_API
+    if (imp_sth->scroll_rs)
+        ib_scroll_close(sth, imp_sth);
+    else
+#endif
     /* Close the cursor, not drop the statement! */
     if (imp_sth->type != isc_info_sql_stmt_exec_procedure) {
         isc_dsql_free_statement(status, (isc_stmt_handle *)&(imp_sth->stmt), DSQL_close);
@@ -2143,6 +2879,7 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
     ISC_STATUS status[ISC_STATUS_LENGTH];
     int        result = -2;
     int        row_count = 0;
+    int        failed;
 
     if (DBIc_ACTIVE(imp_sth))
         dbd_st_finish_internal( sth, imp_sth, TRUE);
@@ -2224,11 +2961,19 @@ int dbd_st_execute(SV *sth, imp_sth_t *imp_sth)
             return result;
         }
 
-        isc_dsql_execute(status, &(imp_dbh->tr), &(imp_sth->stmt),
-                         imp_dbh->sqldialect,
-                         imp_sth->in_sqlda->sqld > 0 ? imp_sth->in_sqlda: NULL);
+#ifdef HAVE_FB_C_API
+        if (imp_sth->scrollable)
+            failed = !ib_scroll_open(sth, imp_sth, imp_dbh);
+        else
+#endif
+        {
+            isc_dsql_execute(status, &(imp_dbh->tr), &(imp_sth->stmt),
+                             imp_dbh->sqldialect,
+                             imp_sth->in_sqlda->sqld > 0 ? imp_sth->in_sqlda: NULL);
+            failed = ib_error_check(sth, status);
+        }
 
-        if (ib_error_check(sth, status))
+        if (failed)
         {
             ib_cleanup_st_execute(imp_sth);
 
@@ -3551,6 +4296,17 @@ AV *dbd_st_fetch(SV *sth, imp_sth_t *imp_sth)
      * if it's an execute procedure, we've already got the
      * output from the isc_dsql_execute2() call in dbd_st_execute().
      */
+#ifdef HAVE_FB_C_API
+    if (imp_sth->scroll_rs)
+    {
+        /* a scrollable cursor stays open after its last row: it can move
+           back; finish closes it (and commits under AutoCommit) */
+        fetch = ib_scroll_fetch(sth, imp_sth);
+        if (fetch != 0)
+            return Nullav;
+    }
+    else
+#endif
     if (imp_sth->type != isc_info_sql_stmt_exec_procedure)
     {
         fetch = isc_dsql_fetch(status, &(imp_sth->stmt), imp_dbh->sqldialect,
@@ -3836,6 +4592,11 @@ void dbd_st_destroy(SV *sth, imp_sth_t *imp_sth)
     ISC_STATUS  status[ISC_STATUS_LENGTH];
 
     DBI_TRACE_imp_xxh(imp_dbh, 2, (DBIc_LOGPIO(imp_dbh), "dbd_st_destroy\n"));
+
+#ifdef HAVE_FB_C_API
+    /* a scrollable cursor still open (the statement was not finished) */
+    ib_scroll_close(sth, imp_sth);
+#endif
 
     /* freeing cursor name */
     FREE_SETNULL(imp_sth->cursor_name);
@@ -4132,6 +4893,8 @@ SV* dbd_st_FETCH_attrib(SV *sth, imp_sth_t *imp_sth, SV *keysv)
         cacheit = FALSE;    /* can change with STORE */
         result = imp_sth->timeout_set ? newSVuv(imp_sth->timeout) : newSV(0);
     }
+    else if ((kl==13 && strEQ(key, "ib_scrollable")) || (kl==13 && strEQ(key, "fb_scrollable")))
+        result = newSViv(imp_sth->scrollable ? 1 : 0);
     else if ((kl==14 && strEQ(key, "ib_blob_stream")) || (kl==14 && strEQ(key, "fb_blob_stream")))
     {
         cacheit = FALSE;    /* can change with STORE */

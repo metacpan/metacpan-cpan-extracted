@@ -1,5 +1,21 @@
 Revision history for Data-Dig
 
+0.027  2026-12-16
+    [Changed]
+    - Clarify the POD: how dig and dig_m differ, what a stop returns, and
+      which errors name the step (#66)
+    - Make dig and dig_m about twice as fast, with one eval for the whole
+      walk rather than one per step (#68)
+    [Internal]
+    - Keep release state, such as the latest version, out of AGENTS.md
+      (#70)
+    - Mark the configuration static in META, and give the repository its
+      web page and type, so MetaCPAN links to GitHub's page (#71)
+    - Add xt/benchmark.t, which checks how long dig and dig_m take against
+      the guarded chain (#74)
+    - Test on blead, built from git, once a week, and open a found-by-blead
+      issue when the tests fail there (#69)
+
 0.026  2026-12-15
     [Changed]
     - Add SUPPORT and SOURCE sections to the POD, and link to the Perl

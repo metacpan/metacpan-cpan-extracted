@@ -1,14 +1,14 @@
 package Net::SAML2::Protocol::Assertion;
 use Moose;
 
-our $VERSION = '0.89'; # VERSION
+our $VERSION = '0.90'; # VERSION
 
 use MooseX::Types::DateTime qw/ DateTime /;
 use MooseX::Types::Common::String qw/ NonEmptySimpleStr /;
 use DateTime;
 use DateTime::HiRes;
 use DateTime::Format::XSD;
-use Net::SAML2::XML::Util qw/ no_comments /;
+use Net::SAML2::XML::Util qw/ no_comments no_saml_in_signature /;
 use Net::SAML2::XML::Sig;
 use XML::Enc;
 use XML::LibXML::XPathContext;
@@ -388,7 +388,9 @@ sub new_from_xml {
     $xpath->registerNs('dsig',  'http://www.w3.org/2000/09/xmldsig#');
     $xpath->registerNs('xenc',  'http://www.w3.org/2001/04/xmlenc#');
 
-    my $xml = no_comments($args{xml});
+    # Nothing in a Signature is covered by that signature: refuse SAML
+    # content hidden there before anything is verified or read
+    my $xml = no_saml_in_signature(no_comments($args{xml}));
     $xpath->setContextNode($xml);
 
     my $trust_anchor = $cacert || $cert_text;
@@ -426,6 +428,8 @@ sub new_from_xml {
         key_file => $key_file,
         key_name => $args{key_name}
     );
+    # ... and again in what was encrypted
+    no_saml_in_signature($dec);
     $xpath->setContextNode($dec);
 
     my @trusted_refs
@@ -725,7 +729,7 @@ Net::SAML2::Protocol::Assertion - SAML2 assertion object
 
 =head1 VERSION
 
-version 0.89
+version 0.90
 
 =head1 SYNOPSIS
 

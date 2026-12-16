@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::RowClasses;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -20,7 +20,7 @@ hashrefs instead of row objects. L<DBIx::QuickORM::Row> is the default row class
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
 
-=head1 ONE TABLE
+=head1 A ROW CLASS FOR ONE TABLE
 
 =for highlighter language=perl
 
@@ -65,12 +65,12 @@ The class is loaded for you.
 
 =back
 
-=head1 EVERY TABLE
+=head1 A ROW CLASS FOR EVERY TABLE
 
     package My::Row;
     use parent 'DBIx::QuickORM::Row';
 
-    sub id { $_[0]->field('id') }    # every table here has one
+    sub id { $_[0]->field('id') }    # every table here has an id field
 
     package main;
 
@@ -135,7 +135,7 @@ C<parent> loads the class and adds it to C<@ISA>. C<with_role> applies a role in
 
 =item 2.
 
-An ORM class names it with C<row_class> in its C<orm> block (L<DBIx::QuickORM::Manual::OrmClasses>).
+To use a row class for every table of an ORM class, set C<row_class> in the C<orm> block (L<DBIx::QuickORM::Manual::OrmClasses>).
 
 =back
 
@@ -161,8 +161,10 @@ An ORM class names it with C<row_class> in its C<orm> block (L<DBIx::QuickORM::M
     my $who  = $ned->name;
     my $note = $named->insert(posts => {user_id => $ned->field('id'), title => 'Note'});    # no My::Rows::Posts: a DBIx::QuickORM::Row
 
-The C<row_class_name> option picks the name part instead. If it returns
-undef, the table keeps the default row class.
+To choose the class name yourself, pass a sub as C<row_class_name>. The sub
+is called with the table name, and returns the part of the class name that
+follows the namespace. If the sub returns undef, the table keeps the default
+row class.
 
     package My::Rows::Person;
     use parent 'DBIx::QuickORM::Row';
@@ -187,7 +189,7 @@ B<NOTES:>
 
 =item 1.
 
-The table name is camel-cased: C<user_posts> looks for C<My::Rows::UserPosts>.
+The table name is camel-cased. For the C<user_posts> table, the ORM looks for C<My::Rows::UserPosts>.
 
 =item 2.
 
@@ -233,7 +235,7 @@ B<NOTES:>
 
 =item 1.
 
-When the row class is undef, as for C<$plain>, the hashrefs are the row cache's own. Treat them as read-only. See L<DBIx::QuickORM::Manual::RowData> for missing keys and undef values.
+When the ORM's or a table's row class is undef, which is the case for C<$plain>, you get the cached hashrefs themselves, not copies. Treat them as read-only. See L<DBIx::QuickORM::Manual::RowData> for missing keys and undef values.
 
 =item 2.
 
@@ -241,7 +243,7 @@ Nothing inflates a hashref or fetches missing fields for it.
 
 =item 3.
 
-After calling C<update_row()>, keep what it returns. The hashref you passed is stale (L<DBIx::QuickORM::Manual::Caching>).
+After calling C<update_row()>, use the hashref it returns. The hashref you passed is stale (L<DBIx::QuickORM::Manual::Caching>).
 
 =item 4.
 
@@ -249,15 +251,15 @@ The ORM's CRUD operations take a hashref wherever they take a row.
 
 =item 5.
 
-C<data_only()> is the same as C<row_class(undef)>. Table rows still go through the row cache, and you get shallow copies of the cached hashes, which you may change.
+On a handle, C<data_only()> makes rows come back as plain hashrefs. Table rows still go through the row cache, and you get shallow copies of the cached hashes, which you may change.
 
 =item 6.
 
-C<bare()> is C<data_only()> plus C<no_cache()>. It reads a table with a primary key faster than C<data_only()> does.
+C<bare()> makes rows come back as plain hashrefs and also leaves them out of the row cache. It reads a table with a primary key faster than C<data_only()> does.
 
 =item 7.
 
-C<< row_classes => {posts => undef} >> gives one table hashrefs.
+To get hashrefs for one table, pass C<< row_classes => {posts => undef} >>.
 
 =back
 
@@ -284,15 +286,15 @@ C<update()>, C<cas_update()>, C<delete()>, and C<refresh()> croak if the row is 
 
 =item 2.
 
-C<is_in_db()> reports what this ORM last saw. It does not check the database.
+C<is_in_db()> reflects the ORM's last read or write of the row. It does not query the database.
 
 =item 3.
 
-The row is marked deleted by C<delete()> on the row, by C<delete_row()>, or when C<refresh()> or C<find()> finds nothing.
+C<was_deleted()> returns true after C<delete()> on the row, after C<delete_row()>, or after C<refresh()> or C<find()> shows that the row no longer exists.
 
 =item 4.
 
-A bulk C<delete()> on a handle marks nothing unless given C<< mark_deleted => 1 >>.
+After a bulk C<delete()> on a handle, row objects you already fetched still report C<was_deleted()> as false, unless you pass C<< mark_deleted => 1 >>.
 
 =item 5.
 
@@ -310,10 +312,10 @@ A rollback undoes the deletes and inserts made inside it (L<DBIx::QuickORM::Manu
 
 C<TO_JSON()> returns a hashref of the fields the row has loaded and their
 values. Values are the raw values from the database, except for typed fields.
-For a typed field, the value is what C<TO_JSON()> on the field's type returns
-for the raw value. See each type for what C<TO_JSON()> on that type returns,
-and L<DBIx::QuickORM::Role::Type> to change it. Override C<TO_JSON()> in a row
-class for a form of your own:
+For a typed field, the raw value is converted by C<TO_JSON()> on the field's
+type. Each type's documentation shows the form it returns, and
+L<DBIx::QuickORM::Role::Type> shows how to change that form. To change the
+whole hashref, override C<TO_JSON()> in a row class:
 
     package My::User;
     use parent 'DBIx::QuickORM::Row';
@@ -346,7 +348,7 @@ class for a form of your own:
     my $prefs = $raw->inflated_field('prefs');    # {theme => 'dark'}
 
 Consume L<DBIx::QuickORM::Role::Row> when your class cannot extend
-L<DBIx::QuickORM::Row>. The role provides everything a row does.
+L<DBIx::QuickORM::Row>. The role provides every row method.
 
 The ORM itself needs only C<new()>, C<orm()>, C<table()>, C<row_data()>, and
 C<set_row_data()>:
@@ -357,7 +359,7 @@ C<set_row_data()>:
     package main;
 
     my $bare = $app->handle('users')->row_class('My::Bare')->one;
-    my $data = $bare->row_data;    # field(), update(), and the rest are yours to add
+    my $data = $bare->row_data;    # the class has no field(), update(), or other row methods unless you add them
 
 B<NOTES:>
 
@@ -377,21 +379,31 @@ When given a row, C<update_row()> and C<refresh_row()> pass it the new data thro
 
 =back
 
-=head1 WHICH CLASS
+=head1 WHICH ROW CLASS IS USED
 
-When several levels name a class, the most specific one is used. If that level gives undef, rows are hashrefs.
+A row class can be set in several places. The first place in this list that sets a row class is used. If that place sets undef, rows are hashrefs.
 
 =over 4
 
-=item 1. The C<row_class> option of a CRUD operation (L<DBIx::QuickORM/"CRUD operations">).
+=item 1.
 
-=item 2. C<row_class()> or C<data_only()> on the handle.
+The C<row_class> option of a CRUD operation (L<DBIx::QuickORM/"CRUD operations">).
 
-=item 3. The table's class from C<row_classes>, or from a table class (L<DBIx::QuickORM::Manual::OrmClasses>).
+=item 2.
 
-=item 4. The table's class under C<row_namespace>, when it exists.
+C<row_class()> or C<data_only()> on the handle.
 
-=item 5. The C<row_class> option of the ORM, which defaults to L<DBIx::QuickORM::Row>.
+=item 3.
+
+The table's class from C<row_classes>, or from a table class (L<DBIx::QuickORM::Manual::OrmClasses>).
+
+=item 4.
+
+The table's class under C<row_namespace>, when it exists.
+
+=item 5.
+
+The C<row_class> option of the ORM. L<DBIx::QuickORM::Row> is the default.
 
 =back
 
@@ -401,7 +413,7 @@ B<NOTES:>
 
 =item 1.
 
-Join rows are L<DBIx::QuickORM::JoinRow> objects. Calling C<row_class(undef)> on a join handle gives flat hashrefs keyed C<component.field>. Passing any other class croaks.
+Join rows are L<DBIx::QuickORM::JoinRow> objects. If you call C<row_class(undef)> on a join handle, you get flat hashrefs keyed C<component.field>. C<row_class()> croaks on a join handle if given any class.
 
 =item 2.
 
@@ -409,7 +421,7 @@ A join's component rows (C<< ->row('users') >>) use their tables' classes.
 
 =item 3.
 
-Rows with aggregates are L<DBIx::QuickORM::AggregateRow> objects. They are hashrefs instead when the table's class is undef, or over a join, when the ORM's class is undef. C<row_class()> on the handle replaces either.
+Rows with aggregates are L<DBIx::QuickORM::AggregateRow> objects. They are hashrefs instead in two cases: the table's row class is undef, or the rows come from a join and the ORM's row class is undef. C<row_class()> on the handle takes priority in both cases.
 
 =back
 

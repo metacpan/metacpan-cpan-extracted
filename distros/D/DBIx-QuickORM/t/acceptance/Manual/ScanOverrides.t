@@ -198,7 +198,12 @@ do_for_pg {
         my $ann = $ny->insert(
             users => {
                 name    => 'Ann',
-                created => DateTime->new(year => 2024, month => 7, day => 1, hour => 9),    # no zone: 9:00 in New York
+                created => DateTime->new(    # no zone: 9:00 in New York
+                    year  => 2024,
+                    month => 7,
+                    day   => 1,
+                    hour  => 9,
+                ),
             }
         );
 

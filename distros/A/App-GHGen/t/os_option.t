@@ -41,7 +41,9 @@ subtest 'default includes all three operating systems' => sub {
 subtest '--os=linux,macos,windows equals the default' => sub {
 	my ($default) = generate();
 	my ($explicit) = generate('--os=linux,macos,windows');
-	is($explicit, $default, 'identical output');
+	like($explicit, qr/^# Options: --os=linux,macos,windows$/m, 'options recorded as a comment');
+	(my $stripped = $explicit) =~ s/^# Options:[^\n]*\n//m;
+	is($stripped, $default, 'otherwise identical output');
 };
 
 subtest '--os=linux,macos omits all Windows content' => sub {
@@ -50,7 +52,7 @@ subtest '--os=linux,macos omits all Windows content' => sub {
 	like($yaml, qr/-\s+\Q$C{linux}\E/, 'linux present');
 	like($yaml, qr/-\s+\Q$C{macos}\E/, 'macos present');
 	unlike($yaml, qr/windows-latest/, 'no windows runner');
-	unlike($yaml, qr/\bexclude:/, 'no windows/5.40 exclusion emitted');
+	unlike($yaml, qr/strawberry/, 'no Strawberry setting emitted');
 };
 
 subtest '--os=linux gives a single-OS matrix' => sub {
@@ -60,10 +62,11 @@ subtest '--os=linux gives a single-OS matrix' => sub {
 	unlike($yaml, qr/macos-latest|windows-latest/, 'no other runners');
 };
 
-subtest '--os=windows keeps the 5.40 exclusion' => sub {
+subtest '--os=windows uses Strawberry for 5.40, and does not exclude it' => sub {
 	my ($yaml) = generate('--os=windows');
 	like($yaml, qr/-\s+\Q$C{windows}\E/, 'windows present');
-	like($yaml, qr/\bexclude:/, 'exclusion present');
+	like($yaml, qr/^\s+distribution: .*'strawberry' \|\| 'default'/m, 'Strawberry distribution set');
+	unlike($yaml, qr/\bexclude:/, 'no exclusion');
 };
 
 subtest 'ubuntu alias, case, whitespace and duplicates' => sub {

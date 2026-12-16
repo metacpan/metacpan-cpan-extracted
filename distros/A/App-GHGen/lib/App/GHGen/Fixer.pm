@@ -16,7 +16,7 @@ our @EXPORT_OK = qw(
 	%ACTION_UPDATES
 );
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 
 Readonly my $DEFAULT_TIMEOUT_MINUTES => 60;
 

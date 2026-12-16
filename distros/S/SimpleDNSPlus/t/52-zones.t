@@ -10,13 +10,15 @@ use Test::More;
 # The list of zones, which has to read the same whichever server and API it comes from.
 
 # The number each server gave the zone group that the recording made.
-my %GROUP = ('5.0' => 1, '5.2' => 5, '5.3' => 4, '6.0' => 5, '8.0' => 2, '9.1-v1-on' => 1);
+my %GROUP =
+  ('5.0' => 1, '5.1' => 13, '5.2' => 5, '5.3' => 4, '6.0' => 5, '8.0' => 2, '9.1-v1-on' => 1);
 
 # How a client is made for each recording read through the API v. 1. The two servers that
 # also have v. 2 are told to use the other one; the recording of 9.1 with v. 1 switched on
 # does not have the request that finds the version out, so it is stated.
 my %V1_CLIENT = (
   '5.0'       => [],
+  '5.1'       => [],
   '5.2'       => [],
   '5.3'       => [],
   '6.0'       => [],

@@ -1,4 +1,11 @@
 Revision history for Syntax-Keyword-PhaserExpression
 
+0.02    2026-12-15
+        [CHANGES]
+         * An initial implementation of `CHECK` and `INIT` expressions as well
+         * A (slightly) less hacky implementation of preserving `my` variable
+           assignments at `BEGIN` time that doesn't interrupt the way the
+           savestack works
+
 0.01    2024-10-28
         First version, released on an unsuspecting world.

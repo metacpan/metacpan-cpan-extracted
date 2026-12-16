@@ -17,7 +17,7 @@ do_for_pg {
 
     my ($id, $user);
 
-    # WHAT IT HOLDS
+    # WHAT ROW DATA HOLDS
     {
         $id = $orm->insert(users => {name => 'Ann'})->field('id');    # no email
 
@@ -33,7 +33,7 @@ do_for_pg {
         ok(!ref($all->{created}), "values are as the database sent them");
     }
 
-    # IN A ROW OBJECT
+    # ROW DATA IN A ROW OBJECT
     {
         $user = $orm->find(users => $id);
         my $data = $user->row_data;
@@ -76,7 +76,7 @@ do_for_pg {
         like($@, qr/read or written in a transaction that rolled back/, "and the error says why");
     }
 
-    # IN PLACE OF ROWS
+    # ROW DATA IN PLACE OF ROWS
     {
         my $data = $orm->find(users => $id, data => 1, canonical => 1);    # the cache's own hash
 

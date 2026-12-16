@@ -2,6 +2,23 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.4.1 - 2026-12-16
+
+### Fixes
+
+- Wait out a device sign-in's interval or lifetime in pieces, never as one timer ([`e3805d7`](https://github.com/internetdata/sdk-perl/commit/e3805d70c53d6afe12fd1b8b49bff02165e17de1))
+
+## 2.4.0 - 2026-12-16
+
+### Features
+
+- Read IP Place: is_place and place, whose point is undef when the API sends null ([`9c108a7`](https://github.com/internetdata/sdk-perl/commit/9c108a789ce2c07caa7b2413c8dfabdc26629e8e))
+
+### Fixes
+
+- A capped answer's message reads: this organization's quota is used up; this answer has the basics ([`08a85ff`](https://github.com/internetdata/sdk-perl/commit/08a85ff3fce08c6d8600178799c6c6fb2cf075ec))
+- Spec 2026.12.16: IP Place's is_place and place ([`ab6cfb7`](https://github.com/internetdata/sdk-perl/commit/ab6cfb7dec7da870f3f11abf90024c7876a3267b))
+
 ## 2.3.1 - 2026-12-15
 
 ### Fixes

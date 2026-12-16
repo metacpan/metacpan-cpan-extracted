@@ -37,6 +37,9 @@ use File::Temp qw(tempdir);
 my $mdee = File::Spec->rel2abs('script/mdee');
 my $test_md = File::Spec->rel2abs('t/test.md');
 $ENV{XDG_CONFIG_HOME} = tempdir(CLEANUP => 1);
+# not to read ~/.mdeerc of the user: GETOPTEX_NO_USER_SETTINGS is
+# what is tested here
+$ENV{HOME} = tempdir(CLEANUP => 1);
 
 my $bin = tempdir(CLEANUP => 1);
 open my $fh, '>', "$bin/nup" or die;

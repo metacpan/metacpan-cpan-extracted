@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -14,7 +14,7 @@ DBIx::QuickORM::Manual - The DBIx::QuickORM manual.
 
 =head1 DESCRIPTION
 
-An index of the manual pages. Start with L<DBIx::QuickORM/QUICKSTART>.
+This page lists the manual pages. Start with L<DBIx::QuickORM/QUICKSTART>.
 
 =head1 START HERE
 
@@ -27,16 +27,21 @@ background queries, by example.
 
 =item * L<DBIx::QuickORM::Manual::DocSchema>
 
-The schema every example in the documentation uses.
+The schema used by most examples in the documentation.
 
 =item * L<DBIx::QuickORM::Manual::DocSchema::Extended>
 
-The larger schema some examples use.
+The larger schema used by the examples that need more tables.
 
 =item * L<DBIx::QuickORM::Manual::DBIC>
 
 For DBIx::Class users: each task in DBIx::Class and in DBIx::QuickORM, side
 by side.
+
+=item * L<DBIx::QuickORM::Manual::Glossary>
+
+The terms the documentation uses, such as canonical copy, lookup table, row
+data, and dialect, each defined in a few sentences.
 
 =back
 
@@ -54,8 +59,8 @@ C<group_by()>, C<having()>, computed fields, and aggregate rows.
 
 =item * L<DBIx::QuickORM::Manual::ForeignKeys>
 
-C<follow_fk()>, C<insert_fk()>, C<insert_many_fk()>, and keys the database
-does not declare.
+C<follow_fk()>, C<insert_fk()>, C<insert_many_fk()>, and foreign keys that
+are not declared in the database.
 
 =item * L<DBIx::QuickORM::Manual::Background>
 
@@ -83,9 +88,15 @@ Transactions, savepoints, and C<retry>.
 
 Database errors, their kinds, and retrying.
 
+=item * L<DBIx::QuickORM::Manual::ReadBack>
+
+How a row gets updated data after a write. Covers the C<read_back> entries,
+their order, and what each database supports.
+
 =item * L<DBIx::QuickORM::Manual::Caching>
 
-The canonical copy of each row, and why a write can refuse a stale row.
+How the ORM caches rows and tracks which copy is current, and why it can
+refuse to write a stale row.
 
 =item * L<DBIx::QuickORM::Manual::RowData>
 
@@ -100,8 +111,8 @@ keeps about it, and passing it in place of a row.
 
 =item * L<DBIx::QuickORM::Manual::Values>
 
-Inflation, deflation, and the C<raw>, C<inflated>, C<binary>, and C<sql>
-markers.
+Inflation, deflation, and the C<raw()>, C<inflated()>, C<binary()>, and
+C<sql()> markers.
 
 =item * L<DBIx::QuickORM::Manual::Keys>
 
@@ -119,8 +130,8 @@ Writing a type of your own.
 
 =item * L<DBIx::QuickORM::Manual::ScanOverrides>
 
-Changing or adding to what the scan finds: types, time zones, omitted
-fields, keys, row classes, and missing tables.
+Changing or adding to the schema the ORM reads from the database: types,
+time zones, omitted fields, keys, row classes, and missing tables.
 
 =item * L<DBIx::QuickORM::Manual::OrmClasses>
 

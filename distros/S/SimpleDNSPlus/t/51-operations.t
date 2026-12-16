@@ -33,7 +33,7 @@ my %IS_V2_ONLY = map { $_ => 1 } qw(
 # What came after 5.0, with the version that brought it to the API v. 1.
 my %FIRST_V1_VERSION = (
   (
-    map { $_ => '5.2' }
+    map { $_ => '5.1' }
       qw(add_zone_group remove_zone_group rename_zone_group resume_zone suspend_zone zone_groups zone_state)
   ),
   zone_versions => '6.0',
@@ -170,7 +170,7 @@ subtest 'the classes of the operations' => sub {
 };
 
 subtest 'supports, on every recorded server' => sub {
-  for my $name (qw(5.0 5.2 5.3 6.0 8.0 9.1)) {
+  for my $name (qw(5.0 5.1 5.2 5.3 6.0 8.0 9.1)) {
     my $dns    = Local::Replay->new(server => $name)->client;
     my $has_v2 = $name =~ /\A[89]/;
     for my $operation (@OPERATIONS) {

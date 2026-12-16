@@ -1,5 +1,21 @@
 Revision history for Perl module Module::Generic
 
+v1.9.2 2026-12-16T18:24:18+0900
+    [Bug fixes]
+    - Preserve live DBI handles by reference in both deep cloning engines rather than
+      cloning their native tie objects or establishing new database connections.
+    - Add regression tests for shared database and statement handles, weak references,
+      recursive and iterative cloning paths, and continued handle usability.
+
+v1.9.1 2026-12-16T15:48:44+0900
+    [Bug fixes]
+    - Enforced version requirements in _load_class() even for already loaded classes,
+      independently of the loaded_classes cache.
+    - Honoured no_import on every loading path and passed import arguments directly rather
+      than interpolating them into Perl code.
+    - Added regression tests for initial and cached loads, version changes, import options
+      and error handling.
+
 v1.9.0 2026-12-14T10:33:40+0900
     [Improvements]
     - Replaced the dependency on Clone with an XS deep cloning engine derived from

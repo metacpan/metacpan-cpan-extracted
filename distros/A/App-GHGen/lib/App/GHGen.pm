@@ -22,11 +22,11 @@ App::GHGen - GitHub Actions workflow generator, analyzer, and optimizer
 
 =head1 VERSION
 
-Version 0.13
+Version 0.14
 
 =cut
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 
 =head1 SYNOPSIS
 
@@ -209,6 +209,17 @@ C<--versions> replaces the version matrix.  The defaults are:
 
 C<--versions> has no effect for C<cpp>, C<docker> and C<static>; a warning is
 printed.  A value may contain only letters, digits and C<. + * - _>.
+
+When C<--os> and/or C<--versions> is given for a Perl workflow, the options
+are recorded as a comment on the line under the C<# Created by> comment, so
+the generated file shows how it was produced:
+
+    ---
+    # Created by App::GHGen::PerlCustomizer
+    # Options: --os=linux,macos --versions=5.40,5.42
+    name: Perl CI
+
+No comment is added when neither option is given.
 
 =head2 Interactive Mode
 
@@ -642,7 +653,7 @@ B<Generated workflow step order:>
 
 =item 1. C<actions/checkout@v6>
 
-=item 2. Setup Perl - C<shogo82148/actions-setup-perl@v1.44.5>
+=item 2. Setup Perl - C<shogo82148/actions-setup-perl@v1.44.6>
 
 =item 3. Cache CPAN modules - C<actions/cache@v5>
 
@@ -1436,7 +1447,7 @@ interface lives in the submodules, each documented in its own POD:
 
 =head3 FORMAL SPECIFICATION
 
-    VERSION : seq CHAR           (the release version, e.g. "0.13")
+    VERSION : seq CHAR           (the release version, e.g. "0.14")
 
     ∀ m ∈ { App::GHGen::* } • m.VERSION = App::GHGen.VERSION
 

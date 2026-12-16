@@ -2,6 +2,8 @@ package Test::Permissions;
 
 use strict;
 use warnings;
+# Older perls warn on any stat or -d of a name with a newline in it
+no warnings 'newline';
 use autodie qw(:all);
 
 # Nothing is imported: every external function is called by its full name,
@@ -28,11 +30,11 @@ Test::Permissions - Find out whether chmod can really take access away, so tests
 
 =head1 VERSION
 
-0.001.3
+0.001.4
 
 =cut
 
-our $VERSION = '0.001.3';
+our $VERSION = '0.001.4';
 
 # One tag per family of functions.  A new family gets its own tag and
 # prefix, and is added to :all.
@@ -2567,7 +2569,7 @@ C<reason_setup_failed>.
 
 =item * Reasons embed the system's error text in the current locale.
 
-=item * Needs perl 5.26 or later, because Params::Validate::Strict does.
+=item * Needs perl 5.10 or later.
 
 =back
 

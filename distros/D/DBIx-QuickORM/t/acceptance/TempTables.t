@@ -440,6 +440,42 @@ do_for_all_dbs {
         $b->drop;
     };
 
+    # PostgreSQL refuses a statement prepared against the old table once a column's type changes ("cached plan must
+    # not change result type"). Its server-side prepares start on a statement's second run, so each read runs 3 times.
+    subtest name_reuse_new_types => sub {
+        my $make = sub {
+            my ($type, $value) = @_;
+            my $t = $orm->temp_table(name => 'retyped', pk => ['id'], {id => {db_type => 'integer', references => ['users', 'id']}, v => {db_type => $type}});
+            $t->handle->insert({id => 1, v => $value});
+            return $t;
+        };
+        my %read = (
+            one  => sub { $orm->handle('retyped')->where({id => 1})->one->{v} },
+            all  => sub { ($orm->handle('retyped')->where({id => 1})->all)[0]->{v} },
+            find => sub { $orm->find(retyped => 1, cache => 0)->{v} },
+            join => sub { ($orm->handle('retyped')->join('users')->where({'retyped.id' => 1})->all)[0]->row('retyped')->{v} },
+        );
+
+        my $t = $make->('integer', 5);
+        for my $name (sort keys %read) { $read{$name}->() for 1 .. 3 }
+        my $kids = $dbh->{CachedKids} // {};
+        ok((grep { m/\bretyped\b/ } keys %$kids), "The reads left cached statements naming the table");
+        $t->drop;
+        ok(!(grep { m/\bretyped\b/ } keys %$kids), "Dropping the table drops them");
+
+        $t = $make->('varchar(10)', 'five');
+        is($read{$_}->(), 'five', "$_ reads the new table's column") for sort keys %read;
+        for my $name (sort keys %read) { $read{$name}->() for 1 .. 3 }
+        $t->drop;
+
+        $t = $make->('integer', 6);
+        my $txn = $orm->txn;
+        is($read{$_}->(),                  6, "$_ reads the third table in a transaction") for sort keys %read;
+        is($orm->handle('retyped')->count, 1, "and the transaction can go on");
+        $txn->commit;
+        $t->drop;
+    };
+
     subtest from_a_query => sub {
         $dbh->do("INSERT INTO users (id, name) VALUES (2, 'ann'), (3, 'cy')") unless $orm->find(users => 2);
         my $t = $orm->temp_table($orm->handle('users')->where({id => {'>' => 1}}), pk => ['id']);

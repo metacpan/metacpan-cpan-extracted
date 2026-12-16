@@ -27,9 +27,10 @@ requires:
   Carp: '0'
   Class::XSAccessor: '1.05'
   Devel::CheckOS: '0'
+  JSON::PP: '0'
   Number::WithError: '1.00'
   Params::Util: '0'
-  Statistics::CaseResampling: '0.06'
+  Statistics::CaseResampling: '1.10'
   Time::HiRes: '0'
   parent: '0'
   perl: '5.008005'
@@ -37,5 +38,5 @@ resources:
   bugtracker: https://github.com/briandfoy/dumbbench/issues
   homepage: https://github.com/briandfoy/dumbbench
   repository: https://github.com/briandfoy/dumbbench
-version: '0.505'
+version: '0.600'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

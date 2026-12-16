@@ -13,23 +13,38 @@ $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email 
 
 my $orm = DBIx::QuickORM->new(dbh => $dbh);
 
-my @sql;
-my $guard = on_execute { push @sql => $_[0] };
-my $hal   = $orm->insert(users => {name => 'Hal'}, as_given => 1);
-my %given  = %{$hal->row_data};
-my @insert = @sql;
-@sql = ();
-my $created = $hal->field('created');
-undef $guard;
+subtest with_returning => sub {
+    my @sql;
+    my $guard = on_execute { push @sql => $_[0] };
+    my $ivy   = $orm->insert(users => {name => 'Ivy'}, read_back => ['as_given']);
+    undef $guard;
 
-is(scalar(@insert), 1, "as_given runs one statement");
-like($insert[0], qr/^\s*INSERT\b.*RETURNING\s+"?id"?\s*$/is, "an insert that returns only the primary key");
-is(\%given, {id => T(), name => 'Hal'}, "The row holds the fields as sent, plus the new key");
-ok(!$orm->is_canon(users => $hal), "and is not canonical");
+    is(scalar(@sql), 1, "as_given runs one statement");
+    like($sql[0], qr/^\s*INSERT\b.*RETURNING "id"\z/is, "an insert that reads back only the generated key");
+    is($ivy->row_data, {id => T(), name => 'Ivy'}, "The row holds the key and the fields as sent");
+    ok($orm->is_canon(users => $ivy), "and is canonical");
+};
 
-is($created, 'then', "Reading a field not sent fetches it");
-is(scalar(@sql), 1, "with one query");
-like($sql[0], qr/^\s*SELECT\b.*\bcreated\b/is, "for that field");
-unlike($sql[0], qr/\b(?:email|name)\b/, "and no other field besides the key");
+subtest without_returning => sub {
+    my $mock = mock 'DBIx::QuickORM::Dialect::SQLite' => (override => [supports_returning_insert => sub { 0 }]);
+
+    my @sql;
+    my $guard  = on_execute { push @sql => $_[0] };
+    my $hal    = $orm->insert(users => {name => 'Hal'}, read_back => ['as_given']);
+    my %given  = %{$hal->row_data};
+    my @insert = @sql;
+    @sql = ();
+    my $created = $hal->field('created');
+    undef $guard;
+
+    is(scalar(@insert), 1, "as_given runs one statement");
+    unlike($insert[0], qr/RETURNING/i, "with no RETURNING");
+    is(\%given, {id => T(), name => 'Hal'}, "The row holds the fields as sent, plus the new key");
+    ok($orm->is_canon(users => $hal), "and is canonical, since the key is known");
+
+    is($created,     'then', "Reading a field not sent fetches it");
+    is(scalar(@sql), 1,      "with one query");
+    like($sql[0], qr/^\s*SELECT\b.*\bcreated\b/is, "for that field");
+};
 
 done_testing;

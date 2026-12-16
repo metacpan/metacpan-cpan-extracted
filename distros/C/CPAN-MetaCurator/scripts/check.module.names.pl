@@ -21,7 +21,8 @@ sub process
 	my(%options)	= @_;
 
 	return CPAN::MetaCurator::Search
-			-> new(home_path => $options{home_path}, log_level => $options{log_level}, names_path => $options{names_path}) -> check;
+			-> new(home_path => $options{home_path}, log_level => $options{log_level}, names_path => $options{names_path})
+			-> check;
 
 } # End of process.
 

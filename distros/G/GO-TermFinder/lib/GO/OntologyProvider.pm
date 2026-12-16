@@ -65,7 +65,7 @@ use diagnostics;
 
 use vars qw ($VERSION);
 
-$VERSION = '0.94';
+$VERSION = '0.95';
 
 ############################################################################
 sub allNodes{

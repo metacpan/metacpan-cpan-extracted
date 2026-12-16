@@ -14,6 +14,7 @@ use Acme::PrettyCure::Data;
 use Acme::PrettyCure::Team;
 use Acme::PrettyCure::Fairy;
 use Acme::PrettyCure::SuperMove;
+use Acme::PrettyCure::Style;
 use Acme::PrettyCure::I18N qw(loc);
 
 # The data of the girl of this class: the girl of the nearest class under Acme::PrettyCure::Girl:: that
@@ -291,6 +292,20 @@ for my $name (Acme::PrettyCure::Data->super_move_names) {
     };
 }
 
+# Her styles and forms without a name of their own (Acme::PrettyCure::Style), those she takes alone and
+# those she takes with her buddies, in order (#85).
+method styles {
+    grep { $_->is_member($self) } Acme::PrettyCure::Style->all;
+}
+
+# Takes the style of hers called so (by its name in the data or its title) with the buddies, saying
+# its words; she is herself still, and returned.
+method style_up ($called, @buddies) {
+    my ($style) = grep { $_->is_called($called) } $self->styles
+        or die $self->human_name . " has no style $called\n";
+    return $style->take($self, @buddies);
+}
+
 # Shows her image in the terminal (Acme::PrettyCure::Image::Terminal), fetched from the official site
 # the first time and kept in the cache after that (Acme::PrettyCure::Image).
 #
@@ -387,6 +402,18 @@ C<transform_calls> は、その子の掛け声（メソッドの名前から掛�
   my @moves = $nagisa->super_moves;   # MarbleScrew RainbowStorm
 
 必殺技（L<Acme::PrettyCure::SuperMove>）。C<super_moves> はその子の技（ひとりの技と、仲間との技）を、作品の中で出た順に返す。C<super_move(@buddies)> は最初の技を出す。技の名前のメソッドは、すべてのキャラクターにあり、その技を出さない子が呼ぶと死ぬ。技を出す仲間がそろっていないとき、変身していないときも死ぬ。技のデータは、テレビシリーズのすべての作品にある（口上が分からない技は、何も言わない）。
+
+=head2 styles, style_up
+
+  my ($anna, @buddies) = Acme::PrettyCure->girls('StarDetective');
+  $anna->transform(@buddies);
+  my @styles = $anna->styles;                            # StarKiraringForm
+  $anna->style_up('スターキラリングフォーム', @buddies);   # 答え!! ... スターキラリングフォーム!!
+  $anna->style_up('StarKiraringForm', @buddies);         # 同じ
+
+名前の変わらないスタイルやフォーム（L<Acme::PrettyCure::Style>）。C<styles> はその子の姿（ひとりでなる姿と、仲間となる姿）を、作品の中で出た順に返す。C<style_up($name, @buddies)> は、データの名前か名称で選んだその子の姿になり、掛け声を言う。名前もクラスも変わらず、彼女をそのまま返す。その子の姿でなければ、なる仲間がそろっていないとき、変身していないときは死ぬ。掛け声の分からない姿は、何も言わない。
+
+名前の変わる姿は C<forms> と C<powerup>（下）にある。
 
 =head2 is_precure
 

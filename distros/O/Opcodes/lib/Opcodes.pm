@@ -5,7 +5,7 @@ use strict;
 
 our($VERSION, @ISA, @EXPORT, @EXPORT_OK);
 
-$VERSION = "0.16";
+$VERSION = "0.17";
 
 use Exporter ();
 use XSLoader ();
@@ -40,6 +40,8 @@ BEGIN {
 	 OA_BASEOP_OR_UNOP
 	 OA_FILESTATOP
 	 OA_LOOPEXOP
+	 OA_METHOP
+	 OA_UNOP_AUX
 
 	 OA_SCALAR
 	 OA_LIST
@@ -121,6 +123,7 @@ our %maybranch = map{$_=>1}
   # LOGOP's which return op_other
   qw[once cond_expr and or orassign andassign dor dorassign grepwhile mapwhile substcont
      enterwhen entergiven range
+     argdefelem cmpchain_and entertrycatch catch helemexistsor anywhile paramtest
     ],
   # other OPs
   qw[formline grepstart flip dbstate goto leaveeval
@@ -128,17 +131,23 @@ our %maybranch = map{$_=>1}
      subst entersub
      return last next redo require entereval entertry continue dump
     ];
+# s and i always produce a scalar. OA_RETINTEGER 16 was removed with 5.13.5,
+# 16 is OA_TARGLEX since.
+my $retscalar = do {
+    my ($error, $retint) = constant('OA_RETINTEGER');
+    4 | ($error ? 0 : $retint);
+};
 
 sub opflags ($) {
-    # 0x1ff = 9 bits OCSHIFT
-    my $OCSHIFT = constant('OCSHIFT'); 	# 9
+    # 0xff = 8 bits OCSHIFT, 9 bits before 5.13.5
+    my $OCSHIFT = constant('OCSHIFT');
     my $mask = (2 ** $OCSHIFT) - 1;
-    my $flags =  opargs($_[0]) & $mask; # & 0x1ff
+    my $flags =  opargs($_[0]) & $mask;
     # now the extras
     my $opname = opname($_[0]);
     #$flags += 16  if $retint{$opname};
     $flags += 512  if $no_stack{$opname};
-    $flags += 1024 if $retval_scalar{$opname} or $flags & 20; # 4|16
+    $flags += 1024 if $retval_scalar{$opname} or $flags & $retscalar;
     $flags += 2048 if $retval_array{$opname};
     $flags += 4096 if $retval_void{$opname};
     $flags += 8192 if $retval_fixed{$opname};
@@ -149,18 +158,18 @@ sub opflags ($) {
 # See F<opcode.pl> for $OASHIFT and $OCSHIFT. For flags n 512 we
 # would have to change that.
 sub opclass ($) {
-    my $OCSHIFT = constant('OCSHIFT'); 	# 9
-    my $OASHIFT = constant('OASHIFT');	# 13
-    my $mask = (2 ** ($OASHIFT-$OCSHIFT)) - 1; # 0b1111 4bit 13-9=4 bits
-    $mask = $mask << $OCSHIFT;		# 1e00: 4bit left-shifted by 9
+    my $OCSHIFT = constant('OCSHIFT'); 	# 8, 9 before 5.13.5
+    my $OASHIFT = constant('OASHIFT');	# 12, 13 before 5.13.5
+    my $mask = (2 ** ($OASHIFT-$OCSHIFT)) - 1; # 0b1111 4bit
+    $mask = $mask << $OCSHIFT;		# f00: 4bit left-shifted by 8
     (opargs($_[0]) & $mask) >> $OCSHIFT;
 }
 
 sub argnum ($) {
     #my $ARGSHIFT = 4;
     #my $ARGBITS = 32;
-    my $OASHIFT = constant('OASHIFT'); # 13
-    # ffffe000 = 32-13 bits left-shifted by 13
+    my $OASHIFT = constant('OASHIFT'); # 12
+    # fffff000 = 32-12 bits left-shifted by 12
     my $mask = ((2 ** (32-$OASHIFT)) - 1) << $OASHIFT;
     (opargs($_[0]) & $mask) >> $OASHIFT;
 }
@@ -194,8 +203,11 @@ sub opname2code ($) {
 #    orassign dorassign dbstate return last next redo dump goto entergiven enterwhen require entereval
 #    entertry once
 sub maybranch ($) {
-    return undef if opclass($_[0]) <= 2;	# NOT if lower than LOGOP
     my $opname = opname($_[0]);
+    # the BASEOP iter bypasses its and since 5.27.3, returns the op_other or
+    # op_next of it
+    return 1 if $opname eq 'iter' and $] >= 5.027003;
+    return undef if opclass($_[0]) <= 2;	# NOT if lower than LOGOP
     return 1 if $maybranch{$opname};
     for (opaliases($_[0])) {
         return 1 if $maybranch{opname($_)};
@@ -291,7 +303,9 @@ Returns the string description of the OP.
 Returns the opcode args encoded as integer of the opcode.
 See below or F<opcode.pl> for the encoding details.
 
-  opflags 1-128 + opclass 1-13 << 9 + argnum 1-15.. << 13
+  opflags 1-128 + opclass 1-15 << OCSHIFT + argnum 1-15.. << OASHIFT
+
+OCSHIFT is 8 and OASHIFT 12 since 5.13.5, 9 and 13 before.
 
 =item argnum (OP)
 
@@ -335,6 +349,12 @@ from F<opcode.pl>:
     '%',  11,		# baseop_or_unop
     '-',  12,		# filestatop
     '}',  13,		# loopexop
+    '.',  14,		# methop    (since 5.21.5)
+    '+',  15,		# unop_aux  (since 5.21.7)
+
+Note that this is not the op class number as used by L<B>, which
+resolves the dynamic classes 6, 8, 11, 12 and 13 for the given op,
+and has METHOP as 11 and UNOP_AUX as 12.
 
 =item opflags (OP)
 
@@ -347,7 +367,7 @@ I<Warning: There is currently an attempt to change that, but I posted a fix>
     's' =>  OA_RETSCALAR,	# always produces scalar
     't' =>  OA_TARGET,		# needs target scalar
     'T' =>  OA_TARGET | OA_TARGLEX,	# ... which may be lexical
-    'i' =>  OA_RETINTEGER,	# always produces integer (this bit is in question)
+    'i' =>  OA_RETINTEGER,	# always produces integer (removed with 5.13.5)
     'I' =>  OA_OTHERINT,	# has corresponding int op
     'd' =>  OA_DANGEROUS,	# danger, unknown side effects
     'u' =>  OA_DEFGV,		# defaults to $_
@@ -385,6 +405,8 @@ Returns if the OP function may return not op-E<gt>op_next.
 
 Note that not all OP classes which have op-E<gt>op_other, op-E<gt>op_first or op-E<gt>op_last
 (higher then UNOP) are actually returning an other next op than op-E<gt>op_next.
+And since 5.27.3 the BASEOP C<iter> returns the op_other or op_next of its
+following C<and>.
 
   opflags(OP) & 16384
 

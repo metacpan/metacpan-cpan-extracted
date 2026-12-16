@@ -1,3 +1,19 @@
+2026-12-15  3.4.0 Dave Cross <dave@perlhacks.com>
+
+  * Use the public Atom feed URL for the self link. Derive it from a relative
+    output filename or set it explicitly with self_link. (GH #63)
+
+  * Existing self_link settings now take effect. If the setting points to the
+    homepage, update it to the public Atom feed URL or remove it to use
+    automatic derivation. Set self_link explicitly for absolute output paths
+    that need a self link.
+
+  * Document the aggregation pipeline, extension points, and local testing
+    for contributors and coding agents.
+
+  * Correct the CLI and module POD for entry limits, template variables,
+    and OPML output.
+
 2026-08-24  3.3.5 Dave Cross <dave@perlhacks.com>
 
   * Change URI in test to avoid redirection which was causing test failures on Perl 5.42.3+

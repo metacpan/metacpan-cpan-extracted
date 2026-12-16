@@ -126,13 +126,14 @@ do_for_all_dbs {
     is({map { $_ => [sort keys %{$tables->{$_}->{fields}}] } keys %$tables}, {map { $_ => [sort @{$FIELDS{$_}}] } keys %FIELDS}, "Every field, with names as declared");
 
     my $people = $tables->{people}->{fields};
-    is($people->{amount},             {table => 'people', name => 'amount', affinity => 'numeric', size => 10, type => match(qr/^(?:numeric|decimal)$/), db_type => match(qr/^(?:numeric|decimal)\(10,\s?2\)$/i)},                  "numeric(10,2)");
-    is($people->{born},               {table => 'people', name => 'born', affinity => 'string', type => 'date', db_type => match(qr/^date$/i), orm_type => 'DBIx::QuickORM::Type::DateTime'},                                       "date, typed DateTime by default");
-    is($people->{id},                 {table => 'people', name => 'id', affinity => 'numeric', type => match(qr/^int(?:eger)?$/), db_type => match(qr/^int(?:eger)?(?:\(\d+\))?$/i), ($family eq 'SQLite' ? (db_fills => 1) : ())}, "integer");
-    is($people->{active}->{affinity}, $family =~ m/^(?:MySQL|MariaDB)$/ ? 'numeric' : 'boolean',                                                                                                                                    "boolean (MySQL makes it tinyint)");
+    my @ai     = $family =~ m/^(?:MySQL|MariaDB)$/ ? (auto_increment => 0) : ();    # the MySQL family scan says whether each field is AUTO_INCREMENT
+    is($people->{amount},             {table => 'people', name => 'amount', affinity => 'numeric', size => 10, type => match(qr/^(?:numeric|decimal)$/), db_type => match(qr/^(?:numeric|decimal)\(10,\s?2\)$/i), @ai},                  "numeric(10,2)");
+    is($people->{born},               {table => 'people', name => 'born', affinity => 'string', type => 'date', db_type => match(qr/^date$/i), orm_type => 'DBIx::QuickORM::Type::DateTime', @ai},                                       "date, typed DateTime by default");
+    is($people->{id},                 {table => 'people', name => 'id', affinity => 'numeric', type => match(qr/^int(?:eger)?$/), db_type => match(qr/^int(?:eger)?(?:\(\d+\))?$/i), ($family eq 'SQLite' ? (db_fills => 1) : ()), @ai}, "integer");
+    is($people->{active}->{affinity}, $family =~ m/^(?:MySQL|MariaDB)$/ ? 'numeric' : 'boolean',                                                                                                                                         "boolean (MySQL makes it tinyint)");
 
-    my %varchar = (table => 'people', name => 'email', affinity => 'string', type => $family eq 'PostgreSQL' ? 'character varying' : 'varchar', db_type => match(qr/^(?:varchar|character varying)/i));
-    $varchar{size} = 100 unless $family eq 'DuckDB';    # DuckDB does not keep the length
+    my %varchar = (table => 'people', name => 'email', affinity => 'string', type => $family eq 'PostgreSQL' ? 'character varying' : 'varchar', db_type => match(qr/^(?:varchar|character varying)/i), @ai);
+    $varchar{size} = 100 unless $family eq 'DuckDB';                                # DuckDB does not keep the length
     is($people->{email}, \%varchar, "varchar(100)");
 
     ok($map->field(people => 'MixedCase'), "Names keep their case");

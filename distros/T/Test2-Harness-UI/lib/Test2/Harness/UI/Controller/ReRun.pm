@@ -2,14 +2,15 @@ package Test2::Harness::UI::Controller::ReRun;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use Test2::Harness::UI::Response qw/resp error/;
 use Test2::Harness::Util::JSON qw/encode_json encode_pretty_json decode_json/;
-use Test2::Harness::UI::UUID qw/uuid_inflate/;
+use Test2::Harness::Util qw/looks_like_uuid/;
+use Test2::Harness::UI::Util qw/shown_error/;
 
 use parent 'Test2::Harness::UI::Controller';
-use Test2::Harness::UI::Util::HashBase;
+use Object::HashBase;
 
 sub title { 'Rerun' }
 
@@ -27,30 +28,25 @@ sub handle {
     my $username     = $route->{username};
 
     if ($run_id) {
-        $run_id = uuid_inflate($run_id) or die error(404 => "Invalid run id");
+        looks_like_uuid($run_id) or die error(404 => "Invalid run id");
     }
 
     die error(404 => 'No source') unless $run_id || ($project_name && $username);
-    my $schema = $self->{+CONFIG}->schema;
-
-    my $query = {};
-    my $attrs = {order_by => {'-desc' => 'run_ord'}, rows => 1};
-
     my $run;
     my $ok = eval {
-        $run = $schema->vague_run_search(
-            query => $query,
-            attrs => $attrs,
+        $run = $self->orm->vague_run_search(
+            query => {},
 
-            username     => $username,
-            project_name => $project_name,
-            source       => $run_id,
+            username           => $username,
+            project_name       => $project_name,
+            source             => $run_id,
+            legacy_uuid_lookup => $self->{+CONFIG}->legacy_uuid_lookup,
         );
         1;
     };
     my $err = $@;
-    die error(400 => "Invalid Request: $err") unless $ok;
-    die error(404 => 'No Data')               unless $run;
+    die error(400 => "Invalid Request: " . shown_error($self->{+CONFIG}, $err, keep_message => 1)) unless $ok;
+    die error(404 => 'No Data')                                                                    unless $run;
 
     my $data = $run->rerun_data;
 
@@ -69,24 +65,25 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::Controller::Files
+Test2::Harness::UI::Controller::ReRun - Returns what yath needs to run a run's tests again.
 
 =head1 DESCRIPTION
 
-=head1 SYNOPSIS
-
-TODO
+Internal to Test2-Harness-UI. Serves C</rerun/:run_id>, and
+C</rerun/:project/:username> for that user's latest run in the project. It
+returns C<rerun_data()> of the run (L<Test2::Harness::UI::ORM::Table::Run>)
+as JSON.
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -94,17 +91,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

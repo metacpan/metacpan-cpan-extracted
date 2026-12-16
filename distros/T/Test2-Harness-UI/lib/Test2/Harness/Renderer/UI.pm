@@ -6,12 +6,11 @@ use Carp qw/croak/;
 
 use Test2::Harness::UI;
 use Test2::Harness::UI::Config;
+use Test2::Harness::UI::ORM;
+use Test2::Harness::UI::ORM::Table::User;
 use Test2::Harness::UI::RunProcessor;
 
-use Test2::Util qw/pkg_to_file/;
-use Test2::Harness::Util qw/mod2file/;
-use Test2::Harness::UI::Util qw/share_dir share_file dbd_driver qdb_driver/;
-use Test2::Harness::UI::UUID qw/gen_uuid/;
+use Test2::Harness::UI::Util qw/share_dir dbd_driver qdb_driver/;
 
 use DBIx::QuickDB;
 use Plack::Builder;
@@ -21,7 +20,7 @@ use Plack::Runner;
 
 use Net::Domain qw/hostfqdn/;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use parent 'Test2::Harness::Renderer::UIDB';
 use Test2::Harness::Util::HashBase qw{
@@ -35,37 +34,36 @@ sub init {
 
     my $settings = $self->{+SETTINGS};
 
-    my $schema = $settings->yathui->schema // 'PostgreSQL';
-    require(pkg_to_file("Test2::Harness::UI::Schema::$schema"));
+    my $schema = $settings->yathui->schema // 'postgresql';
+    my $driver = qdb_driver($schema) or die "Unknown database '$schema', use postgresql, mysql, mariadb, or sqlite.\n";
 
     my $tmp = $settings->check_prefix('workspace') ? $settings->workspace->workdir : undef;
     local $ENV{TMPDIR} = $tmp if $tmp;
 
-    my $db = DBIx::QuickDB->build_db(harness_ui => {driver => qdb_driver($schema), dbd_driver => dbd_driver($schema)});
+    my $db = DBIx::QuickDB->build_db(harness_ui => {driver => $driver, dbd_driver => dbd_driver($schema)});
     $self->{+QDB} = $db;
 
-    my $dbh = $db->connect('quickdb', AutoCommit => 1, RaiseError => 1);
-    $dbh->do('CREATE DATABASE harness_ui') or die "Could not create db " . $dbh->errstr;
-
-    $db->load_sql(harness_ui =>  share_file('schema/' . $schema . '.sql'));
-
-    my $dsn = $db->connect_string('harness_ui');
+    my $dsn   = $db->connect_string('quickdb');
+    my %creds = (dsn => $dsn, user => $db->username // '', pass => $db->password // '');
+    Test2::Harness::UI::ORM->build_schema(credentials => \%creds);
 
     $ENV{HARNESS_UI_DSN} = $dsn;
 
     my $config = Test2::Harness::UI::Config->new(
         dbi_dsn     => $dsn,
-        dbi_user    => '',
-        dbi_pass    => '',
+        dbi_user    => $creds{user},
+        dbi_pass    => $creds{pass},
         single_user => 1,
         single_run  => 1,
     );
 
+    my $orm = $config->orm;
+
     $self->{+USER} = 'root';
-    my $user = $config->schema->resultset('User')->create({username => 'root', password => 'root', realname => 'root', user_id => gen_uuid()});
+    $orm->insert(users => {username => 'root', realname => 'root', role => 'user', Test2::Harness::UI::ORM::Table::User->password_fields('root')});
 
     $self->{+PROJECT} = 'default';
-    my $proj = $config->schema->resultset('Project')->create({name => 'default', project_id => gen_uuid()});
+    $orm->insert(projects => {name => 'default'});
 
     $self->{+CONFIG} = $config;
 
@@ -95,7 +93,7 @@ sub links {
         $self->{+LINKS} .= "  host:  http://$fqdn:$port\n";
     }
 
-    my $dsn = $self->{+QDB}->connect_string('harness_ui');
+    my $dsn = $self->{+QDB}->connect_string('quickdb');
     $self->{+LINKS} .= "  DSN:   $dsn\n";
 
     if ($self->settings->yathui->resources) {
@@ -114,7 +112,7 @@ sub links {
 sub start_app {
     my $self = shift;
 
-    my $config = $self->{+CONFIG};
+    my $config   = $self->{+CONFIG};
     my $settings = $self->{+SETTINGS};
 
     my $pid = fork // die "Could not fork: $!";
@@ -125,10 +123,10 @@ sub start_app {
     setpgrp(0, 0);
 
     my $app = builder {
-        mount '/js'  => Plack::App::Directory->new({root => share_dir('js')})->to_app;
-        mount '/css' => Plack::App::Directory->new({root => share_dir('css')})->to_app;
+        mount '/js'          => Plack::App::Directory->new({root => share_dir('js')})->to_app;
+        mount '/css'         => Plack::App::Directory->new({root => share_dir('css')})->to_app;
         mount '/favicon.ico' => Plack::App::File->new({file => share_dir('img') . '/favicon.ico'})->to_app;
-        mount '/img' => Plack::App::Directory->new({root => share_dir('img')})->to_app;
+        mount '/img'         => Plack::App::Directory->new({root => share_dir('img')})->to_app;
 
         mount '/' => sub {
             Test2::Harness::UI->new(config => $config)->to_app->(@_);
@@ -136,7 +134,7 @@ sub start_app {
     };
 
     $ENV{PLACK_ENV} = 'test';
-    my $r = Plack::Runner->new(access_log => undef, default_middleware => 0);
+    my $r       = Plack::Runner->new(access_log => undef, default_middleware => 0);
     my @options = ("--server", "Starman", '--workers' => 10);
 
     push @options => ('--listen' => ":" . $self->{+PORT});
@@ -150,7 +148,7 @@ sub start_app {
 
 sub finish {
     my $self = shift;
-    my $out = $self->SUPER::finish();
+    my $out  = $self->SUPER::finish();
 
     return $out unless kill(0, $self->{+APP});
 
@@ -174,3 +172,102 @@ sub DESTROY {
 }
 
 1;
+
+__END__
+
+=pod
+
+=encoding UTF-8
+
+=head1 NAME
+
+Test2::Harness::Renderer::UI - A yath renderer that shows the run in a local UI.
+
+=head1 DESCRIPTION
+
+Starts a temporary database and a UI server on a local port, then records
+the run there as L<Test2::Harness::Renderer::UIDB> does, so you can watch it
+in a browser. C<--yathui-render> and C<--yathui-only> add it
+(L<App::Yath::Plugin::YathUIDB>).
+
+=head1 SYNOPSIS
+
+=for highlighter language=bash
+
+    yath test -pYathUIDB --yathui-render --yathui-port 8080
+
+=head1 ATTRIBUTES AND METHODS
+
+It has the methods of L<Test2::Harness::Renderer::UIDB>, plus these.
+
+=over 4
+
+=item $db = $renderer->qdb
+
+Returns the L<DBIx::QuickDB> database.
+
+=item $pid = $renderer->app
+
+Returns the PID of the server process.
+
+=item $port = $renderer->port
+
+Returns the port the server listens on.
+
+=item $text = $renderer->links
+
+Returns the text printed at the start and end of the run, with the local and
+host links to the UI and the DSN of the database.
+
+=item $renderer->finish
+
+Finishes the run, then keeps the server up until you press Enter.
+
+=back
+
+=head1 NOTES
+
+=over 4
+
+=item 1.
+
+The run is recorded under the user C<root> (password C<root>) and the project
+C<default>.
+
+=item 2.
+
+C<--yathui-schema> sets the kind of database. The server needs Starman.
+
+=back
+
+=head1 SOURCE
+
+The source code repository for Test2-Harness-UI can be found at
+L<https://github.com/Test-More/Test2-Harness-UI/>.
+
+=head1 MAINTAINERS
+
+=over 4
+
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
+
+=back
+
+=head1 AUTHORS
+
+=over 4
+
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
+
+=back
+
+=head1 COPYRIGHT
+
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
+
+This program is free software; you can redistribute it and/or
+modify it under the same terms as Perl itself.
+
+See L<https://dev.perl.org/licenses/>
+
+=cut

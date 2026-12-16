@@ -112,7 +112,7 @@ Cookie::Jar - Cookie Jar Class for Server & Client
 
 # VERSION
 
-    v0.5.0
+    v0.5.1
 
 # DESCRIPTION
 
@@ -186,7 +186,7 @@ This instantiates a new package object and accepts the following options:
 
 Provided with an hash or hash reference of cookie parameters (see [Cookie](https://metacpan.org/pod/Cookie)) and this will create a new [cookie](https://metacpan.org/pod/Cookie) and add it to the cookie repository.
 
-Alternatively, you can also provide directly an existing [cookie object](https://metacpan.org/pod/Cookie)
+Alternatively, you can also provide directly an existing [cookie object](https://metacpan.org/pod/Cookie). When passing a Set-Cookie string, only the value is URI-decoded; the name is kept literally.
 
     my $c = $jar->add( $cookie_object ) || die( $jar->error );
 
@@ -202,7 +202,7 @@ As long as the object provided supports the `uri` and `header` method, you can p
 
 Please refer to the [rfc6265](https://datatracker.ietf.org/doc/html/rfc6265) for more information on the applicable rule when adding cookies to the outgoing request header.
 
-Basically, it will add, for a given domain, first all cookies whose path is longest and at path equivalent, the cookie creation date is used, with the earliest first. Cookies who have expired are not sent, and there can be cookies bearing the same name for the same domain in different paths.
+Basically, it will add, for a given domain, first all cookies whose path is longest and at path equivalent, the cookie creation date is used, with the earliest first. Cookies which have expired are not sent, and there can be cookies bearing the same name for the same domain in different paths. Paths are matched literally, without URI decoding, at a path-segment boundary as specified by RFC 6265. For example, `/admin` matches `/admin/users` but not `/administrator`.
 
 ## add\_response\_header
 
@@ -257,7 +257,7 @@ String. Sets or gets the algorithm to use when loading or saving the cookie jar.
 
 Boolean. Sets or gets the boolean value for automatically saving the cookie jar to the given file specified with ["file"](#file)
 
-The cookie jar is saved upon object destruction, or, if it still exists, when the program exits, in an `END` block, before the Perl global destruction. This ensures that all the cookie objects are still intact when they are saved.
+The cookie jar is saved upon object destruction, or, if it still exists, when the program exits, in an `END` block, before the Perl global destruction. This ensures that all the cookie objects are still intact when they are saved. Only the process that created the jar performs autosave; a forked child may explicitly save its own jar but will not automatically overwrite the parent's jar.
 
 If the cookie jar file could not be loaded upon instantiation, such as when the decryption key was wrong, the cookie jar will **not** be automatically saved, to avoid overwriting the existing file with an empty cookie jar.
 
@@ -328,6 +328,8 @@ As per the [rfc6265, section 5.3.11 specifications](https://datatracker.ietf.org
 
 If the cookie received does not contain any `Domain` specification, it is restricted to the exact request host, in accordance with RFC 6265. Explicit domain attributes are checked against the request host and the public suffix list provided by [Cookie::Domain](https://metacpan.org/pod/Cookie%3A%3ADomain).
 
+Names are kept literally and only values are URI-decoded. A valid `Max-Age` takes precedence over `Expires`. An expired replacement removes the matching stored cookie without retaining the expired value. Missing or invalid paths default to the directory of the request path, as specified by RFC 6265.
+
 ## extract\_cookies
 
 This is an alias for ["extract"](#extract) for backward compatibility with [HTTP::Cookies](https://metacpan.org/pod/HTTP%3A%3ACookies)
@@ -338,6 +340,8 @@ This method takes a cookie string, which can be found in the `Set-Cookie` header
 
 It also takes an hash or hash reference of options.
 
+The name is kept literally and only the value is URI-decoded. A valid `Max-Age` takes precedence over `Expires`.
+
 The following options are supported:
 
 - `host`
@@ -346,7 +350,7 @@ The following options are supported:
 
 - `path`
 
-    If provided, it will be used to set the cookie object `path` property.
+    If provided, it is used to derive the default cookie path when the Set-Cookie path is missing or invalid.
 
 - `port`
 
@@ -394,7 +398,7 @@ If ["autosave"](#autosave) is set to a true, `Cookie::Jar` will automatically sa
 
 Given a cookie name, an optional host and an optional path, this will retrieve its corresponding [cookie object](https://metacpan.org/pod/Cookie) and return it.
 
-If not found, it will try to return a value with just the cookie name.
+If a path is supplied, matching uses literal path-segment boundaries. If not found, it will try to return a value with just the cookie name.
 
 If nothing is found, this will return and empty list in list context or `undef` in scalar context.
 
@@ -521,7 +525,7 @@ Supported options are:
 
 - `use_dbi`
 
-    Boolean. If true, this will require the use of [DBI](https://metacpan.org/pod/DBI) and [DBD::SQLite](https://metacpan.org/pod/DBD%3A%3ASQLite) and if it cannot load them, it will return an error without trying to alternatively use the `sqlite3` binary. Default to false.
+    Boolean. If true, this will require the use of [DBI](https://metacpan.org/pod/DBI) and [DBD::SQLite](https://metacpan.org/pod/DBD%3A%3ASQLite) and if it cannot load them, it will return an error without trying to alternatively use the `sqlite3` binary. Default to false. A true `use_dbi` and a non-empty `sqlite` option are mutually exclusive.
 
 - `sqlite`
 
@@ -616,7 +620,7 @@ Upon success this will return the current object, and if there was an error, thi
 
 This method is used by ["fetch"](#fetch) to parse cookies sent by HTTP client. Parsing is much simpler than for HTTP client receiving cookies from server.
 
-It takes the raw `Cookie` string sent by the HTTP client, and returns an hash reference (possibly empty) of cookie name to cookie value pairs.
+It takes the raw `Cookie` string sent by the HTTP client and returns a [Module::Generic::Array](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3AArray) of hash references containing `name` and `value`. The order and duplicate names are preserved. Invalid names are skipped. Names are case-sensitive literal HTTP tokens and are not URI-decoded; only values are decoded.
 
     my $cookies = $jar->parse( 'foo=bar; site_prefs=lang%3Den-GB' );
     # You can safely do as well:
@@ -665,6 +669,8 @@ Set or get the [Apache2::RequestRec](https://metacpan.org/pod/Apache2%3A%3AReque
     }) || die( $jar->error );
 
 Provided with a file, and an hash or hash reference of options, and this will save the repository of cookies as json data.
+
+JSON and LWP saves use a private temporary file (mode 0600) in the destination directory and replace the destination by rename only after writing and closing the temporary file successfully. Use a trusted destination directory. This prevents a reader from seeing a partially written jar but does not lock or merge concurrent changes: the last successful writer wins. Applications sharing a jar between processes must coordinate the entire read-modify-save sequence. No guarantee of durability after power loss is made.
 
 The hash saved to file contains 2 top properties: `updated_on` containing the last update date and `cookies` containing an hash of cookie name to cookie properties pairs.
 
@@ -722,7 +728,9 @@ When encrypting the cookies file, this method writes a versioned, authenticated 
 
 Provided with a file, and an hash or hash reference of options, and this save the cookies repository as a LWP-style data.
 
-The supported options are the same as for ["save"](#save)
+The supported options are the same as for ["save"](#save). The atomic replacement and concurrency rules described there apply.
+
+Records that cannot safely be represented in the LWP format are skipped individually, without changing the in-memory jar. This includes invalid names and fields containing control characters, quotes, semicolons or backslashes. Skips are reported through diagnostic logging at level 2. A successful save may therefore omit such records. Use ["save"](#save) for lossless JSON storage instead.
 
 It returns the current object. If an error occurred, it will return `undef` and set an [error](https://metacpan.org/pod/Module%3A%3AGeneric#error)
 
@@ -769,7 +777,7 @@ The structure of the [mozilla SQLite database](http://kb.mozillazine.org/Cookies
       CONSTRAINT moz_uniqueid UNIQUE(name, host, path, originAttributes)
     );
 
-This method will attempt loading [DBI](https://metacpan.org/pod/DBI) and [DBD::SQLite](https://metacpan.org/pod/DBD%3A%3ASQLite), and if it fails, it will alternatively try to use the `sqlite3` binary.
+By default, this method attempts to use [DBI](https://metacpan.org/pod/DBI) and [DBD::SQLite](https://metacpan.org/pod/DBD%3A%3ASQLite), with the `sqlite3` binary as a fallback. If a write has already been attempted, the fallback is permitted only when an active transaction has been successfully rolled back. A failed commit or unsuccessful cleanup is reported as an error without retrying the write with another engine.
 
 Note that, contrary to other save methods, this method does not allow encrypting the SQLite database.
 
@@ -791,7 +799,7 @@ Supported options are:
 
 - `rollback`
 
-    Boolean. If true, this will cancel, i.e. rollback, any change mad to the SQLite database upon error, otherwise, any change made will be kept up to the point of when the error occurred. Default to false.
+    Boolean. If true, this wraps the table changes and cookie insertions in a single transaction, commits on success and rolls back on error. If false, changes made before an error are retained. Default to false.
 
 - `skip_discard`
 
@@ -811,7 +819,7 @@ Supported options are:
 
     Boolean. Requires the use of [DBI](https://metacpan.org/pod/DBI) and [DBD::SQLite](https://metacpan.org/pod/DBD%3A%3ASQLite) and it will return an error if those are not installed.
 
-    If you want to let this method try also to use `sqlite3` binary if necessary, then do not set this option.
+    If you want to let this method try also to use the `sqlite3` binary if necessary, then do not set this option. A true `use_dbi` and a non-empty `sqlite` option are mutually exclusive.
 
 ## save\_as\_netscape
 

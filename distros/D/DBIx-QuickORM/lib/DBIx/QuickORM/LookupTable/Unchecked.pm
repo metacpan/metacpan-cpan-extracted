@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable::Unchecked;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Role::Tiny::With;
 
@@ -19,8 +19,8 @@ DBIx::QuickORM::LookupTable::Unchecked - No row cache and no canonical checks.
 =head1 DESCRIPTION
 
 This is the lookup table for C<< lookup => 'Unchecked' >>. It caches nothing
-and checks nothing. It costs the least, for callers that keep their rows current
-themselves.
+and checks nothing, so it has no safety net. Use it only when your code keeps
+its own row objects current.
 
 =head1 SYNOPSIS
 
@@ -51,19 +51,23 @@ Writes never croak under C<enforce_canon>, not even in a transaction or for dele
 
 =item 3.
 
-Every method of L<DBIx::QuickORM::Role::LookupTable> does nothing. Reads and writes return the row data they are given, and C<lookup()> finds nothing.
+This lookup table keeps no rows. C<lookup()> returns undef, C<is_canon()> returns true, and C<canon_status()> returns undef. Reads and writes return the row data they are given. The methods that drop rows or track transactions do nothing.
 
 =item 4.
 
-Row state still applies. C<is_in_db()> and C<was_deleted()> still follow deletes and rolled-back inserts.
+The row object you act on still tracks what happened to its row. After C<< $row->delete >>, C<was_deleted()> returns true and C<is_in_db()> returns false for that row object. After its insert rolls back, C<is_in_db()> returns false. With C<< $h->delete(mark_deleted => 1) >>, C<was_deleted()> stays false for row objects you already fetched.
 
 =item 5.
 
-C<update()>, C<delete()>, and C<refresh()> still croak if the row is not in the database.
+Rows read or updated in a transaction that rolled back can still be written, because this lookup table records nothing. Writes will still croak for rows inserted by that transaction.
 
 =item 6.
 
-The ORM croaks if C<retain_cache> is set, and C<cache> options always miss.
+C<update()>, C<delete()>, and C<refresh()> still croak if the row is not in the database.
+
+=item 7.
+
+C<new()> on the ORM croaks if C<retain_cache> is true. Reads always query the database, whatever their C<cache> option.
 
 =back
 

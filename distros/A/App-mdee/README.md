@@ -3,6 +3,10 @@
 
 mdee - em·dee, Markdown Easy on the Eyes
 
+# VERSION
+
+Version 1.39
+
 # SYNOPSIS
 
     mdee [ options ] file ...
@@ -30,6 +34,7 @@ mdee - em·dee, Markdown Easy on the Eyes
                             (default: table=head,heading-with=1)
          --cat-v            visualize whitespace via cat-v
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
+         --image-inline=#   images in the text: file, data, rows or none
      -w  --width=#          output width (default: terminal width)
          --fold-width=#     fold width (default: pane width - 3 - run-in)
          --runin=#          run-in width for line breaking (default: 4)
@@ -56,10 +61,6 @@ mdee - em·dee, Markdown Easy on the Eyes
      -T  --device=#         output device: tty, pdf, or a paper for PDF
                             (e.g., a4, a4p, a3l)
      -o  --output=FILE      output file (PDF when it ends with .pdf)
-
-# VERSION
-
-Version 1.38
 
 # DESCRIPTION
 
@@ -523,6 +524,13 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     They are shown only in the terminals that support them; see
     ["IMAGES"](#images) and ["MERMAID DIAGRAMS"](#mermaid-diagrams).
 
+- **--image-inline**=_HOW_
+
+    Put the images in the text, in place of sending them to the terminal
+    once, so that the pager sends them again whenever it shows them:
+    `file`, `data` or `rows`; `none` does not.  Without it, it is
+    chosen by the terminal and the pager.  See ["Images in the Text"](#images-in-the-text).
+
 - **-w** _N_, **--width**=_N_
 
     Set the output width in characters.  Default is the terminal
@@ -964,13 +972,18 @@ ratio; a percentage is not taken.  An image of a README with
 image of high resolution, with twice as many pixels as its size, is
 drawn finer on a Retina display, as in a browser.
 
-An image is reduced to fit within the fold width and within the
-terminal height minus four lines.  With nup, an
+An image is reduced to fit within 90% of the fold width, and within
+the terminal height minus four lines: a large image does not fill the
+width of the text.  `--config image_width=100%` lets it take the
+whole width, and `image_width=60` takes 60 columns at most.  A small
+image is not made larger.  With nup, an
 image is not split across panes: if it does not fit in the rest of a
 pane, it starts in the next one (requires
 [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn) 1.71 or later).
 
-An image is put in the middle of the fold width.  With
+An image is put in the middle of the fold width, and of the run-in
+width at its right when the fold width is not given, which is free of
+text: in the middle of the pane, then.  With
 `--config image_align=left` it is put at the left end.
 
 ## Conditions
@@ -982,12 +995,19 @@ no `-o` or `--cat-v` (see below for paper).  Through a pipe, the image data is
 still sent to the terminal, and the program at the other end shows
 the rows, as `mdee -f file.md | LESSUTFCHARDEF=10EEEE:p less -R`
 does.
-- The terminal is iTerm2 3.7.3 or later (`TERM_PROGRAM=iTerm.app`),
-Ghostty (`TERM_PROGRAM=ghostty`) or kitty (`TERM=xterm-kitty`).
+- The terminal is iTerm2 3.7.3 or later, Ghostty or kitty, and
+takes the images.
 - The pager is `less` 632 or later, which supports
 `LESSUTFCHARDEF`.
 
-The terminal is identified from the environment.  A terminal started
+When the output is the terminal, **mdee** asks it, before anything is
+shown, its name and version (XTVERSION), whether it takes the images
+of the kitty graphics protocol, and whether it reads a file of this
+machine by its path, which it does not on another one, over ssh.  It
+is identified by its name, which comes over ssh as well.  When it does
+not tell its name, or when the output is a pipe, it is identified from
+the environment: `TERM_PROGRAM=iTerm.app` and `TERM_PROGRAM_VERSION`,
+`TERM_PROGRAM=ghostty`, or `TERM=xterm-kitty`.  A terminal started
 from another one (for example, by `open -a` from iTerm2) may inherit
 the wrong `TERM_PROGRAM`.  Use `--no-image` in that case.
 
@@ -1004,10 +1024,58 @@ protocol.  Each row of an image is a line of special characters, so
 it is laid out in columns and paged like text, but never folded.  The image data is sent
 directly to the terminal once.
 
+## Images in the Text
+
+An image sent once is lost when the terminal lets it go: Ghostty and
+herdr keep the images for each screen, so that those sent before are
+not on the alternate screen of `less`, and they let the old images go
+to make room for new ones, so that only the last images of a long text
+are shown.  With **--image-inline**, the sequences which send an image
+are put in its rows, and `less` sends them again whenever it shows
+them:
+
+- `file`
+
+    The path of the file, at the beginning of the first row: short.  The
+    file must be there while the text is shown, as the images of a
+    Markdown file and the diagrams of Mermaid, which are kept in a cache,
+    are.  A JPEG or a GIF is made PNG in the cache of the diagrams (see
+    ["Cache and Errors"](#cache-and-errors)), and sent by its path.
+
+- `data`
+
+    The PNG itself, at the beginning of the first row: a long line.
+
+- `rows`
+
+    A slice of the image at the beginning of each row, which shows its
+    part without the others: the path of a PNG of the slice, made by
+    `sips` or ImageMagick in the cache of the diagrams the first time.
+
+`less` passes the sequences on when `LESSANSIOSCCHARS` has `_*`
+and `LESSANSIOSCALLOW` has `0`, both of which **mdee**
+adds; this needs `less` 715 (older versions are not checked).
+`LESS_TERMCAP_ti` is not set then.  With an older `less`, which
+does not pass them on, the images are shown as without this option.
+
 As the rows are text, a search in `less` can match them, as with
 `.*`.  The matched cells are drawn in the color of the search
 highlight instead of the image; `ESC-u`, which turns the highlight
 off, shows the image again.
+
+Without **--image-inline**, the images are in the text when `less` is
+715 or later and the terminal tells that it takes them (see
+["Conditions"](#conditions)): by `file` when it reads the files, and by `data`
+when it does not, on another machine, or in herdr, which does not read
+the files.  Otherwise, or with
+**--image-inline=none**, they are sent to the terminal once, and again
+by `less` when it switches to the alternate screen (see
+`LESS_TERMCAP_ti` in ["Less Environment Variables"](#less-environment-variables)).
+
+With **--lateral**, `less` sends again all the images of a line on the
+left of the screen whenever it shows the line, as it sends the other
+sequences there.  In herdr, some images of the later pages of a text
+with many images may not be shown then.
 
 # MERMAID DIAGRAMS
 
@@ -1123,7 +1191,7 @@ the diagrams are drawn on the background GitHub shows them on: the
 dark mode.
 
 A diagram is drawn in its own size, and shown at that size, in the
-cells of the terminal, reduced to the fold width when it is wider; a
+cells of the terminal, reduced to 90% of the fold width (`image_width`) when it is wider; a
 larger scale makes a small diagram take more cells, and fewer panes
 (`-C1`, or `-p`) leave more width for a wide one.  For this,
 **mmdc** is given the config of Mermaid in a file of `-c`, with
@@ -1171,6 +1239,8 @@ The images are kept in `mdee-mermaid-_UID_` of the temporary
 directory (`TMPDIR`, or `/tmp`), which only the user can read, and
 drawn again only when the code changes or the system has cleaned
 them up.
+The files made for **--image-inline** are kept there as well, and made
+again when the image or its size in cells changes.
 
 A diagram that cannot be drawn is not shown, and is tried again the
 next time.  What the command says then is shown below the closing
@@ -1304,7 +1374,8 @@ User configuration is loaded from:
 
     ${XDG_CONFIG_HOME:-~/.config}/mdee/config.sh
 
-This is a shell script that can set defaults and override colors:
+This is a shell script that can set defaults and override colors
+(options of your own are written in another file, ["STARTUP FILE"](#startup-file)):
 
     # ~/.config/mdee/config.sh
     default[mode]=dark               # set default mode
@@ -1372,6 +1443,32 @@ To change the text before it is formatted, give a function to the
 
     pass_md+=(--begin 'sub{ s/\(C\)/\x{A9}/g }')
 
+# STARTUP FILE
+
+Options of your own, to give a name to options used together, are
+written in the startup file of [Getopt::EX](https://metacpan.org/pod/Getopt%3A%3AEX), which **mdee** reads with
+the [getoptex](https://metacpan.org/pod/getoptex) command:
+
+    ~/.config/mdee/mdeerc
+
+When it does not exist, `~/.config/mdeerc` or `~/.mdeerc` is read
+instead, the first one found.  `~/.config` is `$XDG_CONFIG_HOME`
+when it is set and not empty.  For example, to print a document in
+portrait with two pages on a sheet by `mdee --print file.pdf file.md`:
+
+    option --print -T a4p -C1,2 -o $<shift>
+
+`$<shift>` takes the argument after the option.  The options defined
+there are expanded up to the first `--`.  `option default` gives
+options put before the command line, which wins over them, but the
+defaults are better written in `config.sh` (["CONFIGURATION"](#configuration)).
+
+The file is read by `getoptex` in its own process: the section after
+`__PERL5__` runs there, and functions defined in it are not used by
+**mdee**.  Nothing is read without `getoptex`, or when
+`GETOPTEX_NO_USER_SETTINGS` names `mdee`.  See ["RC FILE" in getoptex](https://metacpan.org/pod/getoptex#RC-FILE)
+for how to write the file.
+
 # EXAMPLES
 
     mdee README.md              # view markdown file
@@ -1426,6 +1523,7 @@ This command requires the following:
 - [App::ansiecho](https://metacpan.org/pod/App%3A%3Aansiecho) - ANSI color output
 - [Getopt::Long::Bash](https://metacpan.org/pod/Getopt%3A%3ALong%3A%3ABash) - bash option parsing
 - [Getopt::EX::termcolor](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3Atermcolor) - terminal background detection
+- [Getopt::EX](https://metacpan.org/pod/Getopt%3A%3AEX) - the startup file, by its [getoptex](https://metacpan.org/pod/getoptex) command
 
 The code in fenced code blocks is colored by
 [Text::ANSI::Highlight](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AHighlight), with `pandoc` 3.4 or later
@@ -1550,17 +1648,31 @@ through `nup`), the following environment variables affect behavior.
 
 - `LESS_TERMCAP_ti`
 
-    When images are shown with `less` in Ghostty or kitty (see
+    When images are shown with `less` in Ghostty, kitty or iTerm2 (see
     ["IMAGES"](#images)), **mdee** sets `LESS_TERMCAP_ti`, the string with which
     `less` switches to the alternate screen, to that string (the one
     given in `LESS_TERMCAP_ti`, or `tput smcup`) followed by the
-    sequences which send the images again by their files.  Ghostty and kitty keep the images for each
-    screen, and those sent to the screen shown before are not on the
-    alternate screen.  The text is made before the pager starts, so
-    that the string is known then.  iTerm2 shows the images on the
-    alternate screen, and is not given it.  The images are sent to the
+    sequences which send the images again by their files.  Ghostty,
+    kitty and iTerm2 (3.7.10 or later) keep the images for each screen,
+    and those sent to the screen shown before are not on the alternate
+    screen.  The text is made before the pager starts, so that the
+    string is known then.  The images are sent to the
     screen shown as well, for `less -F`, which does not switch the
     screen when the text fits in it.
+
+- `LESSANSIOSCCHARS`
+
+    With **--image-inline**, **mdee** adds `_*` (to `]`, the default of
+    `less`), so that `less` passes on the sequences which send the
+    images.
+
+- `LESSANSIOSCALLOW`
+
+    With **--image-inline**, **mdee** adds `0` (to `8`, the default of
+    `less`): `less` takes the sequences which send the images for OS
+    commands of no number, which it counts as 0, and passes on only
+    those whose number is in it.  OS commands of number 0 in the text,
+    which set the title of the window, are passed on as well.
 
 - `LESSUTFCHARDEF`
 
@@ -1603,6 +1715,10 @@ layout is set by the options of **mdee** and its `config.sh`.
 - [nup](https://metacpan.org/pod/nup)
 
     Multi-column paged output formatter.
+
+- [getoptex](https://metacpan.org/pod/getoptex)
+
+    Reads the startup file (["STARTUP FILE"](#startup-file)).
 
 - [ansi2pdf](https://github.com/tecolicom/App-ansi2pdf)
 

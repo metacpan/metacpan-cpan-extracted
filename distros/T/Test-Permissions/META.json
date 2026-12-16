@@ -50,18 +50,18 @@
             "File::Temp" : "0",
             "IPC::System::Simple" : "0",
             "Params::Get" : "0.17",
-            "Params::Validate::Strict" : "0.40",
+            "Params::Validate::Strict" : "0.44",
             "Readonly" : "0",
             "Return::Set" : "0",
             "Test::More" : "0",
             "autodie" : "0",
-            "perl" : "5.026"
+            "perl" : "5.010"
          }
       },
       "test" : {
          "requires" : {
             "Test::DescribeMe" : "0",
-            "Test::Mockingbird" : "0.13",
+            "Test::Mockingbird" : "0.15",
             "Test::Most" : "0",
             "Test::Returns" : "0.04",
             "Test::Warnings" : "0"
@@ -83,6 +83,6 @@
          "x_repository" : "https://github.com/nigelhorne/Test-Permissions"
       }
    },
-   "version" : "v0.001.3",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "v0.001.4",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

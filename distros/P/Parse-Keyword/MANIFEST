@@ -41,6 +41,7 @@ t/try/lib/Try.pm
 t/try/syntax.t
 t/try/when.t
 t/unavailable.t
+weaver.ini
 xt/author/00-compile.t
 xt/author/eol.t
 xt/author/mojibake.t

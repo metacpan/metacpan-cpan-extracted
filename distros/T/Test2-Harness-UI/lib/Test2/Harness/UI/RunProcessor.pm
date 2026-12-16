@@ -2,10 +2,9 @@ package Test2::Harness::UI::RunProcessor;
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use DateTime;
-use Data::GUID;
 use Time::HiRes qw/time/;
 use List::Util qw/first min max/;
 use MIME::Base64 qw/decode_base64/;
@@ -13,13 +12,12 @@ use MIME::Base64 qw/decode_base64/;
 use Clone qw/clone/;
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed/;
-use bytes ();
 
 use Test2::Util::Facets2Legacy qw/causes_fail/;
+use Test2::Util::UUID qw/gen_uuid/;
 
 use Test2::Harness::UI::Util qw/format_duration is_invalid_subtest_name/;
 
-use Test2::Harness::UI::UUID qw/gen_uuid gen_deflated_uuid uuid_inflate uuid_deflate uuid_mass_deflate/;
 use Test2::Harness::Util::JSON qw/encode_json decode_json/;
 use JSON::PP();
 
@@ -31,7 +29,7 @@ use Test2::Harness::UI::Util::ImportModes qw{
     record_subtest_events
 };
 
-use Test2::Harness::UI::Util::HashBase qw{
+use Object::HashBase qw{
     <config
 
     <running <jobs <binaries
@@ -42,9 +40,9 @@ use Test2::Harness::UI::Util::HashBase qw{
 
     <mode
     <interval <last_flush
-    <run <run_id +run_id_deflated +bulk_byte_cap
-    +user +user_id
-    +project +project_id
+    <run <run_id +has_coverage
+    +user_id
+    +project_id
 
     <first_stamp <last_stamp
 
@@ -54,7 +52,11 @@ use Test2::Harness::UI::Util::HashBase qw{
     <disconnect_retry
 };
 
+# Rows per statement when a bulk insert is replayed after a duplicate.
+use constant REPLAY_CHUNK => 100;
+
 sub trim_error {
+    my $self = shift;
     my ($msg, $err) = @_;
 
     my @lines;
@@ -69,6 +71,8 @@ sub trim_error {
     return join("\n" => $msg, @lines) . "\n";
 }
 
+sub orm { $_[0]->{+CONFIG}->orm }
+
 sub retry_on_disconnect {
     my $self = shift;
     my ($description, $callback) = @_;
@@ -82,171 +86,82 @@ sub retry_on_disconnect {
         # Only the driver's message decides. DBI appends the statement and
         # bind values, and Carp a stack trace, and either can contain
         # "connect" (event facets, or this sub's own name).
-        (my $msg = $err) =~ s/\[for Statement.*//s;
+        (my $msg = "$err") =~ s/\[for Statement.*//s;
         ($msg) = split /\n/, $msg;
         last unless $msg =~ m/(gone away|connect|timeout)/i;
 
-        # Try to fix the connection
-        for (1 .. 10) {
-            $self->schema->storage->disconnect;
-            eval { $self->schema->storage->ensure_connected };
-            last if $self->schema->storage->connected;
-            sleep 1;
-        }
+        $self->reconnect;
     }
 
-    die trim_error(qq{Failed "$description" (attempt $attempt)}, $err);
+    die $self->trim_error(qq{Failed "$description" (attempt $attempt)}, "$err");
 }
 
-sub populate {
+# Rows the processor writes are found again by their keys, and the run and
+# job values it reads are kept in memory, so a new connection carries on where
+# the old one stopped.
+sub reconnect {
     my $self = shift;
-    my ($type, $data) = @_;
 
-    return unless $data && @$data;
+    for (1 .. 10) {
+        return if eval { $self->orm->reconnect; 1 };
+        warn $@;
+        sleep 1;
+    }
 
-    $self->retry_on_disconnect(
-        "Populate '$type'",
-        sub {
-            my $rs = $self->schema->resultset($type);
-            my $ok = eval { $rs->populate($data); 1 };
-            my $err = $@;
-            return 1 if $ok;
-
-            die $err unless $err =~ m/duplicate/i;
-
-            warn "Duplicate found:\n====\n$err\n====\n\nPopulating '$type' 1 at a time.\n";
-            for my $item (@$data) {
-                uuid_mass_deflate($item);
-                next if eval { $rs->create($item); 1 };
-                my $err = $@;
-
-                # I need to track down why we still get duplicates (Coverage mainly) for now skip them.
-                next if $err =~ m/duplicate/i;
-
-                # Actual error
-                warn $err;
-            }
-
-            return 1;
-        }
-    );
+    return;
 }
 
-# DBIx::Class populate() hands rows to DBI's execute_for_fetch(), and neither
-# DBD::Pg nor DBD::mysql batch that, so every row is its own round trip to
-# the database. Events and coverage arrive in the hundreds of thousands of
-# rows for one run, so those go out as multi-row INSERT statements instead,
-# all inside one transaction.
-#
-# Nothing here goes through the Result class, so rows must already hold what
-# the database stores: JSON encoded, ids either deflated or still
-# Test2::Harness::UI::UUID objects (those and DateTime objects are converted
-# here, see _bulk_value). Rows need not all name the same columns, the
-# column list is the union and missing columns are NULL.
-#
-# Duplicate recovery needs AutoCommit: on a duplicate the transaction rolls
-# back and the chunks are replayed outside one, so do not call this inside
-# txn_do().
-sub populate_bulk {
+sub _is_duplicate {
     my $self = shift;
-    my ($type, $data, %params) = @_;
+    my ($err) = @_;
 
-    return unless $data && @$data;
+    return 0 unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
+    return ($err->kind // '') eq 'unique_violation' ? 1 : 0;
+}
 
-    # Past this many rows the statement gets slower per row on PostgreSQL,
-    # and MySQL gains nothing from it. The byte cap keeps a statement under
-    # MySQL's max_allowed_packet when events carry large facets.
-    my $max_rows  = $params{chunk}       // 100;
-    my $max_bytes = $params{chunk_bytes} // $self->bulk_byte_cap;
-    croak "chunk must be a positive integer, got '$max_rows'" unless $max_rows =~ m/^\d+$/ && $max_rows > 0;
+# DBI's execute_for_fetch() is one round trip per row on DBD::Pg and DBD::MariaDB, and a run can write hundreds of
+# thousands of rows, so rows go out as multi-row INSERTs through insert_many(), all or none. A missing field is NULL.
+# After a duplicate key the rows go in again with autocommit, REPLAY_CHUNK at a time, and only a chunk holding a
+# duplicate goes in one row at a time. Duplicates are skipped. Any other error is fatal, and chunks already written
+# stay committed. This needs autocommit, so do not call it inside a transaction.
+sub insert_bulk {
+    my $self = shift;
+    my ($table, $rows) = @_;
 
-    my $schema  = $self->schema;
-    my $storage = $schema->storage;
-    my $source  = $schema->resultset($type)->result_source;
+    return unless $rows && @$rows;
 
     my %seen;
-    my @cols = sort grep { !$seen{$_}++ } map { keys %$_ } @$data;
-
-    # Binary columns (bytea on PostgreSQL) need their type bound, or the
-    # driver sends the bytes as text.
-    my $colinfo = $source->columns_info(\@cols);
-    my @attrs   = map { $storage->bind_attribute_by_data_type($colinfo->{$_}->{data_type}) } @cols;
-    my $attrs   = (grep { $_ } @attrs) ? \@attrs : undef;
-
-    # Convert everything before touching the database so a bad value dies
-    # cleanly instead of inside a transaction. Every path below, including
-    # duplicate recovery, writes these values so no row can be converted two
-    # different ways.
-    my @chunks = ([]);
-    my $bytes  = 0;
-    for my $item (@$data) {
-        my $values = [map { $self->_bulk_value($type, $_, $colinfo->{$_}->{data_type}, $item->{$_}) } @cols];
-
-        my $size = 0;
-        $size += bytes::length($_) for grep { defined } @$values;
-
-        if (@{$chunks[-1]} && (@{$chunks[-1]} >= $max_rows || $bytes + $size > $max_bytes)) {
-            push @chunks => [];
-            $bytes = 0;
-        }
-
-        push @{$chunks[-1]} => $values;
-        $bytes += $size;
-    }
-
-    my $dbh    = $storage->dbh;
-    my $insert = "INSERT INTO " . $dbh->quote_identifier($source->name) . " (" . join(', ', map { $dbh->quote_identifier($_) } @cols) . ") VALUES ";
-    my $row    = "(" . join(', ', ('?') x @cols) . ")";
-
-    my $insert_chunk = sub {
-        my ($dbh, $chunk) = @_;
-
-        my $sth = $dbh->prepare_cached($insert . join(', ', ($row) x @$chunk));
-
-        if ($attrs) {
-            for my $r (0 .. $#$chunk) {
-                for my $c (0 .. $#cols) {
-                    my $attr = $attrs->[$c] or next;
-                    $sth->bind_param($r * @cols + $c + 1, undef, $attr);
-                }
-            }
-        }
-
-        $sth->execute(map { @$_ } @$chunk);
-    };
+    my @fields = grep { !$seen{$_}++ } map { keys %$_ } @$rows;
+    my @rows   = map {
+        my $item = $_;
+        +{map { ($_ => $item->{$_}) } @fields}
+    } @$rows;
 
     $self->retry_on_disconnect(
-        "Populate '$type'",
+        "Insert into '$table'",
         sub {
-            my $ok = eval {
-                $schema->txn_do(sub { $storage->dbh_do(sub { $insert_chunk->($_[1], $_) for @chunks }) });
-                1;
-            };
+            my $orm = $self->orm;
+
+            my $ok  = eval { $orm->insert_many($table => \@rows); 1 };
             my $err = $@;
             return 1 if $ok;
+            die $err unless $self->_is_duplicate($err);
 
-            die $err unless $err =~ m/duplicate/i;
+            # DBI appends the whole statement and every bind value to the
+            # error, drop those from the warning.
+            (my $short = "$err") =~ s/\s*\[for Statement.*//s;
+            warn "Duplicate found:\n====\n$short\n====\n\nInserting into '$table' in chunks, falling back to 1 at a time on duplicates.\n";
 
-            # The transaction rolled back, so nothing went in. Redo it with
-            # autocommit, and only the chunk that holds the duplicate goes
-            # in one row at a time. Chunks before a later failure stay
-            # committed. DBI appends the whole statement and every bind value
-            # to the error, drop those from the warning.
-            (my $short = $err) =~ s/\s*\[for Statement.*//s;
-            warn "Duplicate found:\n====\n$short\n====\n\nPopulating '$type' in chunks, falling back to 1 at a time on duplicates.\n";
-            for my $chunk (@chunks) {
-                next if eval { $storage->dbh_do(sub { $insert_chunk->($_[1], $chunk) }); 1 };
+            my @left = @rows;
+            while (my @chunk = splice(@left, 0, REPLAY_CHUNK)) {
+                next if eval { $orm->insert_many($table => \@chunk); 1 };
                 my $err = $@;
-                die $err unless $err =~ m/duplicate/i;
+                die $err unless $self->_is_duplicate($err);
 
-                for my $values (@$chunk) {
-                    next if eval { $storage->dbh_do(sub { $insert_chunk->($_[1], [$values]) }); 1 };
+                for my $row (@chunk) {
+                    next if eval { $orm->insert_many($table => [$row]); 1 };
                     my $err = $@;
-
-                    # Only duplicates may be skipped, anything else is a lost
-                    # row and must fail the import.
-                    next if $err =~ m/duplicate/i;
-                    die $err;
+                    die $err unless $self->_is_duplicate($err);
                 }
             }
 
@@ -257,43 +172,8 @@ sub populate_bulk {
     return;
 }
 
-# MySQL rejects a statement larger than max_allowed_packet and drops the
-# connection, and DBD::mysql interpolates the bind values into the statement
-# text with escaping, so stay well under it. PostgreSQL has no such limit.
-sub bulk_byte_cap {
-    my $self = shift;
-
-    return $self->{+BULK_BYTE_CAP} //= do {
-        my $cap = 4 * 1024 * 1024;
-
-        if ($Test2::Harness::UI::Schema::LOADED && $Test2::Harness::UI::Schema::LOADED =~ m/mysql/i) {
-            my ($packet) = $self->schema->storage->dbh->selectrow_array('SELECT @@max_allowed_packet');
-            $cap = min($cap, int($packet / 2)) if $packet;
-        }
-
-        $cap;
-    };
-}
-
-sub _bulk_value {
-    my $self = shift;
-    my ($type, $col, $data_type, $val) = @_;
-
-    return $val unless ref $val;
-
-    if (blessed($val)) {
-        # MySQL keeps most ids in BINARY(16) but some (trace_id) in CHAR(36),
-        # so the column decides the form, not the database.
-        return (($data_type // '') =~ m/binary/i ? $val->binary : $val->string) if $val->isa('Test2::Harness::UI::UUID');
-        return $self->schema->storage->datetime_parser->format_datetime($val) if $val->isa('DateTime');
-        return "$val" if overload::Method($val, '""');
-    }
-
-    die "Cannot write a " . ref($val) . " to column '$col' of '$type', populate_bulk() rows must hold what the database stores\n";
-}
-
 sub format_stamp {
-    my $self = shift;
+    my $self  = shift;
     my $stamp = shift;
     return undef unless $stamp;
 
@@ -302,10 +182,8 @@ sub format_stamp {
         $self->{+LAST_STAMP}  = $self->{+LAST_STAMP}  ? max($self->{+LAST_STAMP}, $stamp)  : $stamp;
     }
 
-    return DateTime->from_epoch(epoch => $stamp, time_zone => 'local');
+    return DateTime->from_epoch(epoch => $stamp, time_zone => 'UTC');
 }
-
-sub schema { $_[0]->{+CONFIG}->schema }
 
 sub init {
     my $self = shift;
@@ -317,35 +195,34 @@ sub init {
 
     my $run;
     if ($run = $self->{+RUN}) {
-        $self->{+RUN_ID} = $run->run_id;
-        $self->{+MODE}   = $MODES{$run->mode};
+        $self->{+RUN_ID} = $run->field('run_id');
+        $self->{+MODE}   = $MODES{$run->field('mode')};
 
-        $self->retry_on_disconnect("update status for run '$self->{+RUN_ID}'" => sub { $run->update({status => 'pending'}) });
+        # A running run was claimed by an importer. Setting it back to pending would let a second importer claim it too.
+        $self->retry_on_disconnect("reset run '$self->{+RUN_ID}'" => sub { $self->orm->handle('runs')->where({run_id => $self->{+RUN_ID}, status => {'!=' => 'running'}})->update({status => 'pending'}) });
     }
     else {
         my $run_id = $self->{+RUN_ID} // croak "either 'run' or 'run_id' must be provided";
         my $mode   = $self->{+MODE}   // croak "'mode' is a required attribute unless 'run' is specified";
         $self->{+MODE} = $MODES{$mode} // croak "Invalid mode '$mode'";
 
-        my $schema = $self->schema;
-        my $run = $schema->resultset('Run')->create({
-            run_id     => $run_id,
-            user_id    => $self->user_id,
-            project_id => $self->project_id,
-            mode       => $mode,
-            status     => 'pending',
-        });
+        my $user_id    = $self->{+USER_ID}    // croak "'user_id' is required unless 'run' is specified";
+        my $project_id = $self->{+PROJECT_ID} // croak "'project_id' is required unless 'run' is specified";
 
-        $self->{+RUN} = $run;
+        $run = $self->{+RUN} = $self->orm->insert(
+            runs => {
+                run_id     => $run_id,
+                user_id    => $user_id,
+                project_id => $project_id,
+                mode       => $mode,
+                status     => 'pending',
+            }
+        );
     }
 
-    $run->discard_changes;
-
-    $self->{+PROJECT_ID} //= $run->project_id;
-
-    $self->{+RUN_ID}     = uuid_inflate($self->{+RUN_ID});
-    $self->{+USER_ID}    = uuid_inflate($self->{+USER_ID});
-    $self->{+PROJECT_ID} = uuid_inflate($self->{+PROJECT_ID});
+    $self->{+USER_ID}      = $run->field('user_id');
+    $self->{+PROJECT_ID}   = $run->field('project_id');
+    $self->{+HAS_COVERAGE} = $run->field('has_coverage') ? 1 : 0;
 
     $self->{+ID_CACHE} = {};
     $self->{+COVERAGE} = [];
@@ -355,6 +232,47 @@ sub init {
 
     $self->{+JOB_ORD} = 1;
     $self->{+JOB0_ID} = gen_uuid();
+}
+
+sub user_id    { $_[0]->{+USER_ID} }
+sub project_id { $_[0]->{+PROJECT_ID} }
+
+sub update_run {
+    my $self = shift;
+    my ($changes) = @_;
+
+    $self->retry_on_disconnect("update run '$self->{+RUN_ID}'" => sub { $self->orm->handle('runs')->where({run_id => $self->{+RUN_ID}})->update($changes) });
+}
+
+# Job values are kept in $job->{fields}, and the ones not yet written in
+# $job->{changes}. A value equal to the one held is not a change.
+sub _set_job_fields {
+    my $self = shift;
+    my ($job, %set) = @_;
+
+    my ($fields, $changes) = @{$job}{qw/fields changes/};
+
+    for my $name (keys %set) {
+        my ($old, $new) = ($fields->{$name}, $set{$name});
+
+        my $same = !defined($old) && !defined($new);
+        $same ||= defined($old) && defined($new) && !ref($old)            && !ref($new)            && $old eq $new;
+        $same ||= blessed($old) && blessed($new) && $old->isa('DateTime') && $new->isa('DateTime') && DateTime->compare($old, $new) == 0;
+        next if $same;
+
+        $fields->{$name} = $changes->{$name} = $new;
+    }
+}
+
+sub _write_job {
+    my $self = shift;
+    my ($job) = @_;
+
+    my $changes = $job->{changes};
+    return unless %$changes;
+
+    $self->retry_on_disconnect("update job result" => sub { $self->orm->handle('jobs')->where({job_key => $job->{job_key}})->update($changes) });
+    $job->{changes} = {};
 }
 
 sub flush_all {
@@ -373,24 +291,21 @@ sub flush_all {
 }
 
 sub flush {
-    my $self = shift;
+    my $self   = shift;
     my %params = @_;
 
-    my $job = $params{job} or croak "job is required";
-    my $res = $job->{result};
+    my $job    = $params{job} or croak "job is required";
+    my $fields = $job->{fields};
 
-    my $bmode = $self->run->buffer;
-    my $int = $self->{+INTERVAL};
-
-    # Always update if needed
-    $self->retry_on_disconnect("update run" => sub { $self->run->insert_or_update() });
+    my $bmode = $self->{+RUN}->field('buffer');
+    my $int   = $self->{+INTERVAL};
 
     my $flush = $params{force} ? 'force' : 0;
     $flush ||= 'always' if $bmode eq 'none';
-    $flush ||= 'diag' if $bmode eq 'diag' && $res->fail && $params{is_diag};
-    $flush ||= 'job' if $job->{done};
-    $flush ||= 'status' if $res->is_column_changed('status');
-    $flush ||= 'fail' if $res->is_column_changed('fail');
+    $flush ||= 'diag'   if $bmode eq 'diag' && $fields->{fail} && $params{is_diag};
+    $flush ||= 'job'    if $job->{done};
+    $flush ||= 'status' if exists $job->{changes}->{status};
+    $flush ||= 'fail'   if exists $job->{changes}->{fail};
 
     if ($int && !$flush) {
         my $last = $self->{+LAST_FLUSH};
@@ -400,31 +315,36 @@ sub flush {
     return "" unless $flush;
     $self->{+LAST_FLUSH} = time;
 
-    $self->retry_on_disconnect("update job result" => sub { $res->update() });
-
-    $self->flush_events();
-    $self->flush_reporting();
-
-    if (my $done = $job->{done}) {
-        # Last time we need to write this, so clear it.
-        delete $self->{+JOBS}->{$job->{job_id}}->{$job->{job_try}};
-
-        unless ($res->status eq 'complete') {
+    my $done = $job->{done};
+    if ($done) {
+        unless ($fields->{status} eq 'complete') {
             my $status = $self->{+SIGNAL} ? 'canceled' : 'broken';
             $status = 'canceled' if $done eq 'end';
-            $res->status($status);
+            $self->_set_job_fields($job, status => $status);
         }
 
         # Normalize the fail/pass
-        my $fail = $res->fail ? 1 : 0;
-        $res->fail($fail);
-
-        $res->normalize_to_mode(mode => $self->{+MODE});
+        $self->_set_job_fields($job, fail => $fields->{fail} ? 1 : 0);
     }
 
-    $self->retry_on_disconnect("update job result" => sub { $res->update() });
+    # Events go first, so a reader never sees a finished job without the
+    # events held back until it ended.
+    $self->flush_events();
+    $self->_write_job($job);
+    $self->flush_reporting();
+
+    # Last time we need to write this, so clear it.
+    delete $self->{+JOBS}->{$job->{job_id}}->{$job->{job_try}} if $done;
 
     return $flush;
+}
+
+sub _record_all_events {
+    my $self = shift;
+    my ($job) = @_;
+
+    my $fields = $job->{fields};
+    return record_all_events(mode => $self->{+MODE}, fail => $fields->{fail} // 0, is_harness_out => $fields->{is_harness_out});
 }
 
 sub flush_events {
@@ -437,16 +357,16 @@ sub flush_events {
     my $jobs = $self->{+JOBS};
     for my $tries (values %$jobs) {
         for my $job (values %$tries) {
-            my $events = $job->{events};
+            my $events   = $job->{events};
             my $deferred = $job->{deffered_events} //= [];
 
-            if (record_all_events(mode => $self->{+MODE}, job => $job->{result})) {
+            if ($self->_record_all_events($job)) {
                 push @write => (@$deferred, @$events);
                 @$deferred = ();
             }
             else {
                 for my $event (@$events) {
-                    if (event_in_mode(event => $event, record_all_event => 0, mode => $self->{+MODE}, job => $job->{result})) {
+                    if (event_in_mode(event => $event, record_all_events => 0, mode => $self->{+MODE})) {
                         push @write => $event;
                     }
                     else {
@@ -468,15 +388,13 @@ sub flush_events {
         $e->{has_binary} = $list && @$list ? 1 : 0;
         next unless $e->{has_binary};
 
-        $e->{has_binary} = 1;
         for my $uuid (@$list) {
             push @write_bin => delete $self->{+BINARIES}->{$uuid};
         }
     }
 
-    local $ENV{DBIC_DT_SEARCH_OK} = 1;
-    $self->populate_bulk(Event => \@write);
-    $self->populate(Binary => \@write_bin);
+    $self->insert_bulk(events   => \@write);
+    $self->insert_bulk(binaries => \@write_bin);
 }
 
 sub flush_reporting {
@@ -485,20 +403,21 @@ sub flush_reporting {
     my @write;
 
     my %mixin_run = (
-        user_id    => $self->user_id,
+        user_id    => $self->{+USER_ID},
         run_id     => $self->{+RUN_ID},
-        run_ord    => $self->run->run_ord(),
+        run_ord    => $self->{+RUN}->field('run_ord'),
         project_id => $self->{+PROJECT_ID},
     );
 
     my $jobs = $self->{+JOBS};
     for my $tries (values %$jobs) {
         for my $job (values %$tries) {
+            my $fields = $job->{fields};
+
             my $strip_event_id = 0;
 
             $strip_event_id = 1 unless record_subtest_events(
-                job  => $job->{result},
-                fail => $job->{result}->fail,
+                fail => $fields->{fail} // 0,
                 mode => $self->{+MODE},
 
                 is_harness_out => 0,
@@ -508,16 +427,16 @@ sub flush_reporting {
                 %mixin_run,
                 job_try      => $job->{job_try} // 0,
                 job_key      => $job->{job_key},
-                test_file_id => $job->{result}->test_file_id,
+                test_file_id => $fields->{test_file_id},
             );
 
             if (my $duration = $job->{duration}) {
-                my $raw_fail  = $job->{result}->fail;
-                my $raw_retry = $job->{result}->retry;
-                my $abort = (defined($raw_fail) || defined($raw_retry)) ? 0 : 1;
-                my $fail  = $raw_fail  // 0;
-                my $pass  = $fail ? 0 : 1;
-                my $retry = $raw_retry // 0;
+                my $raw_fail  = $fields->{fail};
+                my $raw_retry = $fields->{retry};
+                my $abort     = (defined($raw_fail) || defined($raw_retry)) ? 0 : 1;
+                my $fail      = $raw_fail // 0;
+                my $pass      = $fail ? 0 : 1;
+                my $retry     = $raw_retry // 0;
 
                 push @write => {
                     reporting_id => gen_uuid(),
@@ -551,60 +470,14 @@ sub flush_reporting {
 
     return unless @write;
 
-    local $ENV{DBIC_DT_SEARCH_OK} = 1;
-
-    $self->populate_bulk(Reporting => \@write);
-}
-
-sub user {
-    my $self = shift;
-
-    return $self->{+RUN}->user if $self->{+RUN};
-    return $self->{+USER} if $self->{+USER};
-
-    my $user_id = $self->{+USER_ID} // confess "No user or user_id specified";
-
-    my $schema = $self->schema;
-    my $user = $schema->resultset('User')->search({user_id => $user_id})->first;
-    return $user if $user;
-    confess "Invalid user_id: $user_id";
-}
-
-sub user_id {
-    my $self = shift;
-
-    return $self->{+RUN}->user_id if $self->{+RUN};
-    return $self->{+USER}->user_id if $self->{+USER};
-    return $self->{+USER_ID} if $self->{+USER_ID};
-}
-
-sub project {
-    my $self = shift;
-
-    return $self->{+RUN}->project if $self->{+RUN};
-    return $self->{+PROJECT} if $self->{+PROJECT};
-
-    my $project_id = $self->{+PROJECT_ID} // confess "No project or project_id specified";
-
-    my $schema = $self->schema;
-    my $project = $schema->resultset('Project')->search({project_id => $project_id})->first;
-    return $project if $project;
-    confess "Invalid project_id: $project_id";
-}
-
-sub project_id {
-    my $self = shift;
-
-    return $self->{+RUN}->project_id if $self->{+RUN};
-    return $self->{+PROJECT}->project_id if $self->{+PROJECT};
-    return $self->{+PROJECT_ID} if $self->{+PROJECT_ID};
+    $self->insert_bulk(reporting => \@write);
 }
 
 sub start {
     my $self = shift;
     return if $self->{+RUNNING};
 
-    $self->retry_on_disconnect("update status" => sub { $self->{+RUN}->update({status => 'running'}) });
+    $self->update_run({status => 'running'});
 
     $self->{+RUNNING} = 1;
 }
@@ -614,14 +487,13 @@ sub get_job {
     my (%params) = @_;
 
     my $is_harness_out = 0;
-    my $job_id = $params{job_id};
+    my $job_id         = $params{job_id};
 
     if (!$job_id || $job_id eq '0') {
-        $job_id = $self->{+JOB0_ID};
+        $job_id         = $self->{+JOB0_ID};
         $is_harness_out = 1;
     }
 
-    $job_id = uuid_inflate($job_id);
     my $job_try = $params{job_try} // 0;
 
     my $job = $self->{+JOBS}->{$job_id}->{$job_try};
@@ -638,53 +510,32 @@ sub get_job {
 
     $test_file_id //= $self->{+FILE_CACHE}->{$job_id};
 
-    my $result;
-    $self->retry_on_disconnect(
-        "vivify job" => sub {
-            $result = $self->schema->resultset('Job')->update_or_create({
-                status         => 'pending',
-                job_key        => $key,
-                job_id         => $job_id,
-                job_try        => $job_try,
-                is_harness_out => $is_harness_out,
-                job_ord        => $self->{+JOB_ORD}++,
-                run_id         => $self->{+RUN}->run_id,
-                fail_count     => 0,
-                pass_count     => 0,
-                test_file_id   => $test_file_id,
+    my %fields = (
+        status         => 'pending',
+        job_key        => $key,
+        job_id         => $job_id,
+        job_try        => $job_try,
+        is_harness_out => $is_harness_out,
+        job_ord        => $self->{+JOB_ORD}++,
+        run_id         => $self->{+RUN_ID},
+        fail_count     => 0,
+        pass_count     => 0,
+        test_file_id   => $test_file_id,
 
-                $is_harness_out ? (name => "HARNESS INTERNAL LOG") : (),
-            });
-        }
+        $is_harness_out ? (name => "HARNESS INTERNAL LOG") : (),
     );
 
-    # In case we are resuming.
-    $self->retry_on_disconnect("delete old events" => sub { $result->events->delete_all() });
+    $self->retry_on_disconnect("vivify job" => sub { $self->orm->insert(jobs => \%fields) });
 
     # Prevent duplicate coverage when --retry is used
     if ($job_try) {
-        if ($Test2::Harness::UI::Schema::LOADED =~ m/mysql/i) {
-            my $schema = $self->schema;
-            $schema->storage->connected; # Make sure we are connected
-            my $dbh    = $schema->storage->dbh;
-
-            my $query = <<"            EOT";
-            DELETE coverage
-              FROM coverage
-              JOIN jobs USING(job_key)
-             WHERE job_id = ?
-            EOT
-
-            my $sth = $dbh->prepare($query);
-            $sth->execute($job_id) or die $sth->errstr;
-        }
-        else {
-            $self->retry_on_disconnect(
-                "delete old coverage" => sub {
-                    $self->schema->resultset('Coverage')->search({'job_key.job_id' => $job_id}, {join => 'job_key'})->delete;
-                }
-            );
-        }
+        $self->retry_on_disconnect(
+            "delete old coverage" => sub {
+                my $orm  = $self->orm;
+                my @keys = map { $_->field('job_key') } $orm->handle('jobs')->where({job_id => $job_id})->fields(['job_key'])->all;
+                $orm->handle('coverage')->where({job_key => {-in => \@keys}})->delete;
+            }
+        );
     }
 
     if (my $old = $self->{+JOBS}->{$job_id}->{$job_try - 1}) {
@@ -701,7 +552,8 @@ sub get_job {
         reporting => [],
 
         event_ord => 1,
-        result    => $result,
+        fields    => \%fields,
+        changes   => {},
     };
 
     return $self->{+JOBS}->{$job_id}->{$job_try} = $job;
@@ -719,14 +571,14 @@ sub process_event {
     my $job = $params{job} // $self->get_job(%{$f->{harness} // {}}, queue => $f->{harness_job_queued});
 
     my $e = $self->_process_event($event, $f, %params, job => $job);
-    clean($e);
+    $self->clean($e);
 
     if (my $od = $e->{orphan}) {
         $job->{orphans}->{$e->{event_id}} = $e;
     }
     else {
         if (my $o = delete $job->{orphans}->{$e->{event_id}}) {
-            $e->{orphan} = $o->{orphan};
+            $e->{orphan}      = $o->{orphan};
             $e->{orphan_line} = $o->{orphan_line} if defined $o->{orphan_line};
             $e->{stamp} //= $o->{stamp};
         }
@@ -744,26 +596,24 @@ sub finish {
 
     $self->flush_all();
 
-    my $run = $self->run;
-
     my $status;
     my $dur_stat;
     my $aborted = 0;
 
     if (@errors) {
         my $error = join "\n" => @errors;
-        $status = {status => 'broken', error => $error};
+        $status   = {status => 'broken', error => $error};
         $dur_stat = 'abort';
     }
     else {
         my $stat;
         if ($self->{+SIGNAL}) {
-            $stat = 'canceled';
+            $stat     = 'canceled';
             $dur_stat = 'abort';
-            $aborted = 1;
+            $aborted  = 1;
         }
         else {
-            $stat = 'complete';
+            $stat     = 'complete';
             $dur_stat = $self->{+FAILED} ? 'fail' : 'pass';
         }
 
@@ -774,25 +624,29 @@ sub finish {
         my $duration = $self->{+LAST_STAMP} - $self->{+FIRST_STAMP};
         $status->{duration} = format_duration($duration);
 
-        $self->retry_on_disconnect("insert duration row" => sub {
-            my $fail = $aborted ? 0 : $self->{+FAILED} ? 1 : 0;
-            my $pass = ($fail || $aborted) ? 0 : 1;
-            $self->schema->resultset('Reporting')->create({
-                reporting_id => gen_uuid(),
-                user_id      => $self->user_id,
-                run_id       => $self->{+RUN_ID},
-                project_id   => $self->{+PROJECT_ID},
-                run_ord      => $self->run->run_ord(),
-                duration     => $duration,
-                retry        => 0,
-                pass         => $pass,
-                fail         => $fail,
-                abort        => $aborted,
-            });
-        });
+        $self->retry_on_disconnect(
+            "insert duration row" => sub {
+                my $fail = $aborted ? 0 : $self->{+FAILED} ? 1 : 0;
+                my $pass = ($fail || $aborted) ? 0 : 1;
+                $self->orm->insert(
+                    reporting => {
+                        reporting_id => gen_uuid(),
+                        user_id      => $self->{+USER_ID},
+                        run_id       => $self->{+RUN_ID},
+                        project_id   => $self->{+PROJECT_ID},
+                        run_ord      => $self->{+RUN}->field('run_ord'),
+                        duration     => $duration,
+                        retry        => 0,
+                        pass         => $pass,
+                        fail         => $fail,
+                        abort        => $aborted,
+                    }
+                );
+            }
+        );
     }
 
-    $self->retry_on_disconnect("update run status" => sub { $run->update($status) });
+    $self->update_run($status);
 
     return $status;
 }
@@ -819,45 +673,20 @@ sub _process_event {
     my $harness = $f->{harness} // {};
     my $trace   = $f->{trace}   // {};
 
-    my $e_id   = uuid_inflate($harness->{event_id} // $event->{event_id} // die "No event id!");
+    my $e_id   = $harness->{event_id} // $event->{event_id} // die "No event id!";
     my $nested = $f->{hubs}->[0]->{nested} || 0;
-
-    my @has_binary;
-    if ($f->{binary} && @{$f->{binary}}) {
-        for my $file (@{$f->{binary}}) {
-            my $data = delete $file->{data};
-            $file->{data}    = 'removed';
-            my $binary_id = $self->add_binary(event_id => $e_id, filename => $file->{filename}, description => $file->{details}, data => $data, is_image => $file->{is_image});
-            push @has_binary => $binary_id;
-        }
-    }
 
     my $fail = causes_fail($f) ? 1 : 0;
 
-    my $is_diag = $fail;
-    $is_diag ||= 1 if $f->{errors} && @{$f->{errors}};
-    $is_diag ||= 1 if $f->{assert} && !($f->{assert}->{pass} || $f->{amnesty});
-    $is_diag ||= 1 if $f->{info} && first { $_->{debug} || $_->{important} } @{$f->{info}};
-    $is_diag //= 0;
-
-    my $is_harness = (first { substr($_, 0, 8) eq 'harness_' } keys %$f) ? 1 : 0;
-
-    my $is_time = $f->{harness_job_end} ? ($f->{harness_job_end}->{times} ? 1 : 0) : 0;
-
-    my $is_subtest = $f->{parent} ? 1 : 0;
-
     my $e = {
+        $self->_event_flags($f, $fail),
         event_id   => $e_id,
         nested     => $nested,
-        is_subtest => $is_subtest,
-        is_diag    => $is_diag,
-        is_harness => $is_harness,
-        is_time    => $is_time,
         trace_id   => $trace->{uuid},
         job_key    => $job->{job_key},
         event_ord  => $job->{event_ord}++,
         stamp      => $self->format_stamp($harness->{stamp} || $event->{stamp} || $params{stamp}),
-        has_binary => \@has_binary,
+        has_binary => [$self->_add_binaries($f, $e_id)],
     };
 
     my $orphan = $nested ? 1 : 0;
@@ -867,7 +696,7 @@ sub _process_event {
     }
 
     if ($orphan) {
-        clean($f);
+        $self->clean($f);
 
         if ($f->{parent} && $f->{parent}->{children}) {
             $f->{parent}->{children} = "Removed";
@@ -899,22 +728,50 @@ sub _process_event {
         }
 
         unless ($nested) {
-            my $res = $job->{result};
-            if ($fail) {
-                $res->fail_count($res->fail_count + 1);
-                $res->fail(1);
-            }
-            $res->pass_count($res->pass_count + 1) if $f->{assert} && !$fail;
+            my $fields = $job->{fields};
+            $self->_set_job_fields($job, fail_count => $fields->{fail_count} + 1, fail => 1) if $fail;
+            $self->_set_job_fields($job, pass_count => $fields->{pass_count} + 1) if $f->{assert} && !$fail;
 
             $self->update_other($job, $f) if $e->{is_harness};
         }
 
-        clean($f);
+        $self->clean($f);
         $e->{facets}      = encode_json($f);
         $e->{facets_line} = $params{line} if $params{line};
     }
 
     return $e;
+}
+
+sub _add_binaries {
+    my $self = shift;
+    my ($f, $e_id) = @_;
+
+    my @ids;
+    for my $file (@{$f->{binary} // []}) {
+        my $data = delete $file->{data};
+        $file->{data} = 'removed';
+        push @ids => $self->add_binary(event_id => $e_id, filename => $file->{filename}, description => $file->{details}, data => $data, is_image => $file->{is_image});
+    }
+
+    return @ids;
+}
+
+sub _event_flags {
+    my $self = shift;
+    my ($f, $fail) = @_;
+
+    my $is_diag = $fail;
+    $is_diag ||= 1 if $f->{errors} && @{$f->{errors}};
+    $is_diag ||= 1 if $f->{assert} && !($f->{assert}->{pass} || $f->{amnesty});
+    $is_diag ||= 1 if $f->{info}   && first { $_->{debug} || $_->{important} } @{$f->{info}};
+
+    return (
+        is_diag    => $is_diag // 0,
+        is_harness => (first { substr($_, 0, 8) eq 'harness_' } keys %$f)       ? 1 : 0,
+        is_time    => ($f->{harness_job_end} && $f->{harness_job_end}->{times}) ? 1 : 0,
+        is_subtest => $f->{parent}                                              ? 1 : 0,
+    );
 }
 
 sub add_subtest_duration {
@@ -936,8 +793,8 @@ sub add_subtest_duration {
         duration => $duration,
         subtest  => $st,
         event_id => $e->{event_id},
-        abort => 0,
-        retry => 0,
+        abort    => 0,
+        retry    => 0,
         $assert->{pass} ? (pass => 1, fail => 0) : (fail => 1, pass => 0),
     };
 }
@@ -953,11 +810,11 @@ sub add_job_coverage {
     return if $self->{+JOBS}->{$job_id}->{$job_try + 1};
     return if $self->{+UNCOVER} && $self->{+UNCOVER}->{$job->{job_key}};
 
-    my $test = $job_coverage->{test} // $job->{result}->file;
+    my $test = $job_coverage->{test} // $self->_test_file_name($job->{fields}->{test_file_id});
 
-    my $test_id    = uuid_deflate($self->get_test_file_id($test)) or confess("Could not get test id (for '$test')");
+    my $test_id    = $self->get_test_file_id($test) or confess("Could not get test id (for '" . ($test // 'undef') . "')");
     my $manager_id = $self->get_coverage_manager_id($job_coverage->{manager});
-    my $job_key    = uuid_deflate($job->{job_key});
+    my $job_key    = $job->{job_key};
 
     for my $source (keys %{$job_coverage->{files}}) {
         my $subs      = $job_coverage->{files}->{$source};
@@ -978,6 +835,16 @@ sub add_job_coverage {
     $self->flush_coverage;
 }
 
+sub _test_file_name {
+    my $self = shift;
+    my ($id) = @_;
+
+    return undef unless $id;
+
+    # A job's test_file_id comes from get_test_file_id(), which caches the name by id.
+    return $self->{+ID_CACHE}->{test_files}->{test_file_id}->{$id};
+}
+
 sub add_run_coverage {
     my $self = shift;
     my ($run_coverage) = @_;
@@ -996,7 +863,7 @@ sub add_run_coverage {
             my $sub_id = $self->get_source_sub_id($sub);
 
             for my $test (keys %$tests) {
-                my $test_id = $test_ids{$test} //= uuid_deflate($self->get_test_file_id($test)) or confess("Could not get test id (for '$test')");
+                my $test_id = $test_ids{$test} //= $self->get_test_file_id($test) or confess("Could not get test id (for '$test')");
 
                 my $manager_id;
                 if (defined(my $manager = $meta->{$test}->{manager})) {
@@ -1018,20 +885,19 @@ sub add_run_coverage {
 }
 
 # This runs once per coverage row, and there can be hundreds of thousands in
-# one job, so the ids arrive resolved and deflated: the row goes to the
-# database as it is, through populate_bulk().
+# one job, so the ids arrive resolved.
 sub _add_coverage {
-    my $self = shift;
+    my $self   = shift;
     my %params = @_;
 
     my $manager_id = $params{coverage_manager_id};
-    my $meta = $manager_id ? encode_json($params{meta}) : undef;
+    my $meta       = $manager_id ? encode_json($params{meta}) : undef;
 
     my $coverage = $self->{+COVERAGE} //= [];
 
     push @$coverage => {
-        coverage_id         => gen_deflated_uuid(),
-        run_id              => $self->{+RUN_ID_DEFLATED} //= uuid_deflate($self->{+RUN_ID}),
+        coverage_id         => gen_uuid(),
+        run_id              => $self->{+RUN_ID},
         test_file_id        => $params{test_file_id},
         source_file_id      => $params{source_file_id},
         source_sub_id       => $params{source_sub_id},
@@ -1047,83 +913,74 @@ sub flush_coverage {
     my $coverage = $self->{+COVERAGE} or return;
     return unless @$coverage;
 
-    $self->retry_on_disconnect("update has_coverage" => sub { $self->{+RUN}->update({has_coverage => 1}) })
-        unless $self->{+RUN}->has_coverage;
+    unless ($self->{+HAS_COVERAGE}) {
+        $self->update_run({has_coverage => 1});
+        $self->{+HAS_COVERAGE} = 1;
+    }
 
-    $self->populate_bulk(Coverage => $coverage);
+    $self->insert_bulk(coverage => $coverage);
 
     @$coverage = ();
 
     return;
 }
 
-sub _get__id {
+# Another importer may insert the same name at the same time, find_or_insert()
+# then finds the row it wrote.
+sub _get_id {
     my $self = shift;
-    my $id = $self->_get___id(@_);
-    return $id unless defined $id;
-    return uuid_inflate($id);
-}
+    my ($table, $id_field, $field, $value) = @_;
 
-# The cache holds the deflated id, what the database stores, so a caller that
-# writes rows directly can use it as it is.
-sub _get___id {
-    my $self = shift;
-    my ($type, $id_field, $field, $id) = @_;
+    return undef unless $value;
 
-    return undef unless $id;
+    my $cache = $self->{+ID_CACHE}->{$table}->{$field} //= {};
+    return $cache->{$value} if $cache->{$value};
 
-    return $self->{+ID_CACHE}->{$type}->{$id_field}->{$field}->{$id}
-        if $self->{+ID_CACHE}->{$type}->{$id_field}->{$field}->{$id};
+    my $row;
+    $self->retry_on_disconnect("find or insert '$table'" => sub { $row = $self->orm->find_or_insert($table => {$field => $value}, by => [$field]) });
 
-    my $spec = {$field => $id, $id_field => gen_uuid()};
-    my $result = $self->schema->resultset($type)->find_or_create($spec);
-
-    return $self->{+ID_CACHE}->{$type}->{$id_field}->{$field}->{$id} = uuid_deflate($result->$id_field);
+    my $id = $row->field($id_field);
+    $self->{+ID_CACHE}->{$table}->{$id_field}->{$id} = $value;
+    return $cache->{$value} = $id;
 }
 
 sub get_test_file_id {
     my $self = shift;
     my ($file) = @_;
 
-    return undef unless $file;
-
-    return $self->_get__id('TestFile' => 'test_file_id', filename => $file);
+    return $self->_get_id(test_files => 'test_file_id', filename => $file);
 }
 
-# These return the deflated id, see _get___id().
 sub get_source_file_id {
     my $self = shift;
     my ($file) = @_;
 
-    return $self->_get___id(SourceFile => 'source_file_id', filename => $file) // die "Could not get source id";
+    return $self->_get_id(source_files => 'source_file_id', filename => $file) // die "Could not get source id";
 }
 
 sub get_source_sub_id {
     my $self = shift;
     my ($sub) = @_;
 
-    return $self->_get___id(SourceSub => 'source_sub_id', subname => $sub) // die "Could not get sub id";
+    return $self->_get_id(source_subs => 'source_sub_id', subname => $sub) // die "Could not get sub id";
 }
 
 sub get_coverage_manager_id {
     my $self = shift;
     my ($package) = @_;
 
-    return $self->_get___id(CoverageManager => 'coverage_manager_id', package => $package);
+    return $self->_get_id(coverage_manager => 'coverage_manager_id', package => $package);
 }
 
 sub add_run_fields {
     my $self = shift;
     my ($fields) = @_;
 
-    my $run    = $self->{+RUN};
-    my $run_id = $run->run_id;
-
     return $self->_add_fields(
         fields    => $fields,
-        type      => 'RunField',
+        table     => 'run_fields',
         key_field => 'run_field_id',
-        attrs     => {run_id => $run_id},
+        attrs     => {run_id => $self->{+RUN_ID}},
     );
 }
 
@@ -1131,28 +988,26 @@ sub add_job_fields {
     my $self = shift;
     my ($job, $fields) = @_;
 
-    my $job_key = $job->job_key;
-
     return $self->_add_fields(
         fields    => $fields,
-        type      => 'JobField',
+        table     => 'job_fields',
         key_field => 'job_field_id',
-        attrs     => {job_key => $job_key},
+        attrs     => {job_key => $job->{job_key}},
     );
 }
 
 sub _add_fields {
-    my $self = shift;
+    my $self   = shift;
     my %params = @_;
 
     my $fields    = $params{fields};
-    my $type      = $params{type};
+    my $table     = $params{table};
     my $key_field = $params{key_field};
     my $attrs     = $params{attrs} // {};
 
     my @add;
     for my $field (@$fields) {
-        my $id  = gen_uuid;
+        my $id  = gen_uuid();
         my $new = {%$attrs, $key_field => $id};
 
         $new->{name}    = $field->{name}    || 'unknown';
@@ -1161,18 +1016,18 @@ sub _add_fields {
         $new->{link}    = $field->{link}              if $field->{link};
         $new->{data}    = encode_json($field->{data}) if $field->{data};
 
-
         push @add => $new;
 
         # Replace the item in the $fields array with the id
         $field = $id;
     }
 
-    $self->populate($type => \@add);
+    $self->insert_bulk($table => \@add);
 }
 
 sub clean_output {
-    my $text = shift;
+    my $self = shift;
+    my ($text) = @_;
 
     return undef unless defined $text;
     $text =~ s/^T2-HARNESS-ESYNC: \d+\n//gm;
@@ -1182,21 +1037,24 @@ sub clean_output {
     return $text;
 }
 
+# These empty the caller's variable through $_[1] when nothing is left in it.
 sub clean {
+    my $self = shift;
     my ($s) = @_;
     return 0 unless defined $s;
     my $r = ref($_[0]) or return 1;
-    if    ($r eq 'HASH')  { return clean_hash(@_) }
-    elsif ($r eq 'ARRAY') { return clean_array(@_) }
+    if    ($r eq 'HASH')  { return $self->clean_hash(@_) }
+    elsif ($r eq 'ARRAY') { return $self->clean_array(@_) }
     return 1;
 }
 
 sub clean_hash {
-    my ($s) = @_;
+    my $self = shift;
+    my ($s)  = @_;
     my $vals = 0;
 
     for my $key (keys %$s) {
-        my $v = clean($s->{$key});
+        my $v = $self->clean($s->{$key});
         if   ($v) { $vals++ }
         else      { delete $s->{$key} }
     }
@@ -1207,9 +1065,10 @@ sub clean_hash {
 }
 
 sub clean_array {
+    my $self = shift;
     my ($s) = @_;
 
-    @$s = grep { clean($_) } @$s;
+    @$s = grep { $self->clean($_) } @$s;
 
     return @$s if @$s;
 
@@ -1221,36 +1080,33 @@ sub update_other {
     my $self = shift;
     my ($job, $f) = @_;
 
-    my $run = $self->{+RUN};
-
     if (my $run_data = $f->{harness_run}) {
+        my %changes;
         my $settings = $run_data->{settings} //= $f->{harness_settings};
 
         if (my $j = $settings->{runner}->{job_count}) {
-            $run->concurrency($j);
+            $changes{concurrency} = $j;
         }
 
-        clean($run_data);
-        $run->parameters($run_data);
+        $self->clean($run_data);
+        $changes{parameters} = $run_data;
+        $self->update_run(\%changes);
 
         if (my $fields = $run_data->{harness_run_fields} // $run_data->{fields}) {
             $self->add_run_fields($fields);
         }
     }
 
-    my $job_result = $job->{result};
-    my %cols = $job_result->get_columns;
+    my %cols = %{$job->{fields}};
 
     # Handle job events
     if (my $job_data = $f->{harness_job}) {
-        #$cols{test_file_id} ||= $self->get_test_file_id($job_data->{file});
         $cols{name} ||= $job_data->{job_name};
-        clean($job_data);
+        $self->clean($job_data);
         $cols{parameters} = encode_json($job_data);
-        $f->{harness_job}  = "Removed, see job with job_key $cols{job_key}";
+        $f->{harness_job} = "Removed, see job with job_key $cols{job_key}";
     }
     if (my $job_exit = $f->{harness_job_exit}) {
-        #$cols{test_file_id} ||= $self->get_test_file_id($job_exit->{file});
         $cols{exit_code} = $job_exit->{exit};
 
         if ($job_exit->{retry} && $job_exit->{retry} eq 'will-retry') {
@@ -1262,8 +1118,8 @@ sub update_other {
             $cols{retry} = 0;
         }
 
-        $cols{stderr} = clean_output(delete $job_exit->{stderr});
-        $cols{stdout} = clean_output(delete $job_exit->{stdout});
+        $cols{stderr} = $self->clean_output(delete $job_exit->{stderr});
+        $cols{stdout} = $self->clean_output(delete $job_exit->{stdout});
     }
     if (my $job_start = $f->{harness_job_start}) {
         $cols{test_file_id} ||= $self->get_test_file_id($job_start->{rel_file}) if $job_start->{rel_file};
@@ -1277,7 +1133,6 @@ sub update_other {
         $cols{launch} = $self->format_stamp($job_launch->{stamp});
     }
     if (my $job_end = $f->{harness_job_end}) {
-        #$cols{test_file_id} ||= $self->get_test_file_id($job_end->{file});
         $cols{fail} ||= $job_end->{fail} ? 1 : 0;
         $cols{ended} = $self->format_stamp($job_end->{stamp});
 
@@ -1288,7 +1143,7 @@ sub update_other {
         $cols{status} = 'complete';
 
         if ($job_end->{rel_file} && $job_end->{times} && $job_end->{times}->{totals} && $job_end->{times}->{totals}->{total}) {
-            my $tfile_id = $cols{test_file_id} ||= $self->get_test_file_id($job_end->{rel_file}) if $job_end->{rel_file};
+            $cols{test_file_id} ||= $self->get_test_file_id($job_end->{rel_file});
 
             if (my $duration = $job_end->{times}->{totals}->{total}) {
                 $job->{duration} = $duration;
@@ -1297,10 +1152,14 @@ sub update_other {
         }
     }
     if (my $job_fields = $f->{harness_job_fields}) {
-        $self->add_job_fields($job_result, $job_fields);
+        $self->add_job_fields($job, $job_fields);
     }
 
-    $job_result->set_columns(\%cols);
+    # Job times are stored to the second. MySQL would otherwise round the
+    # fraction away and PostgreSQL would keep it.
+    $cols{$_} && $cols{$_}->truncate(to => 'second') for qw/start launch ended/;
+
+    $self->_set_job_fields($job, %cols);
 
     return;
 }
@@ -1315,24 +1174,230 @@ __END__
 
 =head1 NAME
 
-Test2::Harness::UI::RunProcessor
+Test2::Harness::UI::RunProcessor - Write the events of a yath run into the UI database.
 
 =head1 DESCRIPTION
 
+Turns yath log events into rows of a run: jobs, events, binaries, fields,
+coverage, and reporting. The importer and the yathui-db renderer use it.
+
 =head1 SYNOPSIS
 
-TODO
+    use Test2::Harness::UI::RunProcessor;
+
+    my $processor = Test2::Harness::UI::RunProcessor->new(
+        config => $config,
+        run    => $orm->find(runs => $run_id),
+    );
+
+    $processor->start;
+    $processor->process_event($_) for @events;    # decoded lines of a yath log
+
+    my $status = $processor->finish;    # {status => 'complete', passed => 12, failed => 0, ...}
+
+=head1 ATTRIBUTES AND METHODS
+
+=over 4
+
+=item $processor = Test2::Harness::UI::RunProcessor->new(config => $config, run => $run, %OPTS)
+
+=item $processor = Test2::Harness::UI::RunProcessor->new(config => $config, run_id => $id, mode => $mode, user_id => $uid, project_id => $pid, %OPTS)
+
+Processes events into an existing run, or inserts the run first. Either way it
+sets the run's status to C<pending>, unless an existing run is C<running>.
+
+B<Arguments:>
+
+=over 4
+
+=item * config => $config - Required: A L<Test2::Harness::UI::Config>.
+
+=item * run => $run - Required unless C<run_id> is given: A row of the runs table.
+
+=item * run_id => $id - Required unless C<run> is given: The id of the run to insert, with C<mode>, C<user_id>, and C<project_id>.
+
+=item * interval => $seconds - Optional: Write buffered rows at least this often.
+
+=item * disconnect_retry => $n - Optional: Attempts at a write that fails because the connection was lost. Default 15.
+
+=back
+
+=item $processor->start
+
+Sets the run's status to C<running>. C<process_event()> calls it if you have
+not.
+
+=item $processor->process_event($event)
+
+=item $processor->process_event($event, $facets, line => $n)
+
+Adds one event to the run, and writes rows as the run's buffering mode says.
+C<$facets> defaults to C<< $event->{facet_data} >>. C<line> is the event's
+line number in the log, kept with the rows it produces.
+
+=item $status = $processor->finish
+
+=item $status = $processor->finish(@errors)
+
+Writes what is still buffered, records the run's duration, and sets its final
+status. Returns the fields written to the run as a hashref. If given errors,
+the status is C<broken> with the errors joined as C<error>.
+
+=item $processor->set_signal($name)
+
+Marks the run as interrupted, so C<finish()> sets its status to C<canceled>.
+
+=item $orm = $processor->orm
+
+Returns the L<Test2::Harness::UI::ORM> from the config.
+
+=item $uid = $processor->user_id
+
+=item $pid = $processor->project_id
+
+Return the run's user id and project id.
+
+=item $processor->update_run(\%changes)
+
+Updates the run's row with these field values.
+
+=item $job = $processor->get_job(job_id => $id, job_try => $n, queue => \%queued)
+
+Returns the hashref the processor keeps for this job and try, inserting the
+job's row the first time. With no C<job_id>, or 0, it returns the job that
+holds the harness's own output. For a retry, it deletes the coverage of the
+job's earlier tries.
+
+=item $reason = $processor->flush(job => $job)
+
+=item $reason = $processor->flush(job => $job, force => 1, is_diag => $bool)
+
+Writes the job's changes and the buffered events and reporting rows, if the
+run's buffering mode, the interval, or the job's changes call for it. Returns
+why it wrote, or an empty string if it did not.
+
+=item $processor->flush_all
+
+Marks every open job as ended and writes everything buffered. C<finish()>
+calls it.
+
+=item $processor->flush_events
+
+=item $processor->flush_reporting
+
+=item $processor->flush_coverage
+
+Write the buffered event rows (with their binaries), reporting rows, and
+coverage rows.
+
+=item $processor->insert_bulk($table, \@rows)
+
+Inserts the rows as multi-row INSERT statements, in one transaction. If a row
+is already there, it inserts the others and skips the duplicates.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If a row lacks a field another row has, that field is written as NULL.
+
+=item 2.
+
+Do not call it inside a transaction. After a duplicate it inserts the rows
+again with autocommit, and if another error stops it then, the rows written
+before the error stay.
+
+=back
+
+=item $processor->retry_on_disconnect($description, sub { ... })
+
+Runs the callback. If it dies because the connection was lost, this connects
+again and runs it again, up to C<disconnect_retry> times. Dies with an error
+naming C<$description> if the callback still fails, or fails for another
+reason.
+
+=item $processor->reconnect
+
+Replaces the ORM's connection, trying up to 10 times a second apart. It warns
+on each failure and returns without dying.
+
+=item $text = $processor->trim_error($message, $error)
+
+Returns C<$message> followed by C<$error>, with a long error cut to its first
+and last lines unless the C<TEST2_HARNESS_IMPORT_VERBOSE> environment variable
+is set.
+
+=item $dt = $processor->format_stamp($epoch)
+
+Returns the epoch time as a L<DateTime> in UTC, or undef if
+C<$epoch> is false. It also tracks the earliest and latest stamps for the
+run's duration.
+
+=item $binary_id = $processor->add_binary(event_id => $id, filename => $name, data => $base64, %OPTS)
+
+Buffers a binary to write with its event, and returns its id. C<data> is
+base64 encoded. C<description> and C<is_image> are optional.
+
+=item $processor->add_subtest_duration($job, $event_row, $facets)
+
+Buffers a reporting row for the duration of the subtest in C<$facets>.
+
+=item $processor->add_job_coverage($job, $job_coverage)
+
+=item $processor->add_run_coverage($run_coverage)
+
+Write the coverage rows of a C<job_coverage> or C<run_coverage> facet.
+
+=item $id = $processor->get_test_file_id($filename)
+
+=item $id = $processor->get_source_file_id($filename)
+
+=item $id = $processor->get_source_sub_id($subname)
+
+=item $id = $processor->get_coverage_manager_id($package)
+
+Return the id of the row with this name, inserting the row if there is none.
+The ids are cached.
+
+=item $processor->add_run_fields(\@fields)
+
+=item $processor->add_job_fields($job, \@fields)
+
+Insert field rows for the run or the job. Each item of C<@fields> is replaced
+with the id of its new row.
+
+=item $processor->update_other($job, $facets)
+
+Applies the run and job facets of a harness event to the run and the job.
+
+=item $text = $processor->clean_output($text)
+
+Returns process output without yath's sync lines and trailing newline, or
+undef if nothing is left.
+
+=item $bool = $processor->clean($data)
+
+=item $bool = $processor->clean_hash(\%data)
+
+=item $bool = $processor->clean_array(\@data)
+
+Remove empty values from a nested structure in place. Return true if anything
+is left. If nothing is, they set the variable passed in to undef.
+
+=back
 
 =head1 SOURCE
 
 The source code repository for Test2-Harness-UI can be found at
-F<http://github.com/Test-More/Test2-Harness-UI/>.
+L<https://github.com/Test-More/Test2-Harness-UI/>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -1340,17 +1405,17 @@ F<http://github.com/Test-More/Test2-Harness-UI/>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2019 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See F<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

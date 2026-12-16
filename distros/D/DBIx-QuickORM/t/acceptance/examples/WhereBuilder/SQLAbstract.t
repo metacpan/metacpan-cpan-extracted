@@ -38,7 +38,10 @@ do_for_pg {
         # ( ( ( "id" = ? OR "id" > ? ) AND "name" = ? ) )
         my $mixed = $users->where({
             name => 'Bob',
-            -or  => [{id => 2}, {id => {'>' => 10}}],
+            -or  => [
+                {id => 2},
+                {id => {'>' => 10}},
+            ],
         });
 
         is($where->($like),    '( "name" LIKE ? )',                               "-like");

@@ -1,5 +1,35 @@
 Revision history for Perl extension App-mdee
 
+1.39 2026-12-16T05:10:08Z
+
+    - Options of your own are read from ~/.config/mdee/mdeerc, the
+      startup file of Getopt::EX, by the getoptex command: e.g.
+      option --print -T a4p -C1,2 -o $<shift>
+
+    - With less 715 or later and a terminal that tells it takes the
+      images (kitty, Ghostty, iTerm2 3.7.10 or later), images and
+      diagrams are sent in their rows, so that less shows them on its
+      alternate screen without LESS=-X (--image-inline; requires
+      Text::ANSI::Image 0.07).  Otherwise iTerm2 is sent them again
+      when less starts, as kitty and Ghostty were.
+
+    - A large image takes up to 90% of the width (--config
+      image_width=N% or N columns), in the middle of the fold width
+      and of the run-in width at its right when the fold width is not
+      given.
+
+    - -t widen keeps its space after a character at the end of a table
+      cell.
+
+    - mdee does not run tput without TERM in the environment, where it
+      said that TERM had no value.
+
+    - The version comes after the name in the manual, and --help shows
+      the name, the version and the usage without the headings.
+
+    - A sample in Japanese (sample/mdee.ja.md) shows what mdee does
+      with Alice in Wonderland.
+
 1.38 2026-12-10T05:16:14Z
 
     - The default highlighter in the light mode is pandoc in the style

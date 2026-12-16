@@ -14,15 +14,26 @@ SYNOPSIS
 DESCRIPTION
 
     This module provides a syntax plugin that alters the behaviour of
-    perl's BEGIN keyword. This allows hoisting an expression to be
-    evaluated at compile-time, and replace its result into the compiled
-    code. This may be useful for performance, to avoid otherwise-expensive
-    calls whose value won't change, or to inline constants for other
-    performance-related benefits.
+    perl's BEGIN, CHECK and INIT keywords. This allows hoisting an
+    expression to be evaluated at compile-time, and replace its result into
+    the compiled code. This may be useful for performance, to avoid
+    otherwise-expensive calls whose value won't change, or to inline
+    constants for other performance-related benefits.
 
     There may also be situations where it is useful to have expressions
     evaluated early enough in compiletime so that their effects can
     influence the compilation of later code.
+
+ Fair Warning
+
+    This module exists largely to experiment with the implications of the
+    idea, and syntax it provides. The way it is implemented has to perform
+    all manner of dubious internal hackery on the perl interpreter, and
+    should not be taken as an example of good style in terms of its
+    implemention. The intention here is to experiment with the idea and
+    demonstrate its usefulness, as part of the Perl language design
+    process. It really ought to be implemented better as part of the core
+    interpreter itself.
 
 KEYWORDS
 
@@ -46,10 +57,41 @@ KEYWORDS
     character, as that is used by regular Perl's BEGIN block. This module
     does not replace that syntax.
 
+ CHECK
+
+       CHECK expr...
+
+    Similar to BEGIN expressions, but execution is deferred until CHECK
+    time. In this case, remember that since the value of the expression is
+    not known at compiletime, it does not take part in constant folding or
+    other compiletime optimisations.
+
+    Further, remember that unlike BEGIN or INIT expressions and blocks,
+    CHECK blocks (and therefore these expressions as well) will be executed
+    in last-in-first out (LIFO) order. This means that even though any my
+    declarations are visible to code that appears lexically afterwards,
+    they will not yet have been executed if lexically-after code is also
+    executed at CHECK time.
+
+       CHECK my $ten = 10;
+       CHECK say "Ten is $ten";
+       ## will warn that $ten is uninitialised
+
+ INIT
+
+       INIT expr...
+
+    Similar to BEGIN expressions, but execution is deferred until INIT
+    time. In this case, remember that since the value of the expression is
+    not known at compiletime, it does not take part in constant folding or
+    other compiletime optimisations.
+
 TODO
 
-      * Implement some other phaser keywords. CHECK and INIT might be
-      useful. Not END for obvious reasons. ;)
+      * Implement the UNITCHECK phaser. Not END for obvious reasons. ;)
+
+      * More robustness checking; memory leaks, compile-time errors that
+      abort, and so on.
 
 AUTHOR
 

@@ -1,0 +1,429 @@
+{
+ "complete": {
+  "binaries": [
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"0"},
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"1"}
+  ],
+  "coverage": [
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/binary.t","subname":"*","test":"t/binary.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/cover.t","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"bar","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"foo","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/retry.t","subname":"*","test":"t/retry.t"}
+  ],
+  "events": [
+   {"diags":"0","events":"17","harness":"4","job":"t/cover.t","job_try":"0","nested":"7","orphans":"7","subtests":"3","times":"1","with_binary":"0","with_facets":"17","with_line":"17","with_parent":"7","with_stamp":"17"},
+   {"diags":"0","events":"2","harness":"2","job":"HARNESS INTERNAL LOG","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"0","with_binary":"0","with_facets":"2","with_line":"2","with_parent":"0","with_stamp":"2"},
+   {"diags":"0","events":"8","harness":"3","job":"t/retry.t","job_try":"1","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"8","with_line":"8","with_parent":"0","with_stamp":"8"},
+   {"diags":"5","events":"12","harness":"4","job":"t/retry.t","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"12","with_line":"12","with_parent":"0","with_stamp":"12"},
+   {"diags":"6","events":"18","harness":"3","job":"t/binary.t","job_try":"1","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"18","with_line":"18","with_parent":"6","with_stamp":"18"},
+   {"diags":"6","events":"19","harness":"4","job":"t/binary.t","job_try":"0","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"19","with_line":"19","with_parent":"6","with_stamp":"19"}
+  ],
+  "job_fields": [
+   {"details":"0.00010s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_events"},
+   {"details":"0.00018s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_events"},
+   {"details":"0.00035s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_events"},
+   {"details":"0.00068s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_events"},
+   {"details":"0.00072s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_events"},
+   {"details":"0.00269s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00272s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00298s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00326s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00486s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.01693s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01698s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_startup"},
+   {"details":"0.01775s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01818s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01872s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_startup"},
+   {"details":"0.02009s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_total"},
+   {"details":"0.02035s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_total"},
+   {"details":"0.02154s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_total"},
+   {"details":"0.02216s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_total"},
+   {"details":"0.02296s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_total"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_rss"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_rss"},
+   {"details":"27792kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_rss"},
+   {"details":"27808kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_rss"},
+   {"details":"28372kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_rss"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_peak"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_size"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_peak"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_size"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_peak"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_size"}
+  ],
+  "jobs": [
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/cover.t","job_try":"0","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"1","pass_count":"1","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"0","pass_count":"2","retry":"1","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"1","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"0","pass_count":"0","retry":"1","status":"complete"},
+   {"exit_code":null,"fail":"0","fail_count":"0","has_duration":"0","has_ended":"0","has_launch":"0","has_parameters":"0","has_start":"0","has_stderr":"0","has_stdout":"0","is_harness_out":"1","job":"HARNESS INTERNAL LOG","job_try":"0","pass_count":"0","retry":null,"status":"canceled"}
+  ],
+  "reporting": [
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"bar","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"foo","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":null,"has_event":"0","has_job":"0","job_try":null,"pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"}
+  ],
+  "run": [
+   {"failed":"1","has_coverage":"1","has_duration":"1","passed":"2","retried":"2","status":"complete"}
+  ],
+  "run_fields": [
+   {"details":"coverage metrics","has_data":"0","link":null,"name":"coverage","raw":null}
+  ]
+ },
+ "qvf": {
+  "binaries": [
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"0"},
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"1"}
+  ],
+  "coverage": [
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/binary.t","subname":"*","test":"t/binary.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/cover.t","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"bar","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"foo","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/retry.t","subname":"*","test":"t/retry.t"}
+  ],
+  "events": [
+   {"diags":"0","events":"2","harness":"2","job":"HARNESS INTERNAL LOG","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"0","with_binary":"0","with_facets":"2","with_line":"2","with_parent":"0","with_stamp":"2"},
+   {"diags":"5","events":"12","harness":"4","job":"t/retry.t","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"12","with_line":"12","with_parent":"0","with_stamp":"12"},
+   {"diags":"6","events":"18","harness":"3","job":"t/binary.t","job_try":"1","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"18","with_line":"18","with_parent":"6","with_stamp":"18"},
+   {"diags":"6","events":"19","harness":"4","job":"t/binary.t","job_try":"0","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"19","with_line":"19","with_parent":"6","with_stamp":"19"}
+  ],
+  "job_fields": [
+   {"details":"0.00010s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_events"},
+   {"details":"0.00018s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_events"},
+   {"details":"0.00035s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_events"},
+   {"details":"0.00068s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_events"},
+   {"details":"0.00072s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_events"},
+   {"details":"0.00269s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00272s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00298s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00326s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00486s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.01693s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01698s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_startup"},
+   {"details":"0.01775s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01818s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01872s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_startup"},
+   {"details":"0.02009s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_total"},
+   {"details":"0.02035s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_total"},
+   {"details":"0.02154s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_total"},
+   {"details":"0.02216s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_total"},
+   {"details":"0.02296s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_total"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_rss"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_rss"},
+   {"details":"27792kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_rss"},
+   {"details":"27808kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_rss"},
+   {"details":"28372kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_rss"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_peak"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_size"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_peak"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_size"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_peak"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_size"}
+  ],
+  "jobs": [
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/cover.t","job_try":"0","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"1","pass_count":"1","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"0","pass_count":"2","retry":"1","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"1","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"0","pass_count":"0","retry":"1","status":"complete"},
+   {"exit_code":null,"fail":"0","fail_count":"0","has_duration":"0","has_ended":"0","has_launch":"0","has_parameters":"0","has_start":"0","has_stderr":"0","has_stdout":"0","is_harness_out":"1","job":"HARNESS INTERNAL LOG","job_try":"0","pass_count":"0","retry":null,"status":"canceled"}
+  ],
+  "reporting": [
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"bar","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"foo","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":null,"has_event":"0","has_job":"0","job_try":null,"pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"}
+  ],
+  "run": [
+   {"failed":"1","has_coverage":"1","has_duration":"1","passed":"2","retried":"2","status":"complete"}
+  ],
+  "run_fields": [
+   {"details":"coverage metrics","has_data":"0","link":null,"name":"coverage","raw":null}
+  ]
+ },
+ "qvfd": {
+  "binaries": [
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"0"},
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"1"}
+  ],
+  "coverage": [
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/binary.t","subname":"*","test":"t/binary.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/cover.t","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"bar","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"foo","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/retry.t","subname":"*","test":"t/retry.t"}
+  ],
+  "events": [
+   {"diags":"0","events":"2","harness":"2","job":"HARNESS INTERNAL LOG","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"0","with_binary":"0","with_facets":"2","with_line":"2","with_parent":"0","with_stamp":"2"},
+   {"diags":"0","events":"3","harness":"3","job":"t/retry.t","job_try":"1","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"3","with_line":"3","with_parent":"0","with_stamp":"3"},
+   {"diags":"0","events":"4","harness":"4","job":"t/cover.t","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"4","with_line":"4","with_parent":"0","with_stamp":"4"},
+   {"diags":"5","events":"12","harness":"4","job":"t/retry.t","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"12","with_line":"12","with_parent":"0","with_stamp":"12"},
+   {"diags":"6","events":"18","harness":"3","job":"t/binary.t","job_try":"1","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"18","with_line":"18","with_parent":"6","with_stamp":"18"},
+   {"diags":"6","events":"19","harness":"4","job":"t/binary.t","job_try":"0","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"19","with_line":"19","with_parent":"6","with_stamp":"19"}
+  ],
+  "job_fields": [
+   {"details":"0.00010s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_events"},
+   {"details":"0.00018s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_events"},
+   {"details":"0.00035s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_events"},
+   {"details":"0.00068s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_events"},
+   {"details":"0.00072s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_events"},
+   {"details":"0.00269s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00272s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00298s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00326s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00486s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.01693s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01698s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_startup"},
+   {"details":"0.01775s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01818s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01872s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_startup"},
+   {"details":"0.02009s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_total"},
+   {"details":"0.02035s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_total"},
+   {"details":"0.02154s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_total"},
+   {"details":"0.02216s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_total"},
+   {"details":"0.02296s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_total"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_rss"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_rss"},
+   {"details":"27792kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_rss"},
+   {"details":"27808kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_rss"},
+   {"details":"28372kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_rss"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_peak"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_size"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_peak"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_size"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_peak"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_size"}
+  ],
+  "jobs": [
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/cover.t","job_try":"0","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"1","pass_count":"1","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"0","pass_count":"2","retry":"1","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"1","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"0","pass_count":"0","retry":"1","status":"complete"},
+   {"exit_code":null,"fail":"0","fail_count":"0","has_duration":"0","has_ended":"0","has_launch":"0","has_parameters":"0","has_start":"0","has_stderr":"0","has_stdout":"0","is_harness_out":"1","job":"HARNESS INTERNAL LOG","job_try":"0","pass_count":"0","retry":null,"status":"canceled"}
+  ],
+  "reporting": [
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"bar","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"foo","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":null,"has_event":"0","has_job":"0","job_try":null,"pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"}
+  ],
+  "run": [
+   {"failed":"1","has_coverage":"1","has_duration":"1","passed":"2","retried":"2","status":"complete"}
+  ],
+  "run_fields": [
+   {"details":"coverage metrics","has_data":"0","link":null,"name":"coverage","raw":null}
+  ]
+ },
+ "qvfds": {
+  "binaries": [
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"0"},
+   {"bytes":"256","description":"Some bytes","filename":"bytes.png","is_image":"1","job":"t/binary.t","job_try":"1"}
+  ],
+  "coverage": [
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/binary.t","subname":"*","test":"t/binary.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/cover.t","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"bar","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"foo","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/retry.t","subname":"*","test":"t/retry.t"}
+  ],
+  "events": [
+   {"diags":"0","events":"2","harness":"2","job":"HARNESS INTERNAL LOG","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"0","with_binary":"0","with_facets":"2","with_line":"2","with_parent":"0","with_stamp":"2"},
+   {"diags":"0","events":"3","harness":"3","job":"t/retry.t","job_try":"1","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"3","with_line":"3","with_parent":"0","with_stamp":"3"},
+   {"diags":"0","events":"6","harness":"4","job":"t/cover.t","job_try":"0","nested":"0","orphans":"0","subtests":"2","times":"1","with_binary":"0","with_facets":"6","with_line":"6","with_parent":"0","with_stamp":"6"},
+   {"diags":"5","events":"12","harness":"4","job":"t/retry.t","job_try":"0","nested":"0","orphans":"0","subtests":"0","times":"1","with_binary":"0","with_facets":"12","with_line":"12","with_parent":"0","with_stamp":"12"},
+   {"diags":"6","events":"18","harness":"3","job":"t/binary.t","job_try":"1","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"18","with_line":"18","with_parent":"6","with_stamp":"18"},
+   {"diags":"6","events":"19","harness":"4","job":"t/binary.t","job_try":"0","nested":"6","orphans":"6","subtests":"2","times":"1","with_binary":"1","with_facets":"19","with_line":"19","with_parent":"6","with_stamp":"19"}
+  ],
+  "job_fields": [
+   {"details":"0.00010s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_events"},
+   {"details":"0.00018s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_events"},
+   {"details":"0.00035s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_events"},
+   {"details":"0.00068s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_events"},
+   {"details":"0.00072s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_events"},
+   {"details":"0.00269s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00272s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00298s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00326s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00486s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.01693s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01698s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_startup"},
+   {"details":"0.01775s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01818s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01872s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_startup"},
+   {"details":"0.02009s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_total"},
+   {"details":"0.02035s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_total"},
+   {"details":"0.02154s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_total"},
+   {"details":"0.02216s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_total"},
+   {"details":"0.02296s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_total"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_rss"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_rss"},
+   {"details":"27792kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_rss"},
+   {"details":"27808kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_rss"},
+   {"details":"28372kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_rss"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_peak"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_size"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_peak"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_size"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_peak"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_size"}
+  ],
+  "jobs": [
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/cover.t","job_try":"0","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"1","pass_count":"1","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"0","pass_count":"2","retry":"1","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"1","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"0","pass_count":"0","retry":"1","status":"complete"},
+   {"exit_code":null,"fail":"0","fail_count":"0","has_duration":"0","has_ended":"0","has_launch":"0","has_parameters":"0","has_start":"0","has_stderr":"0","has_stdout":"0","is_harness_out":"1","job":"HARNESS INTERNAL LOG","job_try":"0","pass_count":"0","retry":null,"status":"canceled"}
+  ],
+  "reporting": [
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"bar","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"1","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"foo","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"0","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"1","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":null,"has_event":"0","has_job":"0","job_try":null,"pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"}
+  ],
+  "run": [
+   {"failed":"1","has_coverage":"1","has_duration":"1","passed":"2","retried":"2","status":"complete"}
+  ],
+  "run_fields": [
+   {"details":"coverage metrics","has_data":"0","link":null,"name":"coverage","raw":null}
+  ]
+ },
+ "summary": {
+  "binaries": [
+
+  ],
+  "coverage": [
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/binary.t","subname":"*","test":"t/binary.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/cover.t","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"*","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"bar","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/lib/Fixture.pm","subname":"foo","test":"t/cover.t"},
+   {"has_job":"1","manager":null,"metadata":null,"source":"t/retry.t","subname":"*","test":"t/retry.t"}
+  ],
+  "events": [
+
+  ],
+  "job_fields": [
+   {"details":"0.00010s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_events"},
+   {"details":"0.00018s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_events"},
+   {"details":"0.00035s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_events"},
+   {"details":"0.00068s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_events"},
+   {"details":"0.00072s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_events"},
+   {"details":"0.00269s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00272s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_cleanup"},
+   {"details":"0.00298s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00326s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.00486s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_cleanup"},
+   {"details":"0.01693s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01698s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_startup"},
+   {"details":"0.01775s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01818s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_startup"},
+   {"details":"0.01872s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_startup"},
+   {"details":"0.02009s","has_data":"1","job":"t/retry.t","job_try":"0","name":"time_total"},
+   {"details":"0.02035s","has_data":"1","job":"t/binary.t","job_try":"1","name":"time_total"},
+   {"details":"0.02154s","has_data":"1","job":"t/retry.t","job_try":"1","name":"time_total"},
+   {"details":"0.02216s","has_data":"1","job":"t/binary.t","job_try":"0","name":"time_total"},
+   {"details":"0.02296s","has_data":"1","job":"t/cover.t","job_try":"0","name":"time_total"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_rss"},
+   {"details":"27556kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_rss"},
+   {"details":"27792kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_rss"},
+   {"details":"27808kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_rss"},
+   {"details":"28372kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_rss"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_peak"},
+   {"details":"35020kB","has_data":"1","job":"t/retry.t","job_try":"1","name":"mem_size"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_peak"},
+   {"details":"35044kB","has_data":"1","job":"t/retry.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"0","name":"mem_size"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_peak"},
+   {"details":"35180kB","has_data":"1","job":"t/binary.t","job_try":"1","name":"mem_size"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_peak"},
+   {"details":"35736kB","has_data":"1","job":"t/cover.t","job_try":"0","name":"mem_size"}
+  ],
+  "jobs": [
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/cover.t","job_try":"0","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"0","fail":"0","fail_count":"0","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"1","pass_count":"1","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"0","pass_count":"2","retry":"1","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/binary.t","job_try":"1","pass_count":"2","retry":"0","status":"complete"},
+   {"exit_code":"256","fail":"1","fail_count":"2","has_duration":"1","has_ended":"1","has_launch":"1","has_parameters":"1","has_start":"1","has_stderr":"1","has_stdout":"1","is_harness_out":"0","job":"t/retry.t","job_try":"0","pass_count":"0","retry":"1","status":"complete"},
+   {"exit_code":null,"fail":"0","fail_count":"0","has_duration":"0","has_ended":"0","has_launch":"0","has_parameters":"0","has_start":"0","has_stderr":"0","has_stdout":"0","is_harness_out":"1","job":"HARNESS INTERNAL LOG","job_try":"0","pass_count":"0","retry":null,"status":"canceled"}
+  ],
+  "reporting": [
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":"with_binary","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"bar","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":"foo","timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/cover.t","has_event":"0","has_job":"1","job_try":"0","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"0","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"1","pass":"1","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":"failing","timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/binary.t","has_event":"0","has_job":"1","job_try":"1","pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":"t/retry.t","has_event":"0","has_job":"1","job_try":"0","pass":"0","retry":"1","run_ord_matches":"1","subtest":null,"timed":"1"},
+   {"abort":"0","fail":"1","filename":null,"has_event":"0","has_job":"0","job_try":null,"pass":"0","retry":"0","run_ord_matches":"1","subtest":null,"timed":"1"}
+  ],
+  "run": [
+   {"failed":"1","has_coverage":"1","has_duration":"1","passed":"2","retried":"2","status":"complete"}
+  ],
+  "run_fields": [
+   {"details":"coverage metrics","has_data":"0","link":null,"name":"coverage","raw":null}
+  ]
+ }
+}

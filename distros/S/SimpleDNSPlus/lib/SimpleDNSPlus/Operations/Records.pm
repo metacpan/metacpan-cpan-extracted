@@ -11,7 +11,7 @@ use SimpleDNSPlus::Operations;
 use SimpleDNSPlus::Record;
 use SimpleDNSPlus::ZoneFile;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 SimpleDNSPlus::Operations->declare(
   add_record      => { v1 => '5.0', v2 => '8.0' },
@@ -44,7 +44,7 @@ my $FIRST_WITH_VERSIONS = '6.0';
 
 # 5.0 does not keep the comment that comes with a record in a command: it writes one of
 # its own, which says when the record was added.
-my $FIRST_WITH_COMMENTS_IN_COMMANDS = '5.2';
+my $FIRST_WITH_COMMENTS_IN_COMMANDS = '5.1';
 
 # A record of a type that the server does not know, written as RFC 3597 has it, is kept by
 # every version in a zone file, and none reads the data of one in a change to a record.

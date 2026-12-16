@@ -44,11 +44,20 @@ The configuration file should have the following structure:
       "feeds": [{
         "name": "Feed Name",
         "feed": "http://example.com/feed",
-        "web":  "http://example.com"
+        "web":  "http://example.com",
+        "max_entries": 2
       }],
       "output_format": "Atom",
-      "max_entries": 10
+      "max_entries": 10,
+      "max_entries_per_feed": 3
     }
+
+C<max_entries_per_feed> optionally limits entries from each feed. A feed's
+C<max_entries> overrides that default for the individual feed. Both are
+non-negative integers; zero excludes that feed. If neither is specified, the
+feed has no individual limit. Limits are applied after deduplication, keeping
+the most recent entries from each feed before applying the overall
+C<max_entries> limit (which defaults to 10).
 
 =head1 METHODS
 
@@ -77,7 +86,7 @@ use v5.40;
 use feature 'class';
 no warnings 'experimental::class';
 
-our $VERSION = '0.4.1';
+our $VERSION = '0.5.0';
 
 class App::FeedDeduplicator {
   use App::FeedDeduplicator::Aggregator;
@@ -126,6 +135,7 @@ class App::FeedDeduplicator {
         entries     => $deduplicator->deduplicated,
         format      => $config->{output_format} // 'Atom',
         max_entries => $config->{max_entries} // 10,
+        max_entries_per_feed => $config->{max_entries_per_feed},
       );
 
     $publisher->publish;

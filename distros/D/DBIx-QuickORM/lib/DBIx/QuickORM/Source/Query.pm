@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Query;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -46,7 +46,7 @@ The SQL is required and must not be blank. It is run as written.
 
 =item \@binds = $source->binds
 
-Returns an arrayref of the bind values for the SQL, empty unless some were given.
+Returns an arrayref of the bind values for the SQL. The default is an empty arrayref.
 
 B<NOTES:>
 
@@ -82,7 +82,7 @@ Both return undef. A query has no table, so it has no primary key.
 
 =item $fields = $source->select_fields($given)
 
-Returns C<$given> as it is. C<$given> is the handle's C<fields>, or undef to select every field the query returns.
+Returns C<$given> as it is. C<$given> is the value set with C<fields()> on the handle, or undef to select every field returned by the query.
 
 B<Arguments:>
 
@@ -90,13 +90,13 @@ B<Arguments:>
 
 =item 1.
 
-$given - Optional: The handle's C<fields>.
+$given - Optional: The value set with C<fields()> on the handle.
 
 =back
 
 =item {} = $source->field_records
 
-Returns an empty hash. The fields a query returns have no field records.
+Returns an empty hashref. Fields returned by a query have no field records.
 
 =back
 
@@ -131,7 +131,7 @@ B<NOTES:>
 
 =item 1.
 
-Some databases need the field names a subquery returns to be distinct.
+Some databases require distinct field names in the results of a subquery.
 
 =item 2.
 
@@ -172,7 +172,7 @@ sub query_sql {
 
 =item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
-Returns the rows as fetched and a builder for them. The builder uses the handle's C<row_class> if it has one, otherwise the row class of the ORM.
+Returns the rows as fetched and a builder for them. The builder uses the class set with C<row_class()> on the handle. If the handle did not set one, the builder uses the ORM's row class.
 
 B<Arguments:>
 
@@ -194,7 +194,7 @@ $ingest - Required: It is not used. The rows belong to no table, so they bypass 
 
 =over 4
 
-=item * row_class => $class - Optional: The handle's C<row_class>.
+=item * row_class => $class - Optional: The class set with C<row_class()> on the handle.
 
 =item * canonical => $bool - Optional: Not used. The rows are never cached, so they are never copied.
 

@@ -228,11 +228,11 @@ subtest 'what the API v. 1 cannot do' => sub {
     ],
     [
       '5.0', sub { $_[0]->create_zone($ZONE, Suspended => 1) },
-      'create_zone', 'Suspended', 'Simple DNS Plus 5.2'
+      'create_zone', 'Suspended', 'Simple DNS Plus 5.1'
     ],
     [
       '5.0', sub { $_[0]->update_zone($ZONE, Suspended => 1) },
-      'update_zone', 'Suspended', 'Simple DNS Plus 5.2'
+      'update_zone', 'Suspended', 'Simple DNS Plus 5.1'
     ],
   );
   for my $case (@refused) {

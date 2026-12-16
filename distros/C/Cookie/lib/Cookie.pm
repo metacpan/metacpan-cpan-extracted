@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Cookies API for Server & Client - ~/lib/Cookie.pm
-## Version v0.5.0
+## Version v0.5.1
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/10/08
-## Modified 2026/12/11
+## Modified 2026/12/16
 ## You can use, copy, modify and  redistribute  this  package  and  associated
 ## files under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -28,7 +28,7 @@ BEGIN
         '=='     => \&same_as,
         fallback => 1,
     );
-    our $VERSION = 'v0.5.0';
+    our $VERSION = 'v0.5.1';
     our $SUBS;
     our $COOKIE_DEBUG = 0;
     use constant CRYPTX_VERSION => '0.074';
@@ -77,7 +77,7 @@ sub init
     $self->{initialisation_vector} = undef;
     $self->{key}        = undef;
     # Should this API be strict about the cookie names?
-    # When true, this will reject cookie names with invalid characters.
+    # When true, the name setter rejects invalid HTTP token names. Even when false, L</as_string> refuses invalid names instead of URI-encoding them.
     $self->{strict}     = 0;
     # Needs to be an empty string or it would be overriden by Module::Generic who would put here the package version instead
     $self->{version}    = '';
@@ -181,11 +181,9 @@ sub as_string
     $opts->{is_request} //= 0;
     return( $self->{_cache_value} ) if( !$self->encrypt && !$self->sign && $self->{_cache_value} && !CORE::length( $self->{_reset} ) && !$opts->{is_request} );
     my $name = $self->name;
-    return( $self->error( "No cookie is name in this cookie object." ) ) if( !defined( $name ) || !length( $name ) );
-    if( $name =~ m/[^a-zA-Z\-\.\_\~]/ )
-    {
-        $name = URI::Escape::uri_escape( $name );
-    }
+    return( $self->error( "No cookie name is set in this cookie object." ) ) if( !defined( $name ) || !length( $name ) );
+    # Cookie names are literal HTTP tokens, not URI-encoded identifiers.
+    return( $self->error( "Invalid cookie name." ) ) if( !$self->_valid_name( $name ) );
     # Validate attributes before serialising a Set-Cookie header.
     if( !$opts->{is_request} )
     {
@@ -198,8 +196,8 @@ sub as_string
 
     if( $self->sign || $self->encrypt )
     {
-        my $key = $self->key ||
-            return( $self->error( "Signature or encryption has been enabled, but no key was provided." ) );
+        my $key = $self->key;
+        return( $self->error( "Signature or encryption has been enabled, but no key was provided." ) ) if( !CORE::length( $key ) );
         if( $self->encrypt )
         {
             # Encryption includes authentication, even when sign is also enabled.
@@ -210,18 +208,9 @@ sub as_string
         }
         else
         {
-            $self->_load_class( 'Crypt::Mac::HMAC', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-            # try-catch
-            local $@;
-            my $signature = eval
-            {
-                Crypt::Mac::HMAC::hmac_b64( "SHA256", "$key", "$value" );
-            };
-            if( $@ )
-            {
-                return( $self->error( "An error occurred while trying to sign cookie value: $@" ) );
-            }
-            $value = "$value.$signature";
+            my $signature = $self->_signature( $key, $value );
+            return( $self->pass_error ) if( !defined( $signature ) );
+            $value = "$value.S1-$signature";
         }
     }
 
@@ -448,7 +437,7 @@ sub is_expired
     my $now = DateTime::Lite->now ||
         return( $self->pass_error( DateTime::Lite->error ) );
     if( ( defined( $max_age ) && $max_age <= 0 ) || 
-        ( defined( $exp ) && $exp < $now ) )
+        ( defined( $exp ) && $exp <= $now ) )
     {
         return( $self->true );
     }
@@ -472,43 +461,25 @@ sub is_valid
 {
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
-    $opts->{key} ||= $self->key || '';
-    # An encrypted value must pass authentication rather than the legacy signature check.
+    $opts->{key} //= $self->key;
+    # An encrypted value must pass authentication rather than the signature check.
     if( $self->encrypt )
     {
         my $value = $self->decrypt( $opts );
         return( defined( $value ) ? $self->true : $self->false );
     }
     return( $self->true ) if( !$self->sign && !CORE::length( $opts->{key} ) );
-    return( $self->error( "Signature validation is required, but no key has been set." ) ) if( !$self->key->length && !CORE::exists( $opts->{key} ) || ( CORE::exists( $opts->{key} ) && !CORE::length( $opts->{key} ) ) );
+    return( $self->error( "Signature validation is required, but no key has been set." ) ) if( !CORE::length( $opts->{key} ) );
     my $value = $self->value;
-    return( $self->false ) if( !$value->length );
-    if( $value->index( '.' ) == -1 )
+    # Only the final suffix is the signature; the original value may contain dots or be empty.
+    if( $value !~ /\A(.*)\.S1-([A-Za-z0-9_-]{43})\z/s )
     {
-        # Not an error, so we only issue a warning if warnings are enabled
-        warnings::warn( "The cookie does not have a signature attached to it." ) if( warnings::enabled() );
         return( $self->false );
     }
-    my @parts = $value->split( '.' );
-    # We take the last one, because the cookie name, itself, could potentially contain dots.
-    # The value must be an uri unescaped value
-    my $sig = pop( @parts );
-    my $orig = join( '.', @parts );
-    my $key = $opts->{key};
-
-    $self->_load_class( 'Crypt::Mac::HMAC', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-    # try-catch
-    local $@;
-    my $check = eval
-    {
-        Crypt::Mac::HMAC::hmac_b64( 'SHA256', "$key", "$orig" );
-    };
-    if( $@ )
-    {
-        return( $self->error( "An error occurred while trying to check the cookie signature validation: $@" ) );
-    }
-    $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
-    return( Crypt::Misc::slow_eq( "$check", "$sig" ) );
+    my( $orig, $sig ) = ( $1, $2 );
+    my $check = $self->_signature( $opts->{key}, $orig );
+    return( $self->pass_error ) if( !defined( $check ) );
+    return( Crypt::Misc::slow_eq( $check, $sig ) ? $self->true : $self->false );
 }
 
 sub iv { return( shift->initialisation_vector( @_ ) ); }
@@ -605,15 +576,15 @@ sub name
         $self->reset( @_ );
         my $name = shift( @_ );
         # https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie
-        if( $name =~ /[\(\)\<\>\@\,\;\:\\\"\/\[\]\?\=\{\}]/ && $self->strict )
+        if( defined( $name ) && $self->strict && !$self->_valid_name( $name ) )
         {
-            return( $self->error( "A cookie name can only contain US ascii characters. Cookie name provided was '$name'." ) );
+            return( $self->error( "A cookie name must be a non-empty ASCII HTTP token." ) );
         }
-        if( $name =~ /^__Secure\-/i )
+        if( defined( $name ) && $name =~ /^__Secure\-/i )
         {
             $self->secure(1);
         }
-        elsif( $name =~ /^__Host\-/i )
+        elsif( defined( $name ) && $name =~ /^__Host\-/i )
         {
             $self->secure(1);
             $self->path( '/' ) if( !$self->path->length );
@@ -724,6 +695,34 @@ sub _header_datetime
     return( $dt );
 }
 
+# Bind the literal cookie name and value to a version-specific MAC domain.
+sub _signature
+{
+    my( $self, $key, $value ) = @_;
+    my $name = "" . $self->name;
+    return( $self->error( "Invalid cookie name." ) ) if( !$self->_valid_name( $name ) );
+    $key = "$key";
+    $value = "$value";
+    return( $self->error( "Signature key and value must be octet strings." ) ) if( !utf8::downgrade( $key, 1 ) || !utf8::downgrade( $value, 1 ) );
+    return( $self->error( "No signature key was provided." ) ) if( !CORE::length( $key ) );
+    $self->_load_class( 'Crypt::Mac::HMAC', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
+    $self->_load_class( 'Crypt::Misc', { version => CRYPTX_VERSION } ) || return( $self->pass_error );
+    local $@;
+    my $signature = eval
+    {
+        my $tag = Crypt::Mac::HMAC::hmac( 'SHA256', $key, 'Cookie signature S1', pack( 'N', CORE::length( $name ) ), $name, $value );
+        Crypt::Misc::encode_b64u( $tag );
+    };
+    return( $self->error( "Unable to compute cookie signature." ) ) if( $@ || !defined( $signature ) );
+    return( $signature );
+}
+
+sub _valid_name
+{
+    my( $self, $name ) = @_;
+    return( defined( $name ) && $name =~ /\A[!#\$%&'*+.^_`|~0-9A-Za-z-]+\z/ ? 1 : 0 );
+}
+
 sub TO_JSON
 {
     my $self = shift( @_ );
@@ -829,7 +828,7 @@ Cookie - Cookie Object with Encryption or Signature
         # should it be used under ssl only?
         secure => 1,
         # Encryption parameters
-        # No size constraint for signature, but obviously the longer the better
+        # Use a high-entropy random key for signing.
         key       => Bytes::Random::Secure::random_bytes(32),
         sign      => 1,
     );
@@ -837,7 +836,7 @@ Cookie - Cookie Object with Encryption or Signature
 
 =head1 VERSION
 
-    v0.5.0
+    v0.5.1
 
 =head1 DESCRIPTION
 
@@ -1071,15 +1070,9 @@ If both L</encrypt> and L</sign> are enabled, encryption takes precedence and in
 
 B<Security migration:> Encrypted values produced by earlier versions are not accepted. Reissue encrypted cookies and rotate any previously used keys. AES remains the default. Older algorithms are retained for compatibility, but should not be used for new applications. Use high-entropy, randomly generated keys, not passwords.
 
-If cookie signature alone is enabled for integrity protection with L</sign>, an sha256 hmac will be generated using the key provided with L</key> and the resulting hash appended to the cookie value separated by a dot. For example:
+If only L</sign> is enabled, the literal cookie name and its value are authenticated with HMAC-SHA-256. The versioned signature suffix C<.S1-> followed by an unpadded Base64URL tag is appended to the value before URI escaping. See L</SIGNED COOKIES> for the format and mandatory migration from earlier signatures.
 
-    my $cookie_value = "toc_ok=1";
-    my $key = "hard to guess key";
-    # I2M4/rh/TiNV5RZDSBJkhLblBvrN5k9448G6w/gp/jg=
-    my $signature = Crypt::Mac::HMAC::hmac_b64( $key, $cookie_value );
-    # result: toc_ok=1.I2M4/rh/TiNV5RZDSBJkhLblBvrN5k9448G6w/gp/jg=
-    # ultimately the cookie value sent will be:
-    # toc_ok%3D1.I2M4%2Frh%2FTiNV5RZDSBJkhLblBvrN5k9448G6w%2Fgp%2Fjg%3D
+Cookie names are emitted literally, including percent signs. Invalid HTTP token names are rejected, regardless of L</strict>.
 
 Unprotected values are cached. You can reset the cache by calling L</reset>. Protected values are serialised afresh.
 
@@ -1271,7 +1264,7 @@ Returns a L<Module::Generic::Boolean> object.
 
 This takes an optional hash or hash reference of parameters.
 
-It returns true if the cookie was signed and the signature is valid, or false otherwise. When L</encrypt> is enabled, it checks the authenticated encryption envelope instead.
+It returns true for a valid S1 signature, or false if the signature is missing, invalid or in an unsupported format. When L</encrypt> is enabled, it checks the authenticated encryption envelope instead. If neither signing nor encryption is enabled and no key is supplied, it returns true without authenticating the value. Applications requiring authentication must enable the appropriate option and configure a key independently of the received cookie.
 
 If an error occurred, this method returns C<undef> and sets an L<error|Module::Generic/error> instead, so check the return value.
 
@@ -1338,9 +1331,7 @@ Alias for L</max_age>
 
 Sets or gets the cookie name.
 
-As per the L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie>, a cookie name cannot contain any of the following charadcters:
-
-    \(\)\<\>\@\,\;\:\\\"\/\[\]\?\=\{\}
+A name must be a non-empty ASCII HTTP token (see L<RFC 6265|https://www.rfc-editor.org/rfc/rfc6265> and L<RFC 9110|https://www.rfc-editor.org/rfc/rfc9110#section-5.6.2>). Names are case-sensitive and are never URI-encoded or decoded. A literal percent sign is a valid token character. For example, C<s%69d> and C<sid> are different names.
 
 Cookie names beginning with C<__Secure-> or C<__Host-> retain their prefix. The prefix sets Secure automatically; C<__Host-> also defaults Path to C</>. When serialising a response, an invalid combination of attributes is rejected.
 
@@ -1400,27 +1391,14 @@ Returns a L<Module::Generic::Boolean> object.
 
 =head2 sign
 
-Set or get the boolean value. If true, then the cookie value will be signed. The way this works, is that L<Crypt::Mac::HMAC/hmac_b64> will create a C<SHA256> encrypted digest using the encryption key you provided with L</key> and attach the signature to the cookie value separated by a dot. For example:
+Sets or gets the boolean value. When true, the cookie name and value are authenticated using HMAC-SHA-256 and the key provided with L</key>. See L</SIGNED COOKIES> for the format and mandatory migration instructions.
 
-    my $cookie_value = "toc_ok=1";
-    my $key = "hard to guess key";
-    my $signature = Crypt::Mac::HMAC::hmac_b64( $key, $cookie_value );
-    # signature is I2M4/rh/TiNV5RZDSBJkhLblBvrN5k9448G6w/gp/jg=
-    # cookie resulting value before uri encoding:
-    # toc_ok%3D1.I2M4/rh/TiNV5RZDSBJkhLblBvrN5k9448G6w/gp/jg=
-
-So, you need to have the module L<Crypt::Mac> installed to be able to use this feature.
-
-Signature are used to ensure data integrity protection for content that are not secret.
-
-For confidential content, use L</encrypt>. When both options are enabled, the authenticated encryption format is used instead of the signature-only format.
-
-You can read more about the difference between L<sign and encryption at Stackoverflow|https://stackoverflow.com/questions/41467012/what-is-the-difference-between-signed-and-encrypted-cookies-in-rails>
+Signing provides integrity, not confidentiality. For confidential content, use L</encrypt>. When both options are enabled, the authenticated encryption format is used instead of the signature-only format.
 
 =head2 strict
 
 Boolean. Should this API be strict about the cookie names?
-When true, this will reject cookie names with invalid characters.
+When true, the name setter rejects invalid HTTP token names. Even when false, L</as_string> refuses invalid names instead of URI-encoding them.
 
 Cookie name can contain only US ASCII characters and exclude any separators such as C<< ( ) < > @ , ; : \ " / [ ] ? = { } >>
 
@@ -1458,13 +1436,15 @@ This method is used so that if the cookie object is part of some data encoded in
 
 =head1 SIGNED COOKIES
 
-As shown in the L</SYNOPSIS> you can sign cookies effortlessly. This package has taken all the hassle of doing it for you.
+Use L</key> and L</sign> to enable signing and L</is_valid> to verify a received cookie. Signing uses L<CryptX>. Use a high-entropy, randomly generated key, not a password. Keys and values must be octet strings.
 
-To use this feature you need to have installed L<Crypt::Mode::CBC> which is part of L<CryptX>
+From v0.5.1, the authenticated data consists of the ASCII domain separator C<Cookie signature S1>, the name length as an unsigned 32-bit big-endian integer, the literal name, and the original value, concatenated in that order. The HMAC-SHA-256 tag is encoded as unpadded Base64URL and appended as C<value.S1-tag> before URI escaping.
 
-The methods available to use for cookie integrity protection are: L</key>, L</sign> to enable cookie signature, L</is_valid> to check if the signature is valid.
+B<Mandatory security migration:> Signatures from earlier versions authenticated the value alone, allowing a valid signed value to be reused under another cookie name when the same key was used. Those signatures cannot be accepted securely. There is no legacy verification fallback or compatibility option. Invalidate old signed cookies and reissue them only after trusted authentication or validation of the underlying application state. Do not re-sign unverified legacy values. The C<C1> authenticated encryption format introduced in v0.5.0 is unchanged.
 
-Cookie signature is performed by L<CryptX>, which is an XS module, and thus very fast.
+B<Name migration:> Names are now preserved literally rather than URI-encoded or decoded. Applications which relied on automatic name escaping must use valid HTTP token names and, where necessary, reissue the affected cookies under their intended literal names. Do not decode old names on receipt to restore the former behaviour.
+
+The signature does not authenticate expiry, domain or path attributes. It does not prevent replay of a valid value. Applications must enforce their own trusted expiry, revocation and other session restrictions, or include and verify such information in the authenticated value.
 
 =head1 ENCRYPTED COOKIES
 

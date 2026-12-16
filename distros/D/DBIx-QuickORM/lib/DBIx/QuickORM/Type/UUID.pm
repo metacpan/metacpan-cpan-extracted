@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::UUID;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use UUID();
@@ -20,9 +20,9 @@ DBIx::QuickORM::Type::UUID - UUIDs stored as text or as 16 bytes.
 
 =head1 DESCRIPTION
 
-A field type whose inflated form is the 36-character UUID string. A binary
-field stores the 16 bytes. Any other field, including a native C<uuid> one,
-stores the string. The type can also generate version 7 UUIDs for primary
+A field type for UUIDs. Your code reads and writes the 36-character UUID
+string. A binary field stores the 16 bytes. Any other field, including a
+native C<uuid> field, stores the string. The type can also generate version 7 UUIDs for primary
 keys.
 
 =head1 SYNOPSIS
@@ -48,7 +48,7 @@ B<NOTES:>
 
 =item 1.
 
-If an insert leaves out a primary key of this type, the key gets a new version 7 UUID, unless the database fills it and can return it.
+If you insert a row without a primary key of this type, the key gets a new version 7 UUID, unless the database fills it and can return it.
 
 =item 2.
 
@@ -56,7 +56,7 @@ The field's C<generate> hint changes that (see L<DBIx::QuickORM::Manual::Keys/"G
 
 =item 3.
 
-Any field that is not binary, including a native C<uuid> one, gets the string in lower case, from C<text_form()>.
+Any field that is not binary, including a native C<uuid> field, gets the string in lower case, from C<text_form()>.
 
 =back
 
@@ -72,7 +72,7 @@ my $UUID = qr/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i;
 
 =item @types = $type->base_types
 
-Returns C<uuid>, the one database type that C<autotype> gives this type to.
+Returns C<uuid>. Fields of this database type get this type through C<autotype>.
 
     my @types = DBIx::QuickORM::Type::UUID->base_types;    # ('uuid')
 
@@ -95,7 +95,7 @@ B<NOTES:>
 
 =item 1.
 
-A value that is not a UUID string, such as the 16 bytes themselves, is sent as given.
+If the value is not a UUID string, such as the 16 bytes themselves, it is sent as given.
 
 =back
 
@@ -349,7 +349,7 @@ sub TO_JSON {
 
 =item $bool = $type->inflate_is_identity(\%field)
 
-Returns true for a text field, since C<inflate()> returns its value as stored.
+Returns true for any field that is not binary, since C<inflate()> returns its value as stored.
 
 B<Arguments:>
 
@@ -376,8 +376,8 @@ sub inflate_is_identity { ($_[1]->{affinity} // '') ne 'binary' ? 1 : 0 }
 
 =item $raw = $type->deflate($uuid, \%field, $conn)
 
-For a binary field, returns the 16 bytes. For any other field, returns what
-C<text_form()> returns for the value, the UUID in lower case.
+For a binary field, returns the 16 bytes. For any other field, returns the
+result of C<text_form()>. By default that is the UUID in lower case.
 
 B<Arguments:>
 
@@ -417,7 +417,7 @@ For a binary field, croaks if given anything but a UUID string.
 
 =item 3.
 
-If the field has a C<format> hint, the hint rewrites what C<text_form()> returned.
+C<deflate()> does not apply the field's C<format> hint. When the ORM writes the field, it applies the hint to the value returned by C<deflate()>.
 
 =back
 
@@ -470,7 +470,7 @@ sub generate_key_value { UUID::uuid7() }
 
 =item $key = $type->canonical_key_value($value, \%field, $conn)
 
-Returns the lowercase string the row cache files a key value under.
+Returns the UUID as a lowercase string, used as the key value in the row cache.
 
 B<Arguments:>
 
@@ -528,8 +528,8 @@ sub canonical_key_value {
 
 =item $text = $type->text_form($uuid)
 
-Returns the text a non-binary field stores for a UUID string, the string in
-lower case. C<deflate()> calls it for every text UUID it sends, in writes and
+Returns the UUID string in lower case. This is the text stored in a field
+that is not binary. C<deflate()> calls it for every text UUID it sends, in writes and
 in query values.
 
 B<Arguments:>
@@ -558,8 +558,8 @@ A subclass that stores upper case overrides it:
         types       => {users => {uuid => '+My::Type::UpperUUID'}},
     );
 
-A C<format> hint does the same for one field without a subclass, since it
-rewrites what C<text_form()> returned:
+A C<format> hint also changes the stored text, for one field and without a
+subclass. The ORM applies the hint to the value returned by C<text_form()>:
 
     my $orm = DBIx::QuickORM->new(
         credentials => \%credentials,
@@ -579,7 +579,7 @@ B<NOTES:>
 
 =item 1.
 
-The row cache files keys in lower case whatever C<text_form()> returns, so rows match in any case.
+The row cache keeps keys in lower case whatever C<text_form()> returns, so rows match in any case.
 
 =back
 
@@ -595,9 +595,9 @@ sub text_form { lc $_[1] }
 
 =item $bool = $type->validate_raw($raw, field => \%field, connection => $conn)
 
-Returns true if C<$raw> fits the field. For a binary field that is 16 bytes.
-For any other field it is a UUID string as C<deflate()> writes it, through
-C<text_form()> and the field's C<format> hint.
+Returns true if C<$raw> is a value this type would store in the field. A
+binary field must hold 16 bytes. Any other field must hold the UUID text in
+the exact form produced by C<text_form()> and the field's C<format> hint.
 
 B<Arguments:>
 

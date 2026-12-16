@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Background;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -103,7 +103,7 @@ B<NOTES:>
 
 =item 1.
 
-C<forked()> works on any database a second connection can reach. That leaves out DuckDB and in-memory SQLite databases.
+C<forked()> needs a second connection to the database, so it does not work on DuckDB or on in-memory SQLite databases.
 
 =item 2.
 
@@ -130,11 +130,11 @@ B<NOTES:>
 
 =item 1.
 
-A handle sends its query once. Its reads and iterators share the result, each iterator with its own position.
+A handle sends its query once. Its reads and iterators share the result, each iterator with its own position. If you call C<one()> or C<only()> before any other read, it sends its own query, limited to the rows it needs. The handle then sends the full query on its next read.
 
 =item 2.
 
-On an C<async()> handle, any call that starts a second query while one is pending croaks.
+If you start a second query on an C<async()> handle while its first query is pending, the call croaks.
 
 =back
 
@@ -164,11 +164,11 @@ B<NOTES:>
 
 =item 1.
 
-If the transaction changed the rows, the ones you read after it may be stale.
+An aside or forked query started before the transaction may return rows as they were before the transaction changed them.
 
 =item 2.
 
-Calling C<rollback()> croaks while an async query is pending. If the transaction unwinds by itself, the ORM gives the query up, and later reads croak.
+Calling C<rollback()> croaks while an async query is pending. If the transaction rolls back any other way, such as when its block dies or its transaction object goes out of scope, the ORM gives up the query, and reading it later croaks.
 
 =back
 
@@ -195,7 +195,7 @@ B<NOTES:>
 
 =item 1.
 
-Rows the child inherited from the parent are not canonical in the child. Call C<refresh()> on one before writing it.
+Rows the child inherited from the parent are not canonical in the child (L<DBIx::QuickORM::Manual::Glossary/"canonical copy">). Call C<refresh()> on a row before writing it.
 
 =item 2.
 
@@ -229,7 +229,7 @@ The ORM does not ping unless you pass C<ping_after>, and never pings inside a tr
 
 =item 2.
 
-If a query fails, the next query outside a transaction pings first however little time has passed. A busy process loses one query to a lost connection, not every query until it has been idle C<ping_after> seconds.
+If a query fails, the ORM pings before the next query outside a transaction, without waiting for C<ping_after> seconds of idle time. A lost connection therefore costs a busy process one failed query.
 
 =item 3.
 
@@ -237,15 +237,15 @@ If the connection is lost inside a transaction, the next query there fails. The 
 
 =item 4.
 
-C<disconnect()> and C<reconnect()> also work inside a transaction. The transaction is rolled back, committing it croaks, and rolling it back does nothing. A C<txn()> block whose transaction ended this way croaks when it returns.
+C<disconnect()> and C<reconnect()> also work inside a transaction. The transaction is rolled back, committing it croaks, and rolling it back does nothing. If the transaction of a C<txn()> block ended this way, the block croaks when it returns.
 
 =item 5.
 
-Rows read before are not canonical on the new connection. Call C<refresh()> on one before writing it.
+Rows read before are not canonical on the new connection. Call C<refresh()> on a row before writing it.
 
 =item 6.
 
-Temporary tables and views end with the old connection, and a pending async query is cancelled.
+Closing the old connection drops its temporary tables and views, and cancels any pending async query.
 
 =item 7.
 

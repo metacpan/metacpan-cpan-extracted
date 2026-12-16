@@ -29,6 +29,7 @@ my $INNER_FILE = zone_file($INNER);
 # records of one name and type on the first of them alone.
 my %SERVER = (
   '5.0' => {},
+  '5.1' => { is_recent => 1 },
   '5.2' => { is_recent => 1 },
   '5.3' => { is_recent => 1 },
   '6.0' => { is_recent => 1, is_modern => 1 },
@@ -304,7 +305,7 @@ sub comment_on_the_first_version {
   my $error = error_of(sub { $dns->update_host($HOST, '192.0.2.10', comment => 'kept nowhere') });
   isa_ok($error, 'SimpleDNSPlus::Error::Unsupported', 'a comment on a 5.0');
   is($error->operation, 'update_host', 'names the operation');
-  is($error->message, q{'comment' of 'update_host' needs Simple DNS Plus 5.2}, 'and what it needs');
+  is($error->message, q{'comment' of 'update_host' needs Simple DNS Plus 5.1}, 'and what it needs');
   is(scalar(() = $replay->requests), $sent,                                    'nothing was sent');
   return;
 }

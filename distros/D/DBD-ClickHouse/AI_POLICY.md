@@ -4,13 +4,11 @@ This file follows the CPAN-Security "Metadata v3 Automation Policy" draft
 (`automation-policy.md`). The draft is not final; the values below are
 stated in its terms.
 
-| Field                     | Value               |
-|---------------------------|---------------------|
-| `version`                 | 1                   |
-| `distribution`            | DBD-ClickHouse      |
-| `code_generation`         | `machine_generated` |
-| `automated_contributions` | `none`              |
-| `automated_actions`       | `none`              |
+- **`version`**: 1
+- **`distribution`**: DBD-ClickHouse
+- **`code_generation`**: `machine_generated`
+- **`automated_contributions`**: `none`
+- **`automated_actions`**: `none`
 
 ## Summary
 
@@ -31,4 +29,4 @@ stated in its terms.
 
 ## Contact
 
-Mike Schienle <mschienle@cpan.org>
+Mike Schienle <mgs@customvisuals.com>

@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use Test2::Harness::UI::Config;
 use Test2::Harness::UI::Loader;
@@ -24,8 +24,8 @@ my $config = Test2::Harness::UI::Config->new(
 );
 
 my $loader = Test2::Harness::UI::Loader->new(
-    config  => $config,
-    procs => $ENV{LOAD_PROCS} // 1,
+    config => $config,
+    procs  => $ENV{LOAD_PROCS} // 1,
 );
 
 $loader->load();

@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Cookies API for Server & Client - ~/lib/Cookie/Jar.pm
-## Version v0.5.0
+## Version v0.5.1
 ## Copyright(c) 2025 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/10/08
-## Modified 2026/12/12
+## Modified 2026/12/16
 ## You can use, copy, modify and  redistribute  this  package  and  associated
 ## files under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -35,12 +35,12 @@ BEGIN
     use Cookie::Domain;
     use DateTime::Lite;
     use DateTime::Format::Lite;
-    use Fcntl qw( O_WRONLY O_CREAT O_EXCL );
+    use Fcntl qw( O_WRONLY O_CREAT O_EXCL S_ISREG );
     use JSON;
     use Module::Generic::HeaderValue;
     use Scalar::Util;
     use URI::Escape ();
-    our $VERSION = 'v0.5.0';
+    our $VERSION = 'v0.5.1';
     # This flag to allow extensive debug message to be enabled
     our $COOKIES_DEBUG = 0;
     # Global registry of cookies stored with a weak reference to avoid interfering with their destruction.
@@ -77,6 +77,8 @@ sub init
     $self->{request} = $req if( $req );
     # Flag to ensure we are ready to autosave cookies, when the init phase has succeeded.
     $self->{_autosave_ready} = 0;
+    # Only the process that created the jar may autosave it.
+    $self->{_autosave_pid} = $$;
     # Flag to avoid repeat of autosave upon global destruction.
     $self->{_autosaved}      = 0;
     # Repository of all objects
@@ -145,11 +147,12 @@ sub add
     # A string ?
     elsif( !ref( $this ) )
     {
-        my $hv = Module::Generic::HeaderValue->new_from_header( $this, decode => 1, debug => $self->debug ) ||
+        my $hv = Module::Generic::HeaderValue->new_from_header( $this, decode => 0, debug => $self->debug ) ||
             return( $self->error( Module::Generic::HeaderValue->error ) );
         my $ref = {};
         $ref->{name} = $hv->value->first;
-        $ref->{value} = $hv->value->second;
+        $ref->{value} = URI::Escape::uri_unescape( $hv->value->second // '' );
+        return( $self->error( "Invalid cookie name." ) ) if( !Cookie->_valid_name( $ref->{name} ) );
         $hv->params->foreach(sub
         {
             my( $n, $v ) = @_;
@@ -209,7 +212,6 @@ sub add_request_header
     $port = $uri->port if( !defined( $port ) || !CORE::length( $port ) );
     # my $now = time();
     my $now = DateTime::Lite->now;
-    $path = $self->_normalize_path( $path ) if( CORE::index( $path, '%' ) != -1 );
     # rfc6265, section 5.4
     # "Either:
     # The cookie's host-only-flag is true and the canonicalized request-host is identical to the cookie's domain.
@@ -230,7 +232,7 @@ sub add_request_header
         {
             next;
         }
-        if( index( $path, $c->path ) != 0 )
+        if( !$self->_path_match( $path, $c->path ) )
         {
             next;
         }
@@ -239,7 +241,7 @@ sub add_request_header
             next;
         }
         # elsif( $c->expires && $c->expires->epoch < $now )
-        elsif( $c->expires && $c->expires < $now )
+        elsif( $c->expires && $c->expires <= $now )
         {
             next;
         }
@@ -469,7 +471,7 @@ sub extract
     {
         return( $self->error( "Response object provided does not support the uri or scheme methods and is not a class or subclass of HTTP::Response either." ) );
     }
-    my $all = Module::Generic::HeaderValue->new_from_multi( [$resp->header( 'Set-Cookie' )], debug => $self->debug, decode => 1 ) ||
+    my $all = Module::Generic::HeaderValue->new_from_multi( [$resp->header( 'Set-Cookie' )], debug => $self->debug, decode => 0 ) ||
         return( $self->pass_error( Module::Generic::HeaderValue->error ) );
     return( $resp ) unless( $all->length );
     $uri || return( $self->error( "No uri set in the response object." ) );
@@ -509,29 +511,25 @@ sub extract
     foreach my $o ( @$all )
     {
         my( $name, $value ) = $o->value->list;
-        next if( !defined( $name ) || !CORE::length( $name ) );
+        next if( !Cookie->_valid_name( $name ) || !defined( $value ) );
+        $value = URI::Escape::uri_unescape( $value );
         # Prefix requirements apply to the received attributes, not to inferred defaults.
         next if( $name =~ /\A__(?:Secure|Host)-/i && ( !$is_secure || !CORE::exists( $o->params->{secure} ) ) );
         next if( $name =~ /\A__Host-/i && ( CORE::exists( $o->params->{domain} ) || !defined( $o->param( 'path' ) ) || $o->param( 'path' ) ne '/' ) );
         my $c = Cookie->new( name => $name, value => $value ) || 
             return( $self->pass_error( Cookie->error ) );
-        if( CORE::length( $o->param( 'expires' ) ) )
+        my $max_age = $o->param( 'max-age' );
+        if( defined( $max_age ) && $max_age =~ /\A-?[0-9]+\z/ )
+        {
+            my $rv = $c->max_age( $max_age );
+            return( $self->pass_error( $c->error ) ) if( !defined( $rv ) );
+        }
+        elsif( CORE::length( $o->param( 'expires' ) ) )
         {
             my $dt = $self->_parse_timestamp( $o->param( 'expires' ) );
-            if( $dt )
-            {
-                $c->expires( $dt );
-            }
-            else
-            {
-                $c->expires( $o->param( 'expires' ) );
-            }
+            $c->expires( $dt ) if( $dt );
         }
-        elsif( CORE::length( $o->param( 'max-age' ) ) )
-        {
-            $c->max_age( $o->param( 'max-age' ) );
-        }
-
+        
         if( $o->param( 'domain' ) )
         {
             # rfc6265, section 5.2.3:
@@ -563,23 +561,13 @@ sub extract
         }
 
         # rfc6265: "If the server omits the Path attribute, the user agent will use the "directory" of the request-uri's path component as the default value."
-        if( defined( $o->param( 'path' ) ) && CORE::length( $o->param( 'path' ) ) )
+        if( defined( $o->param( 'path' ) ) && $o->param( 'path' ) =~ m,\A/, )
         {
             $c->path( $o->param( 'path' ) );
         }
         else
         {
-            my $frag = $self->new_array( [split( /\//, $path )] );
-            # Not perfect
-            if( $path eq '/' || substr( $path, -1, 1 ) eq '/' )
-            {
-                $c->path( $path );
-            }
-            else
-            {
-                $frag->pop;
-                $c->path( $frag->join( '/' )->scalar );
-            }
+            $c->path( $self->_default_path( $path ) );
         }
         $c->port( $port ) if( defined( $port ) );
         $c->http_only(1) if( CORE::exists( $o->params->{httponly} ) );
@@ -591,19 +579,19 @@ sub extract
         return( $self->pass_error ) if( !defined( $key ) );
         my $idx = $self->_index;
         my @old = CORE::exists( $idx->{ $key } ) ? @{$idx->{ $key }} : ();
+        # An expired replacement deletes the old cookie without storing a new one.
+        my $expired = $c->is_expired;
+        return( $self->pass_error( $c->error ) ) if( !defined( $expired ) );
         if( scalar( @old ) )
         {
             $c->created_on( $old[0]->created_on ) if( $old[0]->created_on );
             # $self->replace( $c );
             for( @old )
             {
-                my $arr;
-                $arr = $self->delete( $_ ) || do
-                {
-                    # Error trying to remove cookie
-                };
+                my $arr = $self->delete( $_ ) || return( $self->pass_error );
             }
         }
+        next if( $expired );
         $self->message( 3, "Adding cookie name '", $c->name, "'." ) if( $COOKIES_DEBUG );        
         $self->add( $c ) || return( $self->pass_error );
     }
@@ -641,28 +629,25 @@ sub extract_one
         }
     }
 
-    my $o = Module::Generic::HeaderValue->new_from_header( "$str" ) ||
+    my $o = Module::Generic::HeaderValue->new_from_header( "$str", decode => 0 ) ||
         return( $self->pass_error( Module::Generic::HeaderValue->error ) );
     my( $name, $value ) = $o->value->list;
+    return( $self->error( "Invalid cookie name or missing value." ) ) if( !Cookie->_valid_name( $name ) || !defined( $value ) );
+    $value = URI::Escape::uri_unescape( $value );
     my $c = Cookie->new( name => $name, value => $value ) || 
         return( $self->pass_error( Cookie->error ) );
-    if( CORE::length( $o->param( 'expires' ) ) )
+    my $max_age = $o->param( 'max-age' );
+    if( defined( $max_age ) && $max_age =~ /\A-?[0-9]+\z/ )
+    {
+        my $rv = $c->max_age( $max_age );
+        return( $self->pass_error( $c->error ) ) if( !defined( $rv ) );
+    }
+    elsif( CORE::length( $o->param( 'expires' ) ) )
     {
         my $dt = $self->_parse_timestamp( $o->param( 'expires' ) );
-        if( $dt )
-        {
-            $c->expires( $dt );
-        }
-        else
-        {
-            $c->expires( $o->param( 'expires' ) );
-        }
+        $c->expires( $dt ) if( $dt );
     }
-    elsif( CORE::length( $o->param( 'max-age' ) ) )
-    {
-        $c->max_age( $o->param( 'max-age' ) );
-    }
-
+    
     if( $o->param( 'domain' ) )
     {
         # rfc6265, section 5.2.3:
@@ -685,23 +670,13 @@ sub extract_one
     }
 
     # rfc6265: "If the server omits the Path attribute, the user agent will use the "directory" of the request-uri's path component as the default value."
-    if( defined( $o->param( 'path' ) ) && CORE::length( $o->param( 'path' ) ) )
+    if( defined( $o->param( 'path' ) ) && $o->param( 'path' ) =~ m,\A/, )
     {
         $c->path( $o->param( 'path' ) );
     }
     else
     {
-        my $frag = $self->new_array( [split( /\//, $opts->{path} )] );
-        # Not perfect
-        if( $opts->{path} eq '/' || substr( $opts->{path}, -1, 1 ) eq '/' )
-        {
-            $c->path( $opts->{path} );
-        }
-        else
-        {
-            $frag->pop;
-            $c->path( $frag->join( '/' )->scalar );
-        }
+        $c->path( $self->_default_path( $opts->{path} ) );
     }
     $c->port( $opts->{port} ) if( defined( $opts->{port} ) && $self->_is_integer( $opts->{port} ) );
     $c->http_only(1) if( CORE::exists( $o->params->{httponly} ) );
@@ -741,7 +716,7 @@ sub fetch
                     {
                         # And of course, Apache/modperl does not uri decode the cookie value...
                         $v = URI::Escape::uri_unescape( $v );
-                        next if( !defined( $cookie_name ) || !CORE::length( $cookie_name ) || $cookie_name =~ /[\x00-\x20\x7f]/ );
+                        next if( !Cookie->_valid_name( $cookie_name ) );
                         my $c = $self->make( name => $cookie_name, value => $v );
                         push( @$cookies, $c ) if( defined( $c ) );
                     }
@@ -775,7 +750,7 @@ sub fetch
         my $ref = $self->parse( $cookie_header );
         foreach my $def ( @$ref )
         {
-            next if( !defined( $def->{name} ) || !CORE::length( $def->{name} ) || $def->{name} =~ /[\x00-\x20\x7f]/ );
+            next if( !Cookie->_valid_name( $def->{name} ) );
             my $c = $self->make( name => $def->{name}, value => $def->{value} );
             push( @$cookies, $c ) if( defined( $c ) );
         }
@@ -855,7 +830,7 @@ sub get
         {
             if( defined( $path ) && CORE::length( "$path" ) )
             {
-                if( index( $path, $c_path ) == 0 )
+                if( $self->_path_match( $path, $c_path ) )
                 {
                     push( @found, $c );
                 }
@@ -1595,7 +1570,9 @@ sub parse
         # Remove leading and trailing whitespaces
         $pair =~ s/^[[:blank:]\h]+|[[:blank:]\h]+$//g;
         my( $k, $v ) = split( '=', $pair, 2 );
-        $k = URI::Escape::uri_unescape( $k );
+        # Only the value is decoded; the name must remain a literal HTTP token.
+        $k =~ s/[ \t]+\z//;
+        next if( !Cookie->_valid_name( $k ) );
         $v = '' unless( defined( $v ) );
         $v =~ s/\A"(.*)"\z/$1/;
         $v = URI::Escape::uri_unescape( $v );
@@ -1743,10 +1720,7 @@ sub save
         $json = $self->_crypt_data( 'seal', $json, $opts, 'json' );
         return( $self->pass_error ) if( !defined( $json ) );
     }
-    $f->open( '>', { binmode => 'raw' }) || return( $self->pass_error( $f->error ) );
-    $f->unload( $json ) || return( $self->pass_error( $f->error ) );
-    $f->close || return( $self->pass_error( $f->error ) );
-    return( $self );
+    return( $self->_save_atomic( $f, $json ) );
 }
 
 sub save_as_lwp
@@ -1762,28 +1736,34 @@ sub save_as_lwp
     my $f = $self->new_file( $file ) || return( $self->pass_error );
 
     my $raw = "#LWP-Cookies-1.0\n";
-    my $error;
     my $now = DateTime::Lite->now;
-    $self->scan(sub
+    my $scanned = $self->scan(sub
     {
         my $c = shift( @_ );
         return(1) if( $c->discard && $opts->{skip_discard} );
         return(1) if( $c->expires && $c->expires < $now && $opts->{skip_expired} );
         my $vals = $c->as_hash;
         # HeaderValue does not safely round-trip arbitrary quotes, delimiters or line breaks.
-        # Reject fields which cannot be represented without ambiguity in this legacy format.
-        foreach my $field ( qw( name value path domain port comment commentURL ) )
+        # Skip only records which cannot be represented safely in this legacy format.
+        if( !Cookie->_valid_name( $vals->{name} ) )
+        {
+            return(0);
+        }
+        foreach my $field ( qw( name value path domain port comment commentURL same_site ) )
         {
             if( defined( $vals->{ $field } ) && $vals->{ $field } =~ /[\x00-\x1f\x7f";\\]/ )
             {
-                $error = "Cookie field '$field' cannot be safely represented in an LWP cookie file.";
-                return;
+                return(0);
             }
         }
         $vals->{path_spec} = 1 if( CORE::length( $vals->{path} ) );
         # In HTTP::Cookies logic, version 1 is rfc2109, version 2 is rfc6265
         $vals->{version} = 2;
         my $hv = Module::Generic::HeaderValue->new( [CORE::delete( @$vals{qw( name value )} )] );
+        if( !defined( $hv ) )
+        {
+            return(0);
+        }
         $hv->param( path => sprintf( '"%s"', $vals->{path} ) );
         $hv->param( domain => ( $c->host_only ? $c->domain->scalar : '.' . $c->domain->scalar ) );
         $hv->param( port => $vals->{port} ) if( defined( $vals->{port} ) && CORE::length( $vals->{port} ) );
@@ -1803,13 +1783,12 @@ sub save_as_lwp
         my $line = $hv->as_string;
         if( !defined( $line ) || $line =~ /[\r\n]/ )
         {
-            $error = "Unable to serialise a safe LWP cookie record.";
-            return;
+            return(0);
         }
         $raw .= "Set-Cookie3: $line\n";
         return(1);
     });
-    return( $self->error( $error ) ) if( defined( $error ) );
+    return( $self->pass_error ) if( !defined( $scanned ) );
     require Encode;
     local $@;
     $raw = eval { Encode::encode( 'UTF-8', $raw, Encode::FB_CROAK() ) };
@@ -1819,10 +1798,7 @@ sub save_as_lwp
         $raw = $self->_crypt_data( 'seal', $raw, $opts, 'lwp' );
         return( $self->pass_error ) if( !defined( $raw ) );
     }
-    my $io = $f->open( '>', { binmode => 'raw' }) || return( $self->pass_error( $f->error ) );
-    $io->print( $raw ) || return( $self->error( "Unable to write cookie file: $!" ) );
-    $io->close || return( $self->error( "Unable to close cookie file: $!" ) );
-    return( $self );
+    return( $self->_save_atomic( $f, $raw ) );
 }
 
 sub save_as_mozilla
@@ -2619,7 +2595,7 @@ sub type { return( shift->_set_get_scalar( 'type', @_ ) ); }
 sub _autosave
 {
     my $self = shift( @_ );
-    return if( $self->{_autosaved} || !$self->{_autosave_ready} );
+    return if( $self->{_autosaved} || !$self->{_autosave_ready} || !defined( $self->{_autosave_pid} ) || $self->{_autosave_pid} != $$ );
     my $file = $self->file;
     if( $self->autosave && $file )
     {
@@ -2680,6 +2656,15 @@ sub _crypt_data
     return( $result );
 }
 
+# RFC 6265 section 5.1.4 defines the default path without URI decoding.
+sub _default_path
+{
+    my( $self, $path ) = @_;
+    return( '/' ) if( !defined( $path ) || $path !~ m,\A/, );
+    my $last = rindex( $path, '/' );
+    return( $last > 0 ? substr( $path, 0, $last ) : '/' );
+}
+
 sub _domain_match
 {
     my $self   = shift( @_ );
@@ -2697,20 +2682,35 @@ sub _index { return( shift->_set_get_hash_as_mix_object( '_index', @_ ) ); }
 # For cookies file encryption
 sub _initialisation_vector { return( shift->_set_get_scalar_as_object( '_initialisation_vector', @_ ) ); }
 
-sub _normalize_path  # so that plain string compare can be used
+# RFC 6265 path matching compares literal octets and requires a path boundary.
+sub _path_match
 {
-    my $self = shift( @_ );
-    my $str  = shift( @_ );
-    my $x;
-    $str =~ s{
-        %([0-9a-fA-F][0-9a-fA-F])
-    }
+    my( $self, $path, $cookie_path ) = @_;
+    $cookie_path = '/' if( !CORE::length( $cookie_path ) );
+    return(1) if( $path eq $cookie_path );
+    return(0) if( CORE::index( $path, $cookie_path ) != 0 );
+    return( substr( $cookie_path, -1 ) eq '/' || substr( $path, CORE::length( $cookie_path ), 1 ) eq '/' ? 1 : 0 );
+}
+
+# Publish a complete snapshot from a private file on the same filesystem.
+sub _save_atomic
+{
+    my( $self, $file, $data ) = @_;
+    my @st = lstat( "$file" );
+    return( $self->error( "Cookie jar target is not a regular file." ) ) if( @st && !S_ISREG( $st[2] ) );
+    my $tmp = $self->new_tempfile( dir => $file->parent ) || return( $self->pass_error );
+    sysopen( my $fh, "$tmp", O_WRONLY | O_CREAT | O_EXCL, 0600 ) || return( $self->error( "Unable to create cookie jar temporary file: $!" ) );
+    $tmp->auto_remove(1);
+    if( !binmode( $fh, ':raw' ) || !print( $fh $data ) )
     {
-        $x = uc( $1 );
-        $x eq '2F' || $x eq '25' ? "%$x" : pack( 'C', hex( $x ) );
-    }egx;
-    $str =~ s/([\0-\x20\x7f-\xff])/sprintf( '%%%02X', ord( $1 ) )/eg;
-    return( $str );
+        my $err = $!;
+        close( $fh );
+        return( $self->error( "Unable to write cookie jar: $err" ) );
+    }
+    close( $fh ) || return( $self->error( "Unable to close cookie jar: $!" ) );
+    CORE::rename( "$tmp", "$file" ) || return( $self->error( "Unable to replace cookie jar: $!" ) );
+    $tmp->auto_remove(0);
+    return( $self );
 }
 
 sub DESTROY
@@ -2855,7 +2855,7 @@ Cookie::Jar - Cookie Jar Class for Server & Client
 
 =head1 VERSION
 
-    v0.5.0
+    v0.5.1
 
 =head1 DESCRIPTION
 
@@ -2933,7 +2933,7 @@ Optional. If set with a positive integer, this will activate verbose debugging m
 
 Provided with an hash or hash reference of cookie parameters (see L<Cookie>) and this will create a new L<cookie|Cookie> and add it to the cookie repository.
 
-Alternatively, you can also provide directly an existing L<cookie object|Cookie>
+Alternatively, you can also provide directly an existing L<cookie object|Cookie>. When passing a Set-Cookie string, only the value is URI-decoded; the name is kept literally.
 
     my $c = $jar->add( $cookie_object ) || die( $jar->error );
 
@@ -2949,7 +2949,7 @@ As long as the object provided supports the C<uri> and C<header> method, you can
 
 Please refer to the L<rfc6265|https://datatracker.ietf.org/doc/html/rfc6265> for more information on the applicable rule when adding cookies to the outgoing request header.
 
-Basically, it will add, for a given domain, first all cookies whose path is longest and at path equivalent, the cookie creation date is used, with the earliest first. Cookies who have expired are not sent, and there can be cookies bearing the same name for the same domain in different paths.
+Basically, it will add, for a given domain, first all cookies whose path is longest and at path equivalent, the cookie creation date is used, with the earliest first. Cookies which have expired are not sent, and there can be cookies bearing the same name for the same domain in different paths. Paths are matched literally, without URI decoding, at a path-segment boundary as specified by RFC 6265. For example, C</admin> matches C</admin/users> but not C</administrator>.
 
 =head2 add_response_header
 
@@ -3004,7 +3004,7 @@ String. Sets or gets the algorithm to use when loading or saving the cookie jar.
 
 Boolean. Sets or gets the boolean value for automatically saving the cookie jar to the given file specified with L</file>
 
-The cookie jar is saved upon object destruction, or, if it still exists, when the program exits, in an C<END> block, before the Perl global destruction. This ensures that all the cookie objects are still intact when they are saved.
+The cookie jar is saved upon object destruction, or, if it still exists, when the program exits, in an C<END> block, before the Perl global destruction. This ensures that all the cookie objects are still intact when they are saved. Only the process that created the jar performs autosave; a forked child may explicitly save its own jar but will not automatically overwrite the parent's jar.
 
 If the cookie jar file could not be loaded upon instantiation, such as when the decryption key was wrong, the cookie jar will B<not> be automatically saved, to avoid overwriting the existing file with an empty cookie jar.
 
@@ -3075,6 +3075,8 @@ As per the L<rfc6265, section 5.3.11 specifications|https://datatracker.ietf.org
 
 If the cookie received does not contain any C<Domain> specification, it is restricted to the exact request host, in accordance with RFC 6265. Explicit domain attributes are checked against the request host and the public suffix list provided by L<Cookie::Domain>.
 
+Names are kept literally and only values are URI-decoded. A valid C<Max-Age> takes precedence over C<Expires>. An expired replacement removes the matching stored cookie without retaining the expired value. Missing or invalid paths default to the directory of the request path, as specified by RFC 6265.
+
 =head2 extract_cookies
 
 This is an alias for L</extract> for backward compatibility with L<HTTP::Cookies>
@@ -3084,6 +3086,8 @@ This is an alias for L</extract> for backward compatibility with L<HTTP::Cookies
 This method takes a cookie string, which can be found in the C<Set-Cookie> header, parse it, and returns a L<Cookie> object if successful, or sets an L<error|Module::Generic/error> and return C<undef> or an empty list depending on the context.
 
 It also takes an hash or hash reference of options.
+
+The name is kept literally and only the value is URI-decoded. A valid C<Max-Age> takes precedence over C<Expires>.
 
 The following options are supported:
 
@@ -3095,7 +3099,7 @@ If provided, it is used to validate an explicit domain attribute, or to set the 
 
 =item * C<path>
 
-If provided, it will be used to set the cookie object C<path> property.
+If provided, it is used to derive the default cookie path when the Set-Cookie path is missing or invalid.
 
 =item * C<port>
 
@@ -3145,7 +3149,7 @@ If L</autosave> is set to a true, C<Cookie::Jar> will automatically save all coo
 
 Given a cookie name, an optional host and an optional path, this will retrieve its corresponding L<cookie object|Cookie> and return it.
 
-If not found, it will try to return a value with just the cookie name.
+If a path is supplied, matching uses literal path-segment boundaries. If not found, it will try to return a value with just the cookie name.
 
 If nothing is found, this will return and empty list in list context or C<undef> in scalar context.
 
@@ -3379,7 +3383,7 @@ Upon success this will return the current object, and if there was an error, thi
 
 This method is used by L</fetch> to parse cookies sent by HTTP client. Parsing is much simpler than for HTTP client receiving cookies from server.
 
-It takes the raw C<Cookie> string sent by the HTTP client, and returns an hash reference (possibly empty) of cookie name to cookie value pairs.
+It takes the raw C<Cookie> string sent by the HTTP client and returns a L<Module::Generic::Array> of hash references containing C<name> and C<value>. The order and duplicate names are preserved. Invalid names are skipped. Names are case-sensitive literal HTTP tokens and are not URI-decoded; only values are decoded.
 
     my $cookies = $jar->parse( 'foo=bar; site_prefs=lang%3Den-GB' );
     # You can safely do as well:
@@ -3428,6 +3432,8 @@ Set or get the L<Apache2::RequestRec> object. This object is used to set the C<S
     }) || die( $jar->error );
 
 Provided with a file, and an hash or hash reference of options, and this will save the repository of cookies as json data.
+
+JSON and LWP saves use a private temporary file (mode 0600) in the destination directory and replace the destination by rename only after writing and closing the temporary file successfully. Use a trusted destination directory. This prevents a reader from seeing a partially written jar but does not lock or merge concurrent changes: the last successful writer wins. Applications sharing a jar between processes must coordinate the entire read-modify-save sequence. No guarantee of durability after power loss is made.
 
 The hash saved to file contains 2 top properties: C<updated_on> containing the last update date and C<cookies> containing an hash of cookie name to cookie properties pairs.
 
@@ -3489,7 +3495,9 @@ When encrypting the cookies file, this method writes a versioned, authenticated 
 
 Provided with a file, and an hash or hash reference of options, and this save the cookies repository as a LWP-style data.
 
-The supported options are the same as for L</save>
+The supported options are the same as for L</save>. The atomic replacement and concurrency rules described there apply.
+
+Records that cannot safely be represented in the LWP format are skipped individually, without changing the in-memory jar. This includes invalid names and fields containing control characters, quotes, semicolons or backslashes. Skips are reported through diagnostic logging at level 2. A successful save may therefore omit such records. Use L</save> for lossless JSON storage instead.
 
 It returns the current object. If an error occurred, it will return C<undef> and set an L<error|Module::Generic/error>
 

@@ -22,7 +22,7 @@ do_for_pg {
 
         my $name   = $users->name;    # 'users'
         my $pk     = $users->pk;      # ['id']
-        my $record = $users->();      # the record hashref, as table_data() returns it
+        my $record = $users->();      # the record hashref, also returned by table_data()
         my $label  = "$users";        # 'DBIx::QuickORM::Map::Table(users)'
 
         my $have = ref($users) ? 1 : 0;    # a fast check: ref(), not a truth test

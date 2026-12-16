@@ -14,15 +14,15 @@ use DBIx::QuickORM::RowState;
         name => 'Ann',
     };
 
-    my $state = DBIx::QuickORM::RowState->state($row_data);    # 'deleted', 'vivified', or undef
+    my $state = DBIx::QuickORM::RowState->state($row_data);    # 'deleted', 'rolled_back', 'key_lost', 'vivified', or undef
 
     my $rs = DBIx::QuickORM::RowState->new;
     $rs->push_level;                                           # a transaction or savepoint begins
     $rs->mark_inserted($row_data);
-    $rs->rollback_level;                                       # $row_data is now vivified
+    $rs->rollback_level;                                       # $row_data is now rolled_back
 
-    is($state,                                     undef,      "no mark");
-    is(DBIx::QuickORM::RowState->state($row_data), 'vivified', "a rolled back insert");
+    is($state,                                     undef,         "no mark");
+    is(DBIx::QuickORM::RowState->state($row_data), 'rolled_back', "a rolled back insert");
 }
 
 # copy
@@ -50,6 +50,20 @@ use DBIx::QuickORM::RowState;
     is(DBIx::QuickORM::RowState->state($data), undef,     "the original too");
 }
 
+# mark_key_lost / key_lost_by
+{
+    my $data = {name => 'Ann'};
+
+    my $rs = DBIx::QuickORM::RowState->new;
+    $rs->mark_key_lost(['main', 'app.pl', 7, 'DBIx::QuickORM::update_row'], $data);
+    my $state = DBIx::QuickORM::RowState->state($data);    # 'key_lost'
+
+    my $by = DBIx::QuickORM::RowState->key_lost_by($data); # ['main', 'app.pl', 7, 'DBIx::QuickORM::update_row']
+
+    is($state, 'key_lost',                                          "mark_key_lost");
+    is($by,    ['main', 'app.pl', 7, 'DBIx::QuickORM::update_row'], "key_lost_by");
+}
+
 # carry_inserted
 {
     my $rs  = DBIx::QuickORM::RowState->new;
@@ -68,10 +82,10 @@ use DBIx::QuickORM::RowState;
     };
     $rs->carry_inserted($old, $new);
 
-    $rs->rollback_level;    # both are now vivified
+    $rs->rollback_level;    # both are now rolled_back
 
-    is(DBIx::QuickORM::RowState->state($old), 'vivified', "the inserted hash");
-    is(DBIx::QuickORM::RowState->state($new), 'vivified', "and the one carried");
+    is(DBIx::QuickORM::RowState->state($old), 'rolled_back', "the inserted hash");
+    is(DBIx::QuickORM::RowState->state($new), 'rolled_back', "and the one carried");
 }
 
 # commit_level
@@ -85,10 +99,10 @@ use DBIx::QuickORM::RowState;
     $rs->push_level;        # a transaction
     $rs->push_level;        # a savepoint
     $rs->mark_inserted($data);
-    $rs->commit_level;      # the savepoint hands its record to the transaction
-    $rs->rollback_level;    # so the transaction's rollback marks $data vivified
+    $rs->commit_level;      # the savepoint's record moves to the transaction
+    $rs->rollback_level;    # so the transaction's rollback makes $data rolled_back
 
-    is(DBIx::QuickORM::RowState->state($data), 'vivified', "carried to the transaction");
+    is(DBIx::QuickORM::RowState->state($data), 'rolled_back', "carried to the transaction");
 }
 
 # clear_levels
@@ -101,10 +115,10 @@ use DBIx::QuickORM::RowState;
 
     $rs->push_level;
     $rs->mark_inserted($data);
-    $rs->clear_levels;      # the outcome is unknown
-    $rs->rollback_level;    # marks nothing, because $data has no state
+    $rs->clear_levels;      # the outcome is unknown, so $data is rolled_back
+    $rs->rollback_level;    # marks nothing more
 
-    is(DBIx::QuickORM::RowState->state($data), undef, "the records were forgotten");
+    is(DBIx::QuickORM::RowState->state($data), 'rolled_back', "the records were marked, then forgotten");
 }
 
 # state / mark_vivified / mark_deleted / deleted_origin / push_level / rollback_level / mark_inserted
@@ -133,7 +147,28 @@ use DBIx::QuickORM::RowState;
     $rs->push_level;
     $rs->mark_inserted($new);
     $rs->rollback_level;
-    is(DBIx::QuickORM::RowState->state($new), 'vivified', "mark_inserted");
+    is(DBIx::QuickORM::RowState->state($new), 'rolled_back', "mark_inserted");
+}
+
+# mark_stored / rolled_back / blocked / insert_refused
+{
+    my $rs       = DBIx::QuickORM::RowState->new;
+    my $row_data = {id => 4, name => 'Di'};
+    my @rows     = ({id => 5, name => 'Ed'});
+
+    $rs->push_level;
+    $rs->mark_stored($row_data);
+    $rs->mark_inserted(@rows);
+    $rs->rollback_level;
+
+    my $kind = DBIx::QuickORM::RowState->rolled_back($row_data);
+    is($kind, 'stored', "rolled_back");
+
+    my $dead = DBIx::QuickORM::RowState->insert_refused(@rows);
+    ref_is($dead, $rows[0], "insert_refused");
+
+    my $blocked = DBIx::QuickORM::RowState->blocked($row_data);
+    ok($blocked, "blocked");
 }
 
 done_testing;

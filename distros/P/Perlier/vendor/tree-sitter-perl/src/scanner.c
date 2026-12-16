@@ -1117,15 +1117,21 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
 
   /* `*` opens a glob where a term may start, but after a bareword that may
    * be a term itself, a constant above all, a blank after it makes it the
-   * multiplication: `K * 2`, `K * @a`, while `f *STDOUT` stays a glob.  The
-   * scanner cannot tell a constant from a list operator; perl can, and does
-   * not mind the blank either way.  There `**` and `*=` are operators too,
-   * while `*=` alone is the glob of `$=`.  Error recovery takes a glob, as
-   * the lexer did when the star was its token. */
+   * multiplication: `K * 2`, `K * @a`, while `f *STDOUT` stays a glob.  perl
+   * decides by what it knows of the word, blank or not: a constant
+   * multiplies, a list operator or the bareword filehandle of `print FH * 3`
+   * takes a glob.  The scanner knows neither, so the blank decides.  The
+   * slash flag is valid after such a word, but not after STDIN, STDOUT or
+   * STDERR, which are filehandles: `print STDOUT * 3` prints the glob `*3`.
+   * After any such word `**` and `*=` are operators too, while `*=` alone
+   * is the glob of `$=`.  Error recovery takes a glob, as the lexer did
+   * when the star was its token. */
   if (valid_symbols[TOKEN_GLOB_STAR] && c == '*') {
     ADVANCE_C;
     if (valid_symbols[TOKEN_X_OP] && (c == '*' || c == '=')) return false;
-    if (!is_ERROR && valid_symbols[TOKEN_X_OP] && is_tsp_whitespace(c)) return false;
+    if (!is_ERROR && valid_symbols[TOKEN_X_OP] &&
+        valid_symbols[NO_TOKEN_SEARCH_SLASH_PLZ] && is_tsp_whitespace(c))
+      return false;
     MARK_END;
     TOKEN(TOKEN_GLOB_STAR);
   }
@@ -1419,10 +1425,12 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
             // `content`/`clen` already hold the `$ident` prefix from above.
             // Stop at a statement boundary so we don't chase a `>` onto the
             // next line.
+            // A long body keeps its last byte: tsp_is_fileglob reads it.
             while (c != '>' && c != '<' && c != ';' && c != '\n' &&
                    !lexer->eof(lexer)) {
-              if (clen < sizeof(content))
-                content[clen++] = (c < 0x80) ? (char)c : (char)0x7f;
+              char b = (c < 0x80) ? (char)c : (char)0x7f;
+              if (clen < sizeof(content)) content[clen++] = b;
+              else content[clen - 1] = b;
               ADVANCE_C;
             }
 
@@ -1434,7 +1442,10 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
                 after[alen++] = (c < 0x80) ? (char)c : (char)0x7f;
                 ADVANCE_C;
               }
-              if (tsp_is_fileglob(content, clen, after, alen)) {
+              // Only after a term, where the `x` operator may come too, can
+              // `<` be the relational operator; elsewhere it is the glob's.
+              if (!valid_symbols[TOKEN_X_OP] ||
+                  tsp_is_fileglob(content, clen, after, alen)) {
                 lexerstate_push_quote(state, '<');
                 TOKEN(TOKEN_OPEN_FILEGLOB_BRACKET);
               }

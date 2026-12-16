@@ -126,7 +126,7 @@ subtest 'a record of a type the server does not keep' => sub {
     HTTPS  => '1 . alpn="h2"',
     DNSKEY => '256 3 8 AwEAAaGVzdGtleQ==',
   );
-  my @versions = qw(5.0 5.2 5.3 6.0 8.0 9.1);
+  my @versions = qw(5.0 5.1 5.2 5.3 6.0 8.0 9.1);
   for my $type (sort keys %first) {
     my $file = zone_file([name => "probe.$ZONE", type => $type, data => $data{$type}]);
     for my $version (@versions) {
@@ -146,6 +146,28 @@ subtest 'a record of a type the server does not keep' => sub {
       is($error->server_version, $version,        'and the version of the server');
       is_deeply($requests, [], 'nothing was sent');
     }
+  }
+
+  # 5.1 has what 5.2 has, but drops a record of any of the types that came with 5.2.
+  my %since_52 = (
+    DHCID      => 'AAIBY2/AuCccgoJbsaxcQc9TUapptP69lOjxfNuVAA2kjEA=',
+    DLV        => '12345 8 2 ' . ('0123456789abcdef' x 4),
+    DS         => '12345 8 2 ' . ('0123456789abcdef' x 4),
+    NSEC       => "next.$ZONE. A RRSIG NSEC",
+    NSEC3      => '1 0 10 AABBCCDD 2T7B4G4VSA5SMI47K61MV5BV1A22BOJR A',
+    NSEC3PARAM => '1 0 10 AABBCCDD',
+  );
+  for my $type (sort keys %since_52) {
+    my $file = zone_file([name => "probe.$ZONE", type => $type, data => $since_52{$type}]);
+    my ($dns, $requests) = Local::Canned->client([$NOT_FOUND, $DONE], server_version => '5.1');
+    my $error = error_of(sub { $dns->set_zone_file($ZONE, $file) });
+    isa_ok($error, 'SimpleDNSPlus::Error::Unsupported', "$type for 5.1");
+    is(
+      $error->message,
+      "'$type records' of 'set_zone_file' needs Simple DNS Plus 5.2",
+      'says what it needs'
+    );
+    is_deeply($requests, [], 'nothing was sent');
   }
 
   my ($dns, $requests) = Local::Canned->client([$NOT_FOUND, $DONE], server_version => '9.1');

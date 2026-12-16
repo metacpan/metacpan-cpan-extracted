@@ -100,7 +100,7 @@ Quick way to create a class with feature-rich methods
 
 # VERSION
 
-    v1.8.3
+    v1.9.1
 
 # DESCRIPTION
 
@@ -185,7 +185,9 @@ This is an on-demand private method, which means it only exist as a string, and 
 
 This reduces memory footprint when the method is not used.
 
-Clone the current object if it is of type hash or array reference. It returns an error if the type is neither.
+If an argument is provided, it deep clones that arguments and returns it, otherwise, it creates a deep clone copy of the current object if it is of type hash or array reference. It returns an error if the type is neither.
+
+The cloning is performed by ["\_deep\_clone"](#_deep_clone), using XS when available and a pure Perl implementation otherwise.
 
 It returns the clone.
 
@@ -1573,6 +1575,36 @@ Provided with some value and a string representing an operator, or an array refe
 
 It returns false otherwise.
 
+## \_deep\_clone
+
+    my $copy = $self->_deep_clone( $ref );
+    # Clone only 2 levels deep
+    my $copy = $self->_deep_clone( $ref, 2 );
+
+This method returns a deep-cloned copy of the value provided. It replaces the previous implementation that depended on [Clone](https://metacpan.org/pod/Clone), from which the algorithm is derived, with the following differences:
+
+- Objects holding opaque XS state
+
+    An object whose underlying data carries `PERL_MAGIC_ext` magic holding XS-managed state (for example [HTTP::XSHeaders](https://metacpan.org/pod/HTTP%3A%3AXSHeaders)) cannot be safely copied at the C level. Such an object is cloned by invoking its own `clone` method. If the class provides no `clone` method, this method dies with an explicit error rather than returning a corrupted object, or one that shares its internal state with the original.
+
+    In contrast, [Clone](https://metacpan.org/pod/Clone) copied the magic pointer and called the `dup` callback with a `NULL` `CLONE_PARAMS`, which led to segmentation faults, bus errors and double frees.
+
+- Other `PERL_MAGIC_ext` magic
+
+    Unblessed data carrying `PERL_MAGIC_ext` magic is cloned without that magic, as [Clone](https://metacpan.org/pod/Clone) did.
+
+    For hash-based objects with external magic, a class may explicitly implement the private `_deep_clone_native()` hook. It must return a new object of the same class with independent native state and an empty Perl hash. The engine then clones the Perl hash attributes in the current graph, preserving cycles and aliases across the object boundary. The hook must not call `_deep_clone()` on the source object.
+
+- Copy-on-write
+
+    Strings are copied with perl's own `newSVsv`, which already performs copy-on-write where supported.
+
+The optional second argument is the depth: a negative or undefined value means unlimited depth, `0` returns the value itself unchanged, and `n` copies `n` levels deep.
+
+Circular references, weak references, tied containers, `threads::shared` data and, on perl 5.38 or higher, `class` objects are supported. Very deeply nested structures are cloned iteratively by the XS implementation to avoid exhausting the C stack.
+
+When XS is unavailable, the pure Perl implementation supports ordinary hash, array and scalar references, cycles, shared referents, weak references, depth limits and tied containers. Code, globs, regular expressions and IO references are shared. It detects external magic through `B` and delegates to the object's own `clone` method, but cannot inspect native pointers or validate native ownership. Native `class` objects, `threads::shared::tie` objects and other unsupported reference types are rejected. Aliases between individual Perl scalar storage slots, arbitrary magic and native ownership cannot be reproduced in the pure Perl fallback. Neither implementation can reliably identify opaque native pointers stored as ordinary Perl scalar values.
+
 ## \_dump\_options
 
     my $str = $self->_dump_options( \%options );
@@ -2174,17 +2206,17 @@ If an error occurs, it sets an [error object](https://metacpan.org/pod/Module%3A
     ) || die( $self->error );
     $self->_load_class( 'My::Module', { no_import => 1 } ) || die( $self->error );
 
-Provided with a class/package name, some optional list of semantics to import, and, as the last parameter, an optional hash reference of options and this will attempt to load the module. This uses ["use" in perlfunc](https://metacpan.org/pod/perlfunc#use), no external module.
+Provided with a class/package name, some optional list of semantics to import, and, as the last parameter, an optional hash reference of options and this will attempt to load the module. This uses ["require" in perlfunc](https://metacpan.org/pod/perlfunc#require) followed by version checking and, when requested, importing in the caller's package. No external loading module is required.
 
 Upon success, it returns the package name loaded.
 
-It traps any error with an eval and return ["undef" in perlfunc](https://metacpan.org/pod/perlfunc#undef) if an error occurred and sets an ["error"](#error) accordingly.
+It traps loading, version-checking and import exceptions, sets an ["error"](#error) and returns `undef` in scalar context or an empty list in list context on failure, subject to the contextual error handling described in ["error"](#error).
 
 Possible options are:
 
 - `caller`
 
-    The package name of the caller. If this is not provided, it will default to the value provided with ["caller" in perlfunc](https://metacpan.org/pod/perlfunc#caller)
+    The package name of the caller. If this is not provided, it will default to the value provided with ["caller" in perlfunc](https://metacpan.org/pod/perlfunc#caller). Both the class and caller must be ordinary package names composed of ASCII identifiers separated by `::`.
 
 - `no_import`
 
@@ -2196,7 +2228,17 @@ Possible options are:
 
 - `version`
 
-    The minimum version for this class to load. This value is passed directly to ["use" in perlfunc](https://metacpan.org/pod/perlfunc#use)
+    The minimum required version, passed directly to the class's `VERSION()` method. The requirement is checked on every call that supplies it, including when the class is already loaded or its loading status is cached. The cache records only whether the class is loaded. A failed version check does not prevent a subsequent request for a satisfiable version. Version checks occur before any import.
+
+- `force`
+
+    Set to a true value to execute the loading path even when the class is already loaded. Perl's `require` still honours `%INC`; this does not reload a module from disk. The version requirement and `no_import` are still respected.
+
+- `no_warning`
+
+    Suppress warnings during loading, version checking and importing.
+
+If no import arguments are provided, the default import is performed only when the loading path is taken. Explicit import arguments are passed unchanged on subsequent calls unless `no_import` is true.
 
 ## \_looks\_like\_path
 

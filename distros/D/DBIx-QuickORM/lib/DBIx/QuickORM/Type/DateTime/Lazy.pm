@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::DateTime::Lazy;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Scalar::Util qw/blessed/;
 
@@ -46,7 +46,7 @@ B<NOTES:>
 
 =item 1.
 
-Comparisons (C<==>, C<< < >>, C<eq>, C<lt>, C<sort>, ...) accept a DateTime or another lazy value. Comparing with anything else croaks.
+Comparisons (C<==>, C<< < >>, C<eq>, C<lt>, C<sort>, ...) accept a DateTime or another lazy value. Croaks if compared with anything else.
 
 =item 2.
 
@@ -54,11 +54,11 @@ If the DateTime is on the left, DateTime runs its own comparison, which croaks. 
 
 =item 3.
 
-A lazy value stringifies to what C<string()> returns, and is always true.
+In a string, a lazy value becomes the same text that C<string()> returns. In a boolean test it is always true.
 
 =item 4.
 
-Every reader of a row shares one lazy value, so never change the DateTime C<datetime_ref()> returns.
+Every reader of a row shares one lazy value, so never change the DateTime returned by C<datetime_ref()>.
 
 =item 5.
 
@@ -89,7 +89,7 @@ B<Arguments:>
 
 =item 2.
 
-$kind - Required: C<date>, C<timestamp>, or C<timestamptz>. The kind picks the form C<string()> returns.
+$kind - Required: C<date>, C<timestamp>, or C<timestamptz>. C<string()> formats its text according to the kind.
 
 =back
 
@@ -128,7 +128,7 @@ B<NOTES:>
 
 =item 1.
 
-The default C<clone_inflated()> croaks on a lazy value, so a type that inflates to one must make C<inflated_is_immutable_for_cache()> return true.
+The default C<clone_inflated()> croaks on a lazy value. A type that inflates to a lazy value must make C<inflated_is_immutable_for_cache()> return true.
 
 =back
 
@@ -224,7 +224,7 @@ Fractional seconds appear only when there are any.
 
 =item 2.
 
-Croaks if the value does not parse, as C<datetime_ref()> does.
+Croaks if the stored value cannot be parsed as a date or time.
 
 =item 3.
 
@@ -258,9 +258,9 @@ sub string {
 
 =item $text = $lazy->TO_JSON
 
-Converts the value into ISO 8601 text, as C<TO_JSON()> in
-L<DBIx::QuickORM::Type::DateTime> does for the lazy value's kind. JSON
-encoders with C<convert_blessed> call it.
+Returns the value as ISO 8601 text, so JSON encoders with C<convert_blessed>
+can encode a lazy value. The form depends on the lazy value's kind. See
+C<TO_JSON()> in L<DBIx::QuickORM::Type::DateTime> for the forms.
 
     my $json = $at->TO_JSON;    # 2024-02-03T04:05:06Z
 
@@ -270,7 +270,7 @@ B<NOTES:>
 
 =item 1.
 
-Croaks if the value does not parse, as C<datetime_ref()> does.
+Croaks if the stored value cannot be parsed as a date or time.
 
 =item 2.
 

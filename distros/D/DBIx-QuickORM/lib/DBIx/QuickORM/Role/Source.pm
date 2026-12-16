@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Source;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Role::Tiny;
 
@@ -26,7 +26,7 @@ This module is internal to this distribution. It is the role every handle source
 
 =item $name = $source->table
 
-Returns the table the rows belong to, or undef if they belong to none.
+Returns the name of the table that the rows belong to. Returns undef if the rows do not belong to a table.
 
 B<NOTES:>
 
@@ -40,7 +40,7 @@ If the source has no table or no primary key, its rows bypass the lookup table. 
 
 =item \@fields = $source->pk
 
-Returns the primary key fields, or undef if there are none.
+Returns the primary key fields, or undef if there is no primary key.
 
 =item $fields = $source->select_fields($given)
 
@@ -72,7 +72,7 @@ A table or join croaks if given a name it does not have. A query passes the name
 
 =item \%fields = $source->field_records
 
-Returns the field records from the map (L<DBIx::QuickORM::Map>), keyed by the names the SQL and the fetched rows use.
+Returns the field records from the map (L<DBIx::QuickORM::Map>), keyed by the names used in the SQL and in the fetched rows.
 
 B<NOTES:>
 
@@ -86,7 +86,7 @@ The hash may be shared between calls. Never change it.
 
 =item ($sql, \@binds) = $source->from_sql($dialect)
 
-Returns what goes after C<FROM>, with its binds as C<[$field, $value]> pairs.
+Returns the SQL that follows C<FROM>, and its binds as C<[$field, $value]> pairs.
 
 B<Arguments:>
 
@@ -120,15 +120,15 @@ $orm - Required: The L<DBIx::QuickORM>.
 
 =item 3.
 
-$ingest - Required: If false, the rows stay as fetched and out of the lookup table. A C<no_cache> handle passes false.
+$ingest - Required: If false, the rows stay as fetched and out of the lookup table. A handle with C<no_cache()> set passes false.
 
 =back
 
 =over 4
 
-=item * row_class => $class - Optional: The handle's C<row_class>. This key is present only if the handle sets one, even when it sets undef.
+=item * row_class => $class - Optional: The class set with C<row_class()> on the handle. This key is present only if the handle sets a row class, even when it sets undef.
 
-=item * canonical => $bool - Optional: Given by C<< data_only(canonical => 1) >>. With C<< row_class => undef >>, the builder hands out the row cache's own hashes instead of shallow copies.
+=item * canonical => $bool - Optional: Given by C<< data_only(canonical => 1) >>. With C<< row_class => undef >>, the builder returns the row cache's own hashes instead of shallow copies.
 
 =back
 

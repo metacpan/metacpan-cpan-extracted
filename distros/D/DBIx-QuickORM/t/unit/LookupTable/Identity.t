@@ -492,7 +492,8 @@ subtest verified_reuse => sub {
     ref_is($lt->ingest(users => {id => 1, name => 'a', age => 5}), $pre, "Reading identical data inside the transaction reuses the outside hash");
     is($pre, {id => 1, name => 'a', age => 5}, "adding the new fields in place");
     ok($lt->is_canon(users => $pre), "The pre-transaction row is canon inside it");
-    ref_is($lt->stack->[0]->{users}->{1}, $pre, "and the outside level keeps it");
+    ref_is($lt->stack->[1]->{users}->{1}, $pre, "and moves it into the transaction's level");
+    ok(!exists $lt->stack->[0]->{users}->{1}, "out of the outside level");
 
     my $got = {id => 2, name => 'b'};
     ref_is($lt->ingest(users => $got), $got, "Reading different data stores a new hash");
@@ -504,8 +505,9 @@ subtest verified_reuse => sub {
 
     $lt->begin_root;
     $lt->ingest(users => {id => 1, name => 'a', age => 5});
+    ok(!exists $lt->stack->[0]->{users}->{1}, "A reused hash moves into the transaction's level");
     $lt->rollback_level;
-    ok($lt->is_canon(users => $pre), "and after a rollback");
+    ok(!exists $lt->stack->[0]->{users}->{1}, "so a rollback leaves no level holding it, and the next read builds a new hash");
 
     my $deep = $lt->store(users => {id => 3, name => 'c'});
     $lt->begin_root;
@@ -713,8 +715,8 @@ subtest canon_status => sub {
     { local $lt->debug->{caller} = $one; $lt->row_states->mark_deleted($marked) }
     $lt->rollback_level;
     $lt->row_states->rollback_level;
-    is($lt->canon_status(users => $before),      undef, "and is again after it");
-    is(DBIx::QuickORM::RowState->state($marked), undef, "A rollback unmarks a delete");
+    is($lt->canon_status(users => $before),      undef,         "and is again after it");
+    is(DBIx::QuickORM::RowState->state($marked), 'rolled_back', "A rollback unmarks a delete, and the hash its level stored is rolled_back");
 
     $lt->begin_root;
     my $root = $lt->store(users => {id => 9});
@@ -817,7 +819,7 @@ subtest update_entry => sub {
     ref_is($lt->lookup(users => {id => 5}), $bare, "A savepoint rollback brings back the enclosing level's entry");
     $lt->rollback_level;
     $rs->rollback_level;
-    is([map { $rs->state($_) } $ins, $upd, $bare], ['vivified', 'vivified', 'vivified'], "An update from another hash carries the canonical copy's insert mark to the new entry");
+    is([map { $rs->state($_) } $ins, $upd, $bare], ['rolled_back', 'rolled_back', 'rolled_back'], "An update from another hash carries the canonical copy's insert mark to the new entry");
 
     my $outside = $lt->store(users => {id => 6});
     $lt->begin_root;
@@ -834,5 +836,20 @@ subtest update_entry => sub {
 };
 
 lookup_conformance('DBIx::QuickORM::LookupTable::Identity');
+
+subtest unknown_outcome_blocks_stored => sub {
+    my $lt = lookup();
+    my $rs = $lt->row_states;
+    $lt->begin_root;
+    $rs->push_level;
+    my $read = $lt->ingest(users => {id => 50});
+    $lt->push_level;
+    $rs->push_level;
+    my $sp = $lt->ingest(users => {id => 51});
+    $lt->clear_txn_levels;
+    $rs->clear_levels;
+    ok(DBIx::QuickORM::RowState->blocked($read), "A row the root read is blocked when a savepoint's outcome is unknown");
+    ok(DBIx::QuickORM::RowState->blocked($sp),   "and so is a row the savepoint read");
+};
 
 done_testing;

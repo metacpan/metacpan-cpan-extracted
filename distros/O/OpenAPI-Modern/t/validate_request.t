@@ -1095,8 +1095,8 @@ paths:
     parameters:
       - name: username
         in: path
-        description: username to fetch
         required: true
+        description: username to fetch
         schema:
           type: string
           enum: [ edijkstra, diṅnāga, الخوارزميّ ]
@@ -2137,6 +2137,7 @@ paths:
       parameters:
         - name: path
           in: path
+          required: true
           content:
             application/json:
               $ref: '#/components/mediaTypes/json_object'
@@ -4634,6 +4635,7 @@ YAML
     +{
       name => $_.'-array',
       in => $_,
+      $_ eq 'path' ? (required => true) : (),
       content => {
         'application/json' => {
           schema => {
@@ -4648,6 +4650,7 @@ YAML
     {
       name => $_.'-object',
       in => $_,
+      $_ eq 'path' ? (required => true) : (),
       content => {
         'application/json' => {
           schema => {
@@ -5220,6 +5223,7 @@ paths:
       parameters:
         - name: path
           in: path
+          required: true
           content:
             application/json:
               $ref: '#/components/mediaTypes/json_object'

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Aggregates;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -14,8 +14,9 @@ DBIx::QuickORM::Manual::Aggregates - Group, count, and compute fields, by exampl
 
 =head1 DESCRIPTION
 
-Counting rows, grouping them, and selecting computed fields with a handle.
-Grouped and computed rows are L<DBIx::QuickORM::AggregateRow> objects.
+This page shows how to count rows, group them, and select computed fields
+with a handle. By default, grouped and computed rows are
+L<DBIx::QuickORM::AggregateRow> objects.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
@@ -117,7 +118,7 @@ You can name a computed field in C<having()> on every database. Where the databa
 
 =item 3.
 
-SQLite sends binds as text, which never equals a count. Write the number into the SQL, as in C<< having({posts => {'>' => \'1'}}) >>, or cast it (L<DBIx::QuickORM::Manual::Dialects/"SQL YOU WRITE">).
+SQLite sends binds as text, which never equals a count. Write the number into the SQL, for example C<< having({posts => {'>' => \'1'}}) >>, or cast it (L<DBIx::QuickORM::Manual::Dialects/"SQL YOU WRITE">).
 
 =back
 
@@ -170,7 +171,7 @@ C<group_by()> takes field names only.
     my $text = $signups->raw_field('newest');                    # the value as fetched
 
     my $span = $orm->handle('users')->fields({
-        # like takes the type and keys of created
+        # this field takes the type and keys of created
         first => {
             sql  => sql("date_trunc('day', MIN(created))"),
             like => 'created',
@@ -201,11 +202,11 @@ C<date_trunc()> is a PostgreSQL function. Other databases have their own functio
 
 C<min()> and C<max()> return one of the values they were given, so their
 result is still a value of the field. The ORM keeps the field's type and
-foreign keys for them, and a C<created> timestamp comes back as a DateTime.
-Other aggregate functions, such as C<count()> and C<sum()>, make a new value
-that gets no type. C<like_aggregates> names more functions that return one
-of their inputs, so the ORM treats them the way it treats C<min()> and
-C<max()>.
+single-field foreign keys for them, and a C<created> timestamp comes back as
+a DateTime. Other aggregate functions, such as C<count()> and C<sum()>, make
+a new value that gets no type. The C<like_aggregates> option adds more
+functions that return one of their inputs, and the ORM keeps the type and
+foreign keys for those too.
 
     my $orm = DBIx::QuickORM->new(
         credentials     => \%credentials,
@@ -221,19 +222,9 @@ C<max()>.
         ->order_by('name')
         ->all;
 
-    my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, like created
+    my $year = $by_name[0]->field('joined')->datetime_ref->year;    # a DateTime, since any_value keeps created's type
 
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-Plain fields, C<min>, and C<max> keep the field's type and single-field foreign keys. C<like_aggregates> adds functions to that list.
-
-=back
-
-=head1 OVER A JOIN
+=head1 AGGREGATES OVER A JOIN
 
     my @by_author = $orm->handle('posts')
         ->join('users')
@@ -272,7 +263,7 @@ B<NOTES:>
 
 =item 1.
 
-If you set C<row_class> on the handle, your class replaces L<DBIx::QuickORM::AggregateRow> (L<DBIx::QuickORM::Manual::RowClasses>).
+If you call C<row_class()> on the handle, your class replaces L<DBIx::QuickORM::AggregateRow> (L<DBIx::QuickORM::Manual::RowClasses>).
 
 =back
 

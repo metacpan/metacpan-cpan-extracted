@@ -3,7 +3,7 @@
 # modify it under the same terms as Perl itself.
 
 package Convert::ASN1;
-$Convert::ASN1::VERSION = '0.37';
+$Convert::ASN1::VERSION = '0.39';
 use strict;
 use Socket;
 
@@ -15,6 +15,23 @@ BEGIN {
 # Largest single read, so the buffer perl allocates tracks the data
 # received and not the length an element declares
 my $MAX_READ = 65536;
+
+# Winsock fails a datagram recv with WSAEMSGSIZE when the buffer is smaller
+# than the datagram, where other systems return the truncated data
+sub _emsgsize {
+  ($^O eq 'MSWin32' && $^E == 10040) || $!{EMSGSIZE};
+}
+
+# Peek at $size bytes. If the datagram does not fit, grow $size (in place)
+# until it does; a datagram cannot exceed $MAX_READ
+sub _recv_peek { # $socket, $buffer, $size
+  my $peer;
+  until (defined($peer = recv($_[0],$_[1],$_[2],MSG_PEEK))) {
+    return undef unless _emsgsize() && $_[2] < $MAX_READ;
+    $_[2] <<= 1;
+  }
+  $peer;
+}
 
 sub asn_recv { # $socket, $buffer, $flags
 
@@ -28,9 +45,9 @@ sub asn_recv { # $socket, $buffer, $flags
 
   MORE:
   for(
-    $peer = recv($_[0],$buf,$n,MSG_PEEK);
+    $peer = _recv_peek($_[0],$buf,$n);
     defined $peer;
-    $peer = recv($_[0],$buf,$n<<=1,MSG_PEEK)
+    $peer = _recv_peek($_[0],$buf,$n<<=1)
   ) {
 
     if ($depth) { # Are we searching of "\0\0"
@@ -94,7 +111,7 @@ sub asn_recv { # $socket, $buffer, $flags
         $ask *= 2;
         $ask = $len if $ask > $len;
         goto error
-          unless defined($peer = recv($_[0],$buf,$ask,MSG_PEEK));
+          unless defined($peer = _recv_peek($_[0],$buf,$ask));
         last if length($buf) < $ask;
       }
 
@@ -115,8 +132,19 @@ sub asn_recv { # $socket, $buffer, $flags
     if ($_[2] & MSG_PEEK) {
       $_[1] =  substr($buf,0,$len);
     }
-    elsif (!defined($peer = recv($_[0],$_[1],$len,0))) {
-      goto error;
+    else {
+      my $from = recv($_[0],$_[1],$len,0);
+      if (defined $from) {
+	$peer = $from;
+      }
+      elsif (_emsgsize()) {
+	# Datagram had data after the element. Winsock has consumed it,
+	# so return the element from the peeked copy
+	$_[1] = substr($buf,0,$len);
+      }
+      else {
+	goto error;
+      }
     }
 
     return $peer;

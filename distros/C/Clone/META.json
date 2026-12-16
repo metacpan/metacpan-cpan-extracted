@@ -49,6 +49,6 @@
          "url" : "https://github.com/cpan-authors/Clone"
       }
    },
-   "version" : "0.52",
+   "version" : "0.53",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

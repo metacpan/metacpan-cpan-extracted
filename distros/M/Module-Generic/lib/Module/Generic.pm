@@ -1,11 +1,11 @@
 ## -*- perl -*-
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic.pm
-## Version v1.9.0
+## Version v1.9.2
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/08/24
-## Modified 2026/12/14
+## Modified 2026/12/16
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -117,7 +117,7 @@ BEGIN
     # shared state on the way out.
     *_in_end_phase = sub{ ${^GLOBAL_PHASE} eq 'END' };
 
-    our $VERSION   = 'v1.9.0';
+    our $VERSION   = 'v1.9.2';
 };
 
 # Load the XS shared library (Generic.so) which provides faster implementations of
@@ -3214,18 +3214,20 @@ sub _load_class
 
     # Rigorous validation
     return( $self->error( "Class name is empty." ) ) unless( length( $class ) );
+    return( $self->error( "Invalid package name '$class'." ) ) if( ref( $class ) || $class !~ /\A[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\z/a );
 
     my $opts = {};
-    $opts = pop( @_ ) if ( ref( $_[-1] ) eq 'HASH' );
+    $opts = pop( @_ ) if( ref( $_[-1] ) eq 'HASH' );
     #$self->__message( 112, "Using the parameters to load class $class: ", sub{ $self->dump( $opts ) } );
 
     # Validate options
     my %valid_opts = map{ $_ => 1 } qw( caller force no_import no_warning version );
     foreach my $key ( keys( %$opts ) )
     {
-        return( $self->error( "Invalid option: $key" ) ) unless ( exists( $valid_opts{ $key } ) );
+        return( $self->error( "Invalid option: $key" ) ) unless( exists( $valid_opts{ $key } ) );
     }
-    if( exists( $opts->{version} ) )
+    my $has_version = CORE::exists( $opts->{version} );
+    if( $has_version )
     {
         return( $self->error( "Version must be defined and non-empty." ) ) unless( defined( $opts->{version} ) && length( $opts->{version} ) );
     }
@@ -3235,62 +3237,68 @@ sub _load_class
 
     # Get the caller's package so we load the module in context
     my $caller_class = $opts->{caller} || CORE::caller;
+    return( $self->error( "Invalid caller package name '$caller_class'." ) ) if( ref( $caller_class ) || $caller_class !~ /\A[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\z/a );
     $self->__message( 112, "Loading class $class into caller's namespace $caller_class" );
 
-    # Return if already loaded (threads aware)
+    # The cache records whether a class is loaded, not whether it satisfies a version requirement.
     my $is_loaded = $self->_is_class_loaded( $class );
-    if( $is_loaded && !$opts->{force} )
+    my $needs_load = !$is_loaded || $opts->{force};
+    local $SIG{__WARN__} = sub{} if( $opts->{no_warning} );
+    local $SIG{__DIE__} = sub{};
+    local $@;
+    my $repo;
+    if( $needs_load )
+    {
+        # Use the same repository key as _is_class_loaded() and dynamically created classes.
+        $self->__message( 106, "Are we running under threads, switching to shared data ? ", ( HAS_THREADS ? 'yes' : 'no' ) );
+        my $key = HAS_THREADS ? join( ';', $class, threads->tid() ) : $class;
+        $repo = Module::Generic::Global->new( 'loaded_classes' => ( ref( $self ) || $self ), key => $key );
+        return( $self->pass_error( Module::Generic::Global->error ) ) if( !defined( $repo ) );
+
+        ( my $file = $class ) =~ s{::}{/}g;
+        $file .= '.pm';
+        my $pl = "package ${caller_class}; require \$file; 1;";
+        $self->__message( 112, "Evaluating code '$pl' for class $class." );
+        if( !eval( $pl ) )
+        {
+            my $e = $@;
+            $self->__message( 112, "Error loading class: $e" );
+            return( $self->error( "Unable to load package ${class}: $e\nCode executed was:\n${pl}" ) );
+        }
+    }
+    else
     {
         $self->__message( 112, "Class $class is already loaded." );
-        if( scalar( @$args ) )
-        {
-            $self->__message( 112, "Importing $class with ", scalar( @$args ), " arguments." );
-            my $pl = "package ${caller_class}; $class->import(" . ( scalar( @$args ) ? "'" . join( "', '", @$args ) . "'" : '' ) . ");";
-            $self->__message( 112, "Executing: $pl" );
-            eval( $pl );
-            $self->__message( 112, "Error importing class $class into caller's namespace ${caller_class}: $@" ) if( $@ );
-            return( $self->error( "Error importing class $class into caller's namespace ${caller_class}: $@" ) ) if( $@ );
-        }
-        return( $class );
     }
-    # Use a shared variable for locking in threaded environments
-    # What we retrieved from _is_class_loaded is not a threaded shared value, so we have to do this instead:
-    $self->__message( 106, "Are we running under threads, switching to shared data ? ", ( HAS_THREADS ? 'yes' : 'no' ) );
-    my $key = HAS_THREADS ? join( ';', $class, threads->tid() ) : $class;
-    my $repo = Module::Generic::Global->new( 'loaded_classes' => ( ref( $self ) || $self ), key => $key );
 
-    # Load the module with thread safety
+    # Check the requested version even when the class was already loaded.
+    $self->__message( 112, "Checking for version ? ", ( $has_version ? "yes -> $opts->{version}" : 'no' ) );
+    if( $has_version && !eval{ $class->VERSION( $opts->{version} ); 1 } )
     {
-        my $has_version = ( CORE::exists( $opts->{version} ) && CORE::length( $opts->{version} // '' ) ) ? 1 : 0;
-        local $SIG{__WARN__} = sub{} if( $opts->{no_warning} );
-        local $SIG{__DIE__} = sub{};
-        local $@;
-        my $pl = "package ${caller_class}; require $class;";
-        $self->__message( 112, "Evaluating code '$pl' under threads." );
-        eval( $pl );
-        $self->__message( 112, "Error loading class: $@" ) if( $@ );
-        return( $self->error( "Unable to load package ${class}: $@\nCode executed was:\n${pl}" ) ) if( $@ );
-        $self->__message( 112, "Checking for version ? ", ( $has_version ? "yes -> $opts->{version}" : 'no' ) );
-        if( $has_version )
-        {
-            eval{ $class->VERSION( $opts->{version} ) };
-            return( $self->error( "Insufficient version ", $class->VERSION(), ", for class $class. $opts->{version} minimum is required." ) ) if( $@ );
-        }
+        my $e = $@;
+        return( $self->error( "Insufficient or invalid version for class $class. $opts->{version} minimum is required: $e" ) );
+    }
 
-        unless( $opts->{no_import} )
+    # Preserve the initial default import and import explicitly requested symbols on subsequent calls.
+    # Keep the import arguments lexical so their values are not interpolated into Perl source code.
+    if( !$opts->{no_import} && ( $needs_load || scalar( @$args ) ) )
+    {
+        $self->__message( 112, "Importing $class with ", scalar( @$args ), " arguments." );
+        my $pl = "package ${caller_class}; \$class->import( \@\$args ); 1;";
+        $self->__message( 112, "Executing: $pl" );
+        if( !eval( $pl ) )
         {
-            $self->__message( 112, "Importing $class with ", scalar( @$args ), " arguments." );
-            $pl = "package ${caller_class}; $class->import(" . ( scalar( @$args ) ? "'" . join( "', '", @$args ) . "'" : '' ) . ");";
-            $self->__message( 112, "Executing: $pl" );
-            eval( $pl );
-            $self->__message( 112, "Error importing class $class into caller's namespace ${caller_class}: $@" ) if( $@ );
-            return( $self->error( "Error importing class $class into caller's namespace ${caller_class}: $@" ) ) if( $@ );
+            my $e = $@;
+            $self->__message( 112, "Error importing class $class into caller's namespace ${caller_class}: $e" );
+            return( $self->error( "Error importing class $class into caller's namespace ${caller_class}: $e" ) );
         }
+    }
+    if( $needs_load )
+    {
         $repo->set(1);
         $self->__message( 112, "Class $class successfully loaded." );
     }
-
-    return( $self->_is_class_loaded( $class ) ? $class : '' );
+    return( $class );
 }
 
 sub _load_classes
@@ -13244,7 +13252,7 @@ sub AUTOLOAD : lvalue
 
     my $orig_meth = $meth;
     $meth = lc( $meth );
-    print( STDERR ref( $self ), "::AUTOLOAD: Got here for method '$orig_meth' -> '$meth' with stack trace: ", $class->_get_stack_trace->as_string, "\n" );
+    # print( STDERR ref( $self ), "::AUTOLOAD: Got here for method '$orig_meth' -> '$meth' with stack trace: ", $class->_get_stack_trace->as_string, "\n" );
     my $this;
     $this = $self->_obj2h if( defined( $self ) );
     my $data;
@@ -13790,7 +13798,7 @@ Quick way to create a class with feature-rich methods
 
 =head1 VERSION
 
-    v1.9.0
+    v1.9.2
 
 =head1 DESCRIPTION
 
@@ -15380,6 +15388,10 @@ An object whose underlying data carries C<PERL_MAGIC_ext> magic holding XS-manag
 
 In contrast, L<Clone> copied the magic pointer and called the C<dup> callback with a C<NULL> C<CLONE_PARAMS>, which led to segmentation faults, bus errors and double frees.
 
+=item * DBI handles
+
+Live L<DBI> handles, including database and statement handles, are shared by reference rather than cloned. A DBI handle is a resource, not a value object; cloning its internal tie can invalidate its native state, and calling C<DBI::db::clone()> would establish another database connection. Both cloning engines preserve the original handle, including its aliases and weak references. Changes to the handle, transaction state or disconnection therefore affect both graphs. Call the DBI API explicitly if an independent connection is required. This does not require DBI to be installed.
+
 =item * Other C<PERL_MAGIC_ext> magic
 
 Unblessed data carrying C<PERL_MAGIC_ext> magic is cloned without that magic, as L<Clone> did.
@@ -16088,11 +16100,11 @@ If an error occurs, it sets an L<error object|Module::Generic::Exception> and re
     ) || die( $self->error );
     $self->_load_class( 'My::Module', { no_import => 1 } ) || die( $self->error );
 
-Provided with a class/package name, some optional list of semantics to import, and, as the last parameter, an optional hash reference of options and this will attempt to load the module. This uses L<perlfunc/use>, no external module.
+Provided with a class/package name, some optional list of semantics to import, and, as the last parameter, an optional hash reference of options and this will attempt to load the module. This uses L<perlfunc/require> followed by version checking and, when requested, importing in the caller's package. No external loading module is required.
 
 Upon success, it returns the package name loaded.
 
-It traps any error with an eval and return L<perlfunc/undef> if an error occurred and sets an L</error> accordingly.
+It traps loading, version-checking and import exceptions, sets an L</error> and returns C<undef> in scalar context or an empty list in list context on failure, subject to the contextual error handling described in L</error>.
 
 Possible options are:
 
@@ -16100,7 +16112,7 @@ Possible options are:
 
 =item * C<caller>
 
-The package name of the caller. If this is not provided, it will default to the value provided with L<perlfunc/caller>
+The package name of the caller. If this is not provided, it will default to the value provided with L<perlfunc/caller>. Both the class and caller must be ordinary package names composed of ASCII identifiers separated by C<::>.
 
 =item * C<no_import>
 
@@ -16112,9 +16124,19 @@ This is the equivalent of doing:
 
 =item * C<version>
 
-The minimum version for this class to load. This value is passed directly to L<perlfunc/use>
+The minimum required version, passed directly to the class's C<VERSION()> method. The requirement is checked on every call that supplies it, including when the class is already loaded or its loading status is cached. The cache records only whether the class is loaded. A failed version check does not prevent a subsequent request for a satisfiable version. Version checks occur before any import.
+
+=item * C<force>
+
+Set to a true value to execute the loading path even when the class is already loaded. Perl's C<require> still honours C<%INC>; this does not reload a module from disk. The version requirement and C<no_import> are still respected.
+
+=item * C<no_warning>
+
+Suppress warnings during loading, version checking and importing.
 
 =back
+
+If no import arguments are provided, the default import is performed only when the loading path is taken. Explicit import arguments are passed unchanged on subsequent calls unless C<no_import> is true.
 
 =head2 _looks_like_path
 

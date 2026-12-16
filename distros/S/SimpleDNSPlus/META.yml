@@ -48,5 +48,5 @@ resources:
   homepage: https://github.com/Zarabozo/SimpleDNSPlus
   license: https://dev.perl.org/licenses/
   repository: https://github.com/Zarabozo/SimpleDNSPlus.git
-version: '4.00'
+version: '4.01'
 x_serialization_backend: YAML::XS version v0.902.0

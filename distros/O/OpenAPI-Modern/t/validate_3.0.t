@@ -120,7 +120,7 @@ info:
 paths: {}   # only required in 3.0
 components:
   schemas:
-    OAS_3.0_schema:
+    my_schema:
       anyOf:
         - minimum: 1
           maximum: 2
@@ -130,11 +130,60 @@ components:
           nullable: true
           format: binary
         - nullable: false
+        - nullable: true
         - type: string
           format: base64
-          example: foo
         - enum: [ foo ]
         - enum: [ foo, bar ]
+        - example: hello there
+        - xml:
+            attribute: true
+        - xml:
+            wrapped: true
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
   responses:
     responseA:
       description: ''    # only required up to 3.1
@@ -148,6 +197,8 @@ components:
             type: string
             format: binary
 YAML
+
+  is_equal([ $doc_3_0->errors ], [], 'no errors in the original 3.0 document');
 
   like(
     dies { $doc_3_0->upgrade('3.1.foo') },
@@ -179,18 +230,56 @@ info:
   version: 1.2.3
 components:
   schemas:
-    OAS_3.0_schema:
+    my_schema:
       anyOf:
         - exclusiveMinimum: 1
           exclusiveMaximum: 2
           type: [ string, 'null' ]
           contentMediaType: application/octet-stream
         - {}
+        - {}
         - type: string
           contentEncoding: base64
-          examples: [ foo ]
         - const: foo
         - enum: [ foo, bar ]
+        - example: hello there
+        - xml:
+            attribute: true
+        - xml:
+            wrapped: true
+        - minLength: 1
+          $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
   responses:
     responseA:
       description: ''    # only required up to 3.1
@@ -205,7 +294,7 @@ YAML
   );
 
   my $doc_3_1 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_1);
-  is_equal([ $doc_3_1->errors ], [], 'no errors in the converted 3.1 document');
+  is_equal([ $doc_3_1->errors ], [], 'no errors in the converted 3.0->3.1 document');
 
   bail_if_not_passing;
 
@@ -219,6 +308,10 @@ YAML
   my $expected_schema_3_2 = clone($schema_3_1);
   $expected_schema_3_2->{openapi} = SUPPORTED_OAD_VERSIONS->[-1];
   delete $expected_schema_3_2->{components}{responses}{responseA}{description};
+  splice $expected_schema_3_2->{components}{schemas}{my_schema}{anyOf}->@*, 6, 3,
+    { examples => [ 'hello there' ] },
+    { xml => { nodeType => 'attribute' } },
+    { xml => { nodeType => 'element' } };
 
   is_equal(
     my $schema_3_2 = $doc_3_0->upgrade('3.2'),
@@ -226,10 +319,66 @@ YAML
     'upgrade to from 3.0 to 3.2',
   );
 
+  my $doc_3_2 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_2);
+  is_equal([ $doc_3_2->errors ], [], 'no errors in the converted 3.0->3.2 document');
+
   is_equal(
-    $doc_3_1->upgrade('3.2'),
+    $schema_3_2 = $doc_3_1->upgrade('3.2'),
     $expected_schema_3_2,
     'upgrade to from 3.1 to 3.2',
+  );
+
+  $doc_3_2 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_2);
+  is_equal([ $doc_3_2->errors ], [], 'no errors in the converted 3.1->3.2 document');
+
+
+  $doc_3_0 = JSON::Schema::Modern::Document::OpenAPI->new(schema => decode_yaml(<<'YAML'));
+---
+openapi: 3.0.3
+info:
+  title: Test API
+  version: 1.2.3
+components:
+  responses:
+    default:              # this MUST NOT be removed
+      description: ''
+paths:
+  /foo:
+    get:
+      responses:          # this should be removed
+        default:
+          description: ''
+  /bar:
+    post:
+      responses:          # this could be removed, but we'll leave it
+        default:
+          description: ''
+        '2XX':
+          description: ''
+YAML
+
+  is_equal([ $doc_3_0->errors ], [], 'no errors in the original 3.0 document');
+
+  is_equal(
+    $schema_3_2 = $doc_3_0->upgrade('3.2'),
+    decode_yaml(<<'YAML'),
+openapi: 3.2.1
+info:
+  title: Test API
+  version: 1.2.3
+components:
+  responses:
+    default: {}
+paths:
+  /foo:
+    get: {}
+  /bar:
+    post:
+      responses:
+        default: {}
+        '2XX': {}
+YAML
+    'upgrading "responses" to from 3.0 to 3.2 removes all unnecessary fields',
   );
 };
 

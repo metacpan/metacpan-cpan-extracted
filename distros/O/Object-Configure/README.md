@@ -4,7 +4,7 @@ Object::Configure - Runtime Configuration for an Object
 
 ## Version
 
-0.27
+0.28
 
 ## Description
 
@@ -67,7 +67,7 @@ have to be worked out again.  See ["Caching parsed config files"](#caching-parse
 
 ### Before You Start
 
-- Perl 5.26 or later.
+- Perl 5.16 or later.
 - A parser for each config file format you use.  For YAML (`.yml`,
 `.yaml`) install [YAML::XS](https://metacpan.org/pod/YAML%3A%3AXS).  Without the right parser, a file is skipped
 with a warning.

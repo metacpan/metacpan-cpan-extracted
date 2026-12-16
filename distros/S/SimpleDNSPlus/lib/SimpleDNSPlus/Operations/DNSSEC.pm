@@ -9,7 +9,7 @@ use JSON::PP ();
 use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Operations;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 # Only the API v. 2 has anything about DNSSEC.
 SimpleDNSPlus::Operations->declare(

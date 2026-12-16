@@ -2,7 +2,7 @@ package DBIx::QuickORM::Debug;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -23,8 +23,10 @@ DBIx::QuickORM::Debug - What the ORM records with debug => 1.
 
 =head1 DESCRIPTION
 
-The record an ORM built with C<< debug => 1 >> keeps of who made a row hash
-stop being canonical, who marked it deleted, and who last cleared each table.
+This object holds the debugging records of an ORM built with C<< debug => 1 >>.
+For each row hash, it records which call made the hash stop being canonical
+and which call marked it deleted. For each table, it records which call last
+cleared it.
 The ORM shares it with its connection, lookup table, and row state.
 
 =head1 SYNOPSIS
@@ -49,7 +51,7 @@ Without C<debug>, the ORM builds no Debug object and C<< $orm->debug >> returns 
 
 =item 2.
 
-A reconnect keeps the same object, so its notes outlive the old lookup table.
+The ORM keeps the same Debug object when it reconnects, so the notes recorded before the reconnect are still available.
 
 =item 3.
 
@@ -65,7 +67,7 @@ For more details see L<DBIx::QuickORM/canon_status>.
 
 =item $frame = $debug->caller
 
-Returns the public call in progress as an arrayref, C<[$package, $file, $line, $method]>, or undef if there is none.
+Returns the public call in progress as an arrayref, C<[$package, $file, $line, $method]>. Returns undef if no public call is in progress.
 
 B<NOTES:>
 
@@ -73,14 +75,15 @@ B<NOTES:>
 
 =item 1.
 
-Each public method that may change canonical row data sets it while it runs, unless it is already set, so the outermost call is the one recorded. See C<with_caller()>.
+Each public method that may change canonical row data sets C<caller()> while the method runs, unless C<caller()> is already set, so the outermost call is the one recorded. See C<with_caller()>.
 
 =back
 
 =item @ret = $debug->with_caller(\@frame, sub { ... })
 
-Runs the code with C<caller> set to C<\@frame>, unless it is already set, and
-returns what the code returns, in the caller's context.
+Runs the code and returns its return value, in the context C<with_caller()>
+was called in. While the code runs, C<caller()> returns C<\@frame>, unless a
+frame was already set.
 
 B<Arguments:>
 
@@ -88,7 +91,7 @@ B<Arguments:>
 
 =item 1.
 
-\@frame - Required: C<[$package, $file, $line, $method]>, as C<< (caller(0))[0 .. 3] >> gives.
+\@frame - Required: C<[$package, $file, $line, $method]>, the first four values returned by C<caller(0)>.
 
 =item 2.
 
@@ -100,8 +103,8 @@ sub { ... } - Required: The work that may change canonical row data.
     $debug->with_caller([(caller(0))[0 .. 3]], sub { $orm->clear_cache('users') });
     my $who = $debug->last_clear('users');    # names this frame
 
-The faster, less safe form sets the slot with C<local>, as the distribution's
-own hot paths do. It skips a sub call, but reaches into the object's hash:
+A faster form sets the hash slot directly with C<local>. It saves a sub call,
+but it depends on the object's internal layout:
 
     local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
 
@@ -131,11 +134,11 @@ sub with_caller {
 =item $debug->note_decanon($cause, \%row_data)
 
 Records that the hash stopped being canonical, the cause (C<replaced> or
-C<cache_cleared>), and the C<caller> frame. Does nothing if the hash is undef.
+C<cache_cleared>), and the frame from C<caller()>. Does nothing if the hash is undef.
 
 =item $note = $debug->decanon(\%row_data)
 
-Returns the note as C<[$cause, $frame_or_undef]>, or undef if there is none.
+Returns the note recorded by C<note_decanon()> for the hash, as C<[$cause, $frame_or_undef]>. Returns undef if no note was recorded.
 
     my $debug = DBIx::QuickORM::Debug->new;
     my $data  = {id => 1, name => 'Ann'};
@@ -166,11 +169,11 @@ sub note_decanon {
 
 =item $debug->note_deleted(\%row_data)
 
-Records the C<caller> frame as the call that marked the hash deleted.
+Records the frame from C<caller()> as the call that marked the hash deleted.
 
 =item $frame = $debug->deleted_by(\%row_data)
 
-Returns that frame, or undef if there is none.
+Returns the frame recorded by C<note_deleted()> for the hash. Returns undef if the hash has no such note.
 
     my $debug = DBIx::QuickORM::Debug->new;
     my $data  = {id => 1, name => 'Ann'};
@@ -199,7 +202,8 @@ sub deleted_by { my $n = $_[0]->{+NOTES}->{$_[1]} or return undef; $n->{deleted_
 sub note_deleted {
     my $self = shift;
     my ($data) = @_;
-    $self->{+NOTES}->{$data}->{deleted_by} = $self->{+CALLER};    # a delete a rollback undid must not lend its frame to a later one
+    # a rolled-back delete must not pass its frame to a later delete
+    $self->{+NOTES}->{$data}->{deleted_by} = $self->{+CALLER};
     return;
 }
 
@@ -211,12 +215,14 @@ sub note_deleted {
 
 =item $debug->note_clear($table)
 
-Records the C<caller> frame as the call that cleared everything, or one
+Records the frame from C<caller()> as the call that cleared everything, or one
 table.
 
 =item $frame = $debug->last_clear($table)
 
-Returns the call that last cleared the table or everything, or undef.
+Returns the frame of the most recent call that cleared the table, either alone
+or as part of clearing everything. Returns undef if no clear was recorded, or
+if the most recent clear happened with no call in progress.
 
     my $debug = DBIx::QuickORM::Debug->new;
     {

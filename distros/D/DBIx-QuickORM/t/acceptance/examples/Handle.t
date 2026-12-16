@@ -259,7 +259,7 @@ do_for_pg {
     {
         my $fresh = $orm->handle('users')->no_cache;
         my @seen  = $fresh->all;                       # as fetched, not canonical
-        my $user  = $fresh->find($id);                 # find still gives the canonical row
+        my $user  = $fresh->find($id);                 # find still returns the canonical row
 
         my @canon = $fresh->cache->all;                # canonical rows
 

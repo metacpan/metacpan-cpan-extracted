@@ -12,7 +12,7 @@ use Test::More;
 # cannot do is worse than no page.
 
 my $PAGE     = 'lib/SimpleDNSPlus/Compatibility.pod';
-my @VERSIONS = qw(5.0 5.2 5.3 6.0 8.0 9.1);
+my @VERSIONS = qw(5.0 5.1 5.2 5.3 6.0 8.0 9.1);
 my $ZONE     = 'example.com';
 my %ADDRESS  = (Name => "www.$ZONE", Type => 'A', Data => '192.0.2.1');
 

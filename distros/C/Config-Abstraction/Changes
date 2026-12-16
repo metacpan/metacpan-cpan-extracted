@@ -1,5 +1,18 @@
 Revision history for Config::Abstraction - Merge and manage configuration data from different sources
 
+0.46	Tue Dec 15 10:18:42 AM EST 2026
+	[ Behaviour Changes ]
+	- The minimum Perl is 5.10.0 again (was 5.26.0).
+	- TOML::Tiny is only a prerequisite from Perl 5.18, which it needs.
+	  On older perls TOML files are skipped unless you install it.
+	- MIME::Base64 3.11 or later is required: encode_base64url and
+	  decode_base64url are missing from the 3.08 that Perl 5.10 ships, so
+	  encrypting and decrypting values failed there.
+
+	[ Bug Fixes ]
+	- An include that does not exist is now skipped with a warning on Perl
+	  5.10 on Windows too: Cwd::abs_path() died there on a missing file.
+
 0.45	Thu Dec  3 09:15:09 PM EST 2026
 	[ Behaviour Changes ]
 	- The minimum Perl is now 5.26.0 (was 5.10.0).  Params::Validate::Strict 0.40

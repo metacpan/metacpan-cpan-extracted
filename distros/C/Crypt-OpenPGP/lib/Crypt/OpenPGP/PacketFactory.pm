@@ -2,7 +2,7 @@ package Crypt::OpenPGP::PacketFactory;
 use strict;
 use warnings;
 
-our $VERSION = '1.23'; # VERSION
+our $VERSION = '1.24'; # VERSION
 
 use Crypt::OpenPGP::Constants qw( :packet );
 use parent qw( Crypt::OpenPGP::ErrorHandler );

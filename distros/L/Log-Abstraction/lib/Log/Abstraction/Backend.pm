@@ -6,7 +6,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '0.42';
+our $VERSION = '0.43';
 
 # Carp and croak from a backend report the code that called Log::Abstraction,
 # not Log::Abstraction itself.  The subclasses trust this package through
@@ -26,7 +26,7 @@ Log::Abstraction::Backend - base class of the Log::Abstraction backends
 
 =head1 VERSION
 
-0.42
+0.43
 
 =head1 DESCRIPTION
 

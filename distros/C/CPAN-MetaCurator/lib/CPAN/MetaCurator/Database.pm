@@ -17,10 +17,17 @@ use Data::Dumper::Concise; # For Dumper().
 use File::Spec;
 use File::Slurper 'read_lines';
 
+use HTML::Escape 'escape_html';
+
 use Mew;
 use Mojo::JSON qw/from_json/;
 
+use Switch::Declare;		# For switch.
+use Syntax::Keyword::Match;	# For match.
+
 use Text::CSV::Encoded;
+
+use Tree::DAG_Node;
 
 has -column_names => (ArrayRef, default => sub{return []}, chained => 1);
 
@@ -48,7 +55,165 @@ has -pad => (HashRef, default => sub{return {} }, chained => 1);
 
 has -time_option => (Str, default => sub{return ''}, chained => 1);
 
-our $VERSION = '1.34';
+our $leaf_id;
+
+our %seen;
+
+our $VERSION = '1.35';
+
+# --------------------------------------------------
+
+sub build_dag_item
+{
+	my($self, $item, $token) = @_;
+
+	my(@components);
+	my($text, $type);
+
+	@components	= split(' - ', $token);
+	$text		= ($#components < 1) ? $components[0] : $components[1];
+	$type		= switch ($components[0])
+	{
+		case /^\[?\[?[A-Za-z]+\d?\d?\]?\]?$/	{'topic'}
+		case /^http/							{'uri'}
+		default									{'text'}
+	};
+
+	match ($type : eq)
+	{
+		case('topic')	{
+							$$item{text} = ($components[0] =~ /^\[?\[?([A-Za-z]+\d?\d?)\]?\]?$/) ? $1 : $components[0];
+							$$item{text} = "[Topic] <button class='btn btn-info'>$$item{text}</button>"
+						}
+		case('uri')		{$$item{text} = "<a href = '" . escape_html($components[0]) . "' target = '_blank'>$text</a>"}
+		case('text')	{$$item{text} = $token}
+	}
+
+	return Tree::DAG_Node -> new({name => $$item{text}, attributes => {id => ++$leaf_id, description => '', uri => $$item{text}} });
+
+} # End of build_dag_item.
+
+# --------------------------------------------------
+
+sub build_dag_tree
+{
+	my($self, $daughter, $pad, $topic) = @_;
+	my(@lines)		= split(/\n/, $$topic{text});
+	@lines			= grep{length} map{s/^\s+//; s/:\s*$//; $_} @lines;
+	my($index)		= -1;
+
+	my(%inside, $item);
+	my($leaf, $line, $line_count);
+	my($module);
+	my(%node_type, $note, $note_count);
+	my(@pre_pre);
+	my($see_also_root);
+	my($token);
+
+	$inside{pre_pre}	= false;
+	$inside{see_also}	= false;
+	$item				= {description => '', href => '', id => 0, text => '', uri => ''};
+
+	while ($index < $#lines)
+	{
+		$index++;
+
+		$line	= $lines[$index];
+		$token	= ($line =~ /^o (.+)/) ? $1 : '';
+
+		$self -> logger -> debug("Processing line $index: <$line>. token: $token");
+
+		# If the topic is ChangeLog[12]:
+		# $token ne '':
+		# a. V 1.23 many times
+		# Else it's a normal topic:
+		# $token ne '':
+		# a. See also
+		# b. An acronym
+		# Otherwise:
+		# c. A description
+		# d. A href
+		# e. <pre>
+		# f. </pre>
+
+		if ($token =~ /See also/)
+		{
+			$inside{see_also}	= true;
+			$see_also_root		= Tree::DAG_Node -> new({name => '&#8853; See also', attributes => {id => ++$leaf_id, description => '', uri => ''} });
+
+			$daughter -> add_daughter($see_also_root);
+		}
+		elsif ($token)
+		{
+			$inside{see_also}	= false;
+			$line_count			= 0;
+			$module				= $token;
+			$note_count			= 0;
+
+			$self -> gather_statistics(\%node_type, $pad, $module, $topic);
+
+			if (! $seen{$module} && ($$topic{title} ne 'Acronyms') )
+			{
+				$seen{$module} = $self -> insert_hashref('modules', {name => $module});
+			}
+		}
+		elsif ($line =~ /<pre>/)
+		{
+			# Fix me. What happens if there are 2 sets of <pre>...</pre> within 1 topic?
+
+			$inside{pre_pre} = true;
+		}
+		elsif ($line =~ m|</pre>|)
+		{
+			$inside{pre_pre} = false;
+		}
+		elsif ($inside{pre_pre})
+		{
+		}
+		else
+		{
+			$line_count++;
+
+			$token = ($line =~ /^- (.+)/) ? $1 : '';
+
+			if ($inside{see_also})
+			{
+				# Fix me. References to topics can be forward references.
+
+				$leaf = $self -> build_dag_item($item, $token);
+
+				$see_also_root -> add_daughter($leaf);
+			}
+			elsif ( ($line_count == 1) && ($$topic{title} !~ /ChangeLog/) )
+			{
+				$$item{description} = $token;
+			}
+			elsif ( ($line_count == 2) && ($$topic{title} !~ /ChangeLog/) )
+			{
+				$$item{text}	= $token; # Module name.
+				$leaf			= Tree::DAG_Node -> new({name => $module, attributes => {id => ++$leaf_id, description => $$item{description}, uri => $$item{text}} });
+
+				$daughter -> add_daughter($leaf);
+			}
+			else
+			{
+				$note_count++;
+
+				if ($note_count == 1)
+				{
+					$note = Tree::DAG_Node -> new({name => "&#8853; Notes for: $module", attributes => {id => ++$leaf_id, description => '', uri => ''} });
+
+					$daughter -> add_daughter($note);
+				}
+
+				$leaf = $self -> build_dag_item($item, $token);
+
+				$note -> add_daughter($leaf);
+			}
+		}
+	}
+
+} # End of build_dag_tree.
 
 # -----------------------------------------------
 
@@ -130,21 +295,69 @@ sub build_pad
 
 # -----------------------------------------------
 
-sub get_special_para_names_regexp
+sub build_tree
+{
+	my($self, $pad)	= @_;
+	my($origin)		= shift @{$$pad{topics} }; # I.e.: {id => 1, parent_id => 1, text => 'Root', title => 'MetaCurator'}.
+	$leaf_id		= 0;
+	my(@regexps)	= $self -> get_special_names_regexps($pad);
+	my($root)		= Tree::DAG_Node -> new({name => $$origin{title}, attributes => {id => $leaf_id, description => 'Root'} });
+
+	my($daughter);
+
+	for my $topic (@{$$pad{topics} })
+	{
+		# Skip FAQ|...|TiddlyWikis.
+		# See data/cpan.metacurator.constants.csv.
+
+		if ($$topic{title} =~ $regexps[0])
+		{
+			$self -> logger -> warn("Skipping paragraph: $1 [4: inside build_tree()]");
+
+			next;
+		}
+
+		$daughter = Tree::DAG_Node -> new({name => $$topic{title}, attributes => {id => ++$leaf_id, description => 'Topic'} });
+
+		$root -> add_daughter($daughter);
+
+		$self -> build_dag_tree($daughter, $pad, $topic);
+	}
+
+	return $root;
+
+} # End of build_tree.
+
+# -----------------------------------------------
+
+sub get_special_names_regexps
 {
 	my($self, $pad)		= @_;
 	$$pad{constants}	= $self -> read_table('constants');
 
-	my($special_para_names);
+	my(@regexps);
 
 	for my $row (@{$$pad{constants} })
 	{
-		$special_para_names = $$row{value} if ($$row{name} eq 'special_para_names');
+		# Resist the urge to sort the constants & make this a loop 0 .. 2. I could not get it to work.
+
+		if ($$row{name} =~ /special_names_0/)
+		{
+			$regexps[0] = qr/($$row{value})/o;
+		}
+		elsif ($$row{name} =~ /special_names_1/)
+		{
+			$regexps[1] = qr/($$row{value})/o;
+		}
+		elsif ($$row{name} =~ /special_names_2/)
+		{
+			$regexps[2] = qr/($$row{value})/o;
+		}
 	}
 
-	return qr/($special_para_names)/o;
+	return @regexps;
 
-} # End of get_special_para_names_regexp.
+} # End of get_special_names_regexps.
 
 # -----------------------------------------------
 
@@ -239,6 +452,28 @@ sub init_metapackager_db
 	$self -> logger -> info("Database.init_metapackager_db(). Connected to $dsn[0]");
 
 } # End of init_metapackager_db.
+
+# -----------------------------------------------
+
+sub populate_modules_table
+{
+	my($self, $module_names)	= @_;
+	my($table_name)				= 'modules';
+	my($record_count)			= 0;
+	my($record)					= {};
+
+	for (sort keys %$module_names)
+	{
+		$record_count++;
+
+		$$record{name} = $_;
+
+		$self -> insert_hashref($table_name, $record);
+	}
+
+	$self -> logger -> info("Populated '$table_name'. Record count: $record_count");
+
+}	# End of populate_modules_table.
 
 # -----------------------------------------------
 

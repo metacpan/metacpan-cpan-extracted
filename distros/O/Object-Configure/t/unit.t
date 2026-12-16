@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test::Most;
-use Test::Mockingbird 0.10;
+use Test::Mockingbird 0.14;	# mock_core() of fork(): 0.13 croaks "cannot build CORE::fork delegator"
 use File::Temp qw(tempdir);
 use File::Spec;
 use Readonly;
@@ -1168,6 +1168,24 @@ subtest 'Global state: no public routine touches $@, $!, $_ or alarm()' => sub {
 	done_testing();
 };
 
+# Strategy: a SIGCHLD handler makes the watcher's exit interrupt
+# disable_hot_reload()'s select(), which sets $! to EINTR.  Haiku does this
+# without a handler (CPAN Testers report 711f220e); a handler reproduces it
+# on Linux.
+subtest 'disable_hot_reload() - $! survives an interrupted poll' => sub {
+	SKIP: {
+		skip 'No hot reload on Windows', 1 if $^O eq $CFG{windows};
+		local %Object::Configure::_config_watchers = ();
+		local $SIG{CHLD} = sub { };
+		Object::Configure::enable_hot_reload(interval => $CFG{idle_interval});
+		local $! = EINVAL;
+		Object::Configure::disable_hot_reload();
+		my $errno = $! + 0;
+		is($errno, EINVAL, '$! still EINVAL after a SIGCHLD');
+	}
+	done_testing();
+};
+
 # ---------------------------------------------------------------------------
 # register_object() - SIGUSR1 daisy chaining and teardown
 # ---------------------------------------------------------------------------
@@ -1346,8 +1364,8 @@ subtest 'reload_config() - ancestors re-merged, files parsed once per pass' => s
 subtest 'configure() - cache argument validated' => sub {
 	my $ok = 1;
 	foreach my $bad ({}, bless({}, 'Unit::NoSet'), 'CHI') {
-		$ok = throws_ok { Object::Configure::configure('Unit::BadCache', { cache => $bad }) }
-			croak_re($MSG{bad_cache}), 'rejected: ' . (ref($bad) || 'string') && $ok;
+		$ok = throws_ok(sub { Object::Configure::configure('Unit::BadCache', { cache => $bad }) },
+			croak_re($MSG{bad_cache}), 'rejected: ' . (ref($bad) || 'string')) && $ok;
 	}
 	covered('msg_configure_bad_cache', $ok);
 

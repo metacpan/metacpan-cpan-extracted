@@ -2,7 +2,7 @@ package DBIx::QuickORM::Exception::DB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Object::HashBase qw{
     <kind
@@ -25,8 +25,8 @@ DBIx::QuickORM::Exception::DB - A classified database error.
 
 =head1 DESCRIPTION
 
-The exception thrown for every error the database reports on the ORM's
-handle. Use it to tell what went wrong and whether a retry may help.
+This exception is thrown when the database reports an error on the ORM's handle. Use it to tell
+what went wrong and whether a retry may help.
 
 =head1 SYNOPSIS
 
@@ -81,7 +81,7 @@ The kind is one of C<deadlock>, C<serialization_failure>, C<lock_timeout>, C<uni
 
 =item $sqlstate = $err->state
 
-Returns the SQLSTATE code the driver reported, as a string, or undef if it reported none.
+Returns the SQLSTATE code reported by the driver, as a string. Returns undef if the driver did not report a code.
 
 B<NOTES:>
 
@@ -103,11 +103,11 @@ Returns the driver's error text, which DBI returns from C<errstr()>.
 
 =item $sql = $err->statement
 
-Returns the SQL the handle last ran, as a string, or undef if DBI does not know it.
+Returns the SQL last run on the DBI handle, as a string, or undef if DBI does not know it.
 
 =item $text = $err->message
 
-Returns the full error message DBI reported, as a string.
+Returns the full error message reported by DBI, as a string.
 
 B<NOTES:>
 
@@ -115,7 +115,7 @@ B<NOTES:>
 
 =item 1.
 
-The exception stringifies to this message. It defaults to C<errstr>, or to C<Unknown database error> when there is no C<errstr>.
+The exception stringifies to this message. The default message is the text from C<errstr()>. If there is no error text, the default is C<Unknown database error>.
 
 =back
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -22,13 +22,12 @@ with 'DBIx::QuickORM::Role::Row';
 
 =head1 NAME
 
-DBIx::QuickORM::AggregateRow - A computed row that knows its fields' types and foreign keys.
+DBIx::QuickORM::AggregateRow - A computed row whose fields keep their types and foreign keys.
 
 =head1 DESCRIPTION
 
-The row a grouped or computed handle returns, unless C<row_class()>,
-C<data_only()>, or C<bare()> are set on the handle. Its fields are
-computed and belong to no table. An aggregate row has all the metadata needed
+An aggregate row is one row returned by a grouped or computed handle. Its fields
+are computed and belong to no table. An aggregate row has all the metadata needed
 for fields and foreign keys to work. In the hashref from C<TO_JSON()>, each
 typed value is converted by C<TO_JSON()> on its column's type, and each untyped
 value is as it was read.
@@ -87,7 +86,7 @@ B<NOTES:>
 
 =item 1.
 
-Maps each field name to its metadata. The keys are C<orm_type>, C<db_type>, C<type>, C<size>, C<affinity>, and C<fk>, each present only when known.
+Each field's metadata is a hashref with the keys C<orm_type>, C<db_type>, C<type>, C<size>, C<affinity>, and C<fk>. Each key is present only when known.
 
 =back
 
@@ -182,8 +181,9 @@ sub inflated_field { ($_[0]->inflated_fields($_[1]))[0] }
 
 =item @values = $row->fields(@names)
 
-The same as C<inflated_field()> and C<inflated_fields()>, unless a subclass
-overrides them.
+Returns field values, inflated through each field's type. A subclass may
+override C<field()> and C<fields()> to return another form. C<inflated_field()>
+and C<inflated_fields()> still return the inflated values.
 
     my $count = $stat->field('posts');
     my ($posts, $top) = $stat->fields('posts', 'top');
@@ -199,7 +199,7 @@ sub field {
     return $self->inflated_field(@_) if ref($_[0]) || !($DIRECT{ref $self} // $self->_direct_columns);
 
     my ($name) = @_;
-    local $_ = $name;    # as the map in inflated_fields set it, so nothing this calls can change the caller's $_
+    local $_ = $name;    # _inflated_value() sees the field name in $_ on every path, and local keeps the caller's $_
     my $column = $self->{+COLUMNS}->{$name} // croak "The aggregate row has no field '" . ($name // 'undef') . "'";
     return $self->{+ROW_DATA}->{$name} unless $column->{orm_type};
     return ($self->_inflated_value($name, $column))[0];
@@ -266,7 +266,7 @@ sub raw_fields {
 
 =item $h = $row->follow_fk($other_table, via => {$field => $other_field})
 
-Returns a handle on the rows of C<$other_table> that a field's foreign key reaches.
+Returns a handle on the rows of C<$other_table> referenced by a field's foreign key.
 
 B<Arguments:>
 
@@ -280,7 +280,7 @@ $other_table - Required: The table to follow to.
 
 =over 4
 
-=item * link => {$field => $other_field} - Optional: Which field's key to follow, when several reach C<$other_table>.
+=item * link => {$field => $other_field} - Optional: The field whose foreign key to follow. Required when more than one field has a foreign key to C<$other_table>.
 
 =item * via => {$field => $other_field} - Optional: Follow a field that has no foreign key, such as one made by C<sql()>.
 
@@ -340,7 +340,7 @@ sub follow_fk {
         croak "'via' names '$column', which is not a field of the aggregate row"           unless $columns->{$column};
         croak "The table '$other' is not in the database map"                               unless $self->{+ORM}->db_map->table_ref($other);
         croak "'via' names '" . ($field // 'undef') . "', which is not a field of '$other'" unless defined($field) && $self->{+ORM}->db_map->field($other, $field);
-        return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}});
+        return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}}, 1);
     }
 
     my @links = map {
@@ -360,7 +360,7 @@ sub follow_fk {
     croak "More than one field of the aggregate row has a foreign key to '$other'. Choose one with 'link'" if @links > 1;
 
     my ($column, $field) = @{$links[0]};
-    return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}});
+    return $self->{+ORM}->_fk_handle($other, {$field => $self->{+ROW_DATA}->{$column}}, 1);
 }
 
 sub _direct_columns {
@@ -383,7 +383,8 @@ sub _column {
     return $self->{+COLUMNS}->{$name} // croak "The aggregate row has no field '" . ($name // 'undef') . "'";
 }
 
-# The read and construction methods as loaded, for _direct_columns and _bless_ok.
+# %ORIG holds the read and construction methods as defined at load time. _direct_columns() and _bless_ok() compare a
+# subclass's methods against them to tell whether the subclass overrides any.
 %ORIG = (
     (map { $_ => __PACKAGE__->can($_) } qw/inflated_field inflated_fields _column row_data new init/),
     _inflated_value => DBIx::QuickORM::Role::Row->can('_inflated_value'),
@@ -392,6 +393,18 @@ sub _column {
 1;
 
 __END__
+
+=head1 NOTES
+
+=over 4
+
+=item 1.
+
+A grouped or computed handle returns hashrefs instead of aggregate rows if the
+table's row class is undef, or if C<data_only()> or C<bare()> is set on the
+handle. Set C<row_class()> on the handle to get another class.
+
+=back
 
 =head1 ROW METHODS NOT SUPPORTED
 
@@ -418,6 +431,10 @@ These methods do not work on aggregate rows.
 =item * C<< $row->insert_fk >>
 
 =item * C<< $row->insert_many_fk >>
+
+=item * C<< $row->load >>
+
+=item * C<< $row->load_all >>
 
 =item * C<< $row->set_row_data >>
 

@@ -116,11 +116,11 @@ Object::Configure - Runtime Configuration for an Object
 
 =head1 VERSION
 
-0.27
+0.28
 
 =cut
 
-our $VERSION = '0.27';
+our $VERSION = '0.28';
 
 =head1 DESCRIPTION
 
@@ -208,7 +208,7 @@ have to be worked out again.  See L</Caching parsed config files>.
 
 =over 4
 
-=item * Perl 5.26 or later.
+=item * Perl 5.16 or later.
 
 =item * A parser for each config file format you use.  For YAML (C<.yml>,
 C<.yaml>) install L<YAML::XS>.  Without the right parser, a file is skipped
@@ -1655,6 +1655,11 @@ sub disable_hot_reload {
 	# 9 (SIGKILL), whichever stopped the watcher.
 	local $?;
 
+	# kill(), waitpid() and select() set $!.  On Linux the poll loop leaves
+	# it alone, but on Haiku the watcher's SIGCHLD interrupts select() and
+	# leaves EINTR in the caller's $!.
+	local $!;
+
 	## MUTANT_SKIP_BEGIN
 	if(my $pid = $_config_watchers{pid}) {
 		# SECURITY (S3 - PID safety):
@@ -1676,7 +1681,9 @@ sub disable_hot_reload {
 			my $kid;
 			# (De Morgan: "until reaped or out of time" is "while running and time left")
 			while(($kid = waitpid($pid, WNOHANG)) == 0 && time() < $deadline) {
-				select undef, undef, undef, $POLL_SLEEP;
+				# "+ 0": before Perl 5.20 select() does not read a tied
+				# (Readonly) timeout, sees undef and blocks for ever
+				select undef, undef, undef, $POLL_SLEEP + 0;
 			}
 
 			# Premise: the loop only ends with $kid == 0 when the deadline passed.

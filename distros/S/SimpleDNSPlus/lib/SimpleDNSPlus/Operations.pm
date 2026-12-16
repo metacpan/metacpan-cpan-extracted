@@ -6,7 +6,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 # Where each operation can be asked for: the first version of the server that has it in
 # each API. The classes under SimpleDNSPlus::Operations declare their own as they are
@@ -69,7 +69,7 @@ SimpleDNSPlus::Operations - Which server versions have each operation
 
   my @operations = SimpleDNSPlus::Operations->names;
 
-  my $needed = SimpleDNSPlus::Operations->needed_version('zone_groups', 'v1');    # 5.2
+  my $needed = SimpleDNSPlus::Operations->needed_version('zone_groups', 'v1');    # 5.1
 
 =head1 DESCRIPTION
 
@@ -88,7 +88,7 @@ loaded, and L<SimpleDNSPlus> loads them all, so the table is whole once that mod
 
   SimpleDNSPlus::Operations->declare(
     zones       => { v1 => '5.0', v2 => '8.0' },
-    zone_groups => { v1 => '5.2', v2 => '8.0' },
+    zone_groups => { v1 => '5.1', v2 => '8.0' },
   );
 
 Adds operations to the table: for each name, the first version of the server that has it

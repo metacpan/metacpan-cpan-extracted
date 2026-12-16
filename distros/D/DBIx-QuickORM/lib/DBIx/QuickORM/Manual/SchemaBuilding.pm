@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::SchemaBuilding;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 =pod
 
@@ -21,7 +21,7 @@ writing schema SQL by hand.
 =head1 A ONE-MODULE ORM
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
-documentation uses. That page defines it the same way.
+documentation uses. That page defines the schema in the form shown below.
 
 =for highlighter language=perl
 
@@ -73,7 +73,7 @@ Create the schema and use it:
             user => $user,
             pass => $pass,
         },
-        deploy      => 1,
+        build_schema => 1,
     );
     $blog->insert(users => {email => 'Boss@Example.com', role => 'admin'});
     my @admins = $blog->handle('admins')->all;
@@ -127,7 +127,7 @@ The definitions only produce SQL. Once the tables exist, the ORM learns them by 
 
 =item 2.
 
-Over a database that already exists, the ORM ignores the definitions. An offline ORM is the exception (see L</OFFLINE>).
+Over a database that already exists, the ORM ignores the definitions. An offline ORM is the exception (see L</OFFLINE ORMS>).
 
 =item 3.
 
@@ -135,7 +135,7 @@ A C<schema> block runs only when schema building needs it, once, so it does not 
 
 =item 4.
 
-Only PostgreSQL has C<citext>, the extension and the column type. A portable ORM gives both per database: C<schema_header postgresql =E<gt> ...> for the extension, C<< db_type => {postgresql => 'citext', any => 'text'} >> for the column.
+Only PostgreSQL has C<citext>, both the extension and the column type. To keep an ORM portable, set both per database. Use C<schema_header postgresql =E<gt> ...> for the extension. Use C<< db_type => {postgresql => 'citext', any => 'text'} >> for the column.
 
 =back
 
@@ -171,7 +171,7 @@ B<NOTES:>
 
 =item 1.
 
-Without C<tables>, classes directly under the ORM class's namespace load as its table classes.
+By default, the classes directly under the ORM class's namespace are loaded as its table classes. The C<tables> keyword changes where the ORM looks.
 
 =item 2.
 
@@ -182,7 +182,7 @@ Schema building calls them columns, and the ORM calls them fields. A column defi
 =head2 Columns
 
     column id    => sub { db_type 'integer'; primary_key; identity };    # keywords
-    column email => {    # the same as keys
+    column email => {    # the same keywords, as hash keys
         db_type  => 'citext',
         not_null => 1,
         unique   => 1,
@@ -193,7 +193,7 @@ Schema building calls them columns, and the ORM calls them fields. A column defi
 
 =item * C<db_type $type> - The type as the database spells it.
 
-=item * C<type $type> - The field's type class in the ORM, which can also pick the column type.
+=item * C<type $type> - The field's type class in the ORM. Without C<db_type>, the column type comes from this class.
 
 =item * C<not_null>, C<primary_key>, C<identity>, C<unique>, C<indexed> - Flags. C<identity> and C<indexed> also take a value per database (L</Per-database values>, L</Indexes>).
 
@@ -223,7 +223,7 @@ In the hashref, a flag takes a true value, and C<references> takes an arrayref, 
 
 =item 2.
 
-If C<references> names no column, it points at the column of the same name.
+If you leave the column out of C<references>, the key points at the column with the same name.
 
 =item 3.
 
@@ -242,9 +242,9 @@ DuckDB has no foreign key actions, so the build croaks there if you give one.
         column ord => sub { db_type 'integer'; unique; identity };
     };
 
-C<identity> on a column beside the primary key numbers new rows on every
-database. SQLite numbers only its rowid, so there the table comes with a
-helper table and a trigger:
+A column that is not the primary key can take C<identity> too. Every database
+then numbers new rows in that column. SQLite numbers only its rowid, so there
+the table comes with a helper table and a trigger:
 
 =for highlighter language=sql
 
@@ -278,9 +278,7 @@ The trigger never reuses a number, even after the newest row is deleted. If you 
 
 =item 2.
 
-SQLite's C<RETURNING> reports a row before the trigger runs, so on SQLite the rows C<insert()> and C<insert_many()> return do not hold the number yet. The first read of the column fetches it. With C<< data => 1 >> or C<data_only()> the column is not in the returned hash. If the table has no primary key, the row cannot read the number back.
-
-Each such column costs one query on its first read, even when you gave its value. A table with two of them fetches each on its own first read.
+On SQLite, a row returned by C<insert()> or C<insert_many()> does not hold the number yet. The ORM fetches it with one extra query the first time you read the column, even if you gave the value yourself. Each such column costs its own query. With C<< data => 1 >> or C<data_only()> the column is left out of the returned hash. If the table has no primary key, the number cannot be fetched through the row.
 
 =item 3.
 
@@ -288,7 +286,7 @@ On SQLite the column cannot be C<NOT NULL>, and an identity column in the primar
 
 =item 4.
 
-On MySQL and MariaDB the column must be a key, such as a unique one.
+On MySQL and MariaDB the column must be a key, such as a unique key.
 
 =back
 
@@ -343,7 +341,7 @@ If C<foreign_key> has no C<columns>, it points at the columns of the same names.
         };
     };
 
-C<indexed> names the index C<TABLE_COLUMN_idx>. Both C<indexed> and
+An index made by the C<indexed> keyword is named C<TABLE_COLUMN_idx>. Both C<indexed> and
 C<add_index> take entries per dialect. Each entry is options, undef for no
 index on that database, or a whole statement as SQL.
 
@@ -361,7 +359,7 @@ C<using> takes an index type, or SQL for everything after C<USING>.
 
 =item 3.
 
-The ORM does not check index SQL. If the build fails, the error names the statement.
+The ORM does not check index SQL. If the build fails, the error message includes the failed statement.
 
 =item 4.
 
@@ -379,7 +377,7 @@ On MySQL and MariaDB, indexes go inside C<CREATE TABLE>, except whole statements
             postgresql => 'WITH (fillfactor = 70)';
     };
 
-C<table_options()> adds SQL after the closing parenthesis of C<CREATE TABLE>,
+C<table_options> adds SQL after the closing parenthesis of C<CREATE TABLE>,
 per dialect. On MySQL and MariaDB this table is created as:
 
 =for highlighter language=sql
@@ -400,11 +398,11 @@ B<NOTES:>
 
 =item 1.
 
-If a dialect has no entry, or an undef one, the table gets no options there.
+If a dialect has no entry, or its entry is undef, the table gets no options on that database.
 
 =item 2.
 
-You cannot use C<table_options()> on a table given as SQL. Put the options in its SQL.
+You cannot use C<table_options> on a table given as SQL. Put the options in its SQL.
 
 =back
 
@@ -426,7 +424,7 @@ You cannot use C<table_options()> on a table given as SQL. Put the options in it
             duckdb     => 'nocase',
         },
     };
-    column uuid => sub { type 'UUID' };    # the type picks the column type
+    column uuid => sub { type 'UUID' };    # no db_type: the column type comes from the type class
     column run => {
         db_type  => 'bigint',
         unique   => 1,
@@ -434,8 +432,7 @@ You cannot use C<table_options()> on a table given as SQL. Put the options in it
     };
 
 Keys are C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>,
-C<any_mysql> (MySQL and MariaDB), and C<any>. The ORM uses the entry for the
-exact dialect first, then C<any_mysql>, then C<any>.
+C<any_mysql> (MySQL and MariaDB), and C<any>. The entry for the exact dialect is used first, then C<any_mysql>, then C<any>.
 
 Collation names per database:
 
@@ -471,7 +468,7 @@ The build croaks if a C<collate> or C<identity> hash has no entry for the dialec
         schema_sql any => undef;    # no audit table elsewhere
     };
 
-C<depends> names the tables the SQL references, so they are created first.
+List the tables referenced by the SQL in C<depends>, so that they are created first.
 
 B<NOTES:>
 
@@ -483,7 +480,7 @@ The build croaks for a dialect with no entry. With an undef entry, it builds wit
 
 =item 2.
 
-An undef entry needs C<elective>, so C<new()> skips the missing table instead of croaking.
+If a table has an undef entry for a dialect, also mark the table C<elective>, so C<new()> skips the missing table instead of croaking.
 
 =item 3.
 
@@ -506,8 +503,9 @@ A table takes C<schema> or C<schema_sql>, not both.
         };
     };
 
-Outside any block, C<enum> defines an enum for the ORM class whose name is
-the nearest prefix of the package's name, or for the class given as the first
+C<enum> also works outside any block, in a package under the ORM class. The
+enum then belongs to the closest ORM class at or above the package, such as
+C<My::Blog> for C<My::Blog::Enums>. To choose the ORM class yourself, pass it as the first
 argument:
 
     package My::Blog::Enums;
@@ -558,8 +556,9 @@ Each ORM class has its own enums. Use an enum from another ORM class with C<enum
         };
     };
 
-C<view> takes the same forms as C<table>. C<view_sql> takes SQL per dialect,
-like C<schema_sql>, and C<depends> names the tables and views it reads.
+C<view> takes a sub or a C<schema> block, in the C<orm> block or in a class of
+its own. C<view_sql> takes the view's SQL for each dialect. List the tables
+and views read by that SQL in C<depends>.
 
 =head2 From a handle
 
@@ -592,7 +591,7 @@ The handle's binds are written into the view's SQL.
 
 =item 2.
 
-If a view column comes from a table's field, it keeps what the ORM knows about that field. Give any other column its type in C<columns>.
+If a view column comes from a table's field, it keeps the type and other details of that field. Give any other column its type in C<columns>.
 
 =item 3.
 
@@ -604,7 +603,7 @@ C<new()> croaks when the database has a table with the view's name.
 
 =item 5.
 
-Key and other scan overrides go in the C<view> sub, so they apply over an existing database too.
+Put key and other scan overrides in the C<view> sub, so they apply over an existing database too.
 
 =back
 
@@ -626,7 +625,7 @@ Key and other scan overrides go in the C<view> sub, so they apply over an existi
 
 =over 4
 
-=item * C<setting> - Runs C<SET>, or C<PRAGMA> on SQLite, on the connection that builds the schema. With C<< deploy => 1 >> that is the ORM's connection, so the setting stays in effect.
+=item * C<setting> - Runs C<SET>, or C<PRAGMA> on SQLite, on the connection that builds the schema. With C<< build_schema => 1 >> that is the ORM's connection, so the setting stays in effect.
 
 =item * C<extension> - Runs C<CREATE EXTENSION IF NOT EXISTS> on PostgreSQL, or C<INSTALL> and C<LOAD> on DuckDB. The build croaks on other databases.
 
@@ -659,7 +658,7 @@ These use C<My::ORM> from L<DBIx::QuickORM::Manual::DocSchema>.
             user => $user,
             pass => $pass,
         },
-        deploy      => 1,
+        build_schema => 1,
     );
 
 Or without making an ORM:
@@ -700,9 +699,9 @@ They run no transaction. If a statement fails, the build croaks and leaves what 
     my $one  = My::ORM->build_sql(dialect => 'sqlite', tables => ['users']);
     my $nice = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
 
-No database is needed. Without a version, it writes SQL for the newest version.
+No database is needed. The default C<version> is the newest version of the database.
 
-=head1 OFFLINE
+=head1 OFFLINE ORMS
 
     my $orm = My::ORM->offline(dialect => 'postgresql', version => '17');
     my $map = My::ORM->db_map_from_schema(dialect => 'sqlite');
@@ -721,11 +720,11 @@ Anything that would send a query croaks with a stack trace.
 
 =item 2.
 
-Field types are as written in the definitions, so they may differ from what a scan of the built database reports.
+Field types are as written in the definitions, so they may differ from the types reported by a scan of the built database.
 
 =item 3.
 
-Tables and views given as SQL, and table classes without a C<schema>, are not in the map. A handle on one croaks.
+Tables and views given as SQL, and table classes without a C<schema>, are not in the map. C<handle()> croaks if asked for any of them.
 
 =item 4.
 
@@ -733,9 +732,9 @@ For a column given as SQL, the field gets the type the SQL starts with, and noth
 
 =back
 
-=head1 ORDER
+=head1 CREATION ORDER
 
-Each table is created after the tables its foreign keys name. A
+Each table is created after the tables referenced by its foreign keys. A
 C<schema_sql> table is created after the tables in its C<depends>.
 
 B<NOTES:>

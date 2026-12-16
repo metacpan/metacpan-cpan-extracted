@@ -41,8 +41,24 @@ use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
     # native_error_kinds
     {
         my $kind = $mariadb->error_kind(4025, 'HY000');                   # 'check_violation'
+        my $lost = $mariadb->error_kind(1020, 'HY000');                   # 'serialization_failure'
 
-        is($kind, 'check_violation', "MariaDB's CHECK code");
+        is($kind, 'check_violation',       "MariaDB's CHECK code");
+        is($lost, 'serialization_failure', "a row changed since the snapshot");
+    }
+
+    # The changed codes, checked entry by entry.
+    {
+        my $table = <<'        TABLE';
+        4025    check_violation        (failed CHECK, in place of MySQL's 3819)
+        1020    serialization_failure  (record has changed since last read)
+        TABLE
+
+        for my $line (grep { m/\S/ } split m/\n/, $table) {
+            my ($code, $kind) = $line =~ m/^\s*(\d+)\s+(\w+)/ or die "bad line '$line'";
+            is($mariadb->native_error_kinds->{$code}, $kind, "$code is $kind");
+        }
+        is($mariadb->native_error_kinds->{3819}, undef, "MySQL's CHECK code is not MariaDB's");
     }
 }
 

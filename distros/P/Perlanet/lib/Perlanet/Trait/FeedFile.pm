@@ -7,6 +7,10 @@ use warnings;
 use Moose::Role;
 use namespace::autoclean;
 
+use File::Spec;
+use URI;
+use URI::file;
+
 =head1 NAME
 
 Perlanet::Trait::FeedFile - save the aggregated feed to a file
@@ -24,19 +28,21 @@ Perlanet::Trait::FeedFile - save the aggregated feed to a file
 When the aggregation is complete and the feed is being rendered, it will be
 saved to disk in XML format.
 
+For Atom, a relative output filename is resolved against the site's HTTP
+or HTTPS URL to derive the feed's C<rel="self"> link. Use a trailing slash
+for a site URL that represents a directory. Set C<self_link> to the public
+feed URL when using an absolute filename or a different public path. With
+an absolute path and no explicit URL, the Atom feed omits the self link.
+
 =head1 ATTRIBUTES
 
-=head2 feed_file
+=head2 feed
 
-The path to the file to save the feed to.
-
-=head2 feed_format
-
-The format of the XML to use - may be RSS or Atom
+A hash reference with C<file> for the output path and C<format> for the
+serialization format (C<Atom> or C<RSS>). The default is Atom in
+C<atom.xml>. An empty C<file> skips this output.
 
 =cut
-
-use Template;
 
 has 'feed' => (
   isa       => 'HashRef',
@@ -45,6 +51,24 @@ has 'feed' => (
     { file => 'atom.xml', format => 'Atom' };
   },
 );
+
+around '_atom_self_link' => sub {
+  my ($orig, $self) = @_;
+  my $explicit = $self->$orig;
+  return $explicit if defined $explicit;
+
+  my $file = $self->feed->{file};
+  return undef unless defined $file && length $file;
+  return undef if File::Spec->file_name_is_absolute($file)
+    || $file =~ m{\A(?:\\|[a-z]:[/\\])}i;
+
+  my $site_url = $self->url;
+  return undef unless defined $site_url;
+  my $base = URI->new($site_url);
+  return undef unless ($base->scheme // '') =~ /\Ahttps?\z/i && $base->host;
+
+  return URI->new_abs(URI::file->new($file), $base)->as_string;
+};
 
 after 'render' => sub {
   my $self = shift;

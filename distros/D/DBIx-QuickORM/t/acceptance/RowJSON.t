@@ -50,7 +50,7 @@ do_for_all_dbs {
     my ($db, $set) = @_;
     local $FAMILY = $set->{family};
 
-    my $orm = RJT::ORM->new(dbh  => $db->connect, deploy => 1, autotype => [qw/UUID JSON DateTime Boolean/]);
+    my $orm = RJT::ORM->new(dbh  => $db->connect, build_schema => 1, autotype => [qw/UUID JSON DateTime Boolean/]);
     my $at  = DateTime->new(year => 2024, month => 2, day => 3, hour => 4, minute => 5, second => 6, nanosecond => 500_000_000, time_zone => '+02:00');
 
     $orm->insert(

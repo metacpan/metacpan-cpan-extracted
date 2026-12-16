@@ -1,6 +1,6 @@
 package CPAN::MetaCurator;
 
-our $VERSION = '1.34';
+our $VERSION = '1.35';
 
 #-------------------------------------------------
 

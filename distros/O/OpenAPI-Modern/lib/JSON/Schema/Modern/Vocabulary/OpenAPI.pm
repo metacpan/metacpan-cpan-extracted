@@ -3,7 +3,7 @@ package JSON::Schema::Modern::Vocabulary::OpenAPI;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Implementation of the JSON Schema OpenAPI vocabulary
 
-our $VERSION = '0.155';
+our $VERSION = '0.156';
 
 use 5.020;
 use utf8;
@@ -18,7 +18,7 @@ no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 no feature 'switch';
-use JSON::Schema::Modern::Utilities qw(assert_keyword_type annotate_self E is_type jsonp);
+use JSON::Schema::Modern::Utilities qw(assert_keyword_type annotate_self E is_type jsonp assert_core_type assert_format);
 use OpenAPI::Modern::Utilities 'elem';
 use namespace::clean;
 
@@ -33,48 +33,47 @@ sub keywords {
   qw(discriminator example externalDocs xml);
 }
 
-sub _traverse_keyword_discriminator ($self, $schema, $state) {
+sub _traverse_keyword_discriminator ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'object');
 
   my $valid = 1;
 
   # "the discriminator field MUST be a required field"
-  $valid = E($state, 'missing required property "propertyName"')
-    if not exists $schema->{discriminator}{propertyName};
-
-  $valid = E({ %$state, _keyword_path_suffix => 'propertyName' }, 'discriminator propertyName is not a string')
-    if not is_type('string', $schema->{discriminator}{propertyName});
+  if (not exists $schema->{discriminator}{propertyName}) {
+    $valid = E($state, 'missing required property "propertyName"');
+  }
+  elsif (not is_type('string', $schema->{discriminator}{propertyName})) {
+    $valid = E({ %$state, _keyword_path_suffix => 'propertyName' }, 'discriminator propertyName is not a string')
+  }
 
   # defaultMapping was added in 3.2.0
-  $valid = E({ %$state, _keyword_path_suffix => 'defaultMapping' }, 'discriminator defaultMapping is not a string')
-    if exists $schema->{discriminator}{defaultMapping}
-      and not is_type('string', $schema->{discriminator}{defaultMapping});
+  $valid = E({ %$state, _keyword_path_suffix => 'defaultMapping' }, 'defaultMapping is not a string')
+    if ($state->{oas_version}//0) >= 3.2
+      and exists $schema->{$state->{keyword}}{defaultMapping}
+      and not is_type('string', $schema->{$state->{keyword}}{defaultMapping});
 
   if (exists $schema->{discriminator}{mapping}) {
-    return if not assert_keyword_type({ %$state, _keyword_path_suffix => 'mapping' }, $schema, 'object');
-    return E({ %$state, _keyword_path_suffix => 'mapping' }, 'discriminator mapping is not an object ')
-      if not is_type('object', $schema->{discriminator}{mapping});
-
-    foreach my $mapping_key (sort keys $schema->{discriminator}{mapping}->%*) {
-      my $uri = $schema->{discriminator}{mapping}{$mapping_key};
-      $valid = E({ %$state, _keyword_path_suffix => [ 'mapping', $mapping_key ] }, 'discriminator mapping value for "%s" is not a string', $mapping_key)
-        if not is_type('string', $uri);
+    if (not is_type('object', $schema->{discriminator}{mapping})) {
+      $valid = E({ %$state, _keyword_path_suffix => 'mapping' }, 'mapping is not an object ')
+    }
+    else {
+      foreach my $mapping_key (sort keys $schema->{discriminator}{mapping}->%*) {
+        $valid = E({ %$state, _keyword_path_suffix => [ 'mapping', $mapping_key ] }, 'mapping value for "%s" is not a string', $mapping_key)
+          if not is_type('string', $schema->{discriminator}{mapping}{$mapping_key});
+      }
     }
   }
 
-  # do our best to figure out what OAS version we're checking against
-  my ($oas_version) = $state->{metaschema_uri} =~ m{/oas/(\d+\.\d+)/}a;
-
   foreach my $keyword (keys $schema->{discriminator}->%*) {
     next if $keyword =~ /^x-/
-      or elem($keyword, [qw(propertyName mapping), ($oas_version//3.999) >= '3.2' ? 'defaultMapping' : ()]);
-    $valid = E({ %$state, _keyword_path_suffix => $keyword }, 'unevaluated property is not permitted');
+      or elem($keyword, [qw(propertyName mapping), ($state->{oas_version}//0) >= 3.2 ? 'defaultMapping' : ()]);
+    $valid = E({ %$state, _keyword_path_suffix => $keyword }, 'property is not permitted');
   }
 
   return $valid;
 }
 
-sub _eval_keyword_discriminator ($self, $data, $schema, $state) {
+sub _eval_keyword_discriminator ($class, $data, $schema, $state) {
   # Note: the spec is unclear of the expected behaviour when the data instance is not an object
   return 1 if not is_type('object', $data);
 
@@ -99,13 +98,13 @@ sub _eval_keyword_discriminator ($self, $data, $schema, $state) {
     # fragment-only uri reference.
     my $mapping = $schema->{discriminator}{mapping}{$discriminator_value};
 
-    return $self->eval_subschema_at_uri($data, $schema,
+    return $class->eval_subschema_at_uri($data, $schema,
       { %$state, keyword => $state->{keyword}.jsonp('', 'mapping', $discriminator_value) },
       Mojo::URL->new($mapping =~ /^#/ ? $mapping : '#/components/schemas/'.$mapping)->to_abs($state->{initial_schema_uri}),
     );
   }
   elsif ($state->{document}->get_entity_at_location('/components/schemas/'.$discriminator_value) eq 'schema') {
-    return $self->eval_subschema_at_uri($data, $schema, { %$state, keyword => $state->{keyword}.'/propertyName' },
+    return $class->eval_subschema_at_uri($data, $schema, { %$state, keyword => $state->{keyword}.'/propertyName' },
       Mojo::URL->new->fragment(jsonp('/components/schemas', $discriminator_value))->to_abs($state->{initial_schema_uri}),
     );
   }
@@ -117,31 +116,71 @@ sub _eval_keyword_discriminator ($self, $data, $schema, $state) {
   }
 }
 
-sub _traverse_keyword_example { 1 }
-
-sub _traverse_keyword_externalDocs ($self, $schema, $state) {
-  return if not assert_keyword_type($state, $schema, 'object');
-
-  ()= E($state, 'url is required', $state->{keyword}) if not exists $schema->{$state->{keyword}}{url};
-  ()= E($state, 'url is not a string') if not is_type('string', $schema->{$state->{keyword}}{url});
-  1;
+sub _traverse_keyword_example ($class, $schema, $state) {
+  assert_core_type($state, $schema->{$state->{keyword}});
 }
 
-sub _traverse_keyword_xml ($self, $schema, $state) {
+sub _traverse_keyword_externalDocs ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'object');
 
   my $valid = 1;
 
-  foreach my $field (qw(nodeType name namespace prefix)) {
+  if (not exists $schema->{$state->{keyword}}{url}) {
+    $valid = E($state, 'url is required');
+  }
+  else {
+    if (not is_type('string', $schema->{$state->{keyword}}{url})) {
+      $valid = E({ %$state, _keyword_path_suffix => 'url' }, 'url is not a string');
+    }
+    else {
+      $valid = assert_format({ %$state, _keyword_path_suffix => 'url' }, 'uri-reference', $schema->{$state->{keyword}}{url});
+    }
+  }
+
+  $valid = E({ %$state, _keyword_path_suffix => 'description' }, 'description is not a string')
+    if exists $schema->{$state->{keyword}}{description}
+      and not is_type('string', $schema->{$state->{keyword}}{description});
+
+  foreach my $field (keys $schema->{$state->{keyword}}->%*) {
+    next if $field =~ /^x-/ or elem($field, [qw(description url)]);
+    $valid = E({ %$state, _keyword_path_suffix => $field }, 'property is not permitted');
+  }
+
+  return $valid;
+}
+
+sub _traverse_keyword_xml ($class, $schema, $state) {
+  return if not assert_keyword_type($state, $schema, 'object');
+
+  my $valid = 1;
+
+  foreach my $field (qw(name namespace prefix), ($state->{oas_version}//0) >= '3.2' ? 'nodeType' : ()) {
     next if not exists $schema->{$state->{keyword}}{$field};
-    $valid = E($state, '%s is not a string', $field)
-      if not is_type('string', $schema->{$state->{keyword}}{$field});
+    if (not is_type('string', $schema->{$state->{keyword}}{$field})) {
+      $valid = E({ %$state, _keyword_path_suffix => $field }, '%s is not a string', $field)
+    }
+    elsif ($field eq 'nodeType') {
+      $valid = E({ %$state, _keyword_path_suffix => 'nodeType' }, 'value does not match allowed values')
+        if not elem($schema->{$state->{keyword}}{nodeType}, [qw(element attribute text cdata none)]);
+    }
   }
 
   foreach my $field (qw(attribute wrapped)) {
     next if not exists $schema->{$state->{keyword}}{$field};
-    $valid = E($state, '%s is not a boolean', $field)
+    $valid = E({ %$state, _keyword_path_suffix => $field }, '%s is not a boolean', $field)
       if not is_type('boolean', $schema->{$state->{keyword}}{$field});
+
+    $valid = E({ %$state, _keyword_path_suffix => $field }, 'value should not be present when nodeType is present')
+      if ($state->{oas_version}//0) >= '3.2' and exists $schema->{$state->{keyword}}{nodeType};
+  }
+
+  $valid = assert_format({ %$state, _keyword_path_suffix => 'namespace' }, 'uri', $schema->{$state->{keyword}}{namespace})
+    if exists $schema->{$state->{keyword}}{namespace};
+
+  foreach my $field (keys $schema->{$state->{keyword}}->%*) {
+    next if $field =~ /^x-/
+      or elem($field, [qw(name namespace prefix attribute wrapped), ($state->{oas_version}//99) >= '3.2' ? 'nodeType' : ()]);
+    $valid = E({ %$state, _keyword_path_suffix => $field }, 'property is not permitted');
   }
 
   return $valid;
@@ -161,7 +200,7 @@ JSON::Schema::Modern::Vocabulary::OpenAPI - Implementation of the JSON Schema Op
 
 =head1 VERSION
 
-version 0.155
+version 0.156
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

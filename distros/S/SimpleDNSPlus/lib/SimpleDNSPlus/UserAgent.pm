@@ -6,7 +6,7 @@ use warnings;
 
 use parent 'LWP::UserAgent';
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 # LWP::UserAgent refuses options it does not know, so ours are taken out first.
 sub new {

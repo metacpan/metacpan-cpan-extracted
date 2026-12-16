@@ -1,5 +1,6 @@
 use v5.36;
 use ExtUtils::MakeMaker 6.64;
+use Module::Metadata;
 use strict;
 use warnings;
 
@@ -31,6 +32,7 @@ WriteMakefile(
 
     META_MERGE => {
         'meta-spec' => { version => 2 },
+        provides => Module::Metadata->provides(dir => 'lib', version => 2),
         resources => {
             repository => {
                 type => 'git',
@@ -51,6 +53,7 @@ sub MY::postamble {
 
 regenerate-swig:
 	swig -perl -c++ -Inative -outdir lib/GO/TermFinder -o native/Native_wrap.cxx native/Native.i
+	$(FULLPERL) -0777 -pi -e 's/^use base qw\(Exporter\);/use strict;\nuse warnings;\nuse base qw(Exporter);/m or die "Missing SWIG Exporter declaration\n"; s/^\@EXPORT =/our \@EXPORT =/m or die "Missing SWIG export list\n";' lib/GO/TermFinder/Native.pm
 
 MAKE_FRAG
 }

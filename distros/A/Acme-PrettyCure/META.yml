@@ -27,11 +27,13 @@ no_index:
 provides:
   Acme::PrettyCure:
     file: lib/Acme/PrettyCure.pm
-    version: v3.0.1
+    version: v3.1.0
   Acme::PrettyCure::CLI:
     file: lib/Acme/PrettyCure/CLI.pm
   Acme::PrettyCure::Data:
     file: lib/Acme/PrettyCure/Data.pm
+  Acme::PrettyCure::Ensemble:
+    file: lib/Acme/PrettyCure/Ensemble.pm
   Acme::PrettyCure::Fairy:
     file: lib/Acme/PrettyCure/Fairy.pm
   Acme::PrettyCure::Girl:
@@ -314,6 +316,8 @@ provides:
     file: lib/Acme/PrettyCure/Image/Terminal.pm
   Acme::PrettyCure::Movie:
     file: lib/Acme/PrettyCure/Movie.pm
+  Acme::PrettyCure::Style:
+    file: lib/Acme/PrettyCure/Style.pm
   Acme::PrettyCure::SuperMove:
     file: lib/Acme/PrettyCure/SuperMove.pm
   Acme::PrettyCure::Team:
@@ -339,7 +343,7 @@ resources:
   bugtracker: https://github.com/kan/p5-acme-prettycure/issues
   homepage: https://github.com/kan/p5-acme-prettycure
   repository: https://github.com/kan/p5-acme-prettycure.git
-version: 3.0.1
+version: 3.1.0
 x_contributors:
   - 'Claude <noreply@anthropic.com>'
   - 'Kan Fushihara <kan.fushihara@gmail.com>'

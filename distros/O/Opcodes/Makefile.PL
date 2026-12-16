@@ -32,6 +32,8 @@ if  (eval {require ExtUtils::Constant; 1}) {
 	OA_BASEOP_OR_UNOP
 	OA_FILESTATOP
 	OA_LOOPEXOP
+	OA_METHOP
+	OA_UNOP_AUX
 
 	OA_SCALAR
 	OA_LIST

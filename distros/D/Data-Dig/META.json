@@ -3,7 +3,7 @@
    "author" : [
       "Miller Hall <tmhall@cpan.org>"
    ],
-   "dynamic_config" : 1,
+   "dynamic_config" : 0,
    "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
@@ -50,9 +50,11 @@
          "web" : "https://github.com/tmhall/perl-Data-Dig/issues"
       },
       "repository" : {
-         "url" : "https://github.com/tmhall/perl-Data-Dig.git"
+         "type" : "git",
+         "url" : "https://github.com/tmhall/perl-Data-Dig.git",
+         "web" : "https://github.com/tmhall/perl-Data-Dig"
       }
    },
-   "version" : "0.026",
+   "version" : "0.027",
    "x_serialization_backend" : "JSON::PP version 4.06"
 }

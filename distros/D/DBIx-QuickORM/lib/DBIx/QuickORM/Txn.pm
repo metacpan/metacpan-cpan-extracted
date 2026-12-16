@@ -2,7 +2,7 @@ package DBIx::QuickORM::Txn;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Object::HashBase qw{
     <connection
@@ -23,7 +23,7 @@ DBIx::QuickORM::Txn - A transaction or savepoint.
 
 =head1 DESCRIPTION
 
-An object that represents a transaction, or a savepoint used as a nested
+This object represents a transaction, or a savepoint used as a nested
 transaction. Use it to commit or roll back, and to check the transaction's
 state.
 
@@ -31,6 +31,8 @@ state.
 
 See L<DBIx::QuickORM::Manual::DocSchema> for the schema this project's
 documentation uses.
+
+=for highlighter language=perl
 
     my $txn = $orm->txn;
     $orm->insert(users => {name => 'Carol'});
@@ -64,21 +66,11 @@ Returns the L<DBIx::QuickORM::Connection> the transaction runs on.
 
 =item $name = $txn->name
 
-Returns the name of the transaction as a string, which for a savepoint is its name in SQL.
+Returns the name of the transaction as a string. For a savepoint, this is its name in SQL.
 
 =item $depth = $txn->depth
 
-Returns the nesting depth of the transaction as a number, 1 for the outermost transaction.
-
-B<NOTES:>
-
-=over 4
-
-=item 1.
-
-A savepoint inside the outermost transaction has depth 2, and each level deeper adds 1.
-
-=back
+Returns the nesting depth of the transaction. The outermost transaction has depth 1. A savepoint's depth is one greater than that of the transaction it was opened in.
 
 =item $frame = $txn->caller
 
@@ -122,7 +114,19 @@ If the database refuses the commit, it rolls back and rethrows the error.
 
 =item 3.
 
-See C<rollback()> for the other cases where it croaks.
+It also croaks in these cases:
+
+=over 4
+
+=item * The transaction is finished.
+
+=item * A transaction opened inside it is still open.
+
+=item * An async query is pending.
+
+=item * It is called in another process.
+
+=back
 
 =back
 
@@ -149,7 +153,19 @@ If a statement fails inside a savepoint, only the savepoint is marked failed. Ro
 
 =item 2.
 
-Both C<commit()> and C<rollback()> croak when the transaction is finished, when a transaction opened inside it is still open, while an async query is pending, or when called in another process.
+It croaks in these cases:
+
+=over 4
+
+=item * The transaction is finished.
+
+=item * A transaction opened inside it is still open.
+
+=item * An async query is pending.
+
+=item * It is called in another process.
+
+=back
 
 =item 3.
 
@@ -165,8 +181,8 @@ C<disconnect()> and C<reconnect()> on the ORM end the transaction. After that, C
 
 =cut
 
-# Each sets the Debug object's caller slot, which records who cleared the row cache of a transaction whose outcome
-# is unknown (see the caller attribute of DBIx::QuickORM::Debug).
+# commit() and rollback() each set the Debug object's caller slot, which records who cleared the row cache of a
+# transaction whose outcome is unknown (see the caller attribute of DBIx::QuickORM::Debug).
 sub commit {
     my $self  = shift;
     my $debug = $self->{+CONNECTION}->debug;

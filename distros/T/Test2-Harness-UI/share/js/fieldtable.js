@@ -54,13 +54,39 @@ function FieldTable(spec) {
         return wrapper;
     }
 
+    // The rows keep their order until the viewer picks a column. A live table
+    // calls unsortable() before it changes rows, then make_sortable() again,
+    // which keeps the viewer's sort. The sort is kept by column name, since
+    // new field columns move the others.
     me.make_sortable = function() {
-        me.table.DataTable({
+        me.unsortable();
+
+        var names = me.column_names();
+        var order = [];
+        (me.sort_order || []).forEach(function(sort) {
+            var idx = names.indexOf(sort[0]);
+            if (idx >= 0) { order.push([idx, sort[1]]) }
+        });
+
+        me.datatable = me.table.DataTable({
             paging: false,
             searching: false,
             info: false,
             orderCellsTop: true,
+            order: order,
         });
+    }
+
+    me.unsortable = function() {
+        if (!me.datatable) { return }
+        var names = me.column_names();
+        me.sort_order = me.datatable.order().map(function(sort) { return [names[sort[0]], sort[1]] });
+        me.datatable.destroy();
+        me.datatable = null;
+    }
+
+    me.column_names = function() {
+        return me.header.children('th').map(function() { return $(this).attr('data-col-name') }).get();
     }
 
     me.render_item = function(item, id, params) {
@@ -317,6 +343,7 @@ function FieldTable(spec) {
         var label = data.label ? data.label : data.name;
         var inner = $('<div class="field-table-header-col-inner">' + label + '</div>');
         var col = $('<th class="field-table-header-col ' + me.column_class(data) + '"></th>');
+        col.attr('data-col-name', data.name);
         col.append(inner);
         inner.click(function() { col.trigger('click'); });
         return col;
@@ -334,6 +361,7 @@ function FieldTable(spec) {
         var col = me.render_header_col(data);
         col.addClass('dynamic');
         col.attr('data-dynamic-name', data.name);
+        col.attr('data-col-name', 'field:' + data.name);
 
         var cclass = me.column_class(data);
 

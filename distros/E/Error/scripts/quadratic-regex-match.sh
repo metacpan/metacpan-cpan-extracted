@@ -1,0 +1,1 @@
+perl -MError=:try -MTime::HiRes=time -e 'for my $n (25000, 50000, 100000, 1000000) { my $m = "bad name: " . (" at x line 1, <" x ($n / 15)); my $t = time; try { die "$m\n" } catch Error::Simple with {}; printf "%d bytes: %.2fs\n", length $m, time - $t }'

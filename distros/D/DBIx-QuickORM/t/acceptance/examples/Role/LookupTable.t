@@ -49,7 +49,8 @@ do_for_pg {
         sub canon_status {
             my ($self, $table, $data) = @_;
             my $state = DBIx::QuickORM::RowState->state($data) or return undef;
-            return {cause => $state eq 'deleted' ? 'deleted' : 'not_in_db'};
+            my $gone = $state eq 'vivified' || (DBIx::QuickORM::RowState->rolled_back($data) // '') eq 'inserted';
+            return {cause => $gone ? 'not_in_db' : $state};
         }
 
         sub is_canon { my ($self, $table, $data) = @_; $self->canon_status($table, $data) ? 0 : 1 }
@@ -196,7 +197,7 @@ do_for_pg {
     # lookup_value
     {
         my $ann  = $orm->find(users => $id);
-        my $data = $lookup->lookup_value(users => 'id', $id);    # as lookup(users => {id => $id})
+        my $data = $lookup->lookup_value(users => 'id', $id);    # the canonical row data for this id, or undef
 
         ref_is($data, $ann->row_data, "the canonical row data");
     }

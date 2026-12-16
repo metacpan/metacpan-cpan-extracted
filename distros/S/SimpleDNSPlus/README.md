@@ -78,18 +78,18 @@ server reached over HTTPS needs LWP::Protocol::https as well.
 
 ## What works on which version
 
-| | 5.0 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| Zones: list, read, create, change, delete | yes | yes | yes | yes | yes | yes |
-| Zone files, records, the addresses of a host | yes | yes | yes | yes | yes | yes |
-| Statistics, clearing the cache | yes | yes | yes | yes | yes | yes |
-| Suspending and resuming a zone, zone groups | - | yes | yes | yes | yes | yes |
-| Comments on records | - | yes | yes | yes | yes | yes |
-| The stored versions of a zone | - | - | - | yes | yes | yes |
-| Server options, IP blocking, plug-ins | - | - | - | - | yes | yes |
-| DNSSEC keys and signing | - | - | - | - | yes | yes |
-| Basic authentication | yes | yes | yes | yes | yes | yes |
-| Digest authentication, HTTPS | - | - | yes | yes | yes | yes |
+| | 5.0 | 5.1 | 5.2 | 5.3 | 6.0 | 8.0 | 9.1 |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Zones: list, read, create, change, delete | yes | yes | yes | yes | yes | yes | yes |
+| Zone files, records, the addresses of a host | yes | yes | yes | yes | yes | yes | yes |
+| Statistics, clearing the cache | yes | yes | yes | yes | yes | yes | yes |
+| Suspending and resuming a zone, zone groups | - | yes | yes | yes | yes | yes | yes |
+| Comments on records | - | yes | yes | yes | yes | yes | yes |
+| The stored versions of a zone | - | - | - | - | yes | yes | yes |
+| Server options, IP blocking, plug-ins | - | - | - | - | - | yes | yes |
+| DNSSEC keys and signing | - | - | - | - | - | yes | yes |
+| Basic authentication | yes | yes | yes | yes | yes | yes | yes |
+| Digest authentication, HTTPS | - | - | - | yes | yes | yes | yes |
 
 The whole of it, operation by operation, is in the module's documentation:
 
@@ -100,7 +100,7 @@ perldoc SimpleDNSPlus::Compatibility
 
 `SimpleDNSPlus::Compatibility` also says what the module does itself where a server cannot,
 and what stays different between versions whatever the module does. It was written from what
-one installation of each of the six versions above answered; the module is tested against all
+one installation of each of the seven versions above answered; the module is tested against all
 of them.
 
 ## Development

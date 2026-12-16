@@ -174,7 +174,7 @@ do_for_all_dbs {
     local $FAMILY   = $set->{family};
     local $IDENTITY = !($set->{name} =~ m/^postgresql-9\./);    # identity columns need PostgreSQL 10
 
-    my $orm = SBT::ORM->new(dbh => $db->connect, deploy => 1);
+    my $orm = SBT::ORM->new(dbh => $db->connect, build_schema => 1);
     my $map = $orm->db_map;
 
     subtest built => sub {
@@ -348,7 +348,7 @@ do_for_all_dbs {
     };
 
     subtest again => sub {
-        like(dies { SBT::ORM->new(dbh => $db->connect, deploy => 1) }, qr/^Building the schema failed on this statement:\n.*\n.*from SBT::ORM->new\(\)/s, "Building over an existing schema fails, naming the statement and the caller");
+        like(dies { SBT::ORM->new(dbh => $db->connect, build_schema => 1) }, qr/^Building the schema failed on this statement:\n.*\n.*from SBT::ORM->new\(\)/s, "Building over an existing schema fails, naming the statement and the caller");
 
         # The schema assumes nothing exists: the first statement finds its object there, and the database says so.
         my $err = dies { SBT::ORM->build_schema(dbh => $db->connect(undef, RaiseError => 1, PrintError => 0, AutoCommit => 1)) };
@@ -361,7 +361,7 @@ do_for_all_dbs {
         my $dbh = $db->connect;
         skip_all "the server cannot create the citext extension" unless pg_extension_works($dbh, 'citext');
 
-        my $ci = SBT::Ci->new(dbh => $dbh, deploy => 1);
+        my $ci = SBT::Ci->new(dbh => $dbh, build_schema => 1);
         ok($ci->insert(ci_users => {id => 1, email => 'Boss@Example.com'}), "A citext UNIQUE column takes a value");
         my $err = dies { $ci->insert(ci_users => {id => 2, email => 'boss@example.com'}) };
         is($err->kind,                                                           'unique_violation',   "and refuses a duplicate that differs only in case");

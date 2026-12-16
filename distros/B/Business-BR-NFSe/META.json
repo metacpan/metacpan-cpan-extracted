@@ -4,7 +4,7 @@
       "Breno G. de Oliveira <garu@cpan.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "perl_5"
    ],
@@ -37,7 +37,10 @@
             "Digest::SHA" : "0",
             "Encode" : "0",
             "HTTP::Tiny" : "0",
+            "IBGE::Municipios" : "0.03",
             "IO::Compress::Gzip" : "0",
+            "IO::Uncompress::Gunzip" : "0",
+            "JSON" : "0",
             "MIME::Base64" : "0",
             "Test::More" : "0"
          }
@@ -55,6 +58,6 @@
          "url" : "https://github.com/garu/Business-BR-NFSe"
       }
    },
-   "version" : "0.01",
+   "version" : "0.02",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -1,4 +1,15 @@
 Revision history for Business-BR-NFSe
 
+0.02	2026-12-15
+	- consulta_url(): URL pública de consulta da NFS-e pela chave de acesso.
+	- danfse(): gera o DANFSe v2.0 localmente a partir do XML da NFS-e e dos
+	  eventos, conforme o Anexo I da NT SE/CGNFS-e nº 008 (v1.02). A API do
+	  ADN que gerava o PDF foi suspensa em 2026-08-03.
+	- danfse() consulta /contribuintes/NFSe/{chave}/Eventos no ADN (mTLS) ou
+	  aceita xml => ... e events => ... para gerar sem rede.
+	- Dependências opcionais, carregadas só em danfse(): XML::LibXML,
+	  PDF::API2 e QRCode::Encoder.
+	- DANFSe usa IBGE::Municipios 0.03 em vez de tabela do IBGE embutida.
+
 0.01	2026-06-23
 	- initial release.

@@ -3,7 +3,7 @@
 # modify it under the same terms as Perl itself.
 
 package Convert::ASN1;
-$Convert::ASN1::VERSION = '0.37';
+$Convert::ASN1::VERSION = '0.39';
 use strict;
 use warnings;
 
@@ -288,6 +288,9 @@ sub _dec_boolean {
 # 0      1    2       3     4     5     6
 # $optn, $op, $stash, $var, $buf, $pos, $len
 
+  # X.690 8.2.1: exactly one content octet. A zero length used to read the
+  # next element's tag byte as the value.
+  die "BOOLEAN decode error (length $_[6])\n" if $_[6] != 1;
   $_[3] = unpack("C",substr($_[4],$_[5],1)) ? 1 : 0;
   1;
 }
@@ -297,6 +300,7 @@ sub _dec_integer {
 # 0      1    2       3     4     5     6
 # $optn, $op, $stash, $var, $buf, $pos, $len
 
+  die "INTEGER decode error (zero length)\n" if $_[6] < 1;
   my $buf = substr($_[4],$_[5],$_[6]);
   my $tmp = unpack("C",$buf) & 0x80 ? pack("C",255) : pack("C",0);
   if ($_[6] > 4) {
@@ -409,8 +413,10 @@ sub _dec_real {
     }
 
     my $overhead = $estart - $_[5];   # 1 short-form, 2 long-form
+    # a long-form exponent length of 0 is invalid (X.690 8.5.7.4 d);
     # an exponent over 4 bytes would become a bigint and make pow() run unbounded
-    die "REAL decode error\n" if $expLen > 4 || $expLen > $_[6] - $overhead;
+    die "REAL decode error\n"
+      if $expLen < 1 || $expLen > 4 || $expLen > $_[6] - $overhead;
 
     _dec_integer(undef, undef, undef, $exp, $_[4],$estart,$expLen);
 

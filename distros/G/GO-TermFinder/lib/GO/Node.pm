@@ -73,7 +73,7 @@ use diagnostics;
 
 use vars qw ($PACKAGE $VERSION);
 
-$VERSION = '0.94';
+$VERSION = '0.95';
 $PACKAGE = "GO::Node";
 
 # CLASS CONSTANTS

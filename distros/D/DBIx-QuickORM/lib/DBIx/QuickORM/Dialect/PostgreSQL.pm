@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::PostgreSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 
@@ -18,8 +18,8 @@ DBIx::QuickORM::Dialect::PostgreSQL - PostgreSQL dialect.
 
 =head1 DESCRIPTION
 
-The dialect for PostgreSQL, through L<DBD::Pg>. It gives the ORM the SQL,
-binding, and catalog queries PostgreSQL needs.
+The dialect for PostgreSQL, through L<DBD::Pg>. The ORM uses it
+to write SQL, bind values, and read the catalog on PostgreSQL.
 
 =head1 SYNOPSIS
 
@@ -38,7 +38,7 @@ B<NOTES:>
 
 =item 1.
 
-The examples on this page use the C<$dialect> and C<$dbh> above.
+The examples on this page use the C<$dialect>, C<$dbh>, and C<$pg96> above.
 
 =item 2.
 
@@ -62,11 +62,13 @@ statement.
 
     my $max = $dialect->bind_limit;    # 65535
 
+=item $bool = $dialect->supports_select_for_update
+
 =item $bool = $dialect->supports_isolation
 
 =item $bool = $dialect->supports_async
 
-Both return true.
+All three return true.
 
     my $levels = $dialect->supports_isolation;    # 1
     my $async  = $dialect->supports_async;        # 1
@@ -112,22 +114,68 @@ B<NOTES:>
 
 =item 1.
 
-Cancelling a query inside a transaction makes PostgreSQL abort the transaction.
+Canceling a query inside a transaction makes PostgreSQL abort the transaction.
 
 =back
+
+=item ($sql, @binds) = $dialect->insert_id_after_no_row_sql($table, $field)
+
+Returns a query that reads the key generated for C<$field> by an insert that
+reported no row.
+
+The query returns the current value of the column's sequence, but only when
+both of these are true:
+
+=over 4
+
+=item * The column is an C<IDENTITY> column, or its default is C<nextval()> of that sequence.
+
+=item * The session has C<SELECT> or C<USAGE> on the sequence.
+
+=back
+
+Otherwise the query returns NULL, or no row if the column has no sequence. It
+also returns NULL when PostgreSQL stores the default in another form, which
+happens with C<quote_all_identifiers> on or with a backslash in the table name.
+
+The value belongs to this insert, because PostgreSQL applies defaults before
+C<BEFORE> triggers run. If a C<BEFORE> trigger draws from the same sequence
+again, the query returns the value drawn by the trigger.
 
 =back
 
 =cut
 
-sub supports_isolation  { 1 }
-sub begin_sql           { $_[1] ? ("BEGIN ISOLATION LEVEL $_[1]") : ('BEGIN') }
-sub bind_limit          { 65535 }
-sub supports_async      { 1 }
-sub async_prepare_attrs { {pg_async => DBD::Pg::PG_ASYNC()} }
-sub async_ready         { $_[1]->pg_ready }
-sub async_result        { $_[1]->pg_result }
-sub cancel_async        { $_[1]->pg_cancel }
+sub supports_isolation         { 1 }
+sub supports_select_for_update { 1 }
+sub begin_sql                  { $_[1] ? ("BEGIN ISOLATION LEVEL $_[1]") : ('BEGIN') }
+sub bind_limit                 { 65535 }
+sub supports_async             { 1 }
+sub async_prepare_attrs        { {pg_async => DBD::Pg::PG_ASYNC()} }
+sub async_ready                { $_[1]->pg_ready }
+sub async_result               { $_[1]->pg_result }
+sub cancel_async               { $_[1]->pg_cancel }
+
+# Defaults apply before BEFORE triggers, so when the column's default (or identity) draws its sequence, currval() is
+# this insert's value even if a trigger skipped or redirected the row, unless a trigger drew that sequence again.
+# currval() runs only then, and only after the privilege check, so the query never fails and cannot abort a
+# transaction. Otherwise it gives NULL, or no row when the column owns no sequence. The default must match its exact
+# text, so another form (other search_path, quote_all_identifiers on) gives NULL, never a wrong key.
+sub insert_id_after_no_row_sql {
+    my $self = shift;
+    my ($table, $field) = @_;
+    my $ident = ($self->server_version // 0) >= 100000 ? "a.attidentity <> ''" : 'FALSE';
+    my $name  = $self->quote_identifier($table);
+    my $sql   = <<"    EOT";
+SELECT CASE WHEN ($ident OR pg_get_expr(d.adbin, d.adrelid) = format('nextval(%L::regclass)', s.seq::regclass::text))
+             AND has_sequence_privilege(s.seq, 'SELECT,USAGE') THEN currval(s.seq) END
+  FROM (SELECT pg_get_serial_sequence(?, ?) AS seq) s
+  JOIN pg_attribute a ON a.attrelid = ?::regclass AND a.attname = ?
+  LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+ WHERE s.seq IS NOT NULL
+    EOT
+    return ($sql, $name, $field, $name, $field);
+}
 
 =pod
 
@@ -144,8 +192,8 @@ than PostgreSQL 10.
 
 =item $sql = $dialect->generated_sql($expression)
 
-Returns the inherited clause. Croaks if the server is older than
-PostgreSQL 12.
+Returns C<GENERATED ALWAYS AS ($expression) STORED>. Croaks if the server is
+older than PostgreSQL 12.
 
     my $ok = eval { $pg96->generated_sql('views * 2'); 1 };    # croaks
 
@@ -164,8 +212,8 @@ reference's SQL as is.
 
 =item $sql = $dialect->collate_sql($collation)
 
-Returns C<COLLATE> and the name quoted as an identifier, as PostgreSQL names
-collations.
+Returns C<COLLATE> and the name quoted as an identifier, because PostgreSQL
+collation names are identifiers.
 
     my $sql = $dialect->collate_sql('en-US-x-icu');    # COLLATE "en-US-x-icu"
 
@@ -218,9 +266,17 @@ sub version_number {
 
 =item $key = $dialect->scan_cache_key($dbh, $namespace)
 
-Returns the base key, plus the host, port, database, and user the handle
-resolved to, the server's address, and the session's current user, search
-path, and C<quote_all_identifiers>.
+Returns the base key, plus these values from the handle and the session:
+
+=over 4
+
+=item * The host, port, database, and user of the connection.
+
+=item * The server's address.
+
+=item * The session's current user, search path, and C<quote_all_identifiers>.
+
+=back
 
     my $key = $dialect->scan_cache_key($dbh, $dialect->namespace($dbh));
 
@@ -246,7 +302,8 @@ sub scan_cache_key {
     return $self->_scan_key($dbh, $namespace, $dbh->selectrow_array("SELECT $SCAN_KEY_COLUMNS"));
 }
 
-# One query for connecting, unless a subclass overrides either public method.
+# Reads the namespace and the scan cache key in one query when connecting. If a subclass overrides namespace() or
+# scan_cache_key(), the two are read separately so the overrides are used.
 sub _namespace_and_scan_key {
     my $self = shift;
     my ($dbh) = @_;
@@ -290,8 +347,9 @@ sub binary_bind_attrs {
 
 =item $dialect->release_inherited($dbh)
 
-Points the child's copy of the handle's socket at F</dev/null> when the
-handle is active, then sets C<InactiveDestroy>.
+Lets a forked child drop a handle it inherited, without closing the parent's
+session. If the handle is active, the child's copy of its socket is pointed at
+F</dev/null>. Then C<InactiveDestroy> is set.
 
     my $pid = fork // die "Could not fork: $!";
     unless ($pid) {
@@ -327,8 +385,9 @@ sub release_inherited {
 
 =item $dialect->init_session($dbh, $time_zone)
 
-Turns on C<pg_enable_utf8>, then sets C<client_encoding> to C<UTF8>, the
-time zone, and C<DateStyle> C<ISO, YMD> in one statement.
+Turns on C<pg_enable_utf8>, then sets C<client_encoding> to C<UTF8>,
+C<TimeZone> to C<$time_zone>, and C<DateStyle> to C<ISO, YMD> in one
+statement.
 
     $dialect->init_session($dbh, 'America/New_York');
 
@@ -340,7 +399,7 @@ B<NOTES:>
 
 =item 1.
 
-C<ISO, YMD> is the form L<DateTime::Format::Pg> reads.
+C<ISO, YMD> is the form read by L<DateTime::Format::Pg>.
 
 =back
 
@@ -365,6 +424,12 @@ sub init_session {
 =item $sql = $dialect->pk_sql($dbh, $temp)
 
 =item $sql = $dialect->tables_sql($dbh, $temp)
+
+=item $sql = $dialect->fields_sql($dbh, $temp)
+
+=item $sql = $dialect->unique_sql($dbh, $temp)
+
+=item $sql = $dialect->fk_sql($dbh, $temp)
 
 These return the scan queries (C<tables_sql()>, C<fields_sql()>,
 C<pk_sql()>, C<unique_sql()>, C<fk_sql()>). They read the system catalogs,
@@ -398,7 +463,7 @@ Unique keys come from unique indexes, without C<INCLUDE> columns.
 
 =item 5.
 
-A foreign key to a table in another schema names that table without its schema.
+If a foreign key points to a table in another schema, the scan reports that table's name without the schema.
 
 =back
 
@@ -456,7 +521,7 @@ $scope
     EOT
 }
 
-# indnkeyatts (PostgreSQL 11) leaves out INCLUDE columns. Older servers have none.
+# indnkeyatts (PostgreSQL 11) leaves out INCLUDE columns. Older servers do not support INCLUDE columns.
 sub unique_sql {
     my $self  = shift;
     my $scope = $self->_scope(@_);

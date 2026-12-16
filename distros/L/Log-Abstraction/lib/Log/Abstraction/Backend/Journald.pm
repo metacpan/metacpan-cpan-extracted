@@ -16,7 +16,7 @@ use Readonly ();
 # _send is private to this package (see Log::Abstraction)
 use Sub::Private 0.07 { mode => 'enforce' };
 
-our $VERSION = '0.42';
+our $VERSION = '0.43';
 
 # Default path to the journald native-protocol socket on systemd systems
 Readonly::Scalar my $DEFAULT_SOCKET => '/run/systemd/journal/socket';
@@ -40,7 +40,7 @@ Log::Abstraction::Backend::Journald - send messages to the systemd journal
 
 =head1 VERSION
 
-0.42
+0.43
 
 =head1 DESCRIPTION
 
@@ -224,6 +224,11 @@ sub _send :Private {
 	{
 		# send() is checked by hand: EMSGSIZE means retry smaller
 		no autodie qw(send);
+
+		# Some systems (Haiku) raise SIGPIPE when nobody is receiving
+		# on the socket, which would kill the program; a failed send is
+		# reported by the return value instead
+		local $SIG{'PIPE'} = 'IGNORE';
 
 		my $limit = $MAX_PAYLOAD;
 		while(1) {

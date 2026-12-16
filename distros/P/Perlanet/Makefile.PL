@@ -22,8 +22,10 @@ WriteMakefile
                    'Template' => 0,
                    'Test::More' => 0,
                    'Test::Warnings' => 0,
+                   'URI' => 0,
                    'URI::Fetch' => 0,
                    'XML::Feed' => '0.22',
+                   'XML::LibXML' => 0,
                    'XML::OPML::SimpleGen' => 0,
                    'YAML' => 0,
                    'namespace::autoclean' => 0

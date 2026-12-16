@@ -384,7 +384,7 @@ for my $where (['the API v. 1', server_version => '6.0'], ['the API v. 2', serve
 subtest 'what a version of the server does not keep' => sub {
   my (%client, %requests);
   ($client{$_}, $requests{$_}) = Local::Canned->client(['nobody is there'], server_version => $_)
-    for qw(5.0 5.3 6.0 9.1);
+    for qw(5.0 5.1 5.3 6.0 9.1);
 
   for my $operation (sort keys %GIVING) {
     my $give = $GIVING{$operation};
@@ -428,9 +428,31 @@ subtest 'what a version of the server does not keep' => sub {
   for my $operation (qw(add_record change_records replace_records)) {
     is_unsupported(
       sub { $GIVING{$operation}->($client{'5.0'}, @WWW, Comment => 'mine') },
-      "'a comment' of '$operation' needs Simple DNS Plus 5.2",
+      "'a comment' of '$operation' needs Simple DNS Plus 5.1",
       "$operation with a comment on 5.0, which writes its own"
     );
+  }
+
+  # 5.1 has what 5.2 has, but drops a record of any of the types that came with 5.2.
+  my %since_52 = (
+    DHCID      => 'AAIBY2/AuCccgoJbsaxcQc9TUapptP69lOjxfNuVAA2kjEA=',
+    DLV        => '12345 8 2 ' . ('0123456789abcdef' x 4),
+    DS         => '12345 8 2 ' . ('0123456789abcdef' x 4),
+    NSEC       => "next.$ZONE. A RRSIG NSEC",
+    NSEC3      => '1 0 10 AABBCCDD 2T7B4G4VSA5SMI47K61MV5BV1A22BOJR A',
+    NSEC3PARAM => '1 0 10 AABBCCDD',
+  );
+  for my $operation (sort keys %GIVING) {
+    for my $type (sort keys %since_52) {
+      is_unsupported(
+        sub {
+          $GIVING{$operation}
+            ->($client{'5.1'}, Name => "www.$ZONE", Type => $type, Data => $since_52{$type});
+        },
+        "'$type records' of '$operation' needs Simple DNS Plus 5.2",
+        "$operation with a $type record on 5.1"
+      );
+    }
   }
 
   # A record of a type that the server does not know, as RFC 3597 writes one.

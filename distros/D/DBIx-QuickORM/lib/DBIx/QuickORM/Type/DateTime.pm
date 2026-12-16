@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::DateTime;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -25,8 +25,8 @@ DBIx::QuickORM::Type::DateTime - Date and timestamp fields as DateTime objects.
 
 A field type for date, timestamp, and timestamp with time zone fields. It
 inflates each value to a L<DBIx::QuickORM::Type::DateTime::Lazy>, which builds
-the L<DateTime> the first time it is used, and deflates a DateTime into the
-form the database takes.
+the L<DateTime> the first time it is used. It deflates a DateTime into the
+text format of the database.
 
 =head1 SYNOPSIS
 
@@ -67,7 +67,7 @@ If the stored text has an offset (SQLite's C<2024-02-03T04:05:06Z>), the DateTim
 
 =item 3.
 
-A timestamp with time zone keeps its offset when read and when written. If you write a floating DateTime to one, the type takes it to be in the ORM's C<time_zone>.
+A timestamp with time zone keeps its offset when read and when written. If you write a floating DateTime to such a field, the type treats it as being in the ORM's C<time_zone>.
 
 =item 4.
 
@@ -79,7 +79,7 @@ On MySQL and MariaDB, C<TIMESTAMP> is the type with a time zone, and the type re
 
 =item 6.
 
-If a MySQL or MariaDB C<TIMESTAMP> falls in the hour a zone repeats (when clocks are set back), it may read back an hour off. Keep C<time_zone> at C<UTC> for exact instants.
+If a MySQL or MariaDB C<TIMESTAMP> falls in the hour that repeats when clocks are set back, it may read back an hour off. Keep C<time_zone> at C<UTC> for exact instants.
 
 =item 7.
 
@@ -95,11 +95,11 @@ The type deflates only a DateTime, lazy or not, in writes and in C<where()> alik
 
 =item 10.
 
-If the dialect's parser cannot read the text, the type tries L<DateTime::Format::ISO8601>, then the ORM's C<datetime_parsers>. If none of them can read it, building the DateTime croaks.
+If the dialect's parser cannot read the text, the type tries L<DateTime::Format::ISO8601>, then the ORM's C<datetime_parsers>. If no parser can read it, building the DateTime croaks.
 
 =item 11.
 
-On SQLite, values are written as C<YYYY-MM-DD HH:MM:SS>. A C<.fraction> follows only when the seconds have one, and a C<+HH:MM> only for a timestamp with time zone. A date is written as C<YYYY-MM-DD>.
+On SQLite, values are written as C<YYYY-MM-DD HH:MM:SS>. A C<.fraction> follows only when the seconds have a fraction. A C<+HH:MM> offset follows only for a timestamp with time zone. A date is written as C<YYYY-MM-DD>.
 
 =item 12.
 
@@ -115,7 +115,7 @@ For more details see L<DBIx::QuickORM::Manual::ScanOverrides/"TIME ZONES">.
 
 =item @types = $type->base_types
 
-Returns the database types that C<autotype> gives this type to.
+Returns the database types whose fields get this type through C<autotype>.
 
     my @types = DBIx::QuickORM::Type::DateTime->base_types;
     # ('date', 'datetime', 'timestamp', 'timestamptz',
@@ -123,8 +123,8 @@ Returns the database types that C<autotype> gives this type to.
 
 =item $bool = $type->is_inflated($value)
 
-Returns true for a DateTime or a lazy value. Answering does not parse a lazy
-value.
+Returns true for a DateTime or a lazy value. Calling it does not parse a
+lazy value.
 
 B<Arguments:>
 
@@ -210,11 +210,11 @@ $raw - Required: The stored text.
 
 =item 2.
 
-\%field - Required: The field's record. Its C<type> key picks date, timestamp, or timestamp with time zone.
+\%field - Required: The field's record. Its C<type> key determines whether the value is a date, a timestamp, or a timestamp with time zone.
 
 =item 3.
 
-$conn - Required: The L<DBIx::QuickORM::Connection>, which provides the dialect, C<time_zone>, and C<datetime_parsers>.
+$conn - Required: The L<DBIx::QuickORM::Connection>, which provides the dialect, C<time_zone()>, and C<datetime_parsers()>.
 
 =back
 
@@ -349,7 +349,7 @@ For a timestamp with time zone the key is the UTC instant. For a timestamp it is
 
 =item 2.
 
-If a DateTime with a zone is given for a date or timestamp field, the key is its own wall clock, as C<deflate()> writes it.
+If a DateTime with a zone is given for a date or timestamp field, the key is the wall clock of the DateTime in its own zone, with no zone conversion. C<deflate()> writes the same value.
 
 =item 3.
 
@@ -409,7 +409,7 @@ B<Arguments:>
 
 =item 2.
 
-$conn - Optional: The L<DBIx::QuickORM::Connection>, for its dialect, C<time_zone>, and C<datetime_parsers>.
+$conn - Optional: The L<DBIx::QuickORM::Connection>, for its dialect, C<time_zone()>, and C<datetime_parsers()>.
 
 =item 3.
 
@@ -431,7 +431,7 @@ A timestamp with a zone is converted to UTC, and the text ends in C<Z>. This hol
 
 =item 3.
 
-If a timestamp has no zone, as when it was stored without one, the text is its wall clock, with no suffix.
+If a timestamp has no zone, the text is its wall clock, with no suffix.
 
 =item 4.
 
@@ -439,11 +439,11 @@ Fractional seconds appear only when there are any.
 
 =item 5.
 
-With the field's record and the connection, it reads text as C<inflate()> does. Without them it reads text with L<DateTime::Format::Pg> and L<DateTime::Format::ISO8601> only, not the ORM's C<datetime_parsers>. Text of the form C<YYYY-MM-DD> is then a date, and other text is a timestamp with a zone only if it has an offset.
+With the field's record and the connection, it parses text with the dialect's parser, then L<DateTime::Format::ISO8601>, then the ORM's C<datetime_parsers>. Without them it reads text with L<DateTime::Format::Pg> and L<DateTime::Format::ISO8601> only, not the ORM's C<datetime_parsers>. Text of the form C<YYYY-MM-DD> is then a date, and other text is a timestamp with a zone only if it has an offset.
 
 =item 6.
 
-If the text does not parse, it is returned unchanged. C<undef> is returned unchanged. It croaks if given a lazy value whose text does not parse, as C<TO_JSON()> on the lazy value does.
+If the text does not parse, it is returned unchanged. C<undef> is returned unchanged. It croaks if given a lazy value whose text does not parse.
 
 =item 7.
 
@@ -541,7 +541,7 @@ sub _unwrap {
     return blessed($value) && $value->isa('DBIx::QuickORM::Type::DateTime::Lazy') ? $value->datetime_ref : $value;
 }
 
-# Returns the DateTime and kind TO_JSON() formats, or nothing if the text does not parse.
+# Returns the DateTime and kind for TO_JSON() to format, or an empty list if the text does not parse.
 sub _json_datetime {
     my $class = shift;
     my ($value, $field, $conn) = @_;
@@ -554,7 +554,8 @@ sub _json_datetime {
         ($extra, $parse_kind, $zone) = ($conn->datetime_parsers, $kind, $class->_zone($kind, $conn));
     }
     else {
-        # parse_timestamptz keeps an offset and leaves text without one floating.
+        # parse_timestamptz() keeps a given offset. When the text has no offset, it returns a floating time inside the
+        # 32-bit time_t range (late 1901 to early 2038), and a UTC time outside it.
         $kind       = !ref($value) && $value =~ m/^\d{4}-\d\d-\d\d\z/ ? 'date' : 'timestamp';
         $parse_kind = $kind eq 'date'                                 ? 'date' : 'timestamptz';
         ($parser, $extra) = ('DateTime::Format::Pg', []);
@@ -628,7 +629,7 @@ sub _try_parse {
     );
 
     for my $try (@tries) {
-        # Failing is how a parser says the text is not its format. The next one gets it.
+        # If a parser dies or returns undef, the text is not in its format, so the next parser is tried.
         my $dt = eval { $try->($raw) } // next;
         croak "A datetime parser returned '$dt' for '$raw'" . $class->_for_field($field) . ", not a DateTime" unless blessed($dt) && $dt->isa('DateTime');
         $dt->set_time_zone($zone) if defined($zone) && $dt->time_zone->is_floating;

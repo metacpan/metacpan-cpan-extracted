@@ -11,23 +11,23 @@ use SimpleDNSPlus::Arguments;
 use SimpleDNSPlus::Error::Parse;
 use SimpleDNSPlus::Operations;
 
-our $VERSION = '4.00';
+our $VERSION = '4.01';
 
 SimpleDNSPlus::Operations->declare(
   create_zone  => { v1 => '5.0', v2 => '8.0' },
   delete_zone  => { v1 => '5.0', v2 => '8.0' },
-  resume_zone  => { v1 => '5.2', v2 => '8.0' },
-  suspend_zone => { v1 => '5.2', v2 => '8.0' },
+  resume_zone  => { v1 => '5.1', v2 => '8.0' },
+  suspend_zone => { v1 => '5.1', v2 => '8.0' },
   update_zone  => { v1 => '5.0', v2 => '8.0' },
   zone         => { v1 => '5.0', v2 => '8.0' },
-  zone_state   => { v1 => '5.2', v2 => '8.0' },
+  zone_state   => { v1 => '5.1', v2 => '8.0' },
   zones        => { v1 => '5.0', v2 => '8.0' },
 );
 
 my $CHECK = 'SimpleDNSPlus::Arguments';
 
 # The version that brought the status of one zone, suspending and the list of zone groups.
-my $FIRST_WITH_STATUS = '5.2';
+my $FIRST_WITH_STATUS = '5.1';
 my $NEEDS_STATUS      = "Simple DNS Plus $FIRST_WITH_STATUS";
 my $NEEDS_V2          = 'the HTTP API v. 2 of Simple DNS Plus 8.0';
 
@@ -550,7 +550,7 @@ L<SimpleDNSPlus::Error::Unsupported>.
 
 =back
 
-Every version has this operation. Versions before 5.2 cannot suspend a zone, so none is.
+Every version has this operation. Versions before 5.1 cannot suspend a zone, so none is.
 
 =head2 zone
 
@@ -590,7 +590,7 @@ the times of its last and of its next transfer as the server writes them:
 C<Serial> is C<undef> for a secondary zone that was never transferred, and the times are
 then whatever each version uses for "never".
 
-Simple DNS Plus 5.2 and later.
+Simple DNS Plus 5.1 and later.
 
 =head2 create_zone
 
@@ -624,7 +624,7 @@ day, as C<YYYYMMDD01>, on the clock of the computer this runs on.
 =item *
 
 C<DefaultTTL> is a L<SimpleDNSPlus::Error::Unsupported>, and so is a true C<Suspended> on a
-server before 5.2. Nothing is made then.
+server before 5.1. Nothing is made then.
 
 =item *
 
@@ -671,7 +671,7 @@ the same serial number. The group is checked first, as L</create_zone> does.
 =item *
 
 C<DefaultTTL> is a L<SimpleDNSPlus::Error::Unsupported>, and so is a true C<Suspended> on a
-server before 5.2. Nothing is changed then.
+server before 5.1. Nothing is changed then.
 
 =item *
 
@@ -693,7 +693,7 @@ Removes a zone and its records from the server. There is no way back.
 Suspends a zone: the server keeps it and stops answering for it. Suspending a zone that is
 suspended already is not an error.
 
-Simple DNS Plus 5.2 and later.
+Simple DNS Plus 5.1 and later.
 
 =head2 resume_zone
 
@@ -701,7 +701,7 @@ Simple DNS Plus 5.2 and later.
 
 Puts a suspended zone back to work. Resuming a zone that is not suspended is not an error.
 
-Simple DNS Plus 5.2 and later.
+Simple DNS Plus 5.1 and later.
 
 =head1 SEE ALSO
 

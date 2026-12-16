@@ -2,7 +2,7 @@ package DBIx::QuickORM::Command::GenerateSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000037';
+our $VERSION = '0.000038';
 
 use Getopt::Yath;
 
@@ -16,8 +16,8 @@ DBIx::QuickORM::Command::GenerateSQL - The qorm-generate-sql command: print an O
 
 =head1 DESCRIPTION
 
-The code behind the C<qorm-generate-sql> command. It loads an ORM class and
-prints the SQL that builds its schema, without a database.
+This module runs the C<qorm-generate-sql> command, which loads an ORM class
+and prints the SQL that builds its schema, without a database.
 
 =head1 SYNOPSIS
 
@@ -55,7 +55,7 @@ B<NOTES:>
 
 =item 1.
 
-C<--table> still writes the settings, extensions, header and footer SQL, and the enums the tables use.
+C<--table> still writes the settings, extensions, header and footer SQL, and the enums used by those tables.
 
 =item 2.
 
@@ -73,37 +73,37 @@ option_group {category => 'Options', group => 'generate'} => sub {
     option dialect => (
         type        => 'Scalar',
         short       => 'd',
-        description => "The database to write SQL for: postgresql, mysql, mariadb, sqlite, duckdb, or a dialect class. Required.",
+        description => "Required. The dialect to write SQL for: postgresql, mysql, mariadb, sqlite, duckdb, or a dialect class.",
     );
 
     option version => (
         type        => 'Scalar',
         short       => 'V',
-        description => "The server version to write for, such as 17 or 10.6. The newest is assumed without one.",
+        description => "The server version to write for, such as 17 or 10.6. The default is the newest version.",
     );
 
     option table => (
         type        => 'List',
         short       => 't',
-        description => "Write only this table or view. Repeat for more.",
+        description => "Write only this table or view. Give the option again for each additional table or view.",
     );
 
     option pretty => (
         type        => 'Bool',
         short       => 'p',
-        description => "Write each table's columns and constraints on lines of their own, with blank lines between tables.",
+        description => "Lay the SQL out for reading. Each column goes on its own line, and the columns are lined up. A blank line separates tables and comes before each statement that spans several lines.",
     );
 
     option include => (
         type        => 'List',
         short       => 'I',
-        description => "Add a directory to the module search path, as perl -I does. Repeat for more.",
+        description => "Add a directory to the module search path, as perl -I does. Give the option again for each additional directory.",
     );
 
     option help => (
         type        => 'Bool',
         short       => 'h',
-        description => "Print this help and exit.",
+        description => "Print the usage and exit.",
     );
 };
 
@@ -113,25 +113,26 @@ option_group {category => 'Options', group => 'generate'} => sub {
 
 =item * --dialect NAME, -d NAME
 
-Required. The dialect to write SQL for: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or a dialect class. A name with C<::> is taken as a class, and loaded if it is not loaded yet.
+Required. The dialect to write SQL for: C<postgresql>, C<mysql>, C<mariadb>, C<sqlite>, C<duckdb>, or a dialect class. If the name contains C<::>, it is used as a class name, and the class is loaded if needed.
 
 =item * --version VERSION, -V VERSION
 
-The server version to write for, such as C<17> or C<10.6>. Defaults to the newest.
+The server version to write for, such as C<17> or C<10.6>. The default is the newest version.
 
 =item * --table NAME, -t NAME
 
-Write only this table or view. Repeat for more.
+Write only this table or view. Give the option again for each additional table or view.
 
 =item * --pretty, -p
 
-Lay the SQL out for reading, with one column per line, lined up, and blank
-lines between statements.
+Lay the SQL out for reading. Each column goes on its own line, and the columns
+are lined up. A blank line separates tables and comes before each statement
+that spans several lines.
 
 =item * --include DIR, -I DIR
 
-Add a directory to the module search path, as C<perl -I> does. Repeat for
-more.
+Add a directory to the module search path, as C<perl -I> does. Give the
+option again for each additional directory.
 
 =item * --help, -h
 

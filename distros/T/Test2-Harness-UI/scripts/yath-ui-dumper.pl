@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-our $VERSION = '0.000150';
+our $VERSION = '0.001000';
 
 use Test2::Harness::UI::Config;
 use Test2::Harness::UI::Dumper;
@@ -25,7 +25,7 @@ my $config = Test2::Harness::UI::Config->new(
 
 my $dumper = Test2::Harness::UI::Dumper->new(
     config => $config,
-    procs => $ENV{DUMP_PROCS} // 1,
+    procs  => $ENV{DUMP_PROCS} // 1,
 );
 
 $dumper->dump();

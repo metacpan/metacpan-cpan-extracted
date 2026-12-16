@@ -1,6 +1,7 @@
 use strict;
 use warnings;
-use Test::More tests => 5;
+use utf8;
+use Test::More tests => 6;
 
 use IBGE::Municipios;
 
@@ -34,6 +35,12 @@ is(
     IBGE::Municipios::codigo( 'Rio de Janeiro', 'AL' ),
     undef,
     'calling with non-existant city/state returns undef'
+);
+
+is(
+    IBGE::Municipios::codigo( 'São Paulo', 'SP' ),
+    3550308,
+    'calling with accented city returns proper code'
 );
 
 
