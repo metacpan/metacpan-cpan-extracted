@@ -139,7 +139,7 @@ SKIP: {
 	like( $return->{stdout},
 		qr/\ADISK OK - \Q$dir\E $df->{per}% used of [0-9.]+ [KMGTP]iB \| '?\Q$dir\E'?=$df->{per}%;100;100;0;100/,
 		'output' );
-	is( $run->( 'disk', '-p', $dir, '-w', '@0:100' )->{code}, 1, 'WARNING' );
+	is( $run->( 'disk', '-p', $dir, '-w', '@0:100', '-c', 100 )->{code}, 1, 'WARNING' );
 	is( $run->( 'disk', '-p', $dir, '-c', '@0:100' )->{code}, 2, 'CRITICAL' );
 	is( $run->( 'disk', '-p', $dir, '-w', 100, '-c', 100, '-K', '@0:100' )->{code}, 2, 'inodes CRITICAL' );
 	like(

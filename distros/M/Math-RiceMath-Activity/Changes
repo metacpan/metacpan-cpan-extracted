@@ -1,0 +1,7 @@
+Revision history for Math-RiceMath-Activity
+
+v0.1.2
+    - Use a strict CPAN version string.
+    - Find the native library on Linux, macOS and Windows.
+    - Add CPAN metadata, LICENSE and README.md.
+    - Make the tests safe to run from an unpacked tarball.

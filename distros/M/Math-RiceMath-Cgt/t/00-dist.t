@@ -57,7 +57,7 @@ require version;
 
 # Given the release version, when parsed, then it uses strict CPAN syntax.
 ok( version::is_strict($Math::RiceMath::Cgt::VERSION), q{strict CPAN version} );
-is( $Math::RiceMath::Cgt::VERSION, q{v0.1.1}, q{release version} );
+is( $Math::RiceMath::Cgt::VERSION, q{v0.1.2}, q{release version} );
 
 sub check_workflow {
     my ($path) = @_;

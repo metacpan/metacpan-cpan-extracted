@@ -1,0 +1,126 @@
+=head1 NAME
+
+Data::Dig::Alternatives - how Data::Dig compares with other ways to walk a chain in Perl
+
+=head1 DESCRIPTION
+
+L<Data::Dig>'s C<dig> and C<dig_m> walk from a starting value through a list
+of steps, each a method call, a hash key or an array index, and return nothing
+when they meet C<undef> on the way. Perl has other ways to do that. Each
+section below opens with the differences in short, then says when to reach for
+that tool and when for C<dig>.
+
+If you know Ruby's C<dig>, see L<Data::Dig::FromRuby>.
+
+=head1 THE ?-E<gt> OPERATOR
+
+L<Syntax::Infix::OptionalChain> adds an operator:
+
+    my $city = $order?->customer?->address?->city;
+
+=over 4
+
+=item * An operator, not a function. Reads like the plain chain, and mixes with
+C<-E<gt>>.
+
+=item * Perl 5.38 and later. C<dig>: 5.8.1 and later.
+
+=item * Not core. A CPAN module, using a hook that 5.38 added.
+
+=item * Each step is a name or index written in the code. C<dig>: steps may
+come from data.
+
+=item * No negative index, computed key or method arguments.
+
+=item * A blessed hash with no such method is read by key. C<dig>: dies, naming
+the method.
+
+=item * Stops on C<undef> only, as C<dig> does, and returns C<undef>.
+
+=item * Only in scope where it is loaded.
+
+=back
+
+Use C<?-E<gt>> on Perl 5.38 or later, when the chain is written out in the
+code. Use C<dig> on older Perls, when the steps come from data, for a negative
+or computed index, or when a misspelled method should die.
+
+=head1 TRY::CHAIN
+
+L<Try::Chain> runs the plain chain in a block, and breaks when it meets
+C<undef>:
+
+    my $result = try_chain { $order->customer->address->city };
+
+=over 4
+
+=item * Any Perl in the block: method arguments, code, anything. C<dig>: method
+names, keys and indexes only.
+
+=item * Built on L<Try::Tiny>, with C<catch> and C<finally>.
+
+=item * Its POD says it ignores errors from C<undef>. It doesn't say what other
+errors do, or what a break returns.
+
+=item * One helper per kind of step, C<$call_m>, C<$fetch_k> and C<$fetch_i>,
+with C<$call_em>, C<$fetch_ek> and C<$fetch_ei> to break on a missing method,
+key or index.
+
+=item * The block form autovivifies, unless you say C<no autovivification>.
+C<dig>: never.
+
+=back
+
+Use Try::Chain when a step needs arguments, or for its C<catch> and
+C<finally>. Use C<dig> when the steps are plain names, keys and indexes, or
+come from data, and when only C<undef> should stop the walk.
+
+=head1 THE GUARDED CHAIN
+
+    my $city = $order
+        && $order->customer
+        && $order->customer->address
+        && $order->customer->address->city;
+
+=over 4
+
+=item * No module. Plain Perl.
+
+=item * Calls each method again for every step after it. C<dig>: once.
+
+=item * Any false value stops it, and is returned: C<0>, C<''>. C<dig>: only
+C<undef> stops.
+
+=item * Long. Repeats the chain.
+
+=back
+
+Use the guarded chain for one or two steps, where repeating them costs
+nothing. Use C<dig> past that, or when a method is slow or has side effects.
+
+=head1 SEE ALSO
+
+L<Data::Dig>, L<Data::Dig::FromRuby>
+
+=head1 SUPPORT
+
+Report bugs at L<https://github.com/tmhall/perl-Data-Dig/issues>.
+
+=head1 SOURCE
+
+L<https://github.com/tmhall/perl-Data-Dig>
+
+=head1 AUTHOR
+
+Miller Hall E<lt>tmhall@cpan.orgE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by Miller Hall E<lt>tmhall@cpan.orgE<gt>.
+
+This library is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself.
+
+See L<https://dev.perl.org/licenses/>
+
+=cut

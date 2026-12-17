@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Asynchronous HTTP Request and Promise - ~/lib/HTTP/Promise/Response.pm
-## Version v0.1.1
-## Copyright(c) 2022 DEGUEST Pte. Ltd.
+## Version v0.1.2
+## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2022/03/21
-## Modified 2026/10/19
+## Modified 2026/12/14
 ## All rights reserved.
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
@@ -13,6 +13,7 @@
 package HTTP::Promise::Response;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
@@ -20,7 +21,7 @@ BEGIN
     use vars qw( $DEFAULT_PROTOCOL $VERSION );
     use HTTP::Promise::Status;
     our $DEFAULT_PROTOCOL = 'HTTP/1.0';
-    our $VERSION = 'v0.1.1';
+    our $VERSION = 'v0.1.2';
 };
 
 use strict;
@@ -95,6 +96,7 @@ sub clone
 {
     my $self = shift( @_ );
     my $new = $self->SUPER::clone;
+    return( $self->pass_error ) if( !defined( $new ) );
     my $code = $self->code;
     my $status = $self->status;
     my $prev = $self->previous;
@@ -103,7 +105,12 @@ sub clone
     $new->status( $status );
     $new->previous( undef );
     # $new->previous( $prev ) if( defined( $prev ) );
-    $new->request( $req->clone ) if( defined( $req ) );
+    if( defined( $req ) )
+    {
+        my $new_req = $req->clone;
+        return( $self->pass_error( $req->error ) ) if( !defined( $new_req ) );
+        $new->request( $new_req );
+    }
     return( $new );
 }
 
@@ -382,7 +389,7 @@ HTTP::Promise::Response - HTTP Response Class
 
 =head1 VERSION
 
-    v0.1.1
+    v0.1.2
 
 =head1 DESCRIPTION
 

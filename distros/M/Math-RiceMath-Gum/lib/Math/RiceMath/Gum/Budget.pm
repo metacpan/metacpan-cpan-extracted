@@ -13,7 +13,7 @@ my $F_COMBINED_STANDARD_UNCERTAINTY
 my $F_EFFECTIVE_DEGREES_OF_FREEDOM
     = Math::RiceMath::Gum::Welch->can('effective_degrees_of_freedom');
 my $F_COVERAGE_FACTOR = Math::RiceMath::Gum::Coverage->can('coverage_factor');
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 my ( $NU, $PROB, $WIDTH ) = (
     Math::RiceMath::Gum::Welch->can('_nu'),
     Math::RiceMath::Gum::Summary->can('_prob'),

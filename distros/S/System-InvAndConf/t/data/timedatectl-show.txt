@@ -1,0 +1,7 @@
+Timezone=America/Chicago
+LocalRTC=no
+CanNTP=yes
+NTP=yes
+NTPSynchronized=yes
+TimeUSec=Tue 2026-10-27 22:04:40 CDT
+RTCTimeUSec=Tue 2026-10-27 22:04:40 CDT

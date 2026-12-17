@@ -6,7 +6,7 @@ use Exporter 'import';
 use Math::BigInt;
 use Math::RiceMath::Sequences::Error ();
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(linear_recurrence_nth linear_recurrence_nth_mod);
 
 my $I128_MAX = Math::BigInt->new(2)->bpow(127)->bdec;

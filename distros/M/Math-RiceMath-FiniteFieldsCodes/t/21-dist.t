@@ -52,7 +52,7 @@ for my $command ( [ $^X, 'Makefile.PL' ], [ $make, 'distcheck' ], [ $make, 'dist
     Test2::V0::diag($output) if !$success;
 }
 my $metadata = CPAN::Meta->load_file(
-    File::Spec->catfile( 'Math-RiceMath-FiniteFieldsCodes-v0.1.1', 'META.json' ) );
+    File::Spec->catfile( 'Math-RiceMath-FiniteFieldsCodes-v0.1.2', 'META.json' ) );
 my $meta      = $metadata->as_struct;
 my $validator = CPAN::Meta::Validator->new($meta);
 Test2::V0::ok( $validator->is_valid, 'META.json validates against its declared spec' );
@@ -75,7 +75,7 @@ Test2::V0::is( system( $make, 'dist' ), 0, 'make dist succeeds in temporary copy
 my @archives = glob '*.tar.gz';
 Test2::V0::is(
     \@archives,
-    ['Math-RiceMath-FiniteFieldsCodes-v0.1.1.tar.gz'],
+    ['Math-RiceMath-FiniteFieldsCodes-v0.1.2.tar.gz'],
     'Strict version names the distribution tarball'
 );
 Test2::V0::is( scalar @archives, 1, 'One distribution tarball was built' );

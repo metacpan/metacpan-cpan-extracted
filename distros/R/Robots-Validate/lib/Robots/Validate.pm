@@ -25,7 +25,7 @@ use Try::Tiny;
 use Types::Common qw( ArrayRef Bool ConsumerOf Enum HashRef InstanceOf Maybe PositiveInt );
 
 # RECOMMEND PREREQ: CHI 0.40
-# RECOMMEND PREREQ: HTTP::Message::Signature v0.2.1
+# RECOMMEND PREREQ: HTTP::Message::Signature v0.2.4
 # RECOMMEND PREREQ: Ref::Util::XS
 # RECOMMEND PREREQ: Type::Tiny::XS
 
@@ -33,7 +33,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.6.0';
+our $VERSION = 'v0.6.1';
 
 
 has resolver => (
@@ -699,7 +699,7 @@ Robots::Validate - Validate that IP addresses are associated with known robots
 
 =head1 VERSION
 
-version v0.6.0
+version v0.6.1
 
 =head1 SYNOPSIS
 

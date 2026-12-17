@@ -10,10 +10,11 @@ Fatpack-style bundler with PPI-based minification for standalone Perl scripts.
 self-contained, minified `#!/usr/bin/perl` script. By default it runs the whole
 `fatpack` pipeline internally (via `App::FatPacker`'s methods):
 
-1. **trace** the boot script (compile it, without running it) to discover
-   which modules it loads,
-2. **drop** core modules with a `Module::CoreList` filter,
-3. **resolve** the surviving modules' `.packlist` files,
+1. **trace** the boot script (compile it, or run it with `--run`) to
+   discover which modules it loads,
+2. **drop** core modules with a `Module::CoreList` filter (`--target-perl`
+   picks the perl), and XS modules,
+3. with `--whole-dists`, **resolve** the modules' `.packlist` files,
 4. **copy** their sources into a temporary `fatlib/`,
 5. **minify** each reachable `.pm` from `lib/` plus every `.pm` from `fatlib/`
    with `App::SlimPacker::Minify`, and emit the final script — shebang,

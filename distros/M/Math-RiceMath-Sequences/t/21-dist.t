@@ -86,7 +86,7 @@ _run_commands(
 opendir my $dh, $dest or croak "opendir: $!";
 my @archives = grep {/[.]tar[.]gz\z/xms} readdir $dh;
 closedir $dh or croak "closedir: $!";
-is( \@archives, ['Math-RiceMath-Sequences-v0.1.1.tar.gz'], 'strict-version distribution tarball' );
+is( \@archives, ['Math-RiceMath-Sequences-v0.1.2.tar.gz'], 'strict-version distribution tarball' );
 
 if (@archives) {
     my $tar = Archive::Tar->new;
@@ -99,7 +99,7 @@ if (@archives) {
     is( [ grep { !$packed{$_} } @manifest ], [], 'tarball contains every manifest entry' );
 
     # Given generated metadata, when validated, then meta-spec 2 and release resources agree.
-    my $dist      = 'Math-RiceMath-Sequences-v0.1.1';
+    my $dist      = 'Math-RiceMath-Sequences-v0.1.2';
     my $data      = decode_json( $tar->get_content("$dist/META.json") );
     my $validator = CPAN::Meta::Validator->new($data);
     ok( $validator->is_valid, 'META.json validates' ) or diag( $validator->errors );
@@ -116,7 +116,7 @@ if (@archives) {
         'release resources'
     );
     my $meta = CPAN::Meta->new($data);
-    is( version->parse( $meta->version )->normal, 'v0.1.1', 'metadata release version' );
+    is( version->parse( $meta->version )->normal, 'v0.1.2', 'metadata release version' );
 
     # Given an archive outside the checkout, when tested, then bundled fixture replay passes.
     my $unpack = File::Temp->newdir( 'sequences-unpack-XXXXXX', TMPDIR => 1, CLEANUP => 1 );

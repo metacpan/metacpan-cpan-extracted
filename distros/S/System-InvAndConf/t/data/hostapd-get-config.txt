@@ -1,0 +1,6 @@
+bssid=02:00:00:00:00:00
+ssid=TestNet
+wpa=2
+key_mgmt=WPA-PSK WPA-PSK-SHA256 SAE
+group_cipher=CCMP
+rsn_pairwise_cipher=CCMP

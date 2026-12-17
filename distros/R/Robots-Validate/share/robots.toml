@@ -2613,6 +2613,12 @@ network=[
   "64.62.202.64/27",
 ]
 
+[channel3bot]
+## About: https://channel3.ai/channel3bot
+
+agents="Channel3"
+domain=".trychannel3.com"
+
 [chatgpt]
 ## Date: 2026-11-25
 ## About: https://developers.openai.com/api/docs/bots
@@ -7048,6 +7054,20 @@ network=[
   "2600:1f18:fde:7200::/56",
 ]
 
+[ilarobot]
+## |Date: 2026-12-16
+## ABout: https://about.ilaro.io/bots/
+
+agents=[
+  "IlaroAuditBot",
+  "IlaroSiteCheck",
+  "IlaroMarketScanBot",
+]
+network=[
+  "51.83.141.103/32",
+]
+auth="api.ilaro.io"
+
 [imagesiftbot]
 agents="ImagesiftBot"
 network=[
@@ -7853,6 +7873,12 @@ network=[
 
 agents="PetalBot"
 domain=".petalsearch.com"
+
+[pexelsbot]
+## About: https://pexels.de/bot
+
+agents="PexelsBot"
+auth="pexels.de"
 
 [pinterest]
 ## Date: 2026-08-14
@@ -9408,6 +9434,12 @@ agents="StackStratumBot"
 domain=".stackstratum.com"
 network="198.244.244.69"
 
+[surfingdogbot]
+## About: https://network.surfingdog.ai/bot
+
+agents="SurfingDogBot"
+auth="network.surfingdog.ai"
+
 [syntoradatabot]
 ## Date: 2026-09-28
 ## About: https://syntoradata.com/bot
@@ -9769,6 +9801,16 @@ domain=[
   ".yandex.ru",
   ".yandex.com",
   ".yandex.net",
+]
+
+[yessle]
+## Date: 2026-12-14
+## About: https://yessle.com/bot
+## Network: https://yessle.com/bot/ips.json
+
+agents="YessleBot"
+network=[
+  "158.101.192.87/32",
 ]
 
 [yeti]

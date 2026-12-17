@@ -225,6 +225,27 @@ sub nt { my ($c, $s) = @_; my $cl = "PPI::Token::$c"; no strict 'refs'; return $
     # - before a word: `-e` et al. are filetests, others warn on old perls
     is needs_space(nt('Operator','-'), nt('Word','e')), 1, '- + word → space (filetest/ambiguity)';
     is needs_space(nt('Operator','-'), nt('Number','5')), 0, '- + number → none';
+    # number before a dot op: `1 . "x"` glued is the float `1.` + a string
+    is needs_space(nt('Number','1'), nt('Operator','.')), 1, 'number + . → space (float gobbles the dot)';
+    is needs_space(nt('Number','1'), nt('Operator','..')), 1, 'number + .. → space';
+    # dot op before a leading-dot float: `"x" . .5` glued is the range "x"..5
+    is needs_space(nt('Operator','.'), nt('Number::Float','.5')), 1, '. + .5 → space (would form ..)';
+    is needs_space(nt('Operator','.'), nt('Number','5')), 0, '. + 5 → none';
+}
+
+# ── a number keeps its space before the concat dot (gh#3) ──────────────────
+# `scalar(@_) - 1 . ' items'` glued becomes the float `1.` and a syntax
+# error; `"x" . .5` glued becomes the range op `"x"..5` and runs wrong.
+{
+    my $src = q{sub refs { @_ > 1 ? scalar(@_) - 1 . ' items' : 'one' }
+sub half { "x" . .5 }
+refs(1,2,3) . "|" . half();};
+    my $out = process($src);
+    like $out, qr/1 \./,  'number keeps its space before the concat dot';
+    like $out, qr/\. \.5/, 'concat dot keeps its space before a .5 float';
+    my $got = eval $out;
+    is $@, '', 'minified dot/number code compiles' or diag $out;
+    is $got, '2 items|x0.5', 'and computes the same';
 }
 
 # ── lexicals referenced inside non-interpolating strings are not renamed ──

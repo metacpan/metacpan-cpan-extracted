@@ -49,7 +49,7 @@ my $quiet = q{>} . File::Spec->devnull() . ' 2>&1';
 is( system("$^X Makefile.PL $quiet"), 0, 'perl Makefile.PL works' );
 is( system("$make distcheck $quiet"), 0, 'make distcheck works' );
 is( system("$make dist $quiet"),      0, 'make dist works' );
-my @tarballs = glob 'Math-RiceMath-Expmath-v0.1.1.tar.gz';
+my @tarballs = glob 'Math-RiceMath-Expmath-v0.1.2.tar.gz';
 is( scalar @tarballs, 1, 'make dist made one tarball' );
 chdir $start or croak "Cannot return to $start: $!";
 

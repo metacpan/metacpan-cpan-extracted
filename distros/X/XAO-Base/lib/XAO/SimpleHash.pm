@@ -412,7 +412,7 @@ sub embeddable_methods () {
 # That's it
 #
 use vars qw($VERSION);
-$VERSION=(0+sprintf('%u.%03u',(q$Id: SimpleHash.pm,v 2.1 2005/01/13 22:34:34 am Exp $ =~ /\s(\d+)\.(\d+)\s/))) || die "Bad VERSION";
+$VERSION='2.001';
 1;
 __END__
 

@@ -64,7 +64,7 @@ require Math::RiceMath::FiniteFieldsCodes;
 Test2::V0::pass('The module loads');
 Test2::V0::ok( version::is_strict($Math::RiceMath::FiniteFieldsCodes::VERSION),
     'Distribution version is strict' );
-Test2::V0::is( $Math::RiceMath::FiniteFieldsCodes::VERSION, 'v0.1.1', 'Release version' );
+Test2::V0::is( $Math::RiceMath::FiniteFieldsCodes::VERSION, 'v0.1.2', 'Release version' );
 
 my $cargo_path = File::Spec->catfile( $dist, '..', 'Cargo.toml' );
 if ( -f $cargo_path ) {

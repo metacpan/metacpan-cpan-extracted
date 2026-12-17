@@ -6,7 +6,7 @@ use Exporter 'import';
 use Math::BigInt ();
 use Math::RiceMath::Padic::Padic;
 use Math::RiceMath::Padic::Error;
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(roots_mod_p hensel_lift hensel_lift_general simple_roots
     newton_polygon root_valuations roots_in_zp);
 my $P = 'Math::RiceMath::Padic::Padic';

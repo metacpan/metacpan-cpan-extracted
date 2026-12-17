@@ -2,9 +2,13 @@ package Email::Abuse::Investigator;
 
 use strict;
 use warnings;
-use autodie qw(:all);
+use autodie;
+
+# TODO: phishing spam pretending to be from Fidelity Investments, should be
+# forwarded to phishing@fidelity.com
 
 use Carp qw(croak carp);
+use JSON::PP;
 use IO::Select;
 use IO::Socket::INET;
 BEGIN { $Sub::Private::config{mode} = 'enforce' }
@@ -14,7 +18,7 @@ use MIME::QuotedPrint qw( decode_qp );
 use MIME::Base64 qw( decode_base64 );
 use Object::Configure;
 use Params::Get;
-use Params::Validate::Strict 0.34;
+use Params::Validate::Strict 0.44;
 use Readonly;
 use Readonly::Values::Months;
 use Socket qw( inet_aton inet_ntoa AF_INET );
@@ -27,72 +31,293 @@ hosted URLs, and suspicious domains
 
 =head1 VERSION
 
-Version 0.14
+Version 0.15
 
 =cut
 
-our $VERSION = '0.14';
+our $VERSION = '0.15';
 
 =head1 SYNOPSIS
 
+B<Pattern 1: print a report about one message saved in a file>
+
+    use strict;
+    use warnings;
     use Email::Abuse::Investigator;
 
-    my $analyser = Email::Abuse::Investigator->new( verbose => 1 );
-    $analyser->parse_email($raw_email_text);
+    open(my $fh, '<:raw', 'spam.eml') or die "Cannot open spam.eml: $!";
+    my $raw = do { local $/; <$fh> };    # read the whole file
+    close($fh);
 
-    # Originating IP and its network owner
-    my $origin = $analyser->originating_ip();
-
-    # All HTTP/HTTPS URLs found in the body
-    my @urls  = $analyser->embedded_urls();
-
-    # All domains extracted from mailto: links and bare addresses in the body
-    my @mdoms = $analyser->mailto_domains();
-
-    # All domains mentioned anywhere (union of the above)
-    my @adoms = $analyser->all_domains();
-
-    # Full printable report
+    my $analyser = Email::Abuse::Investigator->new();
+    $analyser->parse_email($raw);
     print $analyser->report();
+
+B<Pattern 2: list the addresses to complain to, and the text to send them>
+
+    use Email::Abuse::Investigator;
+
+    my $raw = do { local $/; binmode(STDIN); <STDIN> };
+    my $analyser = Email::Abuse::Investigator->new()->parse_email($raw);
+
+    foreach my $contact ($analyser->abuse_contacts()) {
+        print "$contact->{address} ($contact->{role})\n";
+    }
+    foreach my $form ($analyser->form_contacts()) {
+        print "Fill in by hand: $form->{form}\n";
+    }
+    print $analyser->abuse_report_text();
+
+B<Pattern 3: check many messages, with one new object for each>
+
+    use Email::Abuse::Investigator;
+
+    foreach my $file (glob('spam/*.eml')) {
+        open(my $fh, '<:raw', $file) or die "Cannot open $file: $!";
+        my $raw = do { local $/; <$fh> };
+        close($fh);
+
+        my $analyser = Email::Abuse::Investigator->new(timeout => 5);
+        my $risk = $analyser->parse_email($raw)->risk_assessment();
+        print "$file: $risk->{level} ($risk->{score})\n";
+    }
+
+B<Pattern 4: skip your own mail servers>
+
+    use Email::Abuse::Investigator;
+
+    my $analyser = Email::Abuse::Investigator->new(
+        trusted_relays => [ '203.0.113.7', '198.51.100.0/24' ],
+    );
+    $analyser->parse_email($raw);
+    my $origin = $analyser->originating_ip();
+    print $origin ? "Sent from $origin->{ip}\n" : "Sender address not found\n";
+
+B<Pattern 5: ask where to report a domain, without any message>
+
+    use Email::Abuse::Investigator;
+
+    my $analyser = Email::Abuse::Investigator->new();
+    my $entry = $analyser->provider_abuse_for_host('someone.wixsite.com');
+    print "Report to $entry->{email}\n" if $entry && $entry->{email};
 
 =head1 DESCRIPTION
 
-C<Email::Abuse::Investigator> examines the raw source of a spam/phishing e-mail
-and answers the questions manual abuse investigators ask:
+This module looks at one spam or phishing email and helps you complain about
+it.  It answers three questions:
 
 =over 4
 
-=item 1. Where did the message really come from?
+=item 1. B<Which computer sent the message?>
 
-Walks the C<Received:> chain, skips private/trusted IPs, and identifies the
-first external hop.  Enriches with rDNS, WHOIS/RDAP org name and abuse
-contact.  Both IPv4 and IPv6 addresses are supported.
+=item 2. B<Who hosts the web pages that the message links to?>
 
-=item 2. Who hosts the advertised web sites?
-
-Extracts every C<http://> and C<https://> URL from both plain-text and HTML
-parts, resolves each hostname to an IP, and looks up the network owner.
-
-=item 3. Who owns the reply-to / contact domains?
-
-Extracts domains from C<mailto:> links, bare e-mail addresses in the body,
-the C<From:>/C<Reply-To:>/C<Sender:>/C<Return-Path:> headers, C<DKIM-Signature: d=>
-(the signing domain), C<List-Unsubscribe:> (the ESP or bulk-sender domain), and the
-C<Message-ID:> domain.  For each unique domain it gathers:
-
-=over 8
-
-=item * Domain registrar and registrant (WHOIS)
-
-=item * Web-hosting IP and network owner (A record -> RDAP)
-
-=item * Mail-hosting IP and network owner (MX record -> RDAP)
-
-=item * DNS nameserver operator (NS record -> RDAP)
-
-=item * Whether the domain was recently registered (potential flag)
+=item 3. B<Who is responsible for the email addresses in the message?>
 
 =back
+
+For each answer it tries to find an B<abuse address>: the email address where
+a company accepts complaints about its customers.
+
+The module only reads and analyses.  B<It never sends email.>  The
+C<submit_abuse_report> script, shipped with it, does the sending.
+
+The same distribution also handles DMARC aggregate reports (see
+L</WORDS USED IN THIS DOCUMENT>).  L<Email::Abuse::Investigator::DMARC> reads
+them, the C<dmarc_abuse> script writes abuse reports from them to files, and
+the C<submit_dmarc_report> script sends those reports.
+
+=head1 BEFORE YOU START
+
+=over 4
+
+=item * You need Perl 5.10 or later and the modules in L</REQUIRED MODULES>.
+
+=item * You need the B<complete original message>, with all its header lines.
+This is often called "raw", "source" or ".eml".  A forwarded copy, or only
+the text you see on screen, is not enough.
+
+=item * Most analysis needs a working internet connection, because the module
+asks DNS, RDAP and WHOIS servers about addresses and domains.
+
+=item * Some features work only when an optional module is installed.  See
+L</REQUIRED MODULES>.
+
+=back
+
+=head1 WORDS USED IN THIS DOCUMENT
+
+=over 4
+
+=item * B<header> - a line such as C<From:> or C<Subject:> at the top of a
+message.  The headers end at the first empty line.  The rest is the B<body>.
+
+=item * B<Received: header> - a line that each mail server adds when it passes
+a message on.  Together they show the path of the message.  The newest is at
+the top.
+
+=item * B<IP address> - the number of a computer on the internet, such as
+C<8.8.8.8> (IPv4) or C<2001:4860:4860::8888> (IPv6).
+
+=item * B<private address> - an IP address used only inside a local network,
+or reserved for examples.  Nobody can be reported for it.
+
+=item * B<DNS> - the internet's phone book: it turns a name into an IP
+address.  A B<PTR> or B<reverse DNS> (rDNS) lookup does the opposite.  An
+B<MX> record names a domain's mail server, and an B<NS> record names its DNS
+server.
+
+=item * B<WHOIS> and B<RDAP> - two services that say who owns an IP address or
+a domain.  RDAP is the newer one.
+
+=item * B<registrar> - the company where a domain name was bought.
+
+=item * B<registrable domain> - the part of a name that somebody buys:
+C<example.co.uk> in C<www.shop.example.co.uk>.
+
+=item * B<URL shortener> - a service that hides a long web address behind a
+short one.  A B<redirect cloaker> is a cloud or file-hosting address used in
+the same way.
+
+=item * B<SPF>, B<DKIM> and B<DMARC> - three checks that mail servers use to
+see whether a sender is who it claims to be.  A B<DMARC aggregate report> is
+a daily XML summary that a mail provider sends to the owner of a domain.
+
+=item * B<provider table> - a list built into this module that says, for well
+known companies, where their complaints go.
+
+=item * B<cache> - stored answers, so that the same question is not asked
+twice.
+
+=back
+
+=head1 COMMON PITFALLS
+
+=head2 Use a new object for each message
+
+Calling C<parse_email()> a second time on the same object clears the results,
+but B<not all of the old message text>.  Links from the earlier message can
+then appear in the new report, and after an empty message the old headers are
+still there.  Always call C<new()> again for each message.  It is cheap,
+because lookup answers are cached outside the object.
+
+=head2 Call parse_email() first
+
+Before C<parse_email()>, methods return empty lists or C<undef>, not an error.
+C<risk_assessment()> is surprising: with no message it still reports problems
+(no date, no recipient), so it gives C<LOW>, not C<INFO>.
+
+=head2 Example IP addresses give no result
+
+C<192.0.2.x>, C<198.51.100.x> and C<203.0.113.x> are reserved for examples,
+and addresses such as C<10.x.x.x> are private.  C<originating_ip()> ignores
+them all.  A test message that uses only these gives C<undef>.
+
+=head2 Give bytes, not decoded text
+
+Open message files with C<< '<:raw' >>.  If you decode the text first, many
+characters are silently deleted.  See L</ENCODING>.
+
+=head2 undef and missing values
+
+=over 4
+
+=item * C<originating_ip()> returns C<undef> when no sender is found.  Test it
+before you use it: C<< $origin->{ip} >> on C<undef> stops your program under
+C<use strict>.
+
+=item * "Unknown" is not written the same way everywhere.  The originating IP
+and URL results use the text C<(unknown)>, C<(no reverse DNS)> or
+C<(unresolved)>.  Domain results from C<mailto_domains()> simply B<do not
+have> the key.  C<country> can be C<undef>.
+
+=item * C<header_value()> returns an B<empty list> in list context when the
+header is missing.  Inside a list, write
+C<< scalar($analyser->header_value('Subject')) >>.
+
+=item * Do not pass C<< timeout => undef >> to C<new()>.  It is stored as
+C<undef> and does not fall back to the default.  Leave the key out instead.
+
+=item * C<parse_email(undef)> and C<parse_email('')> are accepted and give an
+empty result.  C<parse_email()> with nothing at all stops your program.
+
+=back
+
+=head2 Settings from outside your program win
+
+Values from environment variables or configuration files (see
+L</CONFIGURATION>) B<replace> the values that you pass to C<new()>.
+
+=head2 How your settings combine with the built-in ones
+
+=over 4
+
+=item * C<trusted_domains> and C<url_shorteners> B<add to> the built-in lists.
+You cannot remove a built-in name.
+
+=item * A C<provider_abuse> entry B<replaces> the whole built-in entry for that
+domain.  The fields are not merged: if you give only C<email>, the built-in
+C<form>, C<note> and C<name> for that domain are lost.
+
+=item * These three tables B<cannot> be passed to C<new()>.  C<new()> accepts
+only C<timeout>, C<trusted_relays> and C<verbose>, and any other name stops
+your program.
+
+=back
+
+=head2 Do not change the results you are given
+
+The hashrefs that methods return are the module's own stored copies.  If you
+change one, later calls and reports see your change.  Copy it first.
+
+=head2 The message can lie
+
+Spammers can write any header, including C<Authentication-Results:> and
+extra C<Received:> lines.  The results are good leads, not proof.  Read the
+report before you send a complaint.
+
+=head2 A lookup that fails looks like "nothing found"
+
+A time-out or a rate limit gives an empty answer, not an error.
+
+=head2 Trusted relays must be exact
+
+C<trusted_relays> understands single addresses, and IPv4 ranges written as
+C<address/bits>.  A wrong range, or an IPv6 range, never matches and gives no
+warning.
+
+=head1 ENCODING
+
+An B<encoding> says how characters are stored as bytes.  This module works
+with the bytes of the message.  It does not convert between character sets.
+
+=over 4
+
+=item * B<Message passed to parse_email()>: pass the raw bytes.  Bytes of
+UTF-8 text, including emoji, are kept as they are.
+
+=item * B<Already decoded Perl text> is B<not> safe.  Every character above
+number 255 is deleted, which includes emoji and most non-Latin scripts.
+Characters from 128 to 255 stay as single Latin-1 characters.
+
+=item * B<Control characters> (except tab and line ends) are deleted.
+
+=item * B<header_value()> returns bytes.  A header written in the coded form
+C<=?UTF-8?B?...?=> is returned as written.  The report decodes it into the
+bytes of the character set that it names, and does not convert that set.
+
+=item * B<report() and abuse_report_text()> mostly contain bytes, so write them
+to a handle with no encoding layer.  An C<:encoding(UTF-8)> layer encodes the
+bytes a second time and garbles non-ASCII text.
+
+=item * B<Organisation names from RDAP> are decoded characters, unlike the
+rest.  A name with non-ASCII letters can therefore look wrong, or cause a
+"Wide character" warning, when printed next to message text.
+
+=item * B<Domain names>: write international names in their ASCII form, which
+starts with C<xn-->.  A non-ASCII name in an email address is not recognised.
+
+=item * B<trusted_relays> and host names that you pass in must be ASCII.
 
 =back
 
@@ -201,6 +426,10 @@ Readonly::Scalar my $ROLE_WRAP_LEN     => 66;
 
 # Maximum redirect hops to follow when resolving shortener/redirect-cloaker URLs
 Readonly::Scalar my $REDIRECT_MAX_HOPS => 3;
+
+# The five registries that hand out addresses.  An abuse address at one of
+# these is a referral back to the registry's search, not a contact.
+Readonly::Array my @REGISTRY_DOMAINS => qw(afrinic.net apnic.net arin.net lacnic.net ripe.net);
 
 # Brand names checked in lookalike-domain detection.
 # Overridable at runtime via Object::Configure.
@@ -317,6 +546,8 @@ Readonly::Array my @REDIRECT_HOST_SUFFIXES => qw(
 # Curated table of provider abuse contacts.  Entries with only a 'form'
 # key (no 'email') require web-form submission; abuse_contacts() suppresses
 # email addresses for those providers and form_contacts() surfaces them.
+# An optional 'name' key holds the owner's company name, for owners whose
+# WHOIS answer gives a network name instead, such as DIGITALOCEAN-157-230-0-0.
 my %PROVIDER_ABUSE = (
 	# Google / Gmail
 	'google.com'        => { email => 'abuse@google.com',      note => 'Also report Gmail accounts via https://support.google.com/mail/contact/abuse' },
@@ -376,10 +607,50 @@ my %PROVIDER_ABUSE = (
 	# OVH
 	'ovh.net'           => { email => 'abuse@ovh.net',         note => 'OVH hosting' },
 	'ovh.com'           => { email => 'abuse@ovh.com',         note => 'OVH hosting' },
+	# OVH US -- ARIN gives abuse@ovh.us for OVH US LLC, whose SD-VIN network
+	# does not resemble the domain.
+	'ovh.us'            => {
+		name     => 'OVH US',
+		email    => 'abuse@ovh.us',
+		netnames => [ 'SD-VIN' ],
+		note     => 'OVH US hosting',
+	},
+	# Cloud Web Manage (Kamatera) -- RIPE gives abuse@cloudwm.com for the
+	# CLOUDWEBMANAGE-EU networks, whose names do not resemble the domain.
+	'cloudwm.com'       => {
+		name     => 'Cloud Web Manage',
+		email    => 'abuse@cloudwm.com',
+		netnames => [ 'CLOUDWEBMANAGE-EU', 'CLOUDWEBMANAGE-EU-FR', 'CLOUDWEBMANAGE-EU-LO' ],
+		note     => 'Cloud Web Manage / Kamatera hosting',
+	},
 	# Hetzner
 	'hetzner.com'       => { email => 'abuse@hetzner.com',     note => 'Hetzner hosting' },
-	# Digital Ocean
-	'digitalocean.com'  => { email => 'abuse@digitalocean.com',note => 'DO abuse form: https://www.digitalocean.com/company/contact/#abuse' },
+	# Digital Ocean -- email reports are usually refused: abuse@digitalocean.com
+	# runs automated tooling and sends back a standard "use the web form" reply,
+	# even when the message carries X-ARF attachments.  Confirmed Dec 2026 with
+	# both X-ARF v3 and v4 files.  The web form reaches a person, so prefer it.
+	'digitalocean.com'  => {
+		name        => 'DigitalOcean',
+		email       => 'abuse@digitalocean.com',
+		form        => 'https://www.digitalocean.com/company/contact/abuse',
+		form_paste  => 'Select the abuse type (Spam or Other Abuse). Give one source '
+		             . 'IP per submission. Paste the source IP, the date, and the '
+		             . 'DKIM/SPF failure lines from the report below.',
+		form_upload => 'Attach the report as .txt or .pdf. An X-ARF JSON file can also '
+		             . 'be attached. The form is read by a person; the abuse mailbox is '
+		             . 'read by a robot that only accepts X-ARF and then usually refuses.',
+		note        => 'Cloud host -- email reports, including X-ARF attachments, '
+		             . 'usually get only the automatic reply; use the web form: '
+		             . 'https://www.digitalocean.com/company/contact/abuse',
+	},
+	# Huawei Cloud -- WHOIS gives the network name HUAWEI-CLOUD-SG, its
+	# reverse-DNS names are under hwclouds-dns.com, and its abuse address is at
+	# huaweicloud.com.  Any of the three finds this entry.
+	'huaweicloud.com'   => { name => 'Huawei Cloud', email => 'hwssecurity@huaweicloud.com', note => 'Huawei Cloud abuse desk' },
+	'hwclouds-dns.com'  => { name => 'Huawei Cloud', note => 'Huawei Cloud reverse-DNS domain' },
+	# Mobinet -- a Mongolian host; WHOIS calls the network MOBINET-MN, and its
+	# abuse address is at mobinet.mn, which is what finds this entry.
+	'mobinet.mn'        => { name => 'Mobinet', email => 'abuse@mobinet.mn', note => 'Mobinet LLC hosting' },
 	# Linode / Akamai
 	'linode.com'        => { email => 'abuse@linode.com',      note => 'Linode/Akamai Cloud' },
 	# Constant Contact
@@ -404,8 +675,13 @@ my %PROVIDER_ABUSE = (
 	# WordPress.com
 	'wordpress.com'       => { email => 'abuse@wordpress.com',     note => 'WordPress.com hosted blog -- report via https://en.wordpress.com/abuse/' },
 	'wp.com'              => { email => 'abuse@wordpress.com',     note => 'WordPress.com short domain' },
+	# Wix -- wixsite.com is the subdomain used for all user-hosted Wix sites
+	'wix.com'             => { email => 'abuse@wix.com',           note => 'Wix platform abuse -- report via https://support.wix.com/en/article/reporting-abusive-wix-sites' },
+	'wixsite.com'         => { email => 'abuse@wix.com',           note => 'Wix user-hosted site (e.g. exitfed.wixsite.com) -- report the site URL to abuse@wix.com' },
 	# Substack
 	'substack.com'        => { email => 'abuse@substack.com',      note => 'Substack newsletter platform abuse' },
+	# Change.org -- petition platform used by spammers as a redirect destination
+	'change.org'          => { email => 'abuse@change.org',        note => 'Change.org petition platform -- report abuse via https://www.change.org/policies/abuse' },
 	# ActiveCampaign
 	'activecampaign.com'  => { email => 'abuse@activecampaign.com', note => 'ActiveCampaign ESP' },
 	'ac-tinker.com'       => { email => 'abuse@activecampaign.com', note => 'ActiveCampaign tracking infrastructure' },
@@ -415,7 +691,8 @@ my %PROVIDER_ABUSE = (
 	'exacttarget.com'     => { email => 'abuse@salesforce.com',    note => 'ExactTarget / Salesforce Marketing Cloud ESP' },
 	'et.exacttarget.com'  => { email => 'abuse@salesforce.com',    note => 'ExactTarget sending infrastructure' },
 	# Vultr
-	'vultr.com'           => { email => 'abuse@vultr.com',         note => 'Vultr hosting' },
+	'vultr.com'           => { name => 'Vultr', email => 'abuse@vultr.com', note => 'Vultr hosting' },
+	'vultrusercontent.com' => { name => 'Vultr', email => 'abuse@vultr.com', note => 'Vultr reverse-DNS domain' },
 	# Contabo
 	'contabo.com'         => { email => 'abuse@contabo.com',       note => 'Contabo hosting' },
 	# Leaseweb
@@ -477,120 +754,68 @@ my %PROVIDER_ABUSE = (
 
 =head2 new( %options )
 
-Constructs and returns a new C<Email::Abuse::Investigator> analyser object.  The
-object is stateless until C<parse_email()> is called; all analysis results
-are stored on the object and retrieved via the public accessor methods
-documented below.
-
-A single object may be reused for multiple emails by calling C<parse_email()>
-again: all per-message cached state from the previous message is discarded
-automatically.  Cross-message IP and domain lookup results are retained
-in a shared CHI cache (if C<CHI> is installed) to avoid redundant network
-queries across messages processed in the same process.
+Creates a new analyser object.  It holds one message at a time.  Creating it
+does no network work.
 
 =head3 Usage
 
-    # Minimal -- all options take safe defaults
     my $analyser = Email::Abuse::Investigator->new();
 
-    # With options
     my $analyser = Email::Abuse::Investigator->new(
         timeout        => 15,
-        trusted_relays => ['203.0.113.0/24', '10.0.0.0/8'],
-        verbose        => 0,
+        trusted_relays => [ '203.0.113.7', '10.0.0.0/8' ],
+        verbose        => 1,
     );
-
-    $analyser->parse_email($raw_rfc2822_text);
-    my $origin   = $analyser->originating_ip();
-    my @urls     = $analyser->embedded_urls();
-    my @domains  = $analyser->mailto_domains();
-    my $risk     = $analyser->risk_assessment();
-    my @contacts = $analyser->abuse_contacts();
-    print $analyser->report();
 
 =head3 Arguments
 
-All arguments are optional named parameters passed as a flat key-value list.
+All are optional.  Give them as C<< name => value >> pairs, or as one hashref.
 
 =over 4
 
-=item C<timeout> (integer, default 10)
+=item C<timeout> (whole number, 0 or more; default 10)
 
-Maximum seconds to wait for any single network operation.  Set to 0 to
-disable timeouts (not recommended for production use).
+The number of seconds to wait for one network answer.
 
-=item C<trusted_relays> (arrayref of strings, default [])
+=item C<trusted_relays> (arrayref of strings; default empty)
 
-IP addresses or CIDR blocks to skip during Received: chain analysis.
-Each element may be an exact IPv4 address (C<'192.0.2.1'>) or a CIDR
-block (C<'192.0.2.0/24'>).
+Addresses of your own mail servers, so that they are not reported.  Each is
+one address (C<203.0.113.7>) or an IPv4 range (C<10.0.0.0/8>).
 
-=item C<verbose> (boolean, default 0)
+=item C<verbose> (true or false; default false)
 
-When true, diagnostic messages are written to STDERR.
+When true, progress messages are written to standard error.
 
 =back
 
 =head3 Returns
 
-A blessed C<Email::Abuse::Investigator> object.  No network I/O is performed
-during construction.
+A new C<Email::Abuse::Investigator> object.
 
 =head3 Side Effects
 
-If C<CHI> is installed, a shared in-memory cache is initialised (or
-re-used if a cache was already created by a prior call to C<new()>).
-This cache persists for the lifetime of the process.
+When the C<CHI> module is installed, a cache is created that all objects in
+your program share.  Settings from the environment and configuration files are
+read (see L</CONFIGURATION>).
 
-=head3 Notes
+=head3 Messages
 
-=over 4
+C<new()> stops with a message from L<Params::Validate::Strict> for an unknown
+option name, a negative C<timeout>, or a value of the wrong type.
 
-=item *
-
-Unknown option keys are silently ignored.
-
-=item *
-
-The object is not thread-safe.  Use a separate object per thread.
-
-=item *
-
-WHOIS read timeouts use C<IO::Select> rather than C<alarm()>, so they
-work correctly on Windows and in threaded Perl interpreters.
-
-=back
-
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
     {
-        timeout => {
-            type     => 'integer',
-            optional => 1,
-            min      => 0,
-            default  => 10,
-        },
-        trusted_relays => {
-            type          => 'arrayref',
-            element_type  => 'string',
-            optional      => 1,
-            default       => [],
-        },
-        verbose => {
-            type     => 'boolean',
-            optional => 1,
-            default  => 0,
-        },
+        timeout        => { type => 'integer', optional => 1, min => 0, default => 10 },
+        trusted_relays => { type => 'arrayref', element_type => 'string', optional => 1 },
+        verbose        => { type => 'boolean', optional => 1, default => 0 },
     }
 
 =head4 Output
 
-    {
-        type => 'object',
-        isa  => 'Email::Abuse::Investigator',
-    }
+    { type => 'object', isa => 'Email::Abuse::Investigator' }
 
 =cut
 
@@ -661,79 +886,62 @@ sub new {
 
 =head2 parse_email( $text )
 
-Feeds a raw RFC 2822 email message to the analyser and prepares it for
-subsequent interrogation.  This is the only method that must be called
-before any other public method.
-
-If the same object is used for a second message, calling C<parse_email()>
-again completely replaces all per-message state from the first message.
-The cross-message CHI cache is B<not> flushed; IP and domain lookups
-cached from prior messages are retained.
+Gives the message to the object.  Call it once, before the other methods.  It
+reads the headers and the body; it does no network work.
 
 =head3 Usage
 
-    my $raw = do { local $/; <STDIN> };
     $analyser->parse_email($raw);
+    $analyser->parse_email(\$raw);     # a reference avoids a copy
 
-    # Scalar reference (avoids copying large messages)
-    $analyser->parse_email(\$raw);
-
-    # Chained
-    my $analyser = Email::Abuse::Investigator->new()->parse_email($raw);
+    # The method returns the object, so calls can be chained
+    my $risk = Email::Abuse::Investigator->new()->parse_email($raw)->risk_assessment();
 
 =head3 Arguments
 
 =over 4
 
-=item C<$text> (string or string reference, required)
+=item C<$text> (string, or reference to a string)
 
-Complete raw RFC 2822 email message, including all headers and the body.
-Both LF-only and CRLF line endings are accepted.
+The complete message as bytes: headers, an empty line, then the body.  Lines
+may end with LF or CRLF.
 
 =back
 
 =head3 Returns
 
-The object itself (C<$self>), enabling method chaining.
+The same object.
 
 =head3 Side Effects
 
-Parses headers, decodes the body (quoted-printable, base64, multipart),
-extracts sending-software fingerprints, and populates per-hop tracking
-data.  All previously computed lazy results are discarded.
+Stores the headers, decodes the body (quoted-printable, base64 and multipart)
+and notes which mail software was used.  Earlier results are thrown away.
 
 =head3 Notes
 
+Use a new object for each message: see L</COMMON PITFALLS>.  A damaged
+base64 or quoted-printable part does not stop your program.  Multipart
+messages nested more than 20 deep produce a warning, and the rest is skipped.
+
+=head3 Messages
+
 =over 4
 
-=item *
+=item C<parse_email() requires a string or scalar reference>
 
-If C<$text> is empty or contains no header/body separator, all public
-methods will return empty/safe values.
-
-=item *
-
-Decoding errors in base64 or quoted-printable payloads are silenced; raw
-bytes are used in place of correct output to prevent exceptions.
+You passed another kind of reference, such as an array.
 
 =back
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    [
-        {
-            type => [ 'string', 'stringref' ]
-        },
-    ]
+    { text => { type => [ 'string', 'scalarref' ], position => 0 } }
 
 =head4 Output
 
-    {
-        type => 'object',
-        isa  => 'Email::Abuse::Investigator',
-    }
+    { type => 'object', isa => 'Email::Abuse::Investigator' }
 
 =cut
 
@@ -756,9 +964,11 @@ sub parse_email {
 	$text =~ s/[^\x09\x0A\x0D\x20-\x7E\x80-\xFF]//g if defined $text;
 
 	# Store the sanitised raw text for later reproduction in reports
+	# TODO: Data Flow Anomaly - D~: _raw is stored and never read
 	$self->{_raw} = $text // '';
 
 	# Invalidate all per-message lazy caches
+	# TODO: Data Flow Anomaly - not killed: _headers, _received, _body_plain and _body_html keep the previous message
 	$self->{_origin}         = undef;
 	$self->{_urls}           = undef;
 	$self->{_mailto_domains} = undef;
@@ -780,62 +990,69 @@ sub parse_email {
 
 =head2 originating_ip()
 
-Identifies the IP address of the machine that originally injected the
-message into the mail system by walking the C<Received:> chain, skipping
-private/trusted hops, and enriching the first external hop with rDNS,
-WHOIS/RDAP organisation name, abuse contact, and country code.
-
-Both IPv4 and IPv6 addresses are extracted and evaluated.
-
-The result is cached; subsequent calls return the same hashref without
-repeating network I/O.
+Finds the computer that sent the message.  It reads the C<Received:> headers
+from the oldest to the newest, and takes the first address that is neither
+private nor in C<trusted_relays>.
 
 =head3 Usage
 
-    my $orig = $analyser->originating_ip();
-    if (defined $orig) {
-        printf "Origin: %s (%s)\n", $orig->{ip}, $orig->{rdns};
-        printf "Owner:  %s\n",      $orig->{org};
+    my $origin = $analyser->originating_ip();
+    if ($origin) {
+        print "$origin->{ip} belongs to $origin->{org}\n";
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A hashref with keys C<ip>, C<rdns>, C<org>, C<abuse>, C<confidence>,
-C<note>, and C<country> (may be undef).  Returns C<undef> if no suitable
-originating IP can be determined.
+C<undef> when no address is found.  Otherwise a hashref:
+
+=over 4
+
+=item C<ip> - the address
+
+=item C<rdns> - its host name, or C<(no reverse DNS)>
+
+=item C<org> - the organisation that owns it, or C<(unknown)>
+
+=item C<abuse> - where to complain, or C<(unknown)>
+
+=item C<country> - two-letter country code, or C<undef>
+
+=item C<confidence> - C<high> (two or more public addresses in the path),
+C<medium> (one), or C<low> (taken from the C<X-Originating-IP:> header, which
+is used only when the path has no public address)
+
+=item C<note> - a sentence saying where the address came from
+
+=back
 
 =head3 Side Effects
 
-On first call: one PTR lookup and one RDAP/WHOIS query.  Results are cached
-in the object and in the cross-message CHI cache (if available).
+One reverse DNS lookup and one owner lookup, the first time.
 
-=head3 Notes
-
-Only the first (oldest) external IP in the chain is reported.  See
-C<received_trail()> for the full chain.
-
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
     {
-        type => [ 'hashref', 'undef' ],
+        type => 'hashref',
+        optional => 1,
         keys => {
-            ip         => { type => 'string', regex => qr/[\d.:a-fA-F]/ },
+            ip         => { type => 'string' },
             rdns       => { type => 'string' },
             org        => { type => 'string' },
             abuse      => { type => 'string' },
+            country    => { type => 'string', optional => 1 },
             confidence => { type => 'string', memberof => [ 'high', 'medium', 'low' ] },
             note       => { type => 'string' },
-            country    => { type => 'string', optional => 1 },
         },
     }
 
@@ -855,77 +1072,60 @@ sub originating_ip {
 
 =head2 embedded_urls()
 
-Extracts every HTTP and HTTPS URL from the message body and enriches each
-one with the hosting IP address, network organisation name, abuse contact,
-and country code.  Both IPv4 and IPv6 host addresses are supported.
-
-URL extraction runs across both plain-text and HTML body parts.  DNS
-lookups for each unique hostname are optionally parallelised via
-C<AnyEvent::DNS> if that module is installed.
-
-The result is cached; subsequent calls return the same list without
-repeating network I/O.
+Lists the web addresses (C<http://> and C<https://>) in the body, with the
+owner of each host.
 
 =head3 Usage
 
-    my @urls = $analyser->embedded_urls();
-    for my $u (@urls) {
-        printf "URL: %s  host: %s  org: %s\n",
-            $u->{url}, $u->{host}, $u->{org};
+    foreach my $link ($analyser->embedded_urls()) {
+        print "$link->{url} is hosted by $link->{org}\n";
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of hashrefs, one per unique URL, in first-seen order.  Returns an
-empty list if no HTTP/HTTPS URLs are present.  Each hashref has keys
-C<url>, C<host>, C<ip>, C<org>, C<abuse>, C<country>.
+A list with one hashref for each different address, or an empty list:
+
+=over 4
+
+=item C<url> - the web address
+
+=item C<host> - the host name in it
+
+=item C<ip> - the address of the host, or C<(unresolved)>
+
+=item C<org>, C<abuse> - owner and complaint address, or C<(unknown)>
+
+=item C<country> - country code, or C<undef>
+
+=back
 
 =head3 Side Effects
 
-Per unique hostname: one A/AAAA lookup and one RDAP/WHOIS query.  Results
-are cached in the object and in the cross-message CHI cache.
+DNS and owner lookups for each host.  For URL shorteners and redirect
+cloakers, B<the address is visited> (at most 3 steps) to find where it leads,
+if C<LWP::UserAgent> is installed.  Visiting a link from a spam message tells
+that server that the message was looked at.
 
 =head3 Notes
 
-Only C<http://> and C<https://> URLs are extracted.  URL shortener hosts
-are included in the returned list (they are flagged by C<risk_assessment()>).
+The destination found by following a shortener is added to the list; the
+short address stays too.  Addresses that start with C<//> are read as
+C<https://>.
 
-When L<LWP::UserAgent> is available, URLs whose host is a known URL shortener
-or cloud-storage redirect cloaker (Google Cloud Storage C<storage.googleapis.com>,
-Azure Blob Storage C<blob.core.windows.net>, Cloudflare Pages C<pages.dev>,
-S3 buckets, CloudFront distributions, etc.) are automatically resolved by
-following HTTP 3xx redirects and HTML C<meta http-equiv="refresh"> or
-C<window.location> patterns up to C<$REDIRECT_MAX_HOPS> hops.  The resolved
-destination URL is added to the returned list alongside the original, so abuse
-contacts for the real phishing target are always reported even when the email
-body contains only an object-store redirect URL.
-
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        {
-            type => 'hashref',
-            keys => {
-                url     => { type => 'string', regex => qr{^https?://}i },
-                host    => { type => 'string' },
-                ip      => { type => 'string' },
-                org     => { type => 'string' },
-                abuse   => { type => 'string' },
-                country => { type => 'string', optional => 1 },
-            },
-        },
-        ...
-    )
+    { type => 'arrayref', element_type => 'hashref' }   # returned as a list
 
 =cut
 
@@ -942,61 +1142,67 @@ sub embedded_urls {
 
 =head2 mailto_domains()
 
-Identifies every domain associated with the message as a contact, reply,
-or delivery address, then runs a full intelligence pipeline on each one
-(A record, MX, NS, WHOIS) to determine hosting and registration details.
-
-The result is cached; subsequent calls return the same list without
-repeating network I/O.
+Lists the domains of the email addresses in the message, and looks each one
+up.  Addresses are taken from the C<From:>, C<Reply-To:>, C<Return-Path:> and
+C<Sender:> headers, the C<Message-ID:>, DKIM signatures, C<List-Unsubscribe:>
+(which may also give web addresses) and the body.
 
 =head3 Usage
 
-    my @domains = $analyser->mailto_domains();
-    for my $d (@domains) {
-        printf "Domain: %s  registrar: %s\n",
-            $d->{domain}, $d->{registrar} // 'unknown';
+    foreach my $domain ($analyser->mailto_domains()) {
+        my $registrar = $domain->{registrar} // 'unknown registrar';
+        print "$domain->{domain}: $registrar ($domain->{source})\n";
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of hashrefs, one per unique domain.  See the main POD for the full
-set of possible keys.  Returns an empty list if no qualifying domains are
-found.
+A list of hashrefs, or an empty list.  C<domain> and C<source> (where it was
+found) are always present.  The other keys are present only when the lookup
+found something:
+
+=over 4
+
+=item C<web_ip>, C<web_org>, C<web_abuse> - the web server
+
+=item C<mx_host>, C<mx_ip>, C<mx_org>, C<mx_abuse> - the mail server
+
+=item C<ns_host>, C<ns_ip>, C<ns_org>, C<ns_abuse> - the DNS server
+
+=item C<registrar>, C<registrar_abuse> - where the domain was bought
+
+=item C<registered>, C<expires> - dates
+
+=item C<recently_registered> - 1 when registered less than 180 days ago
+
+=item C<whois_raw> - the start of the WHOIS answer
+
+=back
+
+Domains of the B<recipients> are left out, and so are well known services
+that are never the target of a complaint.
 
 =head3 Side Effects
 
-Per unique domain: up to three A lookups, one MX lookup, one NS lookup,
-and two WHOIS queries.  Results are cached in the object and in the
-cross-message CHI cache.
+Several DNS and WHOIS lookups for each domain.
 
 =head3 Notes
 
-MX and NS lookups require C<Net::DNS>.  Without it those keys are absent
-from every returned hashref.
+The C<mx_> and C<ns_> keys need the C<Net::DNS> module.
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        {
-            type => 'hashref',
-            keys => {
-                domain  => { type => 'string' },
-                source  => { type => 'string' },
-                # All other keys optional -- see main POD
-            },
-        },
-        ...
-    )
+    { type => 'arrayref', element_type => 'hashref' }   # returned as a list
 
 =cut
 
@@ -1009,47 +1215,40 @@ sub mailto_domains {
 
 =head2 all_domains()
 
-Returns the deduplicated union of every registrable domain seen anywhere
-in the message -- URL hosts from C<embedded_urls()> and contact domains
-from C<mailto_domains()> -- normalised to eTLD+1 form.
-
-Triggers C<embedded_urls()> and C<mailto_domains()> lazily.
+Lists every registrable domain in the message, from both the web addresses and
+the email addresses.
 
 =head3 Usage
 
-    my @domains = $analyser->all_domains();
-    print "$_\n" for @domains;
+    print "$_\n" foreach $analyser->all_domains();
 
 =head3 Arguments
 
-None.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of plain strings (registrable domain names), lower-cased, no
-duplicates, in first-seen order.
+A list of lower-case domain names, without repeats.
 
 =head3 Side Effects
 
-Triggers C<embedded_urls()> and C<mailto_domains()> if not already cached.
+Runs C<embedded_urls()> and C<mailto_domains()> if they have not run yet.
 
 =head3 Notes
 
-Normalisation to eTLD+1 uses C<Domain::PublicSuffix> if installed, falling
-back to a built-in heuristic otherwise.
+C<Domain::PublicSuffix>, when installed, finds the registrable part more
+accurately.
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        { type => 'string', regex => qr/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/ },
-        ...
-    )
+    { type => 'arrayref', element_type => 'string' }   # returned as a list
 
 =cut
 
@@ -1073,56 +1272,43 @@ sub all_domains {
 
 =head2 unresolved_contacts()
 
-Returns a list of domains and URL hosts found in the message for which no
-abuse contact could be determined.  Useful for surfacing parties that may
-warrant manual investigation.
+Lists the hosts and domains for which no complaint address was found, so that
+a person can look at them.
 
 =head3 Usage
 
-    my @unresolved = $analyser->unresolved_contacts();
-    for my $u (@unresolved) {
-        printf "Unresolved: %s (%s) via %s\n",
-            $u->{domain}, $u->{type}, $u->{source};
+    foreach my $item ($analyser->unresolved_contacts()) {
+        print "Check by hand: $item->{domain} ($item->{source})\n";
     }
 
 =head3 Arguments
 
-None.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of hashrefs, each with keys C<domain>, C<type> (C<'url_host'> or
-C<'domain'>), and C<source> (where the domain was found).
+A list of hashrefs with C<domain>, C<type> (C<url_host> or C<domain>) and
+C<source>.
 
 =head3 Side Effects
 
-Triggers C<embedded_urls()>, C<mailto_domains()>, C<abuse_contacts()>,
-and C<form_contacts()> if not already cached.
+Runs the other lookups if they have not run yet.
 
 =head3 Notes
 
-Domains sourced only from spoofable sending headers (C<From:>,
-C<Return-Path:>, C<Sender:>) are excluded.
+Domains seen only in C<From:>, C<Return-Path:> or C<Sender:> are left out,
+because anyone can fake these headers.
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        {
-            type => 'hashref',
-            keys => {
-                domain => { type => 'string' },
-                type   => { type => 'string', memberof => [ 'url_host', 'domain' ] },
-                source => { type => 'string' },
-            },
-        },
-        ...
-    )
+    { type => 'arrayref', element_type => 'hashref' }   # returned as a list
 
 =cut
 
@@ -1143,7 +1329,8 @@ sub unresolved_contacts {
 	# Also mark URL hosts that already have a resolved abuse address
 	for my $u ($self->embedded_urls()) {
 		(my $bare = lc $u->{host}) =~ s/^www\.//;
-		$covered{$bare}++ if $u->{abuse} && $u->{abuse} ne '(unknown)';
+		$covered{$bare}++ if $u->{abuse} && $u->{abuse} ne '(unknown)'
+			&& !$self->is_referral_address($u->{abuse});
 	}
 
 	my (@out, %seen);
@@ -1185,57 +1372,41 @@ sub unresolved_contacts {
 
 =head2 sending_software()
 
-Returns information extracted from headers that identify the software or
-server-side infrastructure used to compose or inject the message.  Headers
-such as C<X-PHP-Originating-Script> reveal the exact PHP script and Unix
-account responsible on shared-hosting platforms.
-
-Data is extracted during C<parse_email()> with no network I/O.
+Lists headers that show which program or web script sent the message.  On
+shared web hosting they can name the exact script and account, which helps the
+hosting company.
 
 =head3 Usage
 
-    my @sw = $analyser->sending_software();
-    for my $s (@sw) {
-        printf "%-30s : %s\n", $s->{header}, $s->{value};
+    foreach my $clue ($analyser->sending_software()) {
+        print "$clue->{header}: $clue->{value}\n";
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of hashrefs in alphabetical header-name order.  Returns an empty
-list if none of the watched headers are present.  Each hashref has keys
-C<header>, C<value>, and C<note>.
+A list of hashrefs with C<header> (lower case), C<value> and C<note> (what
+it means), in header-name order.  The headers looked for are C<X-Mailer>,
+C<User-Agent>, C<X-PHP-Originating-Script>, C<X-Source>, C<X-Source-Host> and
+C<X-Source-Args>.
 
 =head3 Side Effects
 
-None.  Data is pre-collected during C<parse_email()>.
+None.  The data was collected by C<parse_email()>.
 
-=head3 Notes
-
-Header names are lower-cased.  Header values are stored verbatim.
-
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        {
-            type => 'hashref',
-            keys => {
-                header => { type => 'string' },
-                value  => { type => 'string' },
-                note   => { type => 'string' },
-            },
-        },
-        ...
-    )
+    { type => 'arrayref', element_type => 'hashref' }   # returned as a list
 
 =cut
 
@@ -1251,59 +1422,40 @@ sub sending_software {
 
 =head2 received_trail()
 
-Returns per-hop tracking data extracted from the C<Received:> header chain:
-the IP address, envelope recipient address, and server session ID for each
-relay.  ISP postmasters use these identifiers to locate the SMTP session in
-their logs.
+Lists what each mail server wrote about the message.  A mail company can use
+these details to find the message in its records.
 
 =head3 Usage
 
-    my @trail = $analyser->received_trail();
-    for my $hop (@trail) {
-        printf "IP: %s  ID: %s\n",
-            $hop->{ip} // '?', $hop->{id} // '?';
+    foreach my $hop ($analyser->received_trail()) {
+        my $id = $hop->{id} // '?';
+        print "server id $id\n";
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of hashrefs in oldest-first order.  Returns an empty list if no
-C<Received:> headers are present or none yielded extractable data.  Each
-hashref has keys C<received>, C<ip> (may be undef), C<for> (may be undef),
-C<id> (may be undef).
+A list of hashrefs, oldest first.  C<received> is the whole header; C<ip>,
+C<for> (the recipient) and C<id> (the server's reference) may each be
+C<undef>.  Private addresses are included here.
 
 =head3 Side Effects
 
-None.  Data is pre-collected during C<parse_email()>.
+None.  The data was collected by C<parse_email()>.
 
-=head3 Notes
-
-Private IPs are NOT filtered here; all IPs including RFC 1918 addresses
-are returned as found.  Filtering is applied only by C<originating_ip()>.
-
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        {
-            type => 'hashref',
-            keys => {
-                received => { type => 'string' },
-                ip       => { type => 'string', optional => 1 },
-                for      => { type => 'string', optional => 1 },
-                id       => { type => 'string', optional => 1 },
-            },
-        },
-        ...
-    )
+    { type => 'arrayref', element_type => 'hashref' }   # returned as a list
 
 =cut
 
@@ -1319,55 +1471,83 @@ sub received_trail {
 
 =head2 risk_assessment()
 
-Evaluates the message against heuristic checks and returns an overall risk
-level, a weighted numeric score, and a list of every specific red flag.
-
-The assessment covers five categories: originating IP, email authentication,
-Date: header validity, identity/header consistency, and URL/domain properties.
-
-The result is cached; subsequent calls return the same hashref without
-repeating any analysis.
+Gives a score that says how much the message looks like spam or phishing, with
+the reasons.
 
 =head3 Usage
 
     my $risk = $analyser->risk_assessment();
-    printf "Risk: %s (score: %d)\n", $risk->{level}, $risk->{score};
-    for my $f (@{ $risk->{flags} }) {
-        printf "  [%s] %s\n", $f->{severity}, $f->{detail};
+    print "$risk->{level}: score $risk->{score}\n";
+    foreach my $flag (@{ $risk->{flags} }) {
+        print "  [$flag->{severity}] $flag->{detail}\n";
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A hashref with keys C<level> (HIGH/MEDIUM/LOW/INFO), C<score> (integer),
-and C<flags> (arrayref of hashrefs with C<severity>, C<flag>, C<detail>).
+A hashref with C<level>, C<score> and C<flags>.  Each flag has C<severity>,
+C<flag> (a fixed short name) and C<detail> (a sentence).
+
+A HIGH flag adds 3 to the score, MEDIUM adds 2, LOW adds 1 and INFO adds 0.
+A score of 9 or more is C<HIGH>, 5 or more is C<MEDIUM>, 2 or more is C<LOW>,
+and anything less is C<INFO>.
+
+The flag names, by severity:
+
+=over 4
+
+=item HIGH
+
+C<residential_sending_ip> (looks like a home connection), C<no_reverse_dns>,
+C<spf_fail>, C<dkim_fail>, C<dmarc_fail>, C<display_name_domain_spoof> (the
+shown name mentions another domain), C<recently_registered_domain>,
+C<domain_expires_soon> (within 30 days), C<domain_expired>,
+C<lookalike_domain> (contains a well known brand name)
+
+=item MEDIUM
+
+C<low_confidence_origin>, C<spf_softfail>, C<dkim_domain_mismatch> (when DKIM
+did not pass), C<missing_date>, C<implausible_timezone>,
+C<free_webmail_sender>, C<reply_to_differs_from_from>,
+C<undisclosed_recipients>, C<url_shortener>, C<redirect_cloaker>
+
+=item LOW
+
+C<suspicious_date> (more than 7 days from now), C<encoded_subject>,
+C<http_not_https>
+
+=item INFO
+
+C<high_spam_country>, C<dkim_domain_mismatch> (when DKIM passed)
+
+=back
 
 =head3 Side Effects
 
-Triggers C<originating_ip()>, C<embedded_urls()>, and C<mailto_domains()>
-if not already cached.
+Runs the lookups that the checks need.
 
 =head3 Notes
 
-Scores: HIGH >= 9, MEDIUM >= 5, LOW >= 2, INFO < 2.
-Flag weights: HIGH=3, MEDIUM=2, LOW=1, INFO=0.
+The SPF, DKIM and DMARC results are read from the
+C<Authentication-Results:> header.  The module does not check them itself.
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
     {
         type => 'hashref',
         keys => {
-            level => { type => 'string', memberof => ['HIGH', 'MEDIUM', 'LOW', 'INFO'] },
-            score => { type => 'integer' },
+            level => { type => 'string', memberof => [ 'HIGH', 'MEDIUM', 'LOW', 'INFO' ] },
+            score => { type => 'integer', min => 0 },
             flags => { type => 'arrayref' },
         },
     }
@@ -1711,50 +1891,44 @@ sub _risk_check_urls_and_domains :Private {
 
 =head2 abuse_report_text()
 
-Produces a compact, plain-text string suitable for sending as the body of
-an abuse report email.  It summarises risk level, red flags, originating IP,
-abuse contacts, and original message headers.  The message body is omitted
-to keep the report concise.
-
-Use C<abuse_contacts()> to get the recipient addresses and this method for
-the body text.
+Builds a short plain-text complaint that you can put in an email to an abuse
+desk: the risk level, the reasons, the sender's address, the web addresses,
+the contacts and the message headers.  The message body is left out.
 
 =head3 Usage
 
-    my $text     = $analyser->abuse_report_text();
-    my @contacts = $analyser->abuse_contacts();
-    for my $c (@contacts) {
-        send_email(to => $c->{address}, body => $text);
+    my $text = $analyser->abuse_report_text();
+    foreach my $contact ($analyser->abuse_contacts()) {
+        # send $text to $contact->{address} with your own mail code
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A plain scalar string, newline-terminated, Unix line endings.  Never empty
-or undef.
+A string that ends with a new line.  It is never empty.
 
 =head3 Side Effects
 
-Calls C<risk_assessment()>, C<originating_ip()>, and C<abuse_contacts()>
-if not already cached.
+Runs the lookups that it needs.
 
 =head3 Notes
 
-Output text is sanitised: control characters that could affect terminal or
-HTML rendering are stripped from all user-derived content before inclusion.
+Control characters are removed.  The headers include the recipient's
+address, so check that you are happy to share it.
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    { type => 'string' }
+    { type => 'string', min => 1 }
 
 =cut
 
@@ -1844,62 +2018,58 @@ sub abuse_report_text {
 
 =head2 abuse_contacts()
 
-Collates the complete set of parties that should receive an abuse report:
-the sending ISP, URL host operators, contact domain web/mail/DNS/registrar
-contacts, account providers identified from key headers, the DKIM signer,
-and the ESP identified via List-Unsubscribe.
-
-Addresses are deduplicated globally; if the same address is found via
-multiple routes, a single entry is kept and role strings are merged.
+Lists the email addresses to complain to.  It collects them from the sender's
+network, the web hosts, the domains in the message (web, mail, DNS and
+registrar), the mail provider named in the headers, the DKIM signer, the
+C<List-Unsubscribe:> service and reply addresses in the body.
 
 =head3 Usage
 
-    my @contacts = $analyser->abuse_contacts();
-    my @addrs    = map { $_->{address} } @contacts;
+    my @addresses = map { $_->{address} } $analyser->abuse_contacts();
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of hashrefs, one per unique abuse address, in discovery order.
-Each hashref has keys C<role>, C<roles> (arrayref), C<address>, C<note>,
-C<via>.  Returns an empty list if no contacts can be determined.
+A list with one hashref for each different address, or an empty list:
+
+=over 4
+
+=item C<address> - the email address.  Note: the key is C<address>, not C<email>.
+
+=item C<role> - why this address is listed, as one readable string
+
+=item C<roles> - arrayref of all the reasons
+
+=item C<note> - extra detail
+
+=item C<via> - C<provider-table>, C<ip-whois> or C<domain-whois>
+
+=back
 
 =head3 Side Effects
 
-Triggers C<originating_ip()>, C<embedded_urls()>, and C<mailto_domains()>
-if not already cached.
+Runs the lookups that it needs.
 
 =head3 Notes
 
-The result is cached on the object; subsequent calls return the same list
-without repeating the contact-collection logic.  The underlying per-IP and
-per-domain lookups are themselves cached by C<originating_ip()>,
-C<embedded_urls()>, and C<mailto_domains()>.
+Companies that take complaints only through a web page are in
+C<form_contacts()> instead.  Addresses at the internet address registries are
+left out (see C<is_referral_address()>).  When the reasons are too long to
+read, C<role> becomes a summary that starts "N routes:".
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        {
-            type => 'hashref',
-            keys => {
-                role    => { type => 'string' },
-                roles   => { type => 'arrayref' },
-                address => { type => 'string', regex => qr/\@/ },
-                note    => { type => 'string' },
-                via     => { type => 'string', memberof => [ 'provider-table', 'ip-whois', 'domain-whois' ] }
-            },
-        },
-        ...
-    )
+    { type => 'arrayref', element_type => 'hashref' }   # returned as a list
 
 =cut
 
@@ -1931,6 +2101,9 @@ sub _compute_abuse_contacts :Private {
 		my (%args) = @_;
 		my $addr = lc($args{address} // '');
 		return unless $addr && $addr =~ /\@/;
+
+		# A registry mailbox or placeholder never reaches the owner
+		return if $self->is_referral_address($addr);
 
 		# Suppress addresses belonging to form-only providers (no email accepted)
 		if ($addr =~ /\@([\w.-]+)$/) {
@@ -2192,64 +2365,231 @@ sub _compute_abuse_contacts :Private {
 }
 
 # -----------------------------------------------------------------------
+# Public: provider table lookup
+# -----------------------------------------------------------------------
+
+=head2 provider_abuse_for_host()
+
+Looks up one host name in the provider table.  It needs no message and does no
+network work.
+
+=head3 Usage
+
+    my $entry = $analyser->provider_abuse_for_host('digitalocean.com');
+    print "Use the form at $entry->{form}\n" if $entry && $entry->{form};
+
+=head3 Arguments
+
+=over 4
+
+=item C<$host> (string, not empty)
+
+A host or domain name.  If the full name is not in the table, parts are
+removed from the left until a match is found: C<a.wixsite.com> matches
+C<wixsite.com>.
+
+=back
+
+=head3 Returns
+
+C<undef> when nothing matches.  Otherwise a hashref with some of C<name>
+(company), C<email>, C<form>, C<note>, C<form_paste>, C<form_upload> and
+C<netnames>.
+
+=head3 Side Effects
+
+None.
+
+=head3 Messages
+
+=over 4
+
+=item C<provider_abuse_for_host() needs a hostname>
+
+The host was C<undef> or empty.
+
+=back
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    { host => { type => 'string', min => 1, position => 0 } }
+
+=head4 Output
+
+    { type => 'hashref', optional => 1 }
+
+=cut
+
+sub provider_abuse_for_host {
+	my $self = shift;
+	my $host = shift;
+
+	croak('provider_abuse_for_host() needs a hostname')
+		unless(defined($host) && length($host));
+
+	return $self->_provider_abuse_for_host($host);
+}
+
+=head2 provider_abuse_for_network()
+
+Looks up a B<network name> in the provider table.  A network name is the label
+that WHOIS gives a block of addresses, such as C<SD-VIN>, which may look
+nothing like the company's name.
+
+=head3 Usage
+
+    my $entry = $analyser->provider_abuse_for_network('SD-VIN');
+
+=head3 Arguments
+
+=over 4
+
+=item C<$name> (string, not empty)
+
+The network name.  Capital letters, spaces and punctuation do not matter.
+
+=back
+
+=head3 Returns
+
+The table entry as a hashref, or C<undef>.
+
+=head3 Side Effects
+
+None.
+
+=head3 Messages
+
+=over 4
+
+=item C<provider_abuse_for_network() needs a network name>
+
+The name was C<undef> or empty.
+
+=back
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    { name => { type => 'string', min => 1, position => 0 } }
+
+=head4 Output
+
+    { type => 'hashref', optional => 1 }
+
+=cut
+
+sub provider_abuse_for_network {
+	my $self = shift;
+	my $name = shift;
+
+	croak('provider_abuse_for_network() needs a network name')
+		unless(defined($name) && length($name));
+
+	return $self->_provider_abuse_for_network($name);
+}
+
+=head2 is_referral_address()
+
+Says whether a complaint address is useless because it belongs to an internet
+address registry (C<afrinic.net>, C<apnic.net>, C<arin.net>, C<lacnic.net>,
+C<ripe.net>) or is the placeholder C<no-email@>.  Mail sent there does not
+reach the owner of the network.
+
+=head3 Usage
+
+    print "skip\n" if $analyser->is_referral_address('abuse@ripe.net');
+
+=head3 Arguments
+
+=over 4
+
+=item C<$address> (string, may be missing)
+
+=back
+
+=head3 Returns
+
+1 for a referral address.  0 for anything else, including C<undef>.
+
+=head3 Side Effects
+
+None.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    { address => { type => 'string', optional => 1, position => 0 } }
+
+=head4 Output
+
+    { type => 'boolean' }
+
+=cut
+
+sub is_referral_address {
+	my ($self, $address) = @_;
+
+	return 0 unless(defined($address) && length($address));
+
+	my ($local, $host) = $address =~ /\A([^\@]*)\@([^\@\s]+)\z/;
+	return 0 unless(defined($host));
+
+	return 1 if(lc($local) eq 'no-email');
+
+	$host = lc($host);
+	foreach my $registry (@REGISTRY_DOMAINS) {
+		return 1 if($host eq $registry || $host =~ /\.\Q$registry\E\z/);
+	}
+
+	return 0;
+}
+
+# -----------------------------------------------------------------------
 # Public: form contacts (providers that require web-form submission)
 # -----------------------------------------------------------------------
 
 =head2 form_contacts()
 
-Returns the list of parties that require abuse reports via a web form
-rather than email.  These are providers whose C<%PROVIDER_ABUSE> entry
-has a C<form> key.  Each hashref includes the form URL, paste
-instructions, upload instructions, and the discovery role.
+Lists the companies that want complaints through a web page, not by email.  A
+person has to fill in each form.
 
 =head3 Usage
 
-    my @forms = $analyser->form_contacts();
-    for my $c (@forms) {
-        printf "Open: %s\n", $c->{form};
+    foreach my $form ($analyser->form_contacts()) {
+        print "Open $form->{form}\n";
+        print "Paste: $form->{form_paste}\n" if $form->{form_paste};
     }
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A list of hashrefs, one per unique form contact.  Each hashref has keys
-C<form>, C<role>, C<note>, C<form_paste> (optional), C<form_upload>
-(optional), and C<via>.  Returns an empty list if no form contacts are found.
+A list with one hashref for each different form, or an empty list:
+C<form> (the web page), C<role>, C<note>, C<via>, and sometimes
+C<form_domain> (which domain it is about).  C<form_paste> and C<form_upload>
+say what to paste or upload, and may be empty strings.
 
 =head3 Side Effects
 
-Triggers C<originating_ip()>, C<embedded_urls()>, and C<mailto_domains()>
-if not already cached.
+Runs the lookups that it needs.
 
-=head3 Notes
-
-Deduplication is by form URL.
-
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    (
-        {
-            type => 'hashref',
-            keys => {
-                form        => { type => 'string', regex => qr{^https?://} },
-                role        => { type => 'string' },
-                note        => { type => 'string' },
-                form_paste  => { type => 'string', optional => 1 },
-                form_upload => { type => 'string', optional => 1 },
-                via         => { type => 'string' },
-            },
-        },
-        ...
-    )
+    { type => 'arrayref', element_type => 'hashref' }   # returned as a list
 
 =cut
 
@@ -2405,50 +2745,42 @@ sub form_contacts {
 
 =head2 report()
 
-Produces a comprehensive, analyst-facing plain-text report covering all
-findings: envelope fields, risk assessment, originating host, sending
-software, received chain tracking IDs, embedded URLs, contact domain
-intelligence, and recommended abuse contacts.
-
-Use C<report()> for human review or ticketing systems.  Use
-C<abuse_report_text()> for sending to ISP abuse desks.
+Builds the full report for a person to read: headers, risk, sender, mail
+software, server references, web addresses, domains and where to complain.
 
 =head3 Usage
 
-    print $analyser->report();
-
-    open my $fh, '>', 'report.txt' or croak "Cannot open: $!";
-    print $fh $analyser->report();
-    close $fh;
+    open(my $out, '>:raw', 'report.txt') or die "Cannot write report.txt: $!";
+    print {$out} $analyser->report();
+    close($out);
 
 =head3 Arguments
 
-None.  C<parse_email()> must have been called first.
+None.  Call C<parse_email()> first.
 
 =head3 Returns
 
-A plain scalar string, newline-terminated, Unix line endings.  Never empty
-or undef.
+A string that ends with a new line.  It is never empty.
 
 =head3 Side Effects
 
-Triggers all analysis methods if not already cached.
+Runs all the analysis that has not run yet.
 
 =head3 Notes
 
-The report is idempotent: calling it multiple times on the same object
-always returns an identical string.  All user-derived content is sanitised
-before output.
+Calling it twice gives the same text.  Use C<abuse_report_text()> for the
+message that you send to other people.
 
-=head3 API Specification
+=head3 API SPECIFICATION
 
 =head4 Input
 
-    []
+    # No arguments
+    {}
 
 =head4 Output
 
-    { type => 'string' }
+    { type => 'string', min => 1 }
 
 =cut
 
@@ -2520,6 +2852,7 @@ sub report {
 		push @out, '  (Supply these to the relevant ISP abuse team to trace the session)';
 		push @out, '';
 		for my $hop (@trail) {
+			# TODO: Data Flow Anomaly - D~: the '(unknown)' default is never used, because _sanitise_output() never returns undef
 			push @out, '  IP           : ' . (_sanitise_output($hop->{ip}) // '(unknown)');
 			push @out, '  Envelope for : ' . _sanitise_output($hop->{for}) if $hop->{for};
 			push @out, '  Server ID    : ' . _sanitise_output($hop->{id})  if $hop->{id};
@@ -3139,6 +3472,7 @@ sub _extract_and_resolve_urls :Private {
 				if (!$whois->{abuse}) {
 					my $reg = _registrable($host) // $host;
 					my $dw  = $self->_parse_domain_whois_abuse($reg);
+					# TODO: Data Flow Anomaly - DD: org and country from the IP lookup are overwritten before they are read
 					$whois  = $dw if $dw->{abuse};
 				}
 
@@ -3212,7 +3546,7 @@ sub _is_redirect_cloaker :Private {
 
 sub _follow_redirect_chain :Protected {
 	my ($self, $url) = @_;
-	return undef unless $HAS_LWP;
+	return unless $HAS_LWP;
 
 	# Serve from cache when available
 	if ($_cache) {
@@ -3328,6 +3662,7 @@ sub _parallel_resolve_hosts :Private {
 				my @answers = @_;
 				if (@answers) {
 					# Cache the first A record result
+					# TODO: Data Flow Anomaly - ~U: this partial entry is later used as complete, so org, abuse and country are never defined
 					$cache_ref->{$host} = { ip => $answers[0][4] };
 				}
 				# Decrement the pending counter; signal when all done
@@ -3755,6 +4090,7 @@ sub _resolve_host :Protected {
 
 	# Cache the result (including undef as '' to avoid repeated failed lookups)
 	if ($_cache) {
+		# TODO: Data Flow Anomaly - an undef result is redefined as '', which callers treat as an address
 		$_cache->set("resolve:$host", $ip // '');
 	}
 
@@ -3801,7 +4137,8 @@ sub _reverse_dns :Protected {
 # Purpose:
 #   Enrich an IP address with organisation name, abuse contact, and country
 #   code.  Tries RDAP first (if LWP is available), then falls back to raw
-#   WHOIS via IANA referral.  Results are cached in CHI if available.
+#   WHOIS via IANA referral for whichever of the organisation and the abuse
+#   address RDAP did not give.  Results are cached in CHI if available.
 #
 # Entry criteria:
 #   $ip -- a defined IPv4 or IPv6 address string.
@@ -3820,13 +4157,22 @@ sub _whois_ip :Protected {
 
 	my $result = $HAS_LWP ? $self->_rdap_lookup($ip) : {};
 
-	# Fall back to raw WHOIS if RDAP returned no organisation
-	unless ($result->{org}) {
+	# Fall back to raw WHOIS if RDAP returned neither an organisation nor an
+	# abuse address.  Some RDAP answers name the network but leave the abuse
+	# contact out, and the abuse contact is the point of the lookup.
+	unless ($result->{org} && $result->{abuse}) {
 		my $raw = $self->_raw_whois($ip, 'whois.iana.org');
 		if ($raw) {
 			my ($ref) = $raw =~ /whois:\s*([\w.-]+)/i;
 			my $detail = $ref ? $self->_raw_whois($ip, $ref) : $raw;
-			$result = $self->_parse_whois_text($detail) if $detail;
+			if ($detail) {
+				my $more = $self->_parse_whois_text($detail);
+				# Keep what RDAP found; fill only the gaps from WHOIS
+				foreach my $key (qw(org abuse country)) {
+					$result->{$key} = $more->{$key}
+						if (!$result->{$key} && $more->{$key});
+				}
+			}
 		}
 	}
 
@@ -3948,24 +4294,151 @@ sub _rdap_lookup :Protected {
 	my $res = eval { $ua->get("https://rdap.arin.net/registry/ip/$safe_ip") };
 	return {} unless $res && $res->is_success();
 
-	my $j = $res->decoded_content();
+	return $self->_parse_rdap_json($res->decoded_content());
+}
+
+# Decode one RDAP answer.  The first "name" in an RDAP answer is the network
+# name (SD-VIN, NET-144-202-72-0-23), not the owner's company; the company is
+# in the registrant entity's vCard, and the abuse address is in the entity
+# whose role is "abuse" or in an email property marked as abuse.  The JSON is
+# decoded properly instead of matched with patterns, which missed both.
+sub _parse_rdap_json :Private {
+	my ($self, $text) = @_;
+
+	return {} unless(defined($text) && length($text));
+
+	my $data = eval { JSON::PP->new->decode($text) };
+	return {} unless(ref($data) eq 'HASH');
+
 	my %info;
-
-	# Extract organisation name from the JSON response
-	if ($j =~ /"name"\s*:\s*"([^"]+)"/)   { $info{org}    = $1 }
-	if ($j =~ /"handle"\s*:\s*"([^"]+)"/) { $info{handle} = $1 }
-
-	# Extract abuse email from the vcardArray contact block
-	if ($j =~ /"abuse".*?"email"\s*:\s*"([^"]+)"/s) {
-		$info{abuse} = $1;
-	} elsif ($j =~ /"email"\s*:\s*"([^@"]+@[^"]+)"/) {
-		$info{abuse} = $1;
+	if(defined($data->{'handle'}) && !ref($data->{'handle'}) && length($data->{'handle'})) {
+		$info{'handle'} = $data->{'handle'};
+	}
+	if(defined($data->{'country'}) && !ref($data->{'country'}) && $data->{'country'} =~ /\A([A-Za-z]{2})\z/) {
+		$info{'country'} = uc($1);
 	}
 
-	# Country code from the network's country field
-	if ($j =~ /"country"\s*:\s*"([A-Z]{2})"/) { $info{country} = $1 }
+	my ($registrant_org, $role_org, $other_org);
+	my ($abuse_role, $abuse_typed);
+
+	foreach my $entity (@{ $self->_rdap_entities($data) }) {
+		my %roles = map { lc($_) => 1 }
+			grep { defined($_) && !ref($_) } @{ $entity->{'roles'} || [] };
+
+		my ($email, $abuse_email) = $self->_rdap_entity_emails($entity);
+		if($roles{'abuse'}) {
+			$abuse_role //= $abuse_email // $email;
+		} else {
+			$abuse_typed //= $abuse_email;
+		}
+
+		my $org = $self->_rdap_entity_org($entity);
+		next unless(defined($org));
+		if($roles{'registrant'}) {
+			$registrant_org //= $org;
+		} elsif($roles{'abuse'} || $roles{'administrative'} || $roles{'technical'}) {
+			$role_org //= $org;
+		} else {
+			$other_org //= $org;
+		}
+	}
+
+	my $abuse = $abuse_role // $abuse_typed;
+	$info{'abuse'} = $abuse if(defined($abuse));
+
+	my $org = $registrant_org // $role_org // $other_org;
+	# No entity named a company: keep the answer's own name, as before, so a
+	# simple RDAP answer still says something.
+	if(!defined($org) && defined($data->{'name'}) && !ref($data->{'name'}) && length($data->{'name'})) {
+		$org = $data->{'name'};
+	}
+	$info{'org'} = $org if(defined($org));
 
 	return \%info;
+}
+
+# Every entity in an RDAP answer, including entities nested inside another
+# (ARIN puts the abuse contact inside the registrant entity).
+sub _rdap_entities :Private {
+	my ($self, $node, $out) = @_;
+
+	$out ||= [];
+	return $out unless(ref($node) eq 'HASH');
+
+	if(ref($node->{'entities'}) eq 'ARRAY') {
+		foreach my $entity (@{ $node->{'entities'} }) {
+			next unless(ref($entity) eq 'HASH');
+			push @{ $out }, $entity;
+			$self->_rdap_entities($entity, $out);
+		}
+	}
+
+	return $out;
+}
+
+# The vCard properties of one RDAP entity: first any email address, then any
+# email marked as an abuse address.
+sub _rdap_entity_emails :Private {
+	my ($self, $entity) = @_;
+
+	my $vcard = $entity->{'vcardArray'};
+	return unless(ref($vcard) eq 'ARRAY' && @{ $vcard } >= 2 && ref($vcard->[1]) eq 'ARRAY');
+
+	my ($first, $abuse);
+	foreach my $prop (@{ $vcard->[1] }) {
+		next unless(ref($prop) eq 'ARRAY' && @{ $prop } >= 4);
+		next unless(defined($prop->[0]) && !ref($prop->[0]) && lc($prop->[0]) eq 'email');
+
+		my $value = $prop->[3];
+		$value = $value->[0] if(ref($value) eq 'ARRAY');
+		next unless(defined($value) && !ref($value) && $value =~ /\A[^\@\s]+\@[^\@\s]+\z/);
+
+		my $is_abuse = 0;
+		if(ref($prop->[1]) eq 'HASH') {
+			my $type = $prop->[1]->{'type'};
+			my @types = ref($type) eq 'ARRAY' ? @{ $type } : (defined($type) ? ($type) : ());
+			$is_abuse = 1 if(grep { defined($_) && !ref($_) && lc($_) eq 'abuse' } @types);
+		}
+
+		$first //= $value;
+		$abuse //= $value if($is_abuse);
+	}
+
+	return ($first, $abuse);
+}
+
+# The company name in one RDAP entity's vCard.  An fn is used only when the
+# vCard says the entity is an organisation or a group: a person's name or a
+# maintainer handle such as CloudWebManage-MNT is not the owner's company.
+sub _rdap_entity_org :Private {
+	my ($self, $entity) = @_;
+
+	my $vcard = $entity->{'vcardArray'};
+	return unless(ref($vcard) eq 'ARRAY' && @{ $vcard } >= 2 && ref($vcard->[1]) eq 'ARRAY');
+
+	my ($fn, $org, $kind);
+	foreach my $prop (@{ $vcard->[1] }) {
+		next unless(ref($prop) eq 'ARRAY' && @{ $prop } >= 4);
+		next unless(defined($prop->[0]) && !ref($prop->[0]));
+		my $name = lc($prop->[0]);
+		next unless($name eq 'org' || $name eq 'fn' || $name eq 'kind');
+
+		my $value = $prop->[3];
+		$value = $value->[0] if(ref($value) eq 'ARRAY');
+		next unless(defined($value) && !ref($value));
+		$value =~ s/\A\s+//;
+		$value =~ s/\s+\z//;
+		next unless(length($value));
+
+		$org = $value if($name eq 'org' && !defined($org));
+		$fn = $value if($name eq 'fn' && !defined($fn));
+		$kind = lc($value) if($name eq 'kind' && !defined($kind));
+	}
+
+	return $org if(defined($org));
+	return $fn if(defined($fn) && (!defined($kind) || $kind eq 'org' || $kind eq 'group'));
+
+	return;
 }
 
 # _raw_whois( $query, $server ) -> string | undef
@@ -4173,6 +4646,39 @@ sub _parse_auth_results_cached :Private {
 # Private: provider-table lookups
 # -----------------------------------------------------------------------
 
+# _provider_abuse_for_network( $name ) -> hashref | undef
+#
+# Purpose:
+#   Look up a WHOIS network name in the C<netnames> lists of the provider
+#   table, for owners whose network names do not resemble their domains.
+#
+# Entry criteria:
+#   $name -- a defined network name such as 'SD-VIN'.
+#
+# Exit status:
+#   Returns the matching %PROVIDER_ABUSE entry hashref, undef otherwise.
+
+sub _provider_abuse_for_network :Private {
+	my ($self, $name) = @_;
+
+	(my $want = lc $name) =~ s/[^a-z0-9]+//g;
+	return unless(length($want));
+
+	my $overrides = $self->{provider_abuse} || {};
+	foreach my $table ($overrides, \%PROVIDER_ABUSE) {
+		foreach my $key (sort keys %{ $table }) {
+			my $entry = $table->{$key};
+			next unless(ref($entry) eq 'HASH' && $entry->{netnames});
+			foreach my $netname (@{ $entry->{netnames} }) {
+				(my $candidate = lc $netname) =~ s/[^a-z0-9]+//g;
+				return $entry if($candidate eq $want);
+			}
+		}
+	}
+
+	return;
+}
+
 # _provider_abuse_for_host( $host ) -> hashref | undef
 #
 # Purpose:
@@ -4301,57 +4807,46 @@ sub _enrich_ip :Private {
 #   header name.
 =head2 header_value( $name )
 
-Returns the value of the first occurrence of a named header field, or
-C<undef> if the header is absent.  The name comparison is case-insensitive.
+Returns the value of one header of the message.
 
 =head3 Usage
 
-    my $subj = $analyser->header_value('Subject');
-    my $from  = $analyser->header_value('From');
-    my $msgid = $analyser->header_value('Message-ID');
+    my $subject = $analyser->header_value('Subject');
 
 =head3 Arguments
 
 =over 4
 
-=item C<$name> (string, required)
+=item C<$name> (string)
 
-The header field name, e.g. C<'Subject'>, C<'From'>, C<'X-Mailer'>.
-Comparison is case-insensitive.
+The header name without the colon.  Capital letters do not matter.
 
 =back
 
 =head3 Returns
 
-The raw header value string (not decoded), or C<undef> if the named header
-is not present.  When the same header appears more than once, only the value
-of the first occurrence is returned.
+The text after the colon, not decoded.  If the header appears more than
+once, the first one.  If it is missing, C<undef> (an empty list in list
+context).
 
 =head3 Side Effects
 
-None.  Header data is pre-parsed during C<parse_email()>.
-
-=head3 Notes
-
-Header values are returned verbatim, including any MIME encoded-word sequences
-(C<=?charset?B/Q?...?=>).  Pass the result through C<_decode_mime_words()>
-internally if human-readable output is needed.
-
-=head3 API Specification
-
-=head4 Input
-
-    {
-        name => { type => 'string', required => 1 },
-    }
-
-=head4 Output
-
-    { type => [ 'string', 'undef' ] }
+None.
 
 =head3 Messages
 
-None -- returns C<undef> on a missing header, never throws.
+A missing header is not an error.  Calling the method with no name stops your
+program with a usage message.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    { name => { type => 'string', position => 0 } }
+
+=head4 Output
+
+    { type => 'string', optional => 1 }
 
 =cut
 
@@ -4493,7 +4988,7 @@ sub _parse_date_to_epoch :Private {
 			# Return seconds since the epoch
 			# Time::Piece handles the timezone offset internally when calling ->epoch
 
-			# strptime returns a local time object. 
+			# strptime returns a local time object.
 			# We must subtract the local timezone offset to get the true UTC epoch.
 			return $t->epoch - $t->tzoffset->seconds;
 		};
@@ -4594,110 +5089,74 @@ sub _debug :Private {
 
 __END__
 
-=head1 ALGORITHM: DOMAIN INTELLIGENCE PIPELINE
+=head1 CONFIGURATION
 
-For each unique non-infrastructure domain found in the email, the module
-runs the following pipeline:
+L<Object::Configure> can change settings without changing your program.  One
+way is an environment variable named after the class, with C<__> in place of
+C<::>:
 
-    Domain name
-        |
-        +-- A/AAAA record --> web hosting IP --> RDAP --> org + abuse contact
-        |
-        +-- MX record --> mail server hostname --> A --> RDAP --> org + abuse
-        |
-        +-- NS record --> nameserver hostname  --> A --> RDAP --> org + abuse
-        |
-        +-- WHOIS (TLD whois server via IANA referral)
-               +-- Registrar name + abuse contact
-               +-- Creation date  (-> recently-registered flag if < 180 days)
-               +-- Expiry date    (-> expires-soon or expired flags)
+    export Email__Abuse__Investigator__timeout=30
+    export Email__Abuse__Investigator__verbose=1
 
-Domains are collected from:
+Three tables can be extended this way: C<trusted_domains>, C<url_shorteners>
+and C<provider_abuse>.  A shell cannot C<export> a name that contains a dot, so
+use the C<env> command:
 
-    From:/Reply-To:/Sender:/Return-Path: headers
-    DKIM-Signature: d=  (signing domain)
-    List-Unsubscribe:   (ESP / bulk sender domain)
-    Message-ID:         (often reveals real sending platform)
-    mailto: links and bare addresses in the body
+    env 'Email__Abuse__Investigator__trusted_domains__example.org=1' \
+        abuse_check spam.eml
+
+See L</COMMON PITFALLS> for how these combine, and L<Object::Configure> for
+configuration files.
+
+=head1 HOW A DOMAIN IS LOOKED UP
+
+    domain name
+        |
+        +-- web server address ----> owner and complaint address
+        +-- mail server (MX) ------> owner and complaint address
+        +-- DNS server (NS) -------> owner and complaint address
+        +-- WHOIS -----------------> registrar, registration and expiry dates
 
 =head1 CACHING
 
-Two levels of caching are used:
-
-=over 4
-
-=item Per-message cache (C<$self-E<gt>{_domain_info}>)
-
-Stores domain analysis results for the lifetime of one C<parse_email()>
-call.  Invalidated by each call to C<parse_email()>.
-
-=item Cross-message cache (CHI Memory driver, if C<CHI> is installed)
-
-Stores IP WHOIS, DNS resolution, and domain analysis results across all
-messages processed by the same process.  TTL is one hour.  Prevents
-redundant WHOIS queries for infrastructure that appears in multiple
-messages in the same run (e.g. a sending ISP seen in 500 spam messages).
-
-=back
+Two stores save lookups.  Each object remembers its domain results for its
+current message.  With the C<CHI> module installed, a second store is shared
+by every object in your program and keeps answers for one hour.
 
 =head1 SECURITY
 
-=head2 WHOIS query sanitization
+=over 4
 
-C<_raw_whois()> strips all ASCII control characters (C<\x00>-C<\x1F> and
-C<\x7F>) from C<$query> before writing it to the socket.  This prevents
-WHOIS protocol injection: a maliciously crafted domain name containing
-embedded C<\r\n> would otherwise smuggle a second WHOIS command into the
-same TCP connection.  If stripping leaves an empty string the method
-croaks immediately rather than sending a blank query.
+=item * Control characters are removed from WHOIS questions, so a strange
+domain name cannot add a second command.
 
-=head2 RDAP IP validation
+=item * IP addresses are checked before they are put into an RDAP web address.
 
-C<_rdap_lookup()> validates C<$ip> before interpolating it into the ARIN
-RDAP URL path.  RFC 4007 IPv6 zone identifiers (C<%eth0> suffixes on
-link-local addresses) are stripped first; the remaining value must match
-either a dotted-quad IPv4 address or a pure hex-colon IPv6 address.  A
-value that fails this check returns C<{}> immediately without making any
-network call.
+=item * The C<abuse_check> and C<submit_abuse_report> scripts refuse file
+names that contain line ends, zero bytes or C<../>.
 
-=head2 CLI path validation
-
-Both C<bin/abuse_check> and C<bin/submit_abuse_report> validate the
-C<$ARGV[0]> file path before opening it.  They reject any path that
-contains NUL bytes or bare CR/LF characters, and independently reject
-paths containing directory-traversal sequences (C<../>).  This makes the
-scripts safe to invoke under C<perl -T> (taint mode) and prevents
-accidental or intentional access to files outside the intended directory.
+=back
 
 =head1 IPV6 SUPPORT
 
-IPv6 addresses are extracted from C<Received:> headers using bracketed
-notation (C<[2001:db8::1]>).  They are tested against the private range
-list (which covers ::1, fe80::/10, fc00::/7, fd00::/8, and the
-documentation range 2001:db8::/32) and passed through C<_whois_ip()> and
-C<_rdap_lookup()> in the same way as IPv4 addresses.  RFC 4007 zone
-identifiers (e.g. C<%eth0>) are stripped by C<_rdap_lookup()> before the
-address is placed in the RDAP URL.
-
-C<_resolve_host()> attempts both A and AAAA lookups when C<Net::DNS> is
-installed.  C<_raw_whois()> uses C<IO::Socket::IP> for dual-stack WHOIS
-connections when that module is installed.
+IPv6 addresses are read from C<Received:> headers and looked up like IPv4
+addresses.  C<trusted_relays> ranges work only for IPv4.  Looking up the IPv6
+address of a host needs C<Net::DNS>.
 
 =head1 SEE ALSO
 
 =over 4
 
-=item * L<Configure an Object at Runtime|Object::Configure>
+=item * L<Email::Abuse::Investigator::DMARC>,
+L<Email::Abuse::Investigator::DMARC::XARF>,
+L<Email::Abuse::Investigator::Sender>,
+L<Email::Abuse::Investigator::Whois>
 
-The provider_abuse, trusted_domains and url_shorteners tables can all be overridden at runtime
+=item * L<Object::Configure>
 
 =item * L<Test Dashboard|https://nigelhorne.github.io/Email-Abuse-Investigator/coverage/>
 
 =item * L<ARIN RDAP|https://rdap.arin.net/>
-
-=item * L<Net::DNS>, L<LWP::UserAgent>, L<HTML::LinkExtor>
-
-=item * L<CHI>, L<AnyEvent::DNS>, L<IO::Socket::IP>, L<Domain::PublicSuffix>
 
 =back
 
@@ -4745,11 +5204,19 @@ L<http://deps.cpantesters.org/?module=Email-Abuse-Investigator>
 
 The following modules are mandatory:
 
-    Readonly::Values::Months
-    Socket              (core since Perl 5)
-    IO::Socket::INET    (core since Perl 5)
-    MIME::QuotedPrint   (core since Perl 5.8)
-    MIME::Base64        (core since Perl 5.8)
+    autodie                   Carp
+    Digest::SHA               File::Basename
+    File::Path                File::Spec
+    Getopt::Long              IO::Select
+    IO::Socket::INET          JSON::PP
+    MIME::Base64              MIME::QuotedPrint
+    Net::SMTP                 Object::Configure
+    Params::Get               Params::Validate::Strict
+    Pod::Usage                POSIX
+    Readonly                  Readonly::Values::Months
+    Socket                    Sub::Private
+    Sub::Protected            Time::Piece
+    XML::PP
 
 The following are optional but strongly recommended:
 
@@ -4768,234 +5235,186 @@ The following are optional but strongly recommended:
 
 =over 4
 
-=item No charset conversion
+=item * The message text is not converted between character sets.
 
-Body text is stored as raw bytes.  Non-ASCII content (UTF-8, Latin-1,
-ISO-2022-JP, etc.) is not decoded to Perl's internal Unicode representation.
-URL and domain extraction from non-ASCII bodies may miss or misparse content.
-Use C<Email::MIME> if full charset support is needed.
+=item * The built-in reader of multipart messages is simple.  It skips parts
+that it cannot read, and does not open attached messages.
 
-=item Hand-rolled MIME parser
+=item * C<trusted_relays> ranges are IPv4 only.
 
-The built-in MIME parser handles common cases but is not a conforming
-implementation of RFC 2045/2046.  It silently drops parts it cannot decode,
-does not handle C<message/rfc822> attachments, and does not parse
-C<Content-Disposition> filenames.  Replace with C<Email::MIME> or
-C<MIME::Entity> for production use with untrusted input.
+=item * WHOIS rate limits are not retried.
 
-=item IPv4-only CIDR matching for trusted_relays
+=item * The module is not safe to share between threads.
 
-C<_ip_in_cidr()> and the C<trusted_relays> constructor argument only support
-IPv4 CIDR notation.  IPv6 trusted relay entries are accepted but silently
-never match.
+=item * DMARC results come from the message headers; no DNS check is made.
 
-=item WHOIS rate-limiting not handled
-
-C<_raw_whois()> does not retry on rate-limit responses (typically a
-"quota exceeded" reply).  Under high-volume processing the module will
-silently return empty enrichment data for affected IPs and domains.
-
-=item Not thread-safe
-
-The class-level C<$_cache> variable and the optional-module C<$HAS_*> flags
-are shared across all threads.  Create a separate object per thread and do
-not share objects across threads.
-
-=item DMARC policy not fetched
-
-The module reads the C<Authentication-Results: dmarc=> result from the
-message headers but does not perform live C<_dmarc.domain> TXT record
-lookups.  A missing DMARC result in the headers is not independently flagged.
-
-=item C<abuse_contacts()> routes duplicated in C<form_contacts()>
-
-Both methods iterate the same six discovery routes independently.  Any new
-discovery route must be added to both.  A future refactor should share a
-single routing pass.
-
-=item CHI cache is a class-level mutable global
-
-The cross-message cache is shared across all instances in the process.
-Tests that populate the cache will affect subsequent tests.  Pass the cache
-in via C<new()> (not currently supported) to enable proper isolation.
+=item * C<abuse_contacts()> and C<form_contacts()> collect from the same places
+with separate code.
 
 =back
-
-=encoding utf-8
-
-=head1 FORMAL SPECIFICATION
-
-=head2 new
-
-    -- Z notation (simplified)
-    new == [
-      timeout        : N;
-      trusted_relays : seq STRING;
-      verbose        : BOOL;
-      _raw           : STRING;
-      _headers       : seq (STRING x STRING);
-      _origin?       : IP_INFO | undefined;
-      _urls?         : seq URL_INFO | undefined;
-      _risk?         : RISK_INFO | undefined
-    ]
-    pre: timeout >= 0
-    post: self.timeout = params.timeout /\ self._raw = ''
-
-=head2 parse_email
-
-    -- Z notation
-    parse_email == [
-      Delta Email::Abuse::Investigator;
-      text? : STRING | ref STRING
-    ]
-    pre:  defined text?
-    post: self._raw = deref(text?) /\
-          self._origin = undefined /\
-          self._urls   = undefined /\
-          self._risk   = undefined
-
-=head2 originating_ip
-
-    -- Z notation
-    originating_ip == [
-      Xi Email::Abuse::Investigator;
-      result! : IP_INFO | undefined
-    ]
-    pre:  self._raw /= ''
-    post: result! = self._origin /\
-          (result! /= undefined => result!.ip in EXTERNAL_IPS)
-
-=head2 embedded_urls
-
-    -- Z notation
-    embedded_urls == [
-      Xi Email::Abuse::Investigator;
-      result! : seq URL_INFO
-    ]
-    pre:  self._raw /= ''
-    post: result! = self._urls /\
-          forall u : result! @ u.url =~ m{^https?://}i
-
-=head2 mailto_domains
-
-    -- Z notation
-    mailto_domains == [
-      Xi Email::Abuse::Investigator;
-      result! : seq DOMAIN_INFO
-    ]
-    pre:  self._raw /= ''
-    post: result! = self._mailto_domains /\
-          forall d : result! @ d.domain =~ /\.[a-zA-Z]{2,}$/
-
-=head2 all_domains
-
-    -- Z notation
-    all_domains == [
-      Xi Email::Abuse::Investigator;
-      result! : seq STRING
-    ]
-    post: result! = deduplicate(
-                      map(_registrable, url_hosts union mailto_domains)
-                    )
-
-=head2 unresolved_contacts
-
-    -- Z notation
-    unresolved_contacts == [
-      Xi Email::Abuse::Investigator;
-      result! : seq UNRESOLVED_INFO
-    ]
-    post: forall u : result! @
-            u.domain not_in covered_domains(abuse_contacts, form_contacts)
-
-=head2 sending_software
-
-    -- Z notation
-    sending_software == [
-      Xi Email::Abuse::Investigator;
-      result! : seq SW_INFO
-    ]
-    post: result! = self._sending_sw
-
-=head2 received_trail
-
-    -- Z notation
-    received_trail == [
-      Xi Email::Abuse::Investigator;
-      result! : seq HOP_INFO
-    ]
-    post: result! = self._rcvd_tracking
-
-=head2 risk_assessment
-
-    -- Z notation
-    risk_assessment == [
-      Xi Email::Abuse::Investigator;
-      result! : RISK_INFO
-    ]
-    post: result!.score = sum({ w(f.severity) | f in result!.flags }) /\
-          result!.level = classify(result!.score)
-    where:
-      w(HIGH) = 3; w(MEDIUM) = 2; w(LOW) = 1; w(INFO) = 0
-      classify(s) = HIGH   if s >= 9
-                  | MEDIUM if s >= 5
-                  | LOW    if s >= 2
-                  | INFO   otherwise
-
-=head2 abuse_report_text
-
-    -- Z notation
-    abuse_report_text == [
-      Xi Email::Abuse::Investigator;
-      result! : STRING
-    ]
-    post: result! /= '' /\ result! ends_with '\n'
-
-=head2 abuse_contacts
-
-    -- Z notation
-    abuse_contacts == [
-      Xi Email::Abuse::Investigator;
-      result! : seq CONTACT_INFO
-    ]
-    post: forall c : result! @ c.address contains '@' /\
-          forall c1, c2 : result! @ c1 /= c2 => c1.address /= c2.address
-
-=head2 form_contacts
-
-    -- Z notation
-    form_contacts == [
-      Xi Email::Abuse::Investigator;
-      result! : seq FORM_CONTACT_INFO
-    ]
-    post: forall c : result! @ c.form =~ m{^https?://} /\
-          forall c1, c2 : result! @ c1 /= c2 => c1.form /= c2.form
-
-=head2 report
-
-    -- Z notation
-    report == [
-      Xi Email::Abuse::Investigator;
-      result! : STRING
-    ]
-    post: result! /= '' /\ result! ends_with '\n'
-
-=head2 header_value
-
-  header_value : Object × FieldName → Maybe FieldValue
-  header_value(o, n) ≜ first { lc(h.name) = lc(n) } o._headers .value
 
 =head1 AUTHOR
 
 Nigel Horne, C<< <njh@nigelhorne.com> >>
 
-=head1 LICENCE AND COPYRIGHT
+=head1 FORMAL SPECIFICATION
+
+This part is for readers who know the Z notation.  You do not need it to use
+the module.
+
+=head2 types
+
+    [BYTES, STRING]
+    CACHE_SLOT ::= empty | full
+    State == [ headers : seq HEADER; body : BYTES; origin, urls, domains, contacts, risk : CACHE_SLOT ]
+
+=head2 new
+
+    new == [ State'; timeout? : N |
+             headers' = <> /\ body' = {} /\
+             origin' = urls' = domains' = contacts' = risk' = empty ]
+
+=head2 parse_email
+
+    parse_email == [ Delta State; text? : BYTES |
+             origin' = urls' = domains' = contacts' = risk' = empty /\
+             (text? has a header block => headers' = headersOf(text?)) /\
+             (text? has no header block => headers' = headers /\ body' = body) ]
+
+=head2 originating_ip
+
+    Xi State (cached results may change from empty to full)
+    result! = first { ip : reverse(received) | ip notin PRIVATE u TRUSTED }
+    (no such ip => result! = x_originating_ip or undefined)
+
+=head2 embedded_urls
+
+    Xi State (cached results may change from empty to full)
+    ran result! = { u : urls_in(body) } u { follow(u) | u : shorteners u cloakers }
+
+=head2 mailto_domains
+
+    Xi State (cached results may change from empty to full)
+    dom result! = domains_of(headers, body) \ (recipients u TRUSTED_DOMAINS)
+
+=head2 all_domains
+
+    Xi State (cached results may change from empty to full)
+    ran result! = registrable (| hosts(embedded_urls) u domains(mailto_domains) |)
+
+=head2 unresolved_contacts
+
+    Xi State (cached results may change from empty to full)
+    ran result! = (hosts u domains) \ covered(abuse_contacts, form_contacts)
+
+=head2 sending_software
+
+    Xi State (cached results may change from empty to full)
+    ran result! = { h : headers | h.name in SOFTWARE_HEADERS }
+
+=head2 received_trail
+
+    Xi State (cached results may change from empty to full)
+    result! = map(tracking, reverse(received))
+
+=head2 risk_assessment
+
+    Xi State (cached results may change from empty to full)
+    result!.score = (sum f : result!.flags @ w(f.severity))
+    w = { HIGH |-> 3, MEDIUM |-> 2, LOW |-> 1, INFO |-> 0 }
+    result!.level = if score >= 9 then HIGH else if score >= 5 then MEDIUM
+                    else if score >= 2 then LOW else INFO
+
+=head2 abuse_report_text
+
+    Xi State (cached results may change from empty to full)
+    result! = render(risk, origin, urls, contacts, forms, headers) /\ result! /= <>
+
+=head2 abuse_contacts
+
+    Xi State (cached results may change from empty to full)
+    forall c1, c2 : ran result! @ c1.address = c2.address => c1 = c2
+    forall c : ran result! @ not referral(c.address)
+
+=head2 provider_abuse_for_host
+
+    result! = table(longest suffix s of host? with s in dom table)
+
+=head2 provider_abuse_for_network
+
+    result! in { e : ran table | normalise(name?) in normalise(| e.netnames |) }
+    or result! = undefined
+
+=head2 is_referral_address
+
+    result! = 1 <=> local(address?) = 'no-email' \/
+                    domain(address?) in REGISTRY_DOMAINS_AND_SUBDOMAINS
+
+=head2 form_contacts
+
+    Xi State (cached results may change from empty to full)
+    forall c1, c2 : ran result! @ c1.form = c2.form => c1 = c2
+
+=head2 report
+
+    Xi State (cached results may change from empty to full)
+    result! = render(all results) /\ last(result!) = newline
+
+=head2 header_value
+
+    Xi State (cached results may change from empty to full)
+    result! = (first h : headers | lower(h.name) = lower(name?)).value
+
+=head1 STATE DIAGRAM
+
+An object is in one of these states.
+
+    new(...)
+       |  makes the object; reads settings; creates the shared cache
+       v
+  +-----------+   parse_email(empty or undef)   +---------------+
+  |  NO       |<---------- (only if nothing was |               |
+  |  MESSAGE  |             loaded before) -----|  (stays here) |
+  +-----------+                                 +---------------+
+       |
+       |  parse_email(message)
+       |  stores headers and body; no network
+       v
+  +-----------+   header_value, sending_software, received_trail
+  |  LOADED   |---+  (answer from the headers; the state does not change)
+  |           |<--+
+  +-----------+
+       |  originating_ip, embedded_urls, mailto_domains, all_domains
+       |  network lookups; the answers are stored
+       v
+  +-----------+
+  |  PARTLY   |---+  another of the four lookup methods: more lookups
+  |  ANALYSED |<--+  the same method again: stored answer, no network
+  +-----------+
+       |  risk_assessment, abuse_contacts, form_contacts,
+       |  unresolved_contacts, abuse_report_text, report
+       |  runs any lookup still missing
+       v
+  +-----------+
+  |  ANALYSED |---+  any method: stored answers, no new lookups
+  |           |<--+
+  +-----------+
+
+  From LOADED, PARTLY ANALYSED or ANALYSED:
+    parse_email(new message)  -> LOADED, with stored answers cleared.
+                                 Old body text can survive (see
+                                 COMMON PITFALLS), so use new() instead.
+    parse_email(empty)        -> the old headers and body stay.
+
+C<provider_abuse_for_host()>, C<provider_abuse_for_network()> and
+C<is_referral_address()> work in every state and change nothing.
+
+=head1 LICENSE AND COPYRIGHT
 
 Copyright 2026 Nigel Horne.
 
-Usage is subject to the GPL2 licence terms.
-If you use it,
-please let me know.
+This program is released under the GNU General Public License, version 2
+(gpl_2), as in the F<LICENSE> file.
 
 =cut
 

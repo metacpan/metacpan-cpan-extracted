@@ -1,0 +1,6 @@
+
+Ctl   Model        (V)Ports  Drives   Units   NotOpt  RRate   VRate  BBU
+------------------------------------------------------------------------
+c2    9690SA-8I    8         7        3       1       1       1      Charging
+c0    9650SE-2LP   2         2        1       0       1       1      -
+

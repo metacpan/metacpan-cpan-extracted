@@ -8,7 +8,7 @@ my ( $write, $mul, $div )
     = map { Math::RiceMath::FiniteFieldsCodes::Poly->can($_) } qw(_write _mul _div);
 my $ERROR   = 'Math::RiceMath::FiniteFieldsCodes::Error::';
 my $INVALID = $ERROR . 'InvalidInput';
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(rs_generator rs_encode rs_syndromes);
 
 sub invalid { my ($n) = @_; return $INVALID->throw( name => $n, reason => 'out of range' ) }

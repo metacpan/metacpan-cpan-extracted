@@ -1,6 +1,28 @@
 https://github.com/amaltsev/XAO-Web
 -----------------------------------
 
+commit 80098b80c0f2603ad2a99d64373a2074031fb234
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Wed Dec 16 14:35:33 2026 -0800
+
+    v1.95 Requires XAO::Base 1.30 for secure random keys
+    
+    Verification keys, agent IDs, and password salts come from
+    generate_key(), which was predictable and could repeat in forked
+    processes before XAO::Base 1.30.
+    
+    Salts for 'crypt' passwords used rand() directly, switched to
+    Crypt::URandom.
+    
+    Documented recommended key length and format for login keys. Updated
+    Dockerfile to pull current XAO::Base, XAO::FS, and XAO::Web.
+
+commit 446f3fbeb975a74bb07efcf94111aecc1c0c9ea7
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Wed Apr 22 19:13:30 2026 -0700
+
+    Pulling 1.29 XAO::Base
+
 commit 61f99fe61e49cb6480520da134eff9cfa208861e
 Author: Andrew Maltsev <am@ejelta.com>
 Date:   Wed Apr 8 20:43:42 2026 -0700
@@ -73,21 +95,4 @@ Date:   Mon May 22 14:33:26 2023 -0700
     Merge pull request #3 from billgerrard/patch-1
     
     Add shipping tracking support for SELF (South Eastern Freight Lines)
-
-commit 75bcf14956ca9344a3f8b8dd3c75121b8de3c2cc
-Author: Bill Gerrard <beachbill@gmail.com>
-Date:   Mon May 22 15:01:36 2023 -0600
-
-    Add shipping tracking support for SELF (South Eastern Freight Lines)
-
-commit b7f38e6e5640a8cf617b9e51ce9960f6b9cd41e7
-Author: Andrew Maltsev <am@ejelta.com>
-Date:   Wed Dec 7 20:46:26 2022 -0800
-
-    v1.90 Fixed error handling in FilloutForm
-    
-    Error messages returned from external error checking were not included
-    in field HTML content. Default content does not use that, but it did not
-    work if a site used custom templates that rely on error messages (e.g.
-    for styling).
 

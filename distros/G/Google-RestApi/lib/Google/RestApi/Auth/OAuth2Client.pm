@@ -1,6 +1,6 @@
 package Google::RestApi::Auth::OAuth2Client;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use Google::RestApi::Setup;
 
@@ -267,7 +267,7 @@ save your token file.
 
 =head1 AUTHOR
 
-Robin Murray mvsjes@cpan.org, copied and modifed from Net::Google::DataAPI::Auth::OAuth2.
+Robin Murray nibor.yarrum+cpan@gmail.com, copied and modifed from Net::Google::DataAPI::Auth::OAuth2.
 
 =head1 SEE ALSO
 

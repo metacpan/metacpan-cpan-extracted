@@ -1,0 +1,22 @@
+{
+   "mount" : {
+      "fstab" : [
+         {
+            "device" : "/dev/gpt/rootfs",
+            "dump" : 1,
+            "fstype" : "ufs",
+            "mntpoint" : "/",
+            "opts" : "rw",
+            "pass" : 1
+         },
+         {
+            "device" : "devfs",
+            "dump" : 0,
+            "fstype" : "devfs",
+            "mntpoint" : "/dev",
+            "opts" : "rw",
+            "pass" : 0
+         }
+      ]
+   }
+}

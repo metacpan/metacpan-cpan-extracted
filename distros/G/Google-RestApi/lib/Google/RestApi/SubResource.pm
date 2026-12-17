@@ -1,6 +1,6 @@
 package Google::RestApi::SubResource;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use Google::RestApi::Setup;
 
@@ -89,7 +89,7 @@ parent object.
 
 =item
 
-Robin Murray mvsjes@cpan.org
+Robin Murray nibor.yarrum+cpan@gmail.com
 
 =back
 

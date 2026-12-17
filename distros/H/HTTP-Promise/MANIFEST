@@ -1,5 +1,6 @@
 CHANGES
 CONTRIBUTING.md
+HTTP-Promise.xs
 lib/HTTP/Promise.pm
 lib/HTTP/Promise/Body.pm
 lib/HTTP/Promise/Body/File.pod
@@ -27,12 +28,14 @@ lib/HTTP/Promise/Headers/Forwarded.pm
 lib/HTTP/Promise/Headers/Generic.pm
 lib/HTTP/Promise/Headers/KeepAlive.pm
 lib/HTTP/Promise/Headers/Link.pm
+lib/HTTP/Promise/Headers/PP.pm
 lib/HTTP/Promise/Headers/Range.pm
 lib/HTTP/Promise/Headers/ServerTiming.pm
 lib/HTTP/Promise/Headers/StrictTransportSecurity.pm
 lib/HTTP/Promise/Headers/TE.pm
 lib/HTTP/Promise/Headers/WantDigest.pm
 lib/HTTP/Promise/IO.pm
+lib/HTTP/Promise/Loader.pm
 lib/HTTP/Promise/Message.pm
 lib/HTTP/Promise/MIME.pm
 lib/HTTP/Promise/Parser.pm
@@ -47,9 +50,10 @@ lib/HTTP/Promise/Stream/LZW.pm
 lib/HTTP/Promise/Stream/QuotedPrint.pm
 lib/HTTP/Promise/Stream/UU.pm
 LICENSE
+LICENSE-HTTP-XSHeaders.txt
 Makefile.PL
 MANIFEST
-pm_to_blib
+ppport.h
 README
 README.md
 SIGNATURE			Public-key signature (added by MakeMaker)
@@ -75,6 +79,9 @@ t/14.reader.t
 t/15.body_form.t
 t/16.form-data.t
 t/17.serialisation.t
+t/18.max_size.t
+t/19.headers_backend.t
+t/20.header_contract.t
 t/90.coverage.t
 t/91.pod.t
 t/92.manifest.t

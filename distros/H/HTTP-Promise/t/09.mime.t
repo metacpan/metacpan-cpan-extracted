@@ -29,6 +29,15 @@ is( $m2->types->length, 767, 'mime types from separate file' );
 
 is( $m->suffix( 'text/plain' ) => 'txt', 'suffix from mime type' );
 
+my $png = $f->parent->child( 'testin' )->child( 'tengu.png' );
+is( $m->mime_type( $png ), 'image/png', 'MIME type from file content' );
+{
+    local $SIG{__WARN__} = sub{};
+    my $missing = $png->child( 'missing' );
+    ok( !defined( scalar( $m->mime_type( $missing ) ) ), 'Missing file returns undef' );
+    ok( $m->error, 'MIME detection error propagated' );
+}
+
 done_testing();
 
 __END__

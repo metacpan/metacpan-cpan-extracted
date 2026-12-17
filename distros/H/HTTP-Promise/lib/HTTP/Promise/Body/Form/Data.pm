@@ -14,6 +14,7 @@
 package HTTP::Promise::Body::Form::Data;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
@@ -22,7 +23,6 @@ BEGIN
     use Crypt::Misc ();
     our $CRLF = "\015\012";
     our $VERSION = 'v0.2.1';
-    our $DEBUG = 0; # REMOVE ME
 };
 
 use strict;

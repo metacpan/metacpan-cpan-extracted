@@ -4,7 +4,7 @@ use warnings;
 use integer;
 use Exporter                               qw(import);
 use Math::RiceMath::GraphInvariants::Error ();
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(component_count diameter radius wiener_index girth triangle_count
     eccentricity center periphery is_bipartite odd_girth hyper_wiener_index degree_distance gutman_index);
 

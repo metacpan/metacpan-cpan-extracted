@@ -1,0 +1,7 @@
+index=0
+kernel="/boot/vmlinuz-5.14.0-503.el9.x86_64"
+args="ro crashkernel=1G-4G:192M,4G-64G:256M rhgb quiet"
+root="/dev/mapper/rhel-root"
+initrd="/boot/initramfs-5.14.0-503.el9.x86_64.img"
+title="Red Hat Enterprise Linux (5.14.0-503.el9.x86_64) 9.5 (Plow)"
+id="1234567890abcdef1234567890abcdef-5.14.0-503.el9.x86_64"

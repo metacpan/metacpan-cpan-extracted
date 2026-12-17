@@ -8,7 +8,7 @@ use Math::RiceMath::Algebras::Scalar    qw(scalar_type);
 use Math::RiceMath::Algebras::Signature ();
 use Math::RiceMath::Algebras::Cd        qw(mul);
 ## no critic (Subroutines::ProtectPrivateSubs) -- Reuse checked coefficient validation and basis signs.
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(left_mul_matrix right_mul_matrix cross7 two_term_zero_divisors is_zero_divisor_pair);
 

@@ -1,0 +1,9 @@
+Revision history for Math-RiceMath-PlatesShells
+
+v0.1.2
+    - The version follows the Rust crate 0.1.2. No change to the functions.
+
+v0.1.1
+    - Find the native library on Linux, macOS and Windows.
+    - Use the strict version string v0.1.1.
+    - Add CPAN metadata, LICENSE, README.md and a smoke test.

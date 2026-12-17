@@ -1,0 +1,67 @@
+#!/bin/sh
+#
+# PROVIDE: dangernoodle
+# REQUIRE: LOGIN NETWORKING postgresql
+# KEYWORD: shutdown
+#
+# The DangerNoodle management daemon.
+#
+# Add the following to /etc/rc.conf (or /etc/rc.conf.d/dangernoodle) to
+# enable and configure it:
+#
+#   dangernoodle_enable="YES"
+#   #dangernoodle_user="dangernoodle"
+#   #dangernoodle_config="/usr/local/etc/dangernoodle.yaml"
+#                            # if socket is changed from the default of
+#                            # /var/run/dangernoodle/dangernoodle.sock, its
+#                            # dir must be writable by dangernoodle_user
+#   #dangernoodle_base_dir="/var/db/dangernoodle"   # must match base_dir
+#   #dangernoodle_bin="/usr/local/bin/dangernoodle"
+#   #dangernoodle_output=""  # write stdout/stderr to this file instead of
+#                            # syslog, such as "/var/log/dangernoodle.log"
+
+. /etc/rc.subr
+
+name="dangernoodle"
+desc="DangerNoodle management daemon"
+rcvar="${name}_enable"
+
+load_rc_config $name
+
+: ${dangernoodle_enable:="NO"}
+: ${dangernoodle_user:="dangernoodle"}
+: ${dangernoodle_group:="${dangernoodle_user}"}
+: ${dangernoodle_config:="/usr/local/etc/dangernoodle.yaml"}
+: ${dangernoodle_base_dir:="/var/db/dangernoodle"}
+: ${dangernoodle_bin:="/usr/local/bin/dangernoodle"}
+: ${dangernoodle_output:=""}
+
+rundir="/var/run/${name}"
+pidfile="${rundir}/${name}.pid"
+
+if [ -n "${dangernoodle_output}" ]; then
+	dangernoodle_log="-o ${dangernoodle_output}"
+else
+	dangernoodle_log="-S -T ${name}"
+fi
+
+# daemon(8) supervises it, restarting it 5 seconds after it exits.
+command="/usr/sbin/daemon"
+procname="/usr/sbin/daemon"
+command_args="${dangernoodle_log} -t ${name} -R 5 -P ${pidfile} ${dangernoodle_bin} daemon -c ${dangernoodle_config}"
+
+start_precmd="${name}_precmd"
+
+dangernoodle_precmd()
+{
+	# Holds the pid file and socket. 0755 so CLI users can reach the socket.
+	install -d -o "${dangernoodle_user}" -g "${dangernoodle_group}" -m 0755 "${rundir}"
+	install -d -o "${dangernoodle_user}" -g "${dangernoodle_group}" -m 0750 "${dangernoodle_base_dir}"
+
+	if [ -n "${dangernoodle_output}" ] && [ ! -d "${dangernoodle_output%/*}" ]; then
+		install -d -o "${dangernoodle_user}" -g "${dangernoodle_group}" -m 0755 "${dangernoodle_output%/*}"
+	fi
+	return 0
+}
+
+run_rc_command "$1"

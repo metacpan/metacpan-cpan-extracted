@@ -1,5 +1,42 @@
 Revision history for App-SlimPacker
 
+0.15  2026-12-17
+    - Fix: a renamed sub never takes a name that a module left out of the
+      bundle exports into a bundled package; a Curses::UI method renamed
+      to nl was shadowed by the nl Curses exports, so calling it died
+      with "Curses function 'nl' called with too many arguments".
+
+0.14  2026-12-16
+    - Fix: a method called via SUPER:: keeps its name under --rename-subs;
+      the definition was renamed while the SUPER:: call was not, so e.g.
+      Curses::UI died with "Can't locate object method event_onfocus".
+    - Fix: modules under --lib went into the bundle twice; pack also
+      copied them into its temp fatlib, bloating the bundle.
+
+0.13  2026-12-16
+    - New: only the modules the script loads are packed, not their whole
+      distributions, so a script using Mojo::URL no longer gets all of
+      Mojolicious. --whole-dists packs whole distributions as before.
+    - New: --run traces by running the script, so modules it loads at
+      runtime, like Moo's, are packed too.
+    - New: --target-perl leaves out only modules that are core on that
+      perl, e.g. --target-perl 5.10 packs JSON::PP.
+    - New: XS modules are left out with a warning, since they can't load
+      from a bundle.
+    - New: the last progress line says the size includes the loading code.
+    - Fix: the module count in the progress output no longer includes
+      files like Config_heavy.pl.
+    - Fix: fully qualified &Pkg::sub() calls and *Pkg::name globs follow
+      the module rename; the package qualifier kept its old name, so e.g.
+      &Curses::UI::Common::keys_to_lowercase(...) died in the bundle (gh#4).
+    - Fix: the minifier keeps the space between a number and the concat
+      dot; `scalar(@_) - 1 . ' items'` became the float `1.` and a syntax
+      error (gh#3).
+    - Fix: a module named with --include keeps its package name, so
+      loading it by a name built at run time works (gh#2).
+    - Fix: --include works with --bundle-lib-all; included modules from
+      @INC were silently left out (gh#1).
+
 0.12  2026-12-02
     - New: bundled modules see their original path, next to the bundle, in
       __FILE__. Modules that read files beside themselves, like Mojo::Util,

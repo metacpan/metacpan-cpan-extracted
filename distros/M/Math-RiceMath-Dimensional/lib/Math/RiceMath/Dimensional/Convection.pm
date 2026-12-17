@@ -7,7 +7,7 @@ use Exporter qw(import);
 use POSIX    qw(frexp isfinite ldexp);
 use Math::RiceMath::Dimensional::Error;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(grashof rayleigh richardson eckert);
 
 my $E = 'Math::RiceMath::Dimensional::Error';

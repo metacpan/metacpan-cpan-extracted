@@ -1,0 +1,5 @@
+associd=0 status=0618 leap_none, sync_ntp, 1 event, no_sys_peer,
+version="ntpd ntpsec-1.2.3 2024-04-13T05:12:40Z", processor="x86_64",
+system="Linux/6.12.48", leap=00, stratum=2, precision=-24, rootdelay=9.871,
+rootdisp=1.234, refid=198.51.100.5,
+reftime=0xeb0f1a2b.3c4d5e6f, clock=0xeb0f1b2c.1a2b3c4d, peer=0, tc=10, mintc=0

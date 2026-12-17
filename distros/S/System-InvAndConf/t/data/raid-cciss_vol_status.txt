@@ -1,0 +1,21 @@
+Controller: Smart Array P420i
+  Board ID: 0x3354103c
+  Logical drives: 2
+  Running firmware: 8.32
+  ROM firmware: 8.32
+  Controller Status: OK
+  Cache Status: OK
+  Total Cache Size: 1024 MB
+  Battery/Capacitor Count: 1
+  Battery/Capacitor Status: OK
+/dev/sda: (Smart Array P420i) RAID 1 Volume 0 status: OK. 
+  Physical drives: 2
+           connector 1I box 1 bay 1                 HP      EG0300FBDBR                          KFX10001     HPD9 OK
+           connector 1I box 1 bay 2                 HP      EG0300FBDBR                          KFX10002     HPD9 OK
+/dev/sdb: (Smart Array P420i) RAID 5 Volume 1 status: Interim Recovery Mode.  At least one spare drive designated. 
+  Physical drives: 4
+           connector 2I box 1 bay 5                 HP      MB2000GCWDA                          Z1X20005     HPGD OK
+           connector 2I box 1 bay 6                 HP      MB2000GCWDA                          Z1X20006     HPGD Failed
+           connector 2I box 1 bay 6                 HP      MB2000GCWDA                          Z1X29999     HPGD OK
+           connector 2I box 1 bay 7                 ATA     Samsung SSD 860                      S3Z1NB0K7     RVT0 Predictive Failure
+           connector 2I box 1 bay 8                 HP      MB2000GCWDA                          Z1X20008     HPGD Spare

@@ -1,0 +1,238 @@
+
+Smart Array P408i-a SR Gen10 in Slot 0 (Embedded)
+   Bus Interface: PCI
+   Slot: 0
+   Serial Number: PEYHB0ARH1A2B3
+   Cache Serial Number: PEYHB0ARH4C5D6
+   RAID 6 (ADG) Status: Enabled
+   Controller Status: OK
+   Hardware Revision: B
+   Firmware Version: 2.65-0
+   Rebuild Priority: High
+   Expand Priority: Medium
+   Cache Board Present: True
+   Cache Status: OK
+   Cache Ratio: 10% Read / 90% Write
+   Drive Write Cache: Default
+   Total Cache Size: 2.0
+   Total Cache Memory Available: 1.8
+   No-Battery Write Cache: Disabled
+   SSD Caching RAID5 WriteBack Enabled: True
+   Cache Backup Power Source: Batteries
+   Battery/Capacitor Count: 1
+   Battery/Capacitor Status: OK
+   SATA NCQ Supported: True
+   Number of Ports: 2 Internal only
+   Encryption: Not Set
+   Driver Name: smartpqi
+   Driver Version: Linux 2.1.18-045
+   PCI Address (Domain:Bus:Device.Function): 0000:5C:00.0
+   Negotiated PCIe Data Rate: PCIe 3.0 x8 (7880 MB/s)
+   Controller Mode: Mixed
+   Pending Controller Mode: Mixed
+   Controller Temperature (C): 47
+   Number of Unconfigured Drives: 1
+
+
+   Port Name: 1I
+         Port ID: 0
+         Port Connection Number: 0
+         Port Mode: Mixed
+
+   Port Name: 2I
+         Port ID: 1
+         Port Connection Number: 1
+         Port Mode: Mixed
+
+   Internal Drive Cage at Port 1I, Box 1, OK
+      Power Supply Status: Not Redundant
+      Drive Bays: 4
+      Port: 1I
+      Box: 1
+      Location: Internal
+
+   Physical Drives
+      physicaldrive 1I:1:1 (port 1I:box 1:bay 1, SAS HDD, 300 GB, OK)
+      physicaldrive 1I:1:2 (port 1I:box 1:bay 2, SAS HDD, 300 GB, OK)
+
+   Array: A
+      Interface Type: SAS
+      Unused Space: 0 MB (0.00%)
+      Used Space: 558.88 GB (100.00%)
+      Status: OK
+      Array Type: Data
+
+      Logical Drive: 1
+         Size: 279.37 GB
+         Fault Tolerance: 1
+         Heads: 255
+         Sectors Per Track: 32
+         Cylinders: 65535
+         Strip Size: 256 KB
+         Full Stripe Size: 256 KB
+         Status: OK
+         Unrecoverable Media Errors: None
+         Caching:  Enabled
+         Unique Identifier: 600508B1001C9A1B2C3D4E5F60718293
+         Disk Name: /dev/sda 
+         Mount Points: /boot 512 MB Partition Number 1
+         OS Status: LOCKED
+         Logical Drive Label: 0A1B2C3DPEYHB0ARH1A2B3A1B2
+         Mirror Group 1:
+            physicaldrive 1I:1:1 (port 1I:box 1:bay 1, SAS HDD, 300 GB, OK)
+         Mirror Group 2:
+            physicaldrive 1I:1:2 (port 1I:box 1:bay 2, SAS HDD, 300 GB, OK)
+         Drive Type: Data
+         LD Acceleration Method: Controller Cache
+
+      physicaldrive 1I:1:1
+         Port: 1I
+         Box: 1
+         Bay: 1
+         Status: OK
+         Drive Type: Data Drive
+         Interface Type: SAS
+         Size: 300 GB
+         Drive exposed to OS: False
+         Logical/Physical Block Size: 512/512
+         Rotational Speed: 15000
+         Firmware Revision: HPD9
+         Serial Number: KFX10001
+         WWID: 5000C500AAAA0011
+         Model: HP      EG0300FBDBR
+         Current Temperature (C): 32
+         Maximum Temperature (C): 40
+         PHY Count: 2
+         PHY Transfer Rate: 12.0Gbps, Unknown
+
+      physicaldrive 1I:1:2
+         Port: 1I
+         Box: 1
+         Bay: 2
+         Status: OK
+         Drive Type: Data Drive
+         Interface Type: SAS
+         Size: 300 GB
+         Firmware Revision: HPD9
+         Serial Number: KFX10002
+         WWID: 5000C500AAAA0012
+         Model: HP      EG0300FBDBR
+
+   Array: B
+      Interface Type: SAS
+      Status: Failed Physical Drive
+      Array Type: Data
+      Spare Type: dedicated
+
+      Logical Drive: 2
+         Size: 3.6 TB
+         Fault Tolerance: 5
+         Status: Interim Recovery Mode
+         Caching:  Enabled
+         Disk Name: /dev/sdb 
+         Parity Initialization Status: Initialization Completed
+
+      Logical Drive: 3
+         Size: 100.0 GB
+         Fault Tolerance: 1+0
+         Status: Recovering, 25% complete
+         Caching:  Disabled
+         Disk Name: /dev/sdc 
+
+      physicaldrive 2I:1:5
+         Port: 2I
+         Box: 1
+         Bay: 5
+         Status: OK
+         Drive Type: Data Drive
+         Interface Type: SAS
+         Size: 2 TB
+         Firmware Revision: HPD4
+         Serial Number: Z1X20005
+         WWID: 5000C500AAAA0025
+         Model: HP      MB2000JFEPA
+
+      physicaldrive 2I:1:6
+         Port: 2I
+         Box: 1
+         Bay: 6
+         Status: Failed
+         Drive Type: Data Drive
+         Interface Type: SAS
+         Size: 2 TB
+         Firmware Revision: HPD4
+         Serial Number: Z1X20006
+         Model: HP      MB2000JFEPA
+
+      physicaldrive 2I:1:7
+         Port: 2I
+         Box: 1
+         Bay: 7
+         Status: Predictive Failure
+         Drive Type: Data Drive
+         Interface Type: Solid State SATA
+         Size: 1.9 TB
+         Firmware Revision: HPG1
+         Serial Number: S3Z1NB0K700007
+         WWID: 5002538E40000007
+         Model: ATA     VK001920GWSXK
+
+      physicaldrive 2I:1:8
+         Port: 2I
+         Box: 1
+         Bay: 8
+         Status: OK
+         Drive Type: Spare Drive
+         Interface Type: SAS
+         Size: 2 TB
+         Firmware Revision: HPD4
+         Serial Number: Z1X20008
+         Model: HP      MB2000JFEPA
+
+   Unassigned
+
+      physicaldrive 2I:1:4
+         Port: 2I
+         Box: 1
+         Bay: 4
+         Status: OK
+         Drive Type: Unassigned Drive
+         Interface Type: SAS
+         Size: 2 TB
+         Firmware Revision: HPD4
+         Serial Number: Z1X20004
+         Model: HP      MB2000JFEPA
+
+   SEP (Vendor ID HPE, Model Smart Adapter) 379 
+      Device Number: 379
+      Firmware Version: 2.65
+      WWID: 51402EC013A5B6C7
+      Vendor ID: HPE
+      Model: Smart Adapter
+
+Smart Array P440 in Slot 3
+   Bus Interface: PCI
+   Slot: 3
+   Serial Number: PDNLH0BRH9Z8Y7
+   Controller Status: OK
+   Firmware Version: 7.00
+   Cache Board Present: False
+   Controller Mode: HBA
+   PCI Address (Domain:Bus:Device.Function): 0000:88:00.0
+
+   HBA Drives
+
+      physicaldrive 3I:0:1
+         Port: 3I
+         Box: 0
+         Bay: 1
+         Status: OK
+         Drive Type: HBA Mode Drive
+         Interface Type: Solid State SATA
+         Size: 480 GB
+         Drive exposed to OS: True
+         Firmware Revision: HPG3
+         Serial Number: BTYS80000001
+         Model: ATA     MK000480GWJPN
+         Disk Name: /dev/sdd
+

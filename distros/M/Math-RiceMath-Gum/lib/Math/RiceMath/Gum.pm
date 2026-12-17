@@ -3,7 +3,7 @@ package Math::RiceMath::Gum;
 use strict;
 use warnings;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 use Math::RiceMath::Gum::Error;
 use Math::RiceMath::Gum::Scalar;
@@ -84,7 +84,7 @@ Math::RiceMath::Gum - propagation of measurement uncertainty (GUM) and coverage 
 
 =head1 VERSION
 
-This document describes version v0.1.1.
+This document describes version v0.1.2.
 
 =head1 SYNOPSIS
 

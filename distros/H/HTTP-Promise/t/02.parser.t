@@ -19,6 +19,30 @@ BEGIN
 use strict;
 use warnings;
 
+# NOTE: HTTP protocol versions
+subtest 'HTTP protocol versions' => sub
+{
+    my $p = HTTP::Promise::Parser->new( debug => $DEBUG );
+    for my $v ( qw( 0 0.9 1.0 1.1 2 2.0 ) )
+    {
+        my $parsed = $p->parse_version( "HTTP/$v" );
+        isa_ok( $parsed => 'version' );
+        is( defined( $parsed ) ? "$parsed" : undef, $v, "Scalar version HTTP/$v" );
+        my @parts = $p->parse_version( "HTTP/$v" );
+        my( $major, $minor ) = split( /\./, $v, 2 );
+        is_deeply( \@parts, [$major, $minor], "List version HTTP/$v" );
+    }
+
+    for my $v ( qw( 1.0 1.1 ) )
+    {
+        my $request = $p->parse_request_headers( "GET / HTTP/$v\x0D\x0AHost: example.org\x0D\x0A\x0D\x0A" );
+        is( $request ? "$request->{version}" : undef, $v, "Native request parser HTTP/$v" );
+        my $response = $p->parse_response_headers( "HTTP/$v 200 OK\x0D\x0AContent-Length: 0\x0D\x0A\x0D\x0A" );
+        is( $response ? "$response->{version}" : undef, $v, "Native response parser HTTP/$v" );
+    }
+};
+
+# NOTE: headers
 subtest "headers" => sub
 {
     # Borrowed from Session Initiation Protocol Torture Test Messages
@@ -75,6 +99,7 @@ EOM
     is_deeply( $headers, $expected, "Parsed headers" );
 };
 
+# NOTE: request
 subtest "request" => sub
 {
     my @good = 
@@ -203,6 +228,7 @@ subtest "request" => sub
     }
 };
 
+# NOTE: response
 subtest "response" => sub
 {
     my @good = (
@@ -303,5 +329,3 @@ subtest "response" => sub
 done_testing();
 
 __END__
-
-

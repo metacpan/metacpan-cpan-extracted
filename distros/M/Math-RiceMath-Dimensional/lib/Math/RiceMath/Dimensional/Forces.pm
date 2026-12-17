@@ -6,7 +6,7 @@ use Exporter qw(import);
 use Math::RiceMath::Dimensional::Flow;
 sub _evaluate { my @v = @_; return Math::RiceMath::Dimensional::Flow::evaluate(@v); }
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(strouhal knudsen weber capillary bond archimedes galilei morton ohnesorge dean rossby ekman cauchy stokes_number hartmann);
 sub strouhal { my @v = @_; return _evaluate( 'NPP', 'f l v', \@v, [ [ 0, 1 ], [2], 0 ] ); }

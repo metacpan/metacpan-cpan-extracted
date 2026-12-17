@@ -7,7 +7,7 @@ use Exporter qw(import);
 
 use Math::RiceMath::Cgt::Error;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(subtraction_grundy subtraction_period);
 
 my $STEP_LIMIT = 1 << 24;

@@ -8,10 +8,12 @@ no warnings 'experimental::builtin';
 
 use Carp qw(croak);
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 my %SUPPORTED_OPS =
     map {$_ => 1} ('=', '!=', '<', '<=', '>', '>=', 'contains', 'ilike');
+my %SUPPORTED_AGG_FNS =
+    map {$_ => 1} ('count', 'count_distinct', 'sum', 'min', 'max', 'avg');
 
 =head1 NAME
 
@@ -74,6 +76,30 @@ Returns boolean indicating whether set deduplication is enabled.
 
 Returns the integer row cap.
 
+=head2 offset
+
+Returns the non-negative integer row offset (default 0).
+
+=head2 group_by
+
+Returns the arrayref of grouping variable names, or empty arrayref.
+
+=head2 aggregates
+
+Returns the arrayref of normalized aggregate descriptors, or empty arrayref.
+
+=head2 order_by
+
+Returns the arrayref of normalized sort descriptors (C<{ var =E<gt> ..., dir =E<gt> 'asc'|'desc' }>), or empty arrayref.
+
+=head2 all_vars
+
+Returns the arrayref of all positive variable names appearing in the planned goals.
+
+=head2 max_scan_rows
+
+Returns the maximum number of raw solution rows to scan during materialized aggregation or sorting, or undef.
+
 =head2 max_steps
 
 Returns the resolution step budget, or undef.
@@ -86,40 +112,80 @@ Returns the wall-clock deadline in milliseconds, or undef.
 
 sub plan ($class, $program, $spec) {
     my $self = bless {
-        program      => $program,
-        spec         => $spec,
-        is_valid     => 0,
-        error        => undef,
-        error_code   => undef,
-        goals        => [],
-        select_vars  => [],
-        goal_strings => [],
-        distinct     => 1,
-        limit        => 50,
-        max_steps    => undef,
-        timeout_ms   => undef,
+        program       => $program,
+        spec          => $spec,
+        is_valid      => 0,
+        error         => undef,
+        error_code    => undef,
+        goals         => [],
+        select_vars   => [],
+        all_vars      => [],
+        goal_strings  => [],
+        distinct      => 1,
+        limit         => 50,
+        offset        => 0,
+        group_by      => [],
+        aggregates    => [],
+        order_by      => [],
+        max_scan_rows => undef,
+        max_steps     => undef,
+        timeout_ms    => undef,
     }, $class;
 
     $self->_validate_and_plan;
     return $self;
 }
 
-sub is_valid     ($self) {return $self->{is_valid};}
-sub error        ($self) {return $self->{error};}
-sub error_code   ($self) {return $self->{error_code};}
-sub goals        ($self) {return $self->{goals};}
-sub select_vars  ($self) {return $self->{select_vars};}
-sub goal_strings ($self) {return $self->{goal_strings};}
-sub distinct     ($self) {return $self->{distinct};}
-sub limit        ($self) {return $self->{limit};}
-sub max_steps    ($self) {return $self->{max_steps};}
-sub timeout_ms   ($self) {return $self->{timeout_ms};}
+sub is_valid      ($self) {return $self->{is_valid};}
+sub error         ($self) {return $self->{error};}
+sub error_code    ($self) {return $self->{error_code};}
+sub goals         ($self) {return $self->{goals};}
+sub select_vars   ($self) {return $self->{select_vars};}
+sub all_vars      ($self) {return $self->{all_vars};}
+sub goal_strings  ($self) {return $self->{goal_strings};}
+sub distinct      ($self) {return $self->{distinct};}
+sub limit         ($self) {return $self->{limit};}
+sub offset        ($self) {return $self->{offset};}
+sub group_by      ($self) {return $self->{group_by};}
+sub aggregates    ($self) {return $self->{aggregates};}
+sub order_by      ($self) {return $self->{order_by};}
+sub max_scan_rows ($self) {return $self->{max_scan_rows};}
+sub max_steps     ($self) {return $self->{max_steps};}
+sub timeout_ms    ($self) {return $self->{timeout_ms};}
 
 sub _set_error ($self, $msg, $code = 'INVALID_SPEC') {
     $self->{is_valid}   = 0;
     $self->{error}      = $msg;
     $self->{error_code} = $code;
     return;
+}
+
+sub _parse_query_options ($self, $spec) {
+    $self->{distinct} =
+        exists $spec->{distinct} ? ($spec->{distinct} ? 1 : 0) : 1;
+    $self->{limit} =
+        defined $spec->{limit} && $spec->{limit} > 0 ? int($spec->{limit}) : 50;
+    $self->{max_steps} =
+        defined $spec->{max_steps} ? int($spec->{max_steps}) : undef;
+    $self->{timeout_ms} =
+        defined $spec->{timeout_ms} ? int($spec->{timeout_ms}) : undef;
+
+    if (defined $spec->{offset}) {
+        if (ref($spec->{offset}) || $spec->{offset} !~ m{\A\d+\z}x) {
+            $self->_set_error('"offset" must be a non-negative integer', 'INVALID_SPEC');
+            return 0;
+        }
+        $self->{offset} = int($spec->{offset});
+    }
+
+    if (defined $spec->{max_scan_rows}) {
+        if (ref($spec->{max_scan_rows}) || $spec->{max_scan_rows} !~ m{\A\d+\z}x) {
+            $self->_set_error('"max_scan_rows" must be a non-negative integer', 'INVALID_SPEC');
+            return 0;
+        }
+        $self->{max_scan_rows} = int($spec->{max_scan_rows});
+    }
+    return 1;
 }
 
 sub _validate_and_plan ($self) {
@@ -134,16 +200,47 @@ sub _validate_and_plan ($self) {
         return $self->_set_error('Query requires a non-empty "goals" array', 'INVALID_SPEC');
     }
 
-    $self->{distinct} =
-        exists $spec->{distinct} ? ($spec->{distinct} ? 1 : 0) : 1;
-    $self->{limit} =
-        defined $spec->{limit} && $spec->{limit} > 0 ? int($spec->{limit}) : 50;
-    $self->{max_steps} =
-        defined $spec->{max_steps} ? int($spec->{max_steps}) : undef;
-    $self->{timeout_ms} =
-        defined $spec->{timeout_ms} ? int($spec->{timeout_ms}) : undef;
+    return unless $self->_parse_query_options($spec);
 
-    # Extract schema map from program describe (including private for internal queries)
+    my $schema_info      = $self->_build_schema_info;
+    my $normalized_goals = $self->_normalize_and_validate_goals($raw_goals, $schema_info);
+    return unless defined $normalized_goals;
+
+    my $planned = $self->_plan_goal_order($normalized_goals);
+    return unless defined $planned;
+
+    my ($all_vars_list, $all_vars_map) = $self->_collect_positive_vars($planned);
+
+    my $group_by = $self->_resolve_group_by($spec->{group_by}, $all_vars_map);
+    return unless defined $group_by;
+
+    my $aggregates = $self->_resolve_aggregates($spec->{aggregates}, $group_by, $all_vars_map);
+    return unless defined $aggregates;
+
+    my $is_grouped = (@$group_by || @$aggregates) ? 1 : 0;
+    my $selected_vars =
+        $self->_resolve_select_vars($spec->{select}, $all_vars_list, $all_vars_map, $group_by,
+        $aggregates);
+    return unless defined $selected_vars;
+
+    my $order_by =
+        $self->_resolve_order_by($spec->{order_by}, $is_grouped, $all_vars_map, $group_by,
+        $aggregates);
+    return unless defined $order_by;
+
+    $self->{goals}       = $planned;
+    $self->{all_vars}    = $all_vars_list;
+    $self->{select_vars} = $selected_vars;
+    $self->{group_by}    = $group_by;
+    $self->{aggregates}  = $aggregates;
+    $self->{order_by}    = $order_by;
+    $self->{goal_strings} =
+        [map {$self->_format_goal_string($_)} @$planned];
+    $self->{is_valid} = 1;
+    return;
+}
+
+sub _build_schema_info ($self) {
     my $desc = $self->{program}->describe(include_stdlib => 1, include_private => 1);
     my %cat_map;
     my %arities_by_name;
@@ -152,30 +249,7 @@ sub _validate_and_plan ($self) {
         $cat_map{$key} = $p;
         push @{ $arities_by_name{ $p->{name} } }, $p->{arity};
     }
-
-    my $schema_info = {
-        cat_map => \%cat_map,
-        arities => \%arities_by_name,
-    };
-
-    my $normalized_goals = $self->_normalize_and_validate_goals($raw_goals, $schema_info);
-    return unless defined $normalized_goals;
-
-    # Reorder goals and enforce groundness & negation safety
-    my $planned = $self->_plan_goal_order($normalized_goals);
-    return unless defined $planned;
-
-    # Validate variable projection (select)
-    my $select_spec   = $spec->{select};
-    my $selected_vars = $self->_resolve_select_vars($select_spec, $planned);
-    return unless defined $selected_vars;
-
-    $self->{goals}       = $planned;
-    $self->{select_vars} = $selected_vars;
-    $self->{goal_strings} =
-        [map {$self->_format_goal_string($_)} @$planned];
-    $self->{is_valid} = 1;
-    return;
+    return { cat_map => \%cat_map, arities => \%arities_by_name };
 }
 
 sub _normalize_and_validate_goals ($self, $raw_goals, $schema_info) {
@@ -450,7 +524,7 @@ sub _goal_selectivity ($self, $goal, $bound_vars) {
     return $score;
 }
 
-sub _resolve_select_vars ($self, $select_spec, $planned_goals) {
+sub _collect_positive_vars ($self, $planned_goals) {
     my %all_vars;
     my @first_seen_vars;
 
@@ -466,6 +540,120 @@ sub _resolve_select_vars ($self, $select_spec, $planned_goals) {
         }
     }
 
+    return (\@first_seen_vars, \%all_vars);
+}
+
+sub _resolve_group_by ($self, $group_spec, $all_vars) {
+    return [] unless defined $group_spec;
+    if (ref($group_spec) ne 'ARRAY') {
+        $self->_set_error('"group_by" must be an array of variable names', 'INVALID_SPEC');
+        return undef;
+    }
+
+    my @groups;
+    my %seen;
+    for my $raw (@$group_spec) {
+        if (!defined $raw || ref($raw) || !length $raw) {
+            $self->_set_error('"group_by" entries must be non-empty variable names',
+                'INVALID_SPEC');
+            return undef;
+        }
+        my $vname = $raw =~ s{\A\$}{}grx;
+        if (!$all_vars->{$vname}) {
+            $self->_set_error("group_by variable '\$$vname' does not appear in positive goals",
+                'INVALID_SPEC');
+            return undef;
+        }
+        push @groups, $vname if !$seen{$vname}++;
+    }
+    return \@groups;
+}
+
+sub _resolve_aggregates ($self, $agg_spec, $group_by, $all_vars)    ## no critic (Subroutines::ProhibitManyArgs)
+{
+    return [] unless defined $agg_spec;
+    if (ref($agg_spec) ne 'ARRAY') {
+        $self->_set_error('"aggregates" must be an array of aggregate objects', 'INVALID_SPEC');
+        return undef;
+    }
+
+    my %used_names = map {$_ => 1} @$group_by;
+    my @resolved;
+
+    for my $idx (0 .. $#$agg_spec) {
+        my $entry = $self->_resolve_one_aggregate($agg_spec->[$idx], $idx, $all_vars, \%used_names);
+        return undef unless defined $entry;
+        push @resolved, $entry;
+    }
+
+    return \@resolved;
+}
+
+sub _resolve_one_aggregate ($self, $item, $idx, $all_vars, $used_names)    ## no critic (Subroutines::ProhibitManyArgs)
+{
+    if (!defined $item || ref($item) ne 'HASH') {
+        $self->_set_error("Aggregate #$idx must be a JSON object", 'INVALID_SPEC');
+        return undef;
+    }
+
+    my $fn = $item->{fn};
+    if (!defined $fn || ref($fn) || !exists $SUPPORTED_AGG_FNS{$fn}) {
+        my $label = defined $fn ? "$fn" : 'undef';
+        $self->_set_error(
+            "Unknown aggregate function '$label' in aggregate #$idx "
+                . '(supported: count, count_distinct, sum, min, max, avg)',
+            'INVALID_SPEC'
+        );
+        return undef;
+    }
+
+    my $vname;
+    if (defined $item->{var} && length $item->{var}) {
+        if (ref($item->{var})) {
+            $self->_set_error("Aggregate #$idx 'var' must be a variable name string",
+                'INVALID_SPEC');
+            return undef;
+        }
+        $vname = $item->{var} =~ s{\A\$}{}grx;
+        if (!$all_vars->{$vname}) {
+            $self->_set_error(
+                "Aggregate #$idx variable '\$$vname' does not appear in positive goals",
+                'INVALID_SPEC');
+            return undef;
+        }
+    } elsif ($fn ne 'count') {
+        $self->_set_error("Aggregate '$fn' in aggregate #$idx requires a 'var' field",
+            'INVALID_SPEC');
+        return undef;
+    }
+
+    my $alias = $item->{as};
+    if (!defined $alias || !length $alias) {
+        $alias = defined $vname ? "${fn}_${vname}" : $fn;
+    } else {
+        if (ref($alias)) {
+            $self->_set_error("Aggregate #$idx 'as' must be a string", 'INVALID_SPEC');
+            return undef;
+        }
+        $alias =~ s{\A\$}{}x;
+    }
+
+    if ($used_names->{$alias}++) {
+        $self->_set_error("Duplicate output column name '$alias' in aggregate #$idx",
+            'INVALID_SPEC');
+        return undef;
+    }
+
+    return { fn => $fn, var => $vname, as => $alias };
+}
+
+sub _resolve_select_vars ($self, $select_spec, $all_vars_list, $all_vars, $group_by, $aggregates)  ## no critic (Subroutines::ProhibitManyArgs)
+{
+    my $is_grouped = (@$group_by || @$aggregates) ? 1 : 0;
+    my @default_out =
+        $is_grouped ? (@$group_by, map {$_->{as}} @$aggregates) : @$all_vars_list;
+    my %allowed = $is_grouped ? (map {$_ => 1} @default_out) : %$all_vars;
+
     if (defined $select_spec) {
         if (ref($select_spec) ne 'ARRAY') {
             $self->_set_error('"select" must be an array of variable names', 'INVALID_SPEC');
@@ -473,11 +661,14 @@ sub _resolve_select_vars ($self, $select_spec, $planned_goals) {
         }
         my @selected;
         for my $raw_name (@$select_spec) {
-            my $vname = $raw_name;
-            $vname =~ s{\A\$}{}x;
-            if (!$all_vars{$vname}) {
-                $self->_set_error("Selected variable '\$$vname' does not appear in positive goals",
-                    'INVALID_SPEC');
+            my $vname = $raw_name =~ s{\A\$}{}grx;
+            if (!$allowed{$vname}) {
+                my $avail = join(', ', sort keys %allowed);
+                my $msg =
+                    $is_grouped
+                    ? "Selected column '$vname' must be in group_by or aggregates (available: $avail)"
+                    : "Selected variable '\$$vname' does not appear in positive goals (available: $avail)";
+                $self->_set_error($msg, 'INVALID_SPEC');
                 return undef;
             }
             push @selected, $vname;
@@ -485,7 +676,62 @@ sub _resolve_select_vars ($self, $select_spec, $planned_goals) {
         return \@selected;
     }
 
-    return \@first_seen_vars;
+    return \@default_out;
+}
+
+sub _resolve_order_by ($self, $order_spec, $is_grouped, $all_vars, $group_by, $aggregates)    ## no critic (Subroutines::ProhibitManyArgs)
+{
+    return [] unless defined $order_spec;
+    if (ref($order_spec) ne 'ARRAY') {
+        $self->_set_error('"order_by" must be an array of sort descriptors', 'INVALID_SPEC');
+        return undef;
+    }
+
+    my %allowed =
+        $is_grouped
+        ? (map {$_ => 1} (@$group_by, map {$_->{as}} @$aggregates))
+        : %$all_vars;
+
+    my @resolved;
+    for my $idx (0 .. $#$order_spec) {
+        my $item = $order_spec->[$idx];
+        my ($raw_var, $dir);
+
+        if (defined $item && !ref($item)) {
+            $raw_var = $item;
+            $dir     = 'asc';
+        } elsif (defined $item && ref($item) eq 'HASH') {
+            $raw_var = $item->{var};
+            $dir     = lc($item->{dir} // 'asc');
+        } else {
+            $self->_set_error("order_by #$idx must be a {var, dir} object or variable string",
+                'INVALID_SPEC');
+            return undef;
+        }
+
+        if (!defined $raw_var || ref($raw_var) || !length $raw_var) {
+            $self->_set_error("order_by #$idx missing 'var'", 'INVALID_SPEC');
+            return undef;
+        }
+        if ($dir ne 'asc' && $dir ne 'desc') {
+            $self->_set_error("order_by #$idx invalid dir '$dir' (expected 'asc' or 'desc')",
+                'INVALID_SPEC');
+            return undef;
+        }
+
+        my $vname = $raw_var =~ s{\A\$}{}grx;
+        if (!$allowed{$vname}) {
+            my $avail = join(', ', sort keys %allowed);
+            $self->_set_error(
+                "order_by #$idx references unknown variable/column '$vname' (available: $avail)",
+                'INVALID_SPEC');
+            return undef;
+        }
+
+        push @resolved, { var => $vname, dir => $dir };
+    }
+
+    return \@resolved;
 }
 
 sub _var_name ($self, $term) {

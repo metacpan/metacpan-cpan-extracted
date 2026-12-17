@@ -1,0 +1,12 @@
+The Hardware Monitor Information
+===========================================
+Fan#1 Speed (RPM)   : 2421
+Battery Status      : Charged(100%)
+CPU Temperature     : 52 C
+Controller Temp.    : 44 C
+12V                 : 12.160 V
+5V                  : 5.080 V
+3.3V                : 3.344 V
+HDD #1  Temp.       : 34 C
+===========================================
+GuiErrMsg<0x00>: Success.

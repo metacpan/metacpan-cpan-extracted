@@ -6,7 +6,7 @@ use warnings;
 use Exporter qw(import);
 use Math::RiceMath::Dimensional::Flow;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(schmidt sherwood lewis mass_peclet damkohler thiele_modulus mass_stanton mass_biot);
 

@@ -121,9 +121,13 @@ In your HTML:
     }
     </script>
 
+See also the live demonstration on CodePen: [https://codepen.io/jdeguest/pen/vEGjNYX](https://codepen.io/jdeguest/pen/vEGjNYX)
+
+and the original announcement on Reddit: [https://www.reddit.com/r/perl/comments/1p80dne/showcase\_localised\_json\_schema\_validation\_in\_perl/](https://www.reddit.com/r/perl/comments/1p80dne/showcase_localised_json_schema_validation_in_perl/)
+
 # VERSION
 
-v0.7.0
+v0.9.3
 
 # DESCRIPTION
 
@@ -150,6 +154,8 @@ This module is intentionally minimal compared to large reference implementations
 - Numbers
 
     `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`.
+
+    In the Perl validator, `multipleOf` and numeric scalar comparisons for `const` and `enum` use the decimal representations produced by the JSON backend. This avoids rounding the quotient to a nearby integer, but cannot recover precision already lost when a number was decoded or normalised.
 
 - Strings
 
@@ -183,11 +189,11 @@ Call `register_builtin_formats` to install default validators for the following 
 
 - `date-time`, `date`, `time`, `duration`
 
-    Leverages [DateTime](https://metacpan.org/pod/DateTime) and [DateTime::Format::ISO8601](https://metacpan.org/pod/DateTime%3A%3AFormat%3A%3AISO8601) when available (falls back to strict regex checks). Duration uses [DateTime::Duration](https://metacpan.org/pod/DateTime%3A%3ADuration).
+    For `date-time` and `date`, prefers [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite) when available. Optional date backends are loaded only when a corresponding value is validated. If DateTime::Lite is unavailable, `date-time` first tries [DateTime::Format::ISO8601](https://metacpan.org/pod/DateTime%3A%3AFormat%3A%3AISO8601); both calendar formats then fall back to [Time::Piece](https://metacpan.org/pod/Time%3A%3APiece) (core since perl 5.10), [DateTime](https://metacpan.org/pod/DateTime), and finally structural regex checks. Invalid values do not trigger a different backend. `time` uses bounded clock and offset syntax checks, retaining the optional offset accepted by the regex fallback. `duration` uses an ISO 8601 regex. Neither `time` nor `duration` loads a date backend.
 
 - `email`, `idn-email`
 
-    Imported and use the very complex and complete regular expression from [Regexp::Common::Email::Address](https://metacpan.org/pod/Regexp%3A%3ACommon%3A%3AEmail%3A%3AAddress), but without requiring this module.
+    Validate bare mailboxes with dot-atom or quoted local parts, without whitespace, control characters, comments or display names. The `email` format accepts ASCII only. `idn-email` additionally accepts Unicode local parts and converts non-ASCII domain names using [Net::IDN::Encode](https://metacpan.org/pod/Net%3A%3AIDN%3A%3AEncode) when available. IPv4 and IPv6 address literals are checked using the corresponding IP formats. This is a conservative mailbox syntax check, not a test of deliverability.
 
 - `hostname`, `idn-hostname`
 
@@ -195,11 +201,11 @@ Call `register_builtin_formats` to install default validators for the following 
 
 - `ipv4`, `ipv6`
 
-    Strict regex-based validation.
+    IPv4 requires ASCII decimal octets in the range 0 to 255. IPv6 checks the hexadecimal group count, compression marker and any embedded IPv4 address.
 
 - `uri`, `uri-reference`, `iri`
 
-    Reasonable regex checks for scheme and reference forms (heuristic, not a full RFC parser).
+    Reasonable regex checks: `uri` and `iri` require a proper RFC-compliant scheme (`ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )` followed by `:`); `iri` additionally permits Unicode characters in the path and query components. `uri-reference` allows an optional scheme. None of these is a full RFC 2396/3987 parser.
 
 - `uuid`
 
@@ -257,7 +263,7 @@ Options (all optional):
 
     Will globally disable extension, but will enable `uniqueKeys`
 
-    Enabling extensions does not affect core Draft 2020-12 compliance — unknown keywords are still ignored unless explicitly supported.
+    Enabling extensions does not affect core Draft 2020-12 compliance - unknown keywords are still ignored unless explicitly supported.
 
 - `format => \%callbacks`
 
@@ -275,7 +281,7 @@ Options (all optional):
 
     Defaults to `200`
 
-    Sets the maximum number of errors to be recorded.
+    Sets the maximum number of errors to be recorded. A value of `0` disables this limit.
 
 - `normalize_instance => 1|0`
 
@@ -412,7 +418,7 @@ Supported JavaScript options:
 
     In `"auto"` mode the generator emits cautious compatibility shims: “advanced” patterns are wrapped in `try/catch`; if the browser cannot compile them, those checks are silently skipped on the client (and are still enforced server-side by Perl).
 
-- `max_errors =E<gt 200>`
+- `max_errors => 200`
 
     Defaults to 200.
 
@@ -434,9 +440,7 @@ The generated JS implements a pragmatic subset of the Perl engine:
 
 - Constants / enumerations
 
-    `const` (primitive values only) and `enum`.
-
-    Complex object/array `const` values are currently ignored client-side and enforced server-side only.
+    `const` and `enum`, including objects and arrays. JSON value types are preserved.
 
 - Numbers
 
@@ -451,11 +455,13 @@ The generated JS implements a pragmatic subset of the Perl engine:
 
     `minLength`, `maxLength`, `pattern`.
 
+    The Perl validator uses Perl regular expression semantics, not the ECMA-262 dialect. For strict end-of-input matching in Perl, use `\z`; the `$` anchor can also match before a final newline. Use `[0-9]` when ASCII digits are required.
+
     Patterns are converted from Perl syntax to JavaScript using a conservative converter (e.g. `\x{FF70}` to `\uFF70`, `\p{Katakana}` to `\p{scx=Katakana}`). When the browser does not support the necessary Unicode features, such patterns are skipped client-side.
 
 - Arrays
 
-    `items` (single-schema form), `minItems`, `maxItems`, `contains`, `minContains`, `maxContains`.
+    `prefixItems`, `items` (single-schema form), `minItems`, `maxItems`, `contains`, `minContains`, `maxContains`.
 
 - Objects
 
@@ -478,9 +484,9 @@ The generated JS implements a pragmatic subset of the Perl engine:
 The following are intentionally **not** implemented in JavaScript (but are fully supported in Perl):
 
 - `format` (client-side format checks are skipped).
-- `prefixItems`, `patternProperties`, `unevaluatedItems`, `unevaluatedProperties`, `contentEncoding`, `contentMediaType`, `contentSchema`, external `$ref` and `$dynamicRef` targets.
+- `patternProperties`, `unevaluatedItems`, `unevaluatedProperties`, `contentEncoding`, `contentMediaType`, `contentSchema`, external `$ref` and `$dynamicRef` targets.
 
-In other words: the JS validator is a fast, user-friendly _pre-flight_ check for web forms; the Perl validator remains the source of truth.
+In other words: the JS validator is a fast, user-friendly _pre-flight_ check for web forms; the Perl validator remains the source of truth. Unsupported constraints can also affect branch selection in combinators and conditionals, so a client-side failure is not in itself proof that the instance is invalid under the complete schema.
 
 ### Example: integrating the generated JS in a form
 
@@ -752,10 +758,10 @@ Register a media **validator/decoder** for `contentMediaType`. The callback rece
 
 It may return one of:
 
-- `( $ok, $msg, $decoded )` — canonical form. On success `$ok` is true, `$msg` is optional, and `$decoded` can be either a Perl structure or a new octet/string value.
-- a reference — treated as success with that reference as `$decoded`.
-- a defined scalar — treated as success with that scalar as `$decoded`.
-- `undef` or empty list — treated as failure.
+- `( $ok, $msg, $decoded )` - canonical form. On success `$ok` is true, `$msg` is optional, and `$decoded` can be either a Perl structure or a new octet/string value.
+- a reference - treated as success with that reference as `$decoded`.
+- a defined scalar - treated as success with that scalar as `$decoded`.
+- `undef` or empty list - treated as failure.
 
 The media type key is lower-cased internally.
 
@@ -783,7 +789,7 @@ This returns the current object.
 
     $js->set_resolver( sub{ my( $absolute_uri ) = @_; ...; return $schema_hashref } );
 
-Install a resolver for external documents. It is called with an absolute URI (formed from the current base `$id` and the `$ref`) and must return a Perl hash reference representation of a JSON Schema. If the returned hash contains `'$id'`, it will become the new base for that document; otherwise, the absolute URI is used as its base.
+Install a resolver for external documents. It receives the resolved reference URI, including any fragment. It must return a Perl hash reference or a JSON boolean representing the complete external schema, not merely the referenced fragment. A relative `$id` in the returned schema is resolved against the retrieval URI. References within that resource are resolved locally. Resolver answers are cached only for the duration of a validation call. Identical schemas with the same canonical identifier may be retrieved through different URIs; conflicting resource definitions are rejected.
 
 ## set\_vocabulary\_support
 
@@ -887,7 +893,7 @@ Currently supported overrides:
 
 - `max_errors`
 
-    Maximum number of errors to collect before stopping validation.
+    Maximum number of errors to collect before stopping validation. A value of `0` disables this limit.
 
 - `trace_on`, `trace_limit`
 
@@ -913,7 +919,7 @@ All options are optional and backward compatible. If omitted, the instance confi
 
 - Recursion & Cycles
 
-    The validator guards on the pair `(schema_pointer, instance_address)`, so self-referential schemas and cyclic instance graphs will not infinite-loop.
+    The validator guards active evaluations by resource URI, schema pointer and instance address (or instance path, JSON type and value for scalars). Independent evaluations of the same reference are not skipped.
 
 - Union Types with Inline Schemas
 
@@ -962,7 +968,7 @@ All options are optional and backward compatible. If omitted, the instance confi
 
 - Compilation vs. Interpretation
 
-    Both code paths are correct by design. The interpreter is simpler and great while developing a schema; toggle `->compile` when moving to production or after the schema stabilises. You may enable compilation lazily (call `compile` any time) or eagerly via the constructor (`compile => 1`).
+    Both Perl code paths are intended to enforce the same constraints. The interpreter is useful while developing a schema; toggle `->compile` when moving to production or after the schema stabilises. You may enable compilation lazily (call `compile` any time) or eagerly via the constructor (`compile => 1`).
 
 # WHY ENABLE `COMPILE`?
 
@@ -986,7 +992,7 @@ Jacques Deguest <`jack@deguest.jp`>
 
 # SEE ALSO
 
-[perl](https://metacpan.org/pod/perl), [DateTime](https://metacpan.org/pod/DateTime), [DateTime::Format::ISO8601](https://metacpan.org/pod/DateTime%3A%3AFormat%3A%3AISO8601), [DateTime::Duration](https://metacpan.org/pod/DateTime%3A%3ADuration), [Regexp::Common](https://metacpan.org/pod/Regexp%3A%3ACommon), [Net::IDN::Encode](https://metacpan.org/pod/Net%3A%3AIDN%3A%3AEncode), [JSON::PP](https://metacpan.org/pod/JSON%3A%3APP)
+[perl](https://metacpan.org/pod/perl), [Time::Piece](https://metacpan.org/pod/Time%3A%3APiece), [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite), [DateTime](https://metacpan.org/pod/DateTime), [DateTime::Format::ISO8601](https://metacpan.org/pod/DateTime%3A%3AFormat%3A%3AISO8601), [Regexp::Common](https://metacpan.org/pod/Regexp%3A%3ACommon), [Net::IDN::Encode](https://metacpan.org/pod/Net%3A%3AIDN%3A%3AEncode), [JSON::PP](https://metacpan.org/pod/JSON%3A%3APP)
 
 [JSON::Schema](https://metacpan.org/pod/JSON%3A%3ASchema), [JSON::Validator](https://metacpan.org/pod/JSON%3A%3AValidator)
 
@@ -1004,13 +1010,3 @@ Copyright(c) 2025 DEGUEST Pte. Ltd.
 All rights reserved.
 
 This program is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
-
-# POD ERRORS
-
-Hey! **The above document had some coding errors, which are explained below:**
-
-- Around line 4833:
-
-    Unterminated C<...> sequence
-
-    Unknown E content in E&lt;gt 200>

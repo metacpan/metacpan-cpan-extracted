@@ -96,7 +96,7 @@ my $completed = eval {
     run_command( $make, 'dist' ) or croak 'dist failed';
     my @archives = glob 'Math-RiceMath-UnitsGlue-*.tar.gz';
     is( scalar @archives, 1,                                       'one distribution tarball' );
-    is( $archives[0],     'Math-RiceMath-UnitsGlue-v0.1.1.tar.gz', 'strict tarball name' );
+    is( $archives[0],     'Math-RiceMath-UnitsGlue-v0.1.2.tar.gz', 'strict tarball name' );
     my $tar = Archive::Tar->new;
     $tar->read( $archives[0], 1 ) or croak 'read distribution tarball';
     my %shipped = map { $_ => 1 } $tar->list_files;

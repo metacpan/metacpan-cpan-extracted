@@ -22,28 +22,30 @@ WriteMakefile(
 	'LIBS' => [''],	# e.g., '-lm'
 	'DEFINE' => '',	# e.g., '-DHAVE_SOMETHING'
 	'INC' => '',	# e.g., '-I/usr/include/other'
-	EXE_FILES => ['bin/abuse_check', 'bin/submit_abuse_report'],
+	EXE_FILES => ['bin/abuse_check', 'bin/dmarc_abuse', 'bin/submit_abuse_report', 'bin/submit_dmarc_report'],
 	PL_FILES	=> {},
 	CONFIGURE_REQUIRES => {
 		'ExtUtils::MakeMaker' => 6.64,	# Minimum version for TEST_REQUIRES
 	}, PREREQ_PM => {
 		'autodie' => 0,
+		'Digest::SHA' => 0,
+		'File::Path' => 0,
+		'File::Spec' => 0,
 		'IO::Socket::INET' => 0,
+		'JSON::PP' => 0,
 		'MIME::QuotedPrint' => 0,
 		'MIME::Base64' => 0,
-		'Object::Configure' => 0,
+		'Object::Configure' => 0.28,
+		'POSIX' => 0,
 		'Params::Get' => 0,
-		'Params::Validate::Strict' => 0.34,
+		'Params::Validate::Strict' => 0.44,
 		'Readonly' => 0,
 		'Sub::Private' => '0.05',
 		'Sub::Protected' => '0.02',
 		'Readonly::Values::Months' => 0,
 		'Socket' => 0,
 		'Time::Piece' => 0,
-	# }, RECOMMENDED => {
-		# 'Net::DNS' => 0,
-		# 'LWP::UserAgent' => 0,
-		# 'HTML::LinkExtor' => 0
+		'XML::PP' => 0,
 	}, TEST_REQUIRES => {
 		'FindBin' => 0,
 		'IPC::System::Simple' => 0,
@@ -52,9 +54,10 @@ WriteMakefile(
 		'POSIX' => 0,
 		'Scalar::Util' => 0,
 		'Test::DescribeMe' => 0,
-		'Test::Mockingbird' => 0,
+		'Test::Mockingbird' => 0.15,
 		'Test::Most' => 0,
 		'Test::Needs' => 0,
+		'Test::Permissions' => 0,
 		'Test::Returns' => 0,
 		'Test::Which' => 0,
 		'Test::Without::Module' => 0,
@@ -65,6 +68,20 @@ WriteMakefile(
 	# },
 	META_MERGE => {	# https://perldoc.perl.org/CPAN::Meta::Spec
 		'meta-spec' => { version => 2 },
+		prereqs => {
+			runtime => {
+				recommends => {	# Optional: each enables an extra feature
+					'AnyEvent::DNS' => 0,
+					'CHI' => 0,
+					'Domain::PublicSuffix' => 0,
+					'HTML::LinkExtor' => 0,
+					'IO::Socket::IP' => 0,
+					'LWP::ConnCache' => 0,
+					'LWP::UserAgent' => 0,
+					'Net::DNS' => 0,
+				},
+			},
+		},
 		resources => {
 			homepage => 'https://metacpan.org/pod/Email::Abuse::Investigator',
 			repository => {

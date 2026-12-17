@@ -1,0 +1,119 @@
+{
+"Controllers":[
+{
+	"Command Status" : {
+		"CLI Version" : "007.1017.0000.0000 May 10, 2019",
+		"Operating system" : "Linux 6.1.0-21-amd64",
+		"Controller" : 0,
+		"Status" : "Success",
+		"Description" : "None"
+	},
+	"Response Data" : {
+		"Basics" : {
+			"Controller" : 0,
+			"Model" : "PERC H710 Mini",
+			"Serial Number" : "3AL03PM",
+			"Current Controller Date/Time" : "10/30/2026, 14:02:11",
+			"Current System Date/time" : "10/30/2026, 09:02:12",
+			"SAS Address" : "5c81f660d4c18000",
+			"PCI Address" : "00:03:00:00",
+			"Mfg Date" : "10/24/13",
+			"Rework Date" : "10/24/13",
+			"Revision No" : "A03"
+		},
+		"Version" : {
+			"Firmware Package Build" : "21.3.4-0001",
+			"Firmware Version" : "3.131.05-8147",
+			"Bios Version" : "5.42.00.1_4.12.05.00_0x05290003",
+			"Driver Name" : "megaraid_sas",
+			"Driver Version" : "07.719.03.00-rc1"
+		},
+		"Status" : {
+			"Controller Status" : "Optimal",
+			"Memory Correctable Errors" : 0,
+			"Memory Uncorrectable Errors" : 0,
+			"ECC Bucket Count" : 0,
+			"BBU Status" : 0
+		},
+		"HwCfg" : {
+			"ChipRevision" : " D1",
+			"BBU" : "Present",
+			"On Board Memory Size" : "512MB",
+			"ROC temperature(Degree Celsius)" : 57
+		},
+		"Virtual Drives" : 1,
+		"VD LIST" : [
+			{
+				"DG/VD" : "0/0",
+				"TYPE" : "RAID1",
+				"State" : "Optl",
+				"Access" : "RW",
+				"Consist" : "Yes",
+				"Cache" : "RWBD",
+				"Cac" : "-",
+				"sCC" : "ON",
+				"Size" : "278.875 GB",
+				"Name" : ""
+			}
+		],
+		"Physical Drives" : 4,
+		"PD LIST" : [
+			{ "EID:Slt" : "32:0", "DID" : 0, "State" : "Onln", "DG" : 0, "Size" : "278.875 GB", "Intf" : "SAS", "Med" : "HDD", "SED" : "N", "PI" : "N", "SeSz" : "512B", "Model" : "ST9300653SS     ", "Sp" : "U", "Type" : "-" },
+			{ "EID:Slt" : "32:1", "DID" : 1, "State" : "Onln", "DG" : 0, "Size" : "278.875 GB", "Intf" : "SAS", "Med" : "HDD", "SED" : "N", "PI" : "N", "SeSz" : "512B", "Model" : "ST300MP0005     ", "Sp" : "U", "Type" : "-" },
+			{ "EID:Slt" : "32:2", "DID" : 2, "State" : "GHS", "DG" : "-", "Size" : "278.875 GB", "Intf" : "SAS", "Med" : "HDD", "SED" : "N", "PI" : "N", "SeSz" : "512B", "Model" : "ST9300653SS     ", "Sp" : "D", "Type" : "-" },
+			{ "EID:Slt" : "32:3", "DID" : 3, "State" : "UGood", "DG" : "-", "Size" : "3.637 TB", "Intf" : "SATA", "Med" : "SSD", "SED" : "N", "PI" : "N", "SeSz" : "512B", "Model" : "Samsung SSD 860 EVO 4TB", "Sp" : "U", "Type" : "-" }
+		],
+		"BBU_Info" : [
+			{ "Model" : "BBU", "State" : "Optimal", "RetentionTime" : "48 hours +", "Temp" : "32C", "Mode" : "-", "MfgDate" : "2013/10/24" }
+		]
+	}
+},
+{
+	"Command Status" : {
+		"Controller" : 1,
+		"Status" : "Success",
+		"Description" : "None"
+	},
+	"Response Data" : {
+		"Basics" : {
+			"Controller" : 1,
+			"Model" : "PERC H730P Adapter",
+			"Serial Number" : "84A01RX",
+			"PCI Address" : "00:82:00:00"
+		},
+		"Version" : {
+			"Firmware Package Build" : "25.5.9.0001",
+			"Firmware Version" : "4.300.00-8366"
+		},
+		"Status" : {
+			"Controller Status" : "Needs Attention"
+		},
+		"HwCfg" : {
+			"CacheVault" : "Present",
+			"On Board Memory Size" : "2048MB"
+		},
+		"VD LIST" : [
+			{ "DG/VD" : "0/0", "TYPE" : "RAID10", "State" : "Dgrd", "Access" : "RW", "Consist" : "No", "Cache" : "NRWTD", "Cac" : "-", "sCC" : "ON", "Size" : "1.089 TB", "Name" : "data" },
+			{ "DG/VD" : "0/1", "TYPE" : "RAID10", "State" : "Dgrd", "Access" : "RW", "Consist" : "No", "Cache" : "NRWTD", "Cac" : "-", "sCC" : "ON", "Size" : "100.0 GB", "Name" : "logs" }
+		],
+		"PD LIST" : [
+			{ "EID:Slt" : "64:0", "DID" : 10, "State" : "Onln", "DG" : 0, "Size" : "558.375 GB", "Intf" : "SAS", "Med" : "HDD", "Model" : "AL14SEB060N     " },
+			{ "EID:Slt" : "64:1", "DID" : 11, "State" : "Rbld", "DG" : 0, "Size" : "558.375 GB", "Intf" : "SAS", "Med" : "HDD", "Model" : "AL14SEB060N     " },
+			{ "EID:Slt" : "64:2", "DID" : 12, "State" : "Onln", "DG" : 0, "Size" : "558.375 GB", "Intf" : "SAS", "Med" : "HDD", "Model" : "AL14SEB060N     " },
+			{ "EID:Slt" : "64:3", "DID" : 13, "State" : "Onln", "DG" : 0, "Size" : "558.375 GB", "Intf" : "SAS", "Med" : "HDD", "Model" : "AL14SEB060N     " },
+			{ "EID:Slt" : "64:4", "DID" : 14, "State" : "UBad", "DG" : "-", "Size" : "558.375 GB", "Intf" : "SAS", "Med" : "HDD", "Model" : "AL14SEB060N     " }
+		],
+		"Cachevault_Info" : [
+			{ "Model" : "CVPM02", "State" : "Optimal", "Temp" : "28C", "Mode" : "-", "MfgDate" : "2016/03/14" }
+		]
+	}
+},
+{
+	"Command Status" : {
+		"Controller" : 2,
+		"Status" : "Failure",
+		"Description" : "Controller 2 not found"
+	}
+}
+]
+}

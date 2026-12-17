@@ -8,7 +8,7 @@ use overload
     q{bool}  => sub { return 1 },
     fallback => 1;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 sub new {
     my ( $class, %arg ) = @_;

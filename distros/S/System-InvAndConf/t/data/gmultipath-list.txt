@@ -1,0 +1,41 @@
+Geom name: disk1
+Type: AUTOMATIC
+Mode: Active/Passive
+UUID: 1b6c9b4c-5ce1-11ee-8c99-0242ac120002
+State: DEGRADED
+Providers:
+1. Name: multipath/disk1
+   Mediasize: 1000204885504 (931G)
+   Sectorsize: 512
+   Mode: r1w1e1
+   State: DEGRADED
+Consumers:
+1. Name: da0
+   Mediasize: 1000204886016 (931G)
+   Sectorsize: 512
+   Mode: r2w2e2
+   State: ACTIVE
+2. Name: da1
+   Mediasize: 1000204886016 (931G)
+   Sectorsize: 512
+   Mode: r2w2e2
+   State: FAIL
+
+Geom name: disk0
+Type: MANUAL
+Mode: Active/Active
+UUID: 2c7dac5d-5ce1-11ee-8c99-0242ac120002
+State: OPTIMAL
+Providers:
+1. Name: multipath/disk0
+   Mediasize: 500107862016 (466G)
+   Sectorsize: 512
+   Mode: r0w0e0
+   State: OPTIMAL
+Consumers:
+1. Name: da3
+   Mediasize: 500107862016 (466G)
+   State: ACTIVE
+2. Name: da2
+   Mediasize: 500107862016 (466G)
+   State: PASSIVE

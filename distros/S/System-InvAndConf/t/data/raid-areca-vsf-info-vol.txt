@@ -1,0 +1,16 @@
+VolumeSet Information
+===========================================
+Volume Set Name : ARC-1883-VOL#000
+Raid Set Name   : Raid Set # 000
+Volume Capacity : 4000.0GB
+SCSI Ch/Id/Lun  : 00/00/00
+Raid Level      : Raid6
+Stripe Size     : 64K
+Block Size      : 512 Bytes
+Member Disks    : 4
+Cache Mode      : Write Back
+Write Protection: Disabled
+Tagged Queuing  : Enabled
+Volume State    : Normal
+===========================================
+GuiErrMsg<0x00>: Success.

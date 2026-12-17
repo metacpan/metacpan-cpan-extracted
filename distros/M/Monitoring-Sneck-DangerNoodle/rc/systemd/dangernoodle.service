@@ -1,0 +1,59 @@
+[Unit]
+Description=DangerNoodle management daemon
+Documentation=man:dangernoodle
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dangernoodle
+Group=dangernoodle
+
+# The default socket, /var/run/dangernoodle/dangernoodle.sock, lives in
+# RuntimeDirectory below. If socket is changed in the config, it must be
+# somewhere the service user can write.
+Environment=DANGERNOODLE_CONFIG=/usr/local/etc/dangernoodle.yaml
+
+# base_dir, shared with mojo_dangernoodle.service. Run as root via the "+".
+ExecStartPre=+/usr/bin/install -d -o dangernoodle -g dangernoodle -m 0750 /var/db/dangernoodle
+
+# Adjust the path if make install placed it elsewhere, such as /usr/bin.
+ExecStart=/usr/local/bin/dangernoodle daemon -c ${DANGERNOODLE_CONFIG}
+
+# Tags what systemd passes on from STDERR, matching the rsyslog and
+# syslog-ng examples. The daemon logs as syslog_ident itself.
+SyslogIdentifier=dangernoodle
+
+Restart=on-failure
+RestartSec=5
+
+# /run/dangernoodle, holding the socket. 0755 so CLI users can reach it.
+RuntimeDirectory=dangernoodle
+RuntimeDirectoryMode=0755
+
+# --- Hardening ------------------------------------------------------------
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ReadWritePaths=/var/db/dangernoodle
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

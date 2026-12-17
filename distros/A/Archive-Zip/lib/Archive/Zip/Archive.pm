@@ -14,7 +14,7 @@ use Encode qw(encode_utf8 decode_utf8);
 use vars qw( $VERSION @ISA );
 
 BEGIN {
-    $VERSION = '1.68';
+    $VERSION = '1.70';
     @ISA     = qw( Archive::Zip );
 }
 
@@ -221,6 +221,8 @@ sub extractMember {
         $dirName = File::Spec->catpath($volumeName, $dirName, '');
     } else {
         $name = $member->fileName();
+        if ((my $ret = _extractionNameIsRelative($name))
+            != AZ_OK) { return $ret; }
         if ((my $ret = _extractionNameIsSafe($name))
             != AZ_OK) { return $ret; }
         ($dirName = $name) =~ s{[^/]*$}{};
@@ -256,6 +258,8 @@ sub extractMemberWithoutPaths {
     unless ($name) {
         $name = $member->fileName();
         $name =~ s{.*/}{};    # strip off directories, if any
+        if ((my $ret = _extractionNameIsRelative($name))
+            != AZ_OK) { return $ret; }
         if ((my $ret = _extractionNameIsSafe($name))
             != AZ_OK) { return $ret; }
         $name = Archive::Zip::_asLocalName($name);
@@ -408,7 +412,7 @@ sub contents {
     if ($status == AZ_OK && ! ref($member)) {
         my $memberName = $member;
         $member = $self->memberNamed($memberName);
-        $status = _error('No member named $memberName') unless defined($member);
+        $status = _error("No member named $memberName") unless defined($member);
     }
     if ($status == AZ_OK) {
         ($contents, $status) = $member->contents($newContents);
@@ -791,12 +795,10 @@ sub readFromFileHandle {
         }
         $status = $newMember->_readCentralDirectoryFileHeader();
         return $status if $status != AZ_OK;
-        $status = $newMember->endRead();
-        return $status if $status != AZ_OK;
 
         if ($newMember->isDirectory()) {
             $newMember->_become('Archive::Zip::DirectoryMember');
-            # Ensure above call suceeded to avoid future trouble
+            # Ensure above call succeeded to avoid future trouble
             $newMember->_ISA('Archive::Zip::DirectoryMember') or
               return $self->_error('becoming Archive::Zip::DirectoryMember');
         }
@@ -1167,26 +1169,79 @@ sub addTreeMatching {
     return $self->addTree($root, $dest, $matcher, $compressionLevel);
 }
 
-# Check if one of the components of a path to the file or the file name
-# itself is an already existing symbolic link. If yes then return an
-# error. Continuing and writing to a file traversing a link posseses
-# a security threat, especially if the link was extracted from an
-# attacker-supplied archive. This would allow writing to an arbitrary
-# file. The same applies when using ".." to escape from a working
-# directory. <https://bugzilla.redhat.com/show_bug.cgi?id=1591449>
+# Member names stored in a zip file must be relative (APPNOTE 4.4.17.1). When
+# extractMember() or extractMemberWithoutPaths() is called without a local
+# name, the member name is used as the output path, so refuse names that are
+# absolute or carry a volume (e.g. "/etc/passwd", "C:/x", "C:x",
+# "//server/share"). Otherwise a crafted archive could write anywhere the
+# process can write. extractTree() always prefixes the destination, so it does
+# not need this check.
+sub _extractionNameIsRelative {
+    my $name = shift;
+    my ($volume) = File::Spec->splitpath($name);
+    if (   $name =~ m{^[/\\]}
+        || File::Spec->file_name_is_absolute($name)
+        || (defined $volume && $volume ne '')) {
+        return _error(
+            "Could not extract $name safely: absolute paths are not allowed");
+    }
+    return AZ_OK;
+}
+
+# Checks that a path is "safe" to extract, in the following senses:
+#
+# 1. The path is a child of the supplied base path:
+#
+#       a. _extractionNameIsSafe('foo/bar', '/baz')         => ok
+#       b. _extractionNameIsSafe('/baz/foo/bar', '/baz')    => ok
+#       c. _extractionNameIsSafe('/notbaz/foo/bar', '/baz') => not ok
+#       d. _extractionNameIsSafe('', '/baz')                => not ok
+#       e. _extractionNameIsSafe('/baz', '/baz')            => not ok
+#       f. _extractionNameIsSafe('.', '/baz')               => not ok
+#       g. _extractionNameIsSafe('./', '/baz')              => not ok
+#       h. _extractionNameIsSafe('./.', '/baz')             => not ok
+#
+# 2. The path contains no `..` elements (though the base path may):
+#
+#       a. _extractionNameIsSafe('foo/bar', '../baz/quux')  => ok
+#       b. _extractionNameIsSafe('foo/bar', '/baz/../quux') => ok
+#       c. _extractionNameIsSafe('foo/bar', '/baz/quux/..') => ok
+#       d. _extractionNameIsSafe('foo/bar/..', '/baz')      => not ok
+#       e. _extractionNameIsSafe('foo/../bar', '/baz')      => not ok
+#       f. _extractionNameIsSafe('../../bar', '/baz')       => not ok
+#
+# 3. None of the components of the path *under the base path* are symbolic
+#    links:
+#
+#       a. _extractionNameIsSafe('foo/bar', '/baz/quux'), given `baz` is a symlink but `foo` and `bar` are not     => ok
+#       b. _extractionNameIsSafe('foo/bar', '/baz/quux'), given `quux` is a symlink but `foo` and `bar` are not    => ok
+#       c. _extractionNameIsSafe('foo/bar', '/baz/quux'), given `foo` is a symlink                                 => not ok
+#       d. _extractionNameIsSafe('foo/bar', '/baz/quux'), given `bar` is a symlink                                 => not ok
+#
+# Continuing and writing to a file traversing a link posseses a security
+# threat, especially if the link was extracted from an attacker-supplied
+# archive. This would allow writing to an arbitrary file. The same applies when
+# using ".." to escape from a working directory.
+# <https://bugzilla.redhat.com/show_bug.cgi?id=1591449>
 sub _extractionNameIsSafe {
     my $name = shift;
-    my ($volume, $directories) = File::Spec->splitpath($name, 1);
-    my @directories = File::Spec->splitdir($directories);
+    my $base = File::Spec->rel2abs(shift // '');
+    my $rel = File::Spec->abs2rel(File::Spec->rel2abs($name, $base), $base);
+    my @directories = File::Spec->splitdir((File::Spec->splitpath($rel, 1))[1]);
+
     if (grep '..' eq $_, @directories) {
         return _error(
             "Could not extract $name safely: a parent directory is used");
     }
-    my @path;
-    my $path;
+
+    if (@directories == 1 && $directories[0] eq '.') {
+        return _error(
+            "Could not extract $name safely: refusing to overwrite $base");
+    }
+
+    my $path = $base;
     for my $directory (@directories) {
-        push @path, $directory;
-        $path = File::Spec->catpath($volume, File::Spec->catdir(@path), '');
+        $path = File::Spec->catdir($path, $directory);
         if (-l $path) {
             return _error(
                 "Could not extract $name safely: $path is an existing symbolic link");
@@ -1232,7 +1287,7 @@ sub extractTree {
         $fileName =~ s{$pattern}{$dest};       # in Unix format
                                                # convert to platform format:
         $fileName = Archive::Zip::_asLocalName($fileName, $volume);
-        if ((my $ret = _extractionNameIsSafe($fileName))
+        if ((my $ret = _extractionNameIsSafe($fileName, $dest))
             != AZ_OK) { return $ret; }
         my $status = $member->extractToFileNamed($fileName);
         return $status if $status != AZ_OK;

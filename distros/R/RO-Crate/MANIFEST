@@ -1,0 +1,24 @@
+bin/rocrate
+Changes
+cpanfile
+lib/RO/Crate.pm
+lib/RO/Crate/Bio.pm
+lib/RO/Crate/CLI.pm
+lib/RO/Crate/Entity.pm
+lib/RO/Crate/Util.pm
+lib/RO/Crate/Validator.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+META.json			Module JSON meta-data (added by MakeMaker)
+META.yml			Module YAML meta-data (added by MakeMaker)
+README.md
+t/00-load.t
+t/10-entity.t
+t/20-build.t
+t/30-roundtrip.t
+t/40-validate.t
+t/50-bio.t
+t/60-cli.t
+t/data/complex-metadata.json

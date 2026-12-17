@@ -1,0 +1,22 @@
+.perlcriticrc
+.perltidyrc
+lib/Math/RiceMath/FluidTwophase.pm
+Makefile.PL
+MANIFEST
+t/00-dist.t
+lib/Math/RiceMath/FluidTwophase/FFI.pm
+lib/Math/RiceMath/FluidTwophase/Error.pm
+t/02-part2.t
+t/03-part3.t
+t/10-replay.t
+t/lib/Replay.pm
+examples/example.pl
+t/20-docs.t
+t/21-dist.t
+Changes
+LICENSE
+README.md
+t/01-smoke.t
+t/22-pod.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

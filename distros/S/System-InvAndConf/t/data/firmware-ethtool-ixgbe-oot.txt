@@ -1,0 +1,6 @@
+driver: ixgbe
+version: 5.19.9
+firmware-version: 0x800003df, 1.2074.0
+expansion-rom-version: 1.2074.0
+bus-info: 0000:04:00.0
+supports-statistics: yes

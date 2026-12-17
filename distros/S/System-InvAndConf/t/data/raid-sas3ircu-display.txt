@@ -1,0 +1,152 @@
+Avago Technologies SAS3 IR Configuration Utility.
+Version 17.00.00.00 (2018.04.02) 
+Copyright (c) 2009-2018 Avago Technologies. All rights reserved. 
+
+Read configuration has been initiated for controller 0
+------------------------------------------------------------------------
+Controller information
+------------------------------------------------------------------------
+  Controller type                         : SAS3008
+  BIOS version                            : 8.37.00.00
+  Firmware version                        : 16.00.10.00
+  Channel description                     : 1 Serial Attached SCSI
+  Initiator ID                            : 0
+  Maximum physical devices                : 543
+  Concurrent commands supported           : 3072
+  Slot                                    : 1
+  Segment                                 : 0
+  Bus                                     : 3
+  Device                                  : 0
+  Function                                : 0
+  RAID Support                            : Yes
+------------------------------------------------------------------------
+IR Volume information
+------------------------------------------------------------------------
+IR volume 1
+  Volume ID                               : 323
+  Volume Name                             : root
+  Status of volume                        : Okay (OKY)
+  Volume wwid                             : 0a1b2c3d4e5f6a7b
+  RAID level                              : RAID1
+  Size (in MB)                            : 285148
+  Physical hard disks                     :
+  PHY[0] Enclosure#/Slot#                 : 1:0
+  PHY[1] Enclosure#/Slot#                 : 1:1
+IR volume 2
+  Volume ID                               : 322
+  Status of volume                        : Degraded (DGD)
+  Volume wwid                             : 0a1b2c3d4e5f6a7c
+  RAID level                              : RAID10
+  Size (in MB)                            : 1143488
+  Physical hard disks                     :
+  PHY[0] Enclosure#/Slot#                 : 1:2
+  PHY[1] Enclosure#/Slot#                 : 1:3
+  PHY[2] Enclosure#/Slot#                 : 1:4
+  PHY[3] Enclosure#/Slot#                 : 1:5
+------------------------------------------------------------------------
+Physical device information
+------------------------------------------------------------------------
+Initiator at ID #0
+
+Device is a Hard disk
+  Enclosure #                             : 1
+  Slot #                                  : 0
+  SAS Address                             : 5000c50-0-aaaa-0011
+  State                                   : Optimal (OPT)
+  Size (in MB)/(in sectors)               : 286102/585937499
+  Manufacturer                            : SEAGATE 
+  Model Number                            : ST300MM0008
+  Firmware Revision                       : TT31
+  Serial No                               : S0N1ABCD
+  Unit Serial No(VPD)                     : S0N1ABCD
+  GUID                                    : 5000c500aaaa0011
+  Protocol                                : SAS
+  Drive Type                              : SAS_HDD
+
+Device is a Hard disk
+  Enclosure #                             : 1
+  Slot #                                  : 1
+  State                                   : Optimal (OPT)
+  Size (in MB)/(in sectors)               : 286102/585937499
+  Manufacturer                            : SEAGATE
+  Model Number                            : ST300MM0008
+  Firmware Revision                       : TT31
+  Serial No                               : S0N1ABCE
+  GUID                                    : 5000c500aaaa0012
+  Protocol                                : SAS
+  Drive Type                              : SAS_HDD
+
+Device is a Hard disk
+  Enclosure #                             : 1
+  Slot #                                  : 2
+  State                                   : Optimal (OPT)
+  Size (in MB)/(in sectors)               : 572325/1172123568
+  Manufacturer                            : ATA
+  Model Number                            : Samsung SSD 860
+  Firmware Revision                       : RVT0
+  Serial No                               : S3Z1NB0K700002
+  GUID                                    : N/A
+  Protocol                                : SATA
+  Drive Type                              : SATA_SSD
+
+Device is a Hard disk
+  Enclosure #                             : 1
+  Slot #                                  : 3
+  State                                   : Rebuilding (RBLD)
+  Size (in MB)/(in sectors)               : 572325/1172123568
+  Manufacturer                            : ATA
+  Model Number                            : Samsung SSD 860
+  Firmware Revision                       : RVT0
+  Serial No                               : S3Z1NB0K700003
+  GUID                                    : N/A
+  Protocol                                : SATA
+  Drive Type                              : SATA_SSD
+
+Device is a Hard disk
+  Enclosure #                             : 1
+  Slot #                                  : 6
+  State                                   : Hot Spare (HSP)
+  Size (in MB)/(in sectors)               : 572325/1172123568
+  Manufacturer                            : ATA
+  Model Number                            : Samsung SSD 860
+  Firmware Revision                       : RVT0
+  Serial No                               : S3Z1NB0K700006
+  GUID                                    : N/A
+  Protocol                                : SATA
+  Drive Type                              : SATA_SSD
+
+Device is a Hard disk
+  Enclosure #                             : 1
+  Slot #                                  : 7
+  State                                   : Ready (RDY)
+  Size (in MB)/(in sectors)               : 3815447/7814037168
+  Manufacturer                            : ATA
+  Model Number                            : WDC WD40EFRX-68N
+  Firmware Revision                       : 0A82
+  Serial No                               : WDWCC4N1234567
+  GUID                                    : 50014ee2b5a1c3d7
+  Protocol                                : SATA
+  Drive Type                              : SATA_HDD
+
+Device is a Enclosure services device
+  Enclosure #                             : 1
+  Slot #                                  : 8
+  SAS Address                             : 500605b-0-0aaa-0000
+  State                                   : Standby (SBY)
+  Manufacturer                            : BROADCOM
+  Model Number                            : VirtualSES
+  Firmware Revision                       : 02
+  Serial No                               : 0123456789ABCDEF
+  GUID                                    : N/A
+  Protocol                                : SAS
+  Device Type                             : Enclosure services device
+------------------------------------------------------------------------
+Enclosure information
+------------------------------------------------------------------------
+  Enclosure#                              : 1
+  Logical ID                              : 500605b0:0aaa0000
+  Numslots                                : 8
+  StartSlot                               : 0
+------------------------------------------------------------------------
+SAS3IRCU: Command DISPLAY Completed Successfully.
+SAS3IRCU: Utility Completed Successfully.

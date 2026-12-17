@@ -1,5 +1,10 @@
 Revision history for SPVM::IO::Socket::SSL
 
+0.032 2026-12-17
+  [Changes]
+    - Use Go#start method in needed all places.
+  [Requirement Changes]
+    - Require SPVM::Go 0.080.
 0.031 2026-12-09
   [Requirement Changes]
     - Require SPVM::Go 0.073.

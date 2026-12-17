@@ -1,0 +1,5 @@
+# /etc/exports: the access control list for filesystems which may be exported
+/srv/homes       hostname1(rw,sync,no_subtree_check) hostname2(ro,sync,no_subtree_check)
+/srv/data -sync 10.0.0.0/255.255.255.0(rw) \
+	@trusted(rw,no_root_squash) *.example.com
+"/srv/pub" (ro)

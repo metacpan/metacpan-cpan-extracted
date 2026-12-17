@@ -1,0 +1,2 @@
+associd=0 status=c016 leap_alarm, sync_unspec, 1 event, restart,
+version="ntpd 4.2.8p15@1.3728-o", leap=11, stratum=16, refid=INIT,

@@ -1,0 +1,7 @@
+  # Name             Raid Name       Level   Capacity Ch/Id/Lun  State         
+===============================================================================
+  1 ARC-1883-VOL#000 Raid Set # 000  Raid6   4000.0GB 00/00/00   Normal
+  2 data store       Raid Set # 001  Raid1   2000.0GB 00/00/01   Rebuilding(25.3%)
+  3 scratch          Raid Set # 001  Raid0    100.0GB 00/01/00   Normal
+===============================================================================
+GuiErrMsg<0x00>: Success.

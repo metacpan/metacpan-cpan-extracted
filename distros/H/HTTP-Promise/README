@@ -47,9 +47,20 @@ SYNOPSIS
         my $req = HTTP::Promise::Request->new( get => 'https://www.example.org' ) ||
             die( HTTP::Promise::Request->error );
         my $prom = $p->request( $req )->then(sub{ #... })->catch(sub{ # ... });
+        # Prepare the query and get an HTTP::Promise::Request in return
+        # This is useful for debugging
+        my $req = $p->prepare( GET => 'https://example.com',
+            Authorization => "Bearer $some_token",
+            Accept => 'application/json',
+            Query => {
+                param1 => $value1,
+                param2 => $value2,
+            },
+        ) || die( $p->error );
+        say "Request would be: ", $req->as_string;
 
 VERSION
-        v0.3.1
+        v0.8.0
 
 DESCRIPTION
     HTTP::Promise provides with a fast and powerful yet memory-friendly API
@@ -57,6 +68,15 @@ DESCRIPTION
 
     It is based on the design of HTTP::Message, but with a much cleaner
     interface to make requests and manage HTTP entity bodies.
+
+    The header backend is part of this distribution. It does not load or
+    replace third-party header implementations. $HTTP::Promise::IsPurePerl
+    reports whether the native backend is unavailable or disabled. To select
+    its pure-Perl fallback, set "PERL_HTTP_PROMISE_PP=1" before loading the
+    distribution. To build without this distribution's XS component, set the
+    same variable when running "perl Makefile.PL". Other dependencies may
+    still require a C compiler. A broken or version-mismatched native
+    installation is reported as an error.
 
     Here are the key features:
 
@@ -218,10 +238,9 @@ CONSTRUCTOR
 
     *   "max_size"
 
-        Integer. Set the size limit for response content. If the response
-        content exceeds the value set here, the request will be aborted and
-        a "Client-Aborted" header will be added to the response object
-        returned. Default value is "undef", i.e. no limit.
+        Unsigned 32-bit integer. Set the response body size limit in octets
+        before content decoding. See "max_size". Default value is "undef",
+        i.e. no limit.
 
         See also the "threshold" option.
 
@@ -240,6 +259,11 @@ CONSTRUCTOR
     *   "proxy"
 
         The url of the proxy to use for the HTTP requests.
+
+    *   "raw_response"
+
+        Boolean. If true, retain response bodies without automatic form or
+        multipart parsing. Defaults to false. See "raw_response".
 
     *   "requests_redirectable"
 
@@ -301,6 +325,19 @@ CONSTRUCTOR
         Other options can be set and are processed directly by the SSL
         Socket implementation in use. See IO::Socket::SSL or Net::SSL for
         details.
+
+        Example of "ssl_opts":
+
+            my $ssl_opts = 
+            {
+                SSL_ca_file          => "/usr/local/lib/perl5/site_perl/5.36.1/Mozilla/CA/cacert.pem",
+                SSL_verify_mode      => IO::Socket::SSL::SSL_VERIFY_PEER(),  # Explicit constant for clarity
+                SSL_verifycn_scheme  => "www",
+                SSL_hostname         => $host,  # Explicit SNI; prevents issues if PeerHost changes
+                SSL_version          => "TLSv1_2:TLSv1_3",  # Enforce modern TLS (adjust for legacy if needed)
+                # SSL_fingerprint    => "sha256$your_cert_fingerprint",  # If pinning a specific cert
+                # SSL_ocsp_mode      => IO::Socket::SSL::SSL_OCSP_TRY_STAPLE(),  # For revocation checks
+            };
 
     *   "threshold"
 
@@ -560,11 +597,12 @@ METHODS
     HTTP::Promise::Response object directly.
 
   httpize_datetime
-    Provided with a DateTime or Module::Generic::DateTime object, and this
-    will ensure the "DateTime" object stringifies to a valid HTTP datetime.
+    Provided with a DateTime::Lite, DateTime or Module::Generic::DateTime
+    object, and this will ensure the "DateTime::Lite" or "DateTime" object
+    stringifies to a valid HTTP datetime.
 
-    It returns the "DateTime" object provided upon success, or upon error,
-    sets an error and returns "undef"
+    It returns the "DateTime::Lite" or "DateTime" object provided upon
+    success, or upon error, sets an error and returns "undef"
 
   inactivity_timeout
     Sets or gets the inactivity timeout in seconds. If timeout is reached,
@@ -615,16 +653,32 @@ METHODS
         my $max = $p->max_redirect;
 
   max_size
-    Get or set the size limit for response content. The default is "undef",
-    which means that there is no limit. If the returned response content is
-    only partial, because the size limit was exceeded, then a
-    "Client-Aborted" header will be added to the response. The content might
-    end up longer than "max_size" as we abort once appending a chunk of data
-    makes the length exceed the limit. The "Content-Length" header, if
-    present, will indicate the length of the full content and will normally
-    not be the same as "length( $resp->content )"
+    Get or set the maximum number of response body octets retained before
+    content decoding. "undef" means unlimited, and 0 allows only an empty
+    body. The value must be an unsigned 32-bit integer between 0 and
+    4294967295, without leading zeroes, signs, decimal points, grouping
+    separators or other non-numeric characters.
 
-        my $p = HTTP::Promise->max_size(512000); # 512kb
+    The limit applies to the response body after removal of chunk framing
+    but before decompression or other content decoding. If the body exceeds
+    the limit, the returned response retains at most "max_size" octets and
+    includes "Client-Aborted: max_size". The original "Content-Length", if
+    present, is preserved. The connection is closed and the partial response
+    is not followed as a redirect or interpreted as multipart or form data.
+    Cookies from an aborted response are not stored. With an unknown content
+    length, one additional octet may be read and discarded to distinguish an
+    exact match from truncation. Headers and bytes already buffered by the
+    HTTP reader are not subject to this limit.
+
+    An aborted response is not a complete representation, even if its HTTP
+    status is successful. Check "Client-Aborted" before consuming it. This
+    limit does not constrain the size of decoded content; applications
+    accepting untrusted data should enable "raw_response" to prevent
+    automatic multipart decoding and must independently bound explicit
+    decoding or refuse encoded responses. File-backed response bodies retain
+    their existing explicit purge lifecycle.
+
+        my $p = HTTP::Promise->new( max_size => 512000 ); # 512000 octets
         $p->max_size(512000);
         my $max = $p->max_size;
 
@@ -784,6 +838,20 @@ METHODS
     However, if "use_promise" is set to false, this will return an
     HTTP::Promise::Response object directly.
 
+  prepare
+    This takes an HTTP method whose case does not matter, i.e. it could be
+    "get" or "GET", and "URL", and a set of HTTP headers or special
+    parameters like "Content" or "Query". You can refer to each standard
+    method "delete", "get", "head", "options", "patch", "post", "put" for
+    more information.
+
+    You can also pass other methods, and your parameters will be passed
+    through directly to HTTP::Promise::Request
+
+    If successful, this returns an HTTP::Promise::Request object, otherwise,
+    it sets an HTTP::Promise::Exception and returns "undef" in scalar
+    context, or an empty list in list context.
+
   prepare_headers
     Provided with an HTTP::Promise::Request object, and this will set the
     following request headers, if they are not set already.
@@ -882,6 +950,13 @@ METHODS
 
     However, if "use_promise" is set to false, this will return an
     HTTP::Promise::Response object directly.
+
+  raw_response
+    Boolean. If true, retain the body after HTTP chunk framing has been
+    removed, but before automatic form or multipart parsing and without
+    MIME-based file renaming. Defaults to false. This is useful when
+    handling untrusted response data with "max_size". It does not prevent an
+    explicit later call to "decoded_content" from decoding the body.
 
   request
     This method will issue the proper request in accordance with the request
@@ -1147,6 +1222,10 @@ CLASS FUNCTIONS
     See also Mozilla documentation on fetch
     <https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch>
 
+THREAD-SAFETY
+    This module is thread-safe for all operations, as it operates on
+    per-object state and uses thread-safe external libraries.
+
 AUTHOR
     Jacques Deguest <jack@deguest.jp>
 
@@ -1172,8 +1251,8 @@ SEE ALSO
     Promise::Me, Cookie::Jar, Module::Generic::File,
     Module::Generic::Scalar, Module::Generic
 
-    HTTP::XSHeaders, File::MMagic::XS, CryptX, HTTP::Parser2::XS,
-    URI::Encode::XS, URI::Escape::XS, URL::Encode::XS
+    File::MMagic::XS, CryptX, HTTP::Parser2::XS, URI::Encode::XS,
+    URI::Escape::XS, URL::Encode::XS
 
     IO::Compress::Bzip2, IO::Compress::Deflate, IO::Compress::Gzip,
     IO::Compress::Lzf, IO::Compress::Lzip, IO::Compress::Lzma,

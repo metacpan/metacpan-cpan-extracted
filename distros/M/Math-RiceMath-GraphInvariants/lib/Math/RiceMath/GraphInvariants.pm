@@ -8,7 +8,7 @@ use Exporter qw(import);
 use Math::RiceMath::GraphInvariants::Error ();
 use Math::RiceMath::GraphInvariants::Graph ();
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 use Math::RiceMath::GraphInvariants::Poly     ();
 use Math::RiceMath::GraphInvariants::Charpoly qw(
@@ -66,7 +66,7 @@ Math::RiceMath::GraphInvariants - Counts, polynomials, spectra and measures of s
 
 =head1 VERSION
 
-This document describes version v0.1.1.
+This document describes version v0.1.2.
 
 =head1 SYNOPSIS
 

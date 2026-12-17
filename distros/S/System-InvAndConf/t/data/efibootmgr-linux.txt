@@ -1,0 +1,13 @@
+BootCurrent: 0016
+Timeout: 0 seconds
+BootOrder: 0018,0016,0017,0000,0007
+Boot0000  Setup	FvFile(721c8b66-426c-4e86-8e99-3457c46ab0b9)
+      dp: 04 06 14 00 66 8b 1c 72 6c 42 86 4e 8e 99 34 57 c4 6a b0 b9 / 7f ff 04 00
+Boot0007* USB CD	VenMsg(bc7838d2-0f82-4d60-8316-c068ee79d25b,86701296aa5a7848b66cd49dd3ba6a55)
+      dp: 03 0a 24 00 d2 38 78 bc 82 0f 60 4d 83 16 c0 68 ee 79 d2 5b 86 70 12 96 aa 5a 78 48 b6 6c d4 9d d3 ba 6a 55 / 7f ff 04 00
+Boot0016* debian	HD(1,GPT,11111111-2222-3333-4444-555555555555,0x800,0x100000)/File(\EFI\debian\shimx64.efi)
+      dp: 04 01 2a 00 01 00 00 00 00 08 00 00 00 00 00 00 00 00 10 00 00 00 00 00 / 7f ff 04 00
+Boot0017* Windows Boot Manager	HD(1,GPT,66666666-7777-8888-9999-aaaaaaaaaaaa,0x800,0x32000)/File(\EFI\Microsoft\Boot\bootmgfw.efi)57494e444f5753000100000088000000
+      dp: 04 01 2a 00 01 00 00 00 00 08 00 00 00 00 00 00 00 20 03 00 00 00 00 00 / 7f ff 04 00
+Boot0018* Ubuntu	HD(1,GPT,bbbbbbbb-cccc-dddd-eeee-ffffffffffff,0x800,0x219800)/File(\EFI\ubuntu\shimx64.efi)
+      dp: 04 01 2a 00 01 00 00 00 00 08 00 00 00 00 00 00 00 98 21 00 00 00 00 00 / 7f ff 04 00

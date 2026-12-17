@@ -1,0 +1,10 @@
+driver: igb
+version: 6.12.48+deb13-amd64
+firmware-version: 3.25, 0x800005d0
+expansion-rom-version: 
+bus-info: 0000:03:00.0
+supports-statistics: yes
+supports-test: yes
+supports-eeprom-access: yes
+supports-register-dump: yes
+supports-priv-flags: yes

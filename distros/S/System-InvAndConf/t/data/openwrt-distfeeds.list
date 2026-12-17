@@ -1,0 +1,8 @@
+https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/packages/packages.adb
+https://downloads.openwrt.org/releases/25.12.6/packages/x86_64/base/packages.adb
+https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/kmods/6.12.112-1-b4125196ecec75391093e1e2edeba490/packages.adb
+https://downloads.openwrt.org/releases/25.12.6/packages/x86_64/luci/packages.adb
+https://downloads.openwrt.org/releases/25.12.6/packages/x86_64/packages/packages.adb
+https://downloads.openwrt.org/releases/25.12.6/packages/x86_64/routing/packages.adb
+https://downloads.openwrt.org/releases/25.12.6/packages/x86_64/telephony/packages.adb
+https://downloads.openwrt.org/releases/25.12.6/packages/x86_64/video/packages.adb

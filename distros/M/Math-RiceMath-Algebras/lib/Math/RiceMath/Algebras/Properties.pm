@@ -5,7 +5,7 @@ use warnings;
 use Exporter qw(import);
 
 use Math::RiceMath::Algebras::Cd qw(basis_product);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(is_commutative is_associative is_alternative is_flexible is_composition);
 
 sub _table {

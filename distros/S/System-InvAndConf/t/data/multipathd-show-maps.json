@@ -1,0 +1,59 @@
+{
+   "major_version": 0,
+   "minor_version": 1,
+   "maps": [{
+      "name" : "mpatha",
+      "uuid" : "3600a098038303053453f463045727a2d",
+      "sysfs" : "dm-0",
+      "paths" : 2,
+      "dm_st" : "active",
+      "path_groups": [{
+         "selector" : "service-time 0",
+         "pri" : 50,
+         "dm_st" : "active",
+         "group" : 1,
+         "paths": [{
+            "dev" : "sdb",
+            "dev_t" : "8:16",
+            "dm_st" : "active",
+            "dev_st" : "running",
+            "chk_st" : "ready"
+         }]
+      },{
+         "selector" : "service-time 0",
+         "pri" : 10,
+         "dm_st" : "enabled",
+         "group" : 2,
+         "paths": [{
+            "dev" : "sdc",
+            "dev_t" : "8:32",
+            "dm_st" : "failed",
+            "dev_st" : "offline",
+            "chk_st" : "faulty"
+         }]
+      }]
+   },{
+      "name" : "backup",
+      "uuid" : "36005076802810d5a3000000000000012",
+      "sysfs" : "dm-1",
+      "paths" : 2,
+      "dm_st" : "active",
+      "path_groups": [{
+         "selector" : "round-robin 0",
+         "pri" : 50,
+         "dm_st" : "active",
+         "group" : 1,
+         "paths": [{
+            "dev" : "sdd",
+            "dev_t" : "8:48",
+            "dm_st" : "active",
+            "chk_st" : "ready"
+         },{
+            "dev" : "sde",
+            "dev_t" : "8:64",
+            "dm_st" : "active",
+            "chk_st" : "ghost"
+         }]
+      }]
+   }]
+}

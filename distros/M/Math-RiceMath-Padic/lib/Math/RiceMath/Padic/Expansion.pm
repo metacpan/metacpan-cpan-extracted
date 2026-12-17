@@ -9,7 +9,7 @@ use Math::RiceMath::Padic::Error;
 use Math::RiceMath::Padic::Padic;
 use Math::RiceMath::Padic::Arith qw(add sub_);
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(digits from_digits to_rational mahler_coefficients mahler_values);
 
 my $PADIC = 'Math::RiceMath::Padic::Padic';

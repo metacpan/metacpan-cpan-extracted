@@ -5,7 +5,7 @@ use warnings;
 use Exporter                         qw(import);
 use Math::RiceMath::Algebras::Error  qw(invalid fit);
 use Math::RiceMath::Algebras::Scalar qw(scalar_type);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(basis_product mul conj norm);
 
 sub basis_product {

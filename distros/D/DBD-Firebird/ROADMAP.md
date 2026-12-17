@@ -115,9 +115,12 @@ The driver uses the legacy ISC API (`isc_dsql_*`, XSQLDA). The OO API
 (`IMaster`, `IStatement`, `IMessageMetadata`, `IBatch`) is needed for:
 
 - [x] scrollable cursors (`fb_scrollable`, `fb_scroll`; Firebird 5.0
-      server, 5.0.2 client kit), 1.68
+      server), 1.68
 - [x] batch execution (`IBatch`) for `execute_array` / `bind_param_array`
       *(FB4)*: one round trip for many rows, 1.69
+- [x] a copy of `fb_c_api.h` in the distribution, for the kits without it
+      (Windows, Firebird 4.0): both features with any Firebird 4.0+
+      headers, 1.70
 
 This is the largest item; it can be done step by step behind the current
 interface.
@@ -144,8 +147,13 @@ client library (`libfbclient` / `fbclient.dll`) at run time through
 [FFI::Platypus](https://metacpan.org/pod/FFI::Platypus), so installing needs
 the client library but no C compiler and no Firebird headers:
 
-- [ ] Prototype the core calls (attach, transactions, `isc_dsql_*`, BLOBs)
-      with FFI::Platypus and measure the overhead against XS
+- [x] Prototype the core calls (attach, transactions, `isc_dsql_*`, BLOBs)
+      with FFI::Platypus and measure the overhead against XS: 1.72,
+      `DBD::FirebirdFFI` (`dbi:FirebirdFFI:`). `eg/ffi-bench.pl`, Firebird
+      5 over TCP in Docker, 20,000 rows of 5 columns: INSERT and single-row
+      SELECTs about as fast as XS (the network round trips dominate);
+      fetching many rows about 2x the XS time (the values are decoded in
+      Perl)
 - [ ] Ship it as an optional backend, e.g. `DBD::FirebirdFFI` /
       `dbi:FirebirdFFI:`, sharing the Perl side (attributes, catalog
       methods, `fb_*` methods) with the XS driver

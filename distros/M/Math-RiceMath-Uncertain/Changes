@@ -1,6 +1,6 @@
 Revision history for Math-RiceMath-Uncertain
 
-v0.1.1 2026-12-14
+v0.1.2 2026-12-14
     - Use a strict CPAN version string.
     - Add AUTHOR and META_MERGE resources.
     - Add Changes, LICENSE and README.md.

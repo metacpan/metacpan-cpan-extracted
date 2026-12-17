@@ -7,7 +7,7 @@ use Math::BigInt;
 use Math::RiceMath::Sequences::Error ();
 use Math::RiceMath::Sequences::Uint  ();
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(binomial catalan bell stirling2 stirling1);
 my $TYPE   = Math::RiceMath::Sequences::Uint->u128;
 my $REASON = 'the number does not fit the output type';

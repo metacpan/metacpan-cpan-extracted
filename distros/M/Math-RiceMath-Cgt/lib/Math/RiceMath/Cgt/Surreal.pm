@@ -10,7 +10,7 @@ use Scalar::Util qw(blessed);
 use Math::RiceMath::Cgt::Error;
 use Math::RiceMath::Cgt::Dyadic;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(birthday simplest_between sign_expansion from_sign_expansion canonical_options);
 
 my $D       = 'Math::RiceMath::Cgt::Dyadic';

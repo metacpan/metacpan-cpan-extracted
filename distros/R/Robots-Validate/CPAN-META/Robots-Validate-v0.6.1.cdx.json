@@ -1,0 +1,125 @@
+{
+   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+   "bomFormat": "CycloneDX",
+   "metadata": {
+      "authors": [
+         {
+            "email": "perl@rhizomnic.com",
+            "name": "Robert Rothenberg"
+         }
+      ],
+      "component": {
+         "bom-ref": "Robots-Validate@v0.6.1",
+         "description": "Validate that IP addresses are associated with known robots",
+         "externalReferences": [
+            {
+               "type": "documentation",
+               "url": "https://metacpan.org/pod/Robots::Validate"
+            },
+            {
+               "type": "issue-tracker",
+               "url": "https://github.com/robrwo/Robots-Validate/issues"
+            },
+            {
+               "type": "vcs",
+               "url": "https://github.com/robrwo/Robots-Validate"
+            }
+         ],
+         "group": "CPAN",
+         "name": "Robots-Validate",
+         "purl": "pkg:cpan/Robots-Validate@v0.6.1",
+         "type": "library",
+         "version": "v0.6.1"
+      },
+      "licenses": [
+         {
+            "license": {
+               "id": "Artistic-2.0"
+            }
+         }
+      ],
+      "lifecycles": [
+         {
+            "phase": "pre-build"
+         }
+      ],
+      "timestamp": "2026-12-16T18:37:00Z",
+      "tools": {
+         "components": [
+            {
+               "externalReferences": [
+                  {
+                     "type": "chat",
+                     "url": "irc://irc.perl.org/#distzilla"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/pod/Dist::Zilla::Plugin::CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx/issues"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx"
+                  }
+               ],
+               "group": "CPAN",
+               "name": "Dist-Zilla-Plugin-CycloneDX",
+               "purl": "pkg:cpan/Dist-Zilla-Plugin-CycloneDX@0.001",
+               "type": "library",
+               "version": "0.001"
+            },
+            {
+               "bom-ref": "SBOM-CycloneDX@1.09",
+               "description": "Perl distribution for CycloneDX",
+               "externalReferences": [
+                  {
+                     "type": "website",
+                     "url": "https://metacpan.org/pod/SBOM::CycloneDX"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/issues"
+                  },
+                  {
+                     "type": "license",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/LICENSE"
+                  },
+                  {
+                     "type": "release-notes",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/Changes"
+                  },
+                  {
+                     "type": "distribution",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  }
+               ],
+               "group": "CPAN",
+               "licenses": [
+                  {
+                     "license": {
+                        "id": "Artistic-2.0"
+                     }
+                  }
+               ],
+               "name": "SBOM-CycloneDX",
+               "type": "library",
+               "version": "1.09"
+            }
+         ]
+      }
+   },
+   "serialNumber": "urn:uuid:d92ca338-a034-4dc3-87f3-f9bb36808898",
+   "specVersion": "1.7",
+   "version": 1
+}

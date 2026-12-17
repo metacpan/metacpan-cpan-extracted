@@ -1,0 +1,90 @@
+igb0: flags=1008943<UP,BROADCAST,RUNNING,PROMISC,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=4e527bb<RXCSUM,TXCSUM,VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,TSO4,TSO6,LRO,VLAN_HWTSO,RXCSUM_IPV6,TXCSUM_IPV6,HWSTATS,MEXTPG>
+	ether 00:1b:21:aa:bb:01
+	media: Ethernet autoselect (1000baseT <full-duplex>)
+	status: active
+	nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL>
+igb1: flags=1008943<UP,BROADCAST,RUNNING,PROMISC,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=4e527bb<RXCSUM,TXCSUM,VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,TSO4,TSO6,LRO,VLAN_HWTSO,RXCSUM_IPV6,TXCSUM_IPV6,HWSTATS,MEXTPG>
+	ether 00:1b:21:aa:bb:02
+	media: Ethernet autoselect (1000baseT <full-duplex>)
+	status: active
+	nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL>
+iwm0: flags=8802<BROADCAST,SIMPLEX,MULTICAST> metric 0 mtu 2290
+	ether 34:e1:2d:aa:bb:cc
+	media: IEEE 802.11 Wireless Ethernet autoselect (autoselect)
+	status: no carrier
+lo0: flags=1008049<UP,LOOPBACK,RUNNING,MULTICAST,LOWER_UP> metric 0 mtu 16384
+	options=680003<RXCSUM,TXCSUM,LINKSTATE,RXCSUM_IPV6,TXCSUM_IPV6>
+	inet 127.0.0.1 netmask 0xff000000
+	inet6 ::1 prefixlen 128
+	groups: lo
+	nd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>
+lagg0: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=4e527bb<RXCSUM,TXCSUM,VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,TSO4,TSO6,LRO,VLAN_HWTSO,RXCSUM_IPV6,TXCSUM_IPV6,HWSTATS,MEXTPG>
+	ether 00:1b:21:aa:bb:01
+	inet 192.0.2.10 netmask 0xffffff00 broadcast 192.0.2.255
+	laggproto lacp lagghash l2,l3,l4
+	laggport: igb1 flags=1c<ACTIVE,COLLECTING,DISTRIBUTING>
+	laggport: igb0 flags=1c<ACTIVE,COLLECTING,DISTRIBUTING>
+	groups: lagg
+	media: Ethernet autoselect
+	status: active
+	nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL>
+lagg0.100: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=4600703<RXCSUM,TXCSUM,TSO4,TSO6,LRO,RXCSUM_IPV6,TXCSUM_IPV6,NOMAP>
+	ether 00:1b:21:aa:bb:01
+	inet 198.51.100.10 netmask 0xffffff00 broadcast 198.51.100.255
+	groups: vlan
+	vlan: 100 vlanproto: 802.1q vlanpcp: 0 parent interface: lagg0
+	media: Ethernet autoselect
+	status: active
+	nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL>
+bridge0: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=0
+	ether 58:9c:fc:10:ff:aa
+	inet 203.0.113.1 netmask 0xffffff00 broadcast 203.0.113.255
+	id 00:00:00:00:00:00 priority 32768 hellotime 2 fwddelay 15
+	maxage 20 holdcnt 6 proto rstp maxaddr 2000 timeout 1200
+	root id 00:00:00:00:00:00 priority 32768 ifcost 0 port 0
+	member: epair0a flags=143<LEARNING,DISCOVER,AUTOEDGE,AUTOPTP>
+	        ifmaxaddr 0 port 8 priority 128 path cost 2000
+	member: igb1 flags=143<LEARNING,DISCOVER,AUTOEDGE,AUTOPTP>
+	        ifmaxaddr 0 port 2 priority 128 path cost 20000
+	groups: bridge
+	nd6 options=9<PERFORMNUD,IFDISABLED>
+epair0a: flags=1008943<UP,BROADCAST,RUNNING,PROMISC,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=8<VLAN_MTU>
+	ether 02:1a:2b:3c:4d:0a
+	groups: epair
+	media: Ethernet 10Gbase-T (10Gbase-T <full-duplex>)
+	status: active
+	nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL>
+wg0: flags=10080c1<UP,RUNNING,NOARP,MULTICAST,LOWER_UP> metric 0 mtu 1420
+	options=80000<LINKSTATE>
+	inet 10.8.0.1 netmask 0xffffff00
+	groups: wg
+	nd6 options=101<PERFORMNUD,NO_DAD>
+wlan0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> metric 0 mtu 1500
+	options=0
+	ether 34:e1:2d:aa:bb:cc
+	inet 192.0.2.50 netmask 0xffffff00 broadcast 192.0.2.255
+	groups: wlan
+	ssid Example channel 36 (5180 MHz 11a) bssid 00:11:22:33:44:55
+	regdomain FCC country US authmode WPA2/802.11i privacy ON
+	media: IEEE 802.11 Wireless Ethernet OFDM/54Mbps mode 11a
+	status: associated
+tun0: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> metric 0 mtu 1500
+	options=80000<LINKSTATE>
+	inet 10.9.0.2 --> 10.9.0.1 netmask 0xffffffff
+	groups: tun
+	nd6 options=101<PERFORMNUD,NO_DAD>
+	Opened by PID 1234
+gif0: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> metric 0 mtu 1280
+	options=80000<LINKSTATE>
+	tunnel inet 192.0.2.10 --> 192.0.2.20
+	inet6 2001:db8:1::1 --> 2001:db8:1::2 prefixlen 128
+	groups: gif
+pflog0: flags=0<> metric 0 mtu 33152
+	options=0
+	groups: pflog

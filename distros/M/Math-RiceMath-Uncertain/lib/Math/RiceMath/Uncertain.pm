@@ -2,7 +2,7 @@ package Math::RiceMath::Uncertain;
 use strict;
 use warnings;
 use Exporter 'import';
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 use Math::RiceMath::Uncertain::Error;
 use Math::RiceMath::Uncertain::Uncertain
     qw(covariance correlation covariance_matrix correlated_values erf erfc gamma);
@@ -24,7 +24,7 @@ Math::RiceMath::Uncertain - calculate with measured values and their uncertainti
 
 =head1 VERSION
 
-Version v0.1.1.
+Version v0.1.2.
 
 =head1 SYNOPSIS
 

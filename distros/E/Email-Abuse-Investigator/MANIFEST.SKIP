@@ -71,6 +71,7 @@ Email-.*
 typescript
 mutation.json
 ^xt/
+^docs/
 CLAUDE.md
 \.claude
 \.circleci

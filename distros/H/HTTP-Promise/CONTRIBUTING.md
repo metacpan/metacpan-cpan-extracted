@@ -1,7 +1,7 @@
 ## How to contribute
  
 Thank you for considering contributing to this distribution.
-I welcome any contribution to HTTP::Promise, including, but not limited to bug reports, feature requests, general comments, and patches.
+I welcome any contribution to HTTP::Promise::Message, including, but not limited to bug reports, feature requests, general comments, and patches.
 
 Feel free to clone it from its gitlab repository at <https://gitlab.com/deguest/HTTP-Promise> and issue a pull request.
 
@@ -43,7 +43,7 @@ Issues are currently reported using CPAN [bug tracker](https://gitlab.com/degues
 
 ## More information
 
-Please refer to the [README](https://metacpan.org/source/JDEGUEST/HTTP-Promise-v0.7.5/README.md)
+Please refer to the [README](https://metacpan.org/source/JDEGUEST/HTTP-Promise-Message-v0.3.4/README.md)
 
 ## Author
 

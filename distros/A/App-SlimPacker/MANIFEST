@@ -3,6 +3,7 @@ bin/slimpack
 Changes
 lib/App/SlimPacker.pm
 lib/App/SlimPacker/Minify.pm
+lib/App/SlimPacker/Trace.pm
 LICENSE
 Makefile.PL
 MANIFEST
@@ -14,6 +15,7 @@ t/lib/ShellQuote.pm
 t/minify-cli.t
 t/minify-module.t
 t/minify.t
+t/rename-imported.t
 t/rewrite.t
 t/syntax.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

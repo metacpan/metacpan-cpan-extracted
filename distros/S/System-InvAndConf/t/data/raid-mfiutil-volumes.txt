@@ -1,0 +1,4 @@
+mfi0 Volumes:
+  Id     Size    Level   Stripe  State   Cache   Name
+ mfid0 (  278G) RAID-1      64K OPTIMAL Writes   
+ mfid1 ( 1117G) RAID-10    256K PARTIALLY DEGRADED Disabled data

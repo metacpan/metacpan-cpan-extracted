@@ -5,7 +5,7 @@ use warnings;
 use Exporter 'import';
 use Math::BigInt;
 use Math::RiceMath::Sequences::Error ();
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(euler_transform inverse_euler_transform);
 my $MIN = Math::BigInt->new(2)->bpow(127)->bneg;
 my $MAX = $MIN->copy->bneg->bdec;

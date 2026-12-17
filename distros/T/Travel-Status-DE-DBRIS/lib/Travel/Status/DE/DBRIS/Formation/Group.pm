@@ -8,7 +8,7 @@ use utf8;
 use parent 'Class::Accessor';
 use List::Util qw(uniq);
 
-our $VERSION = '0.40';
+our $VERSION = '0.41';
 
 Travel::Status::DE::DBRIS::Formation::Group->mk_ro_accessors(
 	qw(designation name train_no train_type description desc_short destination has_sectors model series start_percent end_percent)
@@ -28,7 +28,7 @@ my %ice_name = (
 	106  => 'Itzehoe',
 	107  => 'Plattling',
 	108  => 'Lichtenfels',
-	109	 => 'Lüneburg',
+	109  => 'Lüneburg',
 	110  => 'Gelsenkirchen',
 	111  => 'Nürnberg',
 	112  => 'Memmingen',
@@ -273,8 +273,10 @@ my %ice_name = (
 	8020 => 'Amsterdam',
 	8022 => 'Waldecker Land',
 	8029 => 'Europa/Europe',
+	8035 => 'Arnhem',
 	8052 => '#45 Halfway. Full Speed',
 	8055 => 'Europa/Europe',
+	8059 => 'Limburg an der Lahn',
 	9006 => 'Martin Luther',
 	9009 => 'Cottbus/Chóśebuz',
 	9018 => 'Freistaat Bayern',
@@ -283,11 +285,13 @@ my %ice_name = (
 	9028 => 'Freistaat Sachsen',
 	9041 => 'Baden-Württemberg',
 	9046 => 'Female ICE',
+	9047 => 'Bergen auf Rügen',
 	9048 => 'Karlsruhe',
 	9050 => 'Metropole Ruhr',
 	9201 => 'Hannover',
 	9202 => 'Schleswig-Holstein',
 	9203 => 'Stendal',
+	9204 => 'Marburg/Lahn',
 	9205 => 'Biosphärengebiet Schwäbische Alb',
 	9206 => 'Dessau',
 	9207 => 'Altenbeken',
@@ -300,10 +304,12 @@ my %ice_name = (
 	9220 => 'Steiermark',
 	9222 => 'Quedlinburg',
 	9223 => '75 Jahre Bundespolizei',
+	9224 => 'Homburg/Saar',
 	9226 => 'Schwäbisch Hall',
 	9228 => 'Potsdam',
 	9229 => 'Zwickau',
 	9230 => 'Kassel',
+	9231 => 'Bitterfeld-Wolfen',
 	9232 => 'Mannheim',
 	9233 => 'Riesa',
 	9234 => 'Ruhr',
@@ -352,10 +358,15 @@ my %model_name = (
 	'430'      => ['BR 430'],
 	'1440'     => [ 'Coradia Continental', 'BR 1440' ],
 	'440'      => [ 'Coradia Continental', 'BR 440' ],
-	'442'      => [ 'Talent 2',            'BR 442' ],
+	'442'      => [ 'TALENT 2',            'BR 442' ],
+	'6442'     => [ 'TALENT 3',            'BR 6442' ],
+	'8442'     => [ 'TALENT 3',            'BR 8442' ],
 	'445'      => [ 'Twindexx Vario',      'BR 445' ],
 	'446'      => [ 'Twindexx Vario',      'BR 446' ],
 	'445446'   => [ 'Stadler KISS',        'BR 445' ],
+	'452'      => [ 'RegioCitadis',        'BR 452' ],
+	'455'      => [ 'CAF NEXIO',           'BR 455' ],
+	'460'      => [ 'Desiro ML',           'BR 460' ],
 	'462'      => [ 'Desiro HC',           'BR 462' ],
 	'463'      => [ 'Mireo',               'BR 463' ],
 	'464'      => [ 'Mireo Smart',         'BR 464' ],
@@ -363,8 +374,12 @@ my %model_name = (
 	'501'      => [ 'SMILE',               'RABe 501' ],
 	'503'      => [ 'Astoro',              'RABe 503' ],
 	'526'      => [ 'FLIRT Akku',          'BR 526' ],
+	'557'      => [ 'CAF Civity',          'BR 557' ],
 	'563'      => [ 'Mireo Plus B',        'BR 563' ],
+	'564'      => [ 'Mireo Smart Plus B',  'BR 564' ],
+	'609'      => [ 'Integral',            'BR 609' ],
 	'612'      => [ 'RegioSwinger',        'BR 612' ],
+	'615'      => [ 'Itino',               'BR 615' ],
 	'620'      => [ 'LINT 81',             'BR 620' ],
 	'622'      => [ 'LINT 54',             'BR 622' ],
 	'623'      => [ 'LINT 41',             'BR 623' ],
@@ -376,8 +391,11 @@ my %model_name = (
 	'642'      => [ 'Desiro Classic',      'BR 642' ],
 	'643'      => [ 'TALENT',              'BR 643' ],
 	'644'      => [ 'TALENT',              'BR 644' ],
+	'646'      => [ 'Stadler GTW',         'BR 646' ],
 	'648'      => [ 'LINT 41',             'BR 648' ],
 	'650'      => [ 'Regio-Shuttle RS1',   'BR 650' ],
+	'4746'     => [ 'Desiro ML',           'BR 4746' ],
+	'4748'     => [ 'Desiro ML',           'BR 4748' ],
 	'IC2.TWIN' => ['IC 2 Twindexx'],
 	'IC2.KISS' => ['IC 2 KISS'],
 );
@@ -499,9 +517,14 @@ sub parse_model {
 		'1440'     => 0,
 		'440'      => 0,
 		'442'      => 0,
+		'6442'     => 0,
+		'8442'     => 0,
 		'445'      => 0,
 		'446'      => 0,
 		'445446'   => 0,
+		'452'      => 0,
+		'455'      => 0,
+		'460'      => 0,
 		'462'      => 0,
 		'463'      => 0,
 		'464'      => 0,
@@ -509,8 +532,12 @@ sub parse_model {
 		'501'      => 0,
 		'503'      => 0,
 		'526'      => 0,
+		'557'      => 0,
 		'563'      => 0,
+		'564'      => 0,
+		'609'      => 0,
 		'612'      => 0,
+		'615'      => 0,
 		'620'      => 0,
 		'622'      => 0,
 		'623'      => 0,
@@ -522,8 +549,11 @@ sub parse_model {
 		'642'      => 0,
 		'643'      => 0,
 		'644'      => 0,
+		'646'      => 0,
 		'648'      => 0,
 		'650'      => 0,
+		'4746'     => 0,
+		'4748'     => 0,
 		'IC2.TWIN' => 0,
 		'IC2.KISS' => 0,
 	);
@@ -631,10 +661,36 @@ sub parse_model {
 			{
 				$ml{'440'}++;
 			}
+			elsif ($carriage->model4 eq '6442'
+				or $carriage->model4 eq '6443'
+				or $carriage->model4 eq '6843' )
+			{
+				$ml{'6442'}++;
+			}
+			elsif ($carriage->model4 eq '8442'
+				or $carriage->model4 eq '8443'
+				or $carriage->model4 eq '8843' )
+			{
+				$ml{'8442'}++;
+			}
 			elsif ($carriage->model == 442
-				or $carriage->model == 443 )
+				or $carriage->model == 443
+				or $carriage->model == 843 )
 			{
 				$ml{'442'}++;
+			}
+			elsif ( $carriage->model == 452 ) {
+				$ml{'452'}++;
+			}
+			elsif ($carriage->model == 455
+				or $carriage->model == 456 )
+			{
+				$ml{'455'}++;
+			}
+			elsif ($carriage->model == 460
+				or $carriage->model == 860 )
+			{
+				$ml{'460'}++;
 			}
 			elsif ($carriage->model == 462
 				or $carriage->model == 862 )
@@ -664,11 +720,23 @@ sub parse_model {
 			elsif ( $carriage->model == 526 ) {
 				$ml{'526'}++;
 			}
+			elsif ( $carriage->model == 557 ) {
+				$ml{'557'}++;
+			}
 			elsif ( $carriage->model == 563 ) {
 				$ml{'563'}++;
 			}
+			elsif ( $carriage->model == 564 ) {
+				$ml{'564'}++;
+			}
+			elsif ( $carriage->model == 609 ) {
+				$ml{'609'}++;
+			}
 			elsif ( $carriage->model == 612 ) {
 				$ml{'612'}++;
+			}
+			elsif ( $carriage->model == 615 ) {
+				$ml{'615'}++;
 			}
 			elsif ( $carriage->model == 620 or $carriage->model == 621 ) {
 				$ml{'620'}++;
@@ -703,11 +771,24 @@ sub parse_model {
 			elsif ( $carriage->model == 644 or $carriage->model == 944 ) {
 				$ml{'644'}++;
 			}
+			elsif ( $carriage->model == 646 or $carriage->model == 946 ) {
+				$ml{'646'}++;
+			}
 			elsif ( $carriage->model == 648 ) {
 				$ml{'648'}++;
 			}
 			elsif ( $carriage->model == 650 ) {
 				$ml{'650'}++;
+			}
+			elsif ($carriage->model4 eq '4746'
+				or $carriage->model4 eq '7046' )
+			{
+				$ml{'4746'}++;
+			}
+			elsif ($carriage->model4 eq '4748'
+				or $carriage->model4 eq '7048' )
+			{
+				$ml{'4748'}++;
 			}
 			elsif ( $self->train_type eq 'IC' and $carriage->model == 110 ) {
 				$ml{'IC2.KISS'}++;

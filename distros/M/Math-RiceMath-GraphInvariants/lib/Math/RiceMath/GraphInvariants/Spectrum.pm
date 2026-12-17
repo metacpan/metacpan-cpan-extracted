@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use Exporter                               qw(import);
 use Math::RiceMath::GraphInvariants::Error ();
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(adjacency_spectrum laplacian_spectrum signless_laplacian_spectrum
     normalized_laplacian_spectrum);
 

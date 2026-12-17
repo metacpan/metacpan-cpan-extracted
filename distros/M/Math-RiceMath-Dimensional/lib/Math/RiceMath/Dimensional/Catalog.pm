@@ -7,7 +7,7 @@ use Exporter qw(import);
 use Math::RiceMath::Dimensional::Error;
 use Math::RiceMath::Dimensional::Dimension;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(catalog find);
 
 package Math::RiceMath::Dimensional::Catalog::Factor;    ## no critic (Modules::ProhibitMultiplePackages) -- Keep the types in the catalog module.

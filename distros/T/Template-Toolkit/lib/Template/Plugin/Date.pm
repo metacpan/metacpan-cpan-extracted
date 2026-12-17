@@ -30,9 +30,9 @@ use Config ();
 
 use constant HAS_SETLOCALE => $Config::Config{d_setlocale};
 
-our $VERSION = '3.106';
+our $VERSION = '3.107';
 our $FORMAT  = '%H:%M:%S %d-%b-%Y';    # default strftime() format
-our @LOCALE_SUFFIX = qw( .ISO8859-1 .ISO_8859-15 .US-ASCII .UTF-8 );
+our @LOCALE_SUFFIX = qw( .UTF-8 .ISO8859-1 .ISO_8859-15 .US-ASCII );
 
 
 #------------------------------------------------------------------------
@@ -42,7 +42,7 @@ our @LOCALE_SUFFIX = qw( .ISO8859-1 .ISO_8859-15 .US-ASCII .UTF-8 );
 sub new {
     my ($class, $context, $params) = @_;
     bless {
-        $params ? %$params : ()
+        ref $params eq 'HASH' ? %$params : ()
     }, $class;
 }
 
@@ -63,12 +63,16 @@ sub _strftime {
     my $str = POSIX::strftime( @args );
 
     # POSIX.pm now utf8-flags the output of strftime since perl 5.22
-    if ( $] < 5.022 ) {
-        require Encode;
-        Encode::_utf8_on( $str );
-    }
+    _decode_utf8_bytes($str) if $] < 5.022;
 
     return $str;
+}
+
+# Decodes $_[0] in place when it holds valid UTF-8 bytes; other bytes
+# (e.g. an ANSI code page on MSWin32) stay as they are, without the UTF-8 flag.
+sub _decode_utf8_bytes {
+    utf8::decode($_[0]);
+    return;
 }
 
 #------------------------------------------------------------------------
@@ -156,6 +160,15 @@ sub format {
         }
     }
 
+    # a locale name holds no ';', '=' or '/': those make a list of
+    # per-category settings, and a malformed list crashes some perls (5.42)
+    if ($locale && $locale =~ m{[;=/]}) {
+        return (
+            undef,
+            Template::Exception->new('date', "invalid locale: '$locale'")
+        );
+    }
+
     if ($locale) {
         # format the date in a specific locale, saving and subsequently
         # restoring the current locale.
@@ -163,19 +176,30 @@ sub format {
             ? &POSIX::setlocale(&POSIX::LC_ALL)
             : undef;
 
-        # some systems expect locales to have a particular suffix
-        for my $suffix ('', @LOCALE_SUFFIX) {
-            my $try_locale = $locale.$suffix;
-            my $setlocale = HAS_SETLOCALE
-                ? &POSIX::setlocale(&POSIX::LC_ALL, $try_locale)
-                : undef;
-            if (defined $setlocale && $try_locale eq $setlocale) {
-                $locale = $try_locale;
-                last;
+        # the locale switch affects the whole process, so an error from
+        # setlocale() or strftime() must not get past the restore below
+        eval {
+            # some systems expect locales to have a particular suffix: a
+            # bare name tries them first (macOS panics on 'en_GB'), Windows
+            # tries the bare name first, a name with a codeset tries no suffix
+            my @suffixes = $locale =~ /\./      ? ('')
+                         : $^O eq 'MSWin32'     ? ('', @LOCALE_SUFFIX)
+                         :                        (@LOCALE_SUFFIX, '');
+            for my $suffix (@suffixes) {
+                my $try_locale = $locale.$suffix;
+                my $setlocale = HAS_SETLOCALE
+                    ? &POSIX::setlocale(&POSIX::LC_ALL, $try_locale)
+                    : undef;
+                if (defined $setlocale && $try_locale eq $setlocale) {
+                    $locale = $try_locale;
+                    last;
+                }
             }
-        }
-        $datestr = _strftime($format, @date);
+            $datestr = _strftime($format, @date);
+        };
+        my $error = $@;
         &POSIX::setlocale(&POSIX::LC_ALL, $old_locale) if HAS_SETLOCALE;
+        die $error if $error;
     }
     else {
         $datestr = _strftime($format, @date);

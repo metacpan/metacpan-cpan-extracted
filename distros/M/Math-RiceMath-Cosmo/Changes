@@ -1,0 +1,12 @@
+Revision history for Math-RiceMath-Cosmo
+
+v0.1.2  2026-12-14
+    - New pages. Each function has a section in plain words with its inputs, its result, its errors and an example.
+    - No change to the functions or their results.
+
+v0.1.1  2026-12-14
+    - The version is a strict CPAN version.
+    - The loader finds the C library on Linux, macOS and Windows.
+    - The loader checks RICEMATH_COSMO_LIB, Alien::RiceMath, the share directory,
+      FFI::CheckLib, the system directories and target/release.
+    - The tests run from an unpacked tarball outside the git repository.

@@ -1,0 +1,42 @@
+# dmidecode 3.6
+Getting SMBIOS data from sysfs.
+SMBIOS 3.2.0 present.
+
+Handle 0x0027, DMI type 39, 22 bytes
+System Power Supply
+	Power Unit Group: 1
+	Location: PSU1
+	Name: PWR SPLY,750W,RDNT,DELTA
+	Manufacturer: DELL
+	Serial Number: CNDED0012345678
+	Asset Tag: Not Specified
+	Model Part Number: 0J1CTPA02
+	Revision: Not Specified
+	Max Power Capacity: 750 W
+	Status: Present, OK
+	Type: Switching
+	Input Voltage Range Switching: Auto-switch
+	Plugged: Yes
+	Hot Replaceable: Yes
+
+Handle 0x0028, DMI type 39, 22 bytes
+System Power Supply
+	Power Unit Group: 1
+	Location: PSU2
+	Name: PWR SPLY,750W,RDNT,DELTA
+	Manufacturer: DELL
+	Serial Number: Not Specified
+	Asset Tag: Not Specified
+	Model Part Number: Not Specified
+	Revision: Not Specified
+	Max Power Capacity: Unknown
+	Status: Not Present
+	Plugged: No
+	Hot Replaceable: Yes
+
+Handle 0x0029, DMI type 39, 22 bytes
+System Power Supply
+	Name: PSU
+	Manufacturer: To Be Filled By O.E.M.
+	Max Power Capacity: Unknown
+	Status: Present, Unknown

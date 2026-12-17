@@ -1,0 +1,6 @@
+tank	sharenfs	off
+tank	mountpoint	/tank
+tank/srv	sharenfs	rw=@10.0.0.0/24:host1,no_root_squash
+tank/srv	mountpoint	/tank/srv
+tank/pub	sharenfs	on
+tank/pub	mountpoint	/tank/pub

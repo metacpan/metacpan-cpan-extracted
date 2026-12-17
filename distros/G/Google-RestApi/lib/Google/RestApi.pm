@@ -1,6 +1,6 @@
 package Google::RestApi;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use Google::RestApi::Setup;
 
@@ -671,7 +671,7 @@ Please report a bug or missing api call by creating an issue at the git repo.
 
 =item
 
-Robin Murray mvsjes@cpan.org
+Robin Murray nibor.yarrum+cpan@gmail.com
 
 =back
 

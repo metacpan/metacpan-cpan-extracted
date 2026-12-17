@@ -1,0 +1,239 @@
+BSS 02:00:00:00:00:00(on phy1-sta0) -- associated
+	last seen: 117.970s [boottime]
+	TSF: 1793846313850163 usec (20762d, 02:38:33)
+	freq: 2437.0
+	beacon interval: 100 TUs
+	capability: ESS (0x0431)
+	signal: -20.00 dBm
+	last seen: 0 ms ago
+	Information elements from Probe Response frame:
+	SSID: TestNet
+	RSN:	 * Version: 1
+		 * Group cipher: CCMP
+		 * Pairwise ciphers: CCMP
+		 * Authentication suites: PSK PSK/SHA-256 SAE
+		 * Capabilities: 16-PTKSA-RC 1-GTKSA-RC MFP-capable (0x008c)
+	BSS Load:
+		 * station count: 1
+		 * channel utilisation: 0/255
+		 * available admission capacity: 0 [*32us]
+	HT capabilities:
+		Capabilities: 0x106c
+			HT20
+			SM Power Save disabled
+			RX HT20 SGI
+			RX HT40 SGI
+			No RX STBC
+			Max AMSDU length: 3839 bytes
+			DSSS/CCK HT40
+		Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+		Minimum RX AMPDU time spacing: 8 usec (0x06)
+		HT TX/RX MCS rate indexes supported: 0-15
+	HT operation:
+		 * primary channel: 6
+		 * secondary channel offset: no secondary
+		 * STA channel width: 20 MHz
+	HE capabilities:
+		HE MAC Capabilities (0x78011ac80040):
+			+HTC HE Supported
+			Trigger Frame MAC Padding Duration: 2
+			Multi-TID Aggregation Support: 7
+			BSR
+			MU Cascading
+			Ack-Enabled Aggregation
+			OM Control
+			Maximum A-MPDU Length Exponent: 3
+			A-MSDU in A-MPDU
+		HE PHY Capabilities: (0x02bfce0000000000000000):
+			HE40/2.4GHz
+			Punctured Preamble RX: 15
+			Device Class: 1
+			LDPC Coding in Payload
+			Midamble Rx Max NSTS: 1
+			NDP with 4x HE-LTF and 3.2us GI
+			STBC Tx <= 80MHz
+			STBC Rx <= 80MHz
+			Full Bandwidth UL MU-MIMO
+			Partial Bandwidth UL MU-MIMO
+		HE RX MCS and NSS set <= 80 MHz
+			1 streams: MCS 0-11
+			2 streams: MCS 0-11
+			3 streams: not supported
+			4 streams: not supported
+			5 streams: not supported
+			6 streams: not supported
+			7 streams: not supported
+			8 streams: not supported
+		HE TX MCS and NSS set <= 80 MHz
+			1 streams: MCS 0-11
+			2 streams: MCS 0-11
+			3 streams: not supported
+			4 streams: not supported
+			5 streams: not supported
+			6 streams: not supported
+			7 streams: not supported
+			8 streams: not supported
+	HE Operation:
+		HE Operation Parameters: (0x003ff4)
+			Default PE Duration: 4
+			TXOP Duration RTS Threshold: 1023
+		BSS Color: 16
+		Basic HE-MCS NSS Set: 0xfffc
+			1 streams: MCS 0-7
+			2 streams: not supported
+			3 streams: not supported
+			4 streams: not supported
+			5 streams: not supported
+			6 streams: not supported
+			7 streams: not supported
+			8 streams: not supported
+BSS 42:00:00:00:00:00(on phy1-sta0)
+	last seen: 161.624s [boottime]
+	TSF: 1793846357504086 usec (20762d, 02:39:17)
+	freq: 2437.0
+	beacon interval: 100 TUs
+	capability: ESS (0x0421)
+	signal: -20.00 dBm
+	last seen: 60 ms ago
+	BSS Load:
+		 * station count: 0
+		 * channel utilisation: 0/255
+		 * available admission capacity: 0 [*32us]
+	HT capabilities:
+		Capabilities: 0x106c
+			HT20
+			SM Power Save disabled
+			RX HT20 SGI
+			RX HT40 SGI
+			No RX STBC
+			Max AMSDU length: 3839 bytes
+			DSSS/CCK HT40
+		Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+		Minimum RX AMPDU time spacing: 8 usec (0x06)
+		HT TX/RX MCS rate indexes supported: 0-15
+	HT operation:
+		 * primary channel: 6
+		 * secondary channel offset: no secondary
+		 * STA channel width: 20 MHz
+	HE capabilities:
+		HE MAC Capabilities (0x78011ac80040):
+			+HTC HE Supported
+			Trigger Frame MAC Padding Duration: 2
+			Multi-TID Aggregation Support: 7
+			BSR
+			MU Cascading
+			Ack-Enabled Aggregation
+			OM Control
+			Maximum A-MPDU Length Exponent: 3
+			A-MSDU in A-MPDU
+		HE PHY Capabilities: (0x02bfce0000000000000000):
+			HE40/2.4GHz
+			Punctured Preamble RX: 15
+			Device Class: 1
+			LDPC Coding in Payload
+			Midamble Rx Max NSTS: 1
+			NDP with 4x HE-LTF and 3.2us GI
+			STBC Tx <= 80MHz
+			STBC Rx <= 80MHz
+			Full Bandwidth UL MU-MIMO
+			Partial Bandwidth UL MU-MIMO
+		HE RX MCS and NSS set <= 80 MHz
+			1 streams: MCS 0-11
+			2 streams: MCS 0-11
+			3 streams: not supported
+			4 streams: not supported
+			5 streams: not supported
+			6 streams: not supported
+			7 streams: not supported
+			8 streams: not supported
+		HE TX MCS and NSS set <= 80 MHz
+			1 streams: MCS 0-11
+			2 streams: MCS 0-11
+			3 streams: not supported
+			4 streams: not supported
+			5 streams: not supported
+			6 streams: not supported
+			7 streams: not supported
+			8 streams: not supported
+	HE Operation:
+		HE Operation Parameters: (0x003ff4)
+			Default PE Duration: 4
+			TXOP Duration RTS Threshold: 1023
+		BSS Color: 16
+		Basic HE-MCS NSS Set: 0xfffc
+			1 streams: MCS 0-7
+			2 streams: not supported
+			3 streams: not supported
+			4 streams: not supported
+			5 streams: not supported
+			6 streams: not supported
+			7 streams: not supported
+			8 streams: not supported
+BSS 02:00:00:00:02:00(on phy1-sta0)
+	last seen: 119.710s [boottime]
+	TSF: 1793846315590064 usec (20762d, 02:38:35)
+	freq: 5180.0
+	beacon interval: 100 TUs
+	capability: ESS (0x0031)
+	signal: -27.00 dBm
+	last seen: 0 ms ago
+	Information elements from Probe Response frame:
+	SSID: Lab5
+	RSN:	 * Version: 1
+		 * Group cipher: CCMP
+		 * Pairwise ciphers: CCMP
+		 * Authentication suites: PSK
+		 * Capabilities: 16-PTKSA-RC 1-GTKSA-RC (0x000c)
+	BSS Load:
+		 * station count: 0
+		 * channel utilisation: 31/255
+		 * available admission capacity: 0 [*32us]
+	HT capabilities:
+		Capabilities: 0x6e
+			HT20/HT40
+			SM Power Save disabled
+			RX HT20 SGI
+			RX HT40 SGI
+			No RX STBC
+			Max AMSDU length: 3839 bytes
+			No DSSS/CCK HT40
+		Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+		Minimum RX AMPDU time spacing: 8 usec (0x06)
+		HT TX/RX MCS rate indexes supported: 0-15
+	HT operation:
+		 * primary channel: 36
+		 * secondary channel offset: above
+		 * STA channel width: any
+	VHT capabilities:
+		VHT Capabilities (0x038003b2):
+			Max MPDU length: 11454
+			Supported Channel Width: neither 160 nor 80+80
+			RX LDPC
+			short GI (80 MHz)
+			TX STBC
+		VHT RX MCS set:
+			1 streams: MCS 0-9
+			2 streams: MCS 0-9
+			3 streams: MCS 0-9
+			4 streams: MCS 0-9
+			5 streams: MCS 0-9
+			6 streams: MCS 0-9
+			7 streams: MCS 0-9
+			8 streams: MCS 0-9
+		VHT RX highest supported: 0 Mbps
+		VHT TX MCS set:
+			1 streams: MCS 0-9
+			2 streams: MCS 0-9
+			3 streams: MCS 0-9
+			4 streams: MCS 0-9
+			5 streams: MCS 0-9
+			6 streams: MCS 0-9
+			7 streams: MCS 0-9
+			8 streams: MCS 0-9
+		VHT TX highest supported: 0 Mbps
+		VHT extended NSS: not supported
+	VHT operation:
+		 * channel width: 1 (80 MHz)
+		 * center freq segment 1: 42
+		 * center freq segment 2: 0
+		 * VHT basic MCS set: 0xfffc

@@ -1,0 +1,11 @@
+[music]
+path=/home/someone/Music
+comment=
+usershare_acl=Everyone:R,someone:F,
+guest_ok=y
+
+[tank_media]
+path=/tank/media
+comment=
+usershare_acl=Everyone:F,
+guest_ok=n

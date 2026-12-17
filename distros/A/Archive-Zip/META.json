@@ -4,7 +4,7 @@
       "Ned Konz <perl@bike-nomad.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "ExtUtils::MakeMaker version 7.3, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -44,7 +44,7 @@
             "IO::Handle" : "0",
             "IO::Seekable" : "0",
             "Time::Local" : "0",
-            "perl" : "5.006"
+            "perl" : "5.010"
          }
       },
       "test" : {
@@ -64,6 +64,6 @@
          "web" : "https://github.com/redhotpenguin/perl-Archive-Zip"
       }
    },
-   "version" : "1.68",
-   "x_serialization_backend" : "JSON::PP version 2.97000"
+   "version" : "1.70",
+   "x_serialization_backend" : "JSON::PP version 4.06"
 }

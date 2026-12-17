@@ -7,7 +7,7 @@ use Exporter qw(import);
 
 use Math::RiceMath::Cgt::Error;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(octal_grundy octal_period hex_grundy);
 
 my $LIMIT = 8192;    # the mex bit set holds the values 0 .. 8191

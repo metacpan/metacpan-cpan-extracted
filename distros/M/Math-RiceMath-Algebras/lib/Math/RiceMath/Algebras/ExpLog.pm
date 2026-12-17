@@ -8,7 +8,7 @@ use Math::RiceMath::Algebras::Error  qw(invalid no_value fit);
 use Math::RiceMath::Algebras::Scalar qw(scalar_type);
 use Math::RiceMath::Algebras::Cd     ();
 ## no critic (Subroutines::ProtectPrivateSubs) -- Reuse the port's checked input validation.
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(exp ln powf sin cos sinh cosh);
 
 sub _real {

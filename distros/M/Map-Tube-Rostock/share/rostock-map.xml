@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<tube name="Rostock area S-Bahn and Tram">
+  <lines>
+    <!-- Tram -->
+    <line id="HRO_1" name="1" color="#781C81"/>
+    <line id="HRO_2" name="2" color="#EF7B00"/>
+    <line id="HRO_3" name="3" color="#880600"/>
+    <line id="HRO_4" name="4" color="#D24E97"/>
+    <line id="HRO_5" name="5" color="#E2050F"/>
+    <line id="HRO_6" name="6" color="#FBBA03"/>
+    <!-- S-Bahn -->
+    <line id="HRO_S1" name="S1" color="#01998A"/>
+    <line id="HRO_S2" name="S2" color="#A60F80"/>
+    <line id="HRO_S3" name="S3" color="#AE5835"/>
+  </lines>
+  <stations>
+    <!-- 1 -->
+    <station id="hro_101" name="Mecklenburger Allee" line="HRO_1:1,HRO_5:1" link="hro_102"/>
+    <station id="hro_102" name="Elmenhorster Weg" line="HRO_1:2,HRO_5:2" link="hro_101,hro_103"/>
+    <station id="hro_103" name="Eutiner Straße" line="HRO_1:3,HRO_5:3" link="hro_102,hro_104"/>
+    <station id="hro_104" name="Rügener Straße" line="HRO_1:4,HRO_5:4" link="hro_103,hro_105"/>
+    <station id="hro_105" name="Turkuer Straße" line="HRO_1:5,HRO_5:5" link="hro_104,hro_106"/>
+    <station id="hro_106" name="Warnowallee" line="HRO_1:6,HRO_5:6" link="hro_105,hro_107"/>
+    <station id="hro_107" name="Lütten Klein Zentrum" line="HRO_1:7,HRO_5:7" link="hro_106,hro_108"/>
+    <station id="hro_108" name="Sankt Petersburger Straße" line="HRO_1:8,HRO_5:8" link="hro_107,hro_109"/>
+    <station id="hro_109" name="Helsinkier Straße" line="HRO_1:9,HRO_5:9" link="hro_108,hro_110"/>
+    <station id="hro_110" name="Fischerdorf" line="HRO_1:10,HRO_5:10" link="hro_109,hro_111"/>
+    <station id="hro_111" name="Thomas-Morus-Straße" line="HRO_1:11,HRO_5:11" link="hro_110,hro_112"/>
+    <station id="hro_112" name="Ehm-Welk-Straße" line="HRO_1:12,HRO_5:12" link="hro_111,hro_113"/>
+    <station id="hro_113" name="Bertolt-Brecht-Straße" line="HRO_1:13,HRO_5:13" link="hro_112,hro_114"/>
+    <station id="hro_114" name="Evershagen Süd" line="HRO_1:14,HRO_5:14" link="hro_113,hro_s106"/>
+    <station id="hro_s106" name="Marienehe" line="HRO_1:15,HRO_5:15,HRO_S1:6" link="hro_114,hro_116,hro_s105,hro_s107"/>
+    <station id="hro_116" name="Rahnstädter Weg" line="HRO_1:16,HRO_5:16" link="hro_117,hro_s106"/>
+    <station id="hro_117" name="Reutershagen" line="HRO_1:17,HRO_2:1,HRO_5:17" link="hro_116,hro_118"/>
+    <station id="hro_118" name="Kunsthalle" line="HRO_1:18,HRO_2:2,HRO_5:18" link="hro_117,hro_119"/>
+    <station id="hro_119" name="Heinrich-Schütz-Straße" line="HRO_1:19,HRO_2:3,HRO_5:19" link="hro_118,hro_s108"/>
+    <station id="hro_s108" name="Holbeinplatz" line="HRO_1:20,HRO_2:4,HRO_5:20,HRO_S1:8" link="hro_119,hro_121,hro_s107,hro_s109"/>
+    <station id="hro_121" name="Maßmannstraße" line="HRO_1:21,HRO_2:5,HRO_5:21" link="hro_122,hro_s108"/>
+    <station id="hro_122" name="Kabutzenhof" line="HRO_1:22,HRO_2:6,HRO_5:22" link="hro_121,hro_123"/>
+    <station id="hro_123" name="Volkstheater" line="HRO_1:23,HRO_2:7,HRO_5:23" link="hro_122,hro_124"/>
+    <station id="hro_124" name="Doberaner Platz" line="HRO_1:24,HRO_2:8,HRO_3:4,HRO_5:24,HRO_6:7" link="hro_123,hro_125,hro_209,hro_303"/>
+    <station id="hro_125" name="Kröpeliner Tor" line="HRO_1:25,HRO_4:8,HRO_5:25,HRO_6:8" link="hro_124,hro_126,hro_209"/>
+    <station id="hro_126" name="Lange Straße" line="HRO_1:26,HRO_4:9,HRO_5:26,HRO_6:9" link="hro_125,hro_127"/>
+    <station id="hro_127" name="Neuer Markt" line="HRO_1:27,HRO_4:10,HRO_5:27,HRO_6:10" link="hro_126,hro_128"/>
+    <station id="hro_128" name="Steintor IHK" line="HRO_1:28,HRO_2:15,HRO_3:11,HRO_4:11,HRO_5:28,HRO_6:11" link="hro_127,hro_129,hro_214"/>
+    <station id="hro_129" name="Gerberbruch" line="HRO_1:29,HRO_2:16,HRO_3:12,HRO_4:12" link="hro_128,hro_130"/>
+    <station id="hro_130" name="Stadthafen" line="HRO_1:30,HRO_2:17,HRO_3:13,HRO_4:13" link="hro_129,hro_131"/>
+    <station id="hro_131" name="Petridamm" line="HRO_1:31,HRO_2:18,HRO_3:14,HRO_4:14" link="hro_130,hro_132"/>
+    <station id="hro_132" name="Dierkower Damm" line="HRO_1:32,HRO_2:19,HRO_3:15,HRO_4:15" link="hro_131,hro_133"/>
+    <station id="hro_133" name="Dierkower Kreuz" line="HRO_1:33,HRO_2:20,HRO_3:16,HRO_4:16" link="hro_132,hro_134,hro_221,hro_317"/>
+    <station id="hro_134" name="Martin-Niemöller-Straße" line="HRO_1:34" link="hro_133,hro_135"/>
+    <station id="hro_135" name="Hölderlinweg" line="HRO_1:35" link="hro_134,hro_136"/>
+    <station id="hro_136" name="Friedensforum" line="HRO_1:36" link="hro_135,hro_137"/>
+    <station id="hro_137" name="Graf-Stauffenberg-Straße" line="HRO_1:37" link="hro_136,hro_138"/>
+    <station id="hro_138" name="Hafenallee" line="HRO_1:38" link="hro_137"/>
+    <!-- 2 -->
+    <station id="hro_209" name="Schröderplatz" line="HRO_2:9,HRO_3:5,HRO_4:7" link="hro_124,hro_125,hro_210"/>
+    <station id="hro_210" name="Goetheplatz" line="HRO_2:10,HRO_3:6,HRO_4:6" link="hro_209,hro_211,hro_405"/>
+    <station id="hro_211" name="Stadthalle" line="HRO_2:11,HRO_3:7,HRO_5:32,HRO_6:15" link="hro_210,hro_405,hro_s110"/>
+    <station id="hro_s110" name="Rostock Hbf" line="HRO_2:12,HRO_3:8,HRO_5:31,HRO_6:14,HRO_S1:10,HRO_S2:8,HRO_S3:9" link="hro_211,hro_213,hro_s109,hro_s207,hro_s308"/>
+    <station id="hro_213" name="Rosa-Luxemburg-Straße" line="HRO_2:13,HRO_3:9,HRO_5:30,HRO_6:13" link="hro_214,hro_s110"/>
+    <station id="hro_214" name="Paulstraße" line="HRO_2:14,HRO_3:10,HRO_5:29,HRO_6:12" link="hro_128,hro_213"/>
+    <station id="hro_221" name="Hinrichsdorfer Straße" line="HRO_2:21" link="hro_133,hro_222"/>
+    <station id="hro_222" name="Kurt-Schumacher-Ring" line="HRO_2:22" link="hro_221"/>
+    <!-- 3 -->
+    <station id="hro_301" name="Platz der Jugend" line="HRO_3:1,HRO_6:4" link="hro_603,hro_s109"/>
+    <station id="hro_s109" name="Parkstraße" line="HRO_3:2,HRO_6:5,HRO_S1:9" link="hro_301,hro_303,hro_s108,hro_s110"/>
+    <station id="hro_303" name="Saarplatz" line="HRO_3:3,HRO_6:6" link="hro_124,hro_s109"/>
+    <station id="hro_317" name="Lorenzstraße" line="HRO_3:17,HRO_4:17" link="hro_133,hro_318"/>
+    <station id="hro_318" name="Dierkow Zentrum" line="HRO_3:18,HRO_4:18" link="hro_317,hro_319"/>
+    <station id="hro_319" name="Dierkower Allee" line="HRO_3:19,HRO_4:19" link="hro_318"/>
+    <!-- 4 -->
+    <station id="hro_401" name="Campus Südstadt" line="HRO_4:1,HRO_6:20" link="hro_402"/>
+    <station id="hro_402" name="Klinikum Süd" line="HRO_4:2,HRO_6:19" link="hro_401,hro_403"/>
+    <station id="hro_403" name="Robert-Koch-Straße" line="HRO_4:3,HRO_6:18" link="hro_402,hro_404"/>
+    <station id="hro_404" name="Südstadt-Center" line="HRO_4:4,HRO_5:34,HRO_6:17" link="hro_403,hro_405,hro_535"/>
+    <station id="hro_405" name="Erich-Schlesinger-Straße" line="HRO_4:5,HRO_5:33,HRO_6:16" link="hro_210,hro_211,hro_404"/>
+    <!-- 5 -->
+    <station id="hro_535" name="Majakowskistraße" line="HRO_5:35" link="hro_404,hro_536"/>
+    <station id="hro_536" name="Lomonossowstraße" line="HRO_5:36" link="hro_535,hro_537"/>
+    <station id="hro_537" name="Charles-Darwin-Ring" line="HRO_5:37" link="hro_536,hro_538"/>
+    <station id="hro_538" name="Südblick" line="HRO_5:38" link="hro_537"/>
+    <!-- 6 -->
+    <station id="hro_601" name="Zoo" line="HRO_6:1" link="hro_602"/>
+    <station id="hro_602" name="Dr.-Lorenz-Weg" line="HRO_6:2" link="hro_601,hro_603"/>
+    <station id="hro_603" name="Thierfelder Straße" line="HRO_6:3" link="hro_301,hro_602"/>
+    <!-- S1 -->
+    <station id="hro_s101" name="Warnemünde" line="HRO_S1:1" link="hro_s102"/>
+    <station id="hro_s102" name="Warnemünde Werft" line="HRO_S1:2" link="hro_s101,hro_s103"/>
+    <station id="hro_s103" name="Lichtenhagen" line="HRO_S1:3" link="hro_s102,hro_s104"/>
+    <station id="hro_s104" name="Lütten Klein" line="HRO_S1:4" link="hro_s103,hro_s105"/>
+    <station id="hro_s105" name="Evershagen" line="HRO_S1:5" link="hro_s104,hro_s106"/>
+    <station id="hro_s107" name="Bramow" line="HRO_S1:7" link="hro_s106,hro_s108"/>
+    <!-- S2 -->
+    <station id="hro_s201" name="Güstrow" line="HRO_S2:1,HRO_S3:1" link="hro_s202,hro_s302"/>
+    <station id="hro_s202" name="Lüssow (Meckl)" line="HRO_S2:2" link="hro_s201,hro_s203"/>
+    <station id="hro_s203" name="Mistorf" line="HRO_S2:3" link="hro_s202,hro_s204"/>
+    <station id="hro_s204" name="Schwaan" line="HRO_S2:4" link="hro_s203,hro_s205"/>
+    <station id="hro_s205" name="Huckstorf" line="HRO_S2:5" link="hro_s204,hro_s206"/>
+    <station id="hro_s206" name="Pölchow" line="HRO_S2:6" link="hro_s205,hro_s207"/>
+    <station id="hro_s207" name="Papendorf" line="HRO_S2:7" link="hro_s110,hro_s206"/>
+    <!-- S3 -->
+    <station id="hro_s302" name="Priemerburg" line="HRO_S3:2" link="hro_s201,hro_s303"/>
+    <station id="hro_s303" name="Plaaz" line="HRO_S3:3" link="hro_s302,hro_s304"/>
+    <station id="hro_s304" name="Subzin-Liessow" line="HRO_S3:4" link="hro_s303,hro_s305"/>
+    <station id="hro_s305" name="Lage (Meckl)" line="HRO_S3:5" link="hro_s304,hro_s306"/>
+    <station id="hro_s306" name="Kronskamp" line="HRO_S3:6" link="hro_s305,hro_s307"/>
+    <station id="hro_s307" name="Scharstorf" line="HRO_S3:7" link="hro_s306,hro_s308"/>
+    <station id="hro_s308" name="Kavelstorf" line="HRO_S3:8" link="hro_s110,hro_s307"/>
+  </stations>
+</tube>

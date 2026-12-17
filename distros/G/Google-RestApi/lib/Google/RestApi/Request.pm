@@ -1,6 +1,6 @@
 package Google::RestApi::Request;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use Google::RestApi::Setup;
 
@@ -103,7 +103,7 @@ responses to the correct requestor.
 
 =item
 
-Robin Murray mvsjes@cpan.org
+Robin Murray nibor.yarrum+cpan@gmail.com
 
 =back
 

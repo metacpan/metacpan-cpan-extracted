@@ -15,9 +15,10 @@ use lib "$FindBin::Bin/../lib";
 # By default ('pack') drives the whole fatpack pipeline internally by calling
 # App::FatPacker's methods (no shelling out to the fatpack binary):
 #
-#   1. trace       — compile the boot script, record every module it loads
-#   2. core filter — drop core modules via Module::CoreList
-#   3. packlists   — map the surviving modules to their .packlist files
+#   1. trace       — compile the boot script (or run it, with --run) and
+#                    record every module it loads
+#   2. core filter — drop core modules via Module::CoreList, and XS modules
+#   3. packlists   — with --whole-dists, map the modules to their .packlist
 #   4. tree        — copy module sources into a (temporary) fatlib/
 #   5. bundle      — minify + inline plugins + emit the standalone script
 #
@@ -69,7 +70,7 @@ sub _load_slimpacker {
     App::SlimPacker->import(qw(process process_deps minify_file pack_string perl_switches inline_plugins module_deps plugin_search_paths collect_bundle_globals rename_module_name rename_module_path));
 }
 
-my (%resolved, %copying, %SLIMIFIED, %SLIMIFIED_DEPS, %RTEXT);
+my (%resolved, %copying, %SLIMIFIED, %SLIMIFIED_DEPS, %RTEXT, %FROM_LIB);
 
 # Lazy dependencies that are only needed when another module is in the
 # bundle: module => gate.  Moo::sification loads Moo::HandleMoose, and with it
@@ -164,35 +165,65 @@ sub cmd_pack {
     _load_slimpacker;
 
     # 1. trace (slurp from STDOUT)
-    _step("tracing $script");
-    my $trace = _trace([$script, @args]);
-    my @modules = grep { length } split /\r?\n/, $trace;
+    _step($O{run} ? "running $script" : "tracing $script");
+    my $trace = _trace([$script, @args], run => $O{run});
+    # only .pm files are modules; Config also loads Config_heavy.pl and the like
+    my @modules = grep { /\.pm\z/ } split /\r?\n/, $trace;
     my $loaded = @modules;
 
     # 2. drop core and --exclude modules (both match the "Foo::Bar" form);
-    # an --include pattern keeps a module that is core on the building perl
-    require Module::CoreList;
+    # an --include pattern keeps a module that is core on the target perl
     @modules = grep {
         my $name = _path_to_mod($_);
-        (!Module::CoreList::is_core($name) || _matches($name, $O{include}))
-            && !_matches($name, $O{exclude});
+        !_leave_out_core($name) && !_matches($name, $O{exclude});
     } @modules;
     _step(_plural($loaded, 'module'), ' loaded, ', scalar @modules, ' not core');
 
-    # 3+4. packlists -> tree, into a temp dir we throw away. Debian- and
-    # hand-installed modules have no .packlist, so any noncore dep that fatpack
-    # couldn't resolve is copied from its @INC path instead.
+    # XS modules can't load from a bundle; the target needs them installed
+    # (or, like Moo with Class::XSAccessor, the code works without them)
+    my @xs = grep { _is_xs($_) } @modules;
+    if (@xs) {
+        my %xs = map { $_ => 1 } @xs;
+        @modules = grep { !$xs{$_} } @modules;
+        warn 'slimpack: left out XS ', (@xs == 1 ? 'module' : 'modules'), ', ',
+            'install on the target if needed: ',
+            join(', ', map { _path_to_mod($_) } @xs), "\n";
+    }
+
+    # 3+4. copy the modules into a temp dir we throw away.  By default that
+    # is only the modules the trace saw load: following every use and
+    # require would also pull in optional modules the script never loads.
+    # --whole-dists copies every module in their distributions' .packlist
+    # instead, as fatpack does.  Debian- and hand-installed modules have no
+    # .packlist, so those are copied from their @INC path either way.
     my $tmp = tempdir(CLEANUP => 1);
     my $fatlib = "$tmp/fatlib";
-    my @packlists = $fp->packlists_containing(\@modules);
-    _step('copying ', _plural(scalar @packlists, 'distribution'), ' to a temp fatlib');
-    $fp->packlists_to_tree($fatlib, \@packlists);
+    # tempdir gives backslashes on Windows, but the find-based scans give /
+    # (see the tr on --lib/--fatlib at startup); the ^\Q$fatlib\E/ matches
+    # must see the same form.
+    $fatlib =~ tr{\\}{/} if $^O eq 'MSWin32';
+    local $O{traced_only} = !$O{whole_dists};
+    if ($O{whole_dists}) {
+        my @packlists = $fp->packlists_containing(\@modules);
+        _step('copying ', _plural(scalar @packlists, 'distribution'), ' to a temp fatlib');
+        $fp->packlists_to_tree($fatlib, \@packlists);
+    } else {
+        _step('copying ', _plural(scalar @modules, 'module'), ' to a temp fatlib');
+        require File::Path;
+        File::Path::mkpath($fatlib);
+    }
     # The temp fatlib is a private per-run copy assembled for this script, so
     # its modules get variable-renamed like any other bundled source; only a
     # user-supplied --fatlib stays verbatim.  Set BEFORE _bundle_unpacklisted:
     # the tree build stashes minified bodies, and they must be renamed too.
     local $O{fatlib_verbatim} = 0;
     _bundle_unpacklisted($fp, $fatlib, $_) for @modules;
+    # --include names modules the trace cannot see (the script builds their
+    # names at run time), so copy them, and what they load, from @INC too.
+    _bundle_unpacklisted($fp, $fatlib, $_, follow_deps => 1)
+        for $O{traced_only}
+            ? grep { !_is_xs(_mod_to_path($_)) } _included_modules($O{lib}, @INC)
+            : ();
 
     # 5. bundle from that temp fatlib
     local $O{fatlib} = $fatlib;
@@ -213,8 +244,43 @@ sub _mod_to_path {
     return "$mod.pm";
 }
 
+# Is MODULE core on the perl the bundle is for (--target-perl, else this one)?
+sub _is_core {
+    my ($mod) = @_;
+    require Module::CoreList;
+    return Module::CoreList::is_core($mod, undef, $O{target_perl} // $]);
+}
+
+# --target-perl as the decimal version Module::CoreList wants: 5.10, v5.10
+# and 5.10.1 are dotted (5.010, 5.010001); 5.010 and 5.010001 stay as they are.
+sub _perl_version {
+    my ($v) = @_;
+    return $v + 0 if $v =~ /^5\.\d{3,}\z/;
+    my ($major, $minor, $patch) = $v =~ /^v?(5)\.(\d{1,3})(?:\.(\d{1,3}))?\z/
+        or die "slimpack: --target-perl wants a perl version like 5.10 or 5.010, not '$v'\n";
+    return sprintf '%d.%03d%03d', $major, $minor, $patch // 0;
+}
+
+# Does the module (an %INC key like Foo/Bar.pm) have a compiled part,
+# auto/Foo/Bar/Bar.so (or .dll, .bundle), somewhere in @INC?
+sub _is_xs {
+    my ($inc) = @_;
+    require Config;
+    (my $base = $inc) =~ s/\.pm\z//;
+    (my $leaf = $base) =~ s{.*/}{};
+    my $so = "auto/$base/$leaf.$Config::Config{dlext}";
+    return scalar grep { !ref && -f "$_/$so" } @INC;
+}
+
+# Core modules are left out of the bundle, unless an --include pattern names
+# them.
+sub _leave_out_core {
+    my ($mod) = @_;
+    return _is_core($mod) && !_matches($mod, $O{include});
+}
+
 sub _bundle_unpacklisted {
-    my ($fp, $fatlib, $mod) = @_;
+    my ($fp, $fatlib, $mod, %opt) = @_;
 
     my $path = _mod_to_path($mod);
     return if $copying{$path}++;         # break cycles
@@ -222,37 +288,57 @@ sub _bundle_unpacklisted {
     if (exists $resolved{$path}) {
         $file = $resolved{$path};
     } else {
-        local @INC = ('lib', @INC);
-        my $ok = eval { require $path; 1 };
-        $file = $ok ? $INC{$path} : undef;
+        # look for the file first: requiring it would run the module here
+        ($file) = grep { -f } map { "$_/$path" } $O{lib}, grep { !ref } @INC;
+        $file //= do { local @INC = ($O{lib}, @INC); eval { require $path; $INC{$path} } };
         $resolved{$path} = $file || '';
     }
     my $target = "$fatlib/$path";
-    if ($file && -f $file && !-f $target) {
-        require File::Basename; require File::Path; require File::Copy;
-        File::Path::mkpath(File::Basename::dirname($target));
-        File::Copy::copy($file, $target)
-            or warn "slimpack: cannot copy $file: $!\n";
+    # A module that resolves from --lib is in the bundle step's own lib scan:
+    # a fatlib copy would put it in the bundle twice.  Record it instead, so
+    # the bundle step takes the --lib copy even when nothing names it
+    # statically (a traced runtime load), and still follow what it loads,
+    # which does come from @INC.
+    my $from_lib = $file && $file eq "$O{lib}/$path";
+    if ($from_lib ? !$FROM_LIB{ _path_to_mod($path) }++
+                  : ($file && -f $file && !-f $target)) {
         my $src = do { local $/; open my $fh, '<', $file or die "Cannot read $file: $!"; <$fh> };
-        _reading($path);
-        # Resolve this module's dependencies and stash its minified body now;
-        # the bundle step reuses both, so the source is parsed only once.
         my ($min, @deps);
-        if ($O{no_minify}) {
-            $min = $src;
-            @deps = module_deps($src);
+        if ($from_lib) {
+            @deps = module_deps($src)
+                unless $O{traced_only} && !$opt{follow_deps};
         } else {
-            ($min, @deps) = process_deps($src,
-                rename_vars => $O{rename_vars} && !$O{fatlib_verbatim},
-                rename_subs => 0,
-                rewrite => $O{rewrite});
+            require File::Basename; require File::Path; require File::Copy;
+            File::Path::mkpath(File::Basename::dirname($target));
+            File::Copy::copy($file, $target)
+                or warn "slimpack: cannot copy $file: $!\n";
+            _reading($path);
+            # Resolve this module's dependencies and stash its minified body
+            # now; the bundle step reuses both, so the source is parsed only
+            # once.
+            if ($O{no_minify}) {
+                $min = $src;
+                @deps = module_deps($src);
+            } else {
+                ($min, @deps) = process_deps($src,
+                    rename_vars => $O{rename_vars} && !$O{fatlib_verbatim},
+                    rename_subs => 0,
+                    rewrite => $O{rewrite});
+            }
+            $SLIMIFIED{$target} = $min;
+            $SLIMIFIED_DEPS{$target} = \@deps;
         }
-        $SLIMIFIED{$target} = $min;
-        $SLIMIFIED_DEPS{$target} = \@deps;
-        for my $dep (@deps) {
-            require Module::CoreList;
-            next if Module::CoreList::is_core($dep) && !_matches($dep, $O{include});
+        # the trace already listed every module that gets loaded, except
+        # under an --include walk (follow_deps), whose modules the trace
+        # never saw run
+        for my $dep ($O{traced_only} && !$opt{follow_deps} ? () : @deps) {
+            next if _leave_out_core($dep);
             next if _held_back($dep);
+            if ($opt{follow_deps}) {
+                _bundle_unpacklisted($fp, $fatlib, $dep, %opt)
+                    unless _is_xs(_mod_to_path($dep));
+                next;
+            }
             local $SIG{__WARN__} = sub {};
             my ($dpath) = $fp->packlists_containing([$dep]);
             _bundle_unpacklisted($fp, $fatlib, $dep) unless $dpath;
@@ -295,12 +381,14 @@ sub cmd_trace {
 # only compiles the script (with --lib on @INC, as the bundle has it), so
 # any failure means it does not compile.
 # With output (a Trace target such as '>&STDERR') the list goes there;
-# without, it is returned.
+# without, it is returned.  With run, the script runs instead (see
+# _run_trace).
 sub _trace {
     my ($args, %opt) = @_;
     my ($script) = @$args;
     die "slimpack: missing boot script\n" unless defined $script && length $script;
     die "slimpack: Cannot read $script: $!\n" unless open my $probe, '<', $script;
+    return _run_trace($args) if $opt{run};
     local $ENV{PERL5OPT} = join ' ', ($ENV{PERL5OPT} || ()),
         '-MApp::FatPacker::Trace=' . join ',', $opt{output} || '>&STDOUT', @{ $opt{use} || [] };
     # the bundle resolves modules from --lib, so the trace must see it too
@@ -309,6 +397,33 @@ sub _trace {
     my $list = '';
     if ($opt{output}) { system $cmd } else { $list = `$cmd` }
     die "slimpack: $script does not compile (see above), nothing was written\n" if $?;
+    return $list;
+}
+
+# --run: run the script with App::SlimPacker::Trace, which lists every
+# module loaded by the time it ends, so modules loaded at runtime (Moo
+# loads its generators on the first `has`) are packed too.  The script's
+# own output goes to STDERR, so it can't mix with a bundle written to
+# STDOUT.  A non-zero exit is only a warning: --help and the like often
+# exit 1 after loading everything.
+sub _run_trace {
+    my ($args) = @_;
+    my ($script) = @$args;
+    (my $own_lib = $INC{'App/SlimPacker.pm'}) =~ s{[/\\]App[/\\]SlimPacker\.pm\z}{};
+    require File::Temp;
+    my ($fh, $list_file) = File::Temp::tempfile(UNLINK => 1);
+    close $fh;
+    local $ENV{SLIMPACK_TRACE} = $list_file;
+    my $cmd = join ' ', (map { _shell_quote($_) }
+        $^X, '-I' . File::Spec->rel2abs($O{lib}), "-I$own_lib",
+        '-MApp::SlimPacker::Trace', @$args), '1>&2';
+    system $cmd;
+    warn "slimpack: $script exited with status ", $? >> 8,
+        " while running; packing what it loaded\n" if $?;
+    open $fh, '<', $list_file or die "slimpack: Cannot read $list_file: $!\n";
+    my $list = do { local $/; <$fh> };
+    die "slimpack: $script ended without listing its modules"
+        . " (exec and POSIX::_exit skip END blocks)\n" unless length $list;
     return $list;
 }
 
@@ -483,6 +598,15 @@ sub _decide_bundle_set {
     my @paths_to_bundle;
     if ($O{bundle_lib_all}) {
         $RTEXT{'--boot--'} = $boot_text;
+        # --include modules live outside --lib, so the lib scan never sees
+        # them: copy them, and what they load, into the fatlib and rescan.
+        if (my @inc = grep { !_is_xs(_mod_to_path($_)) }
+                      _included_modules($lib, $fatlib, @INC)) {
+            my $fp = _load_fatpacker;
+            _bundle_unpacklisted($fp, $fatlib, $_, follow_deps => 1) for @inc;
+            my %have = map { $_ => 1 } @$pm_files;
+            push @$pm_files, grep { !$have{$_}++ } _collect_pm_files('', $fatlib);
+        }
         @paths_to_bundle = sort @$pm_files;
         $main = $O{no_minify} ? $boot_text : process($boot_text, rewrite => $O{rewrite});
     } else {
@@ -547,16 +671,14 @@ sub _decide_bundle_set {
             return if _held_back($mod);
             return if $seen{$mod}++;
             return if $inlined_finder{$mod};
-            require Module::CoreList;
-            # An --include pattern overrides the core cut: core on the building
-            # perl says nothing about the (possibly older) target perl.
-            return if Module::CoreList::is_core($mod)
-                   && !_matches($mod, $O{include});
+            return if _leave_out_core($mod);
             my $path = $lib_path{$mod};
             if (!defined $path) {
                 if ($fatlib_mod{$mod}) {
                     return;
                 }
+                # not traced, so the script doesn't load it
+                return if $O{traced_only};
                 # Module has no .packlist (Debian/hand-installed): copy it from
                 # @INC into the fatlib so it still gets bundled.
                 my $fp = _load_fatpacker;
@@ -606,6 +728,10 @@ sub _decide_bundle_set {
             }
         }
         $enqueue->($_) for _included_modules($lib, $fatlib, @INC);
+        # Modules the pack step resolved from --lib were not copied into the
+        # temp fatlib; name them here so a traced runtime load that nothing
+        # references statically is still bundled.
+        $enqueue->($_) for sort keys %FROM_LIB;
         _release_gated(sub {
             my ($mod) = @_;
             return $fatlib_mod{$mod} || -f "$fatlib/" . _mod_to_path($mod)
@@ -613,9 +739,8 @@ sub _decide_bundle_set {
         }, $enqueue);
         if (@unresolved) {
             my @genuine;
-            require Module::CoreList;
             for my $mod (@unresolved) {
-                push @genuine, $mod unless Module::CoreList::is_core(_path_to_mod($mod));
+                push @genuine, $mod unless _is_core(_path_to_mod($mod));
             }
             if (@genuine) {
                 warn "slimpack: unresolved dependencies: @genuine\n";
@@ -627,6 +752,27 @@ sub _decide_bundle_set {
     my %in = map { $_ => 1 } grep { !_matches($_, $O{exclude}) } values %mod_of;
     @paths_to_bundle = grep { !_dropped($mod_of{$_}, \%in) } @paths_to_bundle;
     return ($main, @paths_to_bundle);
+}
+
+# The @EXPORT/@EXPORT_OK names of modules the bundle uses but does not carry
+# (core, --exclude, XS): their imports land in bundled packages at run time,
+# where a generated short name must not collide with them.  Loading each
+# module is how its exports are found; the packed script loads these modules
+# at run time anyway, and one it cannot load is skipped.
+sub _foreign_export_names {
+    my (@mods) = @_;
+    my @names;
+    for my $mod (@mods) {
+        next unless $mod =~ /^[A-Za-z_]\w*(?:::\w+)*\z/;
+        my $path = _mod_to_path($mod);
+        local $SIG{__WARN__} = sub {};
+        next unless eval { require $path; 1 };
+        no strict 'refs';
+        push @names, grep { /^[A-Za-z_]\w*\z/ }
+                     map { (my $n = $_) =~ s/^&//; $n }
+                     @{"${mod}::EXPORT"}, @{"${mod}::EXPORT_OK"};
+    }
+    return @names;
 }
 
 # Bundle-aware re-minify.  --rewrite renames `our` package globals too;
@@ -654,8 +800,15 @@ sub _reminify_bundle {
             }
         } @$paths;
         push @srcs, $RTEXT{'--boot--'} if defined $RTEXT{'--boot--'};
+        # --include is for modules loaded by a name built at run time, which
+        # no rewrite can follow, so they keep their package names.
+        my @keep = grep { _matches($_, $O{include}) }
+                   map  { _path_to_mod($meta->{$_}{inc_key}) } @$paths;
         ($gmap, $glex, $gsubs, $gmods) = collect_bundle_globals(@srcs,
-            { rename_exports => $O{rename_exports} });
+            { rename_exports => $O{rename_exports},
+              keep_module_names => \@keep,
+              ($O{rename_subs} || $O{rename_vars}
+                  ? (foreign_exports => \&_foreign_export_names) : ()) });
         # --no-rename-vars / --no-rename-subs mean OFF for the bundle maps too:
         # applying them anyway renames declarations whose readers (interpolated,
         # cross-package, export-protocol) keep the old name.
@@ -821,7 +974,7 @@ sub _emit_bundle {
         close $fh;
         chmod 0755, $O{output};
     }
-    _step('wrote ', $O{output} eq '-' ? 'the bundle' : $O{output}, ' (', _size(length $out), ')');
+    _step('wrote ', $O{output} eq '-' ? 'the bundle' : $O{output}, ' (', _size(length $out), ') with the loading code');
 }
 
 # Loader for compressed bundles.  Only the head differs between base64
@@ -887,9 +1040,9 @@ sub _usage {
     return <<'USAGE';
 slimpack — build a fatpacked, minified standalone Perl script.
 
-By default ('pack') runs the whole pipeline by calling App::FatPacker:
-trace the script, drop core modules, resolve packlists, copy to a temp
-fatlib, then minify + inline plugins and emit the standalone script.
+By default ('pack') runs the whole pipeline: trace the script, drop core
+and XS modules, copy the rest to a temp fatlib, then minify + inline
+plugins and emit the standalone script.
 
 Usage: slimpack [OPTIONS] [COMMAND]
 
@@ -930,6 +1083,12 @@ Options (pack and bundle):
                        own; without one, #!/usr/bin/env perl)
   --no-inline-plugins  keep Module::Pluggable as a runtime dependency
   --bundle-lib-all     include every .pm under --lib, even if unreferenced
+  --run                trace by running the script, so modules it loads at
+                       runtime are packed too (pack only)
+  --whole-dists        pack every module in the distributions the script
+                       uses, not only the ones it loads (pack only)
+  --target-perl VER    leave out only modules that are core on perl VER
+                       (default: the perl running slimpack), e.g. 5.10
   --include MODULE     also bundle MODULE (repeatable; * and ? are wildcards)
   --exclude MODULE     never bundle MODULE (repeatable; * and ? are wildcards)
   -m/-M/-e/-E          build the boot program from perl-binary switches
@@ -965,6 +1124,9 @@ if (@ARGV && $ARGV[0] =~ /^(?:pack|trace|packlists-for|tree|bundle|minify)$/) {
 # pack and bundle. trace / packlists-for / tree / minify parse their own.
 %O = (lib => 'lib', fatlib => 'fatlib', output => 'a.out',
        inline_plugins => 1, no_minify => 0, bundle_lib_all => 0,
+       whole_dists => 0,  # default: only the modules the trace saw load
+       run => 0,          # trace by running the script, not just compiling
+       target_perl => undef,  # default: the perl running slimpack
        rename_vars => 1, rename_subs => 1, rewrite => 0, compress => 1,
        binary => undef,   # default: follow compress; --no-binary forces base64
        shebang => undef,  # default: the boot script's own, else env perl
@@ -991,6 +1153,9 @@ if ($subcmd eq 'pack' or $subcmd eq 'bundle') {
         'shebang=s'         => \$O{shebang},
         'no-inline-plugins' => sub { $O{inline_plugins} = 0 },
         'bundle-lib-all'    => \$O{bundle_lib_all},
+        'whole-dists!'      => \$O{whole_dists},
+        'run!'              => \$O{run},
+        'target-perl=s'     => \$O{target_perl},
         'include=s@'        => $O{include},
         'exclude=s@'        => $O{exclude},
         'm=s@'              => $O{m},
@@ -1004,6 +1169,7 @@ if ($subcmd eq 'pack' or $subcmd eq 'bundle') {
     if ($help) { print _usage(); exit 0; }
     $O{tty} = -t STDERR;
     $O{progress} //= $O{tty};
+    $O{target_perl} = _perl_version($O{target_perl}) if defined $O{target_perl};
     die "slimpack: --binary needs compression; drop --no-compress\n"
         if $O{binary} && !$O{compress};
     $O{binary} //= $O{compress};
@@ -1062,11 +1228,16 @@ slimpack - build a fatpacked, minified standalone Perl script
 
 =head1 DESCRIPTION
 
-By default (C<pack>) slimpack drives the whole fatpack pipeline internally by
-calling App::FatPacker's methods: it traces the boot script, drops core modules
-with Module::CoreList, resolves their packlists, copies the module sources into
-a temporary fatlib, then minifies and inlines plugins and emits a single
-standalone C<#!/usr/bin/perl> script.
+By default (C<pack>) slimpack traces the boot script to see which modules
+it loads, leaves out core and XS modules, copies the rest into a temporary
+fatlib, then minifies and inlines plugins and emits a single standalone
+C<#!/usr/bin/perl> script.
+
+The trace only compiles the script, so it sees what the script loads at
+compile time.  A module loaded later, while the script runs, is missed.
+Moo does that the first time C<has> and C<new> run.  For those scripts,
+use C<--run>, which runs the script once and packs everything it loaded,
+or name the modules with C<--include>.
 
 Each pipeline step is also exposed as its own subcommand with the same arguments
 as fatpack, so the individual steps can be run by hand.
@@ -1233,13 +1404,44 @@ Keep Module::Pluggable as a runtime dependency instead of inlining plugins.
 Include every C<.pm> under --lib, even if not referenced. By default only
 statically-reachable lib modules are bundled; fatlib is always fully included.
 
+=item --run
+
+Trace by running the script instead of only compiling it, so modules it
+loads while running are packed too.  Arguments after the script are passed
+to it; put C<--> before the script so slimpack doesn't read them as its own
+options:
+
+    slimpack --run -- script.pl --dry-run
+
+Its output goes to STDERR.  If it exits non-zero, slimpack warns and packs
+what it loaded.  Only use C<--run> with a script that is safe to run, and
+pass arguments that make it take the code paths you want packed.
+
+=item --whole-dists
+
+Pack every module in the distributions the script uses, not only the ones
+it loads, as L<App::FatPacker> does.  This covers modules a distribution
+loads later at runtime, at the cost of a bigger bundle: a script using
+Mojo::URL gets all of Mojolicious.
+
+=item --target-perl VERSION
+
+Leave out only the modules that are core on perl VERSION, such as C<5.10>
+or C<5.010>.  The default is the perl running slimpack.  Modules become
+core over time; JSON::PP, for example, is core from perl 5.14, so a bundle
+for 5.10 needs it packed:
+
+    slimpack --target-perl 5.10 script.pl
+
 =item --include MODULE
 
 Also bundle MODULE and what it loads, for modules the script loads in a way
 slimpack can't see, such as a plugin chosen at runtime.  Repeat it for more
 modules.  C<*> and C<?> work as wildcards, so C<--include 'DateTime::TimeZone::*'>
 takes all of them.  An included module is bundled even when the building perl
-ships it as core, for target perls that do not.
+ships it as core, for target perls that do not.  It also keeps its package
+name under C<--rename-modules>: a name the script builds at run time cannot
+follow a rename.
 
 =item --exclude MODULE
 

@@ -1,0 +1,41 @@
+<ctlportlist>
+<targ_port id="0">
+	<frontend_type>camsim</frontend_type>
+	<port_type>8</port_type>
+	<online>NO</online>
+	<port_name>camsim</port_name>
+	<physical_port>0</physical_port>
+	<virtual_port>0</virtual_port>
+	<target>naa.5000000c2d80a301</target>
+</targ_port>
+<targ_port id="1">
+	<frontend_type>iscsi</frontend_type>
+	<port_type>16</port_type>
+	<online>YES</online>
+	<port_name>iscsi</port_name>
+	<physical_port>1</physical_port>
+	<virtual_port>0</virtual_port>
+	<cfiscsi_state>1</cfiscsi_state>
+	<cfiscsi_target>iqn.2012-06.org.example:tank</cfiscsi_target>
+	<ctld_portal_group_name>pg0</ctld_portal_group_name>
+	<cfiscsi_portal_group_tag>257</cfiscsi_portal_group_tag>
+	<target>iqn.2012-06.org.example:tank</target>
+	<port>iqn.2012-06.org.example:tank,t,0x0101</port>
+	<lun id="0">0</lun>
+	<lun id="1">2</lun>
+</targ_port>
+<targ_port id="2">
+	<frontend_type>iscsi</frontend_type>
+	<port_type>16</port_type>
+	<online>YES</online>
+	<port_name>iscsi</port_name>
+	<physical_port>2</physical_port>
+	<virtual_port>0</virtual_port>
+	<cfiscsi_state>1</cfiscsi_state>
+	<cfiscsi_target>iqn.2012-06.org.example:backup</cfiscsi_target>
+	<ctld_portal_group_name>default</ctld_portal_group_name>
+	<cfiscsi_portal_group_tag>258</cfiscsi_portal_group_tag>
+	<target>iqn.2012-06.org.example:backup</target>
+	<port>iqn.2012-06.org.example:backup,t,0x0102</port>
+</targ_port>
+</ctlportlist>

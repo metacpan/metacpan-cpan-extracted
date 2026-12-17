@@ -1,0 +1,15 @@
+Drive Information 
+===============================================================
+IDE Channel                        : 9
+Model Name                         : WDC WD2003FYYS-02W0B0
+Serial Number                      : WD-WMAY01234567
+Firmware Rev.                      : 01.01D02
+Disk Capacity                      : 2000.4GB
+Device Type                        : SATA(5001B4D402A1C3E9)
+Device State                       : NORMAL
+Timeout Count                      : 0
+Media Error Count                  : 0
+Device Temperature                 : 34 C
+SMART Read Error Rate              : 200(51)
+===============================================================
+GuiErrMsg<0x00>: Success.

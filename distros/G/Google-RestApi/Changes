@@ -1,5 +1,13 @@
 Revision history for Perl extension Google::RestApi.
 
+2.2.9 2026-12-16
+        - Replace the author address mvsjes@cpan.org, which bounces since
+          cpan.org email forwarding was shut down, with
+          nibor.yarrum+cpan@gmail.com in the POD and Makefile.PL.
+        - SECURITY.md: report vulnerabilities through GitHub's private
+          vulnerability reporting instead of by email, with the CPAN
+          Security Group as the fallback.
+
 2.2.8 2026-12-14
         - Fix the unit tests on systems where YAML::Any uses YAML::Syck
           (rt #176374). Test classes that never call the api record an

@@ -6,7 +6,7 @@ use Exporter qw(import);
 use overload
     q{""}    => sub { return $_[0]->message },
     fallback => 1;
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(invalid no_value fit);
 sub new { my ( $class, %fields ) = @_; return bless {%fields}, $class }
 

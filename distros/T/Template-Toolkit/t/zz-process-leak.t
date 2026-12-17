@@ -29,6 +29,20 @@ if ($@) {
     plan( skip_all => 'Test::LeakTrace not installed' );
 }
 
+# perl 5.16 (5.15.x) leaks the name of every statement label each time
+# code is compiled: a string eval of "sub { A1: { B1: { 1 } } }" leaves
+# the SVs "A1" and "B1" behind, on 5.16.3 only (none on 5.14 or 5.18).
+# Each compiled template carries labels (BLOCK, FOR1, ...), so only the
+# no_leaks_ok checks are skipped there; issue #442.
+my $PERL_LEAKS_LABELS = $] >= 5.015 && $] < 5.017;
+# perl 5.10.0 leaks the "Regexp" class-name SV of every qr// it runs
+# (fixed in 5.10.1), and Template builds qr// objects per instance; #465.
+my $PERL_LEAKS_QR = $] < 5.010001;
+my $PERL_LEAKS = $PERL_LEAKS_LABELS || $PERL_LEAKS_QR;
+my $LEAK_SKIP = $PERL_LEAKS_QR
+    ? "perl $] leaks the Regexp name of each qr// (#465)"
+    : "perl $] leaks statement labels at compile time (#442)";
+
 plan( tests => 6 );
 
 note "Searching for leak using Test::LeakTrace...";
@@ -72,7 +86,12 @@ foreach my $t (@TESTS) {
     $VARS = $t->{vars};
     ++$c;
 
-    my $no_leaks = Test::LeakTrace::no_leaks_ok( \&check_leak, "no leak when using for var$c" );
+    my $no_leaks = 1;
+    SKIP: {
+        skip $LEAK_SKIP, 1 if $PERL_LEAKS;
+        $no_leaks = Test::LeakTrace::no_leaks_ok( \&check_leak, "no leak when using for var$c" );
+    }
+    check_leak() if $PERL_LEAKS;
     is $OUT, $t->{expect}, "output matches what we expect for var$c" or diag $OUT;
 
     if ( !$no_leaks ) {

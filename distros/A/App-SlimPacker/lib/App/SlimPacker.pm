@@ -7,7 +7,7 @@ use App::SlimPacker::Minify qw(
     rename_module_name rename_module_path
 );
 use Exporter 'import';
-our $VERSION = '0.12';
+our $VERSION = '0.15';
 our @EXPORT_OK = qw(
     process process_deps minify_file name_gen needs_space
     pack_string perl_switches plugin_search_paths inline_plugins
@@ -160,35 +160,143 @@ sub inline_plugins {
 
 =head1 NAME
 
-App::SlimPacker - fatpack-style bundling helpers with PPI-based minification for standalone Perl scripts
+App::SlimPacker - pack a Perl script and its CPAN modules into one small file
 
 =head1 VERSION
 
-Version 0.12
+Version 0.15
 
 =head1 SYNOPSIS
 
-    use App::SlimPacker qw(minify_file pack_string);
+    $ cat hello.pl
+    use Path::Tiny;
+    print path("/tmp")->child("x")->basename, "\n";
 
-    # minify a module and turn it into a Perl string literal for embedding
-    my $min     = minify_file('lib/My/Module.pm');
-    my $literal = pack_string($min);    # 'package My::Module;...' or q^...^
+    $ slimpack hello.pl -o hello
+    slimpack: tracing hello.pl
+    hello.pl syntax OK
+    slimpack: 11 modules loaded, 1 not core
+    slimpack: copying 1 module to a temp fatlib
+    slimpack: found 1 module to bundle
+    slimpack: minified and renamed 1 module
+    slimpack: 1 module and the script: 127.5 KB of source
+    slimpack: minified: 20.4 KB
+    slimpack: compressed: 7.2 KB
+    slimpack: wrote hello (8.0 KB) with the loading code
+
+    $ ./hello
+    x
 
 =head1 DESCRIPTION
 
-App::SlimPacker packs a Perl script and the non-core
-modules it uses into a single file that runs on a plain perl, with nothing to
-install.  It minifies what it packs: comments, POD
-and whitespace are removed, variables, subs and package names are shortened
-consistently across the whole bundle, and the result is compressed.
+slimpack turns a Perl script and the CPAN modules it uses into one file
+that runs on a plain perl. Copy that file to a server, a container or a
+colleague's laptop and run it. Nothing needs installing.
 
-It finds the modules by compiling the script to see what it loads, and by
-following the C<use> and C<require> statements in what it finds.  It leaves
-out core modules and copies the rest from their installed locations.  Modules found with L<Module::Pluggable> are listed in
-the bundle directly, since there is no directory to scan at runtime.
+It finds what to pack by compiling the script and seeing which modules
+it loads. Only those are packed. Core modules are left out, since every
+perl has them; C<--target-perl> says which perl the bundle is for.
+Modules found with L<Module::Pluggable> are listed in the bundle
+directly, since there is no directory to scan at runtime.
 
-Most users want the L<slimpack> command.  This module holds the helpers it is
-built from, and re-exports the minifier from L<App::SlimPacker::Minify>.
+Some modules load others later, while the script runs. Moo does this the
+first time C<has> and C<new> run. For those scripts, C<slimpack --run>
+runs the script once and packs everything it loaded.
+
+The packed file is small. Comments, POD and whitespace are removed,
+variable, sub and package names are shortened across the whole bundle,
+and the result is compressed. Each module is unpacked only when the
+script loads it.
+
+Most users want the L<slimpack> command. This module holds the
+functions it is built from.
+
+=head1 COMPARISON
+
+Sizes in bytes of the same scripts packed with L<App::FatPacker>
+0.010008 and slimpack, on perl 5.40.1. The Moo script is packed with
+C<--run>. With C<--whole-dists>, slimpack packs every module in the
+distributions the script uses, like fatpack, so the Mojo::URL bundle
+holds all of Mojolicious.
+
+    Script uses      fatpack   --whole-dists   slimpack
+    Path::Tiny        139527            8226       8226
+    Moo, Try::Tiny    132828           18628      18844
+    Mojo::URL        1092071          121461      14006
+
+The same bundles, gzipped:
+
+    Script uses      fatpack   --whole-dists   slimpack
+    Path::Tiny         38821            8031       8031
+    Moo, Try::Tiny     38770           18175      18452
+    Mojo::URL         256433          118291      13690
+
+On a perl with only core modules, the fatpack and C<--whole-dists> Moo
+bundles stop with "Can't locate Sub/Quote.pm": Moo loads it at runtime,
+from another distribution.
+
+Startup in milliseconds, the median of 31 runs:
+
+    Script uses      unpacked   fatpack   --whole-dists   slimpack
+    Path::Tiny           13.8      14.5            15.3       15.4
+    Moo, Try::Tiny       15.4      16.5            17.8       17.7
+    Mojo::URL            58.7      64.6            60.3       59.3
+
+Size of the Mojo::URL bundle after each step, in bytes:
+
+    Step                                    Bytes   Options
+    modules and script concatenated         93671   --no-minify --no-compress
+    comments, POD and whitespace removed    36560   --no-compress, no renaming
+    variables renamed                       31774
+    subs renamed                            30209
+    packages renamed                        30077   --no-compress
+    compressed, base64                      17886   --no-binary
+    compressed, binary                      14012   (the default)
+
+=head1 LIMITATIONS
+
+=over
+
+=item * XS modules can't be packed, as with any fatpacker. slimpack
+leaves them out with a warning; install them on the target.
+
+=item * A module loaded while the script runs is only packed with
+C<--run>, C<--include> or C<--whole-dists>.
+
+=item * Data files that a module reads from beside itself are not packed.
+Copy them next to the bundle in the same layout; see
+L<slimpack/DATA FILES>.
+
+=item * Code that builds package or sub names at runtime (string
+C<eval>, symbolic references) may not find renamed names. Pack it with
+C<--no-rename-modules> or C<--no-rename-subs>.
+
+=back
+
+=head1 USING THE MODULE
+
+    use App::SlimPacker qw(minify_file pack_string);
+
+    print minify_file('Greet.pm'), "\n";
+    print pack_string(q{print 'hi', "\n";}), "\n";
+
+With this F<Greet.pm>:
+
+    package Greet;
+    # say hello
+    sub hello {
+        my ($name) = @_;
+        return "Hello, $name";
+    }
+    1;
+
+it prints:
+
+    package Greet;sub hello{my($c)=@_;return "Hello, $c";}1;
+    q^print 'hi', "\\n";^
+
+L<App::SlimPacker::Minify> has the minifier itself; its functions are
+re-exported here.
 
 =head1 EXPORTS
 

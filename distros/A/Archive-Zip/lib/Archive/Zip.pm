@@ -1,6 +1,6 @@
 package Archive::Zip;
 
-use 5.006;
+use 5.010;
 use strict;
 use Carp                ();
 use Cwd                 ();
@@ -10,11 +10,12 @@ use Compress::Raw::Zlib ();
 use File::Spec          ();
 use File::Temp          ();
 use FileHandle          ();
+use overload            ();
 
 use vars qw( $VERSION @ISA );
 
 BEGIN {
-    $VERSION = '1.68';
+    $VERSION = '1.70';
 
     require Exporter;
     @ISA = qw( Exporter );
@@ -478,7 +479,7 @@ sub _newFileHandle {
     my $status = 1;
     my $handle;
 
-    if (ref($fd)) {
+    if (ref($fd) && !overload::OverloadedStringify($fd)) {
         if (_ISA($fd, 'IO::Scalar') or _ISA($fd, 'IO::String')) {
             $handle = $fd;
         } elsif (_ISA($fd, 'IO::Handle') or ref($fd) eq 'GLOB') {
@@ -938,7 +939,7 @@ to read the contents of an archive:
     my $zip = Archive::Zip->new( 'xyz.zip' );
 
 If a filename argument is passed and the read fails for any
-reason, new will return undef. For this reason, it may be
+reason, new will return C<undef>. For this reason, it may be
 better to call read separately.
 
 =back
@@ -1003,7 +1004,7 @@ call it like:
 
     Archive::Zip::setErrorHandler( \&myErrorHandler );
 
-If myErrorHandler is undef, resets handler to default.
+If myErrorHandler is C<undef>, resets handler to default.
 Returns old error handler. Note that if you call Carp::carp
 or a similar routine or if you're chaining to the default
 error handler from your error handler, you may want to
@@ -1060,7 +1061,7 @@ Return a list of the (internal) file names of the zip members
 =item memberNamed( { zipName => $string } )
 
 Return ref to member whose filename equals given filename or
-undef. C<$string> must be in Zip (Unix) filename format.
+C<undef>. C<$string> must be in Zip (Unix) filename format.
 
 =item membersMatching( $regex )
 
@@ -1180,7 +1181,7 @@ that names be unique within a zip (this is not enforced).
 =item removeMember( { memberOrZipName => $memberOrName } )
 
 Remove and return the given member, or match its name and
-remove it. Returns undef if member or name does not exist in this
+remove it. Returns C<undef> if member or name does not exist in this
 Zip. No-op if member does not belong to this zip.
 
 =item replaceMember( $memberOrName, $newMember )
@@ -1189,7 +1190,7 @@ Zip. No-op if member does not belong to this zip.
     newMember => $newMember } )
 
 Remove and return the given member, or match its name and
-remove it. Replace with new member. Returns undef if member or
+remove it. Replace with new member. Returns C<undef> if member or
 name does not exist in this Zip, or if C<$newMember> is undefined.
 
 It is an (undiagnosed) error to provide a C<$newMember> that is a
@@ -1206,16 +1207,17 @@ member of the zip being modified.
     [, name => $extractedName ] } )
 
 Extract the given member, or match its name and extract it.
-Returns undef if member does not exist in this Zip. If
+Returns C<undef> if member does not exist in this Zip. If
 optional second arg is given, use it as the name of the
 extracted member. Otherwise, the internal filename of the
 member is used as the name of the extracted file or
 directory.
 If you pass C<$extractedName>, it should be in the local file
 system's format.
-If you do not pass C<$extractedName> and the internal filename traverses
-a parent directory or a symbolic link, the extraction will be aborted with
-C<AC_ERROR> for security reason.
+If you do not pass C<$extractedName> and the internal filename is absolute
+(for example F</etc/passwd>, or F<C:/x> on Windows), traverses a parent
+directory or a symbolic link, the extraction will be aborted with
+C<AZ_ERROR> for security reason.
 All necessary directories will be created. Returns C<AZ_OK>
 on success.
 
@@ -1226,7 +1228,7 @@ on success.
 
 Extract the given member, or match its name and extract it.
 Does not use path information (extracts into the current
-directory). Returns undef if member does not exist in this
+directory). Returns C<undef> if member does not exist in this
 Zip.
 If optional second arg is given, use it as the name of the
 extracted member (its paths will be deleted too). Otherwise,
@@ -1234,7 +1236,7 @@ the internal filename of the member (minus paths) is used as
 the name of the extracted file or directory. Returns C<AZ_OK>
 on success.
 If you do not pass C<$extractedName> and the internal filename is equalled
-to a local symbolic link, the extraction will be aborted with C<AC_ERROR> for
+to a local symbolic link, the extraction will be aborted with C<AZ_ERROR> for
 security reason.
 
 =item addMember( $member )
@@ -1243,8 +1245,8 @@ security reason.
 
 Append a member (possibly from another zip file) to the zip
 file. Returns the new member. Generally, you will use
-addFile(), addDirectory(), addFileOrDirectory(), addString(),
-or read() to add members.
+C<addFile()>, C<addDirectory()>, C<addFileOrDirectory()>, C<addString()>,
+or C<read()> to add members.
 
     # Move member named 'abc' to end of zip:
     my $member = $zip->removeMember( 'abc' );
@@ -1266,7 +1268,7 @@ non-directory) the size of the file.
     [, zipName => $newName, compressionLevel => $compressionLevel } ] )
 
 Append a member whose data comes from an external file,
-returning the member or undef. The member will have its file
+returning the member or C<undef>. The member will have its file
 name set to the name of the external file, and its
 desiredCompressionMethod set to COMPRESSION_DEFLATED. The
 file attributes and last modification time will be set from
@@ -1310,7 +1312,7 @@ Returns the new member.
 
 
 Append a member from the file or directory named $name. If
-$newName is given, use it for the name of the new member.
+C<$newName> is given, use it for the name of the new member.
 Will add or remove trailing slashes from $newName as needed.
 C<$name> must be in local file system format.
 The optional second argument sets the name of the archive
@@ -1337,7 +1339,7 @@ defaults.
 
 
 Returns the uncompressed data for a particular member, or
-undef.
+C<undef>.
 
     print "xyz.txt contains " . $zip->contents( 'xyz.txt' );
 
@@ -1465,6 +1467,9 @@ Returns C<AZ_OK> or error code.
     my $zipFile = Archive::Zip->new();
     my $status = $zipFile->read( '/some/FileName.zip' );
 
+This closes the file after reading. Accessing members will
+reopen the file handle as needed.
+
 =item readFromFileHandle( $fileHandle, $filename )
 
 =item readFromFileHandle( { fileHandle => $fileHandle, filename => $filename } )
@@ -1481,13 +1486,30 @@ supported, but using in-memory data is.
     my $zip2 = Archive::Zip->new();
     $status = $zip2->readFromFileHandle( $fh );
 
+See examples/avoidOpens.pl for how using readFromFileHandle 
+with overwriteAs can avoid open system calls compared to 
+using read and overwrite methods.
+
 Read zip using in-memory data (recursable):
 
     open my $fh, "<", "archive.zip" or die $!;
-    my $zip_data = do { local $.; <$fh> };
+    my $zip_data = do { local $/; <$fh> };
     my $zip = Archive::Zip->new;
     open my $dh, "+<", \$zip_data;
     $zip->readFromFileHandle ($dh);
+
+Using IO::String
+
+    # Slurp file into string
+    open my $fh, "<", "archive.zip" or die $!;
+    my $zip_data = do { local $/; <$fh> };
+    close $fh;
+    # Create IO::String handle
+    my $dataFH = IO::String->new($zip_data);
+    # Read from string handle
+    my $zip = Archive::Zip->new();
+    my $status = $zip->readFromFileHandle({fileHandle => $dataFH});
+    ...
 
 =back
 
@@ -1684,8 +1706,8 @@ a/x to f:\d\e\x
 a/b/c to f:\d\e\b\c and ignore ax/d/e and d/e
 
 If the path to the extracted file traverses a parent directory or a symbolic
-link, the extraction will be aborted with C<AC_ERROR> for security reason.
-Returns an error code or AZ_OK if everything worked OK.
+link, the extraction will be aborted with C<AZ_ERROR> for security reason.
+Returns an error code or C<AZ_OK> if everything worked OK.
 
 =back
 
@@ -1712,8 +1734,8 @@ on Win32)>. Please report problems.
 =head2 Member Class Methods
 
 Several constructors allow you to construct members without adding
-them to a zip archive. These work the same as the addFile(),
-addDirectory(), and addString() zip instance methods described above,
+them to a zip archive. These work the same as the C<addFile()>,
+C<addDirectory()>, and C<addString()> zip instance methods described above,
 but they don't add the new members to a zip.
 
 =over 4
@@ -1723,7 +1745,7 @@ but they don't add the new members to a zip.
 =item Archive::Zip::Member->newFromString( { string => $stringOrStringRef
     [, zipName => $fileName ] )
 
-Construct a new member from the given string. Returns undef
+Construct a new member from the given string. Returns C<undef>
 on error.
 
     my $member = Archive::Zip::Member->newFromString( 'This is a test' );
@@ -1734,7 +1756,7 @@ on error.
 
 =item newFromFile( { filename => $fileName [, zipName => $zipName ] } )
 
-Construct a new member from the given file. Returns undef on
+Construct a new member from the given file. Returns C<undef> on
 error.
 
     my $member = Archive::Zip::Member->newFromFile( 'xyz.txt' );
@@ -1752,7 +1774,7 @@ If given, C<$zipname> will be the name of the zip member; it must be a
 valid Zip (Unix) name. If not given, it will be converted from
 C<$directoryName>.
 
-Returns undef on error.
+Returns C<undef> on error.
 
     my $member = Archive::Zip::Member->newDirectoryNamed( 'CVS/' );
 
@@ -1841,7 +1863,7 @@ to COMPRESSION_DEFLATED.
 
 =item externalFileName()
 
-Return the member's external file name, if any, or undef.
+Return the member's external file name, if any, or C<undef>.
 
 =item fileName()
 
@@ -2053,8 +2075,8 @@ This reads the next chunk of given size from the member's
 data stream and compresses or uncompresses it as necessary,
 returning a reference to the bytes read and a status. If size
 argument is not given, defaults to global set by
-Archive::Zip::setChunkSize. Status is AZ_OK on success until
-the last chunk, where it returns AZ_STREAM_END. Returns C<(
+Archive::Zip::setChunkSize. Status is C<AZ_OK> on success until
+the last chunk, where it returns C<AZ_STREAM_END>. Returns C<(
 \$bytes, $status)>.
 
     my ( $outRef, $status ) = $self->readChunk();
@@ -2079,7 +2101,7 @@ Return true if the read has run out of data or encountered an error.
 
 =item contents()
 
-Return the entire uncompressed member data or undef in scalar
+Return the entire uncompressed member data or C<undef> in scalar
 context. When called in array context, returns C<( $string,
 $status )>; status will be AZ_OK on success:
 

@@ -1,0 +1,6 @@
+v0.1.2  2026-12-14
+    The version follows the Rust crate 0.1.2. No change to the functions or their results.
+
+v0.1.1  2026-12-14
+    Add cross-platform C library discovery.
+    Add CPAN metadata and standalone distribution tests.

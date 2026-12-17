@@ -1,0 +1,20 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {"version": [7, 4], "exit_status": 0},
+  "device": {"name": "/dev/sdd", "info_name": "/dev/sdd", "type": "scsi", "protocol": "SCSI"},
+  "scsi_vendor": "SEAGATE",
+  "scsi_product": "XS1920SE70004",
+  "model_name": "SEAGATE XS1920SE70004",
+  "serial_number": "HLJ00001",
+  "logical_block_size": 512,
+  "smart_support": {"available": true, "enabled": true},
+  "smart_status": {"passed": false},
+  "scsi_percentage_used_endurance_indicator": 12,
+  "power_on_time": {"hours": 30111, "minutes": 5},
+  "scsi_grown_defect_list": 12,
+  "scsi_error_counter_log": {
+    "read": {"total_errors_corrected": 4, "gigabytes_processed": "812345.112", "total_uncorrected_errors": 1},
+    "write": {"total_errors_corrected": 0, "gigabytes_processed": "523456.789", "total_uncorrected_errors": 0},
+    "verify": {"total_errors_corrected": 0, "gigabytes_processed": "0.000", "total_uncorrected_errors": 2}
+  }
+}

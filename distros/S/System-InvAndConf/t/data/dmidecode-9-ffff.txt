@@ -1,0 +1,18 @@
+# dmidecode 3.7
+Scanning /dev/mem for entry point.
+SMBIOS 2.6 present.
+
+Handle 0x0007, DMI type 9, 17 bytes
+System Slot Information
+	Designation: PCIE1
+	Type: PCI Express
+	Data Bus Width: 4x or x4
+	Current Usage: In Use
+	Length: Short
+	ID: 0
+	Characteristics:
+		5.0 V is provided
+		Opening is shared
+		PME signal is supported
+	Bus Address: ffff:00:1f.0
+

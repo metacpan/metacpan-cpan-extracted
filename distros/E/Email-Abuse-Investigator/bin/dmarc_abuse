@@ -1,0 +1,395 @@
+#!/usr/bin/env perl
+#
+# dmarc_abuse - turn DMARC aggregate reports into abuse reports, one for each
+# abuse desk that a forger's address belongs to.
+#
+# The reports say which addresses sent mail as my domains and failed DMARC.
+# This reads a directory of reports, groups the forgeries by abuse contact, and
+# writes X-ARF files that state who reports and what the evidence is.  It does
+# not send mail: it writes files, and the user sends them.
+#
+# The exit status is the part a cron job can act on - 0 when no forgery was
+# found, 1 when one was, 2 when the arguments cannot be used - so it can run
+# unattended over an archive of reports.
+
+use strict;
+use warnings;
+
+use File::Basename qw(basename);
+use File::Path qw(make_path);
+use File::Spec;
+use Getopt::Long qw(GetOptions);
+use Pod::Usage qw(pod2usage);
+
+use Email::Abuse::Investigator::DMARC;
+
+# getpwuid is not implemented on Windows, where the profile directory is in
+# USERPROFILE instead.
+my $home = $ENV{'HOME'} || $ENV{'USERPROFILE'}
+	|| ($^O eq 'MSWin32' ? undef : (getpwuid($<))[7])
+	|| '.';
+my $DEFAULT_DIR = $ENV{'DMARC_DIR'} || "$home/Downloads";
+
+# The names a report may have.  A reporter sends XML, and may compress it first.
+my @REPORT_PATTERNS = ('*.xml', '*.xml.gz', '*.zip');
+
+my (@dirs, @ours, $contact, $out, $xarf, $file_list, $dry_run, $help);
+GetOptions(
+	'dir|d=s'     => \@dirs,
+	'ours=s'      => \@ours,
+	'contact=s'   => \$contact,
+	'out|o=s'     => \$out,
+	'xarf=s'      => \$xarf,
+	'file-list=s' => \$file_list,
+	'dry-run'     => \$dry_run,
+	'help|h'      => \$help,
+) or pod2usage(-exitval => 2, -verbose => 0);
+pod2usage(-exitval => 0, -verbose => 1) if($help);
+
+@dirs = ($DEFAULT_DIR) unless(@dirs);
+
+$xarf = 'v3' unless(defined($xarf) && length($xarf));
+pod2usage(
+	-exitval => 2, -verbose => 0,
+	-message => "Unknown X-ARF format '$xarf': use v3, v4 or none.\n",
+) unless($xarf eq 'v3' || $xarf eq 'v4' || $xarf eq 'none');
+
+# The addresses that send my mail: the class cannot tell my mail from a forgery
+# without them, so the run stops rather than guess.
+@ours = grep { length } map { split(/[\s,]+/, $_) } @ours;
+unless(@ours) {
+	@ours = grep { length } split(/[\s,]+/, $ENV{'DMARC_EXPECTED'} // '');
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "No sending addresses: give --ours, or set DMARC_EXPECTED to one or more IPs.\n",
+	) unless(@ours);
+}
+
+$contact = $ENV{'DMARC_CONTACT'} unless(defined($contact) && length($contact));
+
+# --file-list is written, never read, so opening it destroys what is there.  A
+# mistyped path once named a report and the run emptied it, which loses the one
+# thing this programme exists to read.  The name is enough to refuse a report,
+# since an empty file is a report fetched but not yet written to, and anything
+# else already in the file was not put there by this run.
+if(defined($file_list)) {
+	my $refusal;
+	if($file_list =~ /\.(?:xml(?:\.gz)?|zip)\z/i) {
+		$refusal = 'that is the name of a report, not a list';
+	} elsif(-d $file_list) {
+		$refusal = 'it is a directory, not a file';
+	} else {
+		my $size = -s $file_list;
+		$refusal = "it already holds $size byte(s) that this run did not write" if(defined($size) && $size > 0);
+	}
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "Cannot write the file list to $file_list: $refusal.  Use an empty file, or a name that does not exist yet.\n",
+	) if(defined($refusal));
+}
+
+foreach my $dir (@dirs) {
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "Not a directory: $dir\n",
+	) unless(-d $dir);
+}
+
+my @files;
+foreach my $dir (@dirs) {
+	foreach my $pattern (@REPORT_PATTERNS) {
+		push @files, glob(File::Spec->catfile($dir, $pattern));
+	}
+}
+my %seen;
+@files = sort grep { !$seen{$_}++ } @files;
+
+my $dmarc = Email::Abuse::Investigator::DMARC->new(ours => \@ours);
+
+# A file that is not a report is passed over by name: a directory of reports
+# also holds whatever else was put there, and one bad file must not stop the
+# others being read.
+my @read;
+my ($unreadable, $reports_read) = (0, 0);
+foreach my $path (@files) {
+	my $ok = eval { $dmarc->parse_report($path); 1 };
+	unless($ok) {
+		my ($why) = split(/\n/, "$@");
+		warn 'Skipping ', basename($path), ': ', $why, "\n";
+		$unreadable++;
+		next;
+	}
+	$reports_read++;
+	push @read, File::Spec->rel2abs($path);
+}
+
+unless($reports_read) {
+	print STDERR $unreadable
+		? "$unreadable file(s) could not be read, and no report was, in: @dirs\n"
+		: "No reports found in: @dirs\n";
+	exit(2);
+}
+
+my @forgeries = $dmarc->forgeries();
+my @unknown   = $dmarc->unknown_senders();
+my @broken    = $dmarc->own_failures();
+
+my @groups = @forgeries ? $dmarc->abuse_groups() : ();
+
+my ($addresses, $messages) = (0, 0);
+foreach my $group (@groups) {
+	$addresses += scalar(@{ $group->{'ips'} });
+	$messages  += $group->{'total'};
+}
+
+my @lines;
+push @lines, sprintf('%d report(s) read, %d forging address(es), %d forged message(s).',
+	$reports_read, $addresses, $messages);
+
+if(@groups) {
+	foreach my $group (@groups) {
+		push @lines, '';
+		push @lines, sprintf('%s: %s',
+			length($group->{'org'} // '') ? $group->{'org'} : 'Owner unknown',
+			length($group->{'contact'} // '') ? $group->{'contact'} : 'no abuse contact found');
+		push @lines, sprintf('  %d address(es), %d message(s)',
+			scalar(@{ $group->{'ips'} }), $group->{'total'});
+		push @lines, '  Use the web form: ' . $group->{'form'}
+			if($group->{'form_first'} && length($group->{'form'} // ''));
+		foreach my $entry (@{ $group->{'ips'} }) {
+			my $line = sprintf('    %-16s %4d  %s',
+				$entry->{'ip'}, $entry->{'count'}, $entry->{'rdns'} // '');
+			$line =~ s{\s+\z}{};
+			push @lines, $line;
+		}
+	}
+} else {
+	push @lines, 'No forgery found.';
+}
+
+push @lines, sprintf('%d record(s) from unknown senders passed DMARC; look at them by hand.', scalar(@unknown))
+	if(@unknown);
+push @lines, sprintf('%d record(s) of our own mail failed DMARC; fix the key or the SPF record.', scalar(@broken))
+	if(@broken);
+
+# X-ARF files need a directory and an address to report from.  Both are checked
+# in a dry run too, so a run that would fail says so before cron finds out.
+my @written;
+# One X-ARF file is written for each address and forged domain.
+my %incidents = map { ("$_->{'source_ip'} $_->{'domain'}" => 1) } @forgeries;
+my $files = keys %incidents;
+
+if($xarf ne 'none' && @groups) {
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "No --out directory: there is nowhere to write the X-ARF files.\n",
+	) unless(defined($out) && length($out));
+
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "No address to report from: give --contact, or set DMARC_CONTACT.\n",
+	) unless(defined($contact) && length($contact));
+
+	if($dry_run) {
+		push @lines, sprintf('Would write %d X-ARF %s file(s) in %s.', $files, $xarf, $out);
+	} else {
+		@written = eval {
+			$dmarc->xarf(
+				'dir'     => $out,
+				'contact' => $contact,
+				'format'  => $xarf,
+				'groups'  => \@groups,
+			);
+		};
+		if(!@written && $@) {
+			my ($why) = split(/\n/, $@);
+			print STDERR "Cannot write the X-ARF files: $why\n";
+			exit(2);
+		}
+		push @lines, sprintf('Wrote %d X-ARF %s file(s) in %s.', scalar(@written), $xarf, $out);
+	}
+}
+
+print join("\n", @lines), "\n";
+
+# The text is kept beside the files so the operator has the same words the run
+# printed, and so a later step can mail it without reading the screen.
+if(defined($out) && length($out) && !$dry_run) {
+	make_path($out) unless(-d $out);
+	my $text = File::Spec->catfile($out, 'report.txt');
+	open(my $fh, '>:raw', $text) or die "Cannot write $text: $!\n";
+	print {$fh} join("\n", @lines), "\n";
+	close($fh) or die "Cannot close $text: $!\n";
+}
+
+# Named after the reports are read, so a caller that moves the files aside knows
+# exactly which ones this run used.
+if(defined($file_list) && !$dry_run) {
+	# TODO: Data Flow Anomaly - TOCTOU: the file was checked long before, and may hold another writer's data now
+	open(my $fh, '>', $file_list) or die "Cannot write $file_list: $!\n";
+	print $fh map { "$_\n" } @read;
+	close($fh) or die "Cannot close $file_list: $!\n";
+}
+
+exit(@forgeries ? 1 : 0);
+
+__END__
+
+=head1 NAME
+
+dmarc_abuse - turn DMARC aggregate reports into X-ARF abuse reports
+
+=head1 SYNOPSIS
+
+	dmarc_abuse --ours 192.0.2.10,203.0.113.10 \\
+	            --dir ~/dmarc-archive \\
+	            --out ~/dmarc-abuse/2026-12-12 \\
+	            --contact alerts@example.org \\
+	            --xarf v3
+
+	# in a cron job: one when a forgery was found
+	dmarc_abuse --ours 192.0.2.10 -d ~/dmarc-archive -o ~/dmarc-abuse/out \\
+	            --contact alerts@example.org || echo 'forgery found'
+
+=head1 DESCRIPTION
+
+Reads DMARC aggregate reports, finds the records that are forgeries, and groups
+them by abuse contact.  Six addresses at one hosting company become one group,
+not six, because one abuse desk reads them.
+
+For each group it writes X-ARF files, which are JSON files that tell the abuse
+desk which address sent the mail and what the evidence is.  The original DMARC
+report goes into each file as evidence, so the receiver can check the claim.
+
+The programme does not send mail.  It writes files, and the user sends them.
+It makes one WHOIS lookup for each forging address, unless the run finds no
+forgery, or the X-ARF files are turned off.
+
+=head2 What it prints
+
+A short summary: how many reports it read, how many forging addresses and
+messages it found, then one block per abuse contact with the addresses in it.
+Records from unknown senders that passed DMARC, and failures of my own mail, are
+counted but not reported to anybody: they need a person, not an abuse desk.
+
+=head2 What it writes
+
+With C<--out>, it writes C<report.txt> in that directory, holding the same words
+it printed.  With C<--xarf> set to C<v3> or C<v4>, it writes one JSON file for
+each forging address in a C<v3/> or C<v4/> subdirectory of C<--out>.
+
+A dry run writes nothing, but it still checks that the directory and the address
+to report from are given.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--ours> IP[,IP]...
+
+The addresses that send mail for my domains.  May be given more than once, and
+may hold commas or spaces.  Defaults to C<DMARC_EXPECTED>.  Without it, the run
+stops with a usage error: a check that guesses which addresses are mine can call
+my own mail a forgery.
+
+=item B<--dir>, B<-d> DIR
+
+A directory of reports.  May be given more than once.  Defaults to
+C<DMARC_DIR>, or C<$HOME/Downloads>.  C<*.xml>, C<*.xml.gz> and C<*.zip> files
+are read: a compressed report is unpacked before it is read.
+
+=item B<--contact> ADDRESS
+
+The address the abuse reports come from.  Defaults to C<DMARC_CONTACT>.  Needed
+only when X-ARF files are written.
+
+=item B<--out>, B<-o> DIR
+
+Where to write C<report.txt> and the X-ARF files.  It is made if it does not
+exist.  Needed when X-ARF files are written.
+
+=item B<--xarf> v3|v4|none
+
+The X-ARF version to write.  The default is C<v3>, the version that some abuse
+desks still link to.  C<none> writes no JSON files.
+
+=item B<--file-list> FILE
+
+Write to FILE the path of every report that was read, one per line.  Only files
+that were actually read are listed, so a caller can move what is named there out
+of the way and have the next run use only what is new.
+
+FILE is written and never read, so nothing already in it is kept.  A name that
+already holds something is therefore refused with a usage error, and so is a
+name ending in C<.xml>, C<.xml.gz> or C<.zip>: a report named here by mistake
+would be emptied, which loses the report.
+
+=item B<--dry-run>
+
+Print the summary and check the options, but write no file.
+
+=item B<--help>, B<-h>
+
+Print this documentation.
+
+=back
+
+=head1 EXIT STATUS
+
+=over 4
+
+=item C<0>
+
+No forgery was found.  Records from unknown senders, and failures of my own
+mail, do not make it exit 1: they are not abuse.
+
+=item C<1>
+
+At least one forgery was found.  The files were written when C<--out> was given.
+
+=item C<2>
+
+A usage error: an option is missing or wrong, a directory does not exist, or no
+report could be read from the directories given.  The reason is on stderr.
+
+=back
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<DMARC_EXPECTED>
+
+The addresses that send my mail, when C<--ours> is not given.
+
+=item C<DMARC_DIR>
+
+The directory of reports, when C<--dir> is not given.
+
+=item C<DMARC_CONTACT>
+
+The address the abuse reports come from, when C<--contact> is not given.
+
+=item C<HOME>
+
+Where the default directory of reports is: C<$HOME/Downloads>.
+
+=back
+
+=head1 SEE ALSO
+
+L<Email::Abuse::Investigator::DMARC>, which reads the reports and writes the
+files, and F<dmarc-report.pl> in Mail-Send-DKIM, which prints the daily summary.
+
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 LICENCE AND COPYRIGHT
+
+Copyright 2026 Nigel Horne.
+
+This program is released under the GNU General Public License, version 2
+(gpl_2), as in the F<LICENSE> file.
+
+=cut

@@ -1,0 +1,66 @@
+#!/bin/sh
+#
+# PROVIDE: agent_dangernoodle
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# The DangerNoodle agent. Register it first via agent_dangernoodle register.
+#
+# Add the following to /etc/rc.conf (or /etc/rc.conf.d/agent_dangernoodle)
+# to enable and configure it:
+#
+#   agent_dangernoodle_enable="YES"
+#   #agent_dangernoodle_base_dir="/var/db/dangernoodle_agent"
+#   #agent_dangernoodle_path="/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"
+#                            # PATH for jobs, so things such as
+#                            # ansible-playbook are found
+#   #agent_dangernoodle_bin="/usr/local/bin/agent_dangernoodle"
+#   #agent_dangernoodle_output=""  # write stdout/stderr to this file instead
+#                                  # of syslog
+#
+# Runs as root, as jobs such as ansible playbooks usually need it, and
+# inventory needs it for DMI serials, DIMM info, and USB descriptors. There
+# is no agent_dangernoodle_user knob on purpose.
+
+. /etc/rc.subr
+
+name="agent_dangernoodle"
+desc="DangerNoodle agent"
+rcvar="${name}_enable"
+
+load_rc_config $name
+
+: ${agent_dangernoodle_enable:="NO"}
+: ${agent_dangernoodle_base_dir:="/var/db/dangernoodle_agent"}
+: ${agent_dangernoodle_path:="/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin"}
+: ${agent_dangernoodle_bin:="/usr/local/bin/agent_dangernoodle"}
+: ${agent_dangernoodle_output:=""}
+
+agent_dangernoodle_env="PATH=${agent_dangernoodle_path} ${agent_dangernoodle_env}"
+
+pidfile="/var/run/${name}.pid"
+
+if [ -n "${agent_dangernoodle_output}" ]; then
+	agent_dangernoodle_log="-o ${agent_dangernoodle_output}"
+else
+	agent_dangernoodle_log="-S -T ${name}"
+fi
+
+# daemon(8) supervises it, restarting it 5 seconds after it exits. On stop,
+# a running task is killed and reported as errored.
+command="/usr/sbin/daemon"
+procname="/usr/sbin/daemon"
+command_args="${agent_dangernoodle_log} -t ${name} -R 5 -P ${pidfile} ${agent_dangernoodle_bin} -b ${agent_dangernoodle_base_dir} daemon"
+
+start_precmd="${name}_precmd"
+
+agent_dangernoodle_precmd()
+{
+	if [ ! -f "${agent_dangernoodle_base_dir}/agent.json" ]; then
+		echo "${agent_dangernoodle_base_dir}/agent.json not found, run agent_dangernoodle register first"
+		return 1
+	fi
+	return 0
+}
+
+run_rc_command "$1"

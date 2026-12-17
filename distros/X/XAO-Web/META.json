@@ -28,7 +28,7 @@
       "configure" : {
          "requires" : {
             "ExtUtils::MakeMaker" : "6.64",
-            "XAO::Base" : "1.28"
+            "XAO::Base" : "1.30"
          }
       },
       "runtime" : {
@@ -53,14 +53,14 @@
             "Text::FormatTable" : "0.01",
             "Time::HiRes" : "1.9719",
             "Unicode::Normalize" : "1.18",
-            "XAO::Base" : "1.28",
+            "XAO::Base" : "1.30",
             "XAO::FS" : "1.27",
             "perl" : "5.010001"
          }
       },
       "test" : {
          "requires" : {
-            "XAO::Base" : "1.28"
+            "XAO::Base" : "1.30"
          }
       }
    },
@@ -72,6 +72,6 @@
          "web" : "https://github.com/amaltsev/XAO-Web"
       }
    },
-   "version" : "1.94",
+   "version" : "1.95",
    "x_serialization_backend" : "JSON::PP version 4.04"
 }

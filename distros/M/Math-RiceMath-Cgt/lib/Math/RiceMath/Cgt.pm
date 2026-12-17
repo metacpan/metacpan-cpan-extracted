@@ -26,7 +26,7 @@ use Math::RiceMath::Cgt::Surreal     qw(
 use Math::RiceMath::Cgt::Thermograph qw(thermograph_of_number thermograph);
 use Math::RiceMath::Cgt::Wythoff     qw(wythoff_pair is_wythoff_p_position wythoff_winning_move);
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(
     Math::RiceMath::Cgt::Error
     Math::RiceMath::Cgt::Dyadic
@@ -53,7 +53,7 @@ Math::RiceMath::Cgt - Exact answers for two-player games with no luck, in pure P
 
 =head1 VERSION
 
-This document describes version v0.1.1.
+This document describes version v0.1.2.
 
 =head1 SYNOPSIS
 

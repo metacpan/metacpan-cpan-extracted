@@ -1,6 +1,26 @@
 https://github.com/amaltsev/XAO-FS
 ----------------------------------
 
+commit b0d93d1b7ae6778b79118a74a97d1b11a229ee77
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Wed Dec 16 16:39:11 2026 -0800
+
+    v1.30 Cleaned computed $VERSION
+    
+    It trips CPAN upload because of the 20+ years old CVS-style
+    automation. Changed to hard-coded values.
+
+commit e0c9ad64de04329b1abfa89a09e98e0b64625431
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Wed Dec 16 14:35:33 2026 -0800
+
+    v1.29 Requires XAO::Base 1.30 for secure random keys
+    
+    Auto-generated <$RANDOM$> list keys come from generate_key(), which was
+    predictable and could repeat in forked processes before XAO::Base 1.30.
+    
+    Also documented the already supported <$RANDOM/26$> key format.
+
 commit 3e551f6967d7000df08746fecfe1f6811d3068a9
 Author: Andrew Maltsev <am@ejelta.com>
 Date:   Fri Dec 11 12:16:18 2026 -0800
@@ -96,18 +116,4 @@ Author: Andrew Maltsev <am@ejelta.com>
 Date:   Wed Jan 16 12:02:09 2019 -0800
 
     1.24 Fixed a bug with resizing blobs
-
-commit 1559e4b2e6af6caab171278d5a57cd5f3fb670dc
-Author: Andrew Maltsev <am@ejelta.com>
-Date:   Fri Jan 4 17:49:55 2019 -0800
-
-    v1.23 Added auto updating maxlength on build_structure
-
-commit 9c8280b95ccc50ac6ab67e6c8371f9fe82fee559
-Author: Andrew Maltsev <am@ejelta.com>
-Date:   Tue Dec 18 11:32:25 2018 -0800
-
-    "Consider scanning" warning only on lists
-    
-    It makes no sense on hashes, they can't be scanned.
 

@@ -21,7 +21,7 @@ use Travel::Status::DE::DBRIS::JourneyAtStop;
 use Travel::Status::DE::DBRIS::Journey;
 use Travel::Status::DE::DBRIS::Location;
 
-our $VERSION = '0.40';
+our $VERSION = '0.41';
 
 # bahn.de employs Akamai BMP, whose fingerprinting includes the advertised
 # TLS options. So we gotta work around that, too.
@@ -75,6 +75,7 @@ sub new {
 			'Origin'           => 'https://www.bahn.de',
 			'Referer'          => 'https://www.bahn.de/buchung/fahrplan/suche',
 			'User-Agent'       => $ua_str,
+			'Cookie'           => 'request_consent_v=4; S_IID=' . uuid4(),
 			'x-correlation-id' => uuid4() . '_' . uuid4(),
 		},
 	};
@@ -528,7 +529,7 @@ Non-blocking variant;
 
 =head1 VERSION
 
-version 0.40
+version 0.41
 
 =head1 DESCRIPTION
 

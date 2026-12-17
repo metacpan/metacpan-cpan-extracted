@@ -14,6 +14,7 @@
 package HTTP::Promise::Headers::AcceptLanguage;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );

@@ -7,7 +7,7 @@ use Carp         qw(croak);
 use Math::BigInt ();
 use Math::RiceMath::Padic::Error;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 use constant MAX_MODULUS   => 1 << 62;    ## no critic (ValuesAndExpressions::ProhibitConstantPragma) -- public constant of the API
 use constant MAX_VALUATION => 1 << 30;    ## no critic (ValuesAndExpressions::ProhibitConstantPragma) -- public constant of the API

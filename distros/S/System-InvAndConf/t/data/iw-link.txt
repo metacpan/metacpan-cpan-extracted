@@ -1,0 +1,11 @@
+Connected to 02:00:00:00:00:00 (on phy1-sta0)
+	SSID: TestNet
+	freq: 2437.0
+	RX: 105803 bytes (756 packets)
+	TX: 1443 bytes (13 packets)
+	signal: -20 dBm
+	rx bitrate: 1.0 MBit/s
+	tx bitrate: 6.0 MBit/s
+	bss flags: short-preamble short-slot-time
+	dtim period: 2
+	beacon int: 100

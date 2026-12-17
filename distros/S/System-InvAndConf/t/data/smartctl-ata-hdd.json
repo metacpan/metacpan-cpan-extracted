@@ -1,0 +1,30 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {"version": [7, 4], "exit_status": 0},
+  "device": {"name": "/dev/sdc", "info_name": "/dev/sdc [SAT]", "type": "sat", "protocol": "ATA"},
+  "model_name": "ST8000NM000A-2KE101",
+  "serial_number": "WKD00001",
+  "logical_block_size": 512,
+  "smart_support": {"available": true, "enabled": true},
+  "smart_status": {"passed": true},
+  "ata_smart_attributes": {
+    "revision": 10,
+    "table": [
+      {"id": 5, "name": "Reallocated_Sector_Ct", "value": 100, "worst": 100, "thresh": 10, "when_failed": "", "raw": {"value": 8, "string": "8"}},
+      {"id": 9, "name": "Power_On_Hours", "value": 47, "worst": 47, "thresh": 0, "when_failed": "", "raw": {"value": 47210, "string": "47210"}},
+      {"id": 197, "name": "Current_Pending_Sector", "value": 100, "worst": 100, "thresh": 0, "when_failed": "", "raw": {"value": 3, "string": "3"}},
+      {"id": 198, "name": "Offline_Uncorrectable", "value": 100, "worst": 100, "thresh": 0, "when_failed": "", "raw": {"value": 1, "string": "1"}}
+    ]
+  },
+  "power_on_time": {"hours": 47210},
+  "ata_device_statistics": {
+    "pages": [
+      {
+        "number": 1, "name": "General Statistics", "revision": 1,
+        "table": [
+          {"offset": 24, "name": "Logical Sectors Written", "size": 6, "value": 0, "flags": {"value": 0, "string": "------ ", "valid": false, "normalized": false}}
+        ]
+      }
+    ]
+  }
+}

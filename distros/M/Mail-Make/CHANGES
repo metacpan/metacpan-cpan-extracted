@@ -1,5 +1,21 @@
 Revision history for Perl module Mail::Make
 
+v0.24.0 2026-12-13T04:30:07+0900
+    - CVE-2026-149785: parse and validate SMTP envelope mailboxes with
+      Email::Address::XS instead of extracting angle-bracket substrings.
+      Reject ambiguous addresses before connecting to SMTP. The transport rejects
+      addr-specs containing literal angle brackets to avoid secondary parsing by
+      Net::SMTP, including pre-connected objects.
+    - CVE-2026-149786: remove Bcc from the message before S/MIME signing and encryption,
+      preserving all Bcc recipients in the SMTP envelope.
+    - CVE-2026-149787: terminate GPG options before the key lookup argument.
+    - CVE-2026-149788: assemble envelope headers on an independent MIME entity when a
+      stored single body part is used at the top level.
+    - CVE-2026-149789: create encoded file-backed bodies exclusively with mode 0600 and
+      retain automatic cleanup ownership until the body is released.
+    - CVE-2026-149790: RFC 2231 encode Content-Type name parameters containing unsafe
+      filename characters, preserving the original filename on decoding.
+
 v0.23.0 2026-05-11T12:12:22+0900
     - html_to_inline(): new method; parses an HTML string, fetches all external
       assets (images, body backgrounds, optionally CSS via embed_css), rewrites

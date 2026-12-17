@@ -120,6 +120,7 @@ WriteMakefile(
     'VERSION_FROM'      => 'Base.pm',
     'PREREQ_PM'         => {
         'Clone'                 => 0.39,
+        'Crypt::URandom'        => 0.54,
         'Digest::SHA'           => 5.47,
         'Encode'                => 2.42,
         'Error'                 => 0.17,

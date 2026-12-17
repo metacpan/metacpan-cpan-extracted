@@ -9,7 +9,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(normal_cdf normal_quantile);
 my ( $ROUND, $BAD, $VALUE, $FINITE, $EPS )
     = map { Math::RiceMath::Gum::Combine->can($_) } qw(_round _bad _value _finite _epsilon);
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 sub _r { my ($v) = @_; return $ROUND->($v) }
 
 sub normal_cdf {

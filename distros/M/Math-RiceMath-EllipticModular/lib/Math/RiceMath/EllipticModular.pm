@@ -26,7 +26,7 @@ use Math::RiceMath::EllipticModular::Modular
     qw(eisenstein_e4 eisenstein_e6 modular_discriminant klein_j
     weierstrass_g2 weierstrass_g3 weierstrass_p weierstrass_p_prime weierstrass_zeta weierstrass_sigma);
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(eisenstein_e4 eisenstein_e6 modular_discriminant klein_j
     weierstrass_g2 weierstrass_g3 weierstrass_p weierstrass_p_prime weierstrass_zeta weierstrass_sigma
     Error Complex Complete ellipk ellipe carlson_rf carlson_rd carlson_rc
@@ -52,7 +52,7 @@ Math::RiceMath::EllipticModular - Pure-Perl elliptic integrals, Jacobi, theta, m
 
 =head1 VERSION
 
-This document describes version v0.1.1.
+This document describes version v0.1.2.
 
 =head1 SYNOPSIS
 

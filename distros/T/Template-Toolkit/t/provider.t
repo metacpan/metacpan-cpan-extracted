@@ -17,11 +17,13 @@
 #========================================================================
 
 use strict;
-use lib qw( ./lib ../lib );
+use lib qw( t/lib ./lib ../lib );
 use Template::Test;
+use Template::Test::File;
 use Template::Config;
 use Template::Provider;
 use Cwd 'abs_path';
+use File::Spec;
 
 $^W = 1;
 my $DEBUG = grep(/-d/, @ARGV);
@@ -42,7 +44,7 @@ my $dir     = -d 't' ? 't/test/src' : 'test/src';
 my $lib     = -d 't' ? 't/test/lib' : 'test/lib';
 my $file    = 'foo';
 my $relfile = "./$dir/$file";
-my $absfile = abs_path($dir) . '/' . $file;
+my $absfile = File::Spec->catfile(abs_path($dir), $file);
 my $newfile = "$dir/foobar";
 my $vars = {
     file    => $file,
@@ -60,12 +62,10 @@ my $vars = {
 # include it again to see if the new file contents were loaded.
 #------------------------------------------------------------------------
 
+# update_file() delegates to the shared clock-safe rewrite helper,
+# fixing the target path -- see t/lib/Template/Test/File.pm.
 sub update_file {
-    local *FP;
-    sleep(2);     # ensure file time stamps are different
-    open(FP, ">", $newfile) || die "$newfile: $!\n";
-    print(FP @_) || die "failed to write $newfile: $!\n";
-    close(FP);
+    rewrite_file($newfile, @_);
 }
 
 update_file('This is the old content');
@@ -154,7 +154,7 @@ my $ttglob = Template->new || die "$Template::ERROR\n";
 ok( $ttglob, 'Created template for glob test' );
 
 # Make sure we have a multi-line template file so $/ is tested.
-my $glob_file = abs_path($dir) . '/baz';
+my $glob_file = File::Spec->catfile(abs_path($dir), 'baz');
 
 open GLOBFILE, '<', $glob_file or die "Failed to open '$absfile': $!";
 my $outstr = '';
@@ -243,12 +243,41 @@ my $ttd3 = Template->new({
 ok( $ttd3, 'dynamic path (bad) template object created' );
 
 
-my $uselist = [ 
-    ttinc  => $ttinc, 
-    ttabs  => $ttabs, 
+#------------------------------------------------------------------------
+# Test that a custom DOCUMENT class is used when creating documents
+# (GH #173: Provider was using the global $DOCUMENT instead of
+# $self->{DOCUMENT})
+#------------------------------------------------------------------------
+
+{
+    package My::Document;
+    our @ISA = ('Template::Document');
+}
+
+my $provdoc = Template::Provider->new({
+    ABSOLUTE => 1,
+    PARSER   => $parser,
+    DOCUMENT => 'My::Document',
+}) || die $Template::Provider::ERROR;
+
+is( $provdoc->{ DOCUMENT }, 'My::Document',
+    'custom DOCUMENT class stored in provider' );
+
+my ($doc_default) = $provabs->fetch($absfile);
+my ($doc_custom)  = $provdoc->fetch($absfile);
+
+is( ref $doc_default, 'Template::Document',
+    'default provider creates Template::Document instances' );
+is( ref $doc_custom, 'My::Document',
+    'custom DOCUMENT provider creates My::Document instances (GH #173)' );
+
+
+my $uselist = [
+    ttinc  => $ttinc,
+    ttabs  => $ttabs,
     ttrel  => $ttrel,
-	ttd1   => $ttd1, 
-    ttd2   => $ttd2, 
+	ttd1   => $ttd1,
+    ttd2   => $ttd2,
     ttdbad => $ttd3 ];
 
 test_expect(\*DATA, $uselist, $vars);

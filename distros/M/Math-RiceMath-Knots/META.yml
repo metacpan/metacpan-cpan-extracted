@@ -24,5 +24,5 @@ resources:
   bugtracker: https://github.com/ricemath/ricemath-knots/issues
   homepage: https://github.com/ricemath/ricemath-knots/blob/HEAD/docs/perl.md
   repository: https://github.com/ricemath/ricemath-knots.git
-version: v0.1.1
+version: v0.1.2
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

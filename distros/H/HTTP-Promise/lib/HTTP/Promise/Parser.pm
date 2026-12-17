@@ -14,6 +14,7 @@
 package HTTP::Promise::Parser;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
@@ -418,7 +419,9 @@ sub parse_headers($$)
     if( $$str =~ m,^(${HTTP_VERSION})[[:blank:]]+(?<code>\d{3})[[:blank:]]+(?<status>.*?)$CRLF,gc )
     {
         @$def{qw( protocol code status )} = @+{qw( http_protocol code status )};
-        $def->{version} = version->parse( $+{http_version} );
+        # Copy the capture before passing it to the version XS API.
+        my $http_version = $+{http_version};
+        $def->{version} = version->parse( $http_version );
     }
     # rfc7230, section 3.1
     # Ref: <https://tools.ietf.org/html/rfc7230#section-3.1>
@@ -427,7 +430,9 @@ sub parse_headers($$)
     elsif( $$str =~ m|^(?<method>[A-Z]{3,12})[[:blank:]]+(?<uri>\S+)[[:blank:]]+(${HTTP_VERSION})$CRLF|gc )
     {
         @$def{qw( method uri protocol )} = @+{qw( method uri http_protocol )};
-        $def->{version} = version->parse( $+{http_version} );
+        # Copy the capture before passing it to the version XS API.
+        my $http_version = $+{http_version};
+        $def->{version} = version->parse( $http_version );
     }
     # HTTP/0.9 "Simple Request"
     # See rfc1945, section 5
@@ -483,7 +488,8 @@ sub parse_headers($$)
     }
     # return( want( 'LIST' ) ? $headers->list : $headers );
     $def->{length} = $len;
-    $def->{headers} = HTTP::Promise::Headers->new( @$headers );
+    $def->{headers} = HTTP::Promise::Headers->new( @$headers ) ||
+        return( $self->pass_error( HTTP::Promise::Headers->error ) );
     return( $def );
 }
 
@@ -598,7 +604,8 @@ sub parse_headers_xs($$)
         $k =~ tr/-/_/ if( $opts->{convert_dash} );
         $headers->push( $k => $r->{ $_ } );
     }
-    $def->{headers} = HTTP::Promise::Headers->new( @$headers );
+    $def->{headers} = HTTP::Promise::Headers->new( @$headers ) ||
+        return( $self->pass_error( HTTP::Promise::Headers->error ) );
     if( $opts->{request} )
     {
         @$def{qw( method protocol )} = @$r{qw( _method _protocol )};
@@ -608,7 +615,8 @@ sub parse_headers_xs($$)
     {
         @$def{qw( code status protocol )} = @$r{qw( _status _message _protocol )};
     }
-    $def->{version} = $self->parse_version( $r->{_protocol} ) || return( $self->pass_error );
+    $def->{version} = $self->parse_version( $r->{_protocol} );
+    return( $self->pass_error ) if( !defined( $def->{version} ) );
     # It seems 
     while( substr( $$str, 0, $len ) =~ /$CRLF($CRLF)$/ )
     {
@@ -1043,8 +1051,10 @@ sub parse_version($$)
     my $major  = $+{http_vers_major};
     # May be undef if HTTP/2 for example
     my $minor  = $+{http_vers_minor};
-    my $v = version->parse( $+{http_version} );
-    return( want( 'LIST' ) ? ( $major, $minor ) : $v );
+    return( $major, $minor ) if( wantarray() );
+    # Older version XS implementations may not fetch magical capture values.
+    my $http_version = $+{http_version};
+    return( version->parse( $http_version ) );
 }
 
 sub tmp_dir { return( shift->_set_get_file( 'tmp_dir', @_ ) ); }

@@ -5,7 +5,7 @@ use Math::RiceMath::FiniteMath::Input  qw(check_dim check_len check_values value
 use Math::RiceMath::FiniteMath::Matrix ();
 use Math::RiceMath::FiniteMath::Linsys qw(inverse solve);
 use Exporter 'import';
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(fundamental_matrix expected_steps absorption_probabilities);
 
 sub _dimensions {

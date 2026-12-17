@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## Asynchronous HTTP Request and Promise - ~/lib/HTTP/Promise/Headers.pm
-## Version v0.3.3
-## Copyright(c) 2025 DEGUEST Pte. Ltd.
+## Version v0.4.0
+## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2022/03/21
-## Modified 2026/04/24
+## Modified 2026/12/15
 ## All rights reserved.
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -14,16 +13,18 @@
 package HTTP::Promise::Headers;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
-    use parent qw( HTTP::XSHeaders );
+    use Module::Generic v1.9.2 ();
+    use parent qw( Module::Generic );
     use vars qw( $VERSION $EXCEPTION_CLASS $MOD_PERL $SUPPORTED $MOD_PATH );
     use Crypt::Misc ();
     use Cwd ();
     use Encode;
     use HTTP::Promise::Exception;
-    use HTTP::XSHeaders 0.400004;
+    use HTTP::Promise::Loader ();
     use IO::File;
     use Module::Generic::Global qw( :const );
     use Scalar::Util;
@@ -47,11 +48,37 @@ BEGIN
     use constant CRLF => "\015\012";
     our $EXCEPTION_CLASS = 'HTTP::Promise::Exception';
     our $SUPPORTED = {};
-    our $VERSION = 'v0.3.3';
+    our $VERSION = 'v0.4.0';
 };
 
 use strict;
 use warnings;
+
+BEGIN
+{
+    if( $HTTP::Promise::IsPurePerl )
+    {
+        require HTTP::Promise::Headers::PP;
+        *_header_key = \&HTTP::Promise::Headers::PP::_header_key;
+        *_header_lookup = \&HTTP::Promise::Headers::PP::_header_lookup;
+        *_header_store = \&HTTP::Promise::Headers::PP::_header_store;
+    }
+}
+
+# Preserve the established ordering and canonical spelling of standard fields.
+# The ordering table is adapted from HTTP::XSHeaders (Gonzalo Diethelm, MIT).
+# See LICENSE-HTTP-XSHeaders.txt for the original licence.
+my @standard_fields = qw(
+    Cache-Control Connection Date Pragma Trailer Transfer-Encoding Upgrade Via Warning
+    Accept Accept-Charset Accept-Encoding Accept-Language Authorization Expect From Host
+    If-Match If-Modified-Since If-None-Match If-Range If-Unmodified-Since Max-Forwards
+    Proxy-Authorization Range Referer TE User-Agent
+    Accept-Ranges Age ETag Location Proxy-Authenticate Retry-After Server Vary WWW-Authenticate
+    Allow Content-Encoding Content-Language Content-Length Content-Location Content-MD5
+    Content-Range Content-Type Expires Last-Modified
+);
+my %field_order = map{ lc( $standard_fields[$_] ) => $_ } 0..$#standard_fields;
+my %field_case = map{ lc( $_ ) => $_ } @standard_fields;
 
 my $stderr = IO::File->new;
 $stderr->fdopen( fileno( STDERR ), 'w' );
@@ -93,27 +120,32 @@ our $SUPPORTED =
     wantdigest                       => 'HTTP::Promise::Headers::WantDigest',
 };
 
-sub new
+sub init
 {
-    my $this = shift( @_ );
+    my $self = shift( @_ );
     my $opts = {};
-    $opts = pop( @_ ) if( ref( $_[-1] ) eq 'HASH' );
-    my $self;
-    # try-catch
-    local $@;
-    eval
-    {
-        $self = $this->SUPER::new( @_ );
-    };
-    if( $@ )
-    {
-        return( $this->error( "Error instantiating an HTTP::Promise::Headers object: $@" ) );
-    }
-    $self->{default_type} = undef;
+    $opts = pop( @_ ) if( @_ && ref( $_[-1] ) eq 'HASH' );
+    $self->{_header_fields} = {};
+    $self->{_header_order}  = [];
+    $self->{default_type}   = undef;
     $self->{_init_strict_use_sub} = 1;
     $self->{_exception_class} = $EXCEPTION_CLASS;
-    $self->debug( $opts->{debug} ) if( CORE::exists( $opts->{debug} ) );
+    $self->SUPER::init( scalar( keys( %$opts ) ) ? { %$opts } : () ) || return( $self->pass_error );
     $self->{_ctype_cached} = '';
+    # Copy foreign headers through their public API, without changing their class.
+    my @fields;
+    if( @_ == 1 && $self->_is_a( $_[0] => 'HTTP::Headers' ) )
+    {
+        local $@;
+        eval{ $_[0]->scan(sub{ CORE::push( @fields, @_ ) }) };
+        return( $self->error( "Error copying HTTP headers: $@" ) ) if( $@ );
+    }
+    else
+    {
+        @fields = @_;
+    }
+    # Invalid field arguments retain the constructor's error reporting contract.
+    $self->push_header( @fields ) || return( $self->pass_error );
     return( $self );
 }
 
@@ -124,8 +156,7 @@ sub accept
     if( @_ )
     {
         my $types = $self->_get_args_as_array( @_ );
-        $self->header( accept => $types );
-        CORE::delete( $self->{acceptables} );
+        $self->_header_set( [], accept => $types ) || return( $self->pass_error );
     }
     return( $self->_set_get_one( 'Accept' ) );
 }
@@ -217,43 +248,36 @@ sub alternate_server
     }
 }
 
-# NOTE: as_string() is inherited
-# NOTE: unfortunately, HTTP::XSHeaders is not dealing with as_string properly
-# It takes the given eol and replace simply any instance in-between line of \n with it,
-# thus if you have something like: foo\r\nbar\r\n, it will end up with
-# foo\r\r\nbar\r\n instead of foot\r\nbar\r\n
-# Bug report #10 <https://github.com/p5pclub/http-xsheaders/issues/10>
-# sub as_string { return( shift->SUPER::as_string( @_ ? @_ : ( CRLF ) ) ); }
+# The formatter normalises embedded line endings before serialisation.
 sub as_string
 {
     my $self = shift( @_ );
     my $type = $self->type;
     # If the type is multipart, ensure we have a boundary set.
-    # This is a convenience for the user, who only needs to set the mime-type
-    # without having to worry about generating a boundary.
+    # This is a convenience for the user, who only needs to set the mime-type without
+    # having to worry about generating a boundary.
     if( defined( $type ) && lc( [split( '/', $type, 2 )]->[0] ) eq 'multipart' )
     {
         my $boundary = $self->multipart_boundary;
         unless( $boundary )
         {
             $boundary = $self->make_boundary;
-            my $ct = $self->new_field( 'Content-Type' => $type );
+            my $ct = $self->new_field( 'Content-Type' => $type ) || return( $self->pass_error );
             $ct->boundary( $boundary );
             $self->content_type( "$ct" );
         }
     }
-    my $str  = $self->SUPER::as_string( @_ ? @_ : ( CRLF ) );
-    if( index( $str, "\r\r\n" ) != -1 )
-    {
-        $str =~ s/\r\r\n/\r\n/g;
-    }
-    return( $str );
+    return( $self->_header_serialise( $self->psgi_flatten, @_ ? $_[0] : CRLF ) );
 }
 
-# NOTE: authorization() is inherited
+sub as_string_without_sort
+{
+    my $self = shift( @_ );
+    return( $self->_header_serialise( $self->psgi_flatten_without_sort, @_ ? $_[0] : "\n" ) );
+}
+
 sub authorization { return( shift->_set_get_one( 'Authorization', @_ ) ); }
 
-# NOTE: authorization_basic() is inherited
 sub authorization_basic { return( shift->_basic_auth( 'Authorization', @_ ) ); }
 
 sub boundary
@@ -273,11 +297,12 @@ sub boundary
         $self->{type} = $f->type;
         $self->content_type( $f );
         $self->{_ctype_cached} = "$f";
+        $self->{boundary} = $boundary;
     }
-    unless( length( $self->{boundary} ) && $self->{_ctype_cached} eq $self->content_type )
+    unless( length( $self->{boundary} // '' ) && $self->{_ctype_cached} eq ( $self->content_type // '' ) )
     {
         my $ct = $self->content_type;
-        my $f = $self->new_field( content_type => ( defined( $ct ) ? "$ct" : () ) );
+        my $f = $self->new_field( content_type => ( defined( $ct ) ? "$ct" : () ) ) || return( $self->pass_error );
         $self->{boundary} = $f->boundary;
         $self->{type} = $f->type;
         $self->{_ctype_cached} = $ct;
@@ -303,26 +328,39 @@ sub charset
         $f->param( charset => $charset );
         $self->content_type( $f );
     }
-    unless( length( $self->{charset} ) )
+    unless( length( $self->{charset} // '' ) )
     {
         my $ct = $self->content_type;
         if( defined( $ct ) && length( $ct // '' ) )
         {
-            my $f = $self->new_field( content_type => $ct );
+            my $f = $self->new_field( content_type => $ct ) || return( $self->pass_error );
             $self->{charset} = $f->charset;
         }
     }
     return( $self->{charset} );
 }
 
-# NOTE: clear() is inherited
+sub clear
+{
+    my $self = shift( @_ );
+    $self->{_header_fields} = {};
+    $self->{_header_order} = [];
+    CORE::delete( @$self{qw( acceptables boundary charset type )} );
+    $self->{_ctype_cached} = '';
+    return;
+}
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Clear-Site-Data>
 sub clear_site_data { return( shift->_set_get_multi( 'Clear-Site-Data', @_ ) ); }
 
 sub client_date { return( shift->_date_header( 'Client-Date', @_ ) ); }
 
-# NOTE: clone() is inherited
+sub clone
+{
+    my $self = shift( @_ );
+    my $new = $self->_deep_clone( $self ) || return( $self->pass_error );
+    return( $new );
+}
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Connection>
 sub connection { return( shift->_set_get_one( 'Connection', @_ ) ); }
@@ -330,10 +368,9 @@ sub connection { return( shift->_set_get_one( 'Connection', @_ ) ); }
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Disposition>
 sub content_disposition { return( shift->_set_get_one( 'Content-Disposition', @_ ) ); }
 
-# NOTE: content_encoding() is implemented in our parent class, but our implementation differs
+# NOTE: content_encoding() had a different implementation in the former parent class
 sub content_encoding { return( shift->_set_get_one( 'Content-Encoding', @_ ) ); }
 
-# NOTE: content_is_html() is already implemented by our parent class, but our implementation of content_type() differs
 sub content_is_html
 {
     my $self = shift( @_ );
@@ -361,7 +398,6 @@ sub content_is_text
     return( $$type =~ m,^text/,i );
 }
 
-# NOTE: content_is_xhtml() is already implemented by our parent class, but our implementation of content_type() differs
 sub content_is_xhtml
 {
     my $self = shift( @_ );
@@ -371,7 +407,6 @@ sub content_is_xhtml
     return( $type eq 'application/xhtml+xml' || $type eq 'application/vnd.wap.xhtml+xml' );
 }
 
-# NOTE: content_is_xml() is already implemented by our parent class, but our implementation of content_type() differs
 sub content_is_xml
 {
     my $self = shift( @_ );
@@ -384,10 +419,10 @@ sub content_is_xml
     return(0);
 }
 
-# NOTE: content_language() is implemented in our parent class, but our implementation differs
+# NOTE: content_language() had a different implementation in the former parent class
 sub content_language { return( shift->_set_get_multi( 'Content-Language', @_ ) ); }
 
-# NOTE: content_length() is implemented in our parent class, but our implementation differs
+# NOTE: content_length() had a different implementation in the former parent class
 sub content_length { return( shift->_set_get_one_number( 'Content-Length', @_ ) ); }
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Location>
@@ -401,7 +436,7 @@ sub content_security_policy { return( shift->_set_get_one( 'Content-Security-Pol
 
 sub content_security_policy_report_only { return( shift->_set_get_one( 'Content-Security-Policy-Report-Only', @_ ) ); }
 
-# NOTE: content_type() is already implemented by our parent class, but we our implementation is more straightforward in line with the idea of setting and getting exactly the header field value.
+# NOTE: content_type() is more straightforward in line with the idea of setting and getting exactly the header field value.
 # Arguably, it is wrong to expect the return value of content_type to be only the mime_type, thus there is the type() method for that
 sub content_type
 {
@@ -410,7 +445,8 @@ sub content_type
     if( @_ )
     {
         $v = shift( @_ );
-        $self->header( content_type => $v );
+        $self->_header_set( [], content_type => $v ) || return( $self->pass_error );
+        return if( !defined( $v ) );
         # Simple value, set the type() cache
         if( index( $v, ';' ) == -1 )
         {
@@ -443,7 +479,24 @@ sub content_type
     }
 }
 
-# NOTE: content_type_charset() is inherited
+sub content_type_charset
+{
+    my $self = shift( @_ );
+    my $value = $self->header( 'Content-Type' );
+    return( wantarray() ? ( undef, undef ) : undef ) if( !defined( $value ) || !length( "$value" ) );
+    my $field = $self->new_field( 'Content-Type' => "$value" ) || return( $self->pass_error );
+    my $type = $field->type;
+    $type = lc( "$type" ) if( defined( $type ) );
+    $type =~ s/\s+//g if( defined( $type ) );
+    my $charset = $field->charset;
+    if( defined( $charset ) )
+    {
+        $charset = uc( "$charset" );
+        $charset =~ s/^\s+|\s+$//g;
+        $charset = undef if( !length( $charset ) );
+    }
+    return( wantarray() ? ( $type, $charset ) : $charset );
+}
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cross-Origin-Embedder-Policy>
 sub cross_origin_embedder_policy { return( shift->_set_get_one( 'Cross-Origin-Embedder-Policy', @_ ) ); }
@@ -456,7 +509,7 @@ sub cross_origin_resource_policy { return( shift->_set_get_one( 'Cross-Origin-Re
 
 sub cspro { return( shift->content_security_policy_report_only( @_ ) ); }
 
-# NOTE: date() is already implemented by our parent class, but our implementation is more versatile and better
+# NOTE: date() uses the header-specific date conversion.
 sub date { return( shift->_date_header( 'Date', @_ ) ); }
 
 # rfc2231 <https://datatracker.ietf.org/doc/html/rfc2231>
@@ -485,36 +538,32 @@ sub decode_filename
 
         if( $encoding eq 'Q' || $encoding eq 'B' )
         {
-            eval
+            if( $encoding eq 'Q' )
             {
-                if( $encoding eq 'Q' )
-                {
-                    $encfile =~ s/_/ /g;
-                    $self->_load_class( 'HTTP::Promise::Stream' ) || return( $self->pass_error );
-                    my $s = HTTP::Promise::Stream->new( \$encfile, { decoding => 'quoted-printable' } ) ||
-                        return( $self->pass_error( HTTP::Promise::Stream->error ) );
-                    my $decoded = $s->decode;
-                    return( $self->pass_error( $s->error ) ) if( !defined( $decoded ) );
-                    $encfile = $decoded;
-                }
-                # $encoding eq 'B'
-                else
-                {
-                    $self->_load_class( 'Crypt::Misc' ) || return( $self->pass_error );
-                    $encfile = Crypt::Misc::decode_b64( $encfile );
-                }
-            };
-
-            if( $@ )
+                $encfile =~ s/_/ /g;
+                $self->_load_class( 'HTTP::Promise::Stream' ) || return( $self->pass_error );
+                my $s = HTTP::Promise::Stream->new( \$encfile, { decoding => 'quoted-printable' } ) ||
+                    return( $self->pass_error( HTTP::Promise::Stream->error ) );
+                my $decoded = $s->decode;
+                return( $self->pass_error( $s->error ) ) if( !defined( $decoded ) );
+                $encfile = $decoded;
+            }
+            # $encoding eq 'B'
+            else
             {
-                # return( $self->error( "Error decoding content disposition file name: $e" ) );
-                warn( "Error decoding content disposition file name: $@" ) if( warnings::enabled( 'HTTP::Promise' ) );
+                $self->_load_class( 'Crypt::Misc' ) || return( $self->pass_error );
+                $encfile = eval{ Crypt::Misc::decode_b64( $encfile ) };
+                if( $@ )
+                {
+                    # return( $self->error( "Error decoding content disposition file name: $e" ) );
+                    warn( "Error decoding content disposition file name: $@" ) if( warnings::enabled( 'HTTP::Promise' ) );
+                }
             }
 
+            $self->_load_class( 'Encode' )         || return( $self->pass_error );
+            $self->_load_class( 'Encode::Locale' ) || return( $self->pass_error );
             eval
             {
-                $self->_load_class( 'Encode' ) || return( $self->pass_error );
-                $self->_load_class( 'Encode::Locale' ) || return( $self->pass_error );
                 Encode::from_to( $encfile, $charset, 'locale_fs' );
                 $fname = $encfile;
             };
@@ -527,24 +576,6 @@ sub decode_filename
         }
     }
     return( wantarray() ? ( $fname, $charset, $lang ) : $fname );
-}
-
-sub debug
-{
-    my $self  = shift( @_ );
-    my $class = ( ref( $self ) || $self );
-    no strict 'refs';
-    if( @_ )
-    {
-        my $flag = shift( @_ );
-        $self->{debug} = $flag;
-        if( $self->{debug} &&
-            !$self->{debug_level} )
-        {
-            $self->{debug_level} = $self->{debug};
-        }
-    }
-    return( $self->{debug} || ${"$class\:\:DEBUG"} );
 }
 
 sub default_type { return( shift->_set_get( 'default_type', @_ ) ); }
@@ -578,226 +609,13 @@ sub encode_filename
     return;
 }
 
-# Copied here from Module::Generic
-sub error
-{
-    my $self = shift( @_ );
-    my $class = ref( $self ) || $self;
-    my $i_am_blessed = Scalar::Util::blessed( $self ) ? 1 : 0;
-    no warnings;
-    our $MOD_PERL;
-    my $o;
-    no strict 'refs';
-    no warnings 'once';
-    my $want_return = 
-    {
-        array => sub
-        {
-            return( [] );
-        },
-        code => sub
-        {
-            return( sub{} );
-        },
-        'glob' => sub
-        {
-            my $dummy = '';
-            open( my $tmp, '>', \$dummy );
-            return( $tmp );
-        },
-        hash => sub
-        {
-            return( {} );
-        },
-        object => sub
-        {
-            $self->_load_class( 'Module::Generic::Null' ) ||
-                die( "Unable to load Module::Generic::Null" );
-            my $null = Module::Generic::Null->new( $o, { debug => $self->{debug}, has_error => 1, wants => 'object' });
-            return( $null );
-        },
-        'scalar' => sub
-        {
-            my $dummy = undef;
-            return( \$dummy );
-        },
-    };
-
-    my $want_what = Wanted::wantref();
-
-    # Ensure this is lowercase and at the same time that this is defined
-    $want_what = lc( $want_what // '' );
-    # What type of expected value we support to prevent perl error upon undef.
-    # By default: object
-    my $want_ok = [qw( object )];
-
-    my $err_key = HAS_THREADS ? join( ';', $class, $$, threads->tid ) : join( ';', $class, $$ );
-    my $repo = Module::Generic::Global->new( 'errors' => $class, key => $err_key );
-    if( @_ )
-    {
-        my $args = {};
-        # We got an object as first argument. It could be a child from our exception package or from another package
-        # Either way, we use it as it is
-        if( ( Scalar::Util::blessed( $_[0] ) && $_[0]->isa( 'Module::Generic::Exception' ) ) ||
-            Scalar::Util::blessed( $_[0] ) )
-        {
-            $o = shift( @_ );
-        }
-        elsif( ref( $_[0] ) eq 'HASH' )
-        {
-            $args  = shift( @_ );
-        }
-        else
-        {
-            $args->{message} = join( '', map( ( ref( $_ ) eq 'CODE' && !$self->{_msg_no_exec_sub} ) ? $_->() : $_, @_ ) );
-        }
-        $args->{class} //= '';
-        my $max_len = ( CORE::exists( $self->{error_max_length} ) && $self->{error_max_length} =~ /^[-+]?\d+$/ )
-            ? $self->{error_max_length}
-            : 0;
-        $args->{message} = substr( $args->{message}, 0, $self->{error_max_length} ) if( $max_len > 0 && length( $args->{message} ) > $max_len );
-        # Reset it
-        $self->{_msg_no_exec_sub} = 0;
-        # Note Taken from Carp to find the right point in the stack to start from
-        my $caller_func;
-        $caller_func = \&{"CORE::GLOBAL::caller"} if( defined( &{"CORE::GLOBAL::caller"} ) );
-        if( !defined( $o ) )
-        {
-            my $ex_class = CORE::length( $args->{class} )
-                ? $args->{class}
-                : ( CORE::exists( $self->{_exception_class} ) && CORE::length( $self->{_exception_class} ) )
-                    ? $self->{_exception_class}
-                    : 'Module::Generic::Exception';
-            unless( $self->_is_class_loaded( $ex_class ) || scalar( keys( %{"${ex_class}\::"} ) ) )
-            {
-                my $pl = "use $ex_class;";
-                local $SIG{__DIE__} = sub{};
-                eval( $pl );
-                # We have to die, because we have an error within another error
-                die( __PACKAGE__ . "::error() is unable to load exception class \"$ex_class\": $@" ) if( $@ );
-            }
-            # $o = $self->{error} = ${ $class . '::ERROR' } = $ex_class->new( $args );
-            $o = $ex_class->new( $args );
-        }
-        $self->{error} = $o;
-        $repo->set( $o );
-        # For backward compatibility, so the user can access $My::Module::ERROR
-        ${ $class . '::ERROR' } = $o;
-
-        my $r;
-        if( $MOD_PERL )
-        {
-            # try-catch
-            local $@;
-            eval
-            {
-                $r = Apache2::RequestUtil->request;
-                $r->warn( $o->as_string ) if( $r );
-            };
-            if( $@ )
-            {
-                print( STDERR "Error trying to get the global Apache2::ApacheRec: $@\n" );
-            }
-        }
-
-        if( $r )
-        {
-            if( my $log_handler = $r->get_handlers( 'PerlPrivateErrorHandler' ) )
-            {
-                $log_handler->( $o );
-            }
-            else
-            {
-                $r->warn( $o->as_string ) if( warnings::enabled( 'HTTP::Promise' ) );
-            }
-        }
-        elsif( $self->{fatal} || ( defined( ${"${class}\::FATAL_ERROR"} ) && ${"${class}\::FATAL_ERROR"} ) )
-        {
-            # my $enc_str = eval{ Encode::encode( 'UTF-8', "$o", Encode::FB_CROAK ) };
-            # die( $@ ? $o : $enc_str );
-            die( $o );
-        }
-        elsif( warnings::enabled( 'HTTP::Promise' ) )
-        {
-            if( $r )
-            {
-                $r->warn( $o->as_string );
-            }
-            else
-            {
-                my $enc_str = eval{ Encode::encode( 'UTF-8', "$o", Encode::FB_CROAK ) };
-                # Display warnings if warnings for this class is registered and enabled or if not registered
-                warn( $@ ? $o : $enc_str );
-            }
-        }
-
-        # https://metacpan.org/pod/Perl::Critic::Policy::Subroutines::ProhibitExplicitReturnUndef
-        # https://perlmonks.org/index.pl?node_id=741847
-        # Because in list context this would create a lit with one element undef()
-        # A bare return will return an empty list or an undef scalar
-        # return( undef() );
-        # return;
-        # As of 2019-10-13, Module::Generic version 0.6, we use this special package Module::Generic::Null to be returned in chain without perl causing the error that a method was called on an undefined value
-        # 2020-05-12: Added the no_return_null_object to instruct not to return a null object
-        # This is especially needed when an error is called from TIEHASH that returns a special object.
-        # A Null object would trigger a fatal perl segmentation fault
-        if( !$args->{no_return_null_object} && 
-            (
-                ( $want_what && CORE::exists( $want_return->{ $want_what } ) && scalar( grep( /^$want_what$/i, @$want_ok ) ) ) || 
-                $args->{object}
-            ) )
-        {
-            if( $args->{object} )
-            {
-                rreturn( $want_return->{object}->() );
-            }
-            else
-            {
-                rreturn( $want_return->{ $want_what }->() );
-            }
-        }
-        return;
-    }
-    if( $i_am_blessed )
-    {
-        # To avoid the perl error of 'called on undefined value' and so the user can do
-        # $o->error->_message for example without concerning himself/herself whether an exception object is actually set
-        if( !$self->{error} )
-        {
-            if( $want_what && 
-                CORE::exists( $want_return->{ $want_what } ) &&
-                scalar( grep( /^$want_what$/i, @$want_ok ) ) )
-            {
-                rreturn( $want_return->{ $want_what }->() );
-            }
-        }
-        else
-        {
-            return( $self->{error} );
-        }
-    }
-
-    $o = $repo->get;
-    if( CORE::defined( $o ) && CORE::length( $o ) )
-    {
-        # Found an exception object using Module::Generic::Global
-    }
-    elsif( !CAN_THREADS &&
-        CORE::defined( ${ $class . '::ERROR' } ) &&
-        CORE::length( ${ $class . '::ERROR' } ) )
-    {
-        $o = ${ $class . '::ERROR' };
-        warn( "Accessing ${class}::ERROR is deprecated; use ${class}->error instead" ) if( warnings::enabled( 'HTTP::Promise' ) );
-    }
-    return( $o );
-}
-
 sub etag { return( shift->_set_get_one( 'Etag', @_ ) ); }
 
 sub exists
 {
     my $self = shift( @_ );
-    my $field = shift( @_ ) || return(0);
+    my $field = shift( @_ );
+    return(0) if( !defined( $field ) || !length( "$field" ) );
     my $rv = $self->header( $field );
     return( defined( $rv ) ? 1 : 0 );
 }
@@ -808,34 +626,60 @@ sub expect { return( shift->_set_get_one( 'Expect', @_ ) ); }
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Expect-CT>
 sub expect_ct { return( shift->_set_get_multi( 'Expect-CT', @_ ) ); }
 
-# NOTE: expires() is inherited
 sub expires { return( shift->_date_header( 'Expires', @_ ) ); }
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Expose-Headers>
 # e.g.: Access-Control-Expose-Headers: Content-Encoding, X-Kuma-Revision
 sub expose_headers { return( shift->_set_get_multi( 'Access-Control-Expose-Headers', @_ ) ); }
 
-# NOTE: flatten() is inherited
+sub flatten { return( @{ shift->psgi_flatten } ); }
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Forwarded>
 sub forwarded { return( shift->_set_get_one( 'Forwarded', @_ ) ); }
 
-# NOTE: from() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/From>
 sub from { return( shift->_set_get_one( 'From', @_ ) ); }
 
 sub get { return( shift->header( shift( @_ ) ) ); }
 
-# NOTE: header() is inherited
+sub header
+{
+    my $self = shift( @_ );
+    return( $self->error( "header called with no arguments" ) ) if( !@_ );
+    my @previous;
+    if( @_ == 1 )
+    {
+        my $key = $self->_header_key( $_[0] );
+        return if( !defined( $key ) );
+        my $values = _header_lookup( $self->{_header_fields}, $key );
+        return if( !defined( $values ) || !defined( wantarray() ) );
+        return( @$values ) if( wantarray() );
+        return( $values->[0] ) if( @$values == 1 );
+        return( join( ', ', @$values ) );
+    }
+    else
+    {
+        $self->_header_set( \@previous, @_ ) || return( $self->pass_error );
+    }
+    return if( !defined( wantarray() ) );
+    return( @previous ) if( wantarray() );
+    return( $previous[0] ) if( @previous == 1 );
+    return( join( ', ', @previous ) ) if( @previous );
+    return;
+}
 
-# NOTE: header_field_names() is inherited
+sub header_field_names
+{
+    my $self = shift( @_ );
+    return( scalar( CORE::keys( %{$self->{_header_fields}} ) ) ) if( !wantarray() );
+    return( map{ $self->_header_case( $_ ) } $self->_header_sorted_keys );
+}
 
 sub host { return( shift->_set_get_one( 'Host', @_ ) ); }
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Match>
 sub if_match { return( shift->_set_get_one( 'If-Match', @_ ) ); }
 
-# NOTE: if_modified_since() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Modified-Since>
 sub if_modified_since { return( shift->_date_header( 'If-Modified-Since', @_ ) ); }
 
@@ -845,16 +689,25 @@ sub if_none_match { return( shift->_set_get_one( 'If-None-Match', @_ ) ); }
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Range>
 sub if_range { return( shift->_set_get_one( 'If-Range', @_ ) ); }
 
-# NOTE: if_unmodified_since() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Unmodified-Since>
 sub if_unmodified_since { return( shift->_date_header( 'If-Unmodified-Since', @_ ) ); }
 
-# NOTE: init_header() is inherited
+sub init_header
+{
+    my $self = shift( @_ );
+    return( $self->error( "init_header expects exactly one field-value pair" ) ) if( @_ != 2 );
+    my $key = $self->_header_key( $_[0] ) //
+        return( $self->error( "Invalid HTTP header field name" ) );
+    if( !defined( _header_lookup( $self->{_header_fields}, $key ) ) )
+    {
+        $self->push_header( @_ ) || return( $self->pass_error );
+    }
+    return;
+}
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Keep-Alive>
 sub keep_alive { return( shift->_set_get_one( 'Keep-Alive', @_ ) ); }
 
-# NOTE: last_modified() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Last-Modified>
 sub last_modified { return( shift->_date_header( 'Last-Modified', @_ ) ); }
 
@@ -867,255 +720,7 @@ sub location { return( shift->_set_get_one( 'Location', @_ ) ); }
 sub make_boundary { return( Crypt::Misc::random_v4uuid() ); }
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Max-Age>
-sub max_age { return( shift->_set_get_number( 'Access-Control-Max-Age', @_ ) ); }
-
-sub message
-{
-    my $self = shift( @_ );
-    my $class = ref( $self ) || $self;
-    no strict 'refs';
-    if( $self->{verbose} || $self->{debug} || ${ $class . '::DEBUG' } )
-    {
-        my $r;
-        if( $MOD_PERL )
-        {
-            # try-catch
-            local $@;
-            eval
-            {
-                $r = Apache2::RequestUtil->request;
-            };
-            if( $@ )
-            {
-                $stderr_raw->print( "Error trying to get the global Apache2::ApacheRec: $@\n" );
-            }
-        }
-
-        my $ref;
-        $ref = $self->message_check( @_ );
-        return(1) if( !$ref );
-
-        my $opts = {};
-        $opts = pop( @$ref ) if( ref( $ref->[-1] ) eq 'HASH' );
-
-        my $stackFrame = $self->message_frame( (caller(1))[3] ) || 1;
-        $stackFrame = 1 unless( $stackFrame =~ /^\d+$/ );
-        $stackFrame-- if( $stackFrame );
-        $stackFrame++ if( ( (caller(1))[3] // '' ) eq 'HTTP::Promise::Headers::messagef' );
-        my( $pkg, $file, $line, @otherInfo ) = caller( $stackFrame );
-        my $sub = ( caller( $stackFrame + 1 ) )[3] // '';
-        my $sub2 = substr( $sub, rindex( $sub, '::' ) + 2 );
-        if( ref( $self->{_message_frame} ) eq 'HASH' )
-        {
-            if( exists( $self->{_message_frame}->{ $sub2 } ) )
-            {
-                my $frameNo = int( $self->{_message_frame}->{ $sub2 } );
-                if( $frameNo > 0 )
-                {
-                    ( $pkg, $file, $line, $sub ) = caller( $frameNo );
-                    $sub2 = substr( $sub, rindex( $sub, '::' ) + 2 );
-                }
-            }
-        }
-        if( $sub2 eq 'message' )
-        {
-            $stackFrame++;
-            ( $pkg, $file, $line, @otherInfo ) = caller( $stackFrame );
-            my $sub = ( caller( $stackFrame + 1 ) )[3] // '';
-            $sub2 = substr( $sub, rindex( $sub, '::' ) + 2 );
-        }
-        my $txt;
-        if( $opts->{message} )
-        {
-            if( ref( $opts->{message} ) eq 'ARRAY' )
-            {
-                $txt = join( '', map( ( ref( $_ ) eq 'CODE' && !$self->{_msg_no_exec_sub} ) ? $_->() : ( $_ // '' ), @{$opts->{message}} ) );
-            }
-            else
-            {
-                $txt = $opts->{message};
-            }
-        }
-        else
-        {
-            $txt = join( '', map( ( ref( $_ ) eq 'CODE' && !$self->{_msg_no_exec_sub} ) ? $_->() : ( $_ // '' ), @$ref ) );
-        }
-        # Reset it
-        $self->{_msg_no_exec_sub} = 0;
-        my $prefix = CORE::length( $opts->{prefix} ) ? $opts->{prefix} : '##';
-        no overloading;
-        $opts->{caller_info} = 1 if( !CORE::exists( $opts->{caller_info} ) || !CORE::length( $opts->{caller_info} ) );
-        my $proc_info = " [PID: $$]";
-        if( HAS_THREADS )
-        {
-            my $tid = threads->tid;
-            $proc_info .= ' -> [thread id ' . $tid . ']' if( $tid );
-        }
-        my $mesg_raw = $opts->{caller_info} ? ( "${pkg}::${sub2}( $self ) [$line]${proc_info}: " . $txt ) : $txt;
-        $mesg_raw    =~ s/\n$//gs;
-        my $mesg = "${prefix} " . join( "\n${prefix} ", split( /\n/, $mesg_raw ) );
-
-        my $info = 
-        {
-        'formatted' => $mesg,
-        'message'   => $txt,
-        'file'      => $file,
-        'line'      => $line,
-        'package'   => $class,
-        'sub'       => $sub2,
-        'level'     => ( $_[0] =~ /^\d+$/ ? $_[0] : CORE::exists( $opts->{level} ) ? $opts->{level} : 0 ),
-        };
-        $info->{type} = $opts->{type} if( $opts->{type} );
-
-        ## If Mod perl is activated AND we are not using a private log
-        if( $r && !${ "${class}::LOG_DEBUG" } )
-        {
-            if( my $log_handler = $r->get_handlers( 'PerlPrivateLogHandler' ) )
-            {
-                $log_handler->( $mesg_raw );
-            }
-            elsif( $self->{_log_handler} && ref( $self->{_log_handler} ) eq 'CODE' )
-            {
-                $self->{_log_handler}->( $info );
-            }
-            else
-            {
-                $r->log->debug( $mesg_raw );
-            }
-        }
-        # Using ModPerl Server to log
-        elsif( $MOD_PERL && !${ "${class}::LOG_DEBUG" } )
-        {
-            require Apache2::ServerUtil;
-            my $s = Apache2::ServerUtil->server;
-            $s->log->debug( $mesg );
-        }
-        # e.g. in our package, we could set the handler using the curry module like $self->{_log_handler} = $self->curry::log
-        elsif( !-t( STDIN ) && $self->{_log_handler} && ref( $self->{_log_handler} ) eq 'CODE' )
-        {
-            $self->{_log_handler}->( $info );
-        }
-        elsif( !-t( STDIN ) && ${ $class . '::MESSAGE_HANDLER' } && ref( ${ $class . '::MESSAGE_HANDLER' } ) eq 'CODE' )
-        {
-            my $h = ${ $class . '::MESSAGE_HANDLER' };
-            $h->( $info );
-        }
-        # Otherwise just on the stderr
-        else
-        {
-            if( $opts->{no_encoding} )
-            {
-                $stderr_raw->print( $mesg, "\n" );
-            }
-            else
-            {
-                $stderr->print( $mesg, "\n" );
-            }
-        }
-    }
-    return(1);
-}
-
-sub message_check
-{
-    my $self  = shift( @_ );
-    my $class = ref( $self ) || $self;
-    no warnings 'uninitialized';
-    no strict 'refs';
-    if( @_ )
-    {
-        if( $_[0] !~ /^\d/ )
-        {
-            # The last parameter is an options parameter which has the level property set
-            if( ref( $_[-1] ) eq 'HASH' && CORE::exists( $_[-1]->{level} ) )
-            {
-                # Then let's use this
-            }
-            elsif( $self->{_message_default_level} =~ /^\d+$/ &&
-                $self->{_message_default_level} > 0 )
-            {
-                unshift( @_, $self->{_message_default_level} );
-            }
-            else
-            {
-                unshift( @_, 1 );
-            }
-        }
-        # If the first argument looks line a number, and there is more than 1 argument
-        # and it is greater than 1, and greater than our current debug level
-        # well, we do not output anything then...
-        if( ( $_[0] =~ /^\d+$/ || 
-              ( ref( $_[-1] ) eq 'HASH' && 
-                CORE::exists( $_[-1]->{level} ) && 
-                $_[-1]->{level} =~ /^\d+$/ 
-              )
-            ) && @_ > 1 )
-        {
-            my $message_level = 0;
-            if( $_[0] =~ /^\d+$/ )
-            {
-                $message_level = shift( @_ );
-            }
-            elsif( ref( $_[-1] ) eq 'HASH' && CORE::exists( $_[-1]->{level} ) )
-            {
-                $message_level = $_[-1]->{level};
-            }
-            my $target_re = '';
-            if( ref( ${ "${class}::DEBUG_TARGET" } ) eq 'ARRAY' )
-            {
-                $target_re = scalar( @${ "${class}::DEBUG_TARGET" } ) ? join( '|', @${ "${class}::DEBUG_TARGET" } ) : '';
-            }
-            if( int( $self->{debug} ) >= $message_level ||
-                int( $self->{verbose} ) >= $message_level ||
-                ( defined( ${ $class . '::DEBUG' } ) && ${ $class . '::DEBUG' } >= $message_level ) ||
-                int( $self->{debug_level} ) >= $message_level ||
-                int( $self->{debug} ) >= 100 || 
-                ( length( $target_re ) && $class =~ /^$target_re$/ && ${ $class . '::GLOBAL_DEBUG' } >= $message_level ) )
-            {
-                return( [ @_ ] );
-            }
-            else
-            {
-                return(0);
-            }
-        }
-    }
-    return(0);
-}
-
-sub message_frame
-{
-    my $self = shift( @_ );
-    $self->{_message_frame } = {} if( !exists( $self->{_message_frame} ) );
-    my $mf = $self->{_message_frame};
-    if( @_ )
-    {
-        my $args = {};
-        if( ref( $_[0] ) eq 'HASH' )
-        {
-            $args = shift( @_ );
-            my @k = keys( %$args );
-            @$mf{ @k } = @$args{ @k };
-        }
-        elsif( !( @_ % 2 ) )
-        {
-            $args = { @_ };
-            my @k = keys( %$args );
-            @$mf{ @k } = @$args{ @k };
-        }
-        elsif( scalar( @_ ) == 1 )
-        {
-            my $sub = shift( @_ );
-            $sub = substr( $sub, rindex( $sub, '::' ) + 2 ) if( index( $sub, '::' ) != -1 );
-            return( $mf->{ $sub } );
-        }
-        else
-        {
-            return( $self->error( "I was expecting a key => value pair such as routine => stack frame (integer)" ) );
-        }
-    }
-    return( $mf );
-}
+sub max_age { return( shift->_set_get_one_number( 'Access-Control-Max-Age', @_ ) ); }
 
 # For compatibility for MIME::Decoder->head, itself used by HTTP::Promise::Entity
 # "some decoders need to know a little about the file they are encoding/decoding; e.g., x-uu likes to have the filename.  The HEAD is any object which responds to messages like:
@@ -1154,7 +759,7 @@ sub mime_attr
                     return( $self->pass_error( Module::Generic::HeaderValue->error ) );
             }
         }
-        $self->replace( $tag => "$hv" );
+        $self->replace( $tag => "$hv" ) || return( $self->pass_error );
         return( $value );
     }
     else
@@ -1208,13 +813,6 @@ sub multipart_boundary
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/NEL>
 sub nel { return( shift->_set_get_one( 'NEL', @_ ) ); }
 
-sub new_array
-{
-    my $self = shift( @_ );
-    require Module::Generic::Array;
-    return( Module::Generic::Array->new( @_ ) );
-}
-
 sub new_field
 {
     my $self = shift( @_ );
@@ -1243,129 +841,8 @@ sub new_field
     return( $o );
 }
 
-sub new_number
-{
-    my $self = shift( @_ );
-    require Module::Generic::Number;
-    return( Module::Generic::Number->new( @_ ) );
-}
-
-sub new_scalar
-{
-    my $self = shift( @_ );
-    require Module::Generic::Scalar;
-    return( Module::Generic::Scalar->new( @_ ) );
-}
-
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Origin>
 sub origin { return( shift->_set_get_one_uri( 'Origin', @_ ) ); }
-
-# Purpose is to get an error object thrown from, possibly another package, 
-# and make it ours and pass it along
-# e.g.:
-# $self->pass_error
-# $self->pass_error( 'Some error that will be passed to error()' );
-# $self->pass_error( $error_object );
-# $self->pass_error( $error_object, { class => 'Some::ExceptionClass', code => 400 } );
-# $self->pass_error({ class => 'Some::ExceptionClass' });
-sub pass_error
-{
-    my $self = shift( @_ );
-    my $class = ref( $self ) || $self;
-    my $opts = {};
-    my $err;
-    my $ex_class;
-    my $code;
-    my $callback;
-    no strict 'refs';
-    my $err_key = HAS_THREADS() ? join( ';', $class, $$, threads->tid ) : join( ';', $class, $$ );
-    my $repo = Module::Generic::Global->new( 'errors' => $class, key => $err_key );
-
-    if( scalar( @_ ) )
-    {
-        # Either an hash defining a new error and this will be passed along to error(); or
-        # an hash with a single property: { class => 'Some::ExceptionClass' }
-        if( scalar( @_ ) == 1 && ref( $_[0] ) eq 'HASH' )
-        {
-            $opts = $_[0];
-        }
-        else
-        {
-            # $self->pass_error( $error_object, { class => 'Some::ExceptionClass' } );
-            if( scalar( @_ ) > 1 && ref( $_[-1] ) eq 'HASH' )
-            {
-                $opts = pop( @_ );
-            }
-            $err = $_[0];
-        }
-    }
-    $err = $opts->{error} if( !defined( $err ) && CORE::exists( $opts->{error} ) && defined( $opts->{error} ) && CORE::length( $opts->{error} ) );
-    # We set $ex_class only if the hash provided is a one-element hash and not an error-defining hash
-    # $class = CORE::delete( $opts->{class} ) if( scalar( keys( %$opts ) ) == 1 && [keys( %$opts )]->[0] eq 'class' );
-    $ex_class = $opts->{class} if( CORE::exists( $opts->{class} ) && defined( $opts->{class} ) && CORE::length( $opts->{class} ) );
-    $code = $opts->{code} if( CORE::exists( $opts->{code} ) && defined( $opts->{code} ) && CORE::length( $opts->{code} ) );
-    $callback = $opts->{callback} if( CORE::exists( $opts->{callback} ) && defined( $opts->{callback} ) && ref( $opts->{callback} ) );
-
-    # called with no argument, most likely from the same class to pass on an error 
-    # set up earlier by another method; or
-    # with an hash containing just one argument class => 'Some::ExceptionClass'
-    if( !defined( $err ) && ( !scalar( @_ ) || defined( $ex_class ) ) )
-    {
-        my $error;
-        if( Scalar::Util::blessed( $self ) )
-        {
-            $error = $self->{error};
-        }
-        elsif( $repo->exists )
-        {
-            $error = $repo->get;
-        }
-
-        if( !defined( $error ) )
-        {
-            warn( "No error object provided and no previous error set either! It seems the previous method call returned a simple undef\n", $self->_get_stack_trace );
-        }
-        else
-        {
-            $err = ( defined( $ex_class ) ? bless( $error => $ex_class ) : $error );
-            $err->code( $code ) if( defined( $code ) );
-        }
-    }
-    # An error object was provided
-    elsif( defined( $err ) && 
-           Scalar::Util::blessed( $err ) && 
-           ( scalar( @_ ) == 1 || 
-             ( scalar( @_ ) == 2 && defined( $ex_class ) ) 
-           ) )
-    {
-        # If necessary, we re-bless the error object to the designated class
-        my $o = ( defined( $ex_class ) ? bless( $err => $ex_class ) : $err );
-        $self->{error} = $o;
-        # We ned to be backward compatible, and allow the user to access $My::Module::ERROR
-        $repo->set( $o );
-        ${ $class . '::ERROR' } = $o;
-        $self->{error}->code( $code ) if( defined( $code ) );
-
-        if( $self->{fatal} || ( defined( ${"${class}\::FATAL_ERROR"} ) && ${"${class}\::FATAL_ERROR"} ) )
-        {
-            die( $self->{error} );
-        }
-    }
-    # If the error provided is not an object, we call error to create one
-    else
-    {
-        return( $self->error( @_ ) );
-    }
-
-    if( want( 'OBJECT' ) )
-    {
-        $self->_load_class( 'Module::Generic::Null' ) ||
-            die( "Unable to load Module::Generic::Null" );
-        my $null = Module::Generic::Null->new( $err, { debug => $self->{debug}, has_error => 1 });
-        rreturn( $null );
-    }
-    return;
-}
 
 sub print
 {
@@ -1375,22 +852,74 @@ sub print
     my $eol = $opts->{eol} || CRLF;
     $fh ||= select;
     return( $self->error( "Filehandle provided ($fh) is not a proper filehandle and its not a HTTP::Promise::IO object." ) ) if( !$self->_is_glob( $fh ) && !$self->_is_a( $fh => 'HTTP::Promise::IO' ) );
-    return( $fh->print( $self->as_string( $eol ) ) );
+    my $wire = $self->as_string( $eol );
+    return( $self->pass_error ) if( !defined( $wire ) );
+    my $rv = $fh->print( $wire );
+    return( $rv ) if( $rv );
+    return( $self->pass_error( $fh->error ) ) if( $self->_is_a( $fh => 'HTTP::Promise::IO' ) );
+    return( $self->error( "Unable to print HTTP headers: $!" ) );
 }
 
 sub proxy { return( shift->_set_get_uri( 'proxy', @_ ) ); }
 
-# NOTE: proxy_authenticate() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Proxy-Authenticate>
 sub proxy_authenticate { return( shift->_set_get_one( 'Proxy-Authenticate', @_ ) ); }
 
-# NOTE: proxy_authorization() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Proxy-Authorization>
 sub proxy_authorization { return( shift->_set_get_one( 'Proxy-Authorization', @_ ) ); }
 
-# NOTE: proxy_authorization_basic() is inherited
+sub proxy_authorization_basic { return( shift->_basic_auth( 'Proxy-Authorization', @_ ) ); }
 
-# NOTE: push_header() is inherited
+sub psgi_flatten
+{
+    my $self = shift( @_ );
+    my @pairs;
+    foreach my $key ( $self->_header_sorted_keys )
+    {
+        my $name = $self->_header_case( $key );
+        CORE::push( @pairs, $name => $_ ) for( @{ _header_lookup( $self->{_header_fields}, $key ) } );
+    }
+    return( \@pairs );
+}
+
+sub psgi_flatten_without_sort
+{
+    my $self = shift( @_ );
+    my @pairs;
+    foreach my $key ( @{$self->{_header_order}} )
+    {
+        my $name = $self->_header_case( $key );
+        CORE::push( @pairs, $name => $_ ) for( @{ _header_lookup( $self->{_header_fields}, $key ) } );
+    }
+    return( \@pairs );
+}
+
+sub push_header
+{
+    my $self = shift( @_ );
+    return( $self->error( "push_header expects field-value pairs" ) ) if( @_ % 2 );
+    for( my $i = 0; $i < @_; $i += 2 )
+    {
+        my( $name, $value ) = @_[$i, $i + 1];
+        my $key = $self->_header_key( $name ) //
+            return( $self->error( "Invalid HTTP header field name" ) );
+        my $values = [];
+        $self->_header_collect( $values, $value, {} ) ||
+            return( $self->pass_error );
+        if( defined( $value ) )
+        {
+            my $old = _header_lookup( $self->{_header_fields}, $key );
+            if( defined( $old ) )
+            {
+                CORE::push( @$old, @$values );
+                $self->_header_invalidate( $key );
+                next;
+            }
+        }
+        $self->_header_assign( $key, $values );
+    }
+    return(1);
+}
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Range>
 sub range { return( shift->_set_get_multi( 'Range', @_ ) ); }
@@ -1411,7 +940,6 @@ sub recommended_filename
     return;
 }
 
-# NOTE: referer() and referrer() are inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referer>
 sub referer { return( shift->_set_get_one_uri( 'Referer', @_ ) ); }
 
@@ -1422,28 +950,44 @@ sub referrer_policy { return( shift->_set_get_one( 'Referrer-Policy', @_ ) ); }
 
 sub remove { return( shift->remove_header( @_ ) ); }
 
-# NOTE: remove_header() is inherited
+sub remove_content_headers
+{
+    my $self = shift( @_ );
+    my $new = $self->new || return( $self->pass_error );
+    my @keys = grep{ /\Acontent-/ || /\A(?:allow|expires|last-modified)\z/ } @{$self->{_header_order}};
+    foreach my $key ( @keys )
+    {
+        $new->push_header( $key => _header_lookup( $self->{_header_fields}, $key ) );
+    }
+    $self->remove_header( @keys );
+    return( $new );
+}
 
-# NOTE: remove_content_headers() is inherited
+sub remove_header
+{
+    my $self = shift( @_ );
+    my @removed;
+    my %removed;
+    foreach my $name ( @_ )
+    {
+        my $key = $self->_header_key( $name );
+        next if( !defined( $key ) );
+        my $old = _header_lookup( $self->{_header_fields}, $key );
+        next if( !defined( $old ) );
+        CORE::push( @removed, @$old );
+        _header_store( $self->{_header_fields}, $key, undef );
+        $removed{ $key } = 1;
+        $self->_header_invalidate( $key );
+    }
+    @{$self->{_header_order}} = grep{ !$removed{$_} } @{$self->{_header_order}} if( %removed );
+    return( wantarray() ? @removed : scalar( @removed ) );
+}
 
 sub replace
 {
     my $self = shift( @_ );
-    my( $field, $value ) = @_;
-    unless( defined( $field ) && length( $field // '' ) )
-    {
-        return( $self->error( "No header name was provided." ) );
-    }
-    ( my $meth = $field ) =~ tr/-/_/;
-    $meth = lc( $meth );
-    if( my $ref = $self->can( $meth ) )
-    {
-        $ref->( $self, $value );
-    }
-    else
-    {
-        $self->header( $field => $value );
-    }
+    return( $self->error( "replace expects exactly one field-value pair" ) ) if( @_ != 2 );
+    $self->_header_set( [], @_ ) || return( $self->pass_error );
     return( $self );
 }
 
@@ -1461,9 +1005,24 @@ sub retry_after { return( shift->_set_get_one( 'Retry-After', @_ ) ); }
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Save-Data>
 sub save_data { return( shift->_set_get_one( 'Save-Data', @_ ) ); }
 
-# NOTE: scan() is inherited
+sub scan
+{
+    my( $self, $callback ) = @_;
+    return( $self->error( "scan expects a code reference" ) ) if( ref( $callback ) ne 'CODE' );
+    # Use a snapshot so that a callback can safely modify the header store.
+    my $pairs = $self->psgi_flatten;
+    local $@;
+    for( my $i = 0; $i < @$pairs; $i += 2 )
+    {
+        eval{ $callback->( @$pairs[$i, $i + 1] ); };
+        if( $@ )
+        {
+            return( $self->error( $@ ) );
+        }
+    }
+    return( $self );
+}
 
-# NOTE: server() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Server>
 sub server { return( shift->_set_get_one( 'Server', @_ ) ); }
 
@@ -1485,7 +1044,6 @@ sub te { return( shift->_set_get_one( 'TE', @_ ) ); }
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Timing-Allow-Origin>
 sub timing_allow_origin { return( shift->_set_get_multi( 'Timing-Allow-Origin', @_ ) ); }
 
-# NOTE: title() is inherited and sucks really
 sub title { return( shift->_set_get_one( 'Title', @_ ) ); }
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Tk>
@@ -1504,15 +1062,15 @@ sub type
     {
         # mime-type like text/html, text/plain or application/json, etc...
         my $type = shift( @_ );
-        $self->{type} = $type;
         # We are being provided with content type parameters, such as charset=utf8, or version=1
-        my $ct = $self->new_field( 'Content-Type' => $type, @_ );
-        $self->header( 'Content-Type' => "$ct" );
+        my $ct = $self->new_field( 'Content-Type' => $type, @_ ) || return( $self->pass_error );
+        $self->_header_set( [], 'Content-Type' => "$ct" ) || return( $self->pass_error );
+        $self->{type} = $type;
         $self->{_ctype_cached} = "$ct";
         $self->{boundary} = $ct->boundary if( $ct->boundary );
     }
     # Cached
-    elsif( CORE::length( $self->{type} ) && $self->{_ctype_cached} eq $self->content_type )
+    elsif( CORE::length( $self->{type} // '' ) && $self->{_ctype_cached} eq ( $self->content_type // '' ) )
     {
         return( $self->{type} );
     }
@@ -1551,7 +1109,6 @@ sub upgrade_insecure_requests { return( shift->_set_get_one( 'Upgrade-Insecure-R
 
 sub uri_escape_utf8 { return( URI::Escape::XS::uri_escape( Encode::encode( 'UTF-8', $_[1] ) ) ); }
 
-# NOTE: user_agent() is inherited
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/User-Agent>
 sub user_agent { return( shift->_set_get_one( 'user_agent', @_ ) ); }
 
@@ -1567,11 +1124,17 @@ sub want_digest { return( shift->_set_get_multi( 'Want-Digest', @_ ) ); }
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Warning>
 sub warning { return( shift->_set_get_one( 'Warning', @_ ) ); }
 
-# NOTE: www_authenticate() is superseded
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/WWW-Authenticate>
 sub www_authenticate { return( shift->_set_get_one( 'WWW-Authenticate', @_ ) ); }
 
-sub x { return( shift->_set_get_one( 'X-' . $_[0], @_ ) ); }
+sub x
+{
+    my $self = shift( @_ );
+    my $name = shift( @_ );
+    return( $self->error( "No extension header name was provided." ) ) if( !defined( $name ) || !length( $name ) );
+    return( $self->error( "Invalid HTTP header field name" ) ) if( !defined( $self->_header_key( "X-$name" ) ) );
+    return( $self->_set_get_one( "X-$name", @_ ) );
+}
 
 # <https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Content-Type-Options>
 sub x_content_type_options { return( shift->_set_get_one( 'X-Content-Type-Options', @_ ) ); }
@@ -1631,14 +1194,15 @@ sub _date_header
         return( $self->remove_header( "$f" ) ) if( !defined( $this ) );
         my $opts = $self->_get_args_as_hash( @_ );
         $opts->{time_zone} = 'GMT' if( !defined( $opts->{time_zone} ) || !length( $opts->{time_zone} ) );
-        require Module::Generic::DateTime;
-        require DateTime::Format::Lite;
-        if( ref( $this ) && Scalar::Util::blessed( $this ) && $this->isa( 'Module::Generic::DateTime' ) )
+        $self->_load_class( 'Module::Generic::DateTime' ) || return( $self->pass_error );
+        $self->_load_class( 'DateTime::Format::Lite' )    || return( $self->pass_error );
+        if( ref( $this ) && $self->_is_a( $this => 'Module::Generic::DateTime' ) )
         {
             # Ok, pass through
         }
-        elsif( ref( $this ) && Scalar::Util::blessed( $this ) && ( $this->isa( 'DateTime::Lite' ) || $this->isa( 'DateTime' ) ) )
+        elsif( ref( $this ) && $self->_is_a( $this => [qw( DateTime::Lite DateTime )] ) )
         {
+            # We need to convert to enable operations that neither of those classes support.
             $this = Module::Generic::DateTime->new( $this );
         }
         elsif( $this =~ /^\d+$/ )
@@ -1649,9 +1213,10 @@ sub _date_header
             {
                 $this = Module::Generic::DateTime->from_epoch( epoch => "$this", time_zone => $opts->{time_zone} );
             };
-            if( $@ )
+
+            if( $@ || !defined( $this ) )
             {
-                return( $self->error( "An error occurred while trying to get the DateTime object for epoch value '$this': $@" ) );
+                return( $self->error( "An error occurred while trying to get the DateTime object for epoch value '$this': ", ( $@ || Module::Generic::DateTime->error ) ) );
             }
         }
         else
@@ -1682,86 +1247,86 @@ sub _date_header
     {
         my $v = $self->header( "$f" );
         return( $v ) if( !defined( $v ) || !length( "${v}" ) );
-        if( !length( "$v" ) || ( ref( $v ) && !overload::Method( $v, '""' ) ) )
+        if( !length( "$v" ) || ( ref( $v ) && !$self->_can_overload( $v => '""' ) ) )
         {
             warn( "I do not know what to do with this supposedly datetime header $f with value '$v'\n" ) if( length( "$v" ) );
             return( '' );
         }
 
-        # try-catch
-        local $@;
-        eval
+        unless( $self->_is_a( $v => 'Module::Generic::DateTime' ) )
         {
-            unless( Scalar::Util::blessed( $v ) && $v->isa( 'Module::Generic::DateTime' ) )
+            # IE6 appends "; length = NNNN" on If-Modified-Since (can we handle it)
+            # e.g.: Sat, 29 Oct 1994 19:43:31 GMT; length=34343
+            if( index( $v, ';' ) != -1 )
             {
-                # IE6 appends "; length = NNNN" on If-Modified-Since (can we handle it)
-                # e.g.: Sat, 29 Oct 1994 19:43:31 GMT; length=34343
-                if( index( $v, ';' ) != -1 )
-                {
-                    $v = [split( /[[:blank:]\h]*;[[:blank:]\h]*/, "${v}", 2 )]->[0];
-                }
-                require Module::Generic;
-                my $dt = Module::Generic->_parse_timestamp( "$v" );
-                return( $self->pass_error( Module::Generic->error ) ) if( !defined( $dt ) );
-                my $fmt = DateTime::Format::Lite->new( pattern => '%s' );
-                $dt->set_formatter( $fmt );
-                $v = Module::Generic::DateTime->new( $dt );
+                $v = [split( /[[:blank:]\h]*;[[:blank:]\h]*/, "${v}", 2 )]->[0];
             }
-        };
-        if( $@ )
-        {
-            return( $self->error( "An error occurred while parsing datetime '$v': $@" ) );
+            my $dt = $self->_parse_timestamp( "$v" );
+            return( $self->pass_error ) if( !defined( $dt ) );
+            my $fmt = DateTime::Format::Lite->new( pattern => '%s' );
+            $dt->set_formatter( $fmt );
+            $v = Module::Generic::DateTime->new( $dt );
         }
         return( $v );
     }
 }
 
-sub _get_args_as_array
+sub _header
 {
     my $self = shift( @_ );
-    return( [] ) if( !scalar( @_ ) );
-    my $ref = [];
-    if( scalar( @_ ) == 1 && 
-        defined( $_[0] ) && 
-        # Scalar::Util::reftype returns undef if the value is not a reference, which 
-        # causes a warning to pop up since we then compare an undefined value.
-        ref( $_[0] ) &&
-        Scalar::Util::reftype( $_[0] ) eq 'ARRAY' )
+    return( $self->error( "_header expects one field name" ) ) if( @_ != 1 );
+    return( $self->header( @_ ) );
+}
+
+sub _header_assign
+{
+    my( $self, $key, $values ) = @_;
+    my $fields = $self->{_header_fields};
+    my $exists = CORE::exists( $fields->{ $key } );
+    $self->_header_invalidate( $key );
+    if( @$values )
     {
-        $ref = shift( @_ );
+        CORE::push( @{$self->{_header_order}}, $key ) if( !$exists );
+        _header_store( $fields, $key, $values );
+    }
+    elsif( $exists )
+    {
+        _header_store( $fields, $key, undef );
+        @{$self->{_header_order}} = grep{ $_ ne $key } @{$self->{_header_order}};
+    }
+    return;
+}
+
+sub _header_case
+{
+    my( $self, $key ) = @_;
+    return( $field_case{$key} ) if( CORE::exists( $field_case{$key} ) );
+    $key =~ s/(^|[^a-z])([a-z])/$1 . uc($2)/ge;
+    return( $key );
+}
+
+sub _header_collect
+{
+    my( $self, $values, $value, $active, $depth ) = @_;
+    $depth //= 0;
+    return( $self ) if( !defined( $value ) );
+    if( $self->_is_array( $value ) )
+    {
+        return( $self->error( "HTTP header value array exceeds the nesting limit" ) ) if( $depth >= 64 );
+        my $addr = $self->_refaddr( $value );
+        return( $self->error( "Circular HTTP header value array" ) ) if( $active->{ $addr } );
+        local $active->{ $addr } = 1;
+        for( @$value )
+        {
+            $self->_header_collect( $values, $_, $active, $depth + 1 ) ||
+                return( $self->pass_error );
+        }
     }
     else
     {
-        $ref = [ @_ ];
+        CORE::push( @$values, $value );
     }
-    return( $ref );
-}
-
-sub _get_args_as_hash
-{
-    my $self = shift( @_ );
-    return( {} ) if( !scalar( @_ ) );
-    no warnings 'uninitialized';
-    my $ref = {};
-    my $order = $self->new_array;
-    my $need_list = want( 'LIST' ) ? 1 : 0;
-    if( scalar( @_ ) == 1 && Scalar::Util::reftype( $_[0] ) eq 'HASH' )
-    {
-        $ref = shift( @_ );
-        $order = $self->new_array( [sort( keys( %$ref ) )] ) if( $need_list );
-    }
-    elsif( !( scalar( @_ ) % 2 ) )
-    {
-        $ref = { @_ };
-        if( $need_list )
-        {
-            for( my $i = 0; $i < scalar( @_ ); $i += 2 )
-            {
-                $order->push( $_[$i] );
-            }
-        }
-    }
-    return( $need_list ? ( $ref, $order ) : $ref );
+    return( $self );
 }
 
 sub _header_get
@@ -1782,175 +1347,75 @@ sub _header_get
     }
 }
 
+# Derived values must be rebuilt from the current field after any mutation.
+sub _header_invalidate
+{
+    my( $self, $key ) = @_;
+    if( $key eq 'accept' )
+    {
+        CORE::delete( $self->{acceptables} );
+    }
+    elsif( $key eq 'content-type' )
+    {
+        CORE::delete( @$self{qw( boundary charset type )} );
+        $self->{_ctype_cached} = '';
+    }
+    return;
+}
+
+sub _header_serialise
+{
+    my( $self, $pairs, $eol ) = @_;
+    $eol //= CRLF;
+    utf8::encode( $eol ) if( utf8::is_utf8( $eol ) );
+    my $str = '';
+    for( my $i = 0; $i < @$pairs; $i += 2 )
+    {
+        my( $name, $value ) = @$pairs[$i, $i+1];
+        $value = "$value";
+        return( $self->error( "Invalid control character in HTTP header value" ) ) if( $value =~ /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/ );
+        # Fold embedded line breaks as continuations; never emit an empty line.
+        $value =~ s/\r\n|\r|\n/\n/g;
+        $value =~ s/[ \t\n]+\z//;
+        $value =~ s/\n(?:[ \t]*\n)*[ \t]*/\n /g;
+        # Match the former native formatter: HTTP output is a sequence of octets.
+        utf8::encode( $value ) if( utf8::is_utf8( $value ) );
+        $value =~ s/\n/$eol/g;
+        $str .= "$name: $value$eol";
+    }
+    return( $str );
+}
+
+# Return a success indicator independently of the previous field value.
 sub _header_set
 {
     my $self = shift( @_ );
-    return( $self->SUPER::error( "Uneven number of parameters provided. I was expecting field-value pairs." ) ) if( @_ % 2 );
-    my @args = ();
-    for( my $i = 0; $i < scalar( @_ ); $i += 2 )
+    my $previous = shift( @_ );
+    return( $self->error( "header expects field-value pairs" ) ) if( @_ % 2 );
+    my %seen;
+    for( my $i = 0; $i < @_; $i += 2 )
     {
-        my( $f, $v ) = @_[$i..$i+1];
-        next if( !defined( $v ) );
-        if( $self->_is_array( $v ) )
+        my( $name, $value ) = @_[$i, $i + 1];
+        my $key = $self->_header_key( $name ) //
+            return( $self->error( "Invalid HTTP header field name" ) );
+        my $old = _header_lookup( $self->{_header_fields}, $key );
+        @$previous = @$old if( $i + 2 == @_ && defined( $old ) );
+        my $values = [];
+        $self->_header_collect( $values, $value, {} ) ||
+            return( $self->pass_error );
+        if( defined( $value ) && $seen{ $key }++ && defined( $old ) )
         {
-            my $ref = $self->_is_object( $v ) ? [@$v] : $v;
-            push( @args, "$f" => $ref );
+            $values = [ @$old, @$values ];
         }
-        else
-        {
-            push( @args, "$f" => $v );
-        }
-    }
-
-    # try-catch
-    local $@;
-    eval
-    {
-        $self->header( @args );
-    };
-    if( $@ )
-    {
-        return( $self->error( "Error trying to set headers with values: $@" ) );
+        $self->_header_assign( $key, $values );
     }
     return( $self );
 }
 
-sub _is_a
+sub _header_sorted_keys
 {
     my $self = shift( @_ );
-    my $obj = shift( @_ );
-    my $pkg = shift( @_ );
-    no overloading;
-    return if( !$obj || !$pkg );
-    return if( !Scalar::Util::blessed( $obj ) );
-    return( $obj->isa( $pkg ) );
-}
-
-sub _is_class_loaded
-{
-    my $self = shift( @_ );
-    my $class = shift( @_ );
-    my $key = HAS_THREADS ? join( ';', $class, threads->tid() ) : $class;
-    my $repo = Module::Generic::Global->new( 'loaded_classes' => ( ref( $self ) || $self ), key => $key );
-    if( $MOD_PERL )
-    {
-        # https://perl.apache.org/docs/2.0/api/Apache2/Module.html#C_loaded_
-        my $rv = Apache2::Module::loaded( $class );
-        return(1) if( $rv );
-    }
-    # elsif( HAS_THREADS && $repo->exists )
-    elsif( $repo->exists )
-    {
-        return(1);
-    }
-    else
-    {
-        ( my $pm = $class ) =~ s{::}{/}gs;
-        $pm .= '.pm';
-        if( CORE::exists( $INC{ $pm } ) )
-        {
-            $repo->set(1);
-            return(1);
-        }
-    }
-    no strict 'refs';
-    my $ns = \%{ $class . '::' };
-    if( exists( $ns->{ISA} ) || 
-        exists( $ns->{BEGIN} ) || 
-        (
-            exists( $ns->{VERSION} ) &&
-            Scalar::Util::reftype( \$ns->{VERSION} ) eq 'GLOB' &&
-            defined( ${*{\$ns->{VERSION}}{SCALAR}} )
-        ) )
-    {
-        $repo->set(1);
-        return(1);
-    }
-    return(0);
-}
-
-sub _is_glob
-{
-    return(0) if( scalar( @_ < 2 ) );
-    return(0) if( !defined( $_[1] ) );
-    my $type = Scalar::Util::reftype( $_[1] );
-    return(0) if( !defined( $type ) );
-    return( $type eq 'GLOB' );
-}
-
-sub _load_class
-{
-    my $self = shift( @_ );
-    my $class = shift( @_ ) || return( $self->error( "No package name was provided to load." ) );
-
-    # Rigorous validation
-    return( $self->error( "Class name is empty." ) ) unless( length( $class ) );
-
-    my $opts = {};
-    $opts = pop( @_ ) if ( ref( $_[-1] ) eq 'HASH' );
-
-    # Validate options
-    my %valid_opts = map { $_ => 1 } qw( caller version no_import );
-    foreach my $key ( keys( %$opts ) )
-    {
-        return( $self->error( "Invalid option: $key" ) ) unless ( exists( $valid_opts{ $key } ) );
-    }
-    if( exists( $opts->{version} ) )
-    {
-        return( $self->error( "Version must be defined and non-empty." ) ) unless( defined( $opts->{version} ) && length( $opts->{version} ) );
-    }
-
-    my $args = $self->_get_args_as_array( @_ );
-
-    # Get the caller's package so we load the module in context
-    my $caller_class = $opts->{caller} || CORE::caller;
-
-    # Return if already loaded (threads aware)
-    my $is_loaded = $self->_is_class_loaded( $class );
-    if( $is_loaded )
-    {
-        if( scalar( @$args ) )
-        {
-            my $pl = "package ${caller_class}; $class->import(" . ( scalar( @$args ) ? "'" . join( "', '", @$args ) . "'" : '' ) . ");";
-            eval( $pl );
-            return( $self->error( "Error importing class $class into caller's namespace ${caller_class}: $@" ) ) if( $@ );
-        }
-        return( $class );
-    }
-    # Use a shared variable for locking in threaded environments
-    # What we retrieved from _is_class_loaded is not a threaded shared value, so we have to do this instead:
-    my $key = HAS_THREADS ? join( ';', $class, threads->tid() ) : $class;
-    my $repo = Module::Generic::Global->new( 'loaded_classes' => ( ref( $self ) || $self ), key => $key );
-
-    # Load the module with thread safety
-    {
-        my $has_version = ( CORE::exists( $opts->{version} ) && CORE::length( $opts->{version} // '' ) ) ? 1 : 0;
-        local $SIG{__DIE__} = sub{};
-        local $@;
-        my $pl = "package ${caller_class}; require $class;";
-        eval( $pl );
-        return( $self->error( "Unable to load package ${class}: $@\nCode executed was:\n${pl}" ) ) if( $@ );
-        if( $has_version )
-        {
-            eval{ $class->VERSION( $opts->{version} ) };
-            return( $self->error( "Insufficient version ", $class->VERSION(), ", for class $class. $opts->{version} minimum is required." ) ) if( $@ );
-        }
-
-        $pl = "package ${caller_class}; $class->import(" . ( scalar( @$args ) ? "'" . join( "', '", @$args ) . "'" : '' ) . ");";
-        eval( $pl );
-        return( $self->error( "Error importing class $class into caller's namespace ${caller_class}: $@" ) ) if( $@ );
-        $repo->set(1);
-    }
-
-    return( $self->_is_class_loaded( $class ) ? $class : '' );
-}
-
-sub _set_get
-{
-    my $self = shift( @_ );
-    my $prop = shift( @_ );
-    $self->{ $prop } = shift( @_ ) if( @_ );
-    return( $self->{ $prop } );
+    return( sort{ ( $field_order{$a} // 1000 ) <=> ( $field_order{$b} // 1000 ) || $a cmp $b } CORE::keys( %{$self->{_header_fields}} ) );
 }
 
 # If there can be multiple instance of the given header
@@ -1968,7 +1433,7 @@ sub _set_get_multi
         # A string, means there will be only one instance.
         # my $ref = Scalar::Util::reftype( $v ) eq 'ARRAY' ? $v : [split( /\,[[:blank:]\h]*/, $v)];
         # $self->header( "$f" => $ref );
-        $self->header( "$f" => $v );
+        $self->_header_set( [], "$f" => $v ) || return( $self->pass_error );
         return( $v );
     }
     else
@@ -2012,7 +1477,7 @@ sub _set_get_one
     {
         my $v = shift( @_ );
         return( $self->remove_header( "$f" ) ) if( !defined( $v ) );
-        $self->header( "$f" => $v );
+        $self->_header_set( [], "$f" => $v ) || return( $self->pass_error );
         return( $v );
     }
     else
@@ -2051,7 +1516,7 @@ sub _set_get_one_number
     {
         my $v = shift( @_ );
         return( $self->remove_header( "$f" ) ) if( !defined( $v ) );
-        $self->header( "$f" => $v );
+        $self->_header_set( [], "$f" => $v ) || return( $self->pass_error );
         return( $v );
     }
     else
@@ -2094,35 +1559,22 @@ sub _set_get_one_uri
     {
         my $v = shift( @_ );
         return( $self->remove_header( "$f" ) ) if( !defined( $v ) );
-        $self->header( "$f" => $v );
+        $self->_header_set( [], "$f" => $v ) || return( $self->pass_error );
         return( $v );
     }
     else
     {
         my $v = $self->header( "$f" );
-        my $uri;
+        $self->_load_class( 'URI' ) || return( $self->pass_error );
         # try-catch
         local $@;
-        eval
-        {
-            require URI;
-            $uri = URI->new( $v );
-        };
+        my $uri = eval{ URI->new( $v ) };
         if( $@ )
         {
             return( $self->error( "Unable to create an URI object from the header value for \"$f\": $@" ) );
         }
         return( $uri );
     }
-}
-
-# $obj->_str_val( $some_object );
-# $obj->_str_val( undef );
-sub _str_val
-{
-    no overloading;
-    return( '' ) unless( scalar( @_ ) > 1 && defined( $_[1] ) );
-    return( "$_[1]" );
 }
 
 # NOTE: For CBOR and Sereal
@@ -2134,9 +1586,10 @@ sub FREEZE
     my $h = {};
     my $headers = [];
     my $order = [];
-    $self->scan(sub
+    my $pairs = $self->psgi_flatten_without_sort;
+    for( my $i = 0; $i < @$pairs; $i += 2 )
     {
-        my( $f, $val ) = @_;
+        my( $f, $val ) = @$pairs[$i, $i+1];
         if( CORE::exists( $h->{ $f } ) )
         {
             $h->{ $f } = [ $h->{ $f } ] unless( CORE::ref( $h->{ $f } ) eq 'ARRAY' );
@@ -2147,12 +1600,13 @@ sub FREEZE
             $h->{ $f } = $val;
             CORE::push( @$order, $f );
         }
-    });
+    }
     foreach my $f ( @$order )
     {
         CORE::push( @$headers, $f, $h->{ $f } );
     }
     my %hash  = %$self;
+    CORE::delete( @hash{qw( _header_fields _header_order )} );
     $hash{_headers_to_restore} = $headers;
     # Return an array reference rather than a list so this works with Sereal and CBOR
     CORE::return( [$class, \%hash] ) if( $serialiser eq 'Sereal' && Sereal::Encoder->VERSION <= version->parse( '4.023' ) );
@@ -2162,58 +1616,32 @@ sub FREEZE
 
 sub STORABLE_freeze { CORE::return( CORE::shift->FREEZE( @_ ) ); }
 
-# NOTE: Storable creates an instance of HTTP:::Promise::Headers. The only problem is that it does not work with XS module and that Storable discard whatever value is returned by STORABLE_thaw. See issue #19984 <https://github.com/Perl/perl5/issues/19984>
-# So instead, we use this hook to store some data into the object created by Storable, and we call STORABLE_thaw_post_processing() with it and take what it returns.
+# Storable creates the destination hash itself. The Perl-owned header store
+# can now be restored in place without reconstructing opaque native state.
 sub STORABLE_thaw
 {
-    my( $self, undef, $class, $hash ) = @_;
-    $class //= CORE::ref( $self ) || $self;
-    $hash //= {};
-    $hash->{_class} = $class;
-    $self->{_deserialisation_params} = $hash;
-    # Useles to do more in STORABLE_thaw, because Storable anyway ignores the value returned
-    # so we just store our hash of parameters for STORABLE_thaw_post_processing to do its actual job
-    CORE::return( $self );
+    my( $self, $cloning, @args ) = @_;
+    return( $self->THAW( $cloning, @args ) );
 }
 
-sub STORABLE_thaw_post_processing
-{
-    my $obj = CORE::shift( @_ );
-    my $hash = ( CORE::exists( $obj->{_deserialisation_params} ) && CORE::ref( $obj->{_deserialisation_params} ) eq 'HASH' )
-        ? CORE::delete( $obj->{_deserialisation_params} )
-        : {};
-    my $class = CORE::delete( $hash->{_class} ) || CORE::ref( $obj ) || $obj;
-    my $headers = CORE::ref( $hash->{_headers_to_restore} ) eq 'ARRAY'
-        ? CORE::delete( $hash->{_headers_to_restore} )
-        : [];
-    my $new = $class->new( @$headers );
-    foreach( CORE::keys( %$hash ) )
-    {
-        $new->{ $_ } = CORE::delete( $hash->{ $_ } );
-    }
-    CORE::return( $new );
-}
+sub STORABLE_thaw_post_processing { CORE::return( $_[0] ); }
 
-# NOTE: CBOR will call the THAW method with the stored classname as first argument, the constant string CBOR as second argument, and all values returned by FREEZE as remaining arguments.
-# NOTE: Storable calls STORABLE_thaw with a blessed object it created followed with $cloning and any other arguments initially provided by STORABLE_freeze. Then, after receiving $self from STORABLE_thaw, we call THAW which return a useable object. The one generated by Storable triggers the exception: "hl is not an instance of HTTP::XSHeader"
+# CBOR and Sereal use the same field-value representation as earlier releases.
 sub THAW
 {
-    # STORABLE_thaw would issue $cloning as the 2nd argument, while CBOR would issue
-    # 'CBOR' as the second value.
     my( $self, undef, @args ) = @_;
-    my $ref = ( CORE::scalar( @args ) == 1 && CORE::ref( $args[0] ) eq 'ARRAY' ) ? CORE::shift( @args ) : \@args;
-    my $class = ( CORE::defined( $ref ) && CORE::ref( $ref ) eq 'ARRAY' && CORE::scalar( @$ref ) > 1 ) ? CORE::shift( @$ref ) : ( CORE::ref( $self ) || $self );
-    my $hash = CORE::ref( $ref ) eq 'ARRAY' ? CORE::shift( @$ref ) : {};
-    my $headers = ( CORE::exists( $hash->{_headers_to_restore} ) && CORE::ref( $hash->{_headers_to_restore} ) eq 'ARRAY' )
-        ? CORE::delete( $hash->{_headers_to_restore} )
-        : [];
-
-    my $new = $class->new( @$headers );
-    foreach( CORE::keys( %$hash ) )
-    {
-        next if( CORE::scalar( CORE::grep( $_, @$headers ) ) );
-        $new->{ $_ } = CORE::delete( $hash->{ $_ } );
-    }
+    @args = @{$args[0]} if( @args == 1 && CORE::ref( $args[0] ) eq 'ARRAY' );
+    my $class = @args > 1 ? CORE::shift( @args ) : ( CORE::ref( $self ) || $self );
+    my $hash = @args ? CORE::shift( @args ) : {};
+    my %attrs = %$hash;
+    my $headers = CORE::delete( $attrs{_headers_to_restore} ) // [];
+    CORE::delete( @attrs{qw( _header_fields _header_order )} );
+    my $new = CORE::ref( $self ) ? $self : $class->new;
+    CORE::return( $class->pass_error ) if( !CORE::defined( $new ) );
+    $new->{_header_fields} = {};
+    $new->{_header_order} = [];
+    $new->push_header( @$headers );
+    @$new{CORE::keys( %attrs )} = CORE::values( %attrs );
     CORE::return( $new );
 }
 
@@ -2242,20 +1670,80 @@ HTTP::Promise::Headers - HTTP Headers Class
 =head1 SYNOPSIS
 
     use HTTP::Promise::Headers;
-    my $h = HTTP::Promise::Headers->new || 
-        die( HTTP::Promise::Headers->error, "\n" );
+
+    sub example
+    {
+        my $h = HTTP::Promise::Headers->new(
+            Content_Type => 'text/html; charset=utf-8',
+            Accept       => [qw( text/html application/json )],
+        );
+        unless( defined( $h ) )
+        {
+            warn( HTTP::Promise::Headers->error, "\n" );
+            return;
+        }
+
+        # Field names are case-insensitive.
+        my $ct = $h->header( 'CONTENT-TYPE' );
+        my @accept = $h->header( 'accept' );
+        my $charset = $h->content_type_charset;
+
+        # Add, replace and remove field values.
+        $h->push_header( Accept => 'image/png' );
+        $h->header( 'X-Request-ID' => '12345' );
+        $h->init_header( 'Cache-Control' => 'no-cache' );
+        $h->remove_header( 'x-request-id' );
+
+        # A setter returning a previous value may return undef on success.
+        # Use push_header when a boolean success indicator is needed.
+        unless( $h->push_header( 'X-Example' => 'value' ) )
+        {
+            warn( $h->error, "\n" );
+            return;
+        }
+
+        my $wire = $h->as_string;
+        if( defined( $wire ) )
+        {
+            print( $wire );
+        }
+        else
+        {
+            warn( $h->error, "\n" );
+        }
+    }
+
+    example();
 
 =head1 VERSION
 
-    v0.3.3
+    v0.4.0
 
 =head1 DESCRIPTION
 
-This class uses for the most part an XS module (L<HTTP::XSHeaders>) to be very fast, and yet provides a convenient and versatile interface to retrieve and manipulate HTTP headers.
+This class stores headers in ordinary Perl containers and uses the native primitives supplied by C<HTTP::Promise> when available. The same public methods use a pure-Perl fallback if the native library is absent or the environment variable C<PERL_HTTP_PROMISE_PP> is set to a true value before loading the distribution. Other XS loading errors, including a version mismatch, are not silently ignored. No methods in third-party header classes are replaced.
 
-A number of classes has been created to have a more granular control on the creation of some header values. See L</SEE ALSO>
+Header values and Perl attributes participate in the same object graph for cloning. A header value may be a string or a stringifiable object. Undefined members of value arrays are ignored; a scalar C<undef> removes the field.
 
-All HTTP headers known today have their corresponding method that can be used to easily get or set their corresponding header value.
+Array cycles, nesting deeper than 64 arrays and invalid field names are rejected.
+The unsorted representation preserves insertion order; C<scan> iterates over a snapshot. The serialisation hooks preserve the field-value representation used by earlier releases. Embedded CR, LF and CRLF sequences are folded into continuations; other invalid control characters are rejected on output.
+
+Field names are matched case-insensitively in both backends. Underscores in field names are normalised to hyphens. The storage of field values is independent of the choice of backend.
+
+This class inherits from L<Module::Generic> (version v1.9.2 or later), including its constructor, error handling, debugging and object factory methods. Specialised header field classes provide more granular control over supported field values. See L</new_field> and L</SEE ALSO>. Arbitrary valid field names can be used through L</header>.
+
+=head1 ERROR HANDLING
+
+Errors reported through the inherited L</error> and L</pass_error> methods normally return C<undef> in scalar context or an empty list in list context. The error object can be retrieved with C<$h-E<gt>error>, or C<HTTP::Promise::Headers-E<gt>error> if construction failed. Newly created errors normally use L<HTTP::Promise::Exception>; a propagated error may retain its original exception class. The additional context-sensitive return values and configurable error handling of L<Module::Generic/error> also apply, including its null object for method chaining and optional fatal error handling.
+
+For example:
+
+    my $ok = $h->push_header( 'Invalid Name' => 'value' );
+    warn( $h->error, "\n" ) unless( $ok );
+
+A false or undefined return value does not necessarily indicate an error. For example, L</header> returns the previous value when setting a field, and C<undef> is normal when no previous value exists. L</init_header> and L</clear> also return no value on success. An empty string, zero or an empty list may be a valid result. Refer to the individual method's return contract rather than testing every return value for truth. The most recent stored error may belong to an earlier operation; do not assume that every successful operation clears it.
+
+The inherited error reporting convention does not guarantee that exceptions from every external dependency or overloaded Perl value are intercepted.
 
 =head1 CONSTRUCTOR
 
@@ -2266,13 +1754,15 @@ attribute-value pairs as parameters to the constructor.
 
 For example:
 
-    $h = HTTP::Headers->new(
+    $h = HTTP::Promise::Headers->new(
         Date         => 'Mon, 09 May 2022 09:00:00 GMT',
         Content_Type => 'text/html; charset=utf-8; version=5.0',
         Content_Base => 'http://www.example.org/'
     );
 
-The constructor arguments are passed to the L</header> method described below.
+The field-value pairs are passed to L</push_header>, so repeated field names accumulate values, including names differing only in case. A single L<HTTP::Headers> object is also accepted: its fields are copied through its public C<scan> method without changing its class or representation.
+
+The constructor is inherited from L<Module::Generic/new>; this class provides its own initialisation. A trailing hash reference supplies object options, for example C<< { debug => 2 } >>, rather than HTTP fields. Invalid field-value arguments are reported through the inherited error mechanism described in L</ERROR HANDLING>.
 
 =head1 METHODS
 
@@ -2282,21 +1772,35 @@ This is an alias for L</push_header>
 
 =head2 as_string
 
-Provided with an optional C<EOL> to be used as End-Of-Line character, and this will return a string representation of the headers. C<EOL> defaults to C<\015\012>. Embedded "\n" characters in header field values will be substituted with this line ending sequence.
+    my $wire = $h->as_string;
+    my $text = $h->as_string( "\n" );
 
-This uses L</scan> internally and use header field case as suggested by HTTP specifications. It will also follow recommended "Good Practice" of ordering the header fields. Long header values are not folded.
+Returns the string representation of the headers as octets in the recommended field order, using CRLF (C<\015\012>) as the default line ending. Each stored value is emitted on a separate field line. Unicode values are encoded as UTF-8. Embedded CR, LF and CRLF are normalised into continuation lines, trailing whitespace is removed, and invalid control characters such as NUL cause an error. Long values are not folded solely because of their length.
+
+For multipart content, this method generates a boundary if one is not already present. It can therefore modify the C<Content-Type> header. See L</as_string_without_sort> for insertion-order output without automatic boundary generation.
+
+=head2 as_string_without_sort
+
+    my $str = $h->as_string_without_sort( "\015\012" );
+
+Returns the headers as a string of octets, preserving the insertion order of distinct field names and the order of their values. Each value is emitted on a separate header line. The optional line ending defaults to C<\n>, unlike L</as_string>, which defaults to CRLF.
+
+This method does not generate a multipart boundary or otherwise modify the headers.
 
 =head2 authorization_basic
 
-This is a convenience method around the L</authorization> method for the C<Authorization> header using the "Basic Authentication Scheme".
+This is a convenience method for the C<Authorization> header using the Basic authentication scheme.
 
-To set the related header value, you provide a login and an optional password, and this will set the C<Authorization> header value and return the current headers object for chaining.
+    my $credentials = $h->authorization_basic( $user, $password );
 
-    $h->authorization_basic( $user, $password );
+With arguments, it sets the header to C<Basic> followed by the base64-encoded user name and password separated by a colon. The password defaults to an empty string. It returns the unencoded C<username:password> string, not the headers object. A colon in the user name is rejected through the error mechanism.
 
-If no value is provided, this will get the curent value of the C<Authorization> header field, base64 decode it, and return the decoded string as a L<scalar object|Module::Generic::Scalar>, i.e. something like C<usernaem:password>
+Without arguments, it retrieves the current header value and decodes it if it uses the Basic scheme as recognised by the implementation. In scalar context the result is a L<Module::Generic::Scalar> object; in list context the value is split on colons. This split is not limited to two elements, so a password containing colons is best retrieved using the scalar form. A non-Basic value is not base64-decoded. If no header exists, the result is normally undefined (a single undefined value in list context), subject to the object-context behaviour described in L</ERROR HANDLING>.
 
     my $str = $h->authorization_basic;
+    my @parts = $h->authorization_basic;
+
+See also L</authorization> and L</proxy_authorization_basic>. Base64 is an encoding, not encryption; avoid exposing the returned credentials in logs.
 
 =head2 boundary
 
@@ -2316,13 +1820,15 @@ If no value is provided, this returns the current charset, if any, or an empty s
 
 =head2 clear
 
-This will remove all header fields.
+This removes all header fields and clears the cached header-derived values. It returns no value.
 
-=for Pod::Coverage:: client_date
+=head2 client_date
+
+Sets or gets the C<Client-Date> header using the same date conversion as L</date>.
 
 =head2 clone
 
-Returns a copy of this L<HTTP::Promise::Headers> object.
+Returns a deep copy of this L<HTTP::Promise::Headers> object, including the Perl-owned header store and object attributes, using the cloning engine supplied by L<Module::Generic>. Shared and circular references within supported object graphs are preserved, including references shared between header values and attributes. Weak references are preserved by the cloning engine. The copy has independent storage. See L<Module::Generic/clone> for the limitations of cloning arbitrary objects.
 
 =head2 content_is_text
 
@@ -2382,7 +1888,7 @@ In the above example, the result for C<$fname> would yield C<ファイル.txt> (
 
 =head2 debug
 
-Sets or gets the debug value. If positive, this will trigger an output of debugging messages on the STDERR or in the web server log files. Be mindful that this slows down the script, so make sure to switch it off once you are done.
+Inherited from L<Module::Generic/debug>. Sets or gets the debug level. Diagnostic output is controlled by the inherited logging mechanism; depending on the environment, it may be directed to STDERR or the web server log. Disable debugging when it is not needed.
 
 =head2 default_type
 
@@ -2417,9 +1923,9 @@ The C<Content-Disposition> header value would then contain a property C<filename
 
 =head2 error
 
-Sets or gets an error and when set, this returns C<undef>. When no argument is provided, this returns the latest error set.
+Inherited from L<Module::Generic/error>. With arguments, records an error and normally returns C<undef> in scalar context or an empty list in list context. Without arguments, retrieves the stored error. This class normally creates L<HTTP::Promise::Exception> objects; errors propagated from other modules may retain their original class.
 
-The error returned is actually a L<HTTP::Promise::Exception> object.
+See L</ERROR HANDLING> and L</pass_error>. For other inherited methods, including C<message>, C<new_array>, C<new_number> and C<new_scalar>, refer to L<Module::Generic>.
 
 =head2 exists
 
@@ -2433,7 +1939,12 @@ Returns the list of pairs of keys and values.
 
 =head2 get
 
-This is an alias for L</header>, mainly used without argument.
+Retrieves a single field using L</header>.
+
+    my $location = $h->get( 'Location' );
+    my @values = $h->get( 'Set-Cookie' );
+
+The field name is required. The same scalar and list context rules as L</header> apply.
 
 =head2 header
 
@@ -2453,9 +1964,11 @@ The C<$value> argument may be a plain string or an array reference of strings fo
 
 If the C<$value> is not given, then that header field will remain unchanged. In addition to being a string, C<$value> may be something that stringifies.
 
-The old value (or values) of the last of the header fields is returned. If no such field exists C<undef> will be returned.
+When setting fields, the old value (or values) of the last field processed is returned. If the field did not exist, this is C<undef> in scalar context or an empty list in list context, even if the update succeeded. When reading a field, an absent or invalid field name also returns no value; an invalid name in a setter call records an error. A call with no arguments or an invalid number of field-value arguments records an error.
 
-A multi-valued field will be returned as separate values in list context and will be concatenated with ", " as separator in scalar context.
+Repeated normalised field names within one setter call accumulate values. Undefined elements of value arrays are ignored; an empty array (or an array containing only undefined elements) removes the field. A circular or excessively nested array is rejected. Updates to earlier fields in a multi-field call are not rolled back if a later field fails.
+
+A multi-valued field will be returned as separate values in list context and will be concatenated with ", " as separator in scalar context. A single stored value is returned as stored in scalar context, including an object, an empty string or zero.
 The HTTP spec (L<rfc7230|https://tools.ietf.org/html/rfc7230> which obsoleted L<rfc2616|https://tools.ietf.org/html/rfc2616>) promises that joining multiple values in this way will not change the semantic of a header field, but in practice there are cases like old-style Netscape cookies where "," is used as part of the syntax of a single field value.
 
 Examples:
@@ -2484,17 +1997,13 @@ Set the specified header to the given value, but only if no previous value for t
 
 The header field name (C<$field>) is not case sensitive and '_' can be used as a replacement for '-'.
 
-The $value argument may be a scalar or a reference to a list of scalars.
+The C<$value> argument may be a scalar or an array reference. Exactly one field-value pair is required. An invalid field name or number of arguments records an error through L</error>, rather than raising an exception under the default error policy.
+
+This method returns no value, even on success or when the field already exists. It is not a boolean success indicator. If the field is absent, the value is processed by L</push_header>.
 
 =head2 make_boundary
 
 Returns a new boundary using L<Crypt::Misc> and its function L<Crypt::Misc/random_v4uuid>
-
-=for Pod::Coverage message
-
-=for Pod::Coverage message_check
-
-=for Pod::Coverage message_frame
 
 =head2 mime_attr
 
@@ -2527,11 +2036,44 @@ Returns the multipart boundary used, if any, or an empty string otherwise.
     # or you can provide the Content-Type if you already have it; it will save a few cycle
     my $boundary = $h->multipart_boundary( $content_type );
 
+=head2 new_field
+
+    my $field = $h->new_field( 'Content-Type' => 'text/html; charset=utf-8' );
+    warn( $h->error, "\n" ) unless( $field );
+
+Creates an instance of the supported specialised header field class. The field name is matched without regard to case, hyphens or underscores. Remaining arguments are passed to that class's constructor. This does not itself add the field to the header store. An unsupported field name or a failure to load or construct the corresponding class is reported through the inherited error mechanism.
+
+=head2 pass_error
+
+Inherited from L<Module::Generic/pass_error>. Propagates an existing error without creating a new exception or issuing a new warning. With no argument it propagates the current error; an exception object from another module can also be supplied. The normal failure return is C<undef> in scalar context or an empty list in list context. See L</ERROR HANDLING> for context-dependent behaviour.
+
 =head2 print
 
-Provided with a filehandle, or an L<HTTP::Promise::IO> object and this will print on it the string representation of the headers and return whatever value L<perlfunc/print> will return.
+Provided with a filehandle, or an L<HTTP::Promise::IO> object and this will print on it the string representation of the headers and return whatever value L<perlfunc/print> will return. If header serialisation fails, no header bytes are written and the error is propagated.
 
 =head2 proxy_authorization_basic
+
+Like L</authorization_basic>, but operates on the C<Proxy-Authorization> header instead of C<Authorization>.
+
+    my $credentials = $h->proxy_authorization_basic( $user, $password );
+    my $decoded = $h->proxy_authorization_basic;
+    my @parts = $h->proxy_authorization_basic;
+
+With arguments, stores the Basic credentials for proxy authentication and returns the unencoded C<username:password> string. An omitted password is treated as an empty string; a user name containing a colon is rejected through the inherited error mechanism. Without arguments, retrieves the value using the same decoding and scalar or list context rules as L</authorization_basic>, including the unrestricted split on colons in list context.
+
+See also L</proxy_authorization> and L</authorization_basic>.
+
+=head2 psgi_flatten
+
+    my $pairs = $h->psgi_flatten;
+
+Returns an array reference containing alternating field names and values, in the recommended header field order. Multiple values are represented by repeated field names. Values are returned as stored, without stringification or wire-format encoding.
+
+=head2 psgi_flatten_without_sort
+
+    my $pairs = $h->psgi_flatten_without_sort;
+
+Like L</psgi_flatten>, but preserves the insertion order of distinct field names instead of sorting them. The order of the values within each field is preserved.
 
 =head2 push_header
 
@@ -2542,7 +2084,9 @@ Add a new value for the specified header. Previous values for the same header ar
 
 As for the L</header> method, the field name (C<$field>) is not case sensitive and '_' can be used as a replacement for '-'.
 
-The $value argument may be a scalar or a reference to a list of scalars.
+The C<$value> argument may be a scalar, a stringifiable object or an array reference. Undefined array elements are ignored. A scalar C<undef> removes the field. An empty array does not add any values; it leaves an existing field unchanged.
+
+Returns true (C<1>) on success. Invalid field names, an odd number of arguments and invalid value arrays are reported through L</error> or L</pass_error>. Earlier fields in the same call may already have been modified when an error is reported.
 
     $header->push_header( Accept => 'image/jpeg' );
     $header->push_header( Accept => [ map( "image/$_", qw( gif png tiff ) )] );
@@ -2575,15 +2119,17 @@ This function removes the header with the specified names.
 
 The header names (C<$field>) are not case sensitive and '_' can be used as a replacement for '-'.
 
-The return value is the values of the headers removed. In scalar context the number of headers removed is returned.
+The return value is the list of values removed. In scalar context the number of values removed is returned, not the number of distinct fields. Missing or invalid field names are ignored.
 
 Note that if you pass in multiple header names then it is generally not possible to tell which of the returned values belonged to which field.
 
 =head2 replace
 
-Provided with a header field name and a value and this replace whatever current value with the value provided.
+    $h->replace( $field => $value );
 
-It returns the current object for chaining.
+Replaces the specified HTTP field with the supplied value, using the same field-name normalisation and value rules as L</header>. A field name is never interpreted as a method name. Use a specialised accessor explicitly if its value conversion is required (for example, L</date> to format an epoch timestamp).
+
+Returns the current object for chaining on success, or reports an error through L</ERROR HANDLING>. Unlike L</header>, this is a success indicator rather than the previous field value.
 
 =head2 request_timeout
 
@@ -2591,15 +2137,12 @@ Sets or gets the request timeout. This takes an integer.
 
 =head2 scan
 
-    $h->scan( \&process_header_field );
+    my $rv = $h->scan( \&process_header_field );
+    warn( $h->error, "\n" ) unless( $rv );
 
-Apply a subroutine to each header field in turn.
-The callback routine is called with two parameters; the name of the field and a single value (a string).
-If a header field is multi-valued, then the routine is called once for each value.
-The field name passed to the callback routine has case as suggested by HTTP spec, and the headers will be visited in the recommended "Good Practice" order.
+Applies a callback to each stored field value in the recommended field order. The callback receives two arguments: the canonical field name and the value as stored, which may be an object. A multi-valued field invokes the callback once per value. Iteration uses a snapshot of the field-value pairs, so modifications to the header store during the callback do not change the current iteration.
 
-Any return values of the callback routine are ignored.
-The loop can be broken by raising an exception (C<die>), but the caller of scan() would have to trap the exception itself.
+Callback return values are ignored. If the callback raises an exception, iteration stops and L</error> records the exception or its message. The method returns through the inherited error mechanism rather than letting the callback exception escape under the default error policy. An invalid callback argument is also reported as an error. On success, returns the headers object.
 
 =head2 type
 
@@ -2628,7 +2171,7 @@ See also L<HTTP::Promise::Headers::Accept>
 
 =head2 accept_charset
 
-    $h->accept( 'utf-8' );
+    $h->accept_charset( 'utf-8' );
 
 Sets or gets the C<Accept-Charset> headers field value. It takes a single string value.
 
@@ -2938,7 +2481,7 @@ See L<rfc7231, section 3.1.2.2|https://tools.ietf.org/html/rfc7231#section-3.1.2
     $h->content_language( 'de-DE, en-CA' );
     $h->content_language( [qw( de-DE en-CA )] );
 
-Sets or gets the C<Cache-Language> header field value. It takes either a string or an array or array reference of values.
+Sets or gets the C<Content-Language> header field value. It takes either a string or an array or array reference of values.
 
 There is no enforcement on the value provided, so it is up to you to set the proper value or values.
 
@@ -2949,7 +2492,7 @@ See L<rfc7231, section 3.1.3.2|https://tools.ietf.org/html/rfc7231#section-3.1.3
     # Content-Length: 72
     $h->content_length(72);
 
-Sets or gets the C<Connection> header field value. It takes a numeric value.
+Sets or gets the C<Content-Length> header field value. It takes a numeric value.
 
 See L<rfc7230, section 3.3.2|https://tools.ietf.org/html/rfc7230#section-3.3.2> and L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Length>
 
@@ -3044,9 +2587,9 @@ This is an alias for L</content_security_policy_report_only>
 
 =head2 date
 
-This sets or gets the C<Date> header value. It takes a date string value, a unix timestamp or a L<DateTime::Lite> value, or a L<DateTime> value.
+Sets or gets the C<Date> header value. The setter accepts an unsigned integer Unix timestamp or a L<Module::Generic::DateTime>, L<DateTime::Lite> or L<DateTime> object. Passing C<undef> removes the field. To supply an already formatted HTTP date string, use L</header> instead.
 
-If no value is provided, it returns the current value of the C<Date> header field as a L<DateTime::Lite> object.
+The setter returns the formatted L<Module::Generic::DateTime> object. When a non-empty stored date is read successfully, the getter returns a L<Module::Generic::DateTime> object. Date conversion failures are reported through the inherited error mechanism.
 
 =head2 device_memory
 
@@ -3122,9 +2665,9 @@ See also L<rfc draft|https://tools.ietf.org/html/draft-ietf-httpbis-expect-ct-08
 
 =head2 expires
 
-This sets or gets the C<Expires> header value. It takes a date string value, a unix timestamp or a L<DateTime::Lite>, or a L<DateTime> value.
+Sets or gets the C<Expires> header value. The setter accepts an unsigned integer Unix timestamp or a L<Module::Generic::DateTime>, L<DateTime::Lite> or L<DateTime> object. Passing C<undef> removes the field. To supply an already formatted HTTP date string, use L</header> instead.
 
-If no value is provided, it returns the current value of the C<Date> header field as a L<DateTime::Lite> object.
+The setter returns the formatted L<Module::Generic::DateTime> object. When a non-empty stored date is read successfully, the getter returns a L<Module::Generic::DateTime> object. Date conversion failures are reported through the inherited error mechanism.
 
 For example:
 
@@ -3190,9 +2733,9 @@ See also L<rfc7232, section 3.1|https://tools.ietf.org/html/rfc7232#section-3.1>
 
 =head2 if_modified_since
 
-This sets or gets the C<If-Modified-Since> header value. It takes a date string value, a unix timestamp or a L<DateTime::Lite>, or a L<DateTime> value.
+Sets or gets the C<If-Modified-Since> header value. The setter accepts an unsigned integer Unix timestamp or a L<Module::Generic::DateTime>, L<DateTime::Lite> or L<DateTime> object. Passing C<undef> removes the field. To supply an already formatted HTTP date string, use L</header> instead.
 
-If no value is provided, it returns the current value of the C<Date> header field as a L<DateTime::Lite> object.
+The setter returns the formatted L<Module::Generic::DateTime> object. When a non-empty stored date is read successfully, the getter returns a L<Module::Generic::DateTime> object. Date conversion failures are reported through the inherited error mechanism.
 
 For example:
 
@@ -3224,9 +2767,9 @@ See also L<rfc7233, section 3.2|https://tools.ietf.org/html/rfc7233#section-3.2>
 
 =head2 if_unmodified_since
 
-This sets or gets the C<If-Unmodified-Since> header value. It takes a date string value, a unix timestamp or a L<DateTime::Lite>, or a L<DateTime> value.
+Sets or gets the C<If-Unmodified-Since> header value. The setter accepts an unsigned integer Unix timestamp or a L<Module::Generic::DateTime>, L<DateTime::Lite> or L<DateTime> object. Passing C<undef> removes the field. To supply an already formatted HTTP date string, use L</header> instead.
 
-If no value is provided, it returns the current value of the C<Date> header field as a L<DateTime::Lite> object.
+The setter returns the formatted L<Module::Generic::DateTime> object. When a non-empty stored date is read successfully, the getter returns a L<Module::Generic::DateTime> object. Date conversion failures are reported through the inherited error mechanism.
 
 For example:
 
@@ -3255,9 +2798,9 @@ See also L<rfc7230, section A.1.2|https://tools.ietf.org/html/rfc7230#section-A.
 
 =head2 last_modified
 
-This sets or gets the C<Last-Modified> header value. It takes a date string value, a unix timestamp or a L<DateTime::Lite>, or a L<DateTime> value.
+Sets or gets the C<Last-Modified> header value. The setter accepts an unsigned integer Unix timestamp or a L<Module::Generic::DateTime>, L<DateTime::Lite> or L<DateTime> object. Passing C<undef> removes the field. To supply an already formatted HTTP date string, use L</header> instead.
 
-If no value is provided, it returns the current value of the C<Date> header field as a L<DateTime::Lite> object.
+The setter returns the formatted L<Module::Generic::DateTime> object. When a non-empty stored date is read successfully, the getter returns a L<Module::Generic::DateTime> object. Date conversion failures are reported through the inherited error mechanism.
 
 For example:
 
@@ -3289,13 +2832,12 @@ See also L<rfc7231, section 7.1.2|https://tools.ietf.org/html/rfc7231#section-7.
 
 =head2 max_age
 
-This sets or gets the C<Location> header value. It takes a numeric value.
+Sets or gets the numeric C<Access-Control-Max-Age> header. A defined argument sets the field, including zero; an explicit C<undef> removes it. The getter uses the same numeric conversion as L</content_length>.
 
-Example:
+    $h->max_age( 600 );
+    my $seconds = $h->max_age;
 
-    Access-Control-Max-Age: 600
-
-See also L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Max-Age>
+See also L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Max-Age>.
 
 =head2 nel
 
@@ -3307,14 +2849,6 @@ Example:
 
 See also L<rfc8288, section 3|https://tools.ietf.org/html/rfc8288#section-3> and L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/NEL>
 
-=for Pod::Coverage new_array
-
-=for Pod::Coverage new_field
-
-=for Pod::Coverage new_number
-
-=for Pod::Coverage new_scalar
-
 =head2 origin
 
 This sets or gets the C<Origin> header value. It takes a string of properly formatted json value.
@@ -3324,8 +2858,6 @@ Example:
     Origin: http://dev.example.org:80
 
 See also L<rfc6454, section 7|https://tools.ietf.org/html/rfc6454#section-7> and L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Origin>
-
-=for Pod::Coverage pass_error
 
 =head2 proxy
 
@@ -3724,12 +3256,9 @@ See also L<rfc7235, section 4.1|https://tools.ietf.org/html/rfc7235#section-4.1>
 
 =head2 x
 
-Sets or gets an arbitrary C<X-*> header. For example:
+Sets or gets an extension header. Supply the field name without its C<X-> prefix. Names are matched case-insensitively. With a value, sets the field and returns that value; an explicit C<undef> removes the field. Without a value, returns the current value using the single-value accessor convention. Invalid names are reported through L</error>.
 
     $h->x( 'Spip-Cache' => 3600 );
-
-would set the C<X-Spip-Cache> header value to C<3600>
-
     my $value = $h->x( 'Spip-Cache' );
 
 =head2 x_content_type_options
@@ -3813,13 +3342,15 @@ See also L<Mozilla documentation|https://developer.mozilla.org/en-US/docs/Web/HT
 
 =head1 THREAD-SAFETY
 
-This module is thread-safe for all operations, as it operates on per-object state and uses thread-safe external libraries.
+Header storage belongs to each Perl object and neither backend uses a shared native header store. The behaviour of external dependencies, callbacks and objects supplied as header values is subject to their own thread-safety guarantees. This does not imply that the same object can be concurrently mutated without synchronisation.
 
 =head1 AUTHOR
 
 Jacques Deguest E<lt>F<jack@deguest.jp>E<gt>
 
 =head1 SEE ALSO
+
+L<Module::Generic>
 
 L<Mozilla documentation on HTTP headers|https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers>
 
@@ -3832,9 +3363,8 @@ L<HTTP::Promise>, L<HTTP::Promise::Request>, L<HTTP::Promise::Response>, L<HTTP:
 
 =head1 COPYRIGHT & LICENSE
 
-Copyright(c) 2022 DEGUEST Pte. Ltd.
+Copyright (c) 2021-2026 DEGUEST Pte. Ltd.
 
-All rights reserved
-This program is free software; you can redistribute it and/or modify it under the same terms as Perl itself.
+You can use, copy, modify and redistribute this package and associated files under the same terms as Perl itself.
 
 =cut

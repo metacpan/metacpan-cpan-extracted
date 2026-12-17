@@ -75,11 +75,11 @@ unlike( $output, qr{Not\ in\ MANIFEST|No\ such\ file}xms, q{distcheck finds no m
 ( $status, $output ) = run_in( $copy, $make, q{distmeta} );
 is( $status, 0, q{make distmeta works} ) or diag($output);
 require CPAN::Meta;
-my $release = File::Spec->catdir( $copy, q{Math-RiceMath-Cgt-v0.1.1} );
+my $release = File::Spec->catdir( $copy, q{Math-RiceMath-Cgt-v0.1.2} );
 my $meta    = CPAN::Meta->load_file( File::Spec->catfile( $release, q{META.json} ) );
 ok( $meta, q{META.json validates} );
 is( $meta->as_struct->{'meta-spec'}{version}, 2,         q{metadata uses spec 2} );
-is( $meta->version,                           q{v0.1.1}, q{metadata has the strict version} );
+is( $meta->version,                           q{v0.1.2}, q{metadata has the strict version} );
 is( [ $meta->authors ], [q{Kevin J. Rice <info@ricemath.com>}], q{metadata names the author} );
 is( $meta->licenses,    [qw(mit apache_2_0)],                   q{metadata has both licences} );
 is( $meta->resources,
@@ -96,7 +96,7 @@ is( $meta->resources,
 
 ( $status, $output ) = run_in( $copy, $make, q{dist} );
 is( $status, 0, q{make dist works} ) or diag($output);
-ok( -f File::Spec->catfile( $copy, q{Math-RiceMath-Cgt-v0.1.1.tar.gz} ),
+ok( -f File::Spec->catfile( $copy, q{Math-RiceMath-Cgt-v0.1.2.tar.gz} ),
     q{archive has the strict release version} );
 my @tarballs = glob File::Spec->catfile( $copy, q{Math-RiceMath-Cgt-*.tar.gz} );
 is( scalar @tarballs, 1, q{make dist wrote one tarball} );

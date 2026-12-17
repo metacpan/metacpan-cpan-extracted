@@ -69,7 +69,7 @@ for my $command (
     );
 }
 my @archives = glob 'Math-RiceMath-GraphInvariants-*.tar.gz';
-is( \@archives, ['Math-RiceMath-GraphInvariants-v0.1.1.tar.gz'], 'strict-version tarball built' );
+is( \@archives, ['Math-RiceMath-GraphInvariants-v0.1.2.tar.gz'], 'strict-version tarball built' );
 if (@archives) {
     my $archive = Archive::Tar->new( $archives[0], 1 );
     ok( $archive, 'tarball can be read' );
@@ -82,7 +82,7 @@ if (@archives) {
     my $validator = CPAN::Meta::Validator->new($meta);
     ok( $validator->is_valid, 'META.json validates' ) or diag $validator->errors;
     is( $meta->{'meta-spec'}{version}, 2,        'metadata uses spec 2' );
-    is( $meta->{version},              'v0.1.1', 'metadata uses strict version' );
+    is( $meta->{version},              'v0.1.2', 'metadata uses strict version' );
     is( $meta->{author},               ['Kevin J. Rice <info@ricemath.com>'], 'metadata author' );
     my %licenses = map { $_ => 1 } @{ $meta->{license} };
     is( [ sort keys %licenses ], [qw(apache_2_0 mit)], 'metadata licences' );

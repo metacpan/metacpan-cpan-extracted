@@ -1,0 +1,137 @@
+#!perl
+
+=head1 NAME
+
+dangernoodle - DangerNoodle management daemon and CLI client
+
+=head1 SYNOPSIS
+
+dangernoodle daemon [B<-c> <config>]
+
+dangernoodle migrate [B<-c> <config>]
+
+dangernoodle [B<-S> <socket>] [B<-j>] <command> <action> [args] [options]
+
+dangernoodle help [<command>]
+
+=head1 DESCRIPTION
+
+C<dangernoodle daemon> runs the management daemon. Everything else
+other than C<migrate> is a client talking to it over its Unix socket.
+
+The commands are below. Use C<dangernoodle help $command> for the
+options of each.
+
+- daemon :: Start the management daemon.
+
+- migrate :: Migrate the database.
+
+- whoami :: Show who the management daemon sees you as.
+
+- slug :: Manage slugs.
+
+- group :: Manage groups.
+
+- instance :: Manage instances.
+
+- job :: Manage jobs.
+
+- task :: List and show tasks.
+
+- template :: Manage job templates.
+
+- cron :: Manage crons.
+
+- acl :: Manage the ACL.
+
+- regkey :: Manage registration keys.
+
+- key :: Manage the SSH keys you sign jobs with.
+
+- trust :: Show the keys agents trust for signed jobs.
+
+- agent :: Build and manage fatpacked agents for agent_update jobs.
+
+- secret :: Manage secrets jobs use.
+
+- cmdb :: Sync and show per instance config from a CMDB.
+
+- files :: Sync, show, and render the files and templates files_deploy
+hands out.
+
+- config :: Export and import the setup.
+
+- inventory :: Show and search inventory.
+
+- package :: Find installed packages across instances.
+
+- vuln :: Known vulnerabilities across instances.
+
+- vuln-exception :: Manage vulnerability exceptions.
+
+- sneck :: Show sneck check results.
+
+- compliance :: Show compliance results, scores, and waivers.
+
+- waiver :: Manage central compliance waivers.
+
+- evidence :: Make, sign, and verify evidence of what DangerNoodle knows
+of instances.
+
+- extend :: Print fleet counts as a LibreNMS extend.
+
+- completion :: Print shell completion for bash or zsh. See
+L<Monitoring::Sneck::DangerNoodle::App::Command::completion>.
+
+=head1 GLOBAL OPTIONS
+
+=head2 --help, -h
+
+Show help for the command, or the list of commands if none is given.
+May be given anywhere before C<-->, such as
+C<dangernoodle slug list --help>.
+
+=head2 --socket, -S <socket>
+
+The management daemon socket. Defaults to C<DANGERNOODLE_SOCKET> or
+C</var/run/dangernoodle/dangernoodle.sock>.
+
+=head2 --json, -j
+
+Print the raw result as JSON.
+
+=head2 --csv
+
+Print tables as CSV, and single results as C<field,value> rows.
+
+=head1 ENVIRONMENT
+
+=head2 DANGERNOODLE_SOCKET
+
+The default management daemon socket.
+
+=head2 DANGERNOODLE_TABLE_BORDER
+
+The Text::ANSITable border style for tables, such as C<ASCII::SingleLine>
+or C<UTF8::SingleLineOuterOnly>. Defaults to C<ASCII::None>, no border.
+
+=head1 EXAMPLES
+
+    dangernoodle slug create www -d 'public web'
+    dangernoodle group create web
+    dangernoodle regkey create -s www -g web --remaining 10
+    dangernoodle job create -t shell -g web -r 'uptime'
+    dangernoodle job show 1
+    dangernoodle job output 1
+
+=head1 SEE ALSO
+
+L<Monitoring::Sneck::DangerNoodle>
+
+=cut
+
+use strict;
+use warnings;
+use Monitoring::Sneck::DangerNoodle::App;
+
+Monitoring::Sneck::DangerNoodle::App->run;

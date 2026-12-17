@@ -4,7 +4,7 @@ use warnings;
 use Exporter qw(import);
 use Math::RiceMath::FiniteFieldsCodes::Error;
 use Math::RiceMath::FiniteFieldsCodes::Poly;
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(squarefree_factorization distinct_degree_factorization);
 my $ERROR = 'Math::RiceMath::FiniteFieldsCodes::Error::';
 my ( $check, $trim, $mul, $div, $mod, $gcd, $pow, $sum, $inverse )

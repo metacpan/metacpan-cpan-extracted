@@ -1,0 +1,76 @@
+MIT License
+
+Copyright (c) 2026 Kevin J. Rice
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Apache License, Version 2.0, January 2004.
+The full text is at http://www.apache.org/licenses/LICENSE-2.0
+and in LICENSE-APACHE in the source repository.
+
+ricemath-fluid-friction
+Copyright (c) 2026 Kevin J. Rice
+Licensed under MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE).
+
+Third-party material used to design and check this crate. Notices are kept as the licences require.
+
+1. fluids (Python package, "Chemical Engineering Design Library (ChEDL)") by Caleb Bell
+   Version:     git commit 7737f7051109d4de62cfccfc38af37a9214c3103 of
+                https://github.com/CalebBell/fluids (read 2026-11-29)
+   Licence:     MIT (text below, from LICENSE.txt of that commit)
+   Used for:    the formulas, the constants, the stated ranges and the reference lists of the
+                friction factor functions in fluids/friction.py (friction_laminar, Colebrook,
+                Clamond, Blasius, Prandtl_von_Karman_Nikuradse, von_Karman, the 28 explicit
+                correlations, friction_factor, one_phase_dP); the formula text (LaTeX) of
+                their docstrings, quoted in spec/*.yaml; computed values in the fixtures
+                (route X). Citations of papers taken from fluids are marked `read: via`.
+                No fluids source file is copied into this repository; the Rust functions are
+                written new from the formulas.
+   Its notice, quoted as the licence requires:
+
+     Copyright (C) 2016-2025, Caleb Bell <Caleb.Andrew.Bell@gmail.com>
+
+     Permission is hereby granted, free of charge, to any person obtaining a copy
+     of this software and associated documentation files (the "Software"), to deal
+     in the Software without restriction, including without limitation the rights
+     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     copies of the Software, and to permit persons to whom the Software is
+     furnished to do so, subject to the following conditions:
+
+     The above copyright notice and this permission notice shall be included in all
+     copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+     SOFTWARE.
+
+2. mpmath (Python package), version 1.3.0, BSD-3-Clause
+   Used only to compute the oracle values of the fixtures (route O). No code of it is in this
+   repository; the generator imports it.
+
+3. numpy (Python package), version 2.3.5, BSD-3-Clause
+   Used only by the generator, to evaluate the formulas in float64 and float32 (the
+   tolerance factor k of the fixtures). No code of it is in this repository.
+
+4. libm (Rust crate), the only dependency, MIT OR Apache-2.0 (its own licence files ship with
+   the crate).

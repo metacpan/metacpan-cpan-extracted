@@ -8,7 +8,7 @@ use Math::RiceMath::Sequences::Error           ();
 use Math::RiceMath::Sequences::BerlekampMassey qw(berlekamp_massey);
 
 our @EXPORT_OK = qw(guess_linear_recurrence);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 
 my $P1       = Math::BigInt->new(2)->bpow(61)->bdec;
 my $P2       = Math::BigInt->new(2)->bpow(31)->bdec;

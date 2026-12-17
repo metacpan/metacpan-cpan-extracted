@@ -51,7 +51,7 @@ is( [ filecheck() ],              [], 'all copied files are in the manifest' );
 is( system( $^X, 'Makefile.PL' ), 0,  'temporary distribution configures' );
 is( system( @make, 'distcheck' ), 0,  'temporary distribution passes distcheck' );
 is( system( @make, 'distmeta' ),  0,  'temporary distribution builds metadata' );
-my $release       = 'Math-RiceMath-Algebras-v0.1.1';
+my $release       = 'Math-RiceMath-Algebras-v0.1.2';
 my $metadata_path = File::Spec->catfile( $release, 'META.json' );
 open my $metadata, '<:raw', $metadata_path or croak "Cannot read $metadata_path: $!";
 my $data = do { local $/ = undef; decode_json(<$metadata>) };
@@ -75,7 +75,7 @@ is( $data->{resources},
 );
 is( system( @make, 'dist' ), 0, 'temporary distribution builds a tarball' );
 my @archives = glob '*.tar.gz';
-is( \@archives, ['Math-RiceMath-Algebras-v0.1.1.tar.gz'], 'versioned tarball was created' );
+is( \@archives, ['Math-RiceMath-Algebras-v0.1.2.tar.gz'], 'versioned tarball was created' );
 ok( -s $archives[0], 'distribution tarball is nonempty' ) if @archives;
 chdir $original or croak "Cannot return to test directory: $!";
 

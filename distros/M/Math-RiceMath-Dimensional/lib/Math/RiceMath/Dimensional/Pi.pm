@@ -7,7 +7,7 @@ use POSIX    qw(isfinite);
 use Math::RiceMath::Dimensional::Matrix;
 use Math::RiceMath::Dimensional::Rational;
 use Math::RiceMath::Dimensional::Flow;
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(default_repeating repeating_by_preference is_repeating_set pi_groups pi_value prototype_value);
 my $R = 'Math::RiceMath::Dimensional::Rational';

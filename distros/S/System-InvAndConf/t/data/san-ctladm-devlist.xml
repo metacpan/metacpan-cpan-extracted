@@ -1,0 +1,30 @@
+<ctllunlist>
+<lun id="0">
+	<backend_type>block</backend_type>
+	<lun_type>0</lun_type>
+	<size>20971520</size>
+	<blocksize>512</blocksize>
+	<serial_number>MYSERIAL0000</serial_number>
+	<device_id>MYDEVID0000</device_id>
+	<num_threads>14</num_threads>
+	<file>/dev/zvol/tank/iscsi/vol0</file>
+	<ctld_name>iqn.2012-06.org.example:tank,lun,0</ctld_name>
+</lun>
+<lun id="1">
+	<backend_type>ramdisk</backend_type>
+	<lun_type>0</lun_type>
+	<size>2048</size>
+	<blocksize>512</blocksize>
+	<serial_number>MYSERIAL0001</serial_number>
+	<ctld_name>iqn.2012-06.org.example:backup,lun,0</ctld_name>
+</lun>
+<lun id="2">
+	<backend_type>block</backend_type>
+	<lun_type>0</lun_type>
+	<size>2097152</size>
+	<blocksize>4096</blocksize>
+	<serial_number>MYSERIAL0002</serial_number>
+	<file>/srv/iscsi/shared.img</file>
+	<ctld_name>shared</ctld_name>
+</lun>
+</ctllunlist>

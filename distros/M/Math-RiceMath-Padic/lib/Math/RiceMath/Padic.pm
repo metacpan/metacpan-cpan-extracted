@@ -16,7 +16,7 @@ use Math::RiceMath::Padic::Logexp;
 use Math::RiceMath::Padic::Valuation;
 use Math::RiceMath::Padic::Gamma;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(
     Math::RiceMath::Padic::Error
     Math::RiceMath::Padic::Padic
@@ -40,7 +40,7 @@ Math::RiceMath::Padic - exact p-adic arithmetic, roots, valuations and quadratic
 
 =head1 VERSION
 
-This document describes version v0.1.1.
+This document describes version v0.1.2.
 
 =head1 SYNOPSIS
 

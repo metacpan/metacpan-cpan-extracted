@@ -1,0 +1,5 @@
+IP Address Source       : Static Address
+IP Address              : 0.0.0.0
+Subnet Mask             : 0.0.0.0
+MAC Address             : 00:00:00:00:00:00
+Default Gateway IP      : 0.0.0.0

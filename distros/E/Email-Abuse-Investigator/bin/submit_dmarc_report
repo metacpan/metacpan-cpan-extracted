@@ -1,0 +1,691 @@
+#!/usr/bin/env perl
+# -----------------------------------------------------------------------
+# submit_dmarc_report -- turn DMARC aggregate reports into X-ARF abuse
+#                        reports and send one message to each abuse desk.
+#
+# Usage:
+#   submit_dmarc_report --ours 192.0.2.10 --from alerts@example.org \
+#       --smtp mail.example.org:587 ~/Downloads/*.xml
+#
+# It reads the reports it is given, finds the addresses that sent mail for
+# your domains and failed DMARC, and sends an X-ARF report for each of them
+# to the abuse desk that owns the address.  One message goes to each abuse
+# desk, so six addresses at one hoster are one message, not six.
+# -----------------------------------------------------------------------
+use 5.010;
+use strict;
+use warnings;
+
+use File::Basename qw(basename);
+use Getopt::Long qw(GetOptions);
+use JSON::PP;
+use MIME::Base64 qw(encode_base64);
+use POSIX qw(strftime);
+use Pod::Usage qw(pod2usage);
+
+use Email::Abuse::Investigator::DMARC;
+use Email::Abuse::Investigator::DMARC::XARF;
+use Email::Abuse::Investigator::Sender;
+
+my $NAME = basename($0);
+
+# -----------------------------------------------------------------------
+# Command-line options
+# -----------------------------------------------------------------------
+my @ours;
+my $bcc         = 0;              # --bcc: a copy to the --from address
+my $bcc_to      = '';             # --bcc-to ADDRESS: a copy elsewhere
+my $from        = '';
+my $smtp_arg    = 'localhost:25';
+my $xarf        = 'v3';
+my $dry_run     = 0;
+my $interactive = 0;
+my $form_desks  = 0;              # --email-form-desks: mail the form-first desks
+my $timeout     = 15;
+my $help        = 0;
+
+GetOptions(
+	'ours=s'            => \@ours,
+	'bcc'               => \$bcc,
+	'bcc-to=s'          => \$bcc_to,
+	'from=s'            => \$from,
+	'smtp=s'            => \$smtp_arg,
+	'xarf=s'            => \$xarf,
+	'dry-run'           => \$dry_run,
+	'interactive|i'     => \$interactive,
+	'email-form-desks'  => \$form_desks,
+	'timeout=i'         => \$timeout,
+	'help|h'            => \$help,
+) or pod2usage(-exitval => 2, -verbose => 0);
+
+pod2usage(-exitval => 0, -verbose => 2) if($help);
+
+pod2usage(
+	-exitval => 2, -verbose => 0,
+	-message => "$NAME: unknown X-ARF version '$xarf': use v3 or v4.\n",
+) unless($xarf eq 'v3' || $xarf eq 'v4');
+
+# The addresses that send my mail.  The class cannot tell my mail from a
+# forgery without them, so the run stops rather than guess.
+@ours = grep { length } map { split(/[\s,]+/, $_) } @ours;
+unless(@ours) {
+	@ours = grep { length } split(/[\s,]+/, $ENV{'DMARC_EXPECTED'} // '');
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "$NAME: no sending addresses: give --ours, or set DMARC_EXPECTED to one or more IPs.\n",
+	) unless(@ours);
+}
+
+# An X-ARF report says who reports the abuse, so the address is needed even
+# for a rehearsal: without it there is no report to show.
+pod2usage(
+	-exitval => 2, -verbose => 0,
+	-message => "$NAME: --from ADDRESS is required: an X-ARF report must say who reports the abuse.\n",
+) unless(defined($from) && length($from));
+
+pod2usage(
+	-exitval => 2, -verbose => 0,
+	-message => "$NAME: --from value '$from' does not look like an email address.\n",
+) unless($from =~ /\@/);
+
+# --bcc alone copies to --from; --bcc-to ADDRESS uses an explicit address.
+my $bcc_addr;
+if(defined($bcc_to) && length($bcc_to)) {
+	pod2usage(
+		-exitval => 2, -verbose => 0,
+		-message => "$NAME: --bcc-to value '$bcc_to' does not look like an email address.\n",
+	) unless($bcc_to =~ /\@/);
+	$bcc_addr = $bcc_to;
+} elsif($bcc) {
+	$bcc_addr = $from;
+}
+
+pod2usage(
+	-exitval => 2, -verbose => 0,
+	-message => "$NAME: no report files: give the DMARC aggregate reports to read.\n",
+) unless(@ARGV);
+
+my ($smtp_host, $smtp_port) = split(/:/, $smtp_arg, 2);
+$smtp_port = 25 unless(defined($smtp_port) && length($smtp_port));
+
+# -----------------------------------------------------------------------
+# Read the reports
+# -----------------------------------------------------------------------
+my $dmarc = Email::Abuse::Investigator::DMARC->new(
+	'ours'    => \@ours,
+	'timeout' => $timeout,
+);
+
+# A file that is not a report is passed over by name: a downloads directory
+# also holds whatever else was put there, and one bad file must not stop the
+# others being read.
+my ($reports_read, $unreadable) = (0, 0);
+foreach my $path (@ARGV) {
+	my $ok = eval { $dmarc->parse_report($path); 1 };
+	unless($ok) {
+		my ($why) = split(/\n/, "$@");
+		print STDERR 'Skipping ', basename($path), ': ', $why, "\n";
+		$unreadable++;
+		next;
+	}
+	$reports_read++;
+}
+
+unless($reports_read) {
+	print STDERR $unreadable
+		? "$unreadable file(s) could not be read, and no report was\n"
+		: "No report was given\n";
+	exit(2);
+}
+
+my @records = $dmarc->forgeries();
+my @groups  = $dmarc->abuse_groups();
+
+# A group with no abuse address is for a person: there is nowhere to send it.
+# A group whose owner wants the web form also stays behind, because the
+# mailbox of such an owner usually answers e-mail with a standard reply and
+# nothing else.  The form reaches a person, so its URL is printed.
+my (@sendable, @unsendable, @form_desks);
+foreach my $group (@groups) {
+	if(!length($group->{'contact'} // '')) {
+		push @unsendable, $group;
+		next;
+	}
+	if($group->{'form_first'} && length($group->{'form'} // '')) {
+		push @form_desks, $group;
+		push @sendable, $group if($form_desks);
+		next;
+	}
+	push @sendable, $group;
+}
+
+foreach my $group (@unsendable) {
+	printf STDERR "No abuse contact was found for %s (%d address(es)), so no report is sent.\n",
+		_owner($group),
+		scalar(@{ $group->{'ips'} });
+}
+
+foreach my $group (@form_desks) {
+	my $form = $group->{'form'};
+	if($form_desks) {
+		printf STDERR "%s wants the web form, so the message to %s may be refused.\n",
+			_owner($group), $group->{'contact'};
+		printf STDERR "  Use the form to be sure: %s\n", $form;
+	} else {
+		printf STDERR "%s wants the web form, not e-mail, so no report is sent for %d address(es).\n",
+			_owner($group), scalar(@{ $group->{'ips'} });
+		printf STDERR "  Use the web form: %s\n", $form;
+		printf STDERR "  --email-form-desks sends to %s anyway, but the desk may refuse it.\n",
+			$group->{'contact'};
+	}
+}
+
+unless(@sendable) {
+	if(@form_desks) {
+		print STDERR "Every abuse desk that was found wants the web form, so nothing was sent.\n";
+	} elsif(@records) {
+		print STDERR "No abuse contact was found, so there is nothing to send.\n";
+	} else {
+		print STDERR "No forgery was found in the reports given.\n";
+	}
+	exit(0);
+}
+
+# -----------------------------------------------------------------------
+# Dry run: describe what would be sent and to whom
+# -----------------------------------------------------------------------
+if($dry_run) {
+	my $bar = '=' x 72;
+	print "$bar\n";
+	print "  DRY RUN -- no email will be sent\n";
+	print "$bar\n\n";
+	printf "From           : %s\n", $from;
+	printf "BCC copy to    : %s\n", $bcc_addr if($bcc_addr);
+	printf "X-ARF version  : %s\n", $xarf;
+	printf "Reports read   : %d\n", $reports_read;
+	print "\n";
+
+	my $writer = _writer();
+	foreach my $group (@sendable) {
+		my @built = _documents($writer, $group, \@records);
+		printf "Recipient      : %s\n", $group->{'contact'};
+		printf "Organisation   : %s\n",
+			length($group->{'org'} // '') ? $group->{'org'} : 'unknown';
+		printf "Addresses      : %d\n", scalar(@{ $group->{'ips'} });
+		printf "Messages       : %d\n", $group->{'total'};
+		if($group->{'form_first'} && length($group->{'form'} // '')) {
+			printf "Web form       : %s\n", $group->{'form'};
+			print  "                 This desk may refuse e-mail; use the form to be sure.\n";
+		}
+		print  "Attachments    :\n";
+		printf "  %s\n", $_->{'name'} foreach(@built);
+		print "\n";
+	}
+
+	print "$bar\n";
+	exit(0);
+}
+
+# -----------------------------------------------------------------------
+# Live run: one message to each abuse desk
+# -----------------------------------------------------------------------
+my $sent   = 0;
+my $failed = 0;
+
+my $writer = _writer();
+foreach my $group (@sendable) {
+	my $to     = $group->{'contact'};
+	my $org    = length($group->{'org'} // '') ? $group->{'org'} : 'unknown owner';
+	my @built  = _documents($writer, $group, \@records);
+	my $domain = _domain($group, \@records);
+
+	if($interactive) {
+		printf "\nSend X-ARF abuse report to: %s\n", $to;
+		printf "Organisation              : %s\n", $org;
+		printf "Addresses                 : %d\n", scalar(@{ $group->{'ips'} });
+		print  "Send? [y/N] ";
+		my $ans = _read_tty();
+		unless(defined($ans) && lc($ans) eq 'y') {
+			printf "Skipped: %-45s  %s\n", $to, $org;
+			next;
+		}
+	}
+
+	my @attachments = map {
+		{
+			'name' => $_->{'name'},
+			'json' => _json()->encode($_->{'document'}),
+		}
+	} @built;
+
+	my $ok = _send_report(
+		'smtp_host'   => $smtp_host,
+		'smtp_port'   => $smtp_port,
+		'from'        => $from,
+		'to'          => $to,
+		'bcc'         => $bcc_addr,
+		'subject'     => _subject($group, $domain),
+		'body'        => _report_text($group, \@records, $domain, scalar(@built)),
+		'attachments' => \@attachments,
+		'timeout'     => $timeout,
+	);
+
+	if($ok) {
+		printf "Sent   : %-45s  %s (%d address(es))\n", $to, $org, scalar(@{ $group->{'ips'} });
+		$sent++;
+	} else {
+		printf "FAILED : %-45s  %s\n", $to, $org;
+		$failed++;
+	}
+}
+
+printf "\nDone: %d sent, %d failed.\n", $sent, $failed;
+exit($failed ? 1 : 0);
+
+# -----------------------------------------------------------------------
+# Building the reports
+# -----------------------------------------------------------------------
+
+# The name a person reads on a line about a group.
+sub _owner {
+	my $group = shift;
+
+	return length($group->{'org'} // '') ? $group->{'org'} : 'one owner';
+}
+
+# The one object that knows how to shape an X-ARF document.
+sub _writer {
+	return Email::Abuse::Investigator::DMARC::XARF->new(
+		'contact' => $from,
+		'ours'    => \@ours,
+	);
+}
+
+# One document for each address in the group, as the writer returns them.
+sub _documents {
+	my ($writer, $group, $records) = @_;
+
+	return ($xarf eq 'v4')
+		? $writer->v4($group, $records)
+		: $writer->v3($group, $records);
+}
+
+sub _json {
+	return JSON::PP->new->canonical->pretty->utf8;
+}
+
+# The domains the report is about, from the records of the group.
+sub _domain {
+	my ($group, $records) = @_;
+
+	my %in_group = map { $_->{'ip'} => 1 } @{ $group->{'ips'} };
+	my (%seen, @domains);
+	foreach my $record (@{ $records }) {
+		next unless($in_group{ $record->{'source_ip'} // '' });
+		my $domain = _clean($record->{'domain'} // '');
+		push @domains, $domain if(length($domain) && !$seen{$domain}++);
+	}
+
+	return join(' and ', @domains);
+}
+
+# The words a person at the abuse desk reads first.
+sub _report_text {
+	my ($group, $records, $domain, $reports) = @_;
+
+	my %in_group = map { $_->{'ip'} => 1 } @{ $group->{'ips'} };
+	my (%by_ip, @evidence, %seen_file);
+	foreach my $record (@{ $records }) {
+		my $ip = $record->{'source_ip'} // '';
+		next unless($in_group{$ip});
+
+		push @{ $by_ip{$ip} }, $record;
+
+		my $file = $record->{'source_file'} // '';
+		if(length($file) && !$seen_file{$file}++) {
+			push @evidence, {
+				'file'      => $file,
+				'reporter'  => $record->{'reporter'} // '',
+				'report_id' => $record->{'report_id'} // '',
+			};
+		}
+	}
+
+	my $about = length($domain) ? $domain : 'our domain';
+	my $version = $xarf;
+	$version =~ s/\Av//;
+
+	my @lines;
+	push @lines, sprintf('This message reports forged email that used %s as the header', $about);
+	push @lines, 'From domain.';
+	push @lines, '';
+	push @lines, sprintf('It carries %d X-ARF version %s report(s), one for each source address',
+		$reports, $version);
+	push @lines, 'and forged domain.  Each report holds the DMARC aggregate report as evidence, so you can';
+	push @lines, 'check the claim.';
+	push @lines, '';
+	push @lines, sprintf('%s sends mail only from %s, so the addresses', $about, join(' and ', @ours));
+	push @lines, 'in these reports did not send this mail.';
+	push @lines, '';
+	push @lines, 'Source addresses:';
+	foreach my $entry (@{ $group->{'ips'} }) {
+		my $ip    = $entry->{'ip'};
+		my @mine  = @{ $by_ip{$ip} // [] };
+		my $first = @mine ? $mine[0] : {};
+		my $line  = sprintf('  %s  %d message(s), DKIM %s, SPF %s',
+			$ip, $entry->{'count'} // 0,
+			length($first->{'dkim'} // '') ? $first->{'dkim'} : 'unknown',
+			length($first->{'spf'}  // '') ? $first->{'spf'}  : 'unknown');
+		my $rdns = _clean($entry->{'rdns'} // '');
+		$line .= "  ($rdns)" if(length($rdns));
+		push @lines, $line;
+	}
+
+	if(@evidence) {
+		push @lines, '';
+		push @lines, 'Reports with this evidence:';
+		foreach my $report (@evidence) {
+			my $line = sprintf('  %s', basename($report->{'file'}));
+			$line .= sprintf(' from %s', $report->{'reporter'}) if(length($report->{'reporter'}));
+			$line .= sprintf(', report id %s', $report->{'report_id'}) if(length($report->{'report_id'}));
+			push @lines, $line;
+		}
+	}
+
+	push @lines, '';
+	push @lines, sprintf('Reported by %s on %s.', $from, strftime('%Y-%m-%d', gmtime));
+	push @lines, '';
+
+	return join("\n", @lines);
+}
+
+# The subject says what the mail is, whose network it came from and when.
+sub _subject {
+	my ($group, $domain) = @_;
+
+	my $org = _clean($group->{'org'} // '');
+	$org = 'your network' unless(length($org));
+
+	return sprintf('X-ARF abuse report: forged mail from %s (%d address(es), %s)',
+		$org, scalar(@{ $group->{'ips'} }), strftime('%Y-%m-%d', gmtime));
+}
+
+# Text from WHOIS is somebody else's text: control characters in it must not
+# reach a mail header or a terminal.
+sub _clean {
+	my $text = shift;
+
+	return '' unless(defined($text));
+	$text =~ s/[\x00-\x1f\x7f]//g;
+
+	return $text;
+}
+
+# -----------------------------------------------------------------------
+# _read_tty() -> string | undef
+#
+# Read a single line from the controlling terminal.  Kept in its own sub so a
+# test can replace it without a pseudo-terminal.
+# -----------------------------------------------------------------------
+sub _read_tty {
+	my $tty;
+	unless(open($tty, '<', '/dev/tty')) {
+		warn "Cannot open /dev/tty for the interactive prompt; skipping\n";
+		return;
+	}
+	my $ans = <$tty>;
+	close($tty);
+	chomp($ans) if(defined($ans));
+
+	return $ans;
+}
+
+# -----------------------------------------------------------------------
+# _send_report( %args ) -> bool
+#
+# Send one message to one abuse desk.  The MIME envelope, the null
+# reverse-path and the SMTP conversation come from
+# Email::Abuse::Investigator::Sender, which submit_abuse_report also uses, so
+# the mail code has one copy.
+# -----------------------------------------------------------------------
+sub _send_report {
+	my (%a) = @_;
+
+	my $sender = Email::Abuse::Investigator::Sender->new(
+		'from'    => $a{'from'},
+		'bcc'     => $a{'bcc'},
+		'timeout' => $a{'timeout'},
+	);
+
+	return $sender->send(
+		'smtp_host' => $a{'smtp_host'},
+		'smtp_port' => $a{'smtp_port'},
+		'to'        => $a{'to'},
+		'message'   => _build_message($sender, %a),
+	);
+}
+
+# -----------------------------------------------------------------------
+# _build_message( $sender, %args ) -> bytes
+#
+# A plain text part and one application/json part for each X-ARF report.
+# The envelope comes from $sender; this sub only says which parts go inside.
+# The bytes are CRLF separated and ready for datasend().
+# -----------------------------------------------------------------------
+sub _build_message {
+	my ($sender, %a) = @_;
+
+	(my $body = $a{'body'}) =~ s/\r?\n/\r\n/g;
+
+	my @parts = (
+		{
+			'headers' => [
+				'Content-Type: text/plain; charset=UTF-8',
+				'Content-Transfer-Encoding: 8bit',
+			],
+			'body' => $body,
+		},
+	);
+
+	foreach my $file (@{ $a{'attachments'} }) {
+		my $name = $file->{'name'};
+		push @parts, {
+			'headers' => [
+				"Content-Type: application/json; name=\"$name\"",
+				'Content-Transfer-Encoding: base64',
+				'Content-Disposition: attachment;',
+				"    filename=\"$name\"",
+			],
+			'body' => encode_base64($file->{'json'}, "\r\n"),
+		};
+	}
+
+	return $sender->build(
+		'to'            => $a{'to'},
+		'subject'       => $a{'subject'},
+		'content_type'  => [ 'multipart/mixed' ],
+		'boundary_name' => 'dmarc_report',
+		'x_mailer'      => 'Email::Abuse::Investigator submit_dmarc_report',
+		'preamble'      => [
+			'This message reports forged email.  One X-ARF report is attached for',
+			'each address that sent it.',
+		],
+		'parts' => \@parts,
+	);
+}
+
+__END__
+
+=head1 NAME
+
+submit_dmarc_report - send an X-ARF abuse report for every address that forged
+a domain
+
+=head1 SYNOPSIS
+
+	submit_dmarc_report --ours 192.0.2.10 --from alerts@example.org \
+	                    --smtp mail.example.org:587 ~/Downloads/*.xml
+
+	submit_dmarc_report -i --bcc --from abuse@example.org \
+	                    --smtp vps.example.org:2525 --xarf=v4 \
+	                    --email-form-desks ~/Downloads/*.xml
+
+=head1 DESCRIPTION
+
+Reads DMARC aggregate reports, finds the addresses that sent mail for your
+domains and failed DMARC, and sends an X-ARF abuse report for each of them to
+the abuse desk that owns the address.
+
+One message goes to each abuse desk, with one X-ARF report attached for each
+address, so six addresses at one hoster are one message and not six.  The
+original DMARC report goes into each attachment as evidence, so the receiver
+can check the claim.
+
+An address counts as yours only when it matches an entry in C<--ours>
+exactly.  Records from an address that nobody knows but that passed DMARC, and
+failures of your own mail, are not forgeries: they need a person, not an abuse
+desk, and are not sent.
+
+A group whose owner has no abuse address is not sent, and the reason is
+printed on standard error.
+
+Some owners ask for their web form and refuse e-mail reports: DigitalOcean is
+one.  Such a desk is not e-mailed by default.  The run prints the form URL and
+the address it would have used, so the report can be put in the form by hand.
+The web form itself is never filled in: a form needs a person.
+
+C<--email-form-desks> sends to those desks as well.  The run then says again
+that the message may be refused, and prints the form URL beside it.
+
+The message has a human-readable part that names the addresses and the reports
+that hold the evidence, and one C<application/json> attachment for each
+address.
+
+The envelope sender is the null reverse-path (C<MAIL FROM:E<lt>E<gt>>) as
+RFC 6650 s.3 asks, so a report cannot bounce back into a mail loop.  The
+C<From:> header carries the C<--from> address, which is also the address the
+X-ARF report names as the reporter.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--ours> IP[,IP]...
+
+The addresses that send mail for your domains.  May be given more than once,
+and may hold commas or spaces.  Defaults to C<DMARC_EXPECTED>.  Without it the
+run stops with a usage error, because a check that guesses which addresses are
+yours can call your own mail a forgery.
+
+=item B<--from ADDRESS>
+
+The address the reports come from.  It goes in the C<From:> header and in the
+X-ARF report as the reporter.  Required, because a report that does not say who
+reports the abuse is not a report.
+
+=item B<--xarf> v3|v4
+
+The X-ARF version to send.  The default is C<v3>, the version that some abuse
+desks still link to.  Use C<v4> for the current standard.
+
+=item B<-i>, B<--interactive>
+
+Ask before each message.  The abuse desk, the organisation and the number of
+addresses are shown, then C<Send? [y/N]>.  Only a C<y> sends.  A skipped desk is
+not a failure.
+
+=item B<--email-form-desks>
+
+Send e-mail to the abuse desks that ask for a web form too.  Without it those
+desks are skipped and their form URL is printed, because e-mail to them
+usually gets only the automatic reply.  With it the message is sent, and the
+run prints the form URL again and says the message may be refused.
+
+=item B<--bcc>
+
+Send a blind copy of every message to the C<--from> address, to keep a record.
+
+=item B<--bcc-to ADDRESS>
+
+Send a blind copy to ADDRESS instead of to the C<--from> address.  The copy
+travels as an extra envelope recipient, so the abuse desk does not see it.
+
+=item B<--smtp HOST[:PORT]>
+
+The SMTP relay to send through.  Default C<localhost:25>.
+
+=item B<--timeout SECS>
+
+Network timeout in seconds for the lookups and for SMTP.  Default 15.
+
+=item B<--dry-run>
+
+Print the abuse desks, the addresses and the attachment names, but send
+nothing.  It still needs C<--from>, because the X-ARF reports are built to
+show.
+
+=back
+
+=head1 ARGUMENTS
+
+One or more DMARC aggregate reports, C<*.xml>, C<*.xml.gz> or C<*.zip>.  A file
+that is not a report is named on standard error and passed over, so one bad
+file in a downloads directory does not stop the rest.
+
+=head1 EXIT STATUS
+
+=over 4
+
+=item C<0>
+
+Every message was sent, or the run was a rehearsal, or there was nothing to
+send.
+
+=item C<1>
+
+At least one message failed to send.  The reason is on standard error.
+
+=item C<2>
+
+A usage error: an option is missing or wrong, no report file was given, or no
+report could be read.
+
+=back
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item C<DMARC_EXPECTED>
+
+The addresses that send your mail, when C<--ours> is not given.
+
+=back
+
+=head1 SEE ALSO
+
+L<Email::Abuse::Investigator::DMARC>, which reads the reports and groups the
+forgeries; L<Email::Abuse::Investigator::DMARC::XARF>, which builds the
+reports; L<Email::Abuse::Investigator::Sender>, which builds the message and
+sends it for both this script and C<submit_abuse_report>; C<dmarc_abuse> in
+the same distribution, which writes the same reports to files instead of
+sending them; C<submit_abuse_report>, which sends the report for a single spam
+message.
+
+X-ARF: L<https://xarf.org>
+
+RFC 6650 -- Creation and Use of Email Feedback Reports:
+L<https://datatracker.ietf.org/doc/html/rfc6650>
+
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at bandsman.co.uk> >>
+
+=head1 LICENCE AND COPYRIGHT
+
+Copyright 2026 Nigel Horne.
+
+This program is released under the GNU General Public License, version 2
+(gpl_2), as in the F<LICENSE> file.
+
+=cut

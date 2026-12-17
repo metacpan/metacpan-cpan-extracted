@@ -60,7 +60,7 @@ unlike( $text, qr{Not\ in\ MANIFEST|No\ such\ file}x, 'make distcheck reports no
 
 ( $status, $text ) = run( $make, 'dist' );
 is( $status, 0, 'make dist works' ) or diag $text;
-my @tarballs = glob File::Spec->catfile( $copy, 'Math-RiceMath-Uncertain-v0.1.1.tar.gz' );
+my @tarballs = glob File::Spec->catfile( $copy, 'Math-RiceMath-Uncertain-v0.1.2.tar.gz' );
 is( scalar @tarballs, 1, 'make dist writes one tarball' );
 
 chdir $start or croak "cannot return to $start: $!";

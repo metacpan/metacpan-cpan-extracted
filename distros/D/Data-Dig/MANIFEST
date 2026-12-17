@@ -1,6 +1,7 @@
 Changes
 CONTRIBUTING.md
 lib/Data/Dig.pm
+lib/Data/Dig/Alternatives.pod
 lib/Data/Dig/FromRuby.pod
 LICENSE
 Makefile.PL

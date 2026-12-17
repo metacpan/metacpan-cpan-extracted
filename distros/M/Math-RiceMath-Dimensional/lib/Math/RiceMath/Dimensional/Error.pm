@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use overload q{""} => sub { my ($self) = @_; return $self->{message} }, fallback => 1;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 sub new {
     my ( $class, %field ) = @_;

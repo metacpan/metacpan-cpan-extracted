@@ -49,16 +49,30 @@ HTTP::Promise - Asynchronous HTTP Request and Promise
     my $req = HTTP::Promise::Request->new( get => 'https://www.example.org' ) ||
         die( HTTP::Promise::Request->error );
     my $prom = $p->request( $req )->then(sub{ #... })->catch(sub{ # ... });
+    # Prepare the query and get an HTTP::Promise::Request in return
+    # This is useful for debugging
+    my $req = $p->prepare( GET => 'https://example.com',
+        Authorization => "Bearer $some_token",
+        Accept => 'application/json',
+        Query => {
+            param1 => $value1,
+            param2 => $value2,
+        },
+    ) || die( $p->error );
+    say "Request would be: ", $req->as_string;
 
 # VERSION
 
-    v0.3.1
+    v0.8.0
 
 # DESCRIPTION
 
 [HTTP::Promise](https://metacpan.org/pod/HTTP%3A%3APromise) provides with a fast and powerful yet memory-friendly API to make true asynchronous HTTP requests using fork with [Promise::Me](https://metacpan.org/pod/Promise%3A%3AMe).
 
 It is based on the design of [HTTP::Message](https://metacpan.org/pod/HTTP%3A%3AMessage), but with a much cleaner interface to make requests and manage HTTP entity bodies.
+
+The header backend is part of this distribution. It does not load or replace third-party header implementations. `$HTTP::Promise::IsPurePerl` reports whether the native backend is unavailable or disabled. To select its pure-Perl fallback, set `PERL_HTTP_PROMISE_PP=1` before loading the distribution. To build without this distribution's XS component, set the same variable when running `perl Makefile.PL`. Other dependencies may still require a C compiler.
+A broken or version-mismatched native installation is reported as an error.
 
 Here are the key features:
 
@@ -182,7 +196,7 @@ It accepts the following parameters. Each of those options have a corresponding 
 
 - `max_size`
 
-    Integer. Set the size limit for response content. If the response content exceeds the value set here, the request will be aborted and a `Client-Aborted` header will be added to the response object returned. Default value is `undef`, i.e. no limit.
+    Unsigned 32-bit integer. Set the response body size limit in octets before content decoding. See ["max\_size"](#max_size). Default value is `undef`, i.e. no limit.
 
     See also the `threshold` option.
 
@@ -199,6 +213,10 @@ It accepts the following parameters. Each of those options have a corresponding 
 - `proxy`
 
     The url of the proxy to use for the HTTP requests.
+
+- `raw_response`
+
+    Boolean. If true, retain response bodies without automatic form or multipart parsing. Defaults to false. See ["raw\_response"](#raw_response).
 
 - `requests_redirectable`
 
@@ -241,6 +259,19 @@ It accepts the following parameters. Each of those options have a corresponding 
         If environment variable `PERL_LWP_SSL_CA_PATH` or `HTTPS_CA_DIR` is set, then the ssl option property `SSL_ca_path` takes its value.
 
     Other options can be set and are processed directly by the SSL Socket implementation in use. See [IO::Socket::SSL](https://metacpan.org/pod/IO%3A%3ASocket%3A%3ASSL) or [Net::SSL](https://metacpan.org/pod/Net%3A%3ASSL) for details.
+
+    Example of `ssl_opts`:
+
+        my $ssl_opts = 
+        {
+            SSL_ca_file          => "/usr/local/lib/perl5/site_perl/5.36.1/Mozilla/CA/cacert.pem",
+            SSL_verify_mode      => IO::Socket::SSL::SSL_VERIFY_PEER(),  # Explicit constant for clarity
+            SSL_verifycn_scheme  => "www",
+            SSL_hostname         => $host,  # Explicit SNI; prevents issues if PeerHost changes
+            SSL_version          => "TLSv1_2:TLSv1_3",  # Enforce modern TLS (adjust for legacy if needed)
+            # SSL_fingerprint    => "sha256$your_cert_fingerprint",  # If pinning a specific cert
+            # SSL_ocsp_mode      => IO::Socket::SSL::SSL_OCSP_TRY_STAPLE(),  # For revocation checks
+        };
 
 - `threshold`
 
@@ -475,9 +506,9 @@ However, if ["use\_promise"](#use_promise) is set to false, this will return an 
 
 ## httpize\_datetime
 
-Provided with a [DateTime](https://metacpan.org/pod/DateTime) or [Module::Generic::DateTime](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3ADateTime) object, and this will ensure the `DateTime` object stringifies to a valid HTTP datetime.
+Provided with a [DateTime::Lite](https://metacpan.org/pod/DateTime%3A%3ALite), [DateTime](https://metacpan.org/pod/DateTime) or [Module::Generic::DateTime](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3ADateTime) object, and this will ensure the `DateTime::Lite` or `DateTime` object stringifies to a valid HTTP datetime.
 
-It returns the `DateTime` object provided upon success, or upon error, sets an [error](https://metacpan.org/pod/Module%3A%3AGeneric#error) and returns `undef`
+It returns the `DateTime::Lite` or `DateTime` object provided upon success, or upon error, sets an [error](https://metacpan.org/pod/Module%3A%3AGeneric#error) and returns `undef`
 
 ## inactivity\_timeout
 
@@ -528,9 +559,13 @@ An integer. Sets or gets the maximum number of allowed redirection possible. Def
 
 ## max\_size
 
-Get or set the size limit for response content. The default is `undef`, which means that there is no limit. If the returned response content is only partial, because the size limit was exceeded, then a `Client-Aborted` header will be added to the response. The content might end up longer than `max_size` as we abort once appending a chunk of data makes the length exceed the limit. The `Content-Length` header, if present, will indicate the length of the full content and will normally not be the same as `length( $resp->content )`
+Get or set the maximum number of response body octets retained before content decoding. `undef` means unlimited, and `0` allows only an empty body. The value must be an unsigned 32-bit integer between `0` and `4294967295`, without leading zeroes, signs, decimal points, grouping separators or other non-numeric characters.
 
-    my $p = HTTP::Promise->max_size(512000); # 512kb
+The limit applies to the response body after removal of chunk framing but before decompression or other content decoding. If the body exceeds the limit, the returned response retains at most `max_size` octets and includes `Client-Aborted: max_size`. The original `Content-Length`, if present, is preserved. The connection is closed and the partial response is not followed as a redirect or interpreted as multipart or form data. Cookies from an aborted response are not stored. With an unknown content length, one additional octet may be read and discarded to distinguish an exact match from truncation. Headers and bytes already buffered by the HTTP reader are not subject to this limit.
+
+An aborted response is not a complete representation, even if its HTTP status is successful. Check `Client-Aborted` before consuming it. This limit does not constrain the size of decoded content; applications accepting untrusted data should enable ["raw\_response"](#raw_response) to prevent automatic multipart decoding and must independently bound explicit decoding or refuse encoded responses. File-backed response bodies retain their existing explicit purge lifecycle.
+
+    my $p = HTTP::Promise->new( max_size => 512000 ); # 512000 octets
     $p->max_size(512000);
     my $max = $p->max_size;
 
@@ -662,6 +697,14 @@ It returns a [promise](https://metacpan.org/pod/Promise%3A%3AMe), which can be u
 
 However, if ["use\_promise"](#use_promise) is set to false, this will return an [HTTP::Promise::Response](https://metacpan.org/pod/HTTP%3A%3APromise%3A%3AResponse) object directly.
 
+## prepare
+
+This takes an HTTP method whose case does not matter, i.e. it could be `get` or `GET`, and `URL`, and a set of HTTP headers or special parameters like `Content` or `Query`. You can refer to each standard method ["delete"](#delete), ["get"](#get), ["head"](#head), ["options"](#options), ["patch"](#patch), ["post"](#post), ["put"](#put) for more information.
+
+You can also pass other methods, and your parameters will be passed through directly to [HTTP::Promise::Request](https://metacpan.org/pod/HTTP%3A%3APromise%3A%3ARequest)
+
+If successful, this returns an [HTTP::Promise::Request](https://metacpan.org/pod/HTTP%3A%3APromise%3A%3ARequest) object, otherwise, it sets an [HTTP::Promise::Exception](https://metacpan.org/pod/HTTP%3A%3APromise%3A%3AException) and returns `undef` in scalar context, or an empty list in list context.
+
 ## prepare\_headers
 
 Provided with an [HTTP::Promise::Request](https://metacpan.org/pod/HTTP%3A%3APromise%3A%3ARequest) object, and this will set the following request headers, if they are not set already.
@@ -742,6 +785,10 @@ It returns a [promise](https://metacpan.org/pod/Promise%3A%3AMe), which can be u
     });
 
 However, if ["use\_promise"](#use_promise) is set to false, this will return an [HTTP::Promise::Response](https://metacpan.org/pod/HTTP%3A%3APromise%3A%3AResponse) object directly.
+
+## raw\_response
+
+Boolean. If true, retain the body after HTTP chunk framing has been removed, but before automatic form or multipart parsing and without MIME-based file renaming. Defaults to false. This is useful when handling untrusted response data with ["max\_size"](#max_size). It does not prevent an explicit later call to `decoded_content` from decoding the body.
 
 ## request
 
@@ -964,6 +1011,10 @@ You can, however, specify, another method by providing the `method` option with 
 
 See also [Mozilla documentation on fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch)
 
+# THREAD-SAFETY
+
+This module is thread-safe for all operations, as it operates on per-object state and uses thread-safe external libraries.
+
 # AUTHOR
 
 Jacques Deguest <`jack@deguest.jp`>
@@ -984,7 +1035,7 @@ You can report bugs at &lt;https://gitlab.com/jackdeguest/HTTP-Promise/issues>
 
 [Promise::Me](https://metacpan.org/pod/Promise%3A%3AMe), [Cookie::Jar](https://metacpan.org/pod/Cookie%3A%3AJar), [Module::Generic::File](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3AFile), [Module::Generic::Scalar](https://metacpan.org/pod/Module%3A%3AGeneric%3A%3AScalar), [Module::Generic](https://metacpan.org/pod/Module%3A%3AGeneric)
 
-[HTTP::XSHeaders](https://metacpan.org/pod/HTTP%3A%3AXSHeaders), [File::MMagic::XS](https://metacpan.org/pod/File%3A%3AMMagic%3A%3AXS), [CryptX](https://metacpan.org/pod/CryptX), [HTTP::Parser2::XS](https://metacpan.org/pod/HTTP%3A%3AParser2%3A%3AXS), [URI::Encode::XS](https://metacpan.org/pod/URI%3A%3AEncode%3A%3AXS), [URI::Escape::XS](https://metacpan.org/pod/URI%3A%3AEscape%3A%3AXS), [URL::Encode::XS](https://metacpan.org/pod/URL%3A%3AEncode%3A%3AXS)
+[File::MMagic::XS](https://metacpan.org/pod/File%3A%3AMMagic%3A%3AXS), [CryptX](https://metacpan.org/pod/CryptX), [HTTP::Parser2::XS](https://metacpan.org/pod/HTTP%3A%3AParser2%3A%3AXS), [URI::Encode::XS](https://metacpan.org/pod/URI%3A%3AEncode%3A%3AXS), [URI::Escape::XS](https://metacpan.org/pod/URI%3A%3AEscape%3A%3AXS), [URL::Encode::XS](https://metacpan.org/pod/URL%3A%3AEncode%3A%3AXS)
 
 [IO::Compress::Bzip2](https://metacpan.org/pod/IO%3A%3ACompress%3A%3ABzip2), [IO::Compress::Deflate](https://metacpan.org/pod/IO%3A%3ACompress%3A%3ADeflate), [IO::Compress::Gzip](https://metacpan.org/pod/IO%3A%3ACompress%3A%3AGzip), [IO::Compress::Lzf](https://metacpan.org/pod/IO%3A%3ACompress%3A%3ALzf), [IO::Compress::Lzip](https://metacpan.org/pod/IO%3A%3ACompress%3A%3ALzip), [IO::Compress::Lzma](https://metacpan.org/pod/IO%3A%3ACompress%3A%3ALzma), [IO::Compress::Lzop](https://metacpan.org/pod/IO%3A%3ACompress%3A%3ALzop), [IO::Compress::RawDeflate](https://metacpan.org/pod/IO%3A%3ACompress%3A%3ARawDeflate), [IO::Compress::Xz](https://metacpan.org/pod/IO%3A%3ACompress%3A%3AXz), [IO::Compress::Zip](https://metacpan.org/pod/IO%3A%3ACompress%3A%3AZip), [IO::Compress::Zstd](https://metacpan.org/pod/IO%3A%3ACompress%3A%3AZstd)
 

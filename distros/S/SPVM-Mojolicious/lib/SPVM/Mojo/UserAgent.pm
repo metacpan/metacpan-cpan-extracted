@@ -25,35 +25,38 @@ Since this class is designed to be goroutine-safe, you can perform multiple HTTP
   # The first argument of I/O methods (get, post, put, patch, delete, head, options, start) 
   # now requires a Go::Context object.
 
-  my $ua  = Mojo::UserAgent->new;
-  my $ctx = Go::Context->background;
+  Go->start(method : int () {
+    my $ua  = Mojo::UserAgent->new;
+    my $ctx = Go::Context->background;
 
-  # --- Single request example ---
-  my $res = $ua->get($ctx, "docs.mojolicious.org")->result;
-  say $res->body if $res->is_success;
-  
-  # --- Parallel access example ---
-  # Fetch multiple URLs in parallel using goroutines.
-  # Note: SPVM does not support closures, so variables must be passed as arguments.
-  my $urls = ["https://google.com", "https://github.com", "https://metacpan.org"];
-  for my $url (@$urls) {
-    Go->go([$ctx : Go::Context, $ua : Mojo::UserAgent, $url : string], method : void () {
-      my $tx = $ua->get($ctx, $url);
-      if (my $res = $tx->result) {
-        say "URL: $url, Code: " . $res->code;
-      }
-    });
-  }
-  
-  # Wait for all goroutines to finish
-  Go->gosched;
+    # Single request example
+    my $res = $ua->get($ctx, "docs.mojolicious.org")->result;
+    say $res->body if $res->is_success;
 
-  # --- Request with timeout example ---
-  {
-    my $timeout_ctx_derived = Go::Context->with_timeout($ctx, 0.5);
-    my $timeout_ctx = $timeout_ctx_derived->ctx;
-    my $tx = $ua->get($timeout_ctx, "https://example.com");
-  }
+    # Parallel access example
+    my $urls = ["https://google.com", "https://github.com", "https://metacpan.org"];
+    my $wg = Go->new_wait_group(@$urls);
+    for my $url (@$urls) {
+      Go->go([$ctx : Go::Context, $ua : Mojo::UserAgent, $url : string, $wg : Go::WaitGroup], method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+
+        my $tx = $ua->get($ctx, $url);
+        if (my $res = $tx->result) {
+          say "URL: $url, Code: " . $res->code;
+        }
+      });
+    }
+    $wg->wait;
+
+    # Request with timeout example
+    {
+      my $timeout_ctx_derived = Go::Context->with_timeout($ctx, 0.5);
+      my $timeout_ctx = $timeout_ctx_derived->ctx;
+      my $tx = $ua->get($timeout_ctx, "https://example.com");
+    }
+  });
 
 =head1 Class Methods
 

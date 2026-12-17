@@ -1,0 +1,51 @@
+#!perl
+
+=head1 NAME
+
+mojo_dangernoodle - DangerNoodle HTTP(S) endpoint for agents
+
+=head1 SYNOPSIS
+
+mojo_dangernoodle prefork -l 'https://*:5443?cert=/path/cert.pem&key=/path/key.pem'
+
+mojo_dangernoodle daemon -l 'http://127.0.0.1:8080'
+
+mojo_dangernoodle routes
+
+=head1 DESCRIPTION
+
+A L<Mojolicious> app, so it takes the usual Mojolicious commands such
+as C<daemon> and C<prefork>, and may also be run via hypnotoad.
+
+See L<Monitoring::Sneck::DangerNoodle::Web> for the routes.
+
+=head1 ENVIRONMENT
+
+- DANGERNOODLE_CONFIG :: The config file. Default ::
+/usr/local/etc/dangernoodle.yaml
+
+- C<MOJO_TRUSTED_PROXIES> :: Comma separated addresses or CIDR networks
+of reverse proxies in front of it, such as C<127.0.0.1,::1>. For
+connections from them, the client address is taken from
+C<X-Forwarded-For>.
+
+- C<MOJO_REVERSE_PROXY> :: If true, takes the client address from
+C<X-Forwarded-For> for every connection, which lets anyone who can
+reach it directly fake their address. Prefer C<MOJO_TRUSTED_PROXIES>.
+
+The C<-p> option of C<daemon> and C<prefork> does the same as these,
+C<-p> alone being C<MOJO_REVERSE_PROXY> and C<-p 127.0.0.1> being
+C<MOJO_TRUSTED_PROXIES>. See
+L<Monitoring::Sneck::DangerNoodle::Web/REVERSE PROXY> for the details.
+
+=head1 SEE ALSO
+
+L<Monitoring::Sneck::DangerNoodle>
+
+=cut
+
+use strict;
+use warnings;
+use Mojolicious::Commands;
+
+Mojolicious::Commands->start_app('Monitoring::Sneck::DangerNoodle::Web');

@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## MIME Email Builder - ~/lib/Mail/Make/SMIME.pm
-## Version v0.1.3
+## Version v0.1.4
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2026/05/11
-## Modified 2026/05/11
+## Modified 2026/12/13
 ## All rights reserved
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -20,7 +19,7 @@ BEGIN
     use parent qw( Module::Generic );
     use vars qw( $VERSION $EXCEPTION_CLASS );
     our $EXCEPTION_CLASS = 'Mail::Make::Exception';
-    our $VERSION         = 'v0.1.3';
+    our $VERSION         = 'v0.1.4';
 };
 
 use strict;
@@ -292,7 +291,7 @@ sub _build_from_smime_output
     $original->headers->scan( sub
     {
         my( $name, $value ) = @_;
-        $new->headers->set( $name => $value );
+        $new->headers->push_header( $name => $value );
         return(1);
     });
 
@@ -481,10 +480,15 @@ sub _serialise_for_smime
 
     my $full = $entity->as_string || return( $self->pass_error( $entity->error ) );
 
-    # Canonicalise line endings to CRLF
+    # Canonicalise line endings to CRLF, then remove Bcc before the message reaches
+    # Crypt::SMIME. Removing it afterwards would not remove it from a signed or
+    # encrypted payload. Keep the original SMTP envelope intact.
     $full =~ s/\015?\012/\015\012/g;
-
-    return( $full );
+    my $pos = index( $full, "\015\012\015\012" );
+    return( $self->error( 'No header/body separator found.' ) ) if( $pos < 0 );
+    my $headers = substr( $full, 0, $pos + 2 );
+    $headers =~ s/^Bcc:[^\015\012]*\015\012(?:[ \t][^\015\012]*\015\012)*//gmi;
+    return( $headers . substr( $full, $pos + 2 ) );
 }
 
 # STORABLE_freeze / STORABLE_thaw both satisfy Module::Generic serialisation hooks
@@ -622,7 +626,7 @@ Mail::Make::SMIME - S/MIME signing and encryption for Mail::Make (RFC 5751)
 
 =head1 VERSION
 
-    v0.1.3
+    v0.1.4
 
 =head1 DESCRIPTION
 

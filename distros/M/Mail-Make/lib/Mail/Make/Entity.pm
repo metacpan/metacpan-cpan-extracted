@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## MIME Email Builder - ~/lib/Mail/Make/Entity.pm
-## Version v0.4.2
+## Version v0.4.3
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2026/03/02
-## Modified 2026/05/11
+## Modified 2026/12/13
 ## All rights reserved
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -20,6 +19,7 @@ BEGIN
     use parent qw( Module::Generic );
     use vars qw( $VERSION $EXCEPTION_CLASS $CRLF );
     use Data::UUID;
+    use Fcntl qw( O_WRONLY O_CREAT O_EXCL );
     use Mail::Make::Body::File;
     use Mail::Make::Body::InCore;
     use Mail::Make::Exception;
@@ -33,7 +33,7 @@ BEGIN
     our $CRLF              = "\015\012";
     our $DEFAULT_MIME_TYPE = 'application/octet-stream';
     our $EXCEPTION_CLASS   = 'Mail::Make::Exception';
-    our $VERSION           = 'v0.4.2';
+    our $VERSION           = 'v0.4.3';
 }
 
 use strict;
@@ -245,15 +245,12 @@ sub build
     # Empty string -> treat as no filename
     undef( $filename ) if( defined( $filename ) && !CORE::length( $filename ) );
 
-    # NOTE: 5. Content-Type set for filename
-    # 5. Set Content-Type name= parameter if we have a filename
-    #    THIS IS THE KEY FIX: we go through ContentType->param() which
-    #    handles RFC 2231 encoding, not a raw string that Mail::Field
-    #    would misparse on commas.
+    # NOTE: 5. Set the Content-Type name parameter using RFC 2231 encoding
+    # rather than passing the filename directly to the generic parameter setter.
     if( defined( $filename ) && !$is_multipart )
     {
-        $ct_obj->param( name => $filename ) ||
-            return( $self->pass_error( $ct_obj->error ) );
+        my $name = $ct_obj->name( $filename );
+        return( $self->pass_error( $ct_obj->error ) ) if( !defined( $name ) );
     }
 
     # NOTE: 6. Validate / generate boundary for multipart
@@ -361,8 +358,8 @@ sub build
             return( $self->pass_error( Mail::Make::Headers::ContentDisposition->error ) );
         if( defined( $filename ) )
         {
-            $cd_obj->filename( $filename ) ||
-                return( $self->pass_error( $cd_obj->error ) );
+            my $name = $cd_obj->filename( $filename );
+            return( $self->pass_error( $cd_obj->error ) ) if( !defined( $name ) );
         }
         $headers->replace( 'Content-Disposition' => $cd_obj->as_string );
     }
@@ -400,7 +397,7 @@ sub effective_type
         my $ct = $self->{headers}
             ? ( $self->{headers}->content_type // '' )
             : '';
-        # Strip parametersl just want type/subtype
+        # Strip parameters; just want type/subtype
         ( $self->{effective_type} ) = ( $ct =~ m{^([^;\s]+)} );
     }
     return( $self->{effective_type} );
@@ -428,50 +425,36 @@ sub encode_body
         return( $self );
     }
 
-    # Open a read handle on the source body
-    my $from_fh = $body->open || return( $self->pass_error( $body->error ) );
-
     # Choose the output destination to mirror the source:
-    #   Body::File   → encode to a temp file (no large attachment loaded into RAM)
+    #   Body::File   → encode to a private temporary file
     #   Body::InCore → encode into a scalar buffer in memory
-    my $new_body;
+    my( $tmp, $to_fh, $out );
     if( $body->is_on_file )
     {
-        my $tmp = $self->new_tempfile( open => 1 ) || return( $self->pass_error );
-        $tmp->binmode( ':raw' );
-        if( $enc eq 'base64' )
-        {
-            my $encoder = Mail::Make::Stream::Base64->new;
-            $encoder->encode( $from_fh => $tmp ) ||
-                return( $self->pass_error( $encoder->error ) );
-        }
-        else
-        {
-            my $encoder = Mail::Make::Stream::QuotedPrint->new;
-            $encoder->encode( $from_fh => $tmp ) ||
-                return( $self->pass_error( $encoder->error ) );
-        }
-        $new_body = Mail::Make::Body::File->new( "$tmp" ) ||
-            return( $self->pass_error( Mail::Make::Body::File->error ) );
+        $tmp = $self->new_tempfile || return( $self->pass_error );
+        sysopen( $to_fh, "$tmp", O_WRONLY | O_CREAT | O_EXCL, 0600 ) || return( $self->error( "Cannot create private encoded attachment '$tmp': $!" ) );
+        $tmp->auto_remove(1);
+        binmode( $to_fh, ':raw' ) || return( $self->error( "Cannot set binary mode on '$tmp': $!" ) );
     }
     else
     {
-        my $out = '';
-        if( $enc eq 'base64' )
-        {
-            my $encoder = Mail::Make::Stream::Base64->new;
-            $encoder->encode( $from_fh => \$out ) ||
-                return( $self->pass_error( $encoder->error ) );
-        }
-        else
-        {
-            my $encoder = Mail::Make::Stream::QuotedPrint->new;
-            $encoder->encode( $from_fh => \$out ) ||
-                return( $self->pass_error( $encoder->error ) );
-        }
-        $new_body = Mail::Make::Body::InCore->new( $out ) ||
-            return( $self->pass_error( Mail::Make::Body::InCore->error ) );
+        $out = '';
+        $to_fh = \$out;
     }
+
+    my $class = $enc eq 'base64' ? 'Mail::Make::Stream::Base64' : 'Mail::Make::Stream::QuotedPrint';
+    my $encoder = $class->new || return( $self->pass_error( $class->error ) );
+    my $from_fh = $body->open || return( $self->pass_error( $body->error ) );
+    my $encoded = $encoder->encode( $from_fh => $to_fh );
+    my $input_closed = close( $from_fh );
+    my $output_closed = $tmp ? close( $to_fh ) : 1;
+    return( $self->pass_error( $encoder->error ) ) if( !defined( $encoded ) );
+    return( $self->error( "Cannot close encoded attachment file handles: $!" ) ) if( !$input_closed || !$output_closed );
+
+    # The file object must remain alive until the encoded body is released.
+    # Passing its string path would lose the automatic cleanup ownership.
+    my $new_body = $tmp ? Mail::Make::Body::File->new( $tmp ) : Mail::Make::Body::InCore->new( $out );
+    return( $self->pass_error( $tmp ? Mail::Make::Body::File->error : Mail::Make::Body::InCore->error ) ) if( !defined( $new_body ) );
 
     $self->{body}       = $new_body;
     $self->{is_encoded} = 1;
@@ -921,7 +904,7 @@ Mail::Make::Entity - MIME Part Builder for Mail::Make
 
 =head1 VERSION
 
-    v0.4.2
+    v0.4.3
 
 =head1 DESCRIPTION
 

@@ -663,7 +663,7 @@ SBOOT
 #    fatlib is copied from the installed Moo, so the test follows whatever
 #    Moo version is around and is skipped without it.
 SKIP: {
-    skip 'Moo not installed', 10 unless eval { require Moo; 1 };
+    skip 'Moo not installed', 18 unless eval { require Moo; 1 };
     require Module::CoreList;
     my $tdm = tempdir(CLEANUP => 1);
     mkpath("$tdm/lib");
@@ -718,19 +718,78 @@ EOF
         is_deeply \@outside, [], "Moo bundle loads nothing from outside ($rename)";
     }
 
-    # the full pipeline leaves Moose out: Moo only loads it when Moose is used
+    # Moo loads its generators the first time has() and new() run, so a
+    # trace that only compiles the script misses them; --run catches them.
+    # The full pipeline leaves Moose out: Moo only loads it when Moose is used
+    my $generator = qr/"Method\/Generate\/Constructor\.pm"=>/;
     my ($out, $rc) = run_cli('pack', '--no-compress', '-o', "$tdm/hello-pack",
         '--lib', "$tdm/lib", "$tdm/hello.pl");
     is $rc, 0, 'Moo pack builds' or diag $out;
     my $c = file_content("$tdm/hello-pack");
     like $c, qr/"Moo\/sification\.pm"=>/, 'Moo pack bundles Moo';
+    unlike $c, $generator, 'pack only bundles the modules the trace saw load';
+
+    ($out, $rc) = run_cli('pack', '--whole-dists', '--no-compress',
+        '-o', "$tdm/hello-pack", '--lib', "$tdm/lib", "$tdm/hello.pl");
+    is $rc, 0, 'Moo pack --whole-dists builds' or diag $out;
+    like file_content("$tdm/hello-pack"), $generator,
+        '--whole-dists bundles all of Moo';
+
+    ($out, $rc) = run_cli('pack', '--run', '--no-compress', '-o', "$tdm/hello-pack",
+        '--lib', "$tdm/lib", "$tdm/hello.pl");
+    is $rc, 0, 'Moo pack --run builds' or diag $out;
+    like $out, qr/^Hello, world!$/m, '--run runs the script';
+    $c = file_content("$tdm/hello-pack");
+    like $c, $generator, '--run bundles modules loaded at runtime';
     unlike $c, qr/"(?:Moo\/HandleMoose|Moose|Class\/MOP)\.pm"=>/,
         'Moo pack leaves out Moo::HandleMoose and Moose';
+    unlike $c, qr/"Class\/XSAccessor\.pm"=>/, '--run leaves out XS modules';
     local $ENV{PERL5LIB};
     local $ENV{PERL5OPT};
     my $pack_cmd = join ' ', shq($^X), shq("$tdm/hello-pack");
     my @run = `$pack_cmd 2>&1`;
-    is $run[0], "Hello, world!\n", 'Moo pack runs' or diag @run;
+    is $run[0], "Hello, world!\n", 'Moo pack --run runs' or diag @run;
+    # the XS modules are left out on purpose, so they load from outside;
+    # which ones Moo pulls in varies by perl (Class::XSAccessor, XString,
+    # Devel::GlobalDestruction::XS, ...), so detect them like slimpack does
+    require Config;
+    my $is_xs = sub {
+        (my $base = $_[0]) =~ s/\.pm\z//;
+        (my $leaf = $base) =~ s{.*/}{};
+        my $so = "auto/$base/$leaf.$Config::Config{dlext}";
+        return scalar grep { !ref && -f "$_/$so" } @INC;
+    };
+    my @outside = grep { !$is_core->($_) && !$is_xs->($_) }
+        map { /^INC (\S+) / ? $1 : () } @run;
+    is_deeply \@outside, [], 'Moo pack --run loads only XS modules from outside';
+}
+
+# ── --target-perl: a module core on this perl but not on the target is
+# bundled.  JSON::PP is core from perl 5.14.
+SKIP: {
+    skip 'JSON::PP not installed', 10 unless eval { require JSON::PP; 1 };
+    require Module::CoreList;
+    my $tdt = tempdir(CLEANUP => 1);
+    write_fixture("$tdt/json.pl", "use JSON::PP;\nprint JSON::PP->new->encode([1]), \"\\n\";\n");
+    my ($out, $rc) = run_cli('pack', '--no-compress', '-o', "$tdt/json-pack",
+        '--lib', "$tdt/lib", "$tdt/json.pl");
+    is $rc, 0, 'JSON::PP pack builds' or diag $out;
+    # JSON::PP is only core from 5.14, so on an older perl it is rightly packed
+    unlike file_content("$tdt/json-pack"), qr/"JSON\/PP\.pm"=>/,
+        'a core module is left out'
+        if Module::CoreList::is_core('JSON::PP', undef, $]);
+    for my $v ('5.10', '5.010', 'v5.10.1') {
+        ($out, $rc) = run_cli('pack', '--target-perl', $v, '--no-compress',
+            '-o', "$tdt/json-pack", '--lib', "$tdt/lib", "$tdt/json.pl");
+        is $rc, 0, "JSON::PP pack --target-perl $v builds" or diag $out;
+        like file_content("$tdt/json-pack"), qr/"JSON\/PP\.pm"=>/,
+            "--target-perl $v bundles a module that is not core there";
+    }
+    ($out, $rc) = run_cli('pack', '--target-perl', '5.1x', "$tdt/json.pl");
+    isnt $rc, 0, '--target-perl rejects a bad version';
+    like $out, qr/--target-perl wants a perl version/, '... and says why';
+    my $cmd = join ' ', shq($^X), shq("$tdt/json-pack");
+    is `$cmd`, "[1]\n", 'the JSON::PP bundle runs';
 }
 
 # ── gated, included and excluded modules.  Moo::HandleMoose is only bundled
@@ -933,10 +992,209 @@ BOOT
     like $out, qr/^slimpack: 1 module and the script: \d+ bytes of source$/m, '--progress: source size';
     like $out, qr/^slimpack: minified: \d+ bytes$/m, '--progress: minified size';
     like $out, qr/^slimpack: compressed: \d+ bytes$/m, '--progress: compressed size';
-    like $out, qr/^slimpack: wrote \Q$tdp\E\/packed \(\d+ bytes\)$/m, '--progress: output size';
+    like $out, qr/^slimpack: wrote \Q$tdp\E\/packed \(\d+ bytes\) with the loading code$/m, '--progress: output size';
     unlike $out, qr/\e\[K/, 'no terminal codes when STDERR is not a terminal';
     ($out, $rc) = run_cli('--progress', '-q', @args);
     is $out, '', '-q silences --progress';
+}
+
+# ── a fully qualified &Pkg::sub() call follows the module rename; the
+#    qualifier used to keep the old package name, with and without
+#    --rename-subs (gh#4).
+{
+    my $tdq = tempdir(CLEANUP => 1);
+    mkpath(["$tdq/lib/Foo", "$tdq/fatlib"]);
+    write_fixture("$tdq/lib/Foo/Util.pm", <<'UTIL');
+package Foo::Util;
+sub shout { uc $_[0] }
+1;
+UTIL
+    write_fixture("$tdq/boot.pl", <<'BOOT');
+use Foo::Util;
+my $ref = \&Foo::Util::shout;
+print &Foo::Util::shout('ok'), " ", $ref->('ref'), "\n";
+BOOT
+    for my $opts (['--rename-modules'],
+                  ['--rename-modules', '--no-rename-subs']) {
+        my ($out, $rc) = run_cli(@$opts, '--no-compress', '-o', "$tdq/packed",
+            '--lib', "$tdq/lib", '--fatlib', "$tdq/fatlib", "$tdq/boot.pl");
+        is $rc, 0, "qualified &-call bundle builds (@$opts)" or diag $out;
+        unlike file_content("$tdq/packed"), qr/&Foo::Util::/,
+            "qualified &-call follows the module rename (@$opts)";
+        my $run = join ' ', shq($^X), shq("$tdq/packed");
+        is join('', `$run 2>&1`), "OK REF\n",
+            "qualified &-call bundle runs (@$opts)";
+    }
+}
+
+# ── --include is for modules loaded by a name built at run time: they come
+#    from @INC (the trace never sees them load, --bundle-lib-all only scans
+#    --lib) and keep their package names through --rename-modules (gh#1, gh#2).
+{
+    my $tdd = tempdir(CLEANUP => 1);
+    mkpath(["$tdd/lib", "$tdd/fatlib", "$tdd/inc/App/DynMod"]);
+    write_fixture("$tdd/inc/App/DynMod.pm", <<'DYN');
+package App::DynMod;
+use App::DynMod::Helper;
+sub speak { "spoke-" . App::DynMod::Helper::aid() }
+1;
+DYN
+    write_fixture("$tdd/inc/App/DynMod/Helper.pm", <<'HELPER');
+package App::DynMod::Helper;
+sub aid { "helped" }
+1;
+HELPER
+    write_fixture("$tdd/boot.pl", <<'BOOT');
+my $m = "App::" . "DynMod";
+eval "require $m; 1" or die $@;
+print $m->speak, "\n";
+BOOT
+    require Config;
+    local $ENV{PERL5LIB} = join $Config::Config{path_sep},
+        "$tdd/inc", (defined $ENV{PERL5LIB} ? $ENV{PERL5LIB} : ());
+    for my $opts (['pack', '--rename-modules'],
+                  ['pack', '--rename-modules', '--whole-dists'],
+                  ['--rename-modules', '--bundle-lib-all']) {
+        my ($out, $rc) = run_cli(@$opts, '--include', 'App::DynMod',
+            '--no-compress', '-o', "$tdd/packed",
+            '--lib', "$tdd/lib", '--fatlib', "$tdd/fatlib", "$tdd/boot.pl");
+        is $rc, 0, "--include dynamic-name bundle builds (@$opts)" or diag $out;
+        my $c = file_content("$tdd/packed");
+        like $c, qr/"App\/DynMod\.pm"=>/,
+            "--include module keeps its name in the bundle (@$opts)";
+        like $c, qr/"App\/DynMod\/Helper\.pm"=>/,
+            "what the included module loads comes along (@$opts)";
+        my $run = join ' ', shq($^X), shq("$tdd/packed");
+        my $got;
+        {
+            local $ENV{PERL5LIB};
+            $got = join '', `$run 2>&1`;
+        }
+        is $got, "spoke-helped\n", "dynamic require finds it (@$opts)";
+    }
+}
+
+# ── a method called via SUPER:: keeps its name under --rename-subs; the
+#    definition was renamed while the SUPER:: call site was not, so the
+#    bundle died with "Can't locate object method" (Curses::UI's
+#    $this->SUPER::event_onfocus).  A ->Pkg::meth call follows the rename.
+{
+    my $tds = tempdir(CLEANUP => 1);
+    mkpath(["$tds/lib/My", "$tds/fatlib"]);
+    write_fixture("$tds/lib/My/Widget.pm", <<'WIDGET');
+package My::Widget;
+sub new { bless {}, shift }
+sub event_onfocus()
+{
+    my $this = shift;
+    $this->{focused} = 1;
+    return $this;
+}
+sub event_onblur()
+{
+    my $this = shift;
+    $this->{focused} = 0;
+    return $this;
+}
+1;
+WIDGET
+    write_fixture("$tds/lib/My/Container.pm", <<'CONTAINER');
+package My::Container;
+use My::Widget;
+our @ISA = ('My::Widget');
+sub focus
+{
+    my $this = shift;
+    $this->event_onfocus;
+    return $this;
+}
+sub event_onfocus()
+{
+    my $this = shift;
+    $this->SUPER::event_onfocus;
+    $this->{container_focused} = 1;
+    return $this;
+}
+1;
+CONTAINER
+    write_fixture("$tds/boot.pl", <<'BOOT');
+use My::Container;
+my $c = My::Container->new;
+$c->focus;
+$c->My::Widget::event_onblur;
+print "$c->{focused} $c->{container_focused}\n";
+BOOT
+    my ($out, $rc) = run_cli('--rename-modules', '--no-compress',
+        '-o', "$tds/packed",
+        '--lib', "$tds/lib", '--fatlib', "$tds/fatlib", "$tds/boot.pl");
+    is $rc, 0, 'SUPER:: bundle builds' or diag $out;
+    my $c = file_content("$tds/packed");
+    like $c, qr/SUPER::event_onfocus/, 'SUPER::-called method keeps its name';
+    unlike $c, qr/event_onblur/,
+        'a ->Pkg::meth call follows the sub rename with its definition';
+    my $run = join ' ', shq($^X), shq("$tds/packed");
+    is join('', `$run 2>&1`), "0 1\n", 'SUPER:: bundle runs';
+}
+
+# ── a module from --lib goes into the bundle once.  The pack step also
+#    copied --lib modules into its temp fatlib, and the bundle step takes
+#    everything in the fatlib plus the --lib copies the dependency walk
+#    finds, so each appeared twice.  A --lib module the trace saw load at
+#    run time must still make it in, now by name instead of by fatlib copy.
+{
+    my $tdu = tempdir(CLEANUP => 1);
+    mkpath(["$tdu/lib/My", "$tdu/inc/Ext", "$tdu/fatlib"]);
+    write_fixture("$tdu/lib/My/App.pm", <<'APP');
+package My::App;
+use My::Deep;
+sub hi { "hi-" . My::Deep::d() }
+1;
+APP
+    write_fixture("$tdu/lib/My/Deep.pm", <<'DEEP');
+package My::Deep;
+sub d { "deep" }
+1;
+DEEP
+    write_fixture("$tdu/lib/My/Track.pm", <<'TRACK');
+package My::Track;
+use Ext::Help;
+sub t { "t-" . Ext::Help::h() }
+1;
+TRACK
+    write_fixture("$tdu/inc/Ext/Help.pm", <<'HELP');
+package Ext::Help;
+sub h { "ext" }
+1;
+HELP
+    write_fixture("$tdu/boot.pl", <<'BOOT');
+use My::App;
+my $m = "My::" . "Track";
+eval "require $m; 1" or die $@;
+print My::App::hi(), " ", My::Track::t(), "\n";
+BOOT
+    require Config;
+    local $ENV{PERL5LIB} = join $Config::Config{path_sep},
+        "$tdu/inc", (defined $ENV{PERL5LIB} ? $ENV{PERL5LIB} : ());
+    for my $opts (['pack', '--include', 'My::Track'],
+                  ['pack', '--whole-dists', '--include', 'My::Track'],
+                  ['pack', '--run']) {
+        my ($out, $rc) = run_cli(@$opts, '--no-rename-modules',
+            '--no-compress', '-o', "$tdu/packed",
+            '--lib', "$tdu/lib", '--fatlib', "$tdu/fatlib", "$tdu/boot.pl");
+        is $rc, 0, "--lib dedup bundle builds (@$opts)" or diag $out;
+        my $c = file_content("$tdu/packed");
+        for my $m ('My/App.pm', 'My/Deep.pm', 'My/Track.pm', 'Ext/Help.pm') {
+            my @hits = $c =~ /"\Q$m\E"=>/g;
+            is scalar @hits, 1, "$m is in the bundle exactly once (@$opts)";
+        }
+        my $run = join ' ', shq($^X), shq("$tdu/packed");
+        my $got;
+        {
+            local $ENV{PERL5LIB};
+            $got = join '', `$run 2>&1`;
+        }
+        is $got, "hi-deep t-ext\n", "deduped bundle runs (@$opts)";
+    }
 }
 
 done_testing;

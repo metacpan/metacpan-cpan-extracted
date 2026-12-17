@@ -1,5 +1,17 @@
 Revision history for Monitoring-Sneck-Checks
 
+0.4.0   2026-12-16/20:30
+        - add linux_nic_drops, Linux NIC receive drops by count or percent of packets
+        - add haproxy, backends with servers down by percent, through the stats socket or page
+        - add freebsd_mca, machine check errors FreeBSD has recorded, by bank and type
+        - add freebsd_mbufs, mbuf and cluster zones near their limits, and requests denied or delayed
+        - add freebsd_uma_failures, UMA zones failing allocations since the last run
+        - add listen_queue, listen queues against their backlog, and overflows, on FreeBSD and Linux
+        - add freebsd_sesutil, SES enclosure elements, predicted drive failures, and missing drives
+        - add freebsd_netisr_drops, packets dropped by full netisr queues, by protocol
+        - add mfiutil, MegaRAID volumes, drives, and batteries, mfi and mrsas
+        - add mprutil, mpr and mps HBAs, IOC throttling, temperature, PHY links, and drives
+
 0.3.0   2026-11-08/13:45
         - add delay, another check or plugin held as OK until not OK for --delay seconds or --runs
 

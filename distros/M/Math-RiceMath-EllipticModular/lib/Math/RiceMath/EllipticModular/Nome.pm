@@ -5,7 +5,7 @@ use warnings;
 ## no critic (Subroutines::ProtectPrivateSubs) -- share the existing port validation and rounding helpers
 use Exporter                                  qw(import);
 use Math::RiceMath::EllipticModular::Complete ();
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(nome parameter_from_nome);
 my $PI = 4 * atan2 1, 1;
 

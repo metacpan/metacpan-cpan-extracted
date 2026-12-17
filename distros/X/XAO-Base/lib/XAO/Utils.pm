@@ -20,6 +20,7 @@ functions.
 ###############################################################################
 package XAO::Utils;
 use strict;
+use Crypt::URandom;
 use Encode;
 use XAO::Errors qw(XAO::Utils);
 
@@ -27,7 +28,7 @@ use XAO::Errors qw(XAO::Utils);
 # Prototypes
 #
 sub generate_key (;$);
-sub repair_key ($);
+sub repair_key ($;$);
 sub set_debug ($);
 sub get_debug ();
 sub dprint (@);
@@ -121,40 +122,46 @@ The generated ID will never start with a digit!
 The default generated key length is 8. This can be changed by supplying
 an optional argument -- generate_key(20) for example.
 
+Keys are built from the operating system's cryptographically secure
+random source (see L<Crypt::URandom>). They are not predictable from
+other keys, are not affected by srand(), and are safe to generate in
+forked processes.
+
+Every character after the first adds 5 bits of randomness. The default
+8-character key has about 40 bits, consider using longer keys (26
+characters is about 130 bits) where guessing a key is a concern.
+
 =cut
 
-my $generate_key_alpha;
-my $generate_key_alnum;
-my $generate_key_alpha_len;
-my $generate_key_alnum_len;
+# The first character is always a letter, 25 options. The rest are from a
+# set of exactly 32 characters, so that 5 bits of a random byte map to it
+# without a bias.
+#
+my $generate_key_alpha = 'ABCDEFGHIJKLMNOPQRSTUWXYZ';
+my $generate_key_alnum = '2345689' . $generate_key_alpha;
 
 sub generate_key (;$) {
-    my $length=$_[0] || 8;
+    my $length = $_[0] || 8;
 
-    if(!$generate_key_alpha) {
-        #                              1    1    2    2    3
-        #                    0----5----0----5----0----5----0-
-        $generate_key_alpha=        'ABCDEFGHIJKLMNOPQRSTUWXYZ';
-        $generate_key_alnum='2345689'.$generate_key_alpha;
-        $generate_key_alpha_len=length($generate_key_alpha);
-        $generate_key_alnum_len=length($generate_key_alnum);
-    }
+    # Using 32 bits for the first character to make the modulo bias
+    # negligible, and a byte for each of the others. Getting it all in one
+    # call as it might be a system call.
+    #
+    my ($first, @rest) = unpack('NC*', Crypt::URandom::urandom($length + 3));
 
-    my $key=substr($generate_key_alpha,rand($generate_key_alpha_len),1);
-
-    for(my $i=1; $i!=$length; $i++) {
-        $key.=substr($generate_key_alnum,rand($generate_key_alnum_len),1);
-    }
-
-    return $key;
+    return join('',
+        substr($generate_key_alpha, $first % 25, 1),
+        map { substr($generate_key_alnum, $_ & 31, 1) } @rest
+    );
 }
 
 ###############################################################################
 
-=item repair_key ($)
+=item repair_key ($;$)
 
 Repairing human-entered ID. Similar letters and digits are substituted
-to allowed ones.
+to allowed ones, letters are converted to upper case, and all whitespace
+is removed.
 
 Example:
 
@@ -165,17 +172,36 @@ Example:
 
 If you enter "10qwexcv" to that script it will print "IOQWEXCU".
 
+By default keys of any length are accepted, and undef is returned only
+if there is nothing left after removing whitespace. Supply the expected
+length as an optional second argument to also get undef for keys of any
+other length:
+
+ my $id=repair_key($ans, 8);
+
+The length is checked after removing whitespace. Characters that can't
+be in a generated key and have no substitution, such as punctuation, are
+left as they are.
+
+B<Note:> Before version 1.30 only 8-character keys were accepted. Pass 8
+as the length to get the same behavior.
+
 =cut
 
-sub repair_key ($)
-{ my $key=uc($_[0]);
-  $key=~s/[\r\n\s]//sg;
-  return undef unless length($key) == 8;
-  $key=~s/0/O/g;
-  $key=~s/1/I/g;
-  $key=~s/7/I/g;
-  $key=~s/V/U/g;
-  $key;
+sub repair_key ($;$) {
+    my ($key, $length) = @_;
+
+    return undef unless defined $key;
+
+    $key = uc($key);
+    $key =~ s/\s+//g;
+
+    return undef unless length($key);
+    return undef if $length && length($key) != $length;
+
+    $key =~ tr/017V/OIIU/;
+
+    return $key;
 }
 
 ###############################################################################

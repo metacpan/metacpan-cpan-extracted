@@ -1,5 +1,48 @@
 Revision history for Email-Abuse-Investigator
 
+0.15	Wed Dec 16 02:31:47 PM EST 2026
+	[New Features]
+	- submit_dmarc_report: reads DMARC aggregate reports (.xml, .gz or .zip),
+	  finds who owns each address that forged your domain, and sends one
+	  message to each abuse desk with X-ARF version 3 or 4 reports attached.
+	  Desks that only accept a web form are listed with the form's address
+	  instead, unless --email-form-desks is given.
+
+	- dmarc_abuse: the same analysis, writing the X-ARF files and a summary
+	  to a directory instead of sending them.
+
+	- New classes Email::Abuse::Investigator::DMARC, DMARC::XARF, Sender and
+	  Whois provide the above to other programs.
+
+	- New methods provider_abuse_for_host(), provider_abuse_for_network() and
+	  is_referral_address().
+
+	- abuse_check now has documentation and a --help option.
+
+	[Enhancements]
+	- RDAP answers are now decoded as JSON, so the organisation and abuse
+	  desk are found more reliably.
+
+	- Abuse contacts added for Cloud Web Manage, OVH US, Vultr, Huawei Cloud,
+	  Mobinet, Wix and change.org.
+
+	- DigitalOcean is now listed with its web form, because its abuse mailbox
+	  usually refuses reports.
+
+	- abuse_contacts() no longer returns registry mailboxes (apnic.net,
+	  arin.net, ripe.net, lacnic.net, afrinic.net) or no-email@ placeholders:
+	  a report sent there never reaches the owner.
+
+	[Security]
+	- The installed scripts no longer load modules from the current directory.
+
+	[Bug Fixes]
+	- The test suite compiles again on Perl older than 5.26.
+
+	[Dependencies]
+	- New requirement: XML::PP.
+	- Object::Configure 0.28 and Params::Validate::Strict 0.44 are now needed.
+
 0.14	Mon Jul 20 08:32:19 EDT 2026
 	[Enhancements]
 	- %PROVIDER_ABUSE: added gappssmtp.com, translate.goog, and

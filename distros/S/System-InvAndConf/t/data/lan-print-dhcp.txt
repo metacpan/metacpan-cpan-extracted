@@ -1,0 +1,9 @@
+Set in Progress         : Set Complete
+IP Address Source       : DHCP Address
+IP Address              : 198.51.100.20
+Subnet Mask             : 255.255.254.0
+MAC Address             : d0:94:66:00:00:02
+Default Gateway IP      : 198.51.100.1
+802.1q VLAN ID          : 40
+RMCP+ Cipher Suites     : 0,1,2,3,17
+Cipher Suite Priv Max   : aaaaaXXXXXXXXXX

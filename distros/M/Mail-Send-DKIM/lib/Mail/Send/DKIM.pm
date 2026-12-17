@@ -30,7 +30,7 @@ use Sub::Private { 'mode' => 'enforce' };
 use Sub::Protected;
 use Sys::Syslog ();
 
-use version; our $VERSION = version->declare('0.005.1');
+use version; our $VERSION = version->declare('0.005.2');
 
 # What the signature is made with: the shape receiving sites expect.
 Readonly my $ALGORITHM => 'rsa-sha256';
@@ -103,15 +103,13 @@ Readonly my %NEW_SCHEMA => (
 	'messages' => { 'type' => 'hashref', 'optional' => 1 },
 );
 
-=encoding utf-8
-
 =head1 NAME
 
 Mail::Send::DKIM - sign a message with DKIM and hand it to sendmail
 
 =head1 VERSION
 
-0.005.1
+0.005.2
 
 =head1 SYNOPSIS
 
@@ -1529,6 +1527,8 @@ above for the programs this distribution installs beside the module.
 =head1 AUTHOR
 
 Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=encoding utf-8
 
 =head1 FORMAL SPECIFICATION
 

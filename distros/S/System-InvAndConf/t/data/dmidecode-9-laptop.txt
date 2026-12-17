@@ -1,0 +1,24 @@
+# dmidecode 3.6
+Getting SMBIOS data from sysfs.
+SMBIOS 2.7 present.
+
+Handle 0x0026, DMI type 9, 17 bytes
+System Slot Information
+	Designation: Media Card Slot
+	Type: Other
+	Data Bus Width: Other
+	Current Usage: Available
+	Length: Other
+	Characteristics:
+		Hot-plug devices are supported
+	Bus Address: 0000:00:00.0
+
+Handle 0x0028, DMI type 9, 17 bytes
+System Slot Information
+	Designation: SimCard Slot
+	Type: Other
+	Data Bus Width: Other
+	Current Usage: Available
+	Length: Other
+	Characteristics: None
+	Bus Address: 0000:00:00.0

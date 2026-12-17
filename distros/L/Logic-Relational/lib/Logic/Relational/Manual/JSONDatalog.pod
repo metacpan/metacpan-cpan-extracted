@@ -8,7 +8,7 @@ Logic::Relational::Manual::JSONDatalog - Declarative JSON-Datalog query interfac
 
 =head1 VERSION
 
-Version 0.10
+Version 0.11
 
 =head1 SYNOPSIS
 
@@ -179,12 +179,17 @@ A JSON-Datalog query specification is passed to C<query_data(\%spec)> as a Perl 
 =head2 Top-Level Attributes
 
     {
-        "goals":      [ ... ],        # Required: array of goal objects
-        "select":     [ "$x", "$y" ], # Optional: variables to project into rows
-        "distinct":   true,           # Optional (default true): deduplicate rows
-        "limit":      50,             # Optional: maximum rows to return
-        "max_steps":  10000,          # Optional: override execution step budget
-        "timeout_ms": 250             # Optional: wall-clock timeout in milliseconds
+        "goals":         [ ... ],        # Required: array of goal objects
+        "select":        [ "$x", "$y" ], # Optional: variables/aliases to project into rows
+        "group_by":      [ "$cat" ],     # Optional: variables to group by
+        "aggregates":    [ ... ],        # Optional: count, count_distinct, sum, min, max, avg
+        "order_by":      [ { "var": "$y", "dir": "desc" } ], # Optional: multi-key sort
+        "distinct":      true,           # Optional (default true): deduplicate rows
+        "offset":        0,              # Optional (default 0): skip first N rows
+        "limit":         50,             # Optional: maximum rows to return
+        "max_scan_rows": 50000,          # Optional: max raw rows materialized for sort/group
+        "max_steps":     10000,          # Optional: override execution step budget
+        "timeout_ms":    250             # Optional: wall-clock timeout in milliseconds
     }
 
 =head3 goals (Required)
@@ -201,7 +206,27 @@ When C<true>, solutions are deduplicated into mathematical set semantics using c
 
 =head3 limit (Optional)
 
-An integer capping the maximum number of rows returned. If more solutions exist beyond C<limit>, evaluation halts immediately and the C<truncated> response flag is set to C<true>.
+An integer capping the maximum number of rows returned. If more solutions exist beyond C<offset + limit>, the C<truncated> response flag is set to C<true>.
+
+=head3 offset (Optional, default: 0)
+
+A non-negative integer specifying how many result rows to skip before returning up to C<limit> rows (applied after C<group_by>, C<aggregates>, and C<order_by>).
+
+=head3 order_by (Optional)
+
+An array of sort descriptors C<{ "var": "$price", "dir": "desc" }> (or bare variable strings defaulting to C<"asc">). Sorting is numeric when both values look like numbers and lexicographical otherwise; C<undef> always sorts last. May reference either positive goal variables or aggregate aliases.
+
+=head3 group_by (Optional)
+
+An array of positive goal variables to group matching rows by before evaluating C<aggregates>. Omit or pass C<[]> for global aggregation across all matching rows.
+
+=head3 aggregates (Optional)
+
+An array of aggregate descriptors C<{ "fn": "...", "var": "$x", "as": "alias" }>. Supported functions are C<count> (C<var> optional), C<count_distinct>, C<sum>, C<min>, C<max>, and C<avg>. When C<as> is omitted, defaults to C<fn> or C<fn_var>.
+
+=head3 max_scan_rows (Optional, default: 50000)
+
+Upper bound on raw solution rows materialized when C<order_by>, C<group_by>, or C<aggregates> is used. Exceeding this bound aborts with error code C<MAX_SCAN_EXCEEDED>.
 
 =head3 max_steps (Optional)
 

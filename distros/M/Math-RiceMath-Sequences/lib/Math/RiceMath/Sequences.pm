@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Exporter 'import';
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(totient mobius divisor_count divisor_sigma omega big_omega
     berlekamp_massey binomial catalan bell stirling2 stirling1
     factorial double_factorial subfactorial polygonal pyramidal polygonal_index
@@ -42,7 +42,7 @@ Math::RiceMath::Sequences - exact integer sequences, counting functions and recu
 
 =head1 VERSION
 
-Version v0.1.1.
+Version v0.1.2.
 
 =head1 SYNOPSIS
 

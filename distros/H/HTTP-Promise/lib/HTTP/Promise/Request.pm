@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## Asynchronous HTTP Request and Promise - ~/lib/HTTP/Promise/Request.pm
-## Version v0.2.0
+## Version v0.2.1
 ## Copyright(c) 2023 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2022/03/21
-## Modified 2023/09/08
+## Modified 2026/12/14
 ## All rights reserved.
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -14,6 +13,7 @@
 package HTTP::Promise::Request;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
@@ -50,7 +50,7 @@ BEGIN
     our $GROSS_URI_RE  = qr{(?<scheme>(?:https?:)?)//(?<host>[^/?\#]*)(?<rest>.*)};
     # [\x00-\x7f]
     our $INTL_URI_RE  = qr{(?<scheme>(?:https?:)?)//(?<host>[^\x00-\x7f]+\.[^/?\#]*)(?<rest>.*)};
-    our $VERSION = 'v0.2.0';
+    our $VERSION = 'v0.2.1';
 };
 
 use strict;
@@ -118,6 +118,7 @@ sub clone
 {
     my $self = shift( @_ );
     my $new = $self->SUPER::clone;
+    return( $self->pass_error ) if( !defined( $new ) );
     $new->method( $self->method );
     $new->uri( $self->uri );
     return( $new );
@@ -439,7 +440,7 @@ HTTP::Promise::Request - HTTP Request Class
 
 =head1 VERSION
 
-    v0.2.0
+    v0.2.1
 
 =head1 DESCRIPTION
 

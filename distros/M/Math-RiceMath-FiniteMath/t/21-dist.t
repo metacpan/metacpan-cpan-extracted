@@ -45,9 +45,9 @@ is( system( $make, 'distcheck' ),   0, 'make distcheck works' );
 is( system( $make, 'distdir', 'distmeta' ), 0, 'make distmeta works' );
 
 # Given the distribution, when its metadata is loaded, then it validates with the release fields.
-my $meta = CPAN::Meta->load_file('Math-RiceMath-FiniteMath-v0.1.1/META.json');
+my $meta = CPAN::Meta->load_file('Math-RiceMath-FiniteMath-v0.1.2/META.json');
 is( $meta->meta_spec_version, 2,        'metadata uses meta-spec 2' );
-is( $meta->version,           'v0.1.1', 'metadata has the strict release version' );
+is( $meta->version,           'v0.1.2', 'metadata has the strict release version' );
 is( [ $meta->authors ],       ['Kevin J. Rice <info@ricemath.com>'], 'metadata has the author' );
 my %licenses = map { $_ => 1 } $meta->licenses;
 is( [ sort keys %licenses ], [qw(apache_2_0 mit)], 'metadata has both licences' );
@@ -61,7 +61,7 @@ is( $meta->resources,
 );
 
 is( system( $make, 'dist' ), 0, 'make dist works' );
-my @tar = glob 'Math-RiceMath-FiniteMath-v0.1.1.tar.gz';
+my @tar = glob 'Math-RiceMath-FiniteMath-v0.1.2.tar.gz';
 is( scalar @tar, 1, 'make dist wrote one tarball' );
 chdir $start or croak "chdir: $!";
 

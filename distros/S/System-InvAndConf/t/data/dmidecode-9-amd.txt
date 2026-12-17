@@ -1,0 +1,57 @@
+# dmidecode 3.7
+# SMBIOS entry point at 0xb94df000
+Found SMBIOS entry point in EFI, reading table from /dev/mem.
+SMBIOS 3.5 present.
+
+Handle 0x0026, DMI type 9, 17 bytes
+System Slot Information
+	Designation: PCIE1
+	Type: PCI Express x8
+	Data Bus Width: 8x or x8
+	Current Usage: In Use
+	Length: Short
+	ID: 1
+	Characteristics:
+		3.3 V is provided
+		PME signal is supported
+	Bus Address: 0000:00:01.1
+
+Handle 0x0027, DMI type 9, 17 bytes
+System Slot Information
+	Designation: J3502
+	Type: PCI Express x4
+	Data Bus Width: 4x or x4
+	Current Usage: Available
+	Length: Short
+	ID: 0
+	Characteristics:
+		3.3 V is provided
+		PME signal is supported
+	Bus Address: 0000:00:1f.7
+
+Handle 0x0028, DMI type 9, 17 bytes
+System Slot Information
+	Designation: PCIE4
+	Type: PCI Express x4
+	Data Bus Width: 4x or x4
+	Current Usage: In Use
+	Length: Short
+	ID: 6
+	Characteristics:
+		3.3 V is provided
+		PME signal is supported
+	Bus Address: 0000:00:02.1
+
+Handle 0x0029, DMI type 9, 17 bytes
+System Slot Information
+	Designation: PCIE3
+	Type: PCI Express x4
+	Data Bus Width: 4x or x4
+	Current Usage: Available
+	Length: Short
+	ID: 54
+	Characteristics:
+		3.3 V is provided
+		PME signal is supported
+	Bus Address: 0000:00:1f.7
+

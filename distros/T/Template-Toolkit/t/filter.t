@@ -72,7 +72,12 @@ my $params = {
     'list'   => [ $a, $b, $c, $d ],
     'text'   => 'The cat sat on the mat',
     outfile  => $file,
-    stderr   => sub { $stderr },
+    # drop the warnings perl prints for an unsupported locale (e.g. Japanese_Japan.932, GH 303):
+    # "Locale '...' may not work well. ..." and "Locale '...' is unsupported, and may ... crash ..."
+    stderr   => sub {
+        (my $s = $stderr) =~ s/^Locale '[^']*' (?:may not work well\.|is unsupported, and may ).*\n(?:The following characters .*\n.*\n)?//mg;
+        $s;
+    },
     despace  => bless(\&despace, 'anything'),
     widetext => "wide:\x{65e5}\x{672c}\x{8a9e}",
     use_rfc2732 => sub {
@@ -322,6 +327,22 @@ Hello World!
 -- expect --
 <!-- Hello World! -->
 <!-- Goodbye, cruel World -->
+
+-- test --
+# the alias defined above is gone in the next process() call (AUTO_RESET)
+[% TRY; "Goodbye, cruel World" FILTER comment; CATCH; error.info; END %]
+-- expect --
+comment: filter not found
+
+-- test --
+[% FILTER html = upper; END; "<b>bold</b>" | html %]
+-- expect --
+<B>BOLD</B>
+
+-- test --
+[% "<b>bold</b>" | html %]
+-- expect --
+&lt;b&gt;bold&lt;/b&gt;
 
 -- test --
 [% FILTER format %]
@@ -689,6 +710,20 @@ ERROR [% error.type %]: [% error.info %]
 -- expect --
 before
 after
+
+-- test --
+[% TRY -%]
+before
+[% FILTER redirect(outfile, binmode=':scalar(Template::Test::REDIRECTED)') -%]
+blah blah blah
+[% END -%]
+after
+[% CATCH -%]
+ERROR [% error.type %]: [% error.info %]
+[% END %]
+-- expect --
+before
+ERROR redirect: binmode layer is not supported: :scalar(Template::Test::REDIRECTED)
 
 -- test --
 [% PERL %]

@@ -11,7 +11,7 @@ build_requires:
 configure_requires:
   Module::Build: '0.4'
 dynamic_config: 1
-generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -20,31 +20,31 @@ name: Travel-Status-DE-DBRIS
 provides:
   Travel::Status::DE::DBRIS:
     file: lib/Travel/Status/DE/DBRIS.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::Formation:
     file: lib/Travel/Status/DE/DBRIS/Formation.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::Formation::Carriage:
     file: lib/Travel/Status/DE/DBRIS/Formation/Carriage.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::Formation::Group:
     file: lib/Travel/Status/DE/DBRIS/Formation/Group.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::Formation::Sector:
     file: lib/Travel/Status/DE/DBRIS/Formation/Sector.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::Journey:
     file: lib/Travel/Status/DE/DBRIS/Journey.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::JourneyAtStop:
     file: lib/Travel/Status/DE/DBRIS/JourneyAtStop.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::Location:
     file: lib/Travel/Status/DE/DBRIS/Location.pm
-    version: '0.40'
+    version: '0.41'
   Travel::Status::DE::DBRIS::Operators:
     file: lib/Travel/Status/DE/DBRIS/Operators.pm
-    version: '0.40'
+    version: '0.41'
 recommends:
   Cache::File: '0'
   GIS::Distance: '0'
@@ -65,5 +65,5 @@ requires:
 resources:
   license: http://dev.perl.org/licenses/
   repository: https://github.com/derf/Travel-Status-DE-DBRIS
-version: '0.40'
+version: '0.41'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

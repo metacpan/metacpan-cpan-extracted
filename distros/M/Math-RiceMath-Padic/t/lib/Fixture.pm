@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 # Reads a fixture file: '#' lines skipped, the first other line names the columns.
 # Gives an array ref of hash refs; '-' is undef; 'nan' and 'inf' parse as numbers.

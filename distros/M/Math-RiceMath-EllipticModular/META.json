@@ -55,6 +55,6 @@
          "web" : "https://github.com/ricemath/ricemath-elliptic-modular"
       }
    },
-   "version" : "v0.1.1",
+   "version" : "v0.1.2",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -1,0 +1,4 @@
+Unknown command. Please enter one of the following commands only :
+  help           : this message
+  prompt         : toggle interactive mode with prompt
+  quit           : disconnect

@@ -1,6 +1,6 @@
 package Google::RestApi::GmailApi1::Message;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use Google::RestApi::Setup;
 
@@ -192,7 +192,7 @@ Returns the parent GmailApi1 object.
 
 =item
 
-Robin Murray mvsjes@cpan.org
+Robin Murray nibor.yarrum+cpan@gmail.com
 
 =back
 

@@ -1,0 +1,17 @@
+#!/usr/bin/env perl
+# Stands in for ethtool -S. Prints the file under ethtool in the
+# directory LINUX_NIC_DROPS_TEST_SET names, for the interface given, or
+# says it has no stats and exits 94, as ethtool does for a interface
+# without them.
+use strict;
+use warnings;
+use FindBin;
+
+die( 'unexpected args ' . "@ARGV" . "\n" ) if @ARGV != 2 || $ARGV[0] ne '-S';
+my $file = $FindBin::Bin . '/' . $ENV{LINUX_NIC_DROPS_TEST_SET} . '/ethtool/' . $ARGV[1];
+if ( !open( my $fh, '<', $file ) ) {
+	print "no stats available\n";
+	exit(94);
+} else {
+	print do { local $/; <$fh> };
+}

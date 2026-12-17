@@ -4,7 +4,7 @@ use warnings;
 use integer;
 use Math::RiceMath::Knots::Pd;
 use Math::RiceMath::Knots::Poly;
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 sub first_bad {
     my ($pd) = @_;

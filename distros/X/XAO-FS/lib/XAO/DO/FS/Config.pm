@@ -53,7 +53,7 @@ sub odb ($;$);
 # Package version for checks and reference
 #
 use vars qw($VERSION);
-$VERSION=(0+sprintf('%u.%03u',(q$Id: Config.pm,v 2.2 2008/02/21 02:22:15 am Exp $ =~ /\s(\d+)\.(\d+)\s/))) || die "Bad VERSION";
+$VERSION='2.002';
 
 ###############################################################################
 

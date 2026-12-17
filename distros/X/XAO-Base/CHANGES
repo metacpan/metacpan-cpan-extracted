@@ -1,6 +1,30 @@
 https://github.com/amaltsev/XAO-Base
 ------------------------------------
 
+commit da4552cecf41cf467431841883d50f8531487c12
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Wed Dec 16 16:37:33 2026 -0800
+
+    v1.31 Cleaned computed $VERSION
+    
+    It trips CPAN upload because of the 20+ years old CVS-style
+    automation. Changed to hard-coded values.
+
+commit 83e9cf4af82cf4d4a50dd13c0481fb4a2a2718c0
+Author: Andrew Maltsev <am@ejelta.com>
+Date:   Wed Dec 16 13:47:28 2026 -0800
+
+    v1.30 generate_key() uses a secure random source
+    
+    It was based on plain rand(), which is predictable and has its state
+    inherited by forked processes. Once a parent process used rand() all its
+    children generated identical sequences of keys.
+    
+    Now using Crypt::URandom (already required by XAO::Web). Key format and
+    default length are unchanged.
+    
+    Also, repair_key() accepts keys of any length.
+
 commit 73ed95bd0e833a37236dcbf0feafed441d58bfc3
 Author: Andrew Maltsev <am@ejelta.com>
 Date:   Sun Apr 12 20:01:41 2026 -0700
@@ -60,16 +84,4 @@ Date:   Mon Dec 23 17:49:10 2019 -0800
     Minor adjustments while testing
     
     (no functional changes)
-
-commit ee66007124cf79909b16860e77358f6ee797fb87
-Author: Mohammad S Anwar <mohammad.anwar@yahoo.com>
-Date:   Thu Nov 21 19:43:07 2019 +0000
-
-    Added repo meta.
-
-commit eece22cdaf4a67068bc383b310afa99eccb87ab6
-Author: Andrew Maltsev <am@ejelta.com>
-Date:   Thu Aug 29 13:58:56 2019 -0700
-
-    Added Cache::Uncached backend
 

@@ -7,7 +7,7 @@ use Exporter qw(import);
 use Math::RiceMath::Cgt::Dyadic;
 use Math::RiceMath::Cgt::Error;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(thermograph_of_number thermograph);
 
 sub MAX_POINTS { return 32 }

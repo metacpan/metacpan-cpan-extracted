@@ -6,7 +6,7 @@ use Exporter qw(import);
 use Math::BigInt;
 use Math::RiceMath::Dimensional::Matrix;
 use Math::RiceMath::Dimensional::Rational;
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(nullspace_basis);
 my $R = 'Math::RiceMath::Dimensional::Rational';
 

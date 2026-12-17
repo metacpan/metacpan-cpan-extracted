@@ -1,0 +1,12 @@
+# pxname,svname,qcur,qmax,scur,smax,slim,stot,bin,bout,dreq,dresp,ereq,econ,eresp,wretr,wredis,status,weight,act,bck,chkfail,chkdown,lastchg,downtime,qlimit,pid,iid,sid,throttle,lbtot,tracked,type,rate,rate_lim,rate_max,check_status,check_code,check_duration,last_chk,
+http-in,FRONTEND,0,0,20,,2000,9000,0,0,,,0,0,0,0,0,OPEN,,,,,,,,,1,,,,,,0,,,,,,,,
+stats,FRONTEND,0,0,0,,2000,40,0,0,,,0,0,0,0,0,OPEN,,,,,,,,,1,,,,,,0,,,,,,,,
+stats,BACKEND,0,0,0,,200,0,0,0,,,0,0,0,0,0,UP,,,,,,,,,1,,,,,,1,,,,,,,,
+web,app1,0,0,4,,,3000,0,0,,,0,0,0,0,0,UP,,,,,,,,,1,,,,,,2,,,,L7OK,,,,
+web,app2,0,0,4,,,3000,0,0,,,0,0,0,0,0,UP,,,,,,,,,1,,,,,,2,,,,L7OK,,,,
+web,app3,0,0,0,,,3000,0,0,,,0,0,0,0,0,DOWN,,,,,,,,,1,,,,,,2,,,,L4CON,,,"Connection refused, at initial connection step",
+web,BACKEND,0,0,8,,200,9000,0,0,,,0,0,0,0,0,UP,,,,,,,,,1,,,,,,1,,,,,,,,
+api,api1,0,0,3,,,500,0,0,,,0,0,0,0,0,UP,,,,,,,,,1,,,,,,2,,,,L4OK,,,,
+api,api2,0,0,0,,,500,0,0,,,0,0,0,0,0,no check,,,,,,,,,1,,,,,,2,,,,,,,,
+api,BACKEND,0,0,3,,200,1000,0,0,,,0,0,0,0,0,UP,,,,,,,,,1,,,,,,1,,,,,,,,
+

@@ -2,7 +2,7 @@ package Math::RiceMath::Knots::Moves;
 use strict;
 use warnings;
 use Math::RiceMath::Knots::Pd;
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 sub mirror {
     my ($pd) = @_;

@@ -136,6 +136,10 @@ DESCRIPTION
                 'false' in perl sense, always starts from a letter and has
                 some other constraints - see XAO::Utils for details.
 
+                Can optionally have the number of characters specified -
+                <$RANDOM/26$> to generate 26-character sequences. The result
+                must fit into 'key_length'.
+
             <$AUTOINC$>
                 This is an auto-incrementing unsigned at least 32-bit
                 integer value. It is not guaranteed to be continuously
@@ -162,6 +166,7 @@ DESCRIPTION
             Examples:
 
              V<$AUTOINC$>        - V1, V2, V3, ..., V12345
+             <$RANDOM/12$>       - QWERT2345ABC
              <$DATE$>_<$RANDOM$> - 200210282218_QWERT123
              NUM<$AUTOINC/12$>   - NUM000000000001, ..., NUM000000012345
 

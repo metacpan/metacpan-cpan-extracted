@@ -1,0 +1,26 @@
+Maximum User IDs     : 15
+Enabled User IDs     : 1
+
+User ID              : 1
+User Name            : 
+Fixed Name           : Yes
+Access Available     : call-in / callback
+Link Authentication  : enabled
+IPMI Messaging       : enabled
+Privilege Level      : ADMINISTRATOR
+
+User ID              : 2
+User Name            : root
+Fixed Name           : No
+Access Available     : call-in / callback
+Link Authentication  : enabled
+IPMI Messaging       : enabled
+Privilege Level      : ADMINISTRATOR
+
+User ID              : 3
+User Name            : 
+Fixed Name           : No
+Access Available     : call-in / callback
+Link Authentication  : disabled
+IPMI Messaging       : disabled
+Privilege Level      : NO ACCESS

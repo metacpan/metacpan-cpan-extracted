@@ -329,7 +329,7 @@ subtest 'mailto_domains() — documented hashref structure' => sub {
 		ok exists $d->{$key},	 "domain hashref contains required key '$key'";
 		ok defined $d->{$key},	"key '$key' is defined";
 	}
-	
+
 	# Optional hosting keys — if present must be of correct type
 	for my $key (qw( web_ip web_org web_abuse
 					mx_host mx_ip mx_org mx_abuse
@@ -1214,7 +1214,7 @@ subtest 'report() — originating IP section shows (could not determine) when un
 	like $r, qr/could not determine originating IP/,
 		'"could not determine" message shown when origin is undef';
 };
- 
+
 subtest 'report() — URL section shows "(none found)" when no URLs present' => sub {
 	my $a = Email::Abuse::Investigator->new();
 	$a->parse_email(make_email(body => 'No links here.'));
@@ -1250,7 +1250,7 @@ subtest 'report() — URL section groups multiple paths under single host' => su
 		my @host_lines = ($r =~ /Host\s*:\s*multi\.example/g);
 		is scalar @host_lines, 1, 'host shown exactly once for grouped URLs';
 	}
- 
+
 	restore_net();
  };
 
@@ -1883,6 +1883,46 @@ subtest 'risk_assessment() — LOW level when score is 2..4' => sub {
 	ok $risk->{score} >= 2 && $risk->{score} < 5,
 		"score $risk->{score} is in LOW range [2, 5)";
 	restore_net();
+};
+
+# =============================================================================
+# provider_abuse_for_host() — public provider-table lookup
+# =============================================================================
+subtest 'provider_abuse_for_host() — known, subdomain, unknown and empty host' => sub {
+	my $a = Email::Abuse::Investigator->new();
+
+	# Known host: the whole table entry comes back, not just the address.
+	my $known = $a->provider_abuse_for_host('digitalocean.com');
+	ok defined $known, 'known host returns an entry';
+	is ref $known, 'HASH', 'entry is a hashref';
+	is $known->{email}, 'abuse@digitalocean.com', 'known host gives its abuse address';
+	like $known->{form}, qr{^https://}, 'known host gives its web form';
+	ok length $known->{form_paste}, 'known host gives the form paste note';
+
+	# A subdomain strips from the left to its parent entry.
+	my $sub = $a->provider_abuse_for_host('mail.digitalocean.com');
+	ok defined $sub, 'subdomain returns an entry';
+	is $sub->{email}, $known->{email}, 'subdomain gives the parent abuse address';
+	is_deeply $sub, $known, 'subdomain gives the same entry as the parent';
+
+	# An unknown host has no entry, so the method returns undef.
+	my $unknown = $a->provider_abuse_for_host('unknown.example.org');
+	is $unknown, undef, 'unknown host returns undef';
+
+	# POD: "An empty host is refused."
+	my $empty = eval { $a->provider_abuse_for_host('') };
+	is $empty, undef, 'empty host returns no entry';
+	like $@, qr/needs a hostname/, 'empty host is refused with a clear message';
+
+	my $undef_host = eval { $a->provider_abuse_for_host(undef) };
+	is $undef_host, undef, 'undef host returns no entry';
+	like $@, qr/needs a hostname/, 'undef host is refused with a clear message';
+
+	# POD: no message is read and no network call is made.
+	my $no_email = Email::Abuse::Investigator->new();
+	is $no_email->provider_abuse_for_host('digitalocean.com')->{email},
+		'abuse@digitalocean.com',
+		'lookup works on an object with no parsed message';
 };
 
 done_testing();

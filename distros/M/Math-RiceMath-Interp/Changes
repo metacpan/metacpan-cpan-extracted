@@ -1,0 +1,9 @@
+Revision history for Math-RiceMath-Interp
+
+v0.1.2
+    - New pages in the repository. No change to the functions or their results.
+
+v0.1.1
+    - First CPAN release of the FFI::Platypus bindings.
+    - Find the native library on Linux, macOS and Windows.
+    - Add CPAN metadata and a standalone tarball test.

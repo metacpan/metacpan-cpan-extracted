@@ -4,7 +4,7 @@ author:
   - 'Andrew Maltsev, https://ejelta.com/xao/'
 build_requires:
   Pod::Usage: '1.12'
-  XAO::Base: '1.20'
+  XAO::Base: '1.30'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
@@ -21,7 +21,7 @@ no_index:
 requires:
   DBI: '1.13'
   Error: '0.15'
-  XAO::Base: '1.20'
+  XAO::Base: '1.30'
   perl: '5.010001'
-version: '1.28'
+version: '1.30'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.011'

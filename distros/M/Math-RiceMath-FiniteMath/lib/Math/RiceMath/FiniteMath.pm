@@ -3,7 +3,7 @@ package Math::RiceMath::FiniteMath;
 use strict;
 use warnings;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 use Math::RiceMath::FiniteMath::Error        ();
 use Math::RiceMath::FiniteMath::Input        ();
@@ -64,7 +64,7 @@ Math::RiceMath::FiniteMath - calculations for loans, savings, matrices and Marko
 
 =head1 VERSION
 
-Version v0.1.1.
+Version v0.1.2.
 
 =head1 SYNOPSIS
 

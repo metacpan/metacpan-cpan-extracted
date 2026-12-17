@@ -1,0 +1,26 @@
+# Global parameters
+[global]
+	log file = /var/log/samba/log.%m
+	map to guest = Bad User
+	server role = standalone server
+	workgroup = HOME
+
+
+[homes]
+	browseable = No
+	comment = Home Directories
+	valid users = %S
+
+
+[data]
+	comment = Team data
+	hosts allow = 10.0.0.0/24 EXCEPT 10.0.0.9
+	path = /srv/data
+	read only = No
+	valid users = @staff, "Some User" bob
+	write list = @staff
+
+
+[pub]
+	guest ok = Yes
+	path = /srv/pub

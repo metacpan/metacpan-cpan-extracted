@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## MIME Email Builder - ~/lib/Mail/Make.pm
-## Version v0.23.0
+## Version v0.24.0
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2026/03/02
-## Modified 2026/05/10
+## Modified 2026/12/12
 ## All rights reserved
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -24,10 +23,11 @@ BEGIN
     use Mail::Make::Headers;
     use Mail::Make::Headers::Subject;
     use Scalar::Util ();
+    use Fcntl ();
     our $CRLF                    = "\015\012";
     our $MAX_BODY_IN_MEMORY_SIZE = 1_048_576;  # 1 MiB default
     our $EXCEPTION_CLASS         = 'Mail::Make::Exception';
-    our $VERSION                 = 'v0.23.0';
+    our $VERSION                 = 'v0.24.0';
 }
 
 use strict;
@@ -177,6 +177,23 @@ sub as_entity
         $top_entity->add_part( $_ ) for( @attachment );
     }
 
+    # A single body part may be reused in a later multipart message. Assemble its
+    # envelope on a fresh entity so that none of the envelope headers can become
+    # nested MIME headers. The body itself need not be copied into memory.
+    if( grep{ Scalar::Util::refaddr( $_ ) == Scalar::Util::refaddr( $top_entity ) } @{$self->{_parts}} )
+    {
+        my $headers = $top_entity->headers->clone || return( $self->pass_error( $top_entity->headers->error ) );
+        my $copy = Mail::Make::Entity->new || return( $self->pass_error( Mail::Make::Entity->error ) );
+        $copy->headers( $headers ) || return( $self->pass_error( $copy->error ) );
+        $copy->body( scalar( $top_entity->body ) ) || return( $self->pass_error( $copy->error ) );
+        $copy->effective_type( $top_entity->effective_type );
+        $copy->is_encoded( $top_entity->is_encoded );
+        $copy->parts( [ $top_entity->parts ] ) || return( $self->pass_error( $copy->error ) );
+        $copy->preamble( [ @{$top_entity->preamble} ] );
+        $copy->epilogue( [ @{$top_entity->epilogue} ] );
+        $top_entity = $copy;
+    }
+
     # NOTE: Step 4: transfer envelope headers to the top-level entity
     # We merge our own _headers into the entity's headers object so that MIME-specific
     # headers already set on the entity (Content-Type, CTE, etc.) take precedence, while
@@ -316,7 +333,13 @@ sub bcc
     my $self = shift( @_ );
     if( @_ )
     {
-        my @encoded = map { $self->_encode_address( $_ ) } ( ref( $_[0] ) eq 'ARRAY' ? @{$_[0]} : @_ );
+        my @encoded;
+        foreach my $raw ( ref( $_[0] ) eq 'ARRAY' ? @{$_[0]} : @_ )
+        {
+            my $addr = $self->_encode_address( $raw );
+            return( $self->pass_error ) if( !defined( $addr ) );
+            push( @encoded, $addr );
+        }
         $self->{_headers}->push_header( 'Bcc' => join( ', ', @encoded ) ) ||
             return( $self->pass_error( $self->{_headers}->error ) );
         return( $self );
@@ -407,7 +430,7 @@ sub build
     {
         unless( ref( $params->{html_to_inline} ) eq 'HASH' )
         {
-            return( $self->error( "The parameter 'html_to_inline' must be a hash reference with at least 'html' and 'base_url'." ) );
+            return( $self->error( "The parameter 'html_to_inline' must be a hash reference with at least 'html'." ) );
         }
         $self->html_to_inline( %{$params->{html_to_inline}} ) || return( $self->pass_error );
     }
@@ -439,7 +462,13 @@ sub cc
     my $self = shift( @_ );
     if( @_ )
     {
-        my @encoded = map { $self->_encode_address( $_ ) } ( ref( $_[0] ) eq 'ARRAY' ? @{$_[0]} : @_ );
+        my @encoded;
+        foreach my $raw ( ref( $_[0] ) eq 'ARRAY' ? @{$_[0]} : @_ )
+        {
+            my $addr = $self->_encode_address( $raw );
+            return( $self->pass_error ) if( !defined( $addr ) );
+            push( @encoded, $addr );
+        }
         $self->{_headers}->push_header( 'Cc' => join( ', ', @encoded ) ) ||
             return( $self->pass_error( $self->{_headers}->error ) );
         return( $self );
@@ -468,7 +497,9 @@ sub from
     my $self = shift( @_ );
     if( @_ )
     {
-        my $addr = $self->_encode_address( shift( @_ ) );
+        my $raw = shift( @_ );
+        my $addr = $self->_encode_address( $raw );
+        return( $self->pass_error ) if( defined( $raw ) && !defined( $addr ) );
         $self->{_headers}->set( 'From' => $addr ) ||
             return( $self->pass_error( $self->{_headers}->error ) );
         return( $self );
@@ -539,19 +570,25 @@ sub html
 #   embed_css   Boolean. When true, <link rel="stylesheet"> assets are also fetched and
 #               embedded. Default: 0.
 #   cache_dir   Path to a directory for persistent caching. Each resource is stored as
-#               MD5(url).ext with a sidecar MD5(url).ext.json holding the ETag and
+#               hti-v1-SHA256(url).ext with a sidecar .json holding the ETag and
 #               Last-Modified values for conditional requests.
+#   allowed_origins  Additional trusted HTTP or HTTPS origins for assets.
+#   file_root   Explicitly authorised local directory for file URIs.
+#   max_assets  Maximum number of distinct asset URLs attempted. Default: 32.
+#   max_bytes   Maximum bytes per page or asset. Default: 5242880.
 #   charset     Charset for the HTML part. Default: utf-8.
 #   encoding    CTE for the HTML part. Default: quoted-printable.
 sub html_to_inline
 {
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
+    $opts    = {%$opts};
     my $raw_html = $opts->{html};
     unless( defined( $raw_html ) && length( $raw_html ) )
     {
         return( $self->error( "The option 'html' is required." ) );
     }
+    $self->_hti_policy( $opts ) || return( $self->pass_error );
     return( $self->_hti_process_assets( $raw_html, $opts ) );
 }
 
@@ -686,7 +723,9 @@ sub reply_to
     my $self = shift( @_ );
     if( @_ )
     {
-        my $addr = $self->_encode_address( shift( @_ ) );
+        my $raw = shift( @_ );
+        my $addr = $self->_encode_address( $raw );
+        return( $self->pass_error ) if( defined( $raw ) && !defined( $addr ) );
         $self->{_headers}->set( 'Reply-To' => $addr ) ||
             return( $self->pass_error( $self->{_headers}->error ) );
         return( $self );
@@ -700,7 +739,9 @@ sub return_path
     my $self = shift( @_ );
     if( @_ )
     {
-        my $addr = $self->_encode_address( shift( @_ ) );
+        my $raw = shift( @_ );
+        my $addr = $self->_encode_address( $raw );
+        return( $self->pass_error ) if( defined( $raw ) && !defined( $addr ) );
         $self->{_headers}->set( 'Return-Path' => $addr ) ||
             return( $self->pass_error( $self->{_headers}->error ) );
         return( $self );
@@ -714,7 +755,9 @@ sub sender
     my $self = shift( @_ );
     if( @_ )
     {
-        my $addr = $self->_encode_address( shift( @_ ) );
+        my $raw = shift( @_ );
+        my $addr = $self->_encode_address( $raw );
+        return( $self->pass_error ) if( defined( $raw ) && !defined( $addr ) );
         $self->{_headers}->set( 'Sender' => $addr ) ||
             return( $self->pass_error( $self->{_headers}->error ) );
         return( $self );
@@ -751,24 +794,22 @@ sub smtpsend
     # Build the entity first so we can inspect its headers
     my $entity = $self->as_entity || return( $self->pass_error );
 
-    # Determine envelope sender (MAIL FROM)
+    # Determine envelope sender (MAIL FROM). An explicitly supplied null reverse
+    # path is valid; otherwise exactly one mailbox must be present.
     my $mail_from = $opts->{MailFrom};
     unless( defined( $mail_from ) && length( $mail_from ) )
     {
-        my $from_hdr = $self->{_headers}->header( 'From' ) // '';
-        if( $from_hdr =~ /<([^>]+)>/ )
-        {
-            $mail_from = $1;
-        }
-        else
-        {
-            ( $mail_from = $from_hdr ) =~ s/\s+//g;
-        }
+        $mail_from = $self->{_headers}->header( 'From' ) // '';
+        return( $self->error( "Cannot determine envelope sender (MAIL FROM). Set MailFrom or From header." ) ) unless( length( $mail_from ) );
     }
-
-    unless( defined( $mail_from ) && length( $mail_from ) )
+    if( !( defined( $opts->{MailFrom} ) && $mail_from eq '<>' ) )
     {
-        return( $self->error( "Cannot determine envelope sender (MAIL FROM). Set MailFrom or From header." ) );
+        my $senders = $self->_parse_addresses( $mail_from ) || return( $self->pass_error );
+        return( $self->error( "The envelope sender must contain exactly one mailbox." ) ) unless( @$senders == 1 );
+        $mail_from = $senders->[0]->address;
+        # Net::SMTP may reparse angle brackets even inside a quoted local part,
+        # particularly when the caller supplies a pre-connected SMTP object.
+        return( $self->error( "Angle brackets inside the envelope sender addr-spec are not supported by the SMTP transport." ) ) if( $mail_from =~ /[<>]/ );
     }
 
     # Validate auth credentials before touching the network
@@ -809,23 +850,16 @@ sub smtpsend
         }
     }
 
-    # Parse each raw value into bare addr-specs
+    # Parse RFC 5322 address lists, including groups and quoted display names.
     my @addr;
     foreach my $raw ( @rcpt_raw )
     {
-        my @found_angle;
-        while( $raw =~ /<([^>]+)>/g )
+        my $addresses = $self->_parse_addresses( $raw ) || return( $self->pass_error );
+        foreach my $address ( @$addresses )
         {
-            push( @found_angle, $1 );
-        }
-        if( @found_angle )
-        {
-            push( @addr, @found_angle );
-        }
-        else
-        {
-            # Bare comma-separated list (no angle brackets)
-            push( @addr, grep{ /\@/ } map{ s/^\s+|\s+$//gr } split( /,/, $raw ) );
+            my $spec = $address->address;
+            return( $self->error( "Angle brackets inside the envelope recipient addr-spec are not supported by the SMTP transport." ) ) if( $spec =~ /[<>]/ );
+            push( @addr, $spec );
         }
     }
     # Deduplicate while preserving order
@@ -839,7 +873,7 @@ sub smtpsend
 
     # Build Net::SMTP connection options
     # SSL => 1  : direct SSL/TLS (e.g. port 465, aka SMTPS)
-    my @smtp_opts;
+    my @smtp_opts = ( ExactAddresses => 1 );
     push( @smtp_opts, Hello   => $opts->{Hello}    ) if( defined( $opts->{Hello}   ) );
     push( @smtp_opts, Port    => $opts->{Port}     ) if( defined( $opts->{Port}    ) );
     push( @smtp_opts, Debug   => $opts->{Debug}    ) if( defined( $opts->{Debug}   ) );
@@ -1021,7 +1055,13 @@ sub to
     my $self = shift( @_ );
     if( @_ )
     {
-        my @encoded = map{ $self->_encode_address( $_ ) } ( ref( $_[0] ) eq 'ARRAY' ? @{$_[0]} : @_ );
+        my @encoded;
+        foreach my $raw ( ref( $_[0] ) eq 'ARRAY' ? @{$_[0]} : @_ )
+        {
+            my $addr = $self->_encode_address( $raw );
+            return( $self->pass_error ) if( !defined( $addr ) );
+            push( @encoded, $addr );
+        }
         # Merge into a single To: header (RFC 5322 §3.6.3 allows only one To field)
         my $existing = $self->{_headers}->header( 'To' );
         my $new_val  = join( ', ', grep{ defined( $_ ) && length( $_ ) } $existing, @encoded );
@@ -1035,18 +1075,19 @@ sub to
 # url_to_inline( %opts )
 # Fetches an HTML page from a URL, then processes it exactly like html_to_inline():
 # external assets are fetched, their URLs rewritten to cid: references, and each
-# asset is attached as an inline part. The base_url defaults to the directory
-# portion of the page URL, but can be overridden via the base_url option.
+# asset is attached as an inline part. The base_url defaults to the final page URL,
+# but can be overridden via the base_url option.
 #
 # Required options:
-#   url       The URL of the HTML page to fetch and process.
+#   url       The trusted URL of the HTML page to fetch and process.
 #
 # Optional options: same as html_to_inline() except 'html' (embed_css, cache_dir,
-#   charset, encoding, base_url).
+#   charset, encoding, base_url, allowed_origins, file_root, max_assets, max_bytes).
 sub url_to_inline
 {
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
+    $opts    = {%$opts};
 
     my $url = $opts->{url};
     unless( defined( $url ) && length( $url ) )
@@ -1054,42 +1095,20 @@ sub url_to_inline
         return( $self->error( "The option 'url' is required." ) );
     }
 
-    # Initialise the per-instance URL cache
-    $self->{_hti_cache} //= {};
+    $self->_hti_policy( $opts ) || return( $self->pass_error );
 
-    # Fetch the HTML page itself
-    my $result = $self->_hti_fetch( $url, cache_dir => $opts->{cache_dir} );
-    unless( defined( $result ) )
-    {
-        return( $self->error( "Could not fetch '$url': " . ( $self->error // 'unknown error' ) ) );
-    }
+    # Fetch the HTML page itself. The explicitly supplied URL authorises its own origin.
+    my $result = $self->_hti_fetch( $url, { %$opts, base_url => $url, _hti_origins => {} } );
+    return( $self->pass_error ) if( !defined( $result ) );
 
-    my $raw_html = ref( $result->{data} ) ? "${\$result->{data}}" : $result->{data};
+    my $raw_html = $result->{data};
     unless( defined( $raw_html ) && length( $raw_html ) )
     {
         return( $self->error( "Fetched page at '$url' is empty." ) );
     }
 
-    # Derive base_url from the page URL if not provided explicitly.
-    # Strip the filename part so relative asset URLs resolve correctly:
-    #   https://www.example.com/newsletter/confirm.html
-    #   -> https://www.example.com/newsletter/
-    unless( defined( $opts->{base_url} ) &&
-            length( $opts->{base_url} ) )
-    {
-        $self->_load_class( 'URI' ) || return( $self->pass_error );
-        local $@;
-        my $base = eval
-        {
-            my $u    = URI->new( $url );
-            my $path = $u->path;
-            $path =~ s{[^/]+$}{};
-            $u->path( $path );
-            $u->as_string;
-        };
-        return( $self->error( "An error occurred while trying to instanciate a URI object with the base URL provided '$url': $@" ) ) if( $@ );
-        $opts->{base_url} = defined( $base ) ? $base : $url;
-    }
+    # Relative asset URLs resolve against the final page URL after permitted redirects.
+    $opts->{base_url} = $result->{url} unless( defined( $opts->{base_url} ) && length( $opts->{base_url} ) );
 
     return( $self->_hti_process_assets( $raw_html, $opts ) );
 }
@@ -1321,17 +1340,23 @@ sub _encode_address
 {
     my( $self, $addr ) = @_;
     return( $addr ) unless( defined( $addr ) && length( $addr ) );
-    if( $addr =~ /^("?)([^<"]+)\1\s*<([^>]+)>\s*$/ )
+    # A null reverse path is permitted in Return-Path. SMTP sender validation
+    # accepts it only when explicitly supplied as MailFrom.
+    return( $addr ) if( $addr eq '<>' );
+    my $addresses = $self->_parse_addresses( $addr ) || return( $self->pass_error );
+    if( @$addresses == 1 && $addr =~ />\s*\z/ )
     {
-        my( $name, $spec ) = ( $2, $3 );
-        $name =~ s/^\s+|\s+$//g;
-        my $enc = $self->_encode_header( $name );
-        # If the name was encoded (contains non-ASCII), the encoded-word is
-        # self-quoting and must NOT be surrounded by double-quotes.
-        # If it is plain ASCII, keep surrounding quotes for correct parsing.
-        return( $enc ne $name
-            ? "${enc} <${spec}>"
-            : qq{"${name}" <${spec}>} );
+        my $name = $addresses->[0]->phrase;
+        if( defined( $name ) && length( $name ) )
+        {
+            my $spec = $addresses->[0]->address;
+            my $enc = $self->_encode_header( $name );
+            return( $self->pass_error ) if( !defined( $enc ) );
+            # An encoded-word must not appear inside a quoted-string.
+            return( "${enc} <${spec}>" ) if( $enc ne $name );
+            $name =~ s/(["\\])/\\$1/g;
+            return( qq{"${name}" <${spec}>} );
+        }
     }
     # Bare addr-spec; nothing to encode
     return( $addr );
@@ -1391,6 +1416,36 @@ sub _hti_attr
     return;
 }
 
+# Authorises a resolved URL before any file, cache or network access.
+sub _hti_authorise_url
+{
+    my( $self, $url, $opts ) = @_;
+    return( $self->error( "Invalid resource URL." ) ) if( !defined( $url ) || $url =~ /[\x00-\x20\x7f\\]/ );
+    my $uri = eval{ URI->new( $url ) };
+    return( $self->error( "Invalid resource URL '$url': $@" ) ) if( $@ || !defined( $uri ) );
+    my $scheme = lc( $uri->scheme // '' );
+    my $base = $opts->{base_url};
+    if( $scheme eq 'file' )
+    {
+        return( $self->error( "Local file resources require an explicit file_root." ) ) if( !defined( $opts->{file_root} ) );
+        return( $self->error( "A file resource cannot be fetched from an HTTP or HTTPS base URL." ) ) if( defined( $base ) && length( $base ) && $base !~ /\Afile:/i );
+        return( $self->error( "Invalid local file URI '$url'." ) ) if( $url !~ m{\Afile:(?:///|/)(?!/)}i || defined( $uri->query ) );
+        my $path = eval{ $uri->file };
+        return( $self->error( "Invalid local file URI '$url': $@" ) ) if( $@ || !defined( $path ) || $path =~ /[\x00\\]/ || $path =~ m{^//} );
+        my $real = $self->new_file( $path );
+        my $root = $opts->{file_root};
+        my $prefix = $root =~ m{/$} ? $root : "$root/";
+        return( $self->error( "File '$url' is not a regular file inside file_root." ) ) if( !defined( $real ) || index( $real, $prefix ) != 0 || !$real->is_file );
+        return( { url => $url, path => $real } );
+    }
+    my $origin = $self->_hti_origin( $url ) || return( $self->pass_error );
+    return( $self->error( "An explicit HTTP or HTTPS base_url is required to fetch '$url'." ) ) if( !defined( $base ) || !length( $base ) );
+    my $base_origin = $self->_hti_origin( $base ) || return( $self->pass_error );
+    return( $self->error( "Resource '$url' is outside the authorised origin." ) ) if( $origin ne $base_origin && !$opts->{_hti_origins}->{ $origin } );
+    $uri->fragment( undef );
+    return( { url => $uri->as_string } );
+}
+
 # _hti_ext_for( $url, $mime_type )
 # Derives a lowercase file extension from the URL path or, failing that, from the MIME
 # type string.
@@ -1411,189 +1466,228 @@ sub _hti_ext_for
 }
 
 # _hti_fetch( $url, %opts )
-# Fetches a URL and returns a hashref { data => $bytes, mime_type => $str }, or sets an
-# error and returns undef on failure.
+# Fetches a URL and returns a hashref { data => $bytes, mime_type => $str, url => $url },
+# or sets an error and returns undef on failure.
 #
 # Supports:
-#   file:///path/to/file   read directly from disk
-#   http:// / https://     HTTP::Promise preferred, LWP::UserAgent as fallback
+#   file:///path/to/file   read directly from the authorised directory
+#   http:// / https://     HTTP::Promise first, then LWP::UserAgent, with explicit redirect and size controls
 #
-# When cache_dir is provided, caches the response body on disk using MD5(url).ext as the
-# filename, with a sidecar .json for ETag / Last-Modified used in conditional requests.
+# When cache_dir is provided, caches the response body on disk using a versioned
+# SHA256(url).ext filename, with a sidecar .json for ETag / Last-Modified used in conditional requests.
 sub _hti_fetch
 {
-    my $self      = shift( @_ );
-    my $url       = shift( @_ );
-    my $opts      = $self->_get_args_as_hash( @_ );
-    my $cache_dir = $opts->{cache_dir};
-
-    # Per-instance cache lookup
-    return( $self->{_hti_cache}->{ $url } ) if( exists( $self->{_hti_cache}->{ $url } ) );
-
+    my $self = shift( @_ );
+    my $url = shift( @_ );
+    my $opts = $self->_get_args_as_hash( @_ );
+    my $target = $self->_hti_authorise_url( $url, $opts ) || return( $self->pass_error );
+    $url = $target->{url};
+    my $max = $opts->{max_bytes};
     my( $data, $mime_type );
 
     # file:// URI -> read directly from disk
-    if( lc( substr( $url, 0, 7 ) ) eq 'file://' )
+    if( defined( $target->{path} ) )
     {
-        my $f = $self->new_file( $url );
-        unless( $f->exists )
-        {
-            return( $self->error( "File '$url' does not exist." ) );
-        }
-        # Use binmode => 'raw' to read binary assets (PNG, GIF, JPEG...) without
-        # any newline translation or encoding layer.
-        my $raw = $f->load( binmode => 'raw' );
-        if( !defined( $raw ) && $f->error )
-        {
-            return( $self->error( "Could not read file '$url': " . $f->error ) );
-        }
-        $data      = ref( $raw ) ? "$raw" : $raw;
+        $data = $self->_hti_read_file( $target->{path}, $max );
+        return( $self->pass_error ) if( !defined( $data ) );
+        my $f = $self->new_file( $target->{path} ) || return( $self->pass_error );
         $mime_type = eval{ $f->finfo->mime_type } // 'application/octet-stream';
         $mime_type = "$mime_type" if( ref( $mime_type ) );
+        return( { data => $data, mime_type => $mime_type, url => $url } );
+    }
+
+    # Persistent cache support. The new namespace excludes entries created before identity encoding was required.
+    my( $cache_file, $sidecar, $cache_meta );
+    my $cache_dir = $opts->{cache_dir};
+    if( defined( $cache_dir ) && length( $cache_dir ) )
+    {
+        require Digest::SHA;
+        my $ext = $self->_hti_ext_for( $url, undef );
+        my $base = 'hti-v2-' . Digest::SHA::sha256_hex( $url ) . ( length( $ext ) ? ".$ext" : '' );
+        my $dir = $self->new_file( $cache_dir ) || return( $self->pass_error );
+        $cache_file = $dir->child( $base );
+        $sidecar = $dir->child( "${base}.json" );
+        if( $sidecar->exists && $cache_file->exists )
+        {
+            my $raw = $self->_hti_read_file( "$sidecar", 65536 );
+            return( $self->pass_error ) if( !defined( $raw ) );
+            require JSON::PP;
+            $cache_meta = eval{ JSON::PP::decode_json( $raw ) };
+            $cache_meta = {} if( $@ || ref( $cache_meta ) ne 'HASH' );
+        }
+    }
+    $cache_meta //= {};
+
+    # Try HTTP::Promise first, then LWP::UserAgent
+    # Check the version even if HTTP::Promise has already been loaded.
+    local $@;
+    my $use_http_promise = $self->_load_class( 'HTTP::Promise', { version => 'v0.8.0' });
+    my $ua;
+    if( $use_http_promise )
+    {
+        $ua = HTTP::Promise->new(
+            use_promise         => 0,
+            ext_vary            => 1,
+            timeout             => 30,
+            max_size            => $max,
+            raw_response        => 1,
+            max_redirect        => 0,
+            auto_switch_https   => 0,
+            connection_header   => 'close',
+            accept_encoding     => 'none',
+            send_te             => 0,
+            proxy               => undef,
+            cookie_jar          => undef,
+            ssl_opts            =>
+            {
+                verify_hostname     => 1,
+                SSL_verify_mode     => 1,
+                SSL_verifycn_scheme => 'www',
+            },
+        ) || return( $self->pass_error( HTTP::Promise->error ) );
+    }
+    elsif( $self->_load_class( 'LWP::UserAgent' ) )
+    {
+        $ua = eval{ LWP::UserAgent->new(
+            timeout             => 30,
+            max_size            => $max,
+            max_redirect        => 0,
+            env_proxy           => 0,
+            protocols_allowed   => [ qw( http https ) ],
+            parse_head          => 0,
+            ssl_opts            =>
+            {
+                verify_hostname => 1,
+                SSL_verify_mode => 1
+            }
+        ) };
+        return( $self->error( "Could not initialise LWP::UserAgent: $@" ) ) if( $@ || !defined( $ua ) );
     }
     else
     {
-        # Persistent cache support
-        my( $cache_file, $sidecar, $cache_meta );
-        if( defined( $cache_dir ) && length( $cache_dir ) )
-        {
-            # Core module
-            require Digest::MD5;
-            my $ext  = $self->_hti_ext_for( $url, undef );
-            my $hash = Digest::MD5::md5_hex( $url );
-            my $base = defined( $ext ) && length( $ext )
-                ? "${hash}.${ext}"
-                : $hash;
-            my $dir  = $self->new_file( $cache_dir );
-            $cache_file = $dir->child( $base );
-            $sidecar    = $dir->child( "${base}.json" );
-            if( $sidecar->exists )
-            {
-                $cache_meta = $sidecar->load_json // {};
-            }
-            $cache_meta //= {};
-        }
+        return( $self->error( "Neither a supported HTTP::Promise version nor LWP::UserAgent is available." ) );
+    }
 
-        # Try HTTP::Promise first, then LWP::UserAgent
-        # $resp is declared here so it is in scope for the cache-update block below.
-        my $resp;
-        if( $self->_load_class( 'HTTP::Promise' ) )
+    my( $resp, $headers );
+    my $redirects = 0;
+    my $conditional = 0;
+    while(1)
+    {
+        my %cond_headers = ( 'Accept-Encoding' => 'identity' );
+        if( !$redirects && defined( $cache_file ) && $cache_file->exists )
         {
-            my $ua = HTTP::Promise->new(
-                use_promise => 0,
-                ext_vary    => 1,
-            );
-            my %cond_headers;
-            if( defined( $cache_file ) && $cache_file->exists )
+            foreach my $pair ( [ etag => 'If-None-Match' ], [ last_modified => 'If-Modified-Since' ] )
             {
-                if( defined( $cache_meta->{etag} ) &&
-                    length( $cache_meta->{etag} ) )
-                {
-                    $cond_headers{'If-None-Match'} = $cache_meta->{etag};
-                }
-                elsif( !exists( $cond_headers{'If-None-Match'} ) &&
-                       defined( $cache_meta->{last_modified} ) &&
-                       length( $cache_meta->{last_modified} ) )
-                {
-                    $cond_headers{'If-Modified-Since'} = $cache_meta->{last_modified};
-                }
-            }
-            $resp = $ua->get( $url, %cond_headers );
-            unless( defined( $resp ) && $resp->is_success )
-            {
-                # 304 Not Modified; use the cached copy
-                if( defined( $resp ) && $resp->status_code == 304 &&
-                    defined( $cache_file ) && $cache_file->exists )
-                {
-                    $data      = $cache_file->load;
-                    $mime_type = $cache_meta->{mime_type} // 'application/octet-stream';
-                }
-                else
-                {
-                    return( $self->error( "GET $url failed: " . ( defined( $resp ) ? $resp->status_line : $ua->error ) ) );
-                }
-            }
-            else
-            {
-                $data      = $resp->decoded_content( charset => 'none' );
-                $mime_type = do
-                {
-                    my $ct = $resp->content_type;
-                    $ct =~ s/;.*//;
-                    $ct;
-                };
+                my $value = $cache_meta->{ $pair->[0] };
+                next if( !defined( $value ) || ref( $value ) || !length( $value ) || $value =~ /[\x00-\x1f\x7f]/ );
+                $cond_headers{ $pair->[1] } = $value;
+                $conditional = 1;
             }
         }
-        elsif( $self->_load_class( 'LWP::UserAgent' ) )
+        # Neither transport may follow redirects itself. Each destination is authorised before the next request.
+        if( $use_http_promise )
         {
-            my $ua = LWP::UserAgent->new( timeout => 30 );
-            my $req = HTTP::Request->new( GET => $url );
-            if( defined( $cache_file ) && $cache_file->exists )
-            {
-                if( defined( $cache_meta->{etag} ) &&
-                    length( $cache_meta->{etag} ) )
-                {
-                    $req->header( 'If-None-Match' => $cache_meta->{etag} );
-                }
-                elsif( !$req->header( 'If-None-Match' ) &&
-                       defined( $cache_meta->{last_modified} ) &&
-                       length( $cache_meta->{last_modified} ) )
-                {
-                    $req->header( 'If-Modified-Since' => $cache_meta->{last_modified} );
-                }
-            }
-            $resp = $ua->request( $req );
-            unless( $resp->is_success )
-            {
-                if( $resp->code == 304 &&
-                    defined( $cache_file ) && $cache_file->exists )
-                {
-                    $data      = $cache_file->load;
-                    $mime_type = $cache_meta->{mime_type} // 'application/octet-stream';
-                }
-                else
-                {
-                    return( $self->error( "GET $url failed: " . $resp->status_line ) );
-                }
-            }
-            else
-            {
-                $data      = $resp->content;
-                $mime_type = do
-                {
-                    my $ct = $resp->content_type;
-                    $ct =~ s/;.*//;
-                    $ct;
-                };
-            }
+            $resp = $ua->get( $url, %cond_headers ) ||
+                return( $self->pass_error( $ua->error ) );
         }
         else
         {
-            return( $self->error( "Neither HTTP::Promise nor LWP::UserAgent is available." ) );
+            my $req = HTTP::Request->new( GET => $url, [ %cond_headers ] );
+            $resp = eval{ $ua->simple_request( $req ) };
+            return( $self->error( "GET $url failed: $@" ) ) if( $@ || !defined( $resp ) );
         }
 
-        # Update the persistent cache if cache_dir was provided.
-        # $resp is the last HTTP response object; it is defined when we got a 200
-        # (data freshly downloaded) but not when we served from cache (304).
-        if( defined( $cache_file ) && defined( $data ) )
+        # HTTP::Promise retains file-backed bodies until they are explicitly purged.
+        my $entity    = $use_http_promise ? $resp->entity : undef;
+        my $body      = defined( $entity ) ? $entity->body : undef;
+        my $file_body = defined( $body ) && $body->isa( 'HTTP::Promise::Body::File' );
+        $body->auto_remove(1) if( $file_body );
+
+        # Read the headers directly rather than relying on HTTP::Message method delegation.
+        $headers = $resp->headers;
+        return( $self->error( "GET $url returned no HTTP headers." ) ) if( !defined( $headers ) );
+
+        my $aborted   = defined( $headers->header( 'Client-Aborted' ) ) || defined( $headers->header( 'X-Died' ) );
+        my $encoding  = $headers->header( 'Content-Encoding' );
+        my $encoded   = defined( $encoding ) && "$encoding" !~ /\A[ \t]*(?:identity)?[ \t]*\z/i;
+        my $read_error;
+        $data = undef;
+        unless( $aborted || $encoded )
         {
-            $cache_file->save( $data );
-            $cache_meta->{mime_type} = $mime_type;
-            if( defined( $resp ) && $resp->can( 'header' ) )
+            if( $file_body )
             {
-                my $etag = $resp->header( 'ETag' );
-                my $lm   = $resp->header( 'Last-Modified' );
-                $cache_meta->{etag}          = $etag if( defined( $etag ) && length( $etag ) );
-                $cache_meta->{last_modified} = $lm   if( defined( $lm )   && length( $lm ) );
+                $data = $self->_hti_read_file( "" . $body->path, $max );
+                $read_error = $self->error if( !defined( $data ) );
             }
-            $sidecar->save_json( $cache_meta );
+            elsif( $use_http_promise )
+            {
+                if( defined( $body ) )
+                {
+                    # An in-memory body already contains raw bytes. Avoid opening an empty scalar as a stream.
+                    my $raw = $body->as_string;
+                    return( $self->pass_error( $body->error ) ) if( !defined( $raw ) );
+                    $data = $raw->as_string // '';
+                }
+                else
+                {
+                    $data = '';
+                }
+            }
+            else
+            {
+                $data = $resp->content;
+            }
         }
+        if( $file_body )
+        {
+            my $purged = eval{ $body->purge };
+            return( $self->error( "Could not remove HTTP response body for '$url': $@" ) ) if( $@ );
+            return( $self->pass_error( $body->error ) ) if( !defined( $purged ) );
+            $body->auto_remove(0);
+        }
+        return( $self->error( "GET $url was aborted or exceeded max_bytes." ) ) if( $aborted );
+        return( $self->error( "GET $url returned unsupported Content-Encoding '$encoding'." ) ) if( $encoded );
+        return( $self->pass_error( $read_error ) ) if( defined( $read_error ) );
+        return( $self->error( "GET $url returned no readable response content." ) ) if( !defined( $data ) );
+        my $size = do{ use bytes; length( $data ) };
+        return( $self->error( "GET $url exceeded max_bytes." ) ) if( $size > $max );
+        last unless( $resp->code =~ /\A(?:301|302|303|307|308)\z/ );
+        return( $self->error( "Too many redirects while fetching '$url'." ) ) if( ++$redirects > 5 );
+        my $location = $headers->header( 'Location' );
+        return( $self->error( "Redirect from '$url' has no Location." ) ) if( !defined( $location ) || !length( $location ) );
+        my $next = $self->_hti_resolve_url( $location, $url ) || return( $self->pass_error );
+        $target = $self->_hti_authorise_url( $next, $opts ) || return( $self->pass_error );
+        $url = $target->{url};
     }
 
-    my $result = { data => $data, mime_type => $mime_type };
-    # Store in the per-instance cache to avoid re-fetching within this message
-    $self->{_hti_cache}->{ $url } = $result;
-    return( $result );
+    if( $resp->code == 304 && !$redirects && $conditional && defined( $cache_file ) && $cache_file->exists )
+    {
+        $data = $self->_hti_read_file( "$cache_file", $max );
+        return( $self->pass_error ) if( !defined( $data ) );
+        $mime_type = $cache_meta->{mime_type} // 'application/octet-stream';
+    }
+    elsif( $resp->is_success )
+    {
+        $mime_type = $headers->header( 'Content-Type' ) // 'application/octet-stream';
+        $mime_type = "$mime_type";
+        $mime_type =~ s/;.*//s;
+        $mime_type ||= 'application/octet-stream';
+        # Do not cache redirected responses under the original URL.
+        if( !$redirects && defined( $cache_file ) && length( $data ) )
+        {
+            my %meta = ( mime_type => $mime_type );
+            my $etag = $headers->header( 'ETag' );
+            my $lm = $headers->header( 'Last-Modified' );
+            $meta{etag} = $etag if( defined( $etag ) && length( $etag ) );
+            $meta{last_modified} = $lm if( defined( $lm ) && length( $lm ) );
+            $cache_file->save( $data ) && $sidecar->unload_json( \%meta );
+        }
+    }
+    else
+    {
+        return( $self->error( "GET $url failed: " . $resp->status_line ) );
+    }
+    return( { data => $data, mime_type => $mime_type, url => $url } );
 }
 
 # _hti_find_nodes( $dom, $tag )
@@ -1630,13 +1724,25 @@ sub _hti_find_nodes
     return( [] );
 }
 
+# Returns the normalised HTTP origin, including the effective port.
+sub _hti_origin
+{
+    my( $self, $url ) = @_;
+    return( $self->error( "Invalid HTTP or HTTPS URL '$url'." ) ) if( $url =~ /[\x00-\x20\x7f\\]/ || $url !~ m{\Ahttps?://(?:[a-z0-9.-]+|\[[a-f0-9:.]+\])(?::[0-9]+)?(?:[/?#]|\z)}i );
+    my $uri = eval{ URI->new( $url ) };
+    return( $self->error( "Invalid HTTP or HTTPS URL '$url': $@" ) ) if( $@ || !defined( $uri ) );
+    my $port = $uri->port;
+    return( $self->error( "Invalid port in '$url'." ) ) if( $port !~ /\A[0-9]+\z/ || $port < 1 || $port > 65535 );
+    return( join( '|', lc( $uri->scheme ), lc( $uri->host ), 0 + $port ) );
+}
+
 # _hti_parse_html( $html )
 # Parses an HTML string and returns a DOM object.
 # Tries HTML::Object::DOM first, then HTML::TreeBuilder.
 sub _hti_parse_html
 {
     my( $self, $html ) = @_;
-    if( $self->_load_class( 'HTML::Object::DOM', { no_warning => 1 } ) )
+    if( $self->_load_class( 'HTML::Object::DOM' ) )
     {
         my $parser = HTML::Object::DOM->new( debug => $self->debug );
         my $dom = $parser->parse( $html ) ||
@@ -1649,6 +1755,38 @@ sub _hti_parse_html
         return( $tree );
     }
     return( $self->error( "Neither HTML::Object::DOM nor HTML::TreeBuilder is available." ) );
+}
+
+# Validates the caller's resource policy before processing any URLs.
+sub _hti_policy
+{
+    my( $self, $opts ) = @_;
+    $self->_load_class( 'URI' ) || return( $self->pass_error );
+    $opts->{_hti_origins} = {};
+    if( defined( $opts->{allowed_origins} ) )
+    {
+        return( $self->error( "The option 'allowed_origins' must be an array reference of HTTP or HTTPS origins." ) ) if( ref( $opts->{allowed_origins} ) ne 'ARRAY' );
+        foreach my $url ( @{$opts->{allowed_origins}} )
+        {
+            return( $self->error( "Invalid entry in allowed_origins." ) ) if( !defined( $url ) || ref( $url ) || $url !~ m{\Ahttps?://[^/?#]+/?\z}i );
+            my $origin = $self->_hti_origin( $url ) || return( $self->pass_error );
+            $opts->{_hti_origins}->{ $origin } = 1;
+        }
+    }
+    $opts->{max_assets} //= 32;
+    $opts->{max_bytes}  //= 5242880;
+    foreach my $name ( qw( max_assets max_bytes ) )
+    {
+        return( $self->error( "The option '$name' must be a positive integer." ) ) if( ref( $opts->{ $name } ) || $opts->{ $name } !~ /\A[1-9][0-9]{0,8}\z/ );
+    }
+    if( defined( $opts->{file_root} ) )
+    {
+        return( $self->error( "The option 'file_root' must identify an existing directory." ) ) if( !length( "$opts->{file_root}" ) || "$opts->{file_root}" =~ /\x00/ );
+        my $root = $self->new_file( "$opts->{file_root}" );
+        return( $self->error( "The option 'file_root' must identify an existing directory." ) ) if( !defined( $root ) || !$root->is_dir );
+        $opts->{file_root} = $root;
+    }
+    return(1);
 }
 
 # _hti_attr( $node, $attr )
@@ -1664,11 +1802,6 @@ sub _hti_process_assets
     my $base_url  = $opts->{base_url};
     # By default, this is off, because mail readers ignore CSS anyway.
     my $embed_css = $opts->{embed_css} // 0;
-    my $cache_dir = $opts->{cache_dir};
-
-    # Initialise the per-instance URL cache (avoids fetching the same URL twice within
-    # one message assembly pass).
-    $self->{_hti_cache} //= {};
 
     # NOTE: Parse the HTML
     my $dom = $self->_hti_parse_html( $raw_html ) ||
@@ -1714,10 +1847,12 @@ sub _hti_process_assets
     }
 
     # NOTE: Fetch each asset, assign a Content-ID, rewrite the HTML attribute
-    require Data::UUID;
+    $self->_load_class( 'Data::UUID' ) || return( $self->pass_error );
     my $ug       = Data::UUID->new;
     my $hostname = $self->_default_domain;
 
+    my $attempts = 0;
+    my $limit_warned = 0;
     foreach my $asset ( @assets )
     {
         my $url = $asset->{url};
@@ -1727,11 +1862,19 @@ sub _hti_process_assets
         if( exists( $seen_url{ $url } ) )
         {
             $cid = $seen_url{ $url };
-            $self->_hti_set_attr( $asset->{node}, $asset->{attr}, "cid:${cid}" );
+            $self->_hti_set_attr( $asset->{node}, $asset->{attr}, "cid:${cid}" ) if( defined( $cid ) );
             next;
         }
 
-        my $result = $self->_hti_fetch( $url, cache_dir => $cache_dir );
+        # Count failed attempts too, and never retry the same failed URL during this pass.
+        if( $attempts >= $opts->{max_assets} )
+        {
+            warn( "The max_assets limit has been reached; additional resources are left unchanged.\n" ) if( !$limit_warned++ && $self->_is_warnings_enabled( 'Mail::Make' ) );
+            next;
+        }
+        $attempts++;
+        $seen_url{ $url } = undef;
+        my $result = $self->_hti_fetch( $url, $opts );
         unless( defined( $result ) )
         {
             # Non-fatal: leave the URL unchanged and log a warning
@@ -1771,6 +1914,28 @@ sub _hti_process_assets
     return( $self );
 }
 
+# Reads a regular file without allowing its size to exceed the configured limit.
+sub _hti_read_file
+{
+    my( $self, $path, $max ) = @_;
+    return( $self->error( "File '$path' is not a regular file." ) ) if( !-f( $path ) );
+    sysopen( my $fh, $path, Fcntl::O_RDONLY() | Fcntl::O_NONBLOCK() ) || return( $self->error( "Could not open '$path': $!" ) );
+    return( $self->error( "File '$path' is not a regular file or exceeds max_bytes." ) ) if( !-f( $fh ) || -s( $fh ) > $max );
+    binmode( $fh, ':raw' ) || return( $self->error( "Could not set binary mode for '$path': $!" ) );
+    my $data = '';
+    while(1)
+    {
+        my $remaining = $max - length( $data ) + 1;
+        my $n = sysread( $fh, my $chunk, $remaining < 65536 ? $remaining : 65536 );
+        return( $self->error( "Could not read '$path': $!" ) ) if( !defined( $n ) );
+        last if( !$n );
+        $data .= $chunk;
+        return( $self->error( "File '$path' exceeds max_bytes." ) ) if( length( $data ) > $max );
+    }
+    close( $fh ) || return( $self->error( "Could not close '$path': $!" ) );
+    return( $data );
+}
+
 # _hti_resolve_url( $url, $base_url )
 # Resolves a potentially relative URL against base_url.
 # Accepts file:// URIs. Returns the absolute URL string, or undef on error.
@@ -1778,8 +1943,9 @@ sub _hti_resolve_url
 {
     my( $self, $url, $base_url ) = @_;
     return unless( defined( $url ) && length( $url ) );
-    # Already absolute (http://, https://, file://)
-    if( $url =~ m{^(?:https?|file)://}i )
+    return( $self->error( "Invalid resource URL." ) ) if( $url =~ /[\x00-\x20\x7f\\]/ );
+    # Already absolute (http://, https://, file:)
+    if( $url =~ m{\A[a-z][a-z0-9+.-]*:}i )
     {
         return( $url );
     }
@@ -1787,10 +1953,10 @@ sub _hti_resolve_url
     {
         return( $self->error( "'base_url' is required to resolve relative URL '$url'." ) );
     }
+    $self->_load_class( 'URI' ) || return( $self->pass_error );
     local $@;
     my $abs = eval
     {
-        require URI;
         URI->new_abs( $url, $base_url )->as_string;
     };
     if( $@ || !defined( $abs ) )
@@ -1834,6 +2000,27 @@ sub _hti_set_attr
         return( $node->attr( $attr, $value ) );
     }
     return;
+}
+
+# Parse a mailbox list, rejecting invalid entries before any SMTP transaction.
+sub _parse_addresses
+{
+    my( $self, $raw ) = @_;
+    return( $self->error( "No address list was provided." ) ) if( !defined( $raw ) || !length( $raw ) );
+    $raw = "$raw";
+    $raw =~ s/\r?\n[ \t]+/ /g;
+    return( $self->error( "Invalid control character in address list." ) ) if( $raw =~ /[\x00-\x08\x0A-\x1F\x7F]/ );
+    $self->_load_class( 'Email::Address::XS' ) || return( $self->pass_error );
+    local $@;
+    my @addresses = eval{ Email::Address::XS->parse( $raw ) };
+    return( $self->error( "Unable to parse email address list: $@" ) ) if( $@ );
+    foreach my $address ( @addresses )
+    {
+        return( $self->error( "Invalid mailbox in email address list." ) ) unless( $address->is_valid );
+        my $spec = $address->address;
+        return( $self->error( "Invalid mailbox in email address list." ) ) if( !defined( $spec ) || !length( $spec ) || $spec =~ /[\x00-\x1F\x7F]/ );
+    }
+    return( \@addresses );
 }
 
 # NOTE: STORABLE support
@@ -2008,7 +2195,7 @@ Mail::Make - Strict, Fluent MIME Email Builder
 
 =head1 VERSION
 
-    v0.23.0
+    v0.24.0
 
 =head1 DESCRIPTION
 
@@ -2110,7 +2297,7 @@ The C<related> parameter accepts a hash reference with at least a C<html> key, f
         ],
     }
 
-The C<html_to_inline> parameter accepts a hash reference with at least C<html> and C<base_url> keys, forwarded to L</html_to_inline>:
+The C<html_to_inline> parameter accepts a hash reference with at least an C<html> key, forwarded to L</html_to_inline>:
 
     html_to_inline => {
         html     => '<p><img src="/images/logo.png"> Hello.</p>',
@@ -2364,7 +2551,7 @@ Defaults to C<quoted-printable>
         base_url => 'https://www.example.com',
     );
 
-Parses the HTML, fetches all external assets (images, body background images, and optionally CSS), rewrites their URLs to C<cid:UUID.ext@hostname>, sets the HTML body via L</html>, and attaches each asset as an inline part via L</attach_inline>. Returns C<$self> for chaining.
+Parses the HTML, fetches authorised external assets (images, body background images, and optionally CSS), rewrites their URLs to C<cid:UUID.ext@hostname>, sets the HTML body via L</html>, and attaches each asset as an inline part via L</attach_inline>. Returns C<$self> for chaining.
 
 Assets that cannot be fetched are left unchanged and a warning is emitted (suppressible with C<no warnings 'Mail::Make'>).
 
@@ -2374,11 +2561,11 @@ Supported options are:
 
 =item * C<base_url>
 
-The base URL used to resolve relative and absolute-path URLs, such as C</images/logo.png>. Required unless every C<src> and C<href> in the HTML is already an absolute URL. A C<file:///path> URI is also accepted as a base.
+The base URL used to resolve relative and absolute-path URLs, such as C</images/logo.png>. Required for HTTP and HTTPS assets, even when their URLs are absolute. Only the same scheme, host and effective port are authorised by default. An explicit base URL is a trusted caller input. A C<file:///path> URI is accepted with C<file_root>.
 
 =item * C<cache_dir>
 
-Path to a directory for persistent caching. Each fetched resource is stored on disk as C<MD5(url).ext>, with a sidecar C<MD5(url).ext.json> file holding the C<ETag> and C<Last-Modified> values used for subsequent conditional requests (C<If-None-Match> or C<If-Modified-Since>). The per-instance in-memory cache is always active regardless of this option.
+Path to a directory for persistent caching. Each directly fetched HTTP resource is stored on disk as C<hti-v1-SHA256(url).ext>, with a sidecar C<hti-v1-SHA256(url).ext.json> file holding the C<ETag> and C<Last-Modified> values used for subsequent conditional requests (C<If-None-Match> or C<If-Modified-Since>). Old cache entries are not used. The directory must be trusted and not writable by untrusted users. Redirected responses and local files are not cached on disk. Duplicate asset URLs share a Content-ID during a single processing pass.
 
 =item * C<charset>
 
@@ -2392,6 +2579,22 @@ Boolean. When true, C<< <link rel="stylesheet" href="..."> >> assets are also fe
 
 Content-Transfer-Encoding for the HTML part. Forwarded to L</html>. Default: C<quoted-printable>.
 
+=item * C<allowed_origins>
+
+Optional array reference of additional trusted HTTP or HTTPS origins (for example, C<["https://cdn.example.com"]>). A trusted HTTP or HTTPS base URL remains required. This option applies to assets, including their redirects, but does not expand the authorised origin of the initial page.
+
+=item * C<file_root>
+
+An existing local directory explicitly authorised by the caller. Local file URIs are disabled by default, including the initial page in C<url_to_inline()>. Files must resolve to regular files within this directory after resolving symbolic links and traversal components. File resources cannot be fetched from an HTTP or HTTPS base URL. The directory, resource paths within it and their ancestors must not be mutable by untrusted local users during processing.
+
+=item * C<max_assets>
+
+Maximum number of distinct asset URLs attempted per processing pass, including failed attempts. Default: C<32>. Additional URLs are left unchanged.
+
+=item * C<max_bytes>
+
+Maximum number of bytes per fetched page or asset, including cached resources. Default: C<5242880> (5 MiB). Both limits must be positive integers of at most nine digits.
+
 =item * C<html>
 
 Required. The raw HTML string to process.
@@ -2399,6 +2602,8 @@ Required. The raw HTML string to process.
 =back
 
 If an error occurs, it sets an L<exception object|Mail::Make::Exception>, and returns C<undef> in scalar context or an empty list in list context.
+
+HTTP fetching requires L<LWP::UserAgent> (and L<LWP::Protocol::https> for HTTPS). Environment proxy settings are not imported. Up to five redirects are permitted, each within an authorised origin (the initial page may only redirect within its own origin). L<HTTP::Promise> v0.7.6 is not used for this operation because its C<max_size> option is not enforced during response body reads. It must enforce this limit before it can be used as a transport here. The caller must choose a trusted origin and must not derive C<url> or C<base_url> from untrusted input without independently authorising it. Same-origin checking compares the scheme, host and effective port, not the IP address obtained by DNS resolution. It is not a general network sandbox or a defence against DNS rebinding. If the origin can be influenced by an untrusted party, the caller must independently restrict the network destinations that can be reached. URLs left unchanged may still be loaded by a recipient's mail reader; these methods are not HTML sanitisers.
 
 =head2 in_reply_to( [$mid] )
 
@@ -2632,7 +2837,7 @@ If an error occurs, it sets an L<exception object|Mail::Make::Exception>, and re
 
 Fetches the HTML page at C<url>, then processes it exactly like L</html_to_inline>: external assets are fetched, their URLs rewritten to C<cid:> references, and each asset is attached as an inline part via L</attach_inline>. Returns C<$self> for chaining.
 
-The C<base_url> for resolving relative asset URLs defaults to the directory portion of C<url> (e.g. C<https://www.example.com/newsletter/> for a page at C<.../newsletter/confirm.html>), but can be overridden explicitly.
+The C<base_url> for resolving relative asset URLs defaults to the final page URL after permitted same-origin redirects. The caller may explicitly override the asset origin with a trusted C<base_url>. The initial C<url> must itself be trusted.
 
 Supported options are:
 
@@ -2640,11 +2845,11 @@ Supported options are:
 
 =item * C<url>
 
-Required. The URL of the HTML page to fetch and process. C<file:///path> URIs are also accepted.
+Required. The URL of the HTML page to fetch and process. C<file:///path> URIs require an explicit C<file_root>.
 
 =item * C<base_url>
 
-Overrides the base URL used to resolve relative asset URLs. When omitted, it is deduced from the directory portion of C<url>.
+Overrides the base URL used to resolve relative asset URLs. When omitted, it is the final page URL.
 
 =item * C<cache_dir>
 
@@ -2661,6 +2866,10 @@ Boolean. When true, C<< <link rel="stylesheet" href="..."> >> assets are also fe
 =item * C<encoding>
 
 Content-Transfer-Encoding for the HTML part. Forwarded to L</html>. Default: C<quoted-printable>.
+
+=item * C<allowed_origins>, C<file_root>, C<max_assets>, C<max_bytes>
+
+Same as C<html_to_inline()>. The initial HTML page is also subject to C<max_bytes> and local file restrictions.
 
 =back
 
@@ -2831,7 +3040,7 @@ Connection and command timeout in seconds, passed directly to L<Net::SMTP>.
 
 Override the RCPT TO list. Each may be a string or an array reference of addresses. When omitted, the corresponding message headers are used.
 
-C<Bcc:> is always stripped from the outgoing message headers before transmission, per RFC 2822 §3.6.3.
+C<Bcc:> is always stripped from the outgoing message headers before transmission, per RFC 2822 §3.6.3. Bcc recipients remain in the SMTP envelope. Address lists are parsed with L<Email::Address::XS>; malformed mailbox lists are rejected. Angle brackets within an addr-spec itself are rejected at the SMTP boundary because a pre-connected L<Net::SMTP> object may otherwise reparse them incorrectly.
 
 =item C<Username>
 
@@ -3105,7 +3314,8 @@ Falls back to C<mail.make.local>.
 
 =head2 _encode_address( $addr_string )
 
-Encodes the display-name portion of an RFC 2822 address using RFC 2047 when the display name contains non-ASCII characters. The addr-spec is never modified.
+Encodes the display-name portion of an RFC 2822 address using RFC 2047 when the display name contains non-ASCII characters. 
+Invalid address lists are rejected. Valid address lists and groups retain their original representation.
 
 =head2 _encode_header( $string )
 
@@ -3116,6 +3326,10 @@ Delegates to L<Mail::Make::Headers::Subject>.
 =head2 _format_date
 
 Returns the current local date and time as an RFC 2822 string.
+
+=head2 _parse_addresses( $address_list )
+
+Parses an RFC 5322 mailbox list using L<Email::Address::XS>, returning an array reference of validated mailbox objects. Invalid addresses set an exception and return failure. An empty group contains no mailboxes.
 
 =head1 AUTHOR
 

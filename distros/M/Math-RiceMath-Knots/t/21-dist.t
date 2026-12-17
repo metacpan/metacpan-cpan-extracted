@@ -70,7 +70,7 @@ run_in_copy( $make, 'dist' );
 my @archives = glob File::Spec->catfile( $temp, '*.tar.gz' );
 is( scalar @archives, 1, 'one distribution tarball' );
 is( [ map { ( File::Spec->splitpath($_) )[2] } @archives ],
-    ['Math-RiceMath-Knots-v0.1.1.tar.gz'],
+    ['Math-RiceMath-Knots-v0.1.2.tar.gz'],
     'tarball name'
 );
 

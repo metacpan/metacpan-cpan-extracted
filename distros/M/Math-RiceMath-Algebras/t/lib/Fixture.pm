@@ -6,7 +6,7 @@ use Carp           qw(croak);
 use Exporter       qw(import);
 use File::Basename qw(dirname);
 use File::Spec;
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(read_table rows_of num within_bound close_to eps);
 my @DIR = ( dirname(__FILE__), '..', 'fixtures' );
 

@@ -1,5 +1,23 @@
 Revision history for HTTP-Message-Signature:
 
+v0.2.4    2026-12-16 18:04:35+00:00 Europe/London
+  [Security]
+  - The check_expires option always checked the expiration for the default signature label. (CVE-2026-154241)
+
+  - The field names were not validated as strings or tokens. (CVE-2026-154240)
+
+  - The options hashref was modified by the check_signature method, potentially overwriting state. (CVE-2026-154239)
+
+  [Documentation]
+  - Added SBOM.
+
+  - Added x_security_contact to the distribution metadata.
+
+  [Tests]
+  - Disabled the META.yml author tests, since they can only test up to version 1.4 of the spec.
+
+  - Updated the file portability tests to allow the SBOM.
+
 v0.2.3    2026-12-14 22:14:57+00:00 Europe/London
   [Bug Fixes]
   - Remove unused prerequisite.

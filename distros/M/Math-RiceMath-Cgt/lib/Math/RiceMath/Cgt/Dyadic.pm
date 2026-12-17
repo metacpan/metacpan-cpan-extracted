@@ -11,7 +11,7 @@ use overload
     q{<=>}   => sub { return $_[2] ? -$_[0]->compare( $_[1] ) : $_[0]->compare( $_[1] ) },
     fallback => 1;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 sub MAX_EXP { return 62 }
 

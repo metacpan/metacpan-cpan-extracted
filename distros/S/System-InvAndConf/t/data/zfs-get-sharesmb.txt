@@ -1,0 +1,6 @@
+tank	sharesmb	off
+tank	mountpoint	/tank
+tank/media	sharesmb	on
+tank/media	mountpoint	/tank/media
+tank/docs	sharesmb	name=docs
+tank/docs	mountpoint	/tank/docs

@@ -1,0 +1,3 @@
+BootCurrent: 0001
+BootOrder: 0001
+Boot0001* Linux Boot Manager	HD(1,GPT,11111111-2222-3333-4444-555555555555,0x800,0x100000)/File(\EFI\systemd\systemd-bootx64.efi)

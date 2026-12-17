@@ -19,6 +19,8 @@ use File::Copy qw(copy);
 use File::Path qw(make_path);
 use File::Spec;
 use File::Temp qw(tempdir);
+use IO::Select;
+use IO::Socket::INET;
 
 my $WRAPPER = File::Spec->catfile(dirname(File::Spec->rel2abs($0)), File::Spec->updir(), 'bin', 'dmarc-weekly.sh');
 my $EXPECTED = '192.0.2.10';
@@ -115,9 +117,13 @@ sub run_wrapper
 	my $mail = File::Spec->catfile($main::TMP, 'mail.txt');
 	unlink($mail);
 
+	# The abuse step is off unless a subtest asks for it: it belongs to another
+	# distribution, and which copy of it this machine happens to hold must not
+	# decide what these subtests see.
 	my %set = (
 		HOME => $main::HOME,
 		PERL => $^X,
+		DMARC_ABUSE => 0,
 		DMARC_EXPECTED => $EXPECTED,
 		DMARC_LOG => File::Spec->catfile($main::HOME, 'dmarc-report.log'),
 		MAIL_COMMAND => "cat > $mail",
@@ -140,7 +146,9 @@ sub run_wrapper
 		# Not inherited from whatever ran prove, so a variable that would
 		# change the outcome cannot leak in from the developer's shell.
 		foreach my $name (qw(DMARC_ARCHIVE_DIR DMARC_ARCHIVE DRY_RUN
-				DKIM_DOMAINS DKIM_KEYDIR DKIM_SELECTOR SENDMAIL MAIL_FROM MAIL_DKIM PERL)) {
+				DMARC_ABUSE DMARC_ABUSE_CONTACT DMARC_ABUSE_OUT DMARC_ABUSE_SEEN DMARC_CONTACT
+				ABUSE_STUB_EXIT
+				DKIM_DOMAINS DKIM_KEYDIR DKIM_SELECTOR SENDMAIL MAIL_FROM MAIL_DKIM MAIL_SMTP PERL)) {
 			delete($ENV{$name}) unless(exists($set{$name}));
 		}
 		open(STDOUT, '>', $out) or exit 127;
@@ -203,6 +211,75 @@ sub fresh_home
 	mkdir($home) or die "Cannot mkdir $home: $!";
 
 	return $home;
+}
+
+# A stand-in for dmarc_abuse, which lives in the other distribution: it reads
+# the directory it is given, writes the file list the real one writes, and exits
+# with the status the real one uses.  Each call is recorded on one line - the
+# directory it was asked to write to, then the reports it was given - so a
+# subtest can see which reports it read.  It makes no network call and needs no
+# report.
+sub abuse_stub
+{
+	my $name = shift;
+
+	my $dir = File::Spec->catdir($main::TMP, "stub-$name");
+	mkdir($dir) unless(-d $dir);
+	my $calls = File::Spec->catfile($dir, 'calls.txt');
+	my $program = File::Spec->catfile($dir, 'dmarc_abuse');
+
+	my $body = <<'STUB';
+use strict;
+use warnings;
+use File::Basename qw(basename);
+use File::Path qw(make_path);
+
+my ($report_dir, $out, $list);
+while(my $arg = shift(@ARGV)) {
+	$report_dir = shift(@ARGV) if($arg eq '--dir');
+	$out = shift(@ARGV) if($arg eq '--out');
+	$list = shift(@ARGV) if($arg eq '--file-list');
+}
+exit 2 unless(defined($report_dir) && defined($out) && defined($list));
+
+my @reports = sort(glob("$report_dir/*.xml"), glob("$report_dir/*.xml.gz"), glob("$report_dir/*.zip"));
+open(my $calls, '>>', '__CALLS__') or exit 2;
+print {$calls} join('|', $out, join(',', map { basename($_) } @reports)), "\n";
+close($calls);
+exit 2 unless(@reports);
+
+open(my $fh, '>', $list) or exit 2;
+print {$fh} map { "$_\n" } @reports;
+close($fh);
+
+make_path($out);
+open(my $text, '>', "$out/report.txt") or exit 2;
+print {$text} "stub abuse report\n";
+close($text);
+
+exit($ENV{'ABUSE_STUB_EXIT'} // 1);
+STUB
+	$body =~ s/__CALLS__/$calls/;
+
+	write_file($program, "#!/usr/bin/env perl\n$body");
+	chmod(0755, $program) or die "Cannot make $program executable: $!";
+
+	return ($program, $calls);
+}
+
+# Each call the stub made: the directory it was asked to write to, and the
+# reports it was given, by name.
+sub abuse_calls
+{
+	my $log = shift;
+
+	my @calls;
+	foreach my $line (split(/\n/, slurp($log))) {
+		my ($out, $reports) = split(/\|/, $line, 2);
+		push @calls, [$out, $reports // ''];
+	}
+
+	return @calls;
 }
 
 $main::TMP = tempdir(CLEANUP => 1);
@@ -555,6 +632,306 @@ subtest 'a damaged report is mailed, an unrelated file is not' => sub {
 	($status, undef, undef, $mail) = run_wrapper(DMARC_DIR => $damaged);
 	is($status, 1, 'a report that cannot be read is not quiet');
 	like($mail, qr/could not be read/, 'and the mail says so');
+};
+
+subtest 'the archive is turned into abuse reports, once each' => sub {
+	my $home = fresh_home('abuse-once');
+	my $archive = File::Spec->catdir($home, 'dmarc-archive');
+	mkdir($archive) or die "Cannot mkdir $archive: $!";
+
+	# A report from an earlier week, which the archive still holds.
+	write_file(File::Spec->catfile($archive, 'old.xml'),
+		report_xml(name => 'old.xml', domain => 'example.org', ip => '203.0.113.9', count => 2));
+	# And one that a reporter sent compressed.  The stub reads no report, so the
+	# bytes do not matter: only that the name is passed on.
+	write_file(File::Spec->catfile($archive, 'packed.xml.gz'), "a compressed report\n");
+
+	my ($stub, $calls) = abuse_stub('once');
+
+	my $dir = reports_dir('abuse-once-reports');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my ($status, $stdout, $stderr, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir, DMARC_ABUSE => $stub);
+	is($status, 1, 'the week is still the finding it was');
+	is($stderr, '', 'nothing on stderr') or diag($stderr);
+
+	my @first = abuse_calls($calls);
+	is(scalar(@first), 1, 'the abuse step ran once');
+	is($first[0][1], 'bad.xml,old.xml,packed.xml.gz',
+		'over the reports already archived, the compressed one, and the one this run added');
+	like($first[0][0], qr{\A\Q$home\E/dmarc-abuse/\d{4}-\d\d-\d\d\z},
+		'and wrote them under a directory named for the day');
+	like($mail, qr/Abuse reports for 3 archived report\(s\) are in \Q$first[0][0]\E; send them by hand/,
+		'the alert says the files are there, and that a person sends them');
+
+	my %seen = map { (s/\s+\z//r) => 1 } split(/\n/, slurp(File::Spec->catfile($home, '.dmarc-abuse-seen')));
+	ok($seen{'old.xml'} && $seen{'bad.xml'} && $seen{'packed.xml.gz'},
+		'every report is named as reported');
+
+	# The next week.  The archive still holds both, and only the new report is
+	# to be reported: a report that is archived for good would otherwise be
+	# sent to its abuse desk every week.
+	my $later = reports_dir('abuse-once-later');
+	write_file(File::Spec->catfile($later, 'later.xml'),
+		report_xml(name => 'later.xml', domain => 'example.org', ip => '198.51.100.5', count => 1));
+
+	($status, $stdout, $stderr, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $later, DMARC_ABUSE => $stub);
+	is($status, 1, 'the second week is a finding too');
+	my @second = abuse_calls($calls);
+	is(scalar(@second), 2, 'the abuse step ran again');
+	is($second[1][1], 'later.xml', 'over the new report only');
+	like($mail, qr/Abuse reports for 1 archived report\(s\)/, 'and the alert counts one report, not three');
+};
+
+# A stub SMTP server on the loopback address: it says yes to everything and
+# writes the conversation to a file, so a test can see what was sent.
+sub fake_smtp
+{
+	my $log = File::Spec->catfile($main::TMP, 'smtp-' . int(rand(1_000_000)) . '.txt');
+
+	my $server = IO::Socket::INET->new(
+		'LocalAddr' => '127.0.0.1',
+		'LocalPort' => 0,
+		'Proto'     => 'tcp',
+		'Listen'    => 5,
+		'ReuseAddr' => 1,
+	) or die "Cannot listen on the loopback address: $!";
+
+	my $port = $server->sockport();
+
+	my $pid = fork();
+	die "fork: $!" unless(defined($pid));
+
+	unless($pid) {
+		open(my $log_fh, '>', $log) or exit 1;
+		my $selector = IO::Select->new($server);
+		# A quiet second ends the server when nobody connects, so a test
+		# never waits on it.
+		while(my @ready = $selector->can_read(1)) {
+			my $client = $server->accept() or last;
+			print {$client} "220 test.invalid ESMTP ready\r\n";
+			while(my $line = <$client>) {
+				print {$log_fh} $line;
+				if($line =~ /^(?:EHLO|HELO)\b/i) {
+					print {$client} "250 test.invalid\r\n";
+				} elsif($line =~ /^DATA\b/i) {
+					print {$client} "354 Go ahead\r\n";
+					while(my $body = <$client>) {
+						print {$log_fh} $body;
+						last if($body eq ".\r\n" || $body eq ".\n");
+					}
+					print {$client} "250 Queued\r\n";
+				} elsif($line =~ /^QUIT\b/i) {
+					print {$client} "221 Bye\r\n";
+					last;
+				} else {
+					print {$client} "250 OK\r\n";
+				}
+			}
+			close($client);
+			last;
+		}
+		close($log_fh);
+		exit 0;
+	}
+
+	close($server);
+
+	return ($port, $pid, $log);
+}
+
+sub smtp_log
+{
+	my ($pid, $log) = @_;
+
+	waitpid($pid, 0);
+
+	return slurp($log);
+}
+
+# A loopback port with nothing listening on it.
+sub closed_port
+{
+	my $server = IO::Socket::INET->new(
+		'LocalAddr' => '127.0.0.1',
+		'LocalPort' => 0,
+		'Proto'     => 'tcp',
+		'Listen'    => 1,
+	) or die "Cannot listen on the loopback address: $!";
+	my $port = $server->sockport();
+	close($server);
+
+	return $port;
+}
+
+subtest 'MAIL_SMTP sends the alert through the named relay' => sub {
+	my $home = fresh_home('smtp');
+	my $dir = reports_dir('smtp');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my ($port, $pid, $log) = fake_smtp();
+
+	my ($status, $out, $err, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir,
+		MAIL_COMMAND => '', MAIL_SMTP => "127.0.0.1:$port",
+		MAIL_TO => 'alerts@example.org', MAIL_FROM => 'alerts@example.org');
+
+	is($status, 1, 'the finding still sets the exit status');
+	is($err, '', 'nothing on stderr: the relay took it') or diag($err);
+	is($mail, '', 'MAIL_COMMAND was not used');
+
+	my $convo = smtp_log($pid, $log);
+	like($convo, qr/^MAIL FROM:<alerts\@example\.org>/m, 'sent with MAIL_FROM as the envelope sender');
+	like($convo, qr/^RCPT TO:<alerts\@example\.org>/m, 'to MAIL_TO');
+	like($convo, qr/^From: alerts\@example\.org\r$/m, 'a From: header');
+	like($convo, qr/^To: alerts\@example\.org\r$/m, 'a To: header');
+	like($convo, qr/^Subject: .*needs looking at\r$/m, 'a Subject: header');
+	like($convo, qr/^Subject: [^\r]*\r\n\r\n/sm, 'with a blank line before the body');
+	like($convo, qr/203\.0\.113\.7/, 'and the finding in the body');
+	unlike($convo, qr/(?<!\r)\n/, 'every line ends with CRLF, as SMTP needs');
+};
+
+subtest 'MAIL_COMMAND wins over the SMTP relay' => sub {
+	my $home = fresh_home('smtp-order');
+	my $dir = reports_dir('smtp-order');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my ($port, $pid, $log) = fake_smtp();
+
+	my ($status, $out, $err, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir,
+		MAIL_SMTP => "127.0.0.1:$port",
+		MAIL_TO => 'alerts@example.org', MAIL_FROM => 'alerts@example.org');
+
+	is($status, 1, 'the finding still sets the exit status');
+	is($err, '', 'nothing on stderr') or diag($err);
+	like($mail, qr/203\.0\.113\.7/, 'MAIL_COMMAND carried the alert');
+	is(smtp_log($pid, $log), '', 'and the relay was not contacted');
+};
+
+subtest 'a relay that cannot be reached falls through to the next transport' => sub {
+	my $home = fresh_home('smtp-fail');
+	my $dir = reports_dir('smtp-fail');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my $captured = File::Spec->catfile($home, 'signed.txt');
+	my $signer = File::Spec->catfile($home, 'signer');
+	write_file($signer, "#!/bin/sh\ncat > \"$captured\"\n");
+	chmod(0755, $signer) or die "Cannot make $signer executable: $!";
+
+	my $port = closed_port();
+	my ($status, $out, $err, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir,
+		MAIL_COMMAND => '', MAIL_SMTP => "127.0.0.1:$port", MAIL_DKIM => $signer,
+		MAIL_TO => 'alerts@example.org', MAIL_FROM => 'alerts@example.org');
+
+	is($status, 1, 'the finding still sets the exit status');
+	like($err, qr/dmarc-weekly: MAIL_SMTP 127\.0\.0\.1:\Q$port\E/, 'the relay failure is warned about')
+		or diag($err);
+	is($mail, '', 'MAIL_COMMAND was not used');
+	like(slurp($captured), qr/203\.0\.113\.7/, 'the next transport carried the alert');
+};
+
+subtest 'a report already reported is left alone' => sub {
+	my $home = fresh_home('abuse-seen');
+	my $archive = File::Spec->catdir($home, 'dmarc-archive');
+	mkdir($archive) or die "Cannot mkdir $archive: $!";
+	write_file(File::Spec->catfile($archive, 'old.xml'),
+		report_xml(name => 'old.xml', domain => 'example.org', ip => '203.0.113.9', count => 2));
+	write_file(File::Spec->catfile($home, '.dmarc-abuse-seen'), "old.xml\n");
+
+	my ($stub, $calls) = abuse_stub('seen');
+
+	# DMARC_ARCHIVE=0, so this week's report stays where it is and the archive
+	# holds only what has been reported: there is nothing new to report.
+	my $dir = reports_dir('abuse-seen-reports');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my ($status, $stdout, $stderr, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir,
+		DMARC_ABUSE => $stub, DMARC_ARCHIVE => 0);
+	is($status, 1, 'the finding still sets the status');
+	is($stderr, '', 'nothing on stderr') or diag($stderr);
+	ok(!-e $calls, 'the abuse programme was not run');
+	unlike($mail, qr/Abuse reports/, 'and the alert says nothing about abuse reports');
+	is(slurp(File::Spec->catfile($home, '.dmarc-abuse-seen')), "old.xml\n", 'the state file is unchanged');
+};
+
+subtest 'a rehearsal writes no abuse reports' => sub {
+	my $home = fresh_home('abuse-dry');
+	my $archive = File::Spec->catdir($home, 'dmarc-archive');
+	mkdir($archive) or die "Cannot mkdir $archive: $!";
+	write_file(File::Spec->catfile($archive, 'old.xml'),
+		report_xml(name => 'old.xml', domain => 'example.org', ip => '203.0.113.9', count => 2));
+
+	my ($stub, $calls) = abuse_stub('dry');
+
+	my $dir = reports_dir('abuse-dry-reports');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my ($status, $stdout, $stderr, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir,
+		DMARC_ABUSE => $stub, DRY_RUN => 1);
+	is($status, 1, 'the finding still sets the status');
+	like($stdout, qr/Would turn 1 archived report\(s\) into abuse reports in /,
+		'it says what it would have reported');
+	ok(!-e $calls, 'the abuse programme was not run');
+	ok(!-e File::Spec->catfile($home, '.dmarc-abuse-seen'), 'nothing was marked as reported');
+	ok(!-d File::Spec->catdir($home, 'dmarc-abuse'), 'and no directory of abuse reports was made');
+};
+
+subtest 'an abuse step that is off, or missing, changes nothing' => sub {
+	# A HOME whose name holds no 'abuse', so that a path cannot satisfy the
+	# check that the alert says nothing about abuse reports.
+	my $home = fresh_home('hook-off');
+	my $dir = reports_dir('abuse-off-reports');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my ($stub, $calls) = abuse_stub('off');
+
+	my ($status, $stdout, $stderr, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir, DMARC_ABUSE => 0);
+	is($status, 1, 'the finding still sets the status');
+	is($stderr . $stdout, '', 'it says nothing at all');
+	ok(!-e $calls, 'no abuse programme was run');
+	unlike($mail, qr/Abuse reports|The abuse step/, 'and the alert says nothing about abuse reports');
+
+	# A programme the caller named and that is not there is a mistake worth a
+	# line, but not worth losing the week's finding over.
+	my $second = reports_dir('hook-off-reports');
+	write_file(File::Spec->catfile($second, 'worse.xml'),
+		report_xml(name => 'worse.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+	my $absent = File::Spec->catfile($home, 'no-such-dmarc_abuse');
+	($status, $stdout, $stderr, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $second, DMARC_ABUSE => $absent);
+	is($status, 1, 'the status is still the finding');
+	like($stderr, qr/DMARC_ABUSE is not an executable programme/, 'and the mistake is reported');
+	like($mail, qr/203\.0\.113\.7/, 'while the mail still carries the finding');
+};
+
+subtest 'a failing abuse step is reported, and its reports are tried again' => sub {
+	my $home = fresh_home('abuse-failed');
+	my $archive = File::Spec->catdir($home, 'dmarc-archive');
+	mkdir($archive) or die "Cannot mkdir $archive: $!";
+	write_file(File::Spec->catfile($archive, 'old.xml'),
+		report_xml(name => 'old.xml', domain => 'example.org', ip => '203.0.113.9', count => 2));
+
+	my ($stub, $calls) = abuse_stub('failed');
+
+	my $dir = reports_dir('abuse-failed-reports');
+	write_file(File::Spec->catfile($dir, 'bad.xml'),
+		report_xml(name => 'bad.xml', domain => 'example.org', ip => '203.0.113.7', count => 3));
+
+	my ($status, $stdout, $stderr, $mail) = run_wrapper(HOME => $home, DMARC_DIR => $dir,
+		DMARC_ABUSE => $stub, ABUSE_STUB_EXIT => 2);
+	is($status, 1, 'the week is still the finding it was');
+	like($stderr, qr/the abuse step exited 2/, 'the failure is on stderr, where cron keeps it');
+	like($mail, qr/The abuse step failed:/, 'and in the alert, so it is not missed');
+	is(scalar(abuse_calls($calls)), 1, 'it was tried');
+
+	# Nothing is marked as reported when the programme stopped before saying
+	# what it read, so the reports are not lost.
+	is(slurp(File::Spec->catfile($home, '.dmarc-abuse-seen')), '', 'and nothing was marked as reported');
 };
 
 done_testing();

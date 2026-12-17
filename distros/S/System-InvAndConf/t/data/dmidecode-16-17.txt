@@ -1,0 +1,36 @@
+# dmidecode 3.6
+Getting SMBIOS data from sysfs.
+SMBIOS 2.7 present.
+
+Handle 0x0005, DMI type 16, 23 bytes
+Physical Memory Array
+	Location: System Board Or Motherboard
+	Use: System Memory
+	Error Correction Type: None
+	Maximum Capacity: 32 GB
+	Error Information Handle: Not Provided
+	Number Of Devices: 4
+
+Handle 0x0006, DMI type 17, 34 bytes
+Memory Device
+	Array Handle: 0x0005
+	Size: 8192 MB
+	Locator: ChannelA-DIMM0
+
+Handle 0x0007, DMI type 17, 34 bytes
+Memory Device
+	Array Handle: 0x0005
+	Size: No Module Installed
+	Locator: ChannelA-DIMM1
+
+Handle 0x0008, DMI type 17, 34 bytes
+Memory Device
+	Array Handle: 0x0005
+	Size: 8192 MB
+	Locator: ChannelB-DIMM0
+
+Handle 0x0009, DMI type 17, 34 bytes
+Memory Device
+	Array Handle: 0x0005
+	Size: No Module Installed
+	Locator: ChannelB-DIMM1

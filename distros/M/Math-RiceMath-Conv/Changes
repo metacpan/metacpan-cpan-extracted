@@ -1,0 +1,7 @@
+Revision history for Math-RiceMath-Conv
+
+v0.1.2  2026-12-14
+    - Use a strict CPAN version.
+    - Find the native library on Linux (.so), macOS (.dylib) and Windows (.dll).
+    - Add CPAN metadata, Changes, LICENSE and README.md.
+    - Make the tests run from an unpacked tarball.

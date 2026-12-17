@@ -1,0 +1,10 @@
+Revision history for Math-RiceMath-FluidParticles
+
+v0.1.2
+    - New pages. Each function has a section in plain words with its inputs, its result, its errors and an example.
+
+v0.1.1
+    - Use the strict version v0.1.1.
+    - Find the native library on Linux (.so), macOS (.dylib) and Windows (.dll).
+    - Add the metadata for CPAN: author, license, repository and bug tracker.
+    - Add a smoke test. The tests run from an unpacked tarball.

@@ -181,8 +181,7 @@ is( $h->header( 'foo-bar' ), 3 );
 is( $h->header( 'foo_bar' ), 3 );
 is( $h->header( 'Not-There' ), undef );
 is( j( $h->header( 'Not-There' ) ), '' );
-is( eval{ $h->header }, undef );
-ok( $@ );
+is( $h->header, undef );
 
 is( $h->header( 'Foo', 11 ), 1 );
 is( $h->header( 'Foo', [1, 1] ), 11 );
@@ -210,8 +209,8 @@ $h->init_header( Foo => [2, 3] );
 $h->init_header( Baz => [2, 3] );
 is( $h->as_string, "Bar: 2${CRLF}Baz: 2${CRLF}Baz: 3${CRLF}Foo: 1${CRLF}" );
 
-eval{ $h->init_header( A => 1, B => 2, C => 3 ) };
-ok( $@, 'init_header failed' );
+$rv = $h->init_header( A => 1, B => 2, C => 3 );
+ok( !$rv, 'init_header failed' );
 is( $h->as_string, "Bar: 2${CRLF}Baz: 2${CRLF}Baz: 3${CRLF}Foo: 1${CRLF}" );
 
 is( $h->clone->remove_header( 'Foo' ), 1 );
@@ -298,8 +297,8 @@ is( j( $h->header_field_names ), 'ETag|Content-Type|Foo' );
     is( j( @tmp ), 'ETag|1|Content-Type|text/plain|Foo|2|Foo|3' );
 
     @tmp = ();
-    eval{ $h->scan(sub{ push( @tmp, @_ ); die if( $_[0] eq 'Content-Type' ) }) };
-    ok( $@ );
+    $rv = $h->scan(sub{ push( @tmp, @_ ); die if( $_[0] eq 'Content-Type' ) });
+    ok( !$rv );
     is( j( @tmp ), 'ETag|1|Content-Type|text/plain' );
 
     @tmp = ();
@@ -578,6 +577,25 @@ $h = HTTP::Promise::Headers->new(
     { debug => $DEBUG }
 );
 is( gmtime( $h->if_modified_since ), 'Sat Oct 29 19:43:31 1994' );
+
+# A header clone must preserve Perl attributes as well as its native header list.
+{
+    my $headers = HTTP::Promise::Headers->new( A => 1, { debug => 0 } );
+    $headers->default_type( 'text/plain' );
+    $headers->{shared_test} = [];
+    $headers->{alias_test} = $headers->{shared_test};
+    $headers->{self_test} = $headers;
+    Scalar::Util::weaken( $headers->{self_test} );
+    my $copy = $headers->clone;
+    is( $copy->default_type, 'text/plain', 'default type survives clone' );
+    is( $copy->header( 'A' ), 1, 'native header survives clone' );
+    is( Scalar::Util::refaddr( $copy->{shared_test} ), Scalar::Util::refaddr( $copy->{alias_test} ), 'attribute alias survives clone' );
+    isnt( Scalar::Util::refaddr( $copy->{shared_test} ), Scalar::Util::refaddr( $headers->{shared_test} ), 'attribute referent independently copied' );
+    is( Scalar::Util::refaddr( $copy->{self_test} ), Scalar::Util::refaddr( $copy ), 'self reference points to clone' );
+    ok( Scalar::Util::isweak( $copy->{self_test} ), 'self reference stays weak' );
+    $copy->header( A => 2 );
+    is( $headers->header( 'A' ), 1, 'original headers unaffected' );
+}
 
 done_testing();
 

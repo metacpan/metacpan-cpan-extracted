@@ -1,0 +1,15 @@
+mfi0: Battery State:
+     Manufacture Date: 10/24/2013
+        Serial Number: 4123
+         Manufacturer: SANYO
+                Model: DLNU101
+            Chemistry: LION
+      Design Capacity: 1800 mAh
+ Full Charge Capacity: 1590 mAh
+     Current Capacity: 1590 mAh
+        Charge Cycles: 30
+       Current Charge: 100%
+       Design Voltage: 3700 mV
+      Current Voltage: 4027 mV
+          Temperature: 31 C
+               Status: normal

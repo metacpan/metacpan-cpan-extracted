@@ -11,7 +11,7 @@ our @EXPORT_OK = qw(
     coverage_factor expanded_uncertainty coverage_probability
     coverage_region_probability coverage_region_factor
 );
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 my ( $R, $BAD, $VALUE, $FINITE, $EPS )
     = map { Math::RiceMath::Gum::Combine->can($_) } qw(_round _bad _value _finite _epsilon);
 my $INF = 9**9**9;

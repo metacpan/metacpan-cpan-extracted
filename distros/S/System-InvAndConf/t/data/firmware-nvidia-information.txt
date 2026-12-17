@@ -1,0 +1,10 @@
+Model: 		 NVIDIA GeForce RTX 3060
+IRQ:   		 148
+GPU UUID: 	 GPU-00000000-1111-2222-3333-444444444444
+Video BIOS: 	 94.06.2f.00.9a
+Bus Type: 	 PCIe
+DMA Size: 	 47 bits
+DMA Mask: 	 0x7fffffffffff
+Bus Location: 	 0000:01:00.0
+Device Minor: 	 0
+GPU Excluded:	 No

@@ -1,0 +1,25 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {
+    "version": [7, 3],
+    "messages": [{"string": "Read Device Statistics failed: scsi error aborted command", "severity": "error"}],
+    "exit_status": 4
+  },
+  "device": {"name": "/dev/sdb", "info_name": "/dev/sdb [SAT]", "type": "sat", "protocol": "ATA"},
+  "model_name": "INTEL SSDSC2CW240A3",
+  "serial_number": "CVCV000000AA240CGN",
+  "logical_block_size": 512,
+  "smart_support": {"available": true, "enabled": true},
+  "smart_status": {"passed": true},
+  "ata_smart_attributes": {
+    "revision": 10,
+    "table": [
+      {"id": 5, "name": "Reallocated_Sector_Ct", "value": 100, "worst": 100, "thresh": 0, "when_failed": "", "raw": {"value": 2, "string": "2"}},
+      {"id": 9, "name": "Power_On_Hours_and_Msec", "value": 0, "worst": 0, "thresh": 0, "when_failed": "", "raw": {"value": 41023, "string": "41023h+12m+03.110s"}},
+      {"id": 232, "name": "Available_Reservd_Space", "value": 100, "worst": 100, "thresh": 10, "when_failed": "", "raw": {"value": 0, "string": "0"}},
+      {"id": 233, "name": "Media_Wearout_Indicator", "value": 82, "worst": 82, "thresh": 0, "when_failed": "", "raw": {"value": 0, "string": "0"}},
+      {"id": 241, "name": "Total_LBAs_Written", "value": 100, "worst": 100, "thresh": 0, "when_failed": "", "raw": {"value": 412345, "string": "412345"}}
+    ]
+  },
+  "power_on_time": {"hours": 41023, "minutes": 12}
+}

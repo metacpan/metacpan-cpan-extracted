@@ -1,0 +1,14 @@
+{"__version":"2","statistics":{"route-information":{"route-table":{"rt-family":[
+ {"address-family":"Internet","rt-entry":[
+   {"destination":"default","gateway":"192.0.2.1","flags":"UGS","use":1,"mtu":1500,"interface-name":"lagg0","expire":0},
+   {"destination":"127.0.0.1","gateway":"link#5","flags":"UH","use":1,"mtu":16384,"interface-name":"lo0"},
+   {"destination":"192.0.2.0/24","gateway":"link#6","flags":"U","use":1,"mtu":1500,"interface-name":"lagg0"},
+   {"destination":"192.0.2.10","gateway":"link#6","flags":"UHS","use":1,"mtu":16384,"interface-name":"lo0"},
+   {"destination":"198.51.100.0/24","gateway":"192.0.2.254","flags":"UGS","use":0,"mtu":1500,"interface-name":"lagg0"},
+   {"destination":"203.0.113.0/24","gateway":"192.0.2.2","flags":"UG","use":0,"mtu":1500,"interface-name":"lagg0"}]},
+ {"address-family":"Internet6","rt-entry":[
+   {"destination":"::1","gateway":"link#5","flags":"UHS","interface-name":"lo0"},
+   {"destination":"2001:db8::/64","gateway":"link#6","flags":"U","interface-name":"lagg0"},
+   {"destination":"fe80::%lagg0/64","gateway":"link#6","flags":"U","interface-name":"lagg0"},
+   {"destination":"default","gateway":"fe80::1%lagg0","flags":"UG","interface-name":"lagg0"},
+   {"destination":"ff02::/16","gateway":"::1","flags":"UGRS","interface-name":"lo0"}]}]}}}}

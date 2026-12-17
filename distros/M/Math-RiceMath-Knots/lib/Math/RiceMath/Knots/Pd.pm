@@ -6,7 +6,7 @@ use integer;
 
 use Math::RiceMath::Knots::Error;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 my $MAX_CROSSINGS = 64;
 my $NONE          = 65_535;

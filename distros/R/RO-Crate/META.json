@@ -1,0 +1,78 @@
+{
+   "abstract" : "Read, build, and write RO-Crate (Research Object Crate) metadata",
+   "author" : [
+      "Andrea Telatin <andrea.telatin@quadram.ac.uk>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "keywords" : [
+      "RO-Crate",
+      "FAIR",
+      "metadata",
+      "bioinformatics",
+      "JSON-LD",
+      "provenance"
+   ],
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "RO-Crate",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "recommends" : {
+            "IO::Socket::SSL" : "0",
+            "Net::SSLeay" : "0"
+         },
+         "requires" : {
+            "Digest::SHA" : "0",
+            "Getopt::Long" : "0",
+            "JSON::PP" : "0",
+            "Moo" : "2.000000",
+            "Path::Tiny" : "0.100",
+            "Type::Tiny" : "1.000000",
+            "perl" : "5.014"
+         },
+         "suggests" : {
+            "YAML::PP" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/telatin/perl-ro-crate/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/telatin/perl-ro-crate.git",
+         "web" : "https://github.com/telatin/perl-ro-crate"
+      }
+   },
+   "version" : "v0.0.1",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

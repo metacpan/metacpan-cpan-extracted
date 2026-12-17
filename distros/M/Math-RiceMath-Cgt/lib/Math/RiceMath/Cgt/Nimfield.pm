@@ -9,7 +9,7 @@ use Math::BigInt;
 use Math::RiceMath::Cgt::Error;
 use Math::RiceMath::Cgt::Nim qw(nim_product nim_square nim_power);
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(
     nim_sqrt nim_trace nim_order nim_discrete_log nim_is_primitive
     nim_product_128 nim_square_128 nim_power_128 nim_inverse_128

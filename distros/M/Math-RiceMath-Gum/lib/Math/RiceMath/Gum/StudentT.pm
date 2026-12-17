@@ -5,7 +5,7 @@ use POSIX qw(fma lgamma log1p);
 use Math::RiceMath::Gum::Combine;
 use Exporter 'import';
 our @EXPORT_OK = qw(student_t_cdf student_t_quantile);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 my ( $ROUND, $BAD, $VALUE, $FINITE, $EPS )
     = map { Math::RiceMath::Gum::Combine->can($_) } qw(_round _bad _value _finite _epsilon);
 my $INF = 9**9**9;

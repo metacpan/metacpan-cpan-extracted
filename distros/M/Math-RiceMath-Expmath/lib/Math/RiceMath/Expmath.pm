@@ -6,7 +6,7 @@ use warnings;
 
 use Exporter qw(import);
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 use Math::RiceMath::Expmath::Error;
 use Math::RiceMath::Expmath::Contfrac qw(cf_terms convergents cf_value);
 use Math::RiceMath::Expmath::Lll @Math::RiceMath::Expmath::Lll::EXPORT_OK;
@@ -31,7 +31,7 @@ Math::RiceMath::Expmath - Continued fractions, integer relations, lattices and p
 
 =head1 VERSION
 
-Version v0.1.1.
+Version v0.1.2.
 
 =head1 SYNOPSIS
 

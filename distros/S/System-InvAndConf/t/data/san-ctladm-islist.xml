@@ -1,0 +1,21 @@
+<ctlislist>
+<connection id="5">
+	<initiator>iqn.1994-09.org.freebsd:DB1</initiator>
+	<initiator_addr>192.0.2.30</initiator_addr>
+	<initiator_alias>db1</initiator_alias>
+	<target>iqn.2012-06.org.example:tank</target>
+	<target_alias></target_alias>
+	<target_portal_group_tag>257</target_portal_group_tag>
+	<header_digest>None</header_digest>
+	<data_digest>None</data_digest>
+	<max_recv_data_segment_length>262144</max_recv_data_segment_length>
+	<immediate_data>1</immediate_data>
+	<iser>0</iser>
+	<offload>None</offload>
+</connection>
+<connection id="6">
+	<initiator>iqn.1998-01.com.vmware:esx1</initiator>
+	<initiator_addr>192.0.2.40</initiator_addr>
+	<target>iqn.2012-06.org.example:tank</target>
+</connection>
+</ctlislist>

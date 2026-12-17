@@ -1,0 +1,38 @@
+Maximum User IDs     : 10
+Enabled User IDs     : 2
+
+User ID              : 1
+User Name            : 
+Fixed Name           : Yes
+Access Available     : call-in / callback
+Link Authentication  : disabled
+IPMI Messaging       : disabled
+Privilege Level      : NO ACCESS
+Enable Status        : disabled
+
+User ID              : 2
+User Name            : ADMIN
+Fixed Name           : Yes
+Access Available     : call-in / callback
+Link Authentication  : enabled
+IPMI Messaging       : enabled
+Privilege Level      : ADMINISTRATOR
+Enable Status        : enabled
+
+User ID              : 3
+User Name            : monitor
+Fixed Name           : No
+Access Available     : callback
+Link Authentication  : disabled
+IPMI Messaging       : enabled
+Privilege Level      : USER
+Enable Status        : disabled
+
+User ID              : 4
+User Name            : 
+Fixed Name           : No
+Access Available     : call-in / callback
+Link Authentication  : disabled
+IPMI Messaging       : disabled
+Privilege Level      : NO ACCESS
+Enable Status        : disabled

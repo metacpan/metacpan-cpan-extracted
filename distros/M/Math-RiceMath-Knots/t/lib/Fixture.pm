@@ -6,7 +6,7 @@ use warnings;
 use Carp    qw(croak);
 use FindBin ();
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 # Rows of a file that only exists in a repository checkout; none in a tarball.
 sub read_repo_file {

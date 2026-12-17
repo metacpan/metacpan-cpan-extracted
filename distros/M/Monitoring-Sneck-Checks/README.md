@@ -46,6 +46,12 @@ sneck_check --list-checks
 - file_content :: A file being there, or not, with lines that must or must not match regexes, and being executable.
 - file_handles :: Open files against the system wide limit.
 - file_mode :: The mode, owner, and group of files.
+- freebsd_mbufs :: How full FreeBSD's mbuf, cluster, and jumbo cluster zones are, and requests for them denied or delayed since the last run.
+- freebsd_mca :: Machine check errors FreeBSD has recorded, corrected and uncorrected, by bank and type, such as memory controller or cache.
+- haproxy :: HAProxy backends, the percent of each one's servers down, and backends that must be there, through the stats socket or page.
+- freebsd_netisr_drops :: Packets dropped by full netisr queues since the last run, by protocol.
+- freebsd_sesutil :: SES enclosures through sesutil, drive slots, predicted drive failures, fans, power supplies, and sensors, and drives missing.
+- freebsd_uma_failures :: Kernel memory zones failing allocations since the last run, such as pf states or sockets at their limit, with zones that fail by design left out.
 - hosts :: /etc/hosts, and names in it mapping to the right address.
 - http :: HTTP and HTTPS, the status, content, XPath, and response time.
 - http_json :: Values in a JSON response, such as a health endpoint.
@@ -54,13 +60,17 @@ sneck_check --list-checks
 - jails :: FreeBSD jails running, every one in jail.conf if wanted, and vm-bhyve VMs.
 - kernel_modules :: Kernel modules loaded or not, and kept from loading through modprobe.d, as CIS wants.
 - ldap :: A LDAP server binding, anonymously or as a DN, and searching, over LDAPS or StartTLS, with response time. Needs Net::LDAP.
+- linux_nic_drops :: Linux NIC receive drops since the last run, rx_out_of_buffer, rx_discards_phy, and rx_dropped by default, by count or percent of packets.
 - linux_ras :: Hardware errors rasdaemon has logged, memory, PCIe, and machine checks.
+- listen_queue :: How full TCP and unix listen queues are against their backlog, and TCP listen queue overflows since the last run.
 - listening :: Ports being listened on, and optionally nothing else.
 - load :: The load averages, optionally per CPU.
 - log :: New lines in a log matching a regex, with rotation handled and matches held for a while.
 - mailq :: How many messages Postfix or Exim has queued and how old the oldest is, by queue, frozen included.
 - memory :: How much memory is used, optionally counting the ZFS ARC as available.
+- mfiutil :: LSI/Broadcom MegaRAID volumes, drives, and batteries through mfiutil, for the mfi and mrsas drivers.
 - mount :: That fstab's file systems are mounted, and not gone read only.
+- mprutil :: LSI/Broadcom SAS HBAs through mprutil and mpsutil, the IOC throttling, temperature, PHYs linked and at full speed, and drives attached.
 - mtime :: Files changed at, before, or after a time, such as binaries older than a known good build.
 - neighbors :: How full the ARP and NDP neighbor tables are, and if they filled since the last run.
 - ntp :: How far the local clock is off from a NTP server.
@@ -97,7 +107,9 @@ Those that look at the host, such as disk, interface, listening, and
 sysctl, work on Linux and FreeBSD, except neighbors, oom, pressure,
 and systemd_failed, which are Linux only, as is procs with
 `--fd-warning` or `--fd-critical`, debsecan, which is Debian only, and
-jails and pkg_audit, which are FreeBSD only.
+freebsd_mbufs, freebsd_mca, freebsd_netisr_drops, freebsd_sesutil,
+freebsd_uma_failures, jails, mfiutil, mprutil, and pkg_audit, which are
+FreeBSD only.
 
 Each check's POD lists its options, such as `perldoc
 Monitoring::Sneck::Checks::http`.

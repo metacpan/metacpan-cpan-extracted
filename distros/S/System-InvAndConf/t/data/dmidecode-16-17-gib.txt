@@ -1,0 +1,29 @@
+# dmidecode 3.7
+# SMBIOS entry point at 0xb94df000
+Found SMBIOS entry point in EFI, reading table from /dev/mem.
+SMBIOS 3.5 present.
+
+Handle 0x000E, DMI type 16, 23 bytes
+Physical Memory Array
+	Location: System Board Or Motherboard
+	Use: System Memory
+	Error Correction Type: None
+	Maximum Capacity: 128 GiB
+	Error Information Handle: 0x000D
+	Number Of Devices: 4
+
+Handle 0x0010, DMI type 17, 92 bytes
+Memory Device
+	Array Handle: 0x000E
+	Size: 32 GiB
+	Locator: DIMM 0
+	Bank Locator: P0 CHANNEL A
+	Type: DDR5
+	Speed: 5600 MT/s
+
+Handle 0x0011, DMI type 17, 92 bytes
+Memory Device
+	Array Handle: 0x000E
+	Size: No Module Installed
+	Locator: DIMM 1
+	Bank Locator: P0 CHANNEL A

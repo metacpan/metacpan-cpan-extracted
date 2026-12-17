@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## Asynchronous HTTP Request and Promise - ~/lib/HTTP/Promise/IO.pm
-## Version v0.1.1
-## Copyright(c) 2022 DEGUEST Pte. Ltd.
+## Version v0.1.2
+## Copyright(c) 2022-2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2022/05/02
-## Modified 2025/10/12
+## Modified 2026/12/13
 ## All rights reserved.
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -14,6 +13,7 @@
 package HTTP::Promise::IO;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
@@ -34,7 +34,7 @@ BEGIN
     our $IS_WIN32 = ( $^O eq 'MSWin32' );
     # This is for connect() so it knows
     our $INIT_PARAMS = [qw( buffer debug inactivity_timeout last_delimiter max_read_buffer ssl_opts stop_if timeout )];
-    our $VERSION = 'v0.1.1';
+    our $VERSION = 'v0.1.2';
 };
 
 use strict;
@@ -374,7 +374,7 @@ sub getline
     my $self = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
     $opts->{chomp} = 0 if( !CORE::exists( $opts->{chomp} ) );
-    $opts->{max_read_buffer} = 0;
+    $opts->{max_read_buffer} //= 0;
     my $fh = $self->filehandle || return( $self->error( "No filehandle currently set." ) );
     my $buff = $self->buffer;
     my $max  = $opts->{max_read_buffer} || $self->max_read_buffer;
@@ -408,10 +408,7 @@ sub getline
             }
             else
             {
-                $self->mesage( 4, "$bytes_read bytes read from filehandle '$fh' with total read so far of ", $buff->length );
-                # if we have already accumulated some data let's at
-                # least return that as a line
-                $buff->length or return( $self->error( "read() failed: $!" ) );
+                return( $self->error( "read() failed: $!" ) );
             }
             # no line-ending, no new bytes
             return(
@@ -474,7 +471,6 @@ sub make_select_timeout
     my $now = time();
     my $inactivity_timeout = $self->inactivity_timeout // $opts->{inactivity_timeout} // 600;
     my $inactivity_timeout_at = ( $now + $inactivity_timeout );
-    $self->message( 4, "Setting timeout_at to $inactivity_timeout_at (${inactivity_timeout_at} [", scalar( localtime( $inactivity_timeout_at ) ), "]) ? ", ( $timeout_at > $inactivity_timeout_at ? 'yes' : 'no' ) ); 
     $timeout_at = $inactivity_timeout_at if( $timeout_at > $inactivity_timeout_at );
     my $stop_if = $self->stop_if;
     # wait for data
@@ -1036,7 +1032,7 @@ HTTP::Promise::IO - I/O Handling Class for HTTP::Promise
 
 =head1 VERSION
 
-    v0.1.1
+    v0.1.2
 
 =head1 DESCRIPTION
 

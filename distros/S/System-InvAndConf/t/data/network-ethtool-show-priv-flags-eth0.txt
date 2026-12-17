@@ -1,0 +1,14 @@
+Private flags for eth0:
+MFP                   : off
+total-port-shutdown   : off
+LinkPolling           : off
+flow-director-atr     : on
+veb-stats             : off
+hw-atr-eviction       : off
+link-down-on-close    : off
+legacy-rx             : off
+disable-source-pruning: off
+disable-fw-lldp       : off
+rs-fec                : off
+base-r-fec            : off
+vf-vlan-pruning       : off

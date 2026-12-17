@@ -8,7 +8,7 @@ use Math::RiceMath::EllipticModular::Complex;
 use Math::RiceMath::EllipticModular::ModularGroup qw(reduce_tau check_finite_c value_c);
 use Math::RiceMath::EllipticModular::Eta          qw(eisenstein_e2);
 use Math::RiceMath::EllipticModular::Theta        qw(theta1 theta2 theta3 theta4 theta1_prime);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(eisenstein_e4 eisenstein_e6 modular_discriminant klein_j
     weierstrass_g2 weierstrass_g3 weierstrass_p weierstrass_p_prime weierstrass_zeta weierstrass_sigma);
 my $C   = "Math::RiceMath::EllipticModular::Complex";

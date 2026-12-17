@@ -19,7 +19,7 @@ use Math::RiceMath::Dimensional::Matrix;
 use Math::RiceMath::Dimensional::Notation;
 use Math::RiceMath::Dimensional::Nullspace;
 use Math::RiceMath::Dimensional::Pi;
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(
     Math::RiceMath::Dimensional::Pi
     Math::RiceMath::Dimensional::Nullspace
@@ -48,7 +48,7 @@ Math::RiceMath::Dimensional - Dimensionless numbers and exact dimensional analys
 
 =head1 VERSION
 
-Version v0.1.1.
+Version v0.1.2.
 
 =head1 SYNOPSIS
 

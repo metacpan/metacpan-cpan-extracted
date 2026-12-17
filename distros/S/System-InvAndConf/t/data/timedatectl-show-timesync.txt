@@ -1,0 +1,12 @@
+LinkNTPServers=192.0.2.53
+SystemNTPServers=ntp1.example.com
+RuntimeNTPServers=
+FallbackNTPServers=0.debian.pool.ntp.org 1.debian.pool.ntp.org
+ServerName=ntp1.example.com
+ServerAddress=198.51.100.40
+RootDistanceMaxUSec=5s
+PollIntervalMinUSec=32s
+PollIntervalMaxUSec=34min 8s
+PollIntervalUSec=34min 8s
+NTPMessage={ Leap=0, Version=4, Mode=4, Stratum=2, Precision=-23, RootDelay=10.162ms, RootDispersion=1.235ms, Reference=C0000235, OriginateTimestamp=Tue 2026-10-27 21:00:00 CDT, ReceiveTimestamp=Tue 2026-10-27 21:00:00 CDT, TransmitTimestamp=Tue 2026-10-27 21:00:00 CDT, DestinationTimestamp=Tue 2026-10-27 21:00:00 CDT, Ignored=no, PacketCount=12, Jitter=1.234ms }
+Frequency=-1234567

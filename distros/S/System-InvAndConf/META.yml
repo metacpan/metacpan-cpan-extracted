@@ -1,0 +1,42 @@
+---
+abstract: 'inventory and configuration of Linux and FreeBSD systems'
+author:
+  - 'Zane C. Bowers-Hadley <vvelox@vvelox.net>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
+license: lgpl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: System-InvAndConf
+no_index:
+  directory:
+    - t
+    - inc
+recommends:
+  JSON::XS: '0'
+requires:
+  Algorithm::Diff: '0'
+  Config::Tiny: '0'
+  Digest::SHA: '0'
+  File::Find: '0'
+  File::Path: '0'
+  File::Slurp: '9999.26'
+  JSON: '0'
+  List::Util: '1.45'
+  Module::CoreList: '0'
+  Net::SSLeay: '1.46'
+  POSIX: '0'
+  Test::Builder: '0'
+  Time::Local: '0'
+  XML::LibXML: '0'
+  perl: '5.020'
+resources:
+  repository: https://github.com/VVelox/System-InvAndConf.git
+version: v0.0.1
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

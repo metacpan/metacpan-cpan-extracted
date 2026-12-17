@@ -1,0 +1,10 @@
+ix0: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 9000
+	options=4e53fbb<RXCSUM,TXCSUM,VLAN_MTU,VLAN_HWTAGGING,JUMBO_MTU,VLAN_HWCSUM,TSO4,TSO6,LRO>
+	ether 00:1b:21:aa:bb:10
+	media: Ethernet autoselect (10Gbase-SR <full-duplex,rxpause,txpause>)
+	status: active
+	nd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL>
+	plugged: SFP/SFP+/SFP28 10G Base-SR (LC)
+	vendor: FINISAR CORP. PN: FTLX8571D3BCL SN: AQA0X1Y DATE: 2014-01-01
+	module temperature: 32.45 C voltage: 3.30 Volts
+	RX: 0.50 mW (-3.01 dBm) TX: 0.60 mW (-2.22 dBm)

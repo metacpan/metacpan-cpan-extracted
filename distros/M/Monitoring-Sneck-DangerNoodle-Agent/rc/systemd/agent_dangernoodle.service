@@ -1,0 +1,33 @@
+[Unit]
+Description=DangerNoodle agent
+Documentation=man:agent_dangernoodle
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+# Runs as root, as jobs such as ansible playbooks usually need it, and
+# inventory needs it for DMI serials, DIMM info, and USB descriptors. There
+# is no sandboxing, as it would apply to every job run.
+User=root
+Group=root
+
+# Register first, via agent_dangernoodle register.
+Environment=DANGERNOODLE_AGENT_BASE_DIR=/var/db/dangernoodle_agent
+
+# Adjust the path if make install placed it elsewhere, such as /usr/bin.
+ExecStart=/usr/local/bin/agent_dangernoodle -b ${DANGERNOODLE_AGENT_BASE_DIR} daemon
+
+# On stop, a running task is killed and reported as errored. Give it time
+# to upload that.
+KillMode=mixed
+TimeoutStopSec=60
+
+# Always, as a agent_update task exits 0 once the new agent is in place,
+# for this to start it.
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

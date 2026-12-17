@@ -15,7 +15,7 @@ class TestCase::IO::Socket::SSL::Online {
   
   static method https_httpbin : int () {
     
-    {
+    return Go->start(method : int () {
       # Socket
       my $host = "httpbin.org";
       my $port = 443;
@@ -42,14 +42,14 @@ class TestCase::IO::Socket::SSL::Online {
       unless (Fn->contains($total_read_buffer, "200")) { return 0; }
       unless (Fn->contains($total_read_buffer, "OK")) { return 0; }
       unless (Fn->contains($total_read_buffer, "httpbin.org")) { return 0; }
-    }
-    
-    return 1;
+      
+      return 1;
+    });
   }
   
   static method https_httpbin_SSL_startHandshake_false : int () {
     
-    {
+    return Go->start(method : int () {
       # Socket
       my $host = "httpbin.org";
       my $port = 443;
@@ -81,14 +81,14 @@ class TestCase::IO::Socket::SSL::Online {
       
       unless (Fn->contains($total_read_buffer, "200")) { return 0; }
       unless (Fn->contains($total_read_buffer, "httpbin.org")) { return 0; }
-    }
-    
-    return 1;
+      
+      return 1;
+    });
   }
   
   static method https_httpbin_with_mozilla_ca : int () {
     
-    {
+    return Go->start(method : int () {
       my $ca_content = Mozilla::CA->SSL_ca;
       my $bio = Net::SSLeay::BIO->new;
       $bio->write($ca_content);
@@ -128,14 +128,14 @@ class TestCase::IO::Socket::SSL::Online {
       
       unless (Fn->contains($total_read_buffer, "200")) { return 0; }
       unless (Fn->contains($total_read_buffer, "httpbin.org")) { return 0; }
-    }
-    
-    return 1;
+      
+      return 1;
+    });
   }
   
   static method https_httpbin_with_mozilla_ca_SSL_ca_file : int () {
     
-    {
+    return Go->start(method : int () {
       my $ca_content = Mozilla::CA->SSL_ca;
       my $ca_file = "$FILE_TMP_DIR/ca.pem";
       my $ca_fh = IO->open(">", $ca_file);
@@ -162,14 +162,14 @@ class TestCase::IO::Socket::SSL::Online {
       }
       
       unless (Fn->contains($total_read_buffer, "200")) { return 0; }
-    }
-    
-    return 1;
+      
+      return 1;
+    });
   }
   
   static method https_httpbin_with_mozilla_ca_SSL_ca_path : int () {
     
-    {
+    return Go->start(method : int () {
       my $ca_content = Mozilla::CA->SSL_ca;
       my $ca_path = "$FILE_TMP_DIR/ca_path";
       eval { Sys->mkdir($ca_path, 0755); }
@@ -200,8 +200,8 @@ class TestCase::IO::Socket::SSL::Online {
       }
       
       unless (Fn->contains($total_read_buffer, "200")) { return 0; }
-    }
-    
-    return 1;
+      
+      return 1;
+    });
   }
 }

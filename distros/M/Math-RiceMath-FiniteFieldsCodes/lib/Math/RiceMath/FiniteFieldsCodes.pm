@@ -7,7 +7,7 @@ use Math::RiceMath::FiniteFieldsCodes::Error ();
 use Math::RiceMath::FiniteFieldsCodes::Types ();
 use Math::RiceMath::FiniteFieldsCodes::Field qw(is_prime);
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 use Math::RiceMath::FiniteFieldsCodes::Poly
     qw(degree add sub scale mul div_rem rem monic gcd eval derivative mul_mod pow_mod);
 use Math::RiceMath::FiniteFieldsCodes::Bch
@@ -54,7 +54,7 @@ Math::RiceMath::FiniteFieldsCodes - Exact finite field, polynomial and error-cor
 
 =head1 VERSION
 
-This document describes version v0.1.1 of Math::RiceMath::FiniteFieldsCodes.
+This document describes version v0.1.2 of Math::RiceMath::FiniteFieldsCodes.
 
 =head1 SYNOPSIS
 

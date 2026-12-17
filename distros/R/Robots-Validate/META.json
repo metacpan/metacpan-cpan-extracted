@@ -4,7 +4,7 @@
       "Robert Rothenberg <perl@rhizomnic.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150014",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150015",
    "keywords" : [
       "crawler",
       "robots",
@@ -52,7 +52,6 @@
             "Test2::Tools::Basic" : "1.302200",
             "Test2::V0" : "0",
             "Test::CPAN::Changes" : "0.19",
-            "Test::CPAN::Meta" : "0",
             "Test::CleanNamespaces" : "0.15",
             "Test::DistManifest" : "0",
             "Test::EOF" : "0",
@@ -82,7 +81,7 @@
          "recommends" : {
             "Algorithm::AhoCorasick::XS" : "0.04",
             "CHI" : "0.40",
-            "HTTP::Message::Signature" : "v0.2.1",
+            "HTTP::Message::Signature" : "v0.2.4",
             "Module::Load" : "0.40",
             "Net::DNS" : "1.57",
             "Net::IP::LPM" : "1.12",
@@ -146,7 +145,7 @@
    "provides" : {
       "Robots::Validate" : {
          "file" : "lib/Robots/Validate.pm",
-         "version" : "v0.6.0"
+         "version" : "v0.6.1"
       }
    },
    "release_status" : "stable",
@@ -158,9 +157,10 @@
          "type" : "git",
          "url" : "git://github.com/robrwo/Robots-Validate.git",
          "web" : "https://github.com/robrwo/Robots-Validate"
-      }
+      },
+      "x_security_contact" : "https://github.com/robrwo/Robots-Validate/security/advisories"
    },
-   "version" : "v0.6.0",
+   "version" : "v0.6.1",
    "x_authority" : "cpan:RRWO",
    "x_generated_by_perl" : "v5.42.1",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",

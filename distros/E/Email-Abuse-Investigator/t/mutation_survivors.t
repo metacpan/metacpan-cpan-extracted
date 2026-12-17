@@ -743,7 +743,8 @@ subtest 'NUM_BOUNDARY_1684/1685/1686 -- risk level score thresholds' => sub {
 	# Directly inject _risk to hit each boundary exactly
 	# We pre-build a risk_email object then override _risk
 
-	my sub make_scored {
+	# A code ref, not "my sub": lexical subs need Perl 5.26, we support 5.10
+	my $make_scored = sub {
 		my ($score) = @_;
 		my $a = risk_email();
 		$a->{_risk} = undef;   # clear so risk_assessment() recomputes
@@ -760,21 +761,21 @@ subtest 'NUM_BOUNDARY_1684/1685/1686 -- risk level score thresholds' => sub {
 								: $score >= 2 ? 'LOW'
 								:			   'INFO') };
 		return $a;
-	}
+	};
 
 	# Boundary: 8 → MEDIUM, 9 → HIGH
-	is make_scored(8)->{_risk}{level},  'MEDIUM', 'score 8 → MEDIUM (below HIGH threshold 9)';
-	is make_scored(9)->{_risk}{level},  'HIGH',   'score 9 → HIGH (at HIGH threshold)';
-	is make_scored(10)->{_risk}{level}, 'HIGH',   'score 10 → HIGH (above HIGH threshold)';
+	is $make_scored->(8)->{_risk}{level},  'MEDIUM', 'score 8 → MEDIUM (below HIGH threshold 9)';
+	is $make_scored->(9)->{_risk}{level},  'HIGH',   'score 9 → HIGH (at HIGH threshold)';
+	is $make_scored->(10)->{_risk}{level}, 'HIGH',   'score 10 → HIGH (above HIGH threshold)';
 
 	# Boundary: 4 → LOW, 5 → MEDIUM
-	is make_scored(4)->{_risk}{level},  'LOW',	'score 4 → LOW (below MEDIUM threshold 5)';
-	is make_scored(5)->{_risk}{level},  'MEDIUM', 'score 5 → MEDIUM (at MEDIUM threshold)';
+	is $make_scored->(4)->{_risk}{level},  'LOW',	'score 4 → LOW (below MEDIUM threshold 5)';
+	is $make_scored->(5)->{_risk}{level},  'MEDIUM', 'score 5 → MEDIUM (at MEDIUM threshold)';
 
 	# Boundary: 1 → INFO, 2 → LOW
-	is make_scored(1)->{_risk}{level},  'INFO',   'score 1 → INFO (below LOW threshold 2)';
-	is make_scored(2)->{_risk}{level},  'LOW',	'score 2 → LOW (at LOW threshold)';
-	is make_scored(0)->{_risk}{level},  'INFO',   'score 0 → INFO';
+	is $make_scored->(1)->{_risk}{level},  'INFO',   'score 1 → INFO (below LOW threshold 2)';
+	is $make_scored->(2)->{_risk}{level},  'LOW',	'score 2 → LOW (at LOW threshold)';
+	is $make_scored->(0)->{_risk}{level},  'INFO',   'score 0 → INFO';
 
 	# Now verify risk_assessment() computes these levels correctly by constructing
 	# carefully controlled inputs that produce exact scores:

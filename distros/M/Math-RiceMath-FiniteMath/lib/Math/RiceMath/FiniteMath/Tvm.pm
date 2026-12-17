@@ -5,7 +5,7 @@ use POSIX qw(log1p expm1);
 use Math::RiceMath::FiniteMath::Input
     qw(check_rate check_non_negative check_positive check_finite value);
 use Exporter "import";
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(fv pv pmt);
 
 # IEEE division: Perl dies on a zero divisor, Rust gives inf or nan.

@@ -1,0 +1,9 @@
+Revision history for Math-RiceMath-Acoustics
+
+v0.1.2 2026-12-14
+    - The version follows the Rust crate 0.1.2. No change to the functions.
+
+v0.1.1 2026-12-14
+    - Find the native library on Linux, macOS and Windows.
+    - Use the strict version string v0.1.1.
+    - Add CPAN metadata and a standalone tarball test.

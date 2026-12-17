@@ -1,0 +1,10 @@
+Revision history for Math::RiceMath::Combustion
+
+v0.1.2
+    - New pages. Each function has a section in plain words with its inputs, its result, its errors and an example.
+    - No change to the Perl functions or their results.
+
+v0.1.1
+    - First CPAN release.
+    - The loader finds the native library on Linux, macOS and Windows.
+    - The version is a strict CPAN version.

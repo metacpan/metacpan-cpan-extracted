@@ -6,7 +6,7 @@ use Math::BigInt;
 use Math::RiceMath::Knots::Error;
 use Math::RiceMath::Knots::Pd;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 my $INVALID = 'Math::RiceMath::Knots::Error::InvalidInput';
 my $NO      = 'Math::RiceMath::Knots::Error::NoValue';

@@ -1,0 +1,12 @@
+	Identifier                                : 0x11 (QSFP28)
+	Extended identifier                       : 0x10
+	Extended identifier description           : 1.5W max. Power consumption
+	Connector                                 : 0x23 (No separable connector)
+	Transceiver codes                         : 0x80 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+	Transceiver type                          : 100G Ethernet: 100G Base-CR4 or 25G Base-CR CA-L
+	Encoding                                  : 0x05 (64B/66B)
+	Laser wavelength                          : 0.000nm
+	Vendor name                               : Mellanox
+	Vendor PN                                 : MCP1600-C001
+	Vendor rev                                : A2
+	Vendor SN                                 : MT1234VS01234

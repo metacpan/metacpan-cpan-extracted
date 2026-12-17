@@ -29,7 +29,7 @@ use XAO::Objects;
 use base XAO::Objects->load(objname => 'FS::Glue::Base_MySQL');
 
 use vars qw($VERSION);
-$VERSION=(0+sprintf('%u.%03u',(q$Id: MySQL_DBI.pm,v 2.12 2007/05/09 21:03:09 am Exp $ =~ /\s(\d+)\.(\d+)\s/))) || die "Bad VERSION";
+$VERSION='2.012';
 
 ###############################################################################
 

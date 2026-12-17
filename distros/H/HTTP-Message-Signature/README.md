@@ -63,11 +63,18 @@ This module supports verifying HTTP Message Signatures (RFC 9421), notably those
 
 # RECENT CHANGES
 
-Changes for version v0.2.3 (2026-12-14)
+Changes for version v0.2.4 (2026-12-16)
 
-- Bug Fixes
-    - Remove unused prerequisite.
-    - Specify minimum version of Crypt::Digest.
+- Security
+    - The check\_expires option always checked the expiration for the default signature label. (CVE-2026-154241)
+    - The field names were not validated as strings or tokens. (CVE-2026-154240)
+    - The options hashref was modified by the check\_signature method, potentially overwriting state. (CVE-2026-154239)
+- Documentation
+    - Added SBOM.
+    - Added x\_security\_contact to the distribution metadata.
+- Tests
+    - Disabled the META.yml author tests, since they can only test up to version 1.4 of the spec.
+    - Updated the file portability tests to allow the SBOM.
 
 See the `Changes` file for more details.
 

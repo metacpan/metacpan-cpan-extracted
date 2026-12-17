@@ -5,7 +5,7 @@ use warnings;
 use Exporter                                  qw(import);
 use POSIX                                     qw(asin sinh cosh atan ldexp);
 use Math::RiceMath::EllipticModular::Complete qw(ellipf ellipe_incomplete ellipe ellipk);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(jacobi_sn_cn_dn jacobi_sn jacobi_cn jacobi_dn jacobi_sn_cn_dn_any_m
     jacobi_sn_any_m jacobi_cn_any_m jacobi_dn_any_m jacobi_am jacobi_arcsn jacobi_arccn
     jacobi_arcdn jacobi_epsilon jacobi_zeta);

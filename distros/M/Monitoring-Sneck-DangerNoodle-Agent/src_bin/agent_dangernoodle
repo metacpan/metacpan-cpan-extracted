@@ -1,0 +1,85 @@
+#!perl
+
+=head1 NAME
+
+agent_dangernoodle - DangerNoodle agent
+
+=head1 SYNOPSIS
+
+agent_dangernoodle [B<-b> <base dir>] register B<-e> <endpoint> B<-k> <registration key> B<-s> <slug> B<-g> <group> B<-i> <instance> [B<-a> <api key>] [B<-r>] [B<--i-know-http-is-insecure>]
+
+agent_dangernoodle [B<-b> <base dir>] daemon
+
+agent_dangernoodle [B<-b> <base dir>] deploy [B<-n>] [B<-f>] [B<--rc> <rc>] [B<--bin> <path>] [B<--no-enable>] [B<--no-start>] [B<--keep-signed-jobs>] [B<--keep-cron-runs>] [B<--keep-template-runs>]
+
+agent_dangernoodle [B<-b> <base dir>] status [B<-p>]
+
+agent_dangernoodle [B<-b> <base dir>] once
+
+agent_dangernoodle [B<-b> <base dir>] selftest
+
+agent_dangernoodle [B<-b> <base dir>] inventory [B<-p>]
+
+agent_dangernoodle [B<-b> <base dir>] sneck [B<-p>]
+
+agent_dangernoodle fatpack [B<-o> <output>] [B<-I> <dir>]... [B<--min-perl> <version>]
+
+agent_dangernoodle help [<command>]
+
+=head1 DESCRIPTION
+
+The agent for L<Monitoring::Sneck::DangerNoodle>. Register it once, then
+run C<agent_dangernoodle daemon>.
+
+- register :: Register with the endpoint and write the state file.
+
+- daemon :: Run the agent in the foreground.
+
+- deploy :: Install, enable, and start the service. On OpenWrt,
+B<--keep-signed-jobs>, B<--keep-cron-runs>, and B<--keep-template-runs>
+keep those files over reboots.
+
+- status :: Show the state, minus API keys.
+
+- once :: Poll once and run any ready tasks.
+
+- selftest :: Ping the endpoint and collect a basic inventory, sending
+nothing, to check the agent works.
+
+- inventory :: Print the inventory as JSON, or with B<-p> send it now.
+
+- sneck :: Show the sneck cache's age and when it was last sent, or with
+B<-p> send it now.
+
+- fatpack :: Build a single file agent_dangernoodle.
+
+Use C<agent_dangernoodle help $command> for the options of each.
+
+=head1 GLOBAL OPTIONS
+
+=head2 -b <base dir>
+
+The base dir, holding the state file, temp dirs, and results waiting
+to be uploaded. Defaults to C<DANGERNOODLE_AGENT_BASE_DIR> or
+/var/db/dangernoodle_agent.
+
+=head1 EXAMPLES
+
+    DANGERNOODLE_REGISTRATION_KEY=... agent_dangernoodle register \
+        -e https://dn.example.org:5443 -s www -g web -i web-01
+
+    agent_dangernoodle status -p
+
+    agent_dangernoodle daemon
+
+=head1 SEE ALSO
+
+L<Monitoring::Sneck::DangerNoodle::Agent>
+
+=cut
+
+use strict;
+use warnings;
+use Monitoring::Sneck::DangerNoodle::Agent::App;
+
+Monitoring::Sneck::DangerNoodle::Agent::App->run;

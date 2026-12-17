@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 use overload
     q{""}    => sub { my ($self) = @_; return $self->message },

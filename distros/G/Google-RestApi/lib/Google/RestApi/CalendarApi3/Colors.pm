@@ -1,6 +1,6 @@
 package Google::RestApi::CalendarApi3::Colors;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use Google::RestApi::Setup;
 
@@ -86,7 +86,7 @@ Returns the parent CalendarApi3 object.
 
 =item
 
-Robin Murray mvsjes@cpan.org
+Robin Murray nibor.yarrum+cpan@gmail.com
 
 =back
 

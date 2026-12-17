@@ -4,7 +4,7 @@ use warnings;
 use PPI;
 use Scalar::Util 'refaddr';
 use Exporter 'import';
-our $VERSION = '0.12';
+our $VERSION = '0.15';
 our @EXPORT_OK = qw(
     process process_deps minify_file name_gen needs_space
     module_deps collect_bundle_globals
@@ -39,6 +39,12 @@ sub needs_space {
     # bareword negation ("Ambiguous use of -WORD resolved as -&WORD()").
     # Keep the space after a minus that preceded a word.
     return 1 if $lc eq '-' && $rc =~ /^[A-Za-z_]/;
+    # The number lexer is greedy: `1 . "x"` glued is the float `1.` followed
+    # by a string ("String found where operator expected").
+    return 1 if $lr =~ /Number/ && $rc =~ /^\./;
+    # `"x" . .5` glued turns the concat and the float into the range op
+    # `"x"..5`, which still parses, so it changes meaning silently.
+    return 1 if $lc =~ /^\.{1,3}\z/ && $rc =~ /^\./;
     return 0;
 }
 
@@ -207,6 +213,10 @@ sub _sub_word_context {
     if ($qualified) {
         return 1 if $prev && $prev->content eq 'sub';
         return 1 if $prev && $prev->content eq '&';
+        # `$o->Pkg::meth` with or without parens calls exactly Pkg::meth
+        # (no dispatch), so the tail follows the rename; a name reached
+        # through SUPER:: is frozen, so it has no map entry to apply.
+        return 1 if $prev && $prev->content eq '->';
         return 1 if $next && $next->isa('PPI::Structure::List');
         return 0;
     }
@@ -706,7 +716,17 @@ sub _record_word_site {
                    || $st->isa('PPI::Statement::Package'));
     return if $tok->parent && $tok->parent->isa('PPI::Structure::Subscript');
     my $prev = _prev_sig_sib($tok);
-    return if $prev && ($prev->content eq '->' || $prev->content eq 'sub');
+    if ($prev && $prev->content eq '->') {
+        # A qualified method call (`$o->Pkg::meth`, `$o->SUPER::meth`) names
+        # the sub through a package, so it counts as a qualified site —
+        # SUPER:: freezes the name, since @ISA resolves it only at run time.
+        # A plain method name leaves no evidence (its literal receiver is
+        # recorded when the receiver's own word is seen).
+        push @$sites, ['qual', substr($1, 0, -2), $2]
+            if $c =~ /^((?:[A-Za-z_]\w*::)+)([A-Za-z_]\w*)$/;
+        return;
+    }
+    return if $prev && $prev->content eq 'sub';
     my $next = _next_sig_sib($tok);
     if ($next && $next->isa('PPI::Token::Operator') && $next->content eq '->') {
         # Literal receiver: record the method against the class.
@@ -910,22 +930,25 @@ sub _apply_renames {
     while ($tok) {
         my $ref = ref($tok);
 
-        if (%submap && $ref eq 'PPI::Token::Symbol'
-         && $tok->content =~ /^&((?:[A-Za-z_]\w*::)*)([A-Za-z_]\w*)$/) {
-            # &name / &Pkg::name / \&Pkg::name are direct sub references.
-            if (defined(my $new = $submap{$2})) {
-                $tok->set_content('&' . $1 . $new);
-            }
-        } elsif (%submap && $ref eq 'PPI::Token::Symbol'
-                 && $tok->content =~ /^\*((?:[A-Za-z_]\w*::)*)([A-Za-z_]\w*)$/
-                 && defined($submap{$2})) {
-            # A glob named like a mapped sub (*alias = \&sub, *CONST = $code,
+        if ((%submap || $mods->{pkgs}) && $ref eq 'PPI::Token::Symbol'
+         && $tok->content =~ /^([&*])((?:[A-Za-z_]\w*::)*)([A-Za-z_]\w*)$/) {
+            # &name / &Pkg::name / \&Pkg::name are direct sub references.  A
+            # glob named like a mapped sub (*alias = \&sub, *CONST = $code,
             # local *name) is renamed in step with the calls, so the sub it
-            # installs and every caller agree.  A data alias (*g = \@arr) is
-            # left alone.
-            if ((_glob_assign_kind($tok) // '') ne 'data') {
-                $tok->set_content('*' . $1 . $submap{$2});
+            # installs and every caller agree; a data alias (*g = \@arr)
+            # keeps its name.  The package qualifier follows the module
+            # rename either way, like any other Pkg:: reference.
+            my ($sigil, $qual, $base) = ($1, $2, $3);
+            if ($mods->{pkgs} && length $qual) {
+                (my $pkg = $qual) =~ s/::\z//;
+                my $ren = rename_module_name($pkg, $mods);
+                $qual = $ren . '::' if defined $ren && $ren ne $pkg;
             }
+            my $new = $submap{$base};
+            undef $new if defined $new && $sigil eq '*'
+                && (_glob_assign_kind($tok) // '') eq 'data';
+            my $rebuilt = $sigil . $qual . (defined $new ? $new : $base);
+            $tok->set_content($rebuilt) if $rebuilt ne $tok->content;
         } elsif (($rename_vars || $gmap || $mods->{pkgs}) && ($ref eq 'PPI::Token::Symbol' || $ref eq 'PPI::Token::ArrayIndex')) {
             my ($sigil, $name) = $tok->content =~ /^((?:\$#|[\$\@\%]))(.+)$/ or do {
                 $tok = $tok->next_token; next;
@@ -1727,7 +1750,8 @@ sub collect_bundle_globals {
     if (ref $args[-1] eq 'HASH') { %opts = %{ pop @args } }
     my @sources = @args;
     my (%globals, %lexicals, %in_string, %in_string_word, %subs, %words, %pkgs,
-        %data_globs, %xs_pkgs, %mod_in_string, %sub_defs, @sub_sites, %sub_protocol);
+        %data_globs, %xs_pkgs, %mod_in_string, %sub_defs, @sub_sites,
+        %sub_protocol, %used_mods);
     for my $src (@sources) {
         next unless defined $src;
         my $doc = PPI::Document->new(\$src) or next;
@@ -1738,17 +1762,36 @@ sub collect_bundle_globals {
         _collect_sub_sites($doc, \%sub_defs, \@sub_sites, \%sub_protocol,
                            $opts{rename_exports});
         $xs_pkgs{$_} = 1 for _xs_packages($doc);
+        for my $inc (@{ $doc->find('PPI::Statement::Include') || [] }) {
+            $used_mods{ $inc->module } = 1
+                if $inc->type eq 'use' && defined $inc->module && length $inc->module;
+        }
+    }
+    # Names that modules OUTSIDE the bundle export into bundled packages
+    # (`use Curses;` where Curses stays out as XS): they appear nowhere in
+    # the bundled source, yet a method renamed onto one of them is shadowed
+    # by the import at dispatch time.  The caller's foreign_exports callback
+    # looks those exports up — that takes loading the module, which pure
+    # source analysis cannot do.
+    my %avoid;
+    if (my $fx = $opts{foreign_exports}) {
+        my @foreign = sort grep { !$pkgs{$_} } keys %used_mods;
+        %avoid = map { $_ => 1 } $fx->(@foreign) if @foreign;
     }
     # Freeze sub names whose references can resolve outside the bundle
     # (decided against the full pre-prune package list: XS packages are still
     # bundled code).
     my $sub_frozen = _sub_freeze_set(\%sub_defs, \@sub_sites, \%pkgs, \%sub_protocol);
     # An XS module finds its compiled code by package name, so it and every
-    # package under it keep their names.
+    # package under it keep their names.  So does a module the caller names
+    # in keep_module_names (slimpack --include: the script loads it by a
+    # name built at run time, which no rewrite can follow).
+    my %keep_pkg = (%xs_pkgs,
+        map { $_ => 1 } @{ $opts{keep_module_names} || [] });
     for my $p (keys %pkgs) {
-        delete $pkgs{$p} if grep { $p eq $_ || index($p, "${_}::") == 0 } keys %xs_pkgs;
+        delete $pkgs{$p} if grep { $p eq $_ || index($p, "${_}::") == 0 } keys %keep_pkg;
     }
-    my @disallowed = (keys %lexicals, keys %in_string);
+    my @disallowed = (keys %lexicals, keys %in_string, keys %avoid);
     my %disallowed = map { $_ => 1 } @disallowed;
     my %map;
     my $counter = 0;
@@ -1772,7 +1815,8 @@ sub collect_bundle_globals {
         next if $data_globs{$name};
         next if $sub_frozen->{$name};
         my $short;
-        do { $short = name_gen($scounter++) } while _sub_short_taken($short, \%words);
+        do { $short = name_gen($scounter++) }
+            while _sub_short_taken($short, \%words) || $avoid{$short};
         $subs_map{$name} = $short;
     }
     # Module-rename struct: every namespace component of a declared bundled
@@ -1992,7 +2036,7 @@ App::SlimPacker::Minify - PPI-based Perl source minifier and bundle-aware renami
 
 =head1 VERSION
 
-Version 0.12
+Version 0.15
 
 =head1 SYNOPSIS
 

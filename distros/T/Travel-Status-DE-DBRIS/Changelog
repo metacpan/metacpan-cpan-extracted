@@ -1,3 +1,8 @@
+Travel::Status::DE::DBRIS 0.41 - Wed Dec 16 2026
+
+    * Send a simple cookie header with bahn.de requests
+    * Update rolling stock models and train names
+
 Travel::Status::DE::DBRIS 0.40 - Sat Nov 14 2026
 
     * Work around latest Akamai BMP adjustments

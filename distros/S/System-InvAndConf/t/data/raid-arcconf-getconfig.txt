@@ -1,0 +1,168 @@
+Controllers found: 1
+----------------------------------------------------------------------
+Controller information
+----------------------------------------------------------------------
+   Controller Status                          : Optimal
+   Controller Mode                            : RAID (Expose RAW)
+   Channel description                        : SAS/SATA
+   Controller Model                           : Adaptec ASR8805
+   Controller Serial Number                   : 7A451234ABC
+   Controller World Wide Name                 : 50000D1100000000
+   Physical Slot                              : 4
+   Temperature                                : 53 C/ 127 F (Normal)
+   Installed memory                           : 1024 MB
+   Copyback                                   : Disabled
+   Background consistency check               : Idle
+   Defunct disk drive count                   : 0
+   Logical devices/Failed/Degraded            : 2/0/1
+   PCI Address (Domain:Bus:Device:Function)   : 0:5:0:0
+   --------------------------------------------------------
+   Controller Version Information
+   --------------------------------------------------------
+   BIOS                                       : 7.5-0 (32033)
+   Firmware                                   : 7.5-0 (32033)
+   Driver                                     : 1.2-1 (50792)
+   Boot Flash                                 : 7.5-0 (32033)
+   --------------------------------------------------------
+   Controller Cache Backup Unit Information
+   --------------------------------------------------------
+   Overall Backup Unit Status                 : Ready
+   Backup unit Type                           : AFM-700
+   Supercap Status                            : Not Applicable
+
+----------------------------------------------------------------------
+Logical device information
+----------------------------------------------------------------------
+Logical Device number 0
+   Logical Device name                        : root
+   Block Size of member drives                : 512 Bytes
+   RAID level                                 : 1
+   Unique Identifier                          : 0A1B2C3D
+   Status of Logical Device                   : Optimal
+   Size                                       : 285686 MB
+   Parity space                               : 285696 MB
+   Interface Type                             : Serial Attached SCSI
+   Device Type                                : HDD
+   Read-cache setting                         : Enabled
+   Read-cache status                          : On
+   Write-cache setting                        : Enabled (write-back) when protected by battery/ZMM
+   Write-cache status                         : On
+   Partitioned                                : Yes
+   Protected by Hot-Spare                     : No
+   Bootable                                   : Yes
+   Failed stripes                             : No
+   Power settings                             : Disabled
+   Disk Name                                  : /dev/sda (Disk0) (Bus: 1, Target: 0, Lun: 0)
+   --------------------------------------------------------
+   Logical Device segment information
+   --------------------------------------------------------
+   Group 0, Segment 0                         : Present (Controller:1,Enclosure:0,Slot:0)             S0N1ABCD
+   Group 0, Segment 1                         : Present (Controller:1,Enclosure:0,Slot:1)             S0N1ABCE
+
+Logical Device number 1
+   Logical Device name                        : data
+   RAID level                                 : 5
+   Status of Logical Device                   : Degraded
+   Size                                       : 1143488 MB
+   Write-cache setting                        : Enabled (write-back) when protected by battery/ZMM
+   Write-cache status                         : Off
+   Disk Name                                  : /dev/sdb (Disk1) (Bus: 1, Target: 1, Lun: 0)
+   --------------------------------------------------------
+   Logical Device segment information
+   --------------------------------------------------------
+   Group 0, Segment 0                         : Present (Controller:1,Enclosure:0,Slot:2)             S0N1ABCF
+   Group 0, Segment 1                         : Missing
+   Group 0, Segment 2                         : Rebuilding (Controller:1,Enclosure:0,Slot:4)          S0N1ABCH
+
+
+----------------------------------------------------------------------
+Physical Device information
+----------------------------------------------------------------------
+      Channel #0:
+         Device #0
+            Device is a Hard drive
+            State                              : Online
+            Block Size                         : 512 Bytes
+            Supported                          : Yes
+            Programmed Max Speed               : SAS 12.0 Gb/s
+            Transfer Speed                     : SAS 12.0 Gb/s
+            Reported Channel,Device(T:L)       : 0,0(0:0)
+            Reported Location                  : Enclosure 0, Slot 0
+            Reported ESD(T:L)                  : 2,0(0:0)
+            Vendor                             : SEAGATE
+            Model                              : ST300MM0008
+            Firmware                           : TT31
+            Serial number                      : S0N1ABCD
+            World-wide name                    : 5000C500AAAA0001
+            Total Size                         : 286102 MB
+            Write Cache                        : Disabled (write-through)
+            S.M.A.R.T.                         : No
+            S.M.A.R.T. warnings                : 0
+            SSD                                : No
+         Device #1
+            Device is a Hard drive
+            State                              : Online
+            Transfer Speed                     : SAS 12.0 Gb/s
+            Reported Channel,Device(T:L)       : 0,1(1:0)
+            Reported Location                  : Enclosure 0, Slot 1
+            Vendor                             : SEAGATE
+            Model                              : ST300MM0008
+            Firmware                           : TT31
+            Serial number                      : S0N1ABCE
+            World-wide name                    : 5000C500AAAA0002
+            Total Size                         : 286102 MB
+            S.M.A.R.T.                         : Yes
+            SSD                                : No
+         Device #2
+            Device is a Hard drive
+            State                              : Online
+            Transfer Speed                     : SAS 12.0 Gb/s
+            Reported Channel,Device(T:L)       : 0,2(2:0)
+            Reported Location                  : Enclosure 0, Slot 2
+            Vendor                             : SEAGATE
+            Model                              : ST600MM0008
+            Firmware                           : TT31
+            Serial number                      : S0N1ABCF
+            World-wide name                    : 5000C500AAAA0003
+            Total Size                         : 572325 MB
+            S.M.A.R.T.                         : No
+            SSD                                : No
+         Device #3
+            Device is a Hard drive
+            State                              : Rebuilding
+            Transfer Speed                     : SAS 12.0 Gb/s
+            Reported Channel,Device(T:L)       : 0,4(4:0)
+            Reported Location                  : Enclosure 0, Slot 4
+            Vendor                             : SEAGATE
+            Model                              : ST600MM0008
+            Firmware                           : TT31
+            Serial number                      : S0N1ABCH
+            World-wide name                    : 5000C500AAAA0005
+            Total Size                         : 572325 MB
+            S.M.A.R.T.                         : No
+            SSD                                : No
+         Device #4
+            Device is a Hard drive
+            State                              : Ready
+            Transfer Speed                     : SATA 6.0 Gb/s
+            Reported Channel,Device(T:L)       : 0,5(5:0)
+            Reported Location                  : Enclosure 0, Slot 5
+            Vendor                             : ATA
+            Model                              : Samsung SSD 860
+            Firmware                           : RVT0
+            Serial number                      : S3Z1NB0K712345
+            World-wide name                    : 5002538E40000001
+            Total Size                         : 238475 MB
+            S.M.A.R.T.                         : No
+            SSD                                : Yes
+         Device #5
+            Device is an Enclosure services device
+            Reported Channel,Device(T:L)       : 2,0(0:0)
+            Enclosure ID                       : 0
+            Type                               : SES2
+            Vendor                             : ADAPTEC
+            Model                              : Virtual SGPIO
+            Firmware                           : 0001
+            Status of Enclosure services device
+
+Command completed successfully.

@@ -5,7 +5,7 @@ use warnings;
 
 use parent -norequire, 'Math::RiceMath::Sequences::Error';
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 sub message { my ($self) = @_; return "no value: $self->{reason}" }
 

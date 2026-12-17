@@ -1,21 +1,18 @@
 #!/usr/bin/env perl
-# -----------------------------------------------------------------------
-# example_abuse_check.pl  --  demonstrate Email::Abuse::Investigator
-#
-# Usage:
-#   perl example_abuse_check.pl spam.eml
-#   perl example_abuse_check.pl < spam.eml
-# -----------------------------------------------------------------------
+# abuse_check - analyse one spam email and print an abuse report.
+# The documentation is at the end of this file.
 use 5.010;
 
 use strict;
 use warnings;
-use autodie qw(:all);
+use autodie;
 
 use utf8;
 use open qw(:std :encoding(UTF-8));
-use lib '.';					# find Email/Abuse/Investigator.pm nearby
+use Pod::Usage qw(pod2usage);
 use Email::Abuse::Investigator;
+
+pod2usage(-exitval => 0, -verbose => 2) if(@ARGV && $ARGV[0] =~ /\A(?:-h|--help)\z/);
 
 # ---- Read the raw email ------------------------------------------------
 my $raw;
@@ -72,3 +69,52 @@ if (@contacts) {
 }
 
 exit 0;
+
+__END__
+
+=head1 NAME
+
+abuse_check - analyse a spam email and print an abuse report
+
+=head1 SYNOPSIS
+
+    abuse_check spam.eml
+    abuse_check < spam.eml
+    abuse_check --help
+
+=head1 DESCRIPTION
+
+Reads one raw RFC 2822 message from the named file, or from standard input,
+and prints the full analyst report from L<Email::Abuse::Investigator>,
+followed by the report text to send and the addresses to send it to.
+Nothing is sent: use C<submit_abuse_report> for that.
+
+It makes DNS, WHOIS and RDAP queries, and prints progress on standard error.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<-h>, B<--help>
+
+Show this documentation.
+
+=back
+
+=head1 EXIT STATUS
+
+0 when the message was analysed.  Non-zero when the file cannot be used or no
+message was given.
+
+=head1 AUTHOR
+
+Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 LICENCE AND COPYRIGHT
+
+Copyright 2026 Nigel Horne.
+
+This program is released under the GNU General Public License, version 2
+(gpl_2), as in the F<LICENSE> file.
+
+=cut

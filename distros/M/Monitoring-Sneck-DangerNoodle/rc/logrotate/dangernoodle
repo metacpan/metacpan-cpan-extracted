@@ -1,0 +1,31 @@
+# DangerNoodle log rotation for logrotate, for use with
+# ../rsyslog/dangernoodle.conf or ../syslog-ng/dangernoodle.conf. Copy to
+# /etc/logrotate.d/dangernoodle_server, not dangernoodle, which the
+# agent writes for a logging var with rotate.
+#
+# The postrotate is for rsyslog on Debian. For syslog-ng, use
+# "invoke-rc.d syslog-ng reload > /dev/null" instead.
+
+/var/log/dangernoodle/audit.log {
+	daily
+	rotate 90
+	compress
+	delaycompress
+	missingok
+	notifempty
+	postrotate
+		/usr/lib/rsyslog/rsyslog-rotate
+	endscript
+}
+
+/var/log/dangernoodle/dangernoodle.log {
+	daily
+	rotate 14
+	compress
+	delaycompress
+	missingok
+	notifempty
+	postrotate
+		/usr/lib/rsyslog/rsyslog-rotate
+	endscript
+}

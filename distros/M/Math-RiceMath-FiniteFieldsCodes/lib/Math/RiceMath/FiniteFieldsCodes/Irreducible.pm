@@ -6,7 +6,7 @@ use Math::BigInt;
 use List::Util                               qw(max);
 use Math::RiceMath::FiniteFieldsCodes::Poly  ();
 use Math::RiceMath::FiniteFieldsCodes::Field qw(is_prime);
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(is_irreducible order_of_x is_primitive first_irreducible first_primitive count_irreducible count_primitive);
 my $ERROR = "Math::RiceMath::FiniteFieldsCodes::Error::";

@@ -28,6 +28,7 @@ use Template::Base;
 use Template::Config;
 use Template::Constants;
 use Template::Exception;
+use Template::Stash;
 use Scalar::Util 'blessed';
 
 use constant DOCUMENT         => 'Template::Document';
@@ -35,7 +36,7 @@ use constant EXCEPTION        => 'Template::Exception';
 use constant BADGER_EXCEPTION => 'Badger::Exception';
 use constant MSWin32          => $^O eq 'MSWin32';
 
-our $VERSION = '3.106';
+our $VERSION = '3.107';
 our $DEBUG   = 0 unless defined $DEBUG;
 our $DEBUG_FORMAT = "\n## \$file line \$line : [% \$text %] ##\n";
 our $VIEW_CLASS   = 'Template::View';
@@ -109,18 +110,20 @@ sub template {
 
         # now it's time to ask the providers, so we look to see if any
         # prefix is specified to indicate the desired provider set.
-        if (MSWin32) {
-            # let C:/foo through
-            $prefix = $1 if $shortname =~ s/^(\w{2,})://o;
-        }
-        else {
-            $prefix = $1 if $shortname =~ s/^(\w+)://;
-        }
+        if (%{ $self->{ PREFIX_MAP } }) {
+            if (MSWin32) {
+                # let C:/foo through
+                $prefix = $1 if $shortname =~ s/^(\w{2,})://o;
+            }
+            else {
+                $prefix = $1 if $shortname =~ s/^(\w+)://;
+            }
 
-        if (defined $prefix) {
-            $providers = $self->{ PREFIX_MAP }->{ $prefix }
-            || return $self->throw( Template::Constants::ERROR_FILE,
-                                    "no providers for template prefix '$prefix'");
+            if (defined $prefix) {
+                $providers = $self->{ PREFIX_MAP }->{ $prefix }
+                || return $self->throw( Template::Constants::ERROR_FILE,
+                                        "no providers for template prefix '$prefix'");
+            }
         }
     }
     $providers = $self->{ PREFIX_MAP }->{ default }
@@ -348,9 +351,15 @@ sub process {
             }
 
             if (ref $compiled eq 'CODE') {
+                # a template-made CODE ref ([% \foo %], MACRO) is not a
+                # compiled template and never receives the context
+                $self->throw(
+                    Template::Constants::ERROR_FILE,
+                    'invalid template reference: variable or macro'
+                ) if Template::Stash::is_variable_code($compiled);
                 $tmpout = &$compiled($self);
             }
-            elsif (ref $compiled) {
+            elsif (blessed($compiled) && $compiled->isa(DOCUMENT)) {
                 $tmpout = $compiled->process($self);
             }
             else {
@@ -436,12 +445,14 @@ sub insert {
     FILE: foreach $file (@$files) {
         my $name = $file;
 
-        if (MSWin32) {
-            # let C:/foo through
-            $prefix = $1 if $name =~ s/^(\w{2,})://o;
-        }
-        else {
-            $prefix = $1 if $name =~ s/^(\w+)://;
+        if (%{ $self->{ PREFIX_MAP } }) {
+            if (MSWin32) {
+                # let C:/foo through
+                $prefix = $1 if $name =~ s/^(\w{2,})://o;
+            }
+            else {
+                $prefix = $1 if $name =~ s/^(\w+)://;
+            }
         }
 
         if (defined $prefix) {

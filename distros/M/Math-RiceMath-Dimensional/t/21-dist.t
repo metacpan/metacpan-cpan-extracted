@@ -71,7 +71,7 @@ subtest 'Given the dist, when built outside the tree, then distcheck and the tar
     run_command( $^X,   'Makefile.PL' );
     run_command( $make, '-j', '2', 'distcheck' );
     run_command( $make, '-j', '2', 'distmeta' );
-    my $metadata  = CPAN::Meta->load_file('Math-RiceMath-Dimensional-v0.1.1/META.json');
+    my $metadata  = CPAN::Meta->load_file('Math-RiceMath-Dimensional-v0.1.2/META.json');
     my $data      = $metadata->as_struct;
     my $validator = CPAN::Meta::Validator->new($data);
     ok( $validator->is_valid, 'META.json validates against meta-spec 2' );
@@ -89,7 +89,7 @@ subtest 'Given the dist, when built outside the tree, then distcheck and the tar
     );
     run_command( $make, '-j', '2', 'dist' );
     my @archives = glob '*.tar.gz';
-    is( \@archives, ['Math-RiceMath-Dimensional-v0.1.1.tar.gz'], 'strict-version tarball' );
+    is( \@archives, ['Math-RiceMath-Dimensional-v0.1.2.tar.gz'], 'strict-version tarball' );
 
     if (@archives) {
         my $tar = Archive::Tar->new( $archives[0], 1 );
@@ -104,7 +104,7 @@ subtest 'Given the dist, when built outside the tree, then distcheck and the tar
         my $unpack = tempdir( 'dimensional-unpack-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
         chdir $unpack or croak "Cannot enter unpack directory: $!";
         ok( $tar->extract, 'tarball extracts outside the checkout' );
-        chdir 'Math-RiceMath-Dimensional-v0.1.1' or croak "Cannot enter unpacked dist: $!";
+        chdir 'Math-RiceMath-Dimensional-v0.1.2' or croak "Cannot enter unpacked dist: $!";
         run_command( $^X, 'Makefile.PL' );
         local $ENV{HARNESS_OPTIONS} = 'j2';
         run_command( $make, '-j', '2', 'test' );

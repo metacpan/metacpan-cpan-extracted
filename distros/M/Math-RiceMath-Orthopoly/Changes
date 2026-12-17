@@ -1,0 +1,9 @@
+Revision history for Math-RiceMath-Orthopoly
+
+v0.1.2
+    - The version follows the Rust crate 0.1.2. No change to the functions.
+
+v0.1.1
+    - First CPAN release.
+    - The loader finds the native library on Linux, macOS and Windows.
+    - Strict version string and full CPAN metadata.

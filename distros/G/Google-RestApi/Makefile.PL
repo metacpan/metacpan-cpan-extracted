@@ -9,7 +9,7 @@ use Module::Metadata;
 # the contents of the Makefile that is written.
 WriteMakefile(
     NAME              => 'Google::RestApi',
-    AUTHOR            => 'Robin Murray <mvsjes@cpan.org>',
+    AUTHOR            => 'Robin Murray <nibor.yarrum+cpan@gmail.com>',
     ABSTRACT_FROM     => 'lib/Google/RestApi.pm',
     VERSION_FROM      => 'lib/Google/RestApi.pm',
     MIN_PERL_VERSION  => '5.024000',

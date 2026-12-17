@@ -1,0 +1,14 @@
+  # Enc# Slot#   ModelName                        Capacity  Usage
+===============================================================================
+  1  01  Slot#1  N.A.                                0.0GB  N.A.
+  9  02  Slot#1  WDC WD2003FYYS-02W0B0            2000.4GB  Raid Set # 000
+ 10  02  Slot#2  WDC WD2003FYYS-02W0B0            2000.4GB  Raid Set # 000
+ 11  02  Slot#3  WDC WD2003FYYS-02W0B0            2000.4GB  Raid Set # 000
+ 12  02  Slot#4  WDC WD2003FYYS-02W0B0            2000.4GB  Raid Set # 000
+ 13  02  Slot#5  ST2000NM0033-9ZM175              2000.4GB  Raid Set # 001
+ 14  02  Slot#6  ST2000NM0033-9ZM175              2000.4GB  Raid Set # 001
+ 15  02  Slot#7  ST2000NM0033-9ZM175              2000.4GB  HotSpare[Global]
+ 16  02  Slot#8  ST2000NM0033-9ZM175              2000.4GB  Free
+ 17  02  Slot#9  ST2000NM0033-9ZM175              2000.4GB  Failed
+===============================================================================
+GuiErrMsg<0x00>: Success.

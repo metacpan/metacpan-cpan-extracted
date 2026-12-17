@@ -6,7 +6,7 @@ use warnings;
 use Math::BigInt;
 use Math::RiceMath::Dimensional::Error;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 my $E    = 'Math::RiceMath::Dimensional::Error';
 my @I64  = map { Math::BigInt->new($_) } '-9223372036854775808', '9223372036854775807';

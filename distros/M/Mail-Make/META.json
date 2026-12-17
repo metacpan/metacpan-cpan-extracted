@@ -30,17 +30,23 @@
             "ExtUtils::MakeMaker" : "0"
          }
       },
+      "develop" : {
+         "requires" : {
+            "HTTP::Promise" : "v0.8.0"
+         }
+      },
       "runtime" : {
          "requires" : {
             "Authen::SASL" : "2.2000",
             "Data::UUID" : "1.227",
+            "Email::Address::XS" : "1.06",
             "Encode" : "3.21",
             "Exporter" : "5.77",
             "File::Which" : "1.27",
             "IPC::Run" : "20250809.0",
             "MIME::Base64" : "3.16",
             "MIME::QuotedPrint" : "3.16",
-            "Module::Generic" : "v1.4.0",
+            "Module::Generic" : "v1.9.2",
             "Net::SMTP" : "3.06",
             "URI::Escape::XS" : "0.14",
             "bytes" : "0",
@@ -54,8 +60,14 @@
       },
       "test" : {
          "requires" : {
+            "Digest::MD5" : "2.59",
+            "Digest::SHA" : "6.04",
+            "IO::Socket::INET" : "1.55",
+            "POSIX" : "0",
             "Test::More" : "1.302162",
             "Test::Pod" : "1.52",
+            "URI" : "0",
+            "URI::file" : "0",
             "lib" : "0",
             "utf8" : "0"
          }
@@ -71,6 +83,6 @@
          "web" : "https://gitlab.com/deguest/Mail-Make"
       }
    },
-   "version" : "v0.23.0",
+   "version" : "v0.24.0",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

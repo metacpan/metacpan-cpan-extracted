@@ -1,0 +1,8 @@
+peer
+   wt tl st  next  poll          offset       delay      jitter
+192.0.2.21 from pool pool.ntp.org
+    1 10  2   26s   32s        -0.312ms    14.560ms     0.417ms
+192.0.2.22 from pool pool.ntp.org
+ *  1 10  2    7s   31s         0.051ms    16.303ms     0.324ms
+198.51.100.30 (ntp.example.com)
+    1 10  2   12s   33s         1.234ms    20.111ms     0.567ms

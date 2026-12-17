@@ -21,6 +21,7 @@ no_index:
     - inc
 requires:
   Clone: '0.39'
+  Crypt::URandom: '0.54'
   Digest::SHA: '5.47'
   Encode: '2.42'
   Error: '0.17'
@@ -30,5 +31,5 @@ requires:
   perl: '5.010001'
 resources:
   repository: git://github.com/amaltsev/XAO-Base.git
-version: '1.29'
+version: '1.31'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.011'

@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## JSON Schema Validator - ~/lib/JSON/Schema/Validate.pm
-## Version v0.9.2
+## Version v0.9.3
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2025/11/07
-## Modified 2026/11/28
+## Modified 2026/12/17
 ## All rights reserved
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
@@ -22,7 +22,7 @@ BEGIN
     use Scalar::Util qw( blessed looks_like_number reftype refaddr );
     use List::Util qw( first any all );
     use Encode ();
-    our $VERSION = 'v0.9.2';
+    our $VERSION = 'v0.9.3';
 };
 
 use v5.16.0;
@@ -391,12 +391,21 @@ sub register_builtin_formats
     my( $self ) = @_;
 
     local $@;
-    my $has_iso  = eval{ require DateTime::Format::ISO8601; 1 } ? 1 : 0;
-    my $has_tp   = eval{ require Time::Piece; 1 } ? 1 : 0;
-    my $has_dt   = eval{ require DateTime; 1 } ? 1 : 0;
-    my $has_idn  = eval{ require Net::IDN::Encode; 1 } ? 1 : 0;
-    # perl -MRegexp::Common=Email::Address -lE 'say $Regexp::Common::RE{Email}{Address}'
-    state $email_re = qr/\A(?:(?^u:(?:(?^u:(?>(?^u:(?^u:(?>(?^u:(?>(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*))|\.|\s*"(?^u:(?^u:[^\\"])|(?^u:\\(?^u:[^\x0A\x0D])))+"\s*))+))|(?>(?^u:(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*))|(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*"(?^u:(?^u:[^\\"])|(?^u:\\(?^u:[^\x0A\x0D])))*"(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*)))+))?)(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*<(?^u:(?^u:(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*(?^u:(?>[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+(?:\.[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+)*))(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*))|(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*"(?^u:(?^u:[^\\"])|(?^u:\\(?^u:[^\x0A\x0D])))*"(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*)))\@(?^u:(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*(?^u:(?>[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+(?:\.[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+)*))(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*))|(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*\[(?:\s*(?^u:(?^u:[^\[\]\\])|(?^u:\\(?^u:[^\x0A\x0D]))))*\s*\](?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*))))>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*)))|(?^u:(?^u:(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*(?^u:(?>[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+(?:\.[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+)*))(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*))|(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*"(?^u:(?^u:[^\\"])|(?^u:\\(?^u:[^\x0A\x0D])))*"(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*)))\@(?^u:(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*(?^u:(?>[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+(?:\.[^\x00-\x1F\x7F()<>\[\]:;@\\,."\s]+)*))(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*))|(?^u:(?>(?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*\[(?:\s*(?^u:(?^u:[^\[\]\\])|(?^u:\\(?^u:[^\x0A\x0D]))))*\s*\](?^u:(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))|(?>\s+))*)))))(?>(?^u:(?>\s*\((?:\s*(?^u:(?^u:(?>[^()\\]+))|(?^u:\\(?^u:[^\x0A\x0D]))|))*\s*\)\s*))*)))\z/;
+    my $has_idn = eval{ require Net::IDN::Encode; 1 } ? 1 : 0;
+
+    # Load each optional date backend only when a format actually needs it.
+    # Cache availability, not validation results, for the registered callbacks.
+    my %date_modules;
+    my $load_date_module = sub
+    {
+        my( $module ) = @_;
+        return( $date_modules{ $module } ) if( exists( $date_modules{ $module } ) );
+        my $file = $module;
+        $file =~ s{::}{/}g;
+        $file .= '.pm';
+        local $@;
+        return( $date_modules{ $module } = ( eval{ require $file; 1 } ? 1 : 0 ) );
+    };
 
     my %F;
 
@@ -405,51 +414,51 @@ sub register_builtin_formats
     {
         my( $s ) = @_;
         return(0) unless( defined( $s ) && !ref( $s ) );
+        my $has_dtl = $load_date_module->( 'DateTime::Lite' );
+        local $@;
 
-        # Preferred path when DateTime::Format::ISO8601 is available
-        if( $has_iso )
+        # Retain the ISO8601 parser as a fallback when DateTime::Lite is unavailable.
+        if( !$has_dtl && $load_date_module->( 'DateTime::Format::ISO8601' ) )
         {
             return( eval{ DateTime::Format::ISO8601->parse_datetime( $s ) ? 1 : 0 } ? 1 : 0 );
         }
 
         # YYYY-MM-DDThh:mm:ss[.fraction](Z|±hh:mm)
         return(0) unless( $s =~ /\A
-            (\d{4})-(\d{2})-(\d{2})      # date
+            ([0-9]{4})-([0-9]{2})-([0-9]{2})      # date
             T
-            (\d{2}):(\d{2}):(\d{2})      # time
-            (?:\.\d+)?                   # optional fraction
-            (?:Z|[+\-]\d{2}:\d{2})       # offset
+            ([0-9]{2}):([0-9]{2}):([0-9]{2})      # time
+            (?:\.[0-9]+)?                         # optional fraction
+            (Z|[+\-](?:[01][0-9]|2[0-3]):[0-5][0-9]) # offset
         \z/x );
 
-        my( $y, $m, $d, $H, $M, $S ) = ( $1, $2, $3, $4, $5, $6 );
+        my( $y, $m, $d, $H, $M, $S, $zone ) = ( $1, $2, $3, $4, $5, $6, $7 );
 
-        # Time::Piece is a core module (available since perl 5.10): use it first
-        if( $has_tp )
+        # Prefer DateTime::Lite and use the explicit offset, not the local timezone.
+        # An invalid value must not trigger loading a different backend.
+        if( $has_dtl )
         {
-            # strptime validates calendar correctness (e.g. rejects Feb 30)
-            # We feed it the bare datetime without offset/fraction (already captured above)
+            return( eval{ DateTime::Lite->new( year => $y, month => $m, day => $d,
+                hour => $H, minute => $M, second => $S, time_zone => ( $zone eq 'Z' ? 'UTC' : $zone ) ) ? 1 : 0 } ? 1 : 0 );
+        }
+
+        # Time::Piece is a core module (available since perl 5.10).
+        if( $load_date_module->( 'Time::Piece' ) )
+        {
+            # We feed it the bare datetime without offset/fraction (already captured above).
+            # Compare the result to reject dates normalised by strptime, such as February 30.
             my $bare = sprintf( '%04d-%02d-%02dT%02d:%02d:%02d', $y, $m, $d, $H, $M, $S );
-            return( eval{ Time::Piece->strptime( $bare, '%Y-%m-%dT%H:%M:%S' ); 1 } ? 1 : 0 );
+            return( eval{ Time::Piece->strptime( $bare, '%Y-%m-%dT%H:%M:%S' )->strftime( '%Y-%m-%dT%H:%M:%S' ) eq $bare } ? 1 : 0 );
         }
 
-        # Fall back to DateTime if available
-        if( $has_dt )
+        # Fall back to DateTime if available.
+        if( $load_date_module->( 'DateTime' ) )
         {
-            return( eval
-            {
-                DateTime->new(
-                    year   => $y,
-                    month  => $m,
-                    day    => $d,
-                    hour   => $H,
-                    minute => $M,
-                    second => $S
-                );
-                1
-            } ? 1 : 0 );
+            return( eval{ DateTime->new( year => $y, month => $m, day => $d,
+                hour => $H, minute => $M, second => $S ); 1 } ? 1 : 0 );
         }
 
-        # Last resort: the regex above was already sufficient for structural checks
+        # Last resort: the regex above was already sufficient for structural checks.
         return(1);
     };
 
@@ -457,22 +466,29 @@ sub register_builtin_formats
     {
         my( $s ) = @_;
         return(0) unless( defined( $s ) && !ref( $s ) );
-        return(0) unless( $s =~ /\A(\d{4})-(\d{2})-(\d{2})\z/ );
+        return(0) unless( $s =~ /\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/ );
         my( $y, $m, $d ) = ( $1, $2, $3 );
+        local $@;
 
-        # Time::Piece is core - prefer it
-        if( $has_tp )
+        # A date has no timezone. Avoid looking up the local timezone.
+        if( $load_date_module->( 'DateTime::Lite' ) )
         {
-            return( eval{ Time::Piece->strptime( $s, '%Y-%m-%d' ); 1 } ? 1 : 0 );
+            return( eval{ DateTime::Lite->new( year => $y, month => $m, day => $d, time_zone => 'floating' ) ? 1 : 0 } ? 1 : 0 );
         }
 
-        # Fall back to DateTime if available
-        if( $has_dt )
+        # Time::Piece is core. Reject dates silently normalised by strptime.
+        if( $load_date_module->( 'Time::Piece' ) )
+        {
+            return( eval{ Time::Piece->strptime( $s, '%Y-%m-%d' )->strftime( '%Y-%m-%d' ) eq $s } ? 1 : 0 );
+        }
+
+        # Fall back to DateTime if available.
+        if( $load_date_module->( 'DateTime' ) )
         {
             return( eval{ DateTime->new( year => $y, month => $m, day => $d ); 1 } ? 1 : 0 );
         }
 
-        # Last resort: structural regex already passed above
+        # Last resort: structural regex already passed above.
         return(1);
     };
 
@@ -480,19 +496,16 @@ sub register_builtin_formats
     {
         my( $s ) = @_;
         return(0) unless( defined( $s ) && !ref( $s ) );
-        if( $has_iso )
-        {
-            return eval{ DateTime::Format::ISO8601->parse_datetime( "1970-01-01T$s" ) ? 1 : 0 } ? 1 : 0;
-        }
-        return $s =~ /\A
-            (?:[01]\d|2[0-3])              # HH
+        # A time without a calendar date needs no date backend.
+        return( $s =~ /\A
+            (?:[01][0-9]|2[0-3])              # HH
             :
-            (?:[0-5]\d)                     # MM
+            (?:[0-5][0-9])                     # MM
             :
-            (?:[0-5]\d)                     # SS
-            (?:\.\d+)?                      # .fraction
-            (?:Z|[+\-](?:[01]\d|2[0-3]):[0-5]\d)?  # offset
-        \z/x ? 1 : 0;
+            (?:[0-5][0-9])                     # SS
+            (?:\.[0-9]+)?                      # .fraction
+            (?:Z|[+\-](?:[01][0-9]|2[0-3]):[0-5][0-9])?  # offset
+        \z/x ? 1 : 0 );
     };
 
     # Duration (RFC 3339 §5.6 / ISO 8601)
@@ -523,43 +536,51 @@ sub register_builtin_formats
             ? 1 : 0 );
     };
 
-    # Email / IDN email
-    # Plain email (ASCII) - unchanged
-    $F{'email'} = sub
+    # Email / IDN email: validate a bare mailbox without comments or folding whitespace.
+    # Atom characters and dot separators are disjoint, so matching is not exponential.
+    state $email_atom = qr/[A-Za-z0-9!#\$%&'*+\/=?^_`{|}~-]/;
+    state $idn_atom = qr/(?:$email_atom|[^\x00-\x7f])/;
+    my( $email_hostname, $email_ipv4, $email_ipv6 );
+    my $mailbox = sub
     {
-        my( $s ) = @_;
+        my( $s, $idn ) = @_;
         return(0) unless( defined( $s ) && !ref( $s ) );
-        return( $s =~ $email_re ? 1 : 0 );
-    };
+        return(0) if( $s =~ /[\p{C}\s]/u );
+        return(0) if( !$idn && $s =~ /[^\x00-\x7f]/ );
+        my $at = rindex( $s, '@' );
+        return(0) if( $at < 1 || $at == length( $s ) - 1 );
+        my $local = substr( $s, 0, $at );
+        my $domain = substr( $s, $at + 1 );
+        my $atom = $idn ? $idn_atom : $email_atom;
+        # Quoted local parts may contain escaped printable characters, but not whitespace.
+        return(0) unless( $local =~ /\A$atom++(?:\.$atom++)*+\z/u ||
+            $local =~ /\A"(?:[\x21\x23-\x5b\x5d-\x7e]|\\[\x21-\x7e]|[^\x00-\x7f])*+"\z/u );
 
-    # IDN email: punycode the domain, validate with same regex
-    $F{'idn-email'} = sub
-    {
-        my( $s ) = @_;
-        return(0) unless( defined( $s ) && !ref( $s ) );
-        return(0) unless( $s =~ /\A(.+)\@(.+)\z/s );  # keep local-part as-is (EAI allows UTF-8)
-        my( $local, $domain ) = ( $1, $2 );
-
-        if( $has_idn )
+        # Address literals use the same strict IP validators as the corresponding formats.
+        if( $domain =~ /\A\[(.*)\]\z/ )
         {
+            my $literal = $1;
+            if( $literal =~ /\AIPv6:(.*)\z/i )
+            {
+                my $address = $1;
+                return( $email_ipv6->( $address ) );
+            }
+            return( $email_ipv4->( $literal ) );
+        }
+        return(0) if( length( $domain ) > 253 );
+        if( $idn && $domain =~ /[^\x00-\x7f]/ )
+        {
+            return(0) unless( $has_idn );
             local $@;
             my $ascii = eval{ Net::IDN::Encode::domain_to_ascii( $domain ) };
             return(0) unless( defined( $ascii ) && length( $ascii ) );
-
-            my $candidate = "$local\@$ascii";
-            return( $candidate =~ $email_re ? 1 : 0 );
+            $domain = $ascii;
         }
-
-        # Fallback: if the domain already *looks* ASCII, validate directly
-        if( $domain =~ /\A[[:ascii:]]+\z/ )
-        {
-            my $candidate = "$local\@$domain";
-            return( $candidate =~ $email_re ? 1 : 0 );
-        }
-
-        # Without IDN module, fall back to permissive Unicode domain check + ASCII regex
-        return(0);
+        return(0) if( $domain =~ /\.\z/ );
+        return( $email_hostname->( $domain ) );
     };
+    $F{'email'} = sub{ return( $mailbox->( $_[0], 0 ) ); };
+    $F{'idn-email'} = sub{ return( $mailbox->( $_[0], 1 ) ); };
 
     # Hostnames
     $F{'hostname'} = sub
@@ -602,37 +623,37 @@ sub register_builtin_formats
     {
         my( $s ) = @_;
         return(0) unless( defined( $s ) && !ref( $s ) );
-        return $s =~ /\A
-            (25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.
-            (25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.
-            (25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.
-            (25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)
-        \z/x ? 1 : 0;
+        state $octet = qr/(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/;
+        return( $s =~ /\A(?:$octet\.){3}$octet\z/ ? 1 : 0 );
     };
 
+    my $ipv4 = $F{'ipv4'};
     $F{'ipv6'} = sub
     {
         my( $s ) = @_;
-        return(0) unless( defined( $s ) && !ref( $s ) );
-        return $s =~ /\A
-            (?: (?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}
-            |  (?:[0-9A-Fa-f]{1,4}:){1,7}:
-            |  (?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}
-            |  (?:[0-9A-Fa-f]{1,4}:){1,5}(?::[0-9A-Fa-f]{1,4}){1,2}
-            |  (?:[0-9A-Fa-f]{1,4}:){1,4}(?::[0-9A-Fa-f]{1,4}){1,3}
-            |  (?:[0-9A-Fa-f]{1,4}:){1,3}(?::[0-9A-Fa-f]{1,4}){1,4}
-            |  (?:[0-9A-Fa-f]{1,4}:){1,2}(?::[0-9A-Fa-f]{1,4}){1,5}
-            |  [0-9A-Fa-f]{1,4}:(?:(?::[0-9A-Fa-f]{1,4}){1,6})
-            |  :(?:(?::[0-9A-Fa-f]{1,4}){1,7}|:)
-            |  (?:[0-9A-Fa-f]{1,4}:){6}
-               (?:\d{1,3}\.){3}\d{1,3}
-            |  ::(?:[0-9A-Fa-f]{1,4}:){0,5}
-               (?:\d{1,3}\.){3}\d{1,3}
-            |  (?:[0-9A-Fa-f]{1,4}:){1,5}:
-               (?:\d{1,3}\.){3}\d{1,3}
-            )
-        \z/x ? 1 : 0;
+        return(0) unless( defined( $s ) && !ref( $s ) && length( $s ) <= 45 );
+        # An embedded IPv4 address occupies the final two hexadecimal groups.
+        if( index( $s, '.' ) != -1 )
+        {
+            my $colon = rindex( $s, ':' );
+            return(0) if( $colon < 0 );
+            return(0) unless( $ipv4->( substr( $s, $colon + 1 ) ) );
+            $s = substr( $s, 0, $colon + 1 ) . '0:0';
+        }
+        # A single compression marker must represent at least one omitted group.
+        my @halves = split( /::/, $s, -1 );
+        return(0) unless( @halves == 1 || @halves == 2 );
+        my $count = 0;
+        for my $half ( @halves )
+        {
+            next unless( length( $half ) );
+            my @groups = split( /:/, $half, -1 );
+            return(0) if( grep{ !/\A[0-9A-Fa-f]{1,4}\z/ } @groups );
+            $count += scalar( @groups );
+        }
+        return( @halves == 2 ? ( $count < 8 ? 1 : 0 ) : ( $count == 8 ? 1 : 0 ) );
     };
+    ( $email_hostname, $email_ipv4, $email_ipv6 ) = @F{qw( hostname ipv4 ipv6 )};
 
     # URI/IRI
     $F{'uri'} = sub
@@ -1438,25 +1459,26 @@ JS_RUNTIME
             {
                 next unless( ref( $keyset_ref ) eq 'ARRAY' && @$keyset_ref );
 
-                my @keys = map{ _js_quote( $_ ) } @$keyset_ref;
+                my $keys = join( ', ', map{ _js_quote( $_ ) } @$keyset_ref );
+                my $qmsg = _js_quote( "duplicate items with keys [@$keyset_ref]" );
                 my $qsp  = _js_quote( $sp );
 
                 push( @body, <<JS_RUNTIME );
     if(Array.isArray(inst))
     {
-        var seen = {};
+        var seen = Object.create(null);
         for(var i = 0; i < inst.length; i++)
         {
             var item = inst[i];
             var key = '';
             try
             {
-                key = [ @keys ].map(function(k){ return item[k]; }).join('\x1E'); // RS separator
+                key = [ $keys ].map(function(k){ return item[k]; }).join('\x1E'); // RS separator
             }
             catch(e) {}
-            if(seen.hasOwnProperty(key))
+            if(_jsv_hasOwn(seen, key))
             {
-                _jsv_err(ctx, path, 'uniqueKeys', 'duplicate items with keys [@$keyset_ref]', $qsp);
+                _jsv_err(ctx, path, 'uniqueKeys', $qmsg, $qsp);
                 break;
             }
             seen[key] = true;
@@ -2588,10 +2610,12 @@ sub _index_schema_202012
 
 sub _inst_addr
 {
-    my( $inst, $ptr ) = @_;
+    my( $inst, $path_slot ) = @_;
     # Decoded content can contain a different scalar at the same instance path.
     # Preserve both its JSON type and value when identifying an active evaluation.
-    return( 'SCALAR:' . _canon( [$ptr, $inst] ) ) unless( ref( $inst ) );
+    # The active pointer stack slot provides a compact identity without encoding its text.
+    # Shadow contexts share the stack, and a slot remains alive until its evaluations return.
+    return( 'SCALAR:' . _canon( [refaddr( $path_slot ), $inst] ) ) unless( ref( $inst ) );
     return( ref( $inst ) . ':' . refaddr( $inst ) );
 }
 
@@ -3972,7 +3996,7 @@ sub _v
     local $ctx->{id_stack} = [ @{$ctx->{id_stack}}, $resource ] if( $resource ne $ctx->{id_stack}->[-1] );
 
     # Guard active recursion by schema identity and instance identity, including scalar values.
-    my $inst_addr = _inst_addr( $inst, $ctx->{ptr_stack}->[-1] );
+    my $inst_addr = _inst_addr( $inst, \$ctx->{ptr_stack}->[-1] );
     my $identity = ref( $schema ) eq 'HASH' ? refaddr( $schema ) : $schema_ptr;
     my $vkey = _canon( [$resource, $identity, $inst_addr] );
     return( { ok => 1, props => {}, items => {} } ) if( $ctx->{visited}->{ $vkey } );
@@ -4456,7 +4480,7 @@ and the original announcement on Reddit: L<https://www.reddit.com/r/perl/comment
 
 =head1 VERSION
 
-v0.9.2
+v0.9.3
 
 =head1 DESCRIPTION
 
@@ -4542,11 +4566,11 @@ Call C<register_builtin_formats> to install default validators for the following
 
 =item * C<date-time>, C<date>, C<time>, C<duration>
 
-For C<date-time> and C<date>, leverages L<DateTime::Format::ISO8601> when available, then falls back to L<Time::Piece> (core since perl 5.10), then to L<DateTime> if installed, and finally to strict regex checks. C<duration> is validated entirely by a strict ISO 8601 regex; no external module is required or used.
+For C<date-time> and C<date>, prefers L<DateTime::Lite> when available. Optional date backends are loaded only when a corresponding value is validated. If DateTime::Lite is unavailable, C<date-time> first tries L<DateTime::Format::ISO8601>; both calendar formats then fall back to L<Time::Piece> (core since perl 5.10), L<DateTime>, and finally structural regex checks. Invalid values do not trigger a different backend. C<time> uses bounded clock and offset syntax checks, retaining the optional offset accepted by the regex fallback. C<duration> uses an ISO 8601 regex. Neither C<time> nor C<duration> loads a date backend.
 
 =item * C<email>, C<idn-email>
 
-Imported and use the very complex and complete regular expression from L<Regexp::Common::Email::Address>, but without requiring this module.
+Validate bare mailboxes with dot-atom or quoted local parts, without whitespace, control characters, comments or display names. The C<email> format accepts ASCII only. C<idn-email> additionally accepts Unicode local parts and converts non-ASCII domain names using L<Net::IDN::Encode> when available. IPv4 and IPv6 address literals are checked using the corresponding IP formats. This is a conservative mailbox syntax check, not a test of deliverability.
 
 =item * C<hostname>, C<idn-hostname>
 
@@ -4554,7 +4578,7 @@ C<idn-hostname> uses L<Net::IDN::Encode> if available; otherwise, applies a perm
 
 =item * C<ipv4>, C<ipv6>
 
-Strict regex-based validation.
+IPv4 requires ASCII decimal octets in the range 0 to 255. IPv6 checks the hexadecimal group count, compression marker and any embedded IPv4 address.
 
 =item * C<uri>, C<uri-reference>, C<iri>
 
@@ -5495,7 +5519,7 @@ Jacques Deguest E<lt>F<jack@deguest.jp>E<gt>
 
 =head1 SEE ALSO
 
-L<perl>, L<Time::Piece>, L<DateTime>, L<DateTime::Format::ISO8601>, L<Regexp::Common>, L<Net::IDN::Encode>, L<JSON::PP>
+L<perl>, L<Time::Piece>, L<DateTime::Lite>, L<DateTime>, L<DateTime::Format::ISO8601>, L<Regexp::Common>, L<Net::IDN::Encode>, L<JSON::PP>
 
 L<JSON::Schema>, L<JSON::Validator>
 

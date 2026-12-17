@@ -60,6 +60,8 @@ t/089_resources-and-values.t
 t/090_compile-js-values.t
 t/091_decimal-numbers.t
 t/092_resource-aliases-and-prefix-items.t
+t/093_security.t
+t/094_date-backends.t
 t/900_pod.t
 t/910_coverage.t
 t/920_manifest.t

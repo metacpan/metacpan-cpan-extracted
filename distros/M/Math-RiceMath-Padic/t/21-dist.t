@@ -48,8 +48,8 @@ for my $command (
 }
 my @archives = glob 'Math-RiceMath-Padic-*.tar.gz';
 is( \@archives,
-    ['Math-RiceMath-Padic-v0.1.1.tar.gz'],
-    'one distribution tarball v0.1.1 produced outside the source tree'
+    ['Math-RiceMath-Padic-v0.1.2.tar.gz'],
+    'one distribution tarball v0.1.2 produced outside the source tree'
 );
 my $archive = Archive::Tar->new;
 if ( $archive->read( $archives[0], 1 ) ) {

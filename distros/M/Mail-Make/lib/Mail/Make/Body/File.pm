@@ -1,13 +1,13 @@
 ##----------------------------------------------------------------------------
 ## MIME Email Builder - ~/lib/Mail/Make/Body/File.pm
-## Version v0.1.0
+## Version v0.1.1
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2026/03/02
-## Modified 2026/03/02
-## All rights reserved.
-##
-## This program is free software; you can redistribute it and/or modify it
+## Modified 2026/12/13
+## All rights reserved
+## 
+## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
 # NOTE: Mail::Make::Body::File package
@@ -21,7 +21,7 @@ BEGIN
     use parent qw( Mail::Make::Body );
     use vars qw( $VERSION $EXCEPTION_CLASS );
     our $EXCEPTION_CLASS = 'Mail::Make::Exception';
-    our $VERSION         = 'v0.1.0';
+    our $VERSION         = 'v0.1.1';
 }
 
 use strict;
@@ -32,13 +32,17 @@ sub init
     my $self = shift( @_ );
     my $path = shift( @_ ) ||
         return( $self->error( "Mail::Make::Body::File->new requires a file path" ) );
-    $path = $self->new_file( $path );
+    unless( $self->_is_a( $path => 'Module::Generic::File' ) )
+    {
+        $path = $self->new_file( $path ) || return( $self->pass_error );
+    }
     unless( $path->exists && $path->can_read )
     {
         return( $self->error( "File does not exist or is not readable: $path" ) );
     }
-    # new_file() is inherited from Module::Generic and returns a new Module::Generic::File object
-    $self->{_path} = $self->new_file( $path );
+    # Retain the file object itself so that a privately encoded temporary body retains
+    # its automatic cleanup ownership for the lifetime of the body.
+    $self->{_path} = $path;
     $self->{_exception_class} = $EXCEPTION_CLASS;
     $self->SUPER::init( @_ ) || return( $self->pass_error );
     return( $self );
@@ -133,7 +137,7 @@ Mail::Make::Body::File - On-Disk Body for Mail::Make
 
 =head1 VERSION
 
-    v0.1.0
+    v0.1.1
 
 =head1 DESCRIPTION
 
@@ -143,7 +147,7 @@ Holds a reference to a file on disk. The file is read lazily when C<open()> or C
 
 =head2 new( $filepath )
 
-Accepts an absolute or relative file path. The file must exist and be readable at construction time or the constructor will fail with an explicit error.
+Accepts an absolute or relative file path or a L<Module::Generic::File> object. The file must exist and be readable at construction time or the constructor will fail with an explicit error. A supplied file object is retained, including its automatic cleanup setting.
 
 =head1 METHODS
 

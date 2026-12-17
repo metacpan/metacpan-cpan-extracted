@@ -42,13 +42,14 @@ use constant PNG_BYTES => "\x89PNG\x0D\x0A\x1A\x0A\x00\x00\x00\x0DIHDR\x00\x00\x
 use constant CSS_BYTES => "body { color: red; }\n";
 use constant GIF_BYTES => "GIF89a\x01\x00\x01\x00\x00\xff\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x00;";
 
+my $fixture_dir = tempdir( cleanup => 1, mode => 0700 ) || BAIL_OUT( 'Cannot create test directory' );
 
 # NOTE: Helper: write content to a new temp file, return path object
 sub tmp_file
 {
     my( $content, $suffix ) = @_;
     $suffix //= '';
-    my $path = tempfile( cleanup => 1, open => 1, ( length( $suffix ) ? ( suffix => $suffix ) : () ) );
+    my $path = tempfile( dir => "$fixture_dir", cleanup => 1, open => 1, ( length( $suffix ) ? ( suffix => $suffix ) : () ) );
     $path->binmode;
     $path->print( $content );
     $path->close;
@@ -73,6 +74,7 @@ sub file_uri
 sub count_inline
 {
     my $m = shift;
+    return(-1) if( !defined( $m ) );
     my $e = $m->as_entity or return(-1);
     my $count = 0;
     _count_inline_in( $e, \$count );
@@ -107,8 +109,9 @@ subtest 'html_to_inline: img src resolved via file:// base_url' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->html_to_inline(
-            html     => $html,
-            base_url => file_uri( $dir ) . '/',
+            html      => $html,
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         );
     ok( defined( $m ), 'html_to_inline() returns $self' );
 
@@ -148,8 +151,9 @@ subtest 'html_to_inline: plain + html_to_inline -> multipart/alternative wrappin
         ->subject( 'test' )
         ->plain(   "Hello.\n" )
         ->html_to_inline(
-            html     => qq{<html><body><img src="${name}"></body></html>},
-            base_url => file_uri( $dir ) . '/',
+            html      => qq{<html><body><img src="${name}"></body></html>},
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         );
 
     my $e = $m->as_entity;
@@ -181,8 +185,9 @@ subtest 'html_to_inline: absolute file:// src in HTML' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->html_to_inline(
-            html     => qq{<html><body><img src="${uri}"></body></html>},
-            base_url => 'file:///nonexistent/',  # should not be needed for absolute URI
+            html      => qq{<html><body><img src="${uri}"></body></html>},
+            base_url  => 'file:///nonexistent/',  # should not be needed for absolute URI
+            file_root => "$fixture_dir",
         );
     ok( defined( $m ), 'html_to_inline() with absolute file:// src succeeds' );
     is( count_inline( $m ), 1, 'one inline part embedded' );
@@ -202,8 +207,9 @@ subtest 'html_to_inline: same URL used twice shares one Content-ID' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->html_to_inline(
-            html     => $html,
-            base_url => file_uri( $dir ) . '/',
+            html      => $html,
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         );
     ok( defined( $m ), 'html_to_inline() succeeds with duplicate src' );
     is( count_inline( $m ), 1, 'only one inline part despite two identical src' );
@@ -226,7 +232,7 @@ subtest 'html_to_inline: unfetchable asset is left unchanged with warning' => su
 {
     # Use a file:// URL pointing to a non-existent file to avoid any network
     # connection and the TCP timeout that would come with it.
-    my $missing = 'file:///tmp/no-such-image-' . time() . '.png';
+    my $missing = file_uri( $fixture_dir->child( 'no-such-image.png' ) );
     my $html    = qq{<html><body><img src="${missing}"></body></html>};
 
     my @warnings;
@@ -238,7 +244,7 @@ subtest 'html_to_inline: unfetchable asset is left unchanged with warning' => su
             ->from(    'a@example.com' )
             ->to(      'b@example.com' )
             ->subject( 'test' )
-            ->html_to_inline( html => $html );
+            ->html_to_inline( html => $html, file_root => "$fixture_dir" );
         if( !ok( defined( $m ), 'html_to_inline() succeeds even when an asset cannot be fetched' ) )
         {
             diag( "Error: ", Mail::Make->error );
@@ -298,8 +304,9 @@ subtest 'html_to_inline: body background attribute embedded' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->html_to_inline(
-            html     => $html,
-            base_url => file_uri( $dir ) . '/',
+            html      => $html,
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         );
     ok( defined( $m ), 'html_to_inline() with body background succeeds' );
     is( count_inline( $m ), 1, 'background image embedded as inline part' );
@@ -328,6 +335,7 @@ subtest 'html_to_inline: embed_css embeds stylesheet' => sub
         ->html_to_inline(
             html      => $html,
             base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
             embed_css => 1,
         );
     ok( defined( $m ), 'html_to_inline() with embed_css succeeds' );
@@ -348,8 +356,9 @@ subtest 'html_to_inline: embed_css disabled by default' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->html_to_inline(
-            html     => $html,
-            base_url => file_uri( $dir ) . '/',
+            html      => $html,
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
             # embed_css not set - should default to 0
         );
     ok( defined( $m ), 'html_to_inline() without embed_css succeeds' );
@@ -375,6 +384,7 @@ subtest 'html_to_inline: persistent cache writes sidecar json' => sub
         ->html_to_inline(
             html      => qq{<html><body><img src="${name}"></body></html>},
             base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
             cache_dir => "$cache_d",
         );
     ok( defined( $m ), 'html_to_inline() with cache_dir succeeds' );
@@ -394,8 +404,9 @@ subtest 'html_to_inline: via build() key' => sub
         subject        => 'test',
         plain          => "Hello.\n",
         html_to_inline => {
-            html     => qq{<html><body><img src="${name}"></body></html>},
-            base_url => file_uri( $dir ) . '/',
+            html      => qq{<html><body><img src="${name}"></body></html>},
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         },
         debug => $DEBUG,
     );
@@ -426,8 +437,9 @@ subtest 'html_to_inline: multiple images of different types' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->html_to_inline(
-            html     => $html,
-            base_url => file_uri( $dir ) . '/',
+            html      => $html,
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         );
     ok( defined( $m ), 'html_to_inline() with two different images succeeds' );
     is( count_inline( $m ), 2, 'two distinct inline parts' );
@@ -446,8 +458,9 @@ subtest 'html_to_inline + attachment -> multipart/mixed' => sub
         ->subject( 'test' )
         ->plain(   "Hello.\n" )
         ->html_to_inline(
-            html     => sprintf( '<html><body><img src="%s"></body></html>', $img->basename ),
-            base_url => file_uri( $dir ) . '/',
+            html      => sprintf( '<html><body><img src="%s"></body></html>', $img->basename ),
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         )
         ->attach( "$pdf" );
 
@@ -479,9 +492,9 @@ subtest 'url_to_inline: fetches HTML and embeds assets from file:// URL' => sub
         ->from(    'a@example.com' )
         ->to(      'b@example.com' )
         ->subject( 'test' )
-        ->url_to_inline( url => file_uri( $html_file ) );
+        ->url_to_inline( url => file_uri( $html_file ), file_root => "$dir" );
 
-    ok( defined( $m ), 'url_to_inline() returns $self' );
+    return unless( ok( defined( $m ), 'url_to_inline() returns $self' ) );
     is( count_inline( $m ), 1, 'one inline part embedded' );
 
     my $e = $m->as_entity;
@@ -516,9 +529,9 @@ subtest 'url_to_inline: base_url deduced from page URL' => sub
         ->from(    'a@example.com' )
         ->to(      'b@example.com' )
         ->subject( 'test' )
-        ->url_to_inline( url => file_uri( $html_file ) );
+        ->url_to_inline( url => file_uri( $html_file ), file_root => "$dir" );
 
-    ok( defined( $m ), 'url_to_inline() without explicit base_url succeeds' );
+    return unless( ok( defined( $m ), 'url_to_inline() without explicit base_url succeeds' ) );
     is( count_inline( $m ), 1, 'relative image resolved against deduced base_url' );
 };
 
@@ -537,11 +550,12 @@ subtest 'url_to_inline: explicit base_url overrides deduced one' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->url_to_inline(
-            url      => file_uri( $html_file ),
-            base_url => file_uri( $dir ) . '/',
+            url       => file_uri( $html_file ),
+            base_url  => file_uri( $dir ) . '/',
+            file_root => "$dir",
         );
 
-    ok( defined( $m ), 'url_to_inline() with explicit base_url succeeds' );
+    return unless( ok( defined( $m ), 'url_to_inline() with explicit base_url succeeds' ) );
     is( count_inline( $m ), 1, 'image resolved using explicit base_url' );
 };
 
@@ -570,8 +584,9 @@ subtest 'url_to_inline: plain + url_to_inline -> multipart/alternative' => sub
         ->to(      'b@example.com' )
         ->subject( 'test' )
         ->plain(   "Hello.\n" )
-        ->url_to_inline( url => file_uri( $html_file ) );
+        ->url_to_inline( url => file_uri( $html_file ), file_root => "$dir" );
 
+    return unless( ok( defined( $m ), 'url_to_inline() returns $self' ) );
     my $e = $m->as_entity;
     ok( defined( $e ), 'as_entity() succeeds' );
     is( $e->mime_type, 'multipart/alternative', 'top is multipart/alternative' );
@@ -592,10 +607,10 @@ subtest 'url_to_inline: via build() key' => sub
         from          => 'a@example.com',
         to            => 'b@example.com',
         subject       => 'test',
-        url_to_inline => { url => file_uri( $html_file ) },
+        url_to_inline => { url => file_uri( $html_file ), file_root => "$dir" },
         debug         => $DEBUG,
     );
-    ok( defined( $m ), 'build() with url_to_inline key succeeds' );
+    return unless( ok( defined( $m ), 'build() with url_to_inline key succeeds' ) );
     is( count_inline( $m ), 1, 'one inline part embedded' );
 };
 

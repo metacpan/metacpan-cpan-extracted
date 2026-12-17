@@ -1,0 +1,5 @@
+Revision history for Math-RiceMath-FluidNetwork
+
+v0.1.2  2026-12-14
+    Add native library discovery for Linux, macOS, and Windows.
+    Add strict CPAN metadata and standalone distribution tests.

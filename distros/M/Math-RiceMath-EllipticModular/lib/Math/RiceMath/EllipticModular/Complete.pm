@@ -7,7 +7,7 @@ use Exporter qw(import);
 use POSIX    ();
 use Math::RiceMath::EllipticModular::Error;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(ellipk ellipe carlson_rf carlson_rd carlson_rc ellipf ellipe_incomplete
     carlson_rj carlson_rg ellippi ellippi_incomplete);
 

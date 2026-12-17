@@ -48,7 +48,7 @@ require Math::RiceMath::Sequences;
 
 # Given a module version, when parsed, then it is the strict release version.
 ok( version::is_strict($Math::RiceMath::Sequences::VERSION), 'VERSION is strict CPAN syntax' );
-is( $Math::RiceMath::Sequences::VERSION, 'v0.1.1', 'VERSION is v0.1.1' );
+is( $Math::RiceMath::Sequences::VERSION, 'v0.1.2', 'VERSION is v0.1.2' );
 if ( -f $cargo ) {
     open my $ch, '<', $cargo or croak "Cargo.toml: $!";
     my $cargo_version;

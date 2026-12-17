@@ -1,0 +1,61 @@
+{
+    "@context": [
+        "https://w3id.org/ro/crate/1.3/context",
+        "https://w3id.org/ro/terms/test"
+    ],
+    "@graph": [
+        {
+            "@id": "ro-crate-metadata.json",
+            "@type": "CreativeWork",
+            "about": { "@id": "./" },
+            "conformsTo": { "@id": "https://w3id.org/ro/crate/1.3" }
+        },
+        {
+            "@id": "./",
+            "@type": "Dataset",
+            "name": "Round-trip fixture",
+            "description": "Exercises array @context, array @type, string license, nested arrays and unknown properties.",
+            "datePublished": "2026-01-02",
+            "license": "Apache-2.0",
+            "author": [ { "@id": "#alice" }, { "@id": "#bob" } ],
+            "conformsTo": [
+                { "@id": "https://w3id.org/workflowhub/workflow-ro-crate/1.1" }
+            ],
+            "hasPart": [
+                { "@id": "data/reads.fastq.gz" },
+                { "@id": "data/" }
+            ],
+            "customNumber": 42,
+            "customFlag": true
+        },
+        {
+            "@id": "data/reads.fastq.gz",
+            "@type": [ "File", "SoftwareSourceCode" ],
+            "name": "reads",
+            "encodingFormat": [ "text/x-fastq", { "@id": "http://edamontology.org/format_1930" } ],
+            "contentSize": "1234",
+            "extraUnknownProperty": { "nested": [ 1, 2, 3 ], "keep": "me" }
+        },
+        {
+            "@id": "data/",
+            "@type": "Dataset",
+            "name": "data directory"
+        },
+        {
+            "@id": "#alice",
+            "@type": "Person",
+            "name": "Alice Example",
+            "affiliation": { "@id": "https://ror.org/05rrcem69" }
+        },
+        {
+            "@id": "#bob",
+            "@type": "Person",
+            "name": "Bob Example"
+        },
+        {
+            "@id": "https://ror.org/05rrcem69",
+            "@type": "Organization",
+            "name": "Example Institute"
+        }
+    ]
+}

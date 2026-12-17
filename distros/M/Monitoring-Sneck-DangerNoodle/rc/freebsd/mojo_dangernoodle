@@ -1,0 +1,116 @@
+#!/bin/sh
+#
+# PROVIDE: mojo_dangernoodle
+# REQUIRE: LOGIN NETWORKING postgresql dangernoodle
+# KEYWORD: shutdown
+#
+# The DangerNoodle HTTP(S) endpoint for agents.
+#
+# Add the following to /etc/rc.conf (or /etc/rc.conf.d/mojo_dangernoodle) to
+# enable and configure it:
+#
+#   mojo_dangernoodle_enable="YES"
+#   #mojo_dangernoodle_user="dangernoodle"
+#   #mojo_dangernoodle_config="/usr/local/etc/dangernoodle.yaml"
+#   #mojo_dangernoodle_base_dir="/var/db/dangernoodle"   # must match base_dir
+#   #mojo_dangernoodle_log_dir="/var/log/dangernoodle"   # must match
+#                            # access_log_dir, "" if it is turned off
+#   #mojo_dangernoodle_listen="https://0.0.0.0:5443?cert=/usr/local/etc/dangernoodle/tls/server.pem&key=/usr/local/etc/dangernoodle/tls/server.pem"
+#                            # the listen address, comma separated if more
+#                            # than one. Sets MOJO_LISTEN. Agents send their
+#                            # API key with every request, so serve HTTPS.
+#                            # Needs p5-IO-Socket-SSL. Keep the value in
+#                            # double quotes so the & is not taken by the
+#                            # shell.
+#   #mojo_dangernoodle_flags="prefork -m production -w 4 -P /var/run/mojo_dangernoodle/prefork.pid"
+#                            # the args handed to mojo_dangernoodle. A -l
+#                            # here overrides mojo_dangernoodle_listen.
+#   #mojo_dangernoodle_trusted_proxies=""   # behind a reverse proxy, the
+#                            # comma separated addresses or CIDR networks of
+#                            # the proxies, with no spaces, such as
+#                            # "127.0.0.1,::1". Sets MOJO_TRUSTED_PROXIES, so
+#                            # the client address is taken from
+#                            # X-Forwarded-For for connections from them.
+#                            # Also have the proxy serve HTTPS and listen
+#                            # only where it can reach, such as
+#                            # http://127.0.0.1:8080 for the listen address.
+#   #mojo_dangernoodle_reverse_proxy="NO"   # YES sets MOJO_REVERSE_PROXY,
+#                            # taking the client address from X-Forwarded-For
+#                            # for every connection, letting anyone who can
+#                            # reach it directly fake their address. Only use
+#                            # it if nothing but the proxy can reach it, and
+#                            # prefer mojo_dangernoodle_trusted_proxies.
+#   #mojo_dangernoodle_bin="/usr/local/bin/mojo_dangernoodle"
+#   #mojo_dangernoodle_output=""   # write stdout/stderr to this file instead
+#                                  # of syslog
+
+. /etc/rc.subr
+
+name="mojo_dangernoodle"
+desc="DangerNoodle HTTP(S) endpoint for agents"
+rcvar="${name}_enable"
+
+load_rc_config $name
+
+: ${mojo_dangernoodle_enable:="NO"}
+: ${mojo_dangernoodle_user:="dangernoodle"}
+: ${mojo_dangernoodle_group:="${mojo_dangernoodle_user}"}
+: ${mojo_dangernoodle_config:="/usr/local/etc/dangernoodle.yaml"}
+: ${mojo_dangernoodle_base_dir:="/var/db/dangernoodle"}
+: ${mojo_dangernoodle_log_dir="/var/log/dangernoodle"}
+: ${mojo_dangernoodle_listen:="https://0.0.0.0:5443?cert=/usr/local/etc/dangernoodle/tls/server.pem&key=/usr/local/etc/dangernoodle/tls/server.pem"}
+: ${mojo_dangernoodle_flags:="prefork -m production -w 4 -P /var/run/mojo_dangernoodle/prefork.pid"}
+: ${mojo_dangernoodle_trusted_proxies:=""}
+: ${mojo_dangernoodle_reverse_proxy:="NO"}
+: ${mojo_dangernoodle_bin:="/usr/local/bin/mojo_dangernoodle"}
+: ${mojo_dangernoodle_output:=""}
+
+# The flags are for mojo_dangernoodle, not daemon(8), so keep rc.subr from
+# adding them after the supervisor command.
+mojo_dangernoodle_args="${mojo_dangernoodle_flags}"
+mojo_dangernoodle_flags=""
+
+mojo_dangernoodle_env="DANGERNOODLE_CONFIG=${mojo_dangernoodle_config} ${mojo_dangernoodle_env}"
+if [ -n "${mojo_dangernoodle_trusted_proxies}" ]; then
+	mojo_dangernoodle_env="${mojo_dangernoodle_env} MOJO_TRUSTED_PROXIES=${mojo_dangernoodle_trusted_proxies}"
+fi
+if checkyesno mojo_dangernoodle_reverse_proxy; then
+	mojo_dangernoodle_env="${mojo_dangernoodle_env} MOJO_REVERSE_PROXY=1"
+fi
+
+# rc.subr runs the command and ${name}_env through eval, and again via su
+# -c for the service user, which would split the listen address at its &.
+# Export it here instead, where it is not evaled. su -m keeps it.
+export MOJO_LISTEN="${mojo_dangernoodle_listen}"
+
+rundir="/var/run/${name}"
+pidfile="${rundir}/${name}.pid"
+
+if [ -n "${mojo_dangernoodle_output}" ]; then
+	mojo_dangernoodle_log="-o ${mojo_dangernoodle_output}"
+else
+	mojo_dangernoodle_log="-S -T ${name}"
+fi
+
+# daemon(8) supervises it, restarting it 5 seconds after it exits.
+command="/usr/sbin/daemon"
+procname="/usr/sbin/daemon"
+command_args="${mojo_dangernoodle_log} -t ${name} -R 5 -P ${pidfile} ${mojo_dangernoodle_bin} ${mojo_dangernoodle_args}"
+
+start_precmd="${name}_precmd"
+
+mojo_dangernoodle_precmd()
+{
+	install -d -o "${mojo_dangernoodle_user}" -g "${mojo_dangernoodle_group}" -m 0755 "${rundir}"
+	install -d -o "${mojo_dangernoodle_user}" -g "${mojo_dangernoodle_group}" -m 0750 "${mojo_dangernoodle_base_dir}"
+	if [ -n "${mojo_dangernoodle_log_dir}" ]; then
+		install -d -o "${mojo_dangernoodle_user}" -g "${mojo_dangernoodle_group}" -m 0750 "${mojo_dangernoodle_log_dir}"
+	fi
+
+	if [ -n "${mojo_dangernoodle_output}" ] && [ ! -d "${mojo_dangernoodle_output%/*}" ]; then
+		install -d -o "${mojo_dangernoodle_user}" -g "${mojo_dangernoodle_group}" -m 0755 "${mojo_dangernoodle_output%/*}"
+	fi
+	return 0
+}
+
+run_rc_command "$1"

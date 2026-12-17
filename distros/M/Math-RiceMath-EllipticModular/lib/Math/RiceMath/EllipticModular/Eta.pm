@@ -5,7 +5,7 @@ use warnings;
 use Exporter qw(import);
 use Math::RiceMath::EllipticModular::Complex;
 use Math::RiceMath::EllipticModular::ModularGroup qw(reduce_tau value_c);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(dedekind_eta eisenstein_e2);
 my $E   = 'Math::RiceMath::EllipticModular::Error';
 my $C   = 'Math::RiceMath::EllipticModular::Complex';

@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## Asynchronous HTTP Request and Promise - ~/lib/HTTP/Promise/Message.pm
-## Version v0.3.3
-## Copyright(c) 2025 DEGUEST Pte. Ltd.
+## Version v0.3.5
+## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2022/03/21
-## Modified 2026/03/08
+## Modified 2026/12/15
 ## All rights reserved.
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -14,6 +13,7 @@
 package HTTP::Promise::Message;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
@@ -26,7 +26,7 @@ BEGIN
     our $CRLF = "\015\012";
     # HTTP/1.0, HTTP/1.1, HTTP/2
     our $HTTP_VERSION  = qr/(?<http_protocol>HTTP\/(?<http_version>(?<http_vers_major>[0-9])(?:\.(?<http_vers_minor>[0-9]))?))/;
-    our $VERSION = 'v0.3.3';
+    our $VERSION = 'v0.3.5';
 };
 
 use strict;
@@ -83,14 +83,19 @@ sub init
     
     if( defined( $headers ) )
     {
-        if( $self->_is_a( $headers, 'HTTP::Promise::Headers' ) || $self->_is_a( $headers, 'HTTP::Headers' ) )
+        if( $self->_is_a( $headers, 'HTTP::Promise::Headers' ) )
         {
-            $headers = $headers->clone;
-            $headers = bless( $headers => 'HTTP::Promise::Headers' );
+            my $orig = $headers;
+            $headers = $orig->clone;
+            return( $self->pass_error( $orig->error ) ) if( !defined( $headers ) );
+        }
+        elsif( $self->_is_a( $headers, 'HTTP::Headers' ) )
+        {
+            $headers = HTTP::Promise::Headers->new( $headers ) || return( $self->pass_error( HTTP::Promise::Headers->error ) );
         }
         elsif( $self->_is_array( $headers ) )
         {
-            $headers = HTTP::Promise::Headers->new( @$headers );
+            $headers = HTTP::Promise::Headers->new( @$headers ) || return( $self->pass_error( HTTP::Promise::Headers->error ) );
         }
         else
         {
@@ -99,7 +104,7 @@ sub init
     }
     else
     {
-        $headers = HTTP::Promise::Headers->new;
+        $headers = HTTP::Promise::Headers->new || return( $self->pass_error( HTTP::Promise::Headers->error ) );
     }
     
     if( !defined( $content ) && $headers->exists( 'Content' ) )
@@ -314,7 +319,15 @@ sub as_string
     $eol = $CRLF unless( defined( $eol ) );
     my $ent = $self->entity;
     # If there is no entity, we just print the headers and that's it.
-    return( $ent ? $ent->as_string( $eol ) : join( $eol, $self->start_line( $eol ), $self->headers->as_string( $eol ) ) . $eol );
+    if( $ent )
+    {
+        my $wire = $ent->as_string( $eol );
+        return( $self->pass_error( $ent->error ) ) if( !defined( $wire ) );
+        return( $wire );
+    }
+    my $wire = $self->headers->as_string( $eol );
+    return( $self->pass_error( $self->headers->error ) ) if( !defined( $wire ) );
+    return( join( $eol, $self->start_line( $eol ), $wire ) . $eol );
 }
 
 sub boundary { return( shift->headers->boundary ); }
@@ -365,18 +378,22 @@ sub clone
     $opts->{clone_entity} //= 1;
     # my $new = $self->new( [], undef );
     my $new = $self->SUPER::clone;
+    return( $self->pass_error ) if( !defined( $new ) );
     my $new_headers;
     my $ent;
     if( ( $ent = $self->entity ) && $opts->{clone_entity} )
     {
         my $new_ent = $ent->clone( clone_message => 0 );
+        return( $self->pass_error( $ent->error ) ) if( !defined( $new_ent ) );
         $new_headers = $new_ent->headers;
         $new_ent->http_message( $new );
         $new->entity( $new_ent );
     }
     else
     {
-        $new_headers = $self->headers->clone;
+        my $headers = $self->headers;
+        $new_headers = $headers->clone;
+        return( $self->pass_error( $headers->error ) ) if( !defined( $new_headers ) );
     }
     $new->headers( $new_headers );
     my $proto = $self->protocol;
@@ -784,12 +801,13 @@ sub headers
         }
         elsif( $self->_is_a( $v, 'HTTP::Headers' ) )
         {
-            my $h = $v->clone;
-            $self->{headers} = bless( $h => 'HTTP::Promise::Headers' );
+            my $h = HTTP::Promise::Headers->new( $v ) || return( $self->pass_error( HTTP::Promise::Headers->error ) );
+            $self->{headers} = $h;
         }
         elsif( $self->_is_array( $v ) )
         {
-            $self->{headers} = HTTP::Promise::Headers->new( @$v );
+            my $h = HTTP::Promise::Headers->new( @$v ) || return( $self->pass_error( HTTP::Promise::Headers->error ) );
+            $self->{headers} = $h;
         }
         else
         {
@@ -1115,7 +1133,7 @@ sub THAW
             $self->{ $_ } = CORE::delete( $hash->{ $_ } );
         }
         
-        # Need to make sure the headers object, which is an XS one is properly post processed, because Storable does not handle well XS objects, as of version 3.26
+        # Retain the header post-processing hook for serialisation compatibility.
         if( CORE::exists( $self->{headers} ) && 
             CORE::defined( $self->{headers} ) && 
             CORE::ref( $self->{headers} ) && 
@@ -1161,7 +1179,7 @@ HTTP::Promise::Message - HTTP Message Class
 
 =head1 VERSION
 
-    v0.3.3
+    v0.3.5
 
 =head1 DESCRIPTION
 

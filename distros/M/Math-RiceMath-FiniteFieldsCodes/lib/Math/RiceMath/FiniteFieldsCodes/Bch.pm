@@ -8,7 +8,7 @@ use Math::RiceMath::FiniteFieldsCodes::Poly  ();
 use List::Util                               qw(first);
 my $ERROR   = 'Math::RiceMath::FiniteFieldsCodes::Error::';
 my $INVALID = $ERROR . 'InvalidInput';
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(bch_generator bch_dimension bch_encode bch_syndromes qr_generators cyclic_encode);
 sub _invalid { my ( $n, $r ) = @_; return $INVALID->throw( name => $n, reason => $r ) }

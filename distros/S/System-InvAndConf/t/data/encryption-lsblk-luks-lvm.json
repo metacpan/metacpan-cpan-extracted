@@ -1,0 +1,125 @@
+{
+   "blockdevices": [
+      {
+         "name": "sda",
+         "type": "disk",
+         "fstype": null,
+         "fsver": null,
+         "pkname": null,
+         "children": [
+            {
+               "name": "sda1",
+               "type": "part",
+               "fstype": "vfat",
+               "fsver": "FAT32",
+               "pkname": "sda"
+            },{
+               "name": "sda2",
+               "type": "part",
+               "fstype": "ext4",
+               "fsver": "1.0",
+               "pkname": "sda"
+            },{
+               "name": "sda3",
+               "type": "part",
+               "fstype": "crypto_LUKS",
+               "fsver": "2",
+               "pkname": "sda",
+               "children": [
+                  {
+                     "name": "luks-0a1b2c3d",
+                     "type": "crypt",
+                     "fstype": "LVM2_member",
+                     "fsver": "LVM2 001",
+                     "pkname": "sda3",
+                     "children": [
+                        {
+                           "name": "vg0-root",
+                           "type": "lvm",
+                           "fstype": "ext4",
+                           "fsver": "1.0",
+                           "pkname": "luks-0a1b2c3d"
+                        },{
+                           "name": "vg0-swap",
+                           "type": "lvm",
+                           "fstype": "swap",
+                           "fsver": "1",
+                           "pkname": "luks-0a1b2c3d"
+                        }
+                     ]
+                  }
+               ]
+            }
+         ]
+      },{
+         "name": "sdb",
+         "type": "disk",
+         "fstype": null,
+         "fsver": null,
+         "pkname": null,
+         "children": [
+            {
+               "name": "sdb1",
+               "type": "part",
+               "fstype": "crypto_LUKS",
+               "fsver": "1",
+               "pkname": "sdb",
+               "children": [
+                  {
+                     "name": "data",
+                     "type": "crypt",
+                     "fstype": "xfs",
+                     "fsver": null,
+                     "pkname": "sdb1"
+                  }
+               ]
+            }
+         ]
+      },{
+         "name": "sdc",
+         "type": "disk",
+         "fstype": null,
+         "fsver": null,
+         "pkname": null,
+         "children": [
+            {
+               "name": "sdc1",
+               "type": "part",
+               "fstype": "crypto_LUKS",
+               "fsver": "2",
+               "pkname": "sdc"
+            }
+         ]
+      },{
+         "name": "sdd",
+         "type": "disk",
+         "fstype": null,
+         "fsver": null,
+         "pkname": null,
+         "children": [
+            {
+               "name": "sdd1",
+               "type": "part",
+               "fstype": "ext4",
+               "fsver": "1.0",
+               "pkname": "sdd"
+            },{
+               "name": "sdd2",
+               "type": "part",
+               "fstype": null,
+               "fsver": null,
+               "pkname": "sdd",
+               "children": [
+                  {
+                     "name": "plainswap",
+                     "type": "crypt",
+                     "fstype": "swap",
+                     "fsver": "1",
+                     "pkname": "sdd2"
+                  }
+               ]
+            }
+         ]
+      }
+   ]
+}

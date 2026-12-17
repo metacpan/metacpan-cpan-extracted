@@ -27,7 +27,7 @@ use Math::RiceMath::Algebras::SplitQuaternion qw(split_quaternion_to_matrix
     split_quaternion_from_matrix split_quaternion_kind);
 sub Signature { return 'Math::RiceMath::Algebras::Signature' }
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(invalid no_value fit scalar_type Signature basis_product mul conj norm
     inverse div_right div_left commutator associator moufang_left moufang_right moufang_middle dual_sin dual_cos dual_tan dual_sinh dual_cosh dual_tanh
     dual_atan dual_sqrt dual_powf dual_asin dual_acos dual_asinh dual_acosh dual_atanh dual_exp_m1
@@ -47,7 +47,7 @@ Math::RiceMath::Algebras - Checked arithmetic for Cayley-Dickson algebras and du
 
 =head1 VERSION
 
-Version v0.1.1.
+Version v0.1.2.
 
 =head1 SYNOPSIS
 

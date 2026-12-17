@@ -292,7 +292,7 @@ Please report a bug or missing api call by creating an issue at the git repo.
 
 # AUTHORS
 
-- Robin Murray mvsjes@cpan.org
+- Robin Murray nibor.yarrum+cpan@gmail.com
 
 # CONTRIBUTORS
 

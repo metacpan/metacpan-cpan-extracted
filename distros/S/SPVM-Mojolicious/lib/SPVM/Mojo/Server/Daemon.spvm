@@ -105,7 +105,7 @@ class Mojo::Server::Daemon extends Mojo::Server {
   
   method run : void () {
     
-    Go->go([$self : Mojo::Server::Daemon] method : void () {
+    Go->start([$self : , ] method : int () {
       
       $self->{signal} = Go::Signal->new;
       
@@ -123,8 +123,6 @@ class Mojo::Server::Daemon extends Mojo::Server {
       
       $self->{signal_handler_wg}->wait;
     });
-    
-    Go->gosched;
   }
   
   private method add_signal_handler : void () {

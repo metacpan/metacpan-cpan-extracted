@@ -495,6 +495,8 @@ last C<n> elements:
 
     The first 5 results are [% results.first(5).join(", ") %].
 
+If the list has fewer than C<n> elements then they are all returned.
+
 =head2 size, max
 
 Returns the size of a list (number of elements) and the maximum
@@ -606,16 +608,19 @@ command line utility).
 =head2 import
 
 Appends the contents of one or more other lists to the end of the
-current list.
+current list.  The C<import> method modifies the list in place and
+returns the list reference to allow chaining.  When used standalone
+(not chained), use the C<CALL> directive to suppress output of the
+list reference.
 
     [% one   = [ 1 2 3 ];
        two   = [ 4 5 6 ];
        three = [ 7 8 9 ];
-       one.import(two, three);
+       CALL one.import(two, three);
        one.join(', ');     # 1, 2, 3, 4, 5, 6, 7, 8, 9
     %]
 
-Import also allows chaining. The below syntax is equivalent.
+Import also allows chaining:
 
     [% one   = [ 1 2 3 ];
        two   = [ 4 5 6 ];
@@ -640,7 +645,8 @@ The original lists are not modified.
 
 Returns a slice of items in the list between the bounds passed as
 arguments.  If the second argument, C<to>, isn't specified, then it
-defaults to the last item in the list.  The original list is not
+defaults to the last item in the list.  Bounds that fall outside the
+list are limited to its first and last items.  The original list is not
 modified.
 
     [% first_three = list.slice(0,2) %]

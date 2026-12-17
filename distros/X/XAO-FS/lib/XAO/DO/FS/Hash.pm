@@ -69,7 +69,7 @@ use Encode;
 use base XAO::Objects->load(objname => 'FS::Glue');
 
 use vars qw($VERSION);
-$VERSION=(0+sprintf('%u.%03u',(q$Id: Hash.pm,v 2.10 2008/09/14 07:07:12 am Exp $ =~ /\s(\d+)\.(\d+)\s/))) || die "Bad VERSION";
+$VERSION='2.010';
 
 ###############################################################################
 
@@ -175,6 +175,10 @@ function. It never evaluates to 'false' in perl sense, always starts
 from a letter and has some other constraints - see L<XAO::Utils> for
 details.
 
+Can optionally have the number of characters specified - <$RANDOM/26$>
+to generate 26-character sequences. The result must fit into
+'key_length'.
+
 =item <$AUTOINC$>
 
 This is an auto-incrementing unsigned at least 32-bit integer value. It
@@ -204,6 +208,7 @@ The default key format is '<$RANDOM$>'.
 Examples:
 
  V<$AUTOINC$>        - V1, V2, V3, ..., V12345
+ <$RANDOM/12$>       - QWERT2345ABC
  <$DATE$>_<$RANDOM$> - 200210282218_QWERT123
  NUM<$AUTOINC/12$>   - NUM000000000001, ..., NUM000000012345
 

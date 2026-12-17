@@ -3,7 +3,7 @@ package Math::RiceMath::Gum::Summary;
 use strict;
 use warnings;
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 
 use Math::RiceMath::Gum::Error;
 use Math::RiceMath::Gum::Combine;

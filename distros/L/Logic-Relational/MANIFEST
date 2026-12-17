@@ -109,6 +109,7 @@ t/38-query-negation.t
 t/39-query-limits-and-timeouts.t
 t/40-program-describe.t
 t/41-query-comparisons-and-matching.t
+t/42-query-aggregates-and-ordering.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

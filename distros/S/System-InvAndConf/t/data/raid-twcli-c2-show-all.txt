@@ -1,0 +1,49 @@
+/c2 Driver Version = 2.26.02.014
+/c2 Model = 9690SA-8I
+/c2 Available Memory = 448MB
+/c2 Firmware Version = FH9X 4.10.00.027
+/c2 Bios Version = BE9X 4.08.00.004
+/c2 Boot Loader Version = BT9X 6.00.00.004
+/c2 Serial Number = L340501A8270123
+/c2 PCB Version = Rev 001
+/c2 PCHIP Version = 2.00
+/c2 ACHIP Version = 1501290C
+/c2 Number of Ports = 8
+/c2 Number of Drives = 7
+/c2 Number of Units = 3
+/c2 Total Optimal Units = 2
+/c2 Not Optimal Units = 1 
+/c2 JBOD Export Policy = off
+/c2 Disk Spinup Policy = 1
+/c2 Spinup Stagger Time Policy (sec) = 1
+/c2 Auto-Carving Policy = off
+/c2 Auto-Carving Size = 2048 GB
+/c2 Auto-Rebuild Policy = on
+/c2 Rebuild Mode = Adaptive
+/c2 Rebuild Rate = 1
+/c2 Verify Mode = Adaptive
+/c2 Verify Rate = 1
+/c2 Controller Bus Type = PCIe
+/c2 Controller Bus Width = 8 lanes
+/c2 Controller Bus Speed = 2.5 Gbps/lane
+
+Unit  UnitType  Status         %RCmpl  %V/I/M  Stripe  Size(GB)  Cache  AVrfy
+------------------------------------------------------------------------------
+u0    RAID-1    OK             -       -       -       298.013   RiW    ON     
+u1    RAID-5    DEGRADED       -       -       64K     2793.94   Ri     ON     
+u2    SPARE     OK             -       -       -       931.312   -      OFF    
+
+VPort Status         Unit Size      Type  Phy Encl-Slot    Model
+------------------------------------------------------------------------------
+p0    OK             u0   298.09 GB SATA  0   -            ST3320613AS         
+p1    OK             u0   298.09 GB SATA  1   -            ST3320613AS         
+p2    OK             u1   931.51 GB SATA  2   -            Hitachi HDS721010CL 
+p3    DEGRADED       u1   931.51 GB SATA  3   -            Hitachi HDS721010CL 
+p4    OK             u1   931.51 GB SATA  4   -            Hitachi HDS721010CL 
+p5    OK             u1   931.51 GB SATA  5   -            Hitachi HDS721010CL 
+p6    OK             u2   931.51 GB SATA  6   -            Hitachi HDS721010CL 
+p7    NOT-PRESENT    -    -         -     -   -            -
+
+Name  OnlineState  BBUReady  Status    Volt     Temp     Hours  LastCapTest
+---------------------------------------------------------------------------
+bbu   On           No        Charging  OK       OK       0      xx-xxx-xxxx  

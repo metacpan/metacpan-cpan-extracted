@@ -11,11 +11,11 @@ Monitoring::Sneck::Checks - nagios style checks run as Perl inside of sneck
 
 =head1 VERSION
 
-Version 0.3.0
+Version 0.4.0
 
 =cut
 
-our $VERSION = '0.3.0';
+our $VERSION = '0.4.0';
 
 # Seconds a check is given if run is not told otherwise.
 our $TIMEOUT = 30;
@@ -92,6 +92,18 @@ The checks that come with it are...
 
 - file_mode :: L<Monitoring::Sneck::Checks::file_mode>, the mode, owner, and group of files.
 
+- freebsd_mbufs :: L<Monitoring::Sneck::Checks::freebsd_mbufs>, how full FreeBSD's network buffers are.
+
+- freebsd_mca :: L<Monitoring::Sneck::Checks::freebsd_mca>, machine check errors FreeBSD has recorded.
+
+- haproxy :: L<Monitoring::Sneck::Checks::haproxy>, HAProxy backends and how many of their servers are down.
+
+- freebsd_netisr_drops :: L<Monitoring::Sneck::Checks::freebsd_netisr_drops>, packets dropped by full netisr queues.
+
+- freebsd_sesutil :: L<Monitoring::Sneck::Checks::freebsd_sesutil>, SES enclosures, their slots, fans, power supplies, and sensors.
+
+- freebsd_uma_failures :: L<Monitoring::Sneck::Checks::freebsd_uma_failures>, kernel memory zones failing allocations.
+
 - hosts :: L<Monitoring::Sneck::Checks::hosts>, /etc/hosts.
 
 - http :: L<Monitoring::Sneck::Checks::http>, HTTP and HTTPS.
@@ -108,7 +120,11 @@ The checks that come with it are...
 
 - ldap :: L<Monitoring::Sneck::Checks::ldap>, a LDAP server binding and searching, needing L<Net::LDAP>.
 
+- linux_nic_drops :: L<Monitoring::Sneck::Checks::linux_nic_drops>, NICs dropping packets on receive, by count or percent.
+
 - linux_ras :: L<Monitoring::Sneck::Checks::linux_ras>, hardware errors rasdaemon has logged.
+
+- listen_queue :: L<Monitoring::Sneck::Checks::listen_queue>, how full listen queues are, and overflows.
 
 - listening :: L<Monitoring::Sneck::Checks::listening>, what ports are listened on.
 
@@ -120,7 +136,11 @@ The checks that come with it are...
 
 - memory :: L<Monitoring::Sneck::Checks::memory>, how much memory is used.
 
+- mfiutil :: L<Monitoring::Sneck::Checks::mfiutil>, MegaRAID volumes, drives, and batteries.
+
 - mount :: L<Monitoring::Sneck::Checks::mount>, file systems being mounted and writable.
+
+- mprutil :: L<Monitoring::Sneck::Checks::mprutil>, LSI/Broadcom SAS HBAs, through mprutil and mpsutil.
 
 - mtime :: L<Monitoring::Sneck::Checks::mtime>, file mtimes against a time.
 

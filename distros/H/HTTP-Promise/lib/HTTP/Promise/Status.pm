@@ -13,6 +13,7 @@
 package HTTP::Promise::Status;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );

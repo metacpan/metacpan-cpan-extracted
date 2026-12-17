@@ -48,7 +48,7 @@ for my $file (@listed) {
 require Math::RiceMath::Algebras;
 pass('module loads');
 ok( version::is_strict($Math::RiceMath::Algebras::VERSION), 'distribution version is strict' );
-is( $Math::RiceMath::Algebras::VERSION, 'v0.1.1', 'distribution version is v0.1.1' );
+is( $Math::RiceMath::Algebras::VERSION, 'v0.1.2', 'distribution version is v0.1.2' );
 my $cargo_path = File::Spec->catfile( $dist, '..', 'Cargo.toml' );
 if ( -f $cargo_path ) {
     my ($version) = read_file($cargo_path) =~ /^version\s*=\s*"v?([^"]+)"/xms;

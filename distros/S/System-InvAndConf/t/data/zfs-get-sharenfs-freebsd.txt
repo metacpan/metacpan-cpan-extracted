@@ -1,0 +1,4 @@
+zroot	sharenfs	off
+zroot	mountpoint	/zroot
+zroot/srv	sharenfs	-maproot=root -network 10.0.0.0/24
+zroot/srv	mountpoint	/zroot/srv

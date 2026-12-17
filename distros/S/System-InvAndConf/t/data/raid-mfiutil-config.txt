@@ -1,0 +1,14 @@
+mfi0 Configuration: 2 arrays, 2 volumes, 1 spares
+    array 0 of 2 drives:
+        drive  0 (  279G) ONLINE <SEAGATE ST9300653SS 0004 serial=6XN59NNF> SAS E1:S0
+        drive  1 (  279G) ONLINE <SEAGATE ST300MP0005 VT33 serial=S7K0D5V1> SAS E1:S1
+    array 1 of 4 drives:
+        drive  2 (  558G) ONLINE <TOSHIBA AL14SEB060N 1702 serial=Y8T0A0X1FAKE> SAS E1:S2
+        drive  3 (  558G) FAILED <TOSHIBA AL14SEB060N 1702 serial=Y8T0A0X2FAKE> SAS E1:S3
+        drive  4 (  558G) ONLINE <TOSHIBA AL14SEB060N 1702 serial=Y8T0A0X3FAKE> SAS E1:S4
+        drive  5 (  558G) ONLINE <TOSHIBA AL14SEB060N 1702 serial=Y8T0A0X4FAKE> SAS E1:S5
+    volume mfid0 (278G) RAID-1 64K OPTIMAL spans:
+        array 0
+    volume mfid1 (1117G) RAID-10 256K PARTIALLY DEGRADED spans:
+        array 1
+    global spare 6 ( 3726G) HOT SPARE <WDC WD40EFRX-68N32N0 82.00A82 serial=WD-WCC4N1234567> SATA E1:S6

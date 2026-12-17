@@ -1,0 +1,10 @@
+mfi0 Adapter:
+    Product Name: PERC H710 Mini
+   Serial Number: 3AL03PM
+        Firmware: 21.3.4-0001
+     RAID Levels: JBOD, RAID0, RAID1, RAID5, RAID6, RAID10, RAID50
+  Battery Backup: present
+           NVRAM: 32K
+  Onboard Memory: 512M
+  Minimum Stripe: 8K
+  Maximum Stripe: 1M

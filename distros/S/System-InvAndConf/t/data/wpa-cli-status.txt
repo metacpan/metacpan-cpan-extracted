@@ -1,0 +1,11 @@
+bssid=02:00:00:00:00:00
+freq=2437
+ssid=TestNet
+id=1
+mode=station
+wifi_generation=6
+pairwise_cipher=CCMP
+group_cipher=CCMP
+key_mgmt=WPA2-PSK
+wpa_state=COMPLETED
+address=02:00:00:00:01:00

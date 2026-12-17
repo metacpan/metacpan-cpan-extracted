@@ -6,7 +6,7 @@ use strict;
 use vars qw( $VERSION @ISA );
 
 BEGIN {
-    $VERSION = '1.68';
+    $VERSION = '1.70';
     @ISA     = qw( Archive::Zip );
 
     if ($^O eq 'MSWin32') {
@@ -890,7 +890,7 @@ sub _writeLocalFileHeader {
     my $header =
       pack(LOCAL_FILE_HEADER_FORMAT,
            $versionNeededToExtract,
-           $self->{'bitFlag'},
+           $self->bitFlag(),
            $self->desiredCompressionMethod(),
            $self->lastModFileDateTime(),
            $crc32,

@@ -1,0 +1,55 @@
+{
+  "lldp": [
+    {
+      "interface": [
+        {
+          "name": "eth0",
+          "via": "LLDP",
+          "rid": "1",
+          "age": "0 day, 04:12:51",
+          "chassis": [
+            {
+              "id": [ { "type": "mac", "value": "00:1C:73:AA:BB:01" } ],
+              "name": [ { "value": "core-sw1.example.com" } ],
+              "descr": [ { "value": "Arista Networks EOS version 4.28.3M running on an Arista DCS-7050SX3-48YC8" } ],
+              "mgmt-ip": [ { "value": "192.0.2.2" }, { "value": "2001:db8::2" } ],
+              "mgmt-iface": [ { "value": "1000001" } ],
+              "capability": [
+                { "type": "Bridge", "enabled": true },
+                { "type": "Router", "enabled": true },
+                { "type": "Station", "enabled": false }
+              ]
+            }
+          ],
+          "port": [
+            {
+              "id": [ { "type": "ifname", "value": "Ethernet12" } ],
+              "descr": [ { "value": "web-01 eth0" } ],
+              "ttl": [ { "value": "120" } ],
+              "mfs": [ { "value": "9236" } ]
+            }
+          ],
+          "vlan": [
+            { "vlan-id": "100", "pvid": true, "value": "web" },
+            { "vlan-id": "20", "pvid": false, "value": "mgmt" }
+          ]
+        },
+        {
+          "name": "eth1",
+          "via": "CDPv2",
+          "rid": "2",
+          "age": "0 day, 00:01:05",
+          "chassis": [
+            {
+              "id": [ { "type": "local", "value": "SEP0012ABCD3456" } ],
+              "name": [ { "value": "SEP0012ABCD3456" } ],
+              "descr": [ { "value": "Cisco IP Phone 8841" } ],
+              "capability": [ { "type": "Tel", "enabled": true }, { "type": "Bridge", "enabled": true } ]
+            }
+          ],
+          "port": [ { "id": [ { "type": "ifname", "value": "Port 1" } ], "descr": [ { "value": "Port 1" } ] } ]
+        }
+      ]
+    }
+  ]
+}

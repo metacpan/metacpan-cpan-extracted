@@ -1,0 +1,59 @@
+#!/sbin/openrc-run
+#
+# The DangerNoodle agent under OpenRC. Register it first via
+# agent_dangernoodle register.
+#
+#   install -m 0755 agent_dangernoodle /etc/init.d/
+#   rc-update add agent_dangernoodle default
+#   rc-service agent_dangernoodle start
+#
+# Settings go in /etc/conf.d/agent_dangernoodle:
+#
+#   #agent_dangernoodle_base_dir="/var/db/dangernoodle_agent"
+#   #agent_dangernoodle_bin="/usr/local/bin/agent_dangernoodle"
+#   #agent_dangernoodle_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+#                            # PATH for jobs, so things such as
+#                            # ansible-playbook are found
+#   #agent_dangernoodle_output="/var/log/agent_dangernoodle.log"
+#
+# Runs as root, as jobs such as ansible playbooks usually need it, and
+# inventory needs it for DMI serials, DIMM info, and USB descriptors. There
+# is no agent_dangernoodle_user knob on purpose.
+
+name="agent_dangernoodle"
+description="DangerNoodle agent"
+
+: ${agent_dangernoodle_base_dir:="/var/db/dangernoodle_agent"}
+: ${agent_dangernoodle_bin:="/usr/local/bin/agent_dangernoodle"}
+: ${agent_dangernoodle_path:="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
+: ${agent_dangernoodle_output:="/var/log/agent_dangernoodle.log"}
+
+# supervise-daemon restarts it 5 seconds after it exits, forever, as a
+# agent_update task exits once the new agent is in place, for this to
+# start it.
+supervisor="supervise-daemon"
+command="${agent_dangernoodle_bin}"
+command_args="-b ${agent_dangernoodle_base_dir} daemon"
+supervise_daemon_args="--env PATH=${agent_dangernoodle_path}"
+pidfile="/run/${RC_SVCNAME}.pid"
+respawn_delay=5
+respawn_max=0
+output_log="${agent_dangernoodle_output}"
+error_log="${agent_dangernoodle_output}"
+
+# On stop, a running task is killed and reported as errored. Give it time
+# to upload that.
+retry="TERM/60/KILL/5"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	if [ ! -f "${agent_dangernoodle_base_dir}/agent.json" ]; then
+		eerror "${agent_dangernoodle_base_dir}/agent.json not found, run agent_dangernoodle register first"
+		return 1
+	fi
+	return 0
+}

@@ -11,7 +11,7 @@ package Google::RestApi::SheetsApi4::Types;
 use strict;
 use warnings;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use feature qw( state );
 

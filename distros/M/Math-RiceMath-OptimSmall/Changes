@@ -1,0 +1,9 @@
+Revision history for Math-RiceMath-OptimSmall
+
+v0.1.2
+    - The version follows the Rust crate 0.1.2. No change to the functions or their results.
+
+v0.1.1
+    - First CPAN release.
+    - The loader finds the C library on Linux, macOS and Windows.
+    - Set RICEMATH_OPTIMSMALL_LIB to use a library in a given path.

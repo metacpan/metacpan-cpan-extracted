@@ -7,7 +7,7 @@ use Exporter qw(import);
 
 use Math::RiceMath::Cgt::Error;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(nim_product nim_square nim_power nim_inverse);
 
 my $MAX = 18_446_744_073_709_551_615;

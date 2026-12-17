@@ -1,5 +1,8 @@
 Revision history for Math-RiceMath-Padic
 
+v0.1.2 2026-12-14
+    - The version follows the Rust crate 0.1.2. No change to the functions.
+
 v0.1.1 2026-12-14
     - Use a strict version string (v0.1.1) in all modules.
     - Add AUTHOR, resources, Changes, README.md and LICENSE.

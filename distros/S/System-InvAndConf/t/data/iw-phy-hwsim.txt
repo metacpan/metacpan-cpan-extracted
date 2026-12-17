@@ -1,0 +1,1208 @@
+Wiphy phy0
+	wiphy index: 0
+	max # scan SSIDs: 4
+	max scan IEs length: 2109 bytes
+	max # sched scan SSIDs: 0
+	max # match sets: 0
+	Retry short limit: 7
+	Retry long limit: 4
+	Coverage class: 0 (up to 0m)
+	Device supports AP-side u-APSD.
+	Device supports T-DLS.
+	Available Antennas: TX 0 RX 0
+	Supported interface modes:
+		 * IBSS
+		 * managed
+		 * AP
+		 * AP/VLAN
+		 * monitor
+		 * mesh point
+		 * P2P-client
+		 * P2P-GO
+		 * P2P-device
+		 * outside context of a BSS
+		 * NAN
+	Band 1:
+		Capabilities: 0x107e
+			HT20/HT40
+			SM Power Save disabled
+			RX Greenfield
+			RX HT20 SGI
+			RX HT40 SGI
+			No RX STBC
+			Max AMSDU length: 3839 bytes
+			DSSS/CCK HT40
+		Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+		Minimum RX AMPDU time spacing: 8 usec (0x06)
+		HT TX/RX MCS rate indexes supported: 0-15
+		HE Iftypes: managed, P2P-client
+			HE MAC Capabilities (0x78011ac80040):
+				+HTC HE Supported
+				Trigger Frame MAC Padding Duration: 2
+				Multi-TID Aggregation Support: 7
+				BSR
+				MU Cascading
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x02bfce0000000000000000):
+				HE40/2.4GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+				NDP with 4x HE-LTF and 3.2us GI
+				STBC Tx <= 80MHz
+				STBC Rx <= 80MHz
+				Full Bandwidth UL MU-MIMO
+				Partial Bandwidth UL MU-MIMO
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		EHT Iftypes: managed, P2P-client
+			EHT MAC Capabilities (0x0700):
+				EPCS Priority Access Supported
+				EHT OM Control Supported
+				Triggered TXOP Sharing Mode 1 Supported
+			EHT PHY Capabilities (0x7c0000feffff7f0100):
+				242-tone RU in BW wider than 20MHz Supported
+				NDP With  EHT-LTF And 3.2 µs GI
+				Partial Bandwidth UL MU-MIMO
+				SU Beamformer
+				SU Beamformee
+				Ng = 16 SU Feedback
+				Ng = 16 MU Feedback
+				Codebook size (4, 2) SU Feedback
+				Codebook size (7, 5) MU Feedback
+				Triggered SU Beamforming Feedback
+				Triggered MU Beamforming Partial BW Feedback
+				Triggered CQI Feedback
+				Partial Bandwidth DL MU-MIMO
+				PSR-Based SR Support
+				Power Boost Factor Support
+				EHT MU PPDU With 4 EHT-LTF And 0.8 µs GI
+				Max Nc: 15
+				Non-Triggered CQI Feedback
+				Tx 1024-QAM And 4096-QAM < 242-tone RU
+				Rx 1024-QAM And 4096-QAM < 242-tone RU
+				PPE Thresholds Present
+				Common Nominal Packet Padding: 3
+				Maximum Number Of Supported EHT-LTFs: 31
+				Support of MCS 15: 15
+				Support For 20MHz Rx NDP With Wider Bandwidth
+			EHT-MCS Map (BW <= 80) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT PPE Thresholds 
+		HE Iftypes: AP, P2P-GO
+			HE MAC Capabilities (0x78011ac80040):
+				+HTC HE Supported
+				Trigger Frame MAC Padding Duration: 2
+				Multi-TID Aggregation Support: 7
+				BSR
+				MU Cascading
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x02bfce0000000000000000):
+				HE40/2.4GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+				NDP with 4x HE-LTF and 3.2us GI
+				STBC Tx <= 80MHz
+				STBC Rx <= 80MHz
+				Full Bandwidth UL MU-MIMO
+				Partial Bandwidth UL MU-MIMO
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		EHT Iftypes: AP, P2P-GO
+			EHT MAC Capabilities (0x0700):
+				EPCS Priority Access Supported
+				EHT OM Control Supported
+				Triggered TXOP Sharing Mode 1 Supported
+			EHT PHY Capabilities (0x7c0000feffff7f0100):
+				242-tone RU in BW wider than 20MHz Supported
+				NDP With  EHT-LTF And 3.2 µs GI
+				Partial Bandwidth UL MU-MIMO
+				SU Beamformer
+				SU Beamformee
+				Ng = 16 SU Feedback
+				Ng = 16 MU Feedback
+				Codebook size (4, 2) SU Feedback
+				Codebook size (7, 5) MU Feedback
+				Triggered SU Beamforming Feedback
+				Triggered MU Beamforming Partial BW Feedback
+				Triggered CQI Feedback
+				Partial Bandwidth DL MU-MIMO
+				PSR-Based SR Support
+				Power Boost Factor Support
+				EHT MU PPDU With 4 EHT-LTF And 0.8 µs GI
+				Max Nc: 15
+				Non-Triggered CQI Feedback
+				Tx 1024-QAM And 4096-QAM < 242-tone RU
+				Rx 1024-QAM And 4096-QAM < 242-tone RU
+				PPE Thresholds Present
+				Common Nominal Packet Padding: 3
+				Maximum Number Of Supported EHT-LTFs: 31
+				Support of MCS 15: 15
+				Support For 20MHz Rx NDP With Wider Bandwidth
+			EHT-MCS Map (BW <= 80) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT PPE Thresholds 
+		HE Iftypes: mesh point
+			HE MAC Capabilities (0x70011a800040):
+				+HTC HE Supported
+				Multi-TID Aggregation Support: 7
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x02bf000000000000000000):
+				HE40/2.4GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		Frequencies:
+			* 2412.0 MHz [1] (30.0 dBm)
+			* 2417.0 MHz [2] (30.0 dBm)
+			* 2422.0 MHz [3] (30.0 dBm)
+			* 2427.0 MHz [4] (30.0 dBm)
+			* 2432.0 MHz [5] (30.0 dBm)
+			* 2437.0 MHz [6] (30.0 dBm)
+			* 2442.0 MHz [7] (30.0 dBm)
+			* 2447.0 MHz [8] (30.0 dBm)
+			* 2452.0 MHz [9] (30.0 dBm)
+			* 2457.0 MHz [10] (30.0 dBm)
+			* 2462.0 MHz [11] (30.0 dBm)
+			* 2467.0 MHz [12] (disabled)
+			* 2472.0 MHz [13] (disabled)
+			* 2484.0 MHz [14] (disabled)
+	Band 2:
+		Capabilities: 0x107e
+			HT20/HT40
+			SM Power Save disabled
+			RX Greenfield
+			RX HT20 SGI
+			RX HT40 SGI
+			No RX STBC
+			Max AMSDU length: 3839 bytes
+			DSSS/CCK HT40
+		Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+		Minimum RX AMPDU time spacing: 8 usec (0x06)
+		HT TX/RX MCS rate indexes supported: 0-15
+		VHT Capabilities (0x038004fa):
+			Max MPDU length: 11454
+			Supported Channel Width: 160 MHz, 80+80 MHz
+			RX LDPC
+			short GI (80 MHz)
+			short GI (160/80+80 MHz)
+			TX STBC
+		VHT RX MCS set:
+			1 streams: MCS 0-9
+			2 streams: MCS 0-9
+			3 streams: MCS 0-9
+			4 streams: MCS 0-9
+			5 streams: MCS 0-9
+			6 streams: MCS 0-9
+			7 streams: MCS 0-9
+			8 streams: MCS 0-9
+		VHT RX highest supported: 0 Mbps
+		VHT TX MCS set:
+			1 streams: MCS 0-9
+			2 streams: MCS 0-9
+			3 streams: MCS 0-9
+			4 streams: MCS 0-9
+			5 streams: MCS 0-9
+			6 streams: MCS 0-9
+			7 streams: MCS 0-9
+			8 streams: MCS 0-9
+		VHT TX highest supported: 0 Mbps
+		VHT extended NSS: not supported
+		HE Iftypes: managed, P2P-client
+			HE MAC Capabilities (0x78011ac80040):
+				+HTC HE Supported
+				Trigger Frame MAC Padding Duration: 2
+				Multi-TID Aggregation Support: 7
+				BSR
+				MU Cascading
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x1cbfce0000000000000000):
+				HE40/HE80/5GHz
+				HE160/5GHz
+				HE160/HE80+80/5GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+				NDP with 4x HE-LTF and 3.2us GI
+				STBC Tx <= 80MHz
+				STBC Rx <= 80MHz
+				Full Bandwidth UL MU-MIMO
+				Partial Bandwidth UL MU-MIMO
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		EHT Iftypes: managed, P2P-client
+			EHT MAC Capabilities (0x0700):
+				EPCS Priority Access Supported
+				EHT OM Control Supported
+				Triggered TXOP Sharing Mode 1 Supported
+			EHT PHY Capabilities (0xfc1f3ffeffff7f3700):
+				242-tone RU in BW wider than 20MHz Supported
+				NDP With  EHT-LTF And 3.2 µs GI
+				Partial Bandwidth UL MU-MIMO
+				SU Beamformer
+				SU Beamformee
+				Beamformee SS (80MHz): 7
+				Beamformee SS (160MHz): 7
+				Number Of Sounding Dimensions (80MHz): 7
+				Number Of Sounding Dimensions (160MHz): 7
+				Ng = 16 SU Feedback
+				Ng = 16 MU Feedback
+				Codebook size (4, 2) SU Feedback
+				Codebook size (7, 5) MU Feedback
+				Triggered SU Beamforming Feedback
+				Triggered MU Beamforming Partial BW Feedback
+				Triggered CQI Feedback
+				Partial Bandwidth DL MU-MIMO
+				PSR-Based SR Support
+				Power Boost Factor Support
+				EHT MU PPDU With 4 EHT-LTF And 0.8 µs GI
+				Max Nc: 15
+				Non-Triggered CQI Feedback
+				Tx 1024-QAM And 4096-QAM < 242-tone RU
+				Rx 1024-QAM And 4096-QAM < 242-tone RU
+				PPE Thresholds Present
+				Common Nominal Packet Padding: 3
+				Maximum Number Of Supported EHT-LTFs: 31
+				Support of MCS 15: 15
+				Support For 20MHz Rx NDP With Wider Bandwidth
+				Non-OFDMA UL MU-MIMO (80MHz)
+				Non-OFDMA UL MU-MIMO (160MHz)
+				MU Beamformer (80MHz)
+				MU Beamformer (160MHz)
+			EHT-MCS Map (BW <= 80) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 160) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT PPE Thresholds 
+		HE Iftypes: AP, P2P-GO
+			HE MAC Capabilities (0x78011ac80040):
+				+HTC HE Supported
+				Trigger Frame MAC Padding Duration: 2
+				Multi-TID Aggregation Support: 7
+				BSR
+				MU Cascading
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x1cbfce0000000000000000):
+				HE40/HE80/5GHz
+				HE160/5GHz
+				HE160/HE80+80/5GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+				NDP with 4x HE-LTF and 3.2us GI
+				STBC Tx <= 80MHz
+				STBC Rx <= 80MHz
+				Full Bandwidth UL MU-MIMO
+				Partial Bandwidth UL MU-MIMO
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		EHT Iftypes: AP, P2P-GO
+			EHT MAC Capabilities (0x0700):
+				EPCS Priority Access Supported
+				EHT OM Control Supported
+				Triggered TXOP Sharing Mode 1 Supported
+			EHT PHY Capabilities (0xfc1f3ffeffff7f3700):
+				242-tone RU in BW wider than 20MHz Supported
+				NDP With  EHT-LTF And 3.2 µs GI
+				Partial Bandwidth UL MU-MIMO
+				SU Beamformer
+				SU Beamformee
+				Beamformee SS (80MHz): 7
+				Beamformee SS (160MHz): 7
+				Number Of Sounding Dimensions (80MHz): 7
+				Number Of Sounding Dimensions (160MHz): 7
+				Ng = 16 SU Feedback
+				Ng = 16 MU Feedback
+				Codebook size (4, 2) SU Feedback
+				Codebook size (7, 5) MU Feedback
+				Triggered SU Beamforming Feedback
+				Triggered MU Beamforming Partial BW Feedback
+				Triggered CQI Feedback
+				Partial Bandwidth DL MU-MIMO
+				PSR-Based SR Support
+				Power Boost Factor Support
+				EHT MU PPDU With 4 EHT-LTF And 0.8 µs GI
+				Max Nc: 15
+				Non-Triggered CQI Feedback
+				Tx 1024-QAM And 4096-QAM < 242-tone RU
+				Rx 1024-QAM And 4096-QAM < 242-tone RU
+				PPE Thresholds Present
+				Common Nominal Packet Padding: 3
+				Maximum Number Of Supported EHT-LTFs: 31
+				Support of MCS 15: 15
+				Support For 20MHz Rx NDP With Wider Bandwidth
+				Non-OFDMA UL MU-MIMO (80MHz)
+				Non-OFDMA UL MU-MIMO (160MHz)
+				MU Beamformer (80MHz)
+				MU Beamformer (160MHz)
+			EHT-MCS Map (BW <= 80) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 160) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT PPE Thresholds 
+		HE Iftypes: mesh point
+			HE MAC Capabilities (0x70011a800040):
+				+HTC HE Supported
+				Multi-TID Aggregation Support: 7
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x1cbf000000000000000000):
+				HE40/HE80/5GHz
+				HE160/5GHz
+				HE160/HE80+80/5GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		Frequencies:
+			* 5180.0 MHz [36] (23.0 dBm)
+			* 5200.0 MHz [40] (23.0 dBm)
+			* 5220.0 MHz [44] (23.0 dBm)
+			* 5240.0 MHz [48] (23.0 dBm)
+			* 5260.0 MHz [52] (24.0 dBm) (radar detection)
+			* 5280.0 MHz [56] (24.0 dBm) (radar detection)
+			* 5300.0 MHz [60] (24.0 dBm) (radar detection)
+			* 5320.0 MHz [64] (24.0 dBm) (radar detection)
+			* 5500.0 MHz [100] (24.0 dBm) (radar detection)
+			* 5520.0 MHz [104] (24.0 dBm) (radar detection)
+			* 5540.0 MHz [108] (24.0 dBm) (radar detection)
+			* 5560.0 MHz [112] (24.0 dBm) (radar detection)
+			* 5580.0 MHz [116] (24.0 dBm) (radar detection)
+			* 5600.0 MHz [120] (24.0 dBm) (radar detection)
+			* 5620.0 MHz [124] (24.0 dBm) (radar detection)
+			* 5640.0 MHz [128] (24.0 dBm) (radar detection)
+			* 5660.0 MHz [132] (24.0 dBm) (radar detection)
+			* 5680.0 MHz [136] (24.0 dBm) (radar detection)
+			* 5700.0 MHz [140] (24.0 dBm) (radar detection)
+			* 5745.0 MHz [149] (30.0 dBm)
+			* 5765.0 MHz [153] (30.0 dBm)
+			* 5785.0 MHz [157] (30.0 dBm)
+			* 5805.0 MHz [161] (30.0 dBm)
+			* 5825.0 MHz [165] (30.0 dBm)
+			* 5845.0 MHz [169] (27.0 dBm) (no IR)
+			* 5855.0 MHz [171] (27.0 dBm) (no IR)
+			* 5860.0 MHz [172] (27.0 dBm) (no IR)
+			* 5865.0 MHz [173] (27.0 dBm) (no IR)
+			* 5870.0 MHz [174] (27.0 dBm) (no IR)
+			* 5875.0 MHz [175] (27.0 dBm) (no IR)
+			* 5880.0 MHz [176] (27.0 dBm) (no IR)
+			* 5885.0 MHz [177] (27.0 dBm) (no IR)
+			* 5890.0 MHz [178] (disabled)
+			* 5895.0 MHz [179] (disabled)
+			* 5900.0 MHz [180] (disabled)
+			* 5905.0 MHz [181] (disabled)
+			* 5910.0 MHz [182] (disabled)
+			* 5915.0 MHz [183] (disabled)
+			* 5920.0 MHz [184] (disabled)
+			* 5925.0 MHz [185] (disabled)
+	Band 4:
+		HE Iftypes: managed, P2P-client
+			HE MAC Capabilities (0x78011ac80040):
+				+HTC HE Supported
+				Trigger Frame MAC Padding Duration: 2
+				Multi-TID Aggregation Support: 7
+				BSR
+				MU Cascading
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x1cbfce0000000000000000):
+				HE40/HE80/5GHz
+				HE160/5GHz
+				HE160/HE80+80/5GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+				NDP with 4x HE-LTF and 3.2us GI
+				STBC Tx <= 80MHz
+				STBC Rx <= 80MHz
+				Full Bandwidth UL MU-MIMO
+				Partial Bandwidth UL MU-MIMO
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		EHT Iftypes: managed, P2P-client
+			EHT MAC Capabilities (0x0700):
+				EPCS Priority Access Supported
+				EHT OM Control Supported
+				Triggered TXOP Sharing Mode 1 Supported
+			EHT PHY Capabilities (0xfefffffeffffff7f00):
+				320MHz in 6GHz Supported
+				242-tone RU in BW wider than 20MHz Supported
+				NDP With  EHT-LTF And 3.2 µs GI
+				Partial Bandwidth UL MU-MIMO
+				SU Beamformer
+				SU Beamformee
+				Beamformee SS (80MHz): 7
+				Beamformee SS (160MHz): 7
+				Beamformee SS (320MHz): 7
+				Number Of Sounding Dimensions (80MHz): 7
+				Number Of Sounding Dimensions (160MHz): 7
+				Number Of Sounding Dimensions (320MHz): 3
+				Ng = 16 SU Feedback
+				Ng = 16 MU Feedback
+				Codebook size (4, 2) SU Feedback
+				Codebook size (7, 5) MU Feedback
+				Triggered SU Beamforming Feedback
+				Triggered MU Beamforming Partial BW Feedback
+				Triggered CQI Feedback
+				Partial Bandwidth DL MU-MIMO
+				PSR-Based SR Support
+				Power Boost Factor Support
+				EHT MU PPDU With 4 EHT-LTF And 0.8 µs GI
+				Max Nc: 15
+				Non-Triggered CQI Feedback
+				Tx 1024-QAM And 4096-QAM < 242-tone RU
+				Rx 1024-QAM And 4096-QAM < 242-tone RU
+				PPE Thresholds Present
+				Common Nominal Packet Padding: 3
+				Maximum Number Of Supported EHT-LTFs: 31
+				Support of MCS 15: 15
+				Support Of EHT DUP In 6 GHz
+				Support For 20MHz Rx NDP With Wider Bandwidth
+				Non-OFDMA UL MU-MIMO (80MHz)
+				Non-OFDMA UL MU-MIMO (160MHz)
+				Non-OFDMA UL MU-MIMO (320MHz)
+				MU Beamformer (80MHz)
+				MU Beamformer (160MHz)
+				MU Beamformer (320MHz)
+			EHT-MCS Map (BW <= 80) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 160) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 320) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT PPE Thresholds 
+		HE Iftypes: AP, P2P-GO
+			HE MAC Capabilities (0x78011ac80040):
+				+HTC HE Supported
+				Trigger Frame MAC Padding Duration: 2
+				Multi-TID Aggregation Support: 7
+				BSR
+				MU Cascading
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x1cbfce0000000000000000):
+				HE40/HE80/5GHz
+				HE160/5GHz
+				HE160/HE80+80/5GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+				NDP with 4x HE-LTF and 3.2us GI
+				STBC Tx <= 80MHz
+				STBC Rx <= 80MHz
+				Full Bandwidth UL MU-MIMO
+				Partial Bandwidth UL MU-MIMO
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		EHT Iftypes: AP, P2P-GO
+			EHT MAC Capabilities (0x0700):
+				EPCS Priority Access Supported
+				EHT OM Control Supported
+				Triggered TXOP Sharing Mode 1 Supported
+			EHT PHY Capabilities (0xfefffffeffffff7f00):
+				320MHz in 6GHz Supported
+				242-tone RU in BW wider than 20MHz Supported
+				NDP With  EHT-LTF And 3.2 µs GI
+				Partial Bandwidth UL MU-MIMO
+				SU Beamformer
+				SU Beamformee
+				Beamformee SS (80MHz): 7
+				Beamformee SS (160MHz): 7
+				Beamformee SS (320MHz): 7
+				Number Of Sounding Dimensions (80MHz): 7
+				Number Of Sounding Dimensions (160MHz): 7
+				Number Of Sounding Dimensions (320MHz): 3
+				Ng = 16 SU Feedback
+				Ng = 16 MU Feedback
+				Codebook size (4, 2) SU Feedback
+				Codebook size (7, 5) MU Feedback
+				Triggered SU Beamforming Feedback
+				Triggered MU Beamforming Partial BW Feedback
+				Triggered CQI Feedback
+				Partial Bandwidth DL MU-MIMO
+				PSR-Based SR Support
+				Power Boost Factor Support
+				EHT MU PPDU With 4 EHT-LTF And 0.8 µs GI
+				Max Nc: 15
+				Non-Triggered CQI Feedback
+				Tx 1024-QAM And 4096-QAM < 242-tone RU
+				Rx 1024-QAM And 4096-QAM < 242-tone RU
+				PPE Thresholds Present
+				Common Nominal Packet Padding: 3
+				Maximum Number Of Supported EHT-LTFs: 31
+				Support of MCS 15: 15
+				Support Of EHT DUP In 6 GHz
+				Support For 20MHz Rx NDP With Wider Bandwidth
+				Non-OFDMA UL MU-MIMO (80MHz)
+				Non-OFDMA UL MU-MIMO (160MHz)
+				Non-OFDMA UL MU-MIMO (320MHz)
+				MU Beamformer (80MHz)
+				MU Beamformer (160MHz)
+				MU Beamformer (320MHz)
+			EHT-MCS Map (BW <= 80) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 160) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 320) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT PPE Thresholds 
+		HE Iftypes: mesh point
+			HE MAC Capabilities (0x70011a800040):
+				+HTC HE Supported
+				Multi-TID Aggregation Support: 7
+				Ack-Enabled Aggregation
+				OM Control
+				Maximum A-MPDU Length Exponent: 3
+				A-MSDU in A-MPDU
+			HE PHY Capabilities: (0x1cbf000000000000000000):
+				HE40/HE80/5GHz
+				HE160/5GHz
+				HE160/HE80+80/5GHz
+				Punctured Preamble RX: 15
+				Device Class: 1
+				LDPC Coding in Payload
+				Midamble Rx Max NSTS: 1
+			HE RX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set <= 80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 160 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE RX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+			HE TX MCS and NSS set 80+80 MHz
+				1 streams: MCS 0-11
+				2 streams: MCS 0-11
+				3 streams: not supported
+				4 streams: not supported
+				5 streams: not supported
+				6 streams: not supported
+				7 streams: not supported
+				8 streams: not supported
+		EHT Iftypes: mesh point
+			EHT MAC Capabilities (0x0600):
+				EHT OM Control Supported
+				Triggered TXOP Sharing Mode 1 Supported
+			EHT PHY Capabilities (0x020000000000000000):
+				320MHz in 6GHz Supported
+			EHT-MCS Map (BW <= 80) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 160) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+			EHT-MCS Map (BW = 320) (0x888888):
+				Rx Max NSS for MCS 0-9: 8
+				Tx Max NSS for MCS 0-9: 8
+				Rx Max NSS for MCS 10-11: 8
+				Tx Max NSS for MCS 10-11: 8
+				Rx Max NSS for MCS 12-13: 8
+				Tx Max NSS for MCS 12-13: 8
+		Frequencies:
+			* 5955.0 MHz [1] (12.0 dBm) (no IR)
+			* 5975.0 MHz [5] (12.0 dBm) (no IR)
+			* 5995.0 MHz [9] (12.0 dBm) (no IR)
+			* 6015.0 MHz [13] (12.0 dBm) (no IR)
+			* 6035.0 MHz [17] (12.0 dBm) (no IR)
+			* 6055.0 MHz [21] (12.0 dBm) (no IR)
+			* 6075.0 MHz [25] (12.0 dBm) (no IR)
+			* 6095.0 MHz [29] (12.0 dBm) (no IR)
+			* 6115.0 MHz [33] (12.0 dBm) (no IR)
+			* 6135.0 MHz [37] (12.0 dBm) (no IR)
+			* 6155.0 MHz [41] (12.0 dBm) (no IR)
+			* 6175.0 MHz [45] (12.0 dBm) (no IR)
+			* 6195.0 MHz [49] (12.0 dBm) (no IR)
+			* 6215.0 MHz [53] (12.0 dBm) (no IR)
+			* 6235.0 MHz [57] (12.0 dBm) (no IR)
+			* 6255.0 MHz [61] (12.0 dBm) (no IR)
+			* 6275.0 MHz [65] (12.0 dBm) (no IR)
+			* 6295.0 MHz [69] (12.0 dBm) (no IR)
+			* 6315.0 MHz [73] (12.0 dBm) (no IR)
+			* 6335.0 MHz [77] (12.0 dBm) (no IR)
+			* 6355.0 MHz [81] (12.0 dBm) (no IR)
+			* 6375.0 MHz [85] (12.0 dBm) (no IR)
+			* 6395.0 MHz [89] (12.0 dBm) (no IR)
+			* 6415.0 MHz [93] (12.0 dBm) (no IR)
+			* 6435.0 MHz [97] (12.0 dBm) (no IR)
+			* 6455.0 MHz [101] (12.0 dBm) (no IR)
+			* 6475.0 MHz [105] (12.0 dBm) (no IR)
+			* 6495.0 MHz [109] (12.0 dBm) (no IR)
+			* 6515.0 MHz [113] (12.0 dBm) (no IR)
+			* 6535.0 MHz [117] (12.0 dBm) (no IR)
+			* 6555.0 MHz [121] (12.0 dBm) (no IR)
+			* 6575.0 MHz [125] (12.0 dBm) (no IR)
+			* 6595.0 MHz [129] (12.0 dBm) (no IR)
+			* 6615.0 MHz [133] (12.0 dBm) (no IR)
+			* 6635.0 MHz [137] (12.0 dBm) (no IR)
+			* 6655.0 MHz [141] (12.0 dBm) (no IR)
+			* 6675.0 MHz [145] (12.0 dBm) (no IR)
+			* 6695.0 MHz [149] (12.0 dBm) (no IR)
+			* 6715.0 MHz [153] (12.0 dBm) (no IR)
+			* 6735.0 MHz [157] (12.0 dBm) (no IR)
+			* 6755.0 MHz [161] (12.0 dBm) (no IR)
+			* 6775.0 MHz [165] (12.0 dBm) (no IR)
+			* 6795.0 MHz [169] (12.0 dBm) (no IR)
+			* 6815.0 MHz [173] (12.0 dBm) (no IR)
+			* 6835.0 MHz [177] (12.0 dBm) (no IR)
+			* 6855.0 MHz [181] (12.0 dBm) (no IR)
+			* 6875.0 MHz [185] (12.0 dBm) (no IR)
+			* 6895.0 MHz [189] (12.0 dBm) (no IR)
+			* 6915.0 MHz [193] (12.0 dBm) (no IR)
+			* 6935.0 MHz [197] (12.0 dBm) (no IR)
+			* 6955.0 MHz [201] (12.0 dBm) (no IR)
+			* 6975.0 MHz [205] (12.0 dBm) (no IR)
+			* 6995.0 MHz [209] (12.0 dBm) (no IR)
+			* 7015.0 MHz [213] (12.0 dBm) (no IR)
+			* 7035.0 MHz [217] (12.0 dBm) (no IR)
+			* 7055.0 MHz [221] (12.0 dBm) (no IR)
+			* 7075.0 MHz [225] (12.0 dBm) (no IR)
+			* 7095.0 MHz [229] (12.0 dBm) (no IR)
+			* 7115.0 MHz [233] (12.0 dBm) (no IR)
+	Band 5:
+		Capabilities: 0x107e
+			HT20/HT40
+			SM Power Save disabled
+			RX Greenfield
+			RX HT20 SGI
+			RX HT40 SGI
+			No RX STBC
+			Max AMSDU length: 3839 bytes
+			DSSS/CCK HT40
+		Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+		Minimum RX AMPDU time spacing: 8 usec (0x06)
+		HT TX/RX MCS rate indexes supported: 0-15
+		Frequencies:
+			* 902.500 MHz (30.0 dBm)
+			* 903.0 MHz (30.0 dBm)
+			* 903.500 MHz (30.0 dBm)
+			* 904.0 MHz (disabled)
+			* 904.500 MHz (30.0 dBm)
+			* 905.0 MHz (30.0 dBm)
+			* 905.500 MHz (30.0 dBm)
+			* 906.0 MHz (30.0 dBm)
+			* 906.500 MHz (30.0 dBm)
+			* 907.0 MHz (30.0 dBm)
+			* 907.500 MHz (30.0 dBm)
+			* 908.0 MHz (30.0 dBm)
+			* 908.500 MHz (30.0 dBm)
+			* 909.0 MHz (30.0 dBm)
+			* 909.500 MHz (30.0 dBm)
+			* 910.0 MHz (30.0 dBm)
+			* 910.500 MHz (30.0 dBm)
+			* 911.0 MHz (30.0 dBm)
+			* 911.500 MHz (30.0 dBm)
+			* 912.0 MHz (30.0 dBm)
+			* 912.500 MHz (30.0 dBm)
+			* 913.0 MHz (30.0 dBm)
+			* 913.500 MHz (30.0 dBm)
+			* 914.0 MHz (30.0 dBm)
+			* 914.500 MHz (30.0 dBm)
+			* 915.0 MHz (30.0 dBm)
+			* 915.500 MHz (30.0 dBm)
+			* 916.0 MHz (30.0 dBm)
+			* 916.500 MHz (30.0 dBm)
+			* 917.0 MHz (30.0 dBm)
+			* 917.500 MHz (30.0 dBm)
+			* 918.0 MHz (30.0 dBm)
+			* 918.500 MHz (30.0 dBm)
+			* 919.0 MHz (30.0 dBm)
+			* 919.500 MHz (30.0 dBm)
+			* 920.0 MHz (disabled)
+			* 920.500 MHz (30.0 dBm)
+			* 921.0 MHz (30.0 dBm)
+			* 921.500 MHz (30.0 dBm)
+			* 922.0 MHz (30.0 dBm)
+			* 922.500 MHz (30.0 dBm)
+			* 923.0 MHz (30.0 dBm)
+			* 923.500 MHz (30.0 dBm)
+			* 924.0 MHz (30.0 dBm)
+			* 924.500 MHz (30.0 dBm)
+			* 925.0 MHz (30.0 dBm)
+			* 925.500 MHz (30.0 dBm)
+			* 926.0 MHz (30.0 dBm)
+			* 926.500 MHz (30.0 dBm)
+			* 927.0 MHz (30.0 dBm)
+			* 927.500 MHz (30.0 dBm)
+	valid interface combinations:
+		 * #{ IBSS } <= 1, #{ managed, AP, mesh point, P2P-client, P2P-GO } <= 2048, #{ P2P-device } <= 1, #{ NAN } <= 1,
+		   total <= 2051, #channels <= 1, radar detect widths: { 20 MHz (no HT), 20 MHz, 40 MHz, 80 MHz, 160 MHz, 5 MHz, 10 MHz }
+
+	HT Capability overrides:
+		 * MCS: ff ff ff ff ff ff ff ff ff ff
+		 * maximum A-MSDU length
+		 * supported channel width
+		 * short GI for 40 MHz
+		 * max A-MPDU length exponent
+		 * min MPDU start spacing
+	max # scan plans: 1
+	max scan plan interval: -1
+	max scan plan iterations: 0
+	Supported extended features:
+		* [ VHT_IBSS ]: VHT-IBSS
+		* [ RRM ]: RRM
+		* [ BEACON_RATE_LEGACY ]: legacy beacon rate setting
+		* [ FILS_STA ]: STA FILS (Fast Initial Link Setup)
+		* [ CQM_RSSI_LIST ]: multiple CQM_RSSI_THOLD records
+		* [ CONTROL_PORT_OVER_NL80211 ]: control port over nl80211
+		* [ TXQS ]: FQ-CoDel-enabled intermediate TXQs
+		* [ SCAN_RANDOM_SN ]: use random sequence numbers in scans
+		* [ SCAN_MIN_PREQ_CONTENT ]: use probe request with only rate IEs in scans
+		* [ CAN_REPLACE_PTK0 ]: can safely replace PTK 0 when rekeying
+		* [ ENABLE_FTM_RESPONDER ]: enable FTM (Fine Time Measurement) responder
+		* [ EXT_KEY_ID ]: Extended Key ID support
+		* [ BEACON_PROTECTION ]: beacon protection support
+		* [ CONTROL_PORT_NO_PREAUTH ]: disable pre-auth over nl80211 control port support
+		* [ DEL_IBSS_STA ]: deletion of IBSS station support
+		* [ MULTICAST_REGISTRATIONS ]: mgmt frame registration for multicast
+		* [ SCAN_FREQ_KHZ ]: scan on kHz frequency support
+		* [ CONTROL_PORT_OVER_NL80211_TX_STATUS ]: tx status for nl80211 control port support
+		* [ BSS_COLOR ]: BSS coloring support
+		* [ POWERED_ADDR_CHANGE ]: can change MAC address while up
+		* [ DFS_CONCURRENT ]: DFS channel use under concurrent DFS master
+		* [ SPP_AMSDU_SUPPORT ]: SPP A-MSDU support

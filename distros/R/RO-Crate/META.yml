@@ -1,0 +1,43 @@
+---
+abstract: 'Read, build, and write RO-Crate (Research Object Crate) metadata'
+author:
+  - 'Andrea Telatin <andrea.telatin@quadram.ac.uk>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.96'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+keywords:
+  - RO-Crate
+  - FAIR
+  - metadata
+  - bioinformatics
+  - JSON-LD
+  - provenance
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: RO-Crate
+no_index:
+  directory:
+    - t
+    - inc
+recommends:
+  IO::Socket::SSL: '0'
+  Net::SSLeay: '0'
+requires:
+  Digest::SHA: '0'
+  Getopt::Long: '0'
+  JSON::PP: '0'
+  Moo: '2.000000'
+  Path::Tiny: '0.100'
+  Type::Tiny: '1.000000'
+  perl: '5.014'
+resources:
+  bugtracker: https://github.com/telatin/perl-ro-crate/issues
+  repository: https://github.com/telatin/perl-ro-crate.git
+version: v0.0.1
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -5,7 +5,7 @@ use POSIX                             qw(log1p expm1);
 use Math::RiceMath::FiniteMath::Input qw(check_count check_finite check_positive check_rate value);
 use Math::RiceMath::FiniteMath::Tvm   ();
 use Exporter "import";
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(ipmt ppmt);
 
 sub _div { my ( $p, $q ) = @_; return Math::RiceMath::FiniteMath::Tvm::div_ieee( $p, $q ) }

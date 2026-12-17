@@ -244,6 +244,139 @@ sub test_keys {
     my $key=repair_key('01V34567');
     $self->assert($key eq 'OIU3456I',
                   "repair_key returned wrong value for 01V34567 ($key)");
+
+    foreach my $length (1, 2, 8, 20, 26) {
+        my $key = generate_key($length);
+        $self->assert($key =~ /^[A-UW-Z][2-689A-UW-Z]*$/ && length($key) == $length,
+                      "Wrong key generated for length $length ($key)");
+    }
+}
+
+###############################################################################
+
+sub test_repair_key {
+    my $self = shift;
+
+    use XAO::Utils qw(:keys);
+
+    my @tests = (
+        # key, length, expected
+        [ '10qwexcv',           undef,  'IOQWEXCU' ],
+        [ '10qwexcv',           8,      'IOQWEXCU' ],
+        [ '10qwexcv',           0,      'IOQWEXCU' ],
+        [ '10qwexcv',           7,      undef ],
+        [ '10qwexcv',           9,      undef ],
+        [ " 10qw excv\r\n",   undef,  'IOQWEXCU' ],
+        [ " 10qw excv\r\n",   8,      'IOQWEXCU' ],
+        [ 'v',                  undef,  'U' ],
+        [ '0',                  undef,  'O' ],
+        [ '0',                  1,      'O' ],
+        [ 'a0v17' x 5,          undef,  'AOUII' x 5 ],
+        [ 'a0v17' x 5,          25,     'AOUII' x 5 ],
+        [ 'a0v17' x 5,          8,      undef ],
+        [ '',                   undef,  undef ],
+        [ " \r\n\t",         undef,  undef ],
+        [ undef,                undef,  undef ],
+        [ undef,                8,      undef ],
+    );
+
+    foreach my $test (@tests) {
+        my ($key, $length, $expect) = @$test;
+
+        my $got = repair_key($key, $length);
+
+        my ($key_text, $length_text, $expect_text, $got_text) =
+            map { defined $_ ? "'$_'" : 'undef' } ($key, $length, $expect, $got);
+
+        $self->assert($got_text eq $expect_text,
+                      "Expected $expect_text, got $got_text for repair_key($key_text, $length_text)");
+    }
+
+    # Generated keys must never be altered
+    #
+    foreach my $length (1, 8, 20, 26) {
+        for(1 .. 1000) {
+            my $key = generate_key($length);
+
+            foreach my $got (repair_key($key), repair_key($key, $length), repair_key(lc($key), $length)) {
+                $self->assert(defined $got && $got eq $key,
+                              "Generated key '$key' was changed by repair_key to '" . ($got // 'undef') . "'");
+            }
+        }
+    }
+}
+
+###############################################################################
+
+# Keys must not depend on the state of perl's built-in random generator.
+
+sub test_keys_srand {
+    my $self = shift;
+
+    use XAO::Utils qw(:keys);
+
+    srand(12345);
+    my $key1 = generate_key();
+
+    srand(12345);
+    my $key2 = generate_key();
+
+    srand();
+
+    $self->assert($key1 ne $key2,
+                  "Same key generated after the same srand ($key1)");
+}
+
+###############################################################################
+
+# Forked processes inherit the state of the parent, they must still
+# generate different keys.
+
+sub test_keys_fork {
+    my $self = shift;
+
+    use XAO::Utils qw(:keys);
+    use POSIX ();
+
+    # Making sure generators are initialized in the parent
+    #
+    rand();
+    generate_key();
+
+    my $children = 10;
+    my $per_child = 5;
+    my %seen;
+
+    for my $child (1 .. $children) {
+        pipe(my $reader, my $writer) || die "Can't create a pipe: $!";
+
+        my $pid = fork;
+        defined $pid || die "Can't fork: $!";
+
+        # Using _exit to avoid running parent's destructors and END blocks
+        #
+        if(!$pid) {
+            my $ok = eval {
+                syswrite($writer, join('', map { generate_key() . "\n" } (1 .. $per_child)));
+            };
+            POSIX::_exit($ok ? 0 : 1);
+        }
+
+        close($writer);
+        while(my $key = <$reader>) {
+            chomp($key);
+            ++$seen{$key};
+        }
+        close($reader);
+
+        waitpid($pid, 0);
+        $self->assert($? == 0, "Child $child failed ($?)");
+    }
+
+    my $expect = $children * $per_child;
+    my $got = scalar(keys %seen);
+    $self->assert($got == $expect,
+                  "Expected $expect different keys from forked processes, got $got");
 }
 
 1;

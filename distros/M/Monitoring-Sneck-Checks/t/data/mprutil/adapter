@@ -1,0 +1,23 @@
+mps0 Adapter:
+       Board Name: SAS9211-4i
+   Board Assembly: H3-25211-01H
+        Chip Name: LSISAS2004
+    Chip Revision: ALL
+    BIOS Revision: 7.33.00.00
+Firmware Revision: 17.00.01.00
+  Integrated RAID: yes
+         SATA NCQ: ENABLED
+ PCIe Width/Speed: x4 (5.0 GB/sec)
+        IOC Speed: Full
+      Temperature: Unknown/Unsupported
+
+PhyNum  CtlrHandle  DevHandle  Disabled  Speed   Min    Max    Device
+0       0001        0009       N         6.0     1.5    6.0    SAS Initiator 
+1       0001        0009       N         6.0     1.5    6.0    SAS Initiator 
+2       0001        0009       N         6.0     1.5    6.0    SAS Initiator 
+3       0001        0009       N         6.0     1.5    6.0    SAS Initiator 
+4                              Y                 1.5    6.0    SAS Initiator 
+5                              Y                 1.5    6.0    SAS Initiator 
+6                              Y                 1.5    6.0    SAS Initiator 
+7                              Y                 1.5    6.0    SAS Initiator 
+

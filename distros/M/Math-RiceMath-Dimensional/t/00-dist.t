@@ -19,7 +19,7 @@ use Math::RiceMath::Dimensional ();
 subtest 'Given the dist, when loaded, then the module is available' => sub {
     ok( Math::RiceMath::Dimensional->VERSION,                      'module loads with a version' );
     ok( version::is_strict($Math::RiceMath::Dimensional::VERSION), 'version is strict' );
-    is( $Math::RiceMath::Dimensional::VERSION, 'v0.1.1', 'release version' );
+    is( $Math::RiceMath::Dimensional::VERSION, 'v0.1.2', 'release version' );
 };
 
 subtest 'Given the dist, when inventoried, then MANIFEST lists exactly its files' => sub {

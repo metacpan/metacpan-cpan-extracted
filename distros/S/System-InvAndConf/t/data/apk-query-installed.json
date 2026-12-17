@@ -1,0 +1,23 @@
+[
+  {
+    "name": "base-files",
+    "version": "1718~981c978eff",
+    "arch": "x86_64",
+    "origin": "feeds/base/base-files"
+  }, {
+    "name": "busybox",
+    "version": "1.37.0-r6",
+    "arch": "x86_64",
+    "origin": "feeds/base/utils/busybox"
+  }, {
+    "name": "luci",
+    "version": "26.288.56989~75a306d",
+    "arch": "noarch",
+    "origin": "feeds/luci/feeds/luci/collections/luci"
+  }, {
+    "name": "mtd",
+    "version": "27",
+    "arch": "x86_64",
+    "origin": "feeds/base/system/mtd"
+  }
+]

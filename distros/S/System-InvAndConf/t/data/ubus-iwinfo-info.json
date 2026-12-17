@@ -1,0 +1,64 @@
+{
+	"phy": "phy0",
+	"ssid": "TestNet",
+	"bssid": "02:00:00:00:00:00",
+	"country": "US",
+	"mode": "Master",
+	"channel": 6,
+	"center_chan1": 6,
+	"frequency": 2437,
+	"txpower": 30,
+	"quality": 70,
+	"quality_max": 70,
+	"signal": -20,
+	"noise": -92,
+	"bitrate": 1000,
+	"encryption": {
+		"enabled": true,
+		"wpa": [
+			2,
+			3
+		],
+		"authentication": [
+			"psk",
+			"sae"
+		],
+		"ciphers": [
+			"ccmp"
+		]
+	},
+	"htmodes": [
+		"HT20",
+		"HT40",
+		"VHT20",
+		"VHT40",
+		"VHT80",
+		"VHT80+80",
+		"VHT160",
+		"HE20",
+		"HE40",
+		"HE80",
+		"HE80+80",
+		"HE160",
+		"EHT20",
+		"EHT40",
+		"EHT80",
+		"EHT80+80",
+		"EHT160",
+		"EHT320"
+	],
+	"hwmodes": [
+		"b",
+		"g",
+		"n",
+		"ac",
+		"ax",
+		"be"
+	],
+	"hwmodes_text": "ac/ax/b/be/g/n",
+	"hwmode": "ax",
+	"htmode": "HE20",
+	"hardware": {
+		"name": "Generic MAC80211"
+	}
+}

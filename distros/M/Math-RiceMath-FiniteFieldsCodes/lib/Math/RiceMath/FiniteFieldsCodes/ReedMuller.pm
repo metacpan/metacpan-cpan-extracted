@@ -9,7 +9,7 @@ my $write   = Math::RiceMath::FiniteFieldsCodes::Poly->can('_write');
 my $ERROR   = 'Math::RiceMath::FiniteFieldsCodes::Error::';
 my $INVALID = $ERROR . 'InvalidInput';
 my $DECODED = 'Math::RiceMath::FiniteFieldsCodes::BinaryDecoded';
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(rm_dimension rm_generator rm_encode rm_decode rm1_decode_ml rm1_decode_soft);
 
 sub _bad    { my ($n) = @_; return $INVALID->throw( name => $n, reason => 'out of range' ) }

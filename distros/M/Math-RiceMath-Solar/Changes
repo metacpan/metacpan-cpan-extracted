@@ -1,0 +1,10 @@
+Revision history for Math-RiceMath-Solar
+
+v0.1.2
+    - New pages. Each function has a section in plain words with its inputs, its result, its errors and an example.
+    - No change to the Perl functions or their results.
+
+v0.1.1
+    - Find the native library on Linux, macOS and Windows.
+    - Use a strict CPAN version.
+    - Add CPAN metadata, LICENSE, README.md and a smoke test.

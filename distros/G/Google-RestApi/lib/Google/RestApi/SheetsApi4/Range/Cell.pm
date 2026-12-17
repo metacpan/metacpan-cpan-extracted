@@ -1,6 +1,6 @@
 package Google::RestApi::SheetsApi4::Range::Cell;
 
-our $VERSION = '2.2.8';
+our $VERSION = '2.2.9';
 
 use Google::RestApi::Setup;
 
@@ -111,7 +111,7 @@ See the description and synopsis at Google::RestApi::SheetsApi4.
 
 =item
 
-Robin Murray mvsjes@cpan.org
+Robin Murray nibor.yarrum+cpan@gmail.com
 
 =back
 

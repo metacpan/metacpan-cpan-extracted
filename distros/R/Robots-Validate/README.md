@@ -41,26 +41,24 @@ Finally, the signature will be checked if there is one.
 
 # RECENT CHANGES
 
-Changes for version v0.6.0 (2026-12-14)
+Changes for version v0.6.1 (2026-12-16)
 
 - Enhancements
-    - Use the Signature-Agent header to identify bots before the User-Agent header, GH#12.
     - Added or updated the robot rules for the following:
-        - Baiduspider (add domain)
-        - CartographerBot
-        - ChatGPT / ChatGPT-User (added auth)
-        - ChattinglyBot
-        - MirendilBot
-        - pircrawl / stylecrawl-pilot
-        - Sogou web spider (added auth)
-        - SpairBot
-        - UkonisBot and UkonisImageProxy
-        - webXtrendBot (added auth and network)
-        - wwwdata-bot
+        - Channel3Bot
+        - IlaroSiteCheck and IlaroMarketScanBot
+        - PexelsBot
+        - SurfingDogBot
+        - YessleBot
+- Security
+    - Updated recommended version of HTTP::Message::Signature.
 - Documentation
-    - Described how validation works.
-- Toolchain
-    - Updated recommended version of Module::Load.
+    - Added SBOM.
+    - Added x\_security\_contact to the distribution metadata.
+    - Corrected Changelog.
+- Tests
+    - Disabled the META.yml author tests, since they can only test up to version 1.4 of the spec.
+    - Updated the file portability tests to allow the SBOM.
 
 See the `Changes` file for more details.
 

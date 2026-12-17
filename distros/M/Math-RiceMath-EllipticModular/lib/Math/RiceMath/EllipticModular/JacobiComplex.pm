@@ -6,7 +6,7 @@ use Exporter qw(import);
 use Math::RiceMath::EllipticModular::Complex;
 use Math::RiceMath::EllipticModular::Jacobi       qw(jacobi_sn_cn_dn);
 use Math::RiceMath::EllipticModular::ModularGroup qw(check_finite_c value_c);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(jacobi_sn_cn_dn_complex jacobi_sn_complex jacobi_cn_complex jacobi_dn_complex);
 my $INF = 9**9**9;
 my $E   = 'Math::RiceMath::EllipticModular::Error';

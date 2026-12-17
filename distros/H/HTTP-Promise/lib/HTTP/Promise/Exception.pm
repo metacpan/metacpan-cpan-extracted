@@ -13,6 +13,7 @@
 package HTTP::Promise::Exception;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     use parent qw( Module::Generic::Exception );

@@ -1,0 +1,54 @@
+---
+abstract: 'central job runner and collector of inventory, sneck, and compliance results for Monitoring::Sneck agents'
+author:
+  - 'Zane C. Bowers-Hadley <vvelox@vvelox.net>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
+license: open_source
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Monitoring-Sneck-DangerNoodle
+no_index:
+  directory:
+    - t
+    - inc
+recommends:
+  JSON::XS: '0'
+requires:
+  App::Cmd: '0'
+  Crypt::JSON::Sign: '0'
+  CryptX: '0'
+  DBD::Pg: '0'
+  DBIx::Class: '0'
+  DateTime: '0'
+  DateTime::Event::Cron: '0'
+  DateTime::TimeZone: '0'
+  DateTime::TimeZone::Tzfile: '0'
+  Digest::SHA: '0'
+  File::Slurp: '0'
+  HTTP::Tiny: '0'
+  IO::Compress::Gzip: '0'
+  IO::Socket::SSL: '0'
+  IO::Uncompress::Gunzip: '0'
+  JSON: '0'
+  List::Util: '1.45'
+  MIME::Base64: '0'
+  Mojo::Pg: '0'
+  Mojolicious: '9.0'
+  POE: '0'
+  POE::Component::Server::JSONUnix: '0'
+  System::InvAndConf: '0'
+  Template: '2.0'
+  Text::ANSITable: '0'
+  YAML::XS: '0.84'
+  perl: '5.020'
+resources:
+  repository: https://github.com/VVelox/Monitoring-Sneck-DangerNoodle
+version: v0.0.1
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

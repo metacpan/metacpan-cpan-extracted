@@ -1,0 +1,22 @@
+.perlcriticrc
+.perltidyrc
+MANIFEST
+Makefile.PL
+examples/example.pl
+lib/Math/RiceMath/Extreme.pm
+t/00-dist.t
+lib/Math/RiceMath/Extreme/FFI.pm
+lib/Math/RiceMath/Extreme/Error.pm
+t/02-part2.t
+t/03-part3.t
+t/10-replay.t
+t/20-docs.t
+t/21-dist.t
+t/lib/Replay.pm
+Changes
+LICENSE
+README.md
+t/01-smoke.t
+t/22-pod.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

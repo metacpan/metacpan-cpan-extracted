@@ -42,12 +42,12 @@ for my $f ( sort keys %listed ) {
     ok( -e File::Spec->catfile( $root, $f ), "MANIFEST line $f exists" );
 }
 
-# Given the package version, when parsed, then it is strict v0.1.1.
+# Given the package version, when parsed, then it is strict v0.1.2.
 my $loaded = eval { require Math::RiceMath::UnitsGlue; 1 };
 ok( $loaded, 'module loads' );
 my $version = $Math::RiceMath::UnitsGlue::VERSION;
 ok( version::is_strict($version), 'strict CPAN version' );
-is( $version, 'v0.1.1', 'release version' );
+is( $version, 'v0.1.2', 'release version' );
 
 # Given a checkout, when compared, then Cargo and Perl versions agree.
 if ( -f $cargo ) {

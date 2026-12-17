@@ -37,12 +37,14 @@ BEGIN
     use ok( 'HTTP::Promise::Headers::Generic' );
     use ok( 'HTTP::Promise::Headers::KeepAlive' );
     use ok( 'HTTP::Promise::Headers::Link' );
+    use ok( 'HTTP::Promise::Headers::PP' );
     use ok( 'HTTP::Promise::Headers::Range' );
     use ok( 'HTTP::Promise::Headers::ServerTiming' );
     use ok( 'HTTP::Promise::Headers::StrictTransportSecurity' );
     use ok( 'HTTP::Promise::Headers::TE' );
     use ok( 'HTTP::Promise::Headers::WantDigest' );
     use ok( 'HTTP::Promise::IO' );
+    use ok( 'HTTP::Promise::Loader' );
     use ok( 'HTTP::Promise::MIME' );
     use ok( 'HTTP::Promise::Message' );
     use ok( 'HTTP::Promise::Parser' );

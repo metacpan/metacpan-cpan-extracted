@@ -272,6 +272,15 @@ key length. This only works for vf_key_prop single login keys. For
 key_list_uri based keys they are auto-generated based on the storage
 settings.
 
+The default 8 characters is only about 40 bits of randomness. Using 26
+characters (about 130 bits) is recommended. The 'vf_key_prop' field must
+be long enough to store the key, otherwise logins will fail.
+
+For key_list_uri the equivalent is a 'key_format' of '<$RANDOM/26$>' on
+the list. B<Never> use a format with only '<$AUTOINC$>' there. Such keys
+are easily guessable, and when 'id_cookie_type' is 'key' knowing a key is
+all that is needed to be identified as its user.
+
 =item vf_key_cookie
 
 Temporary verifiction key cookie.
@@ -2088,8 +2097,11 @@ sub data_password_encrypt ($@) {
     elsif($pass_encrypt eq 'crypt') {
         $salt=$password_stored if !defined($salt) || !length($salt);
         if(!defined $salt || length($salt)<2) {
-            my $saltchars=join('',map { chr($_) } ((ord('0')..ord(9)),(ord('a')..ord('z')),(ord('A')..ord('Z')),ord('.'),ord('/')));
-            $salt=substr($saltchars,rand()*length($saltchars),1).substr($saltchars,rand()*length($saltchars),1);
+            # Exactly 64 characters, so 6 bits of a random byte map to it
+            # without a bias.
+            #
+            my $saltchars = join('', '0' .. '9', 'a' .. 'z', 'A' .. 'Z', '.', '/');
+            $salt = join('', map { substr($saltchars, $_ & 63, 1) } unpack('C2', Crypt::URandom::urandom(2)));
         }
         $salt=substr($salt,0,2);
         $encrypted=crypt($password.$pass_pepper,$salt);

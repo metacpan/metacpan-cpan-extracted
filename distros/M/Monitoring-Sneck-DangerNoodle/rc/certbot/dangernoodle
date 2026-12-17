@@ -1,0 +1,21 @@
+#!/bin/sh
+#
+# certbot deploy hook for the DangerNoodle endpoint. Combines the renewed
+# cert chain and key into one file and swaps it in with mv.
+
+# the name of the endpoint's cert
+cert_name=dn.example.org
+
+tls_dir=/usr/local/etc/dangernoodle/tls
+
+# only act on the endpoint's cert
+case "$RENEWED_LINEAGE" in
+    */"$cert_name") ;;
+    *) exit 0 ;;
+esac
+
+umask 077
+cat "$RENEWED_LINEAGE/fullchain.pem" "$RENEWED_LINEAGE/privkey.pem" > "$tls_dir/server.pem.new" || exit 1
+chown root:dangernoodle "$tls_dir/server.pem.new"
+chmod 0640 "$tls_dir/server.pem.new"
+mv "$tls_dir/server.pem.new" "$tls_dir/server.pem"

@@ -8,7 +8,7 @@ use Math::RiceMath::Gum::Scalar;
 use Math::RiceMath::Gum::Combine;
 use Exporter 'import';
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(mixed_derivatives);
 
 my $INF = 9**9**9;

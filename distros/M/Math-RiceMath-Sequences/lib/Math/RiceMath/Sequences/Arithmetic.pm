@@ -7,7 +7,7 @@ use Math::BigInt;
 use Math::RiceMath::Sequences::Error ();
 use Math::RiceMath::Sequences::Uint  ();
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(totient mobius divisor_count divisor_sigma omega big_omega);
 
 my $REASON  = 'the divisor sum does not fit the output type';

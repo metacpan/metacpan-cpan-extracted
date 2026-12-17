@@ -1,12 +1,12 @@
 ##----------------------------------------------------------------------------
 ## MIME Email Builder - ~/lib/Mail/Make/Headers/ContentType.pm
-## Version v0.1.0
+## Version v0.1.1
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2026/03/02
-## Modified 2026/03/02
-## All rights reserved.
-##
+## Modified 2026/12/13
+## All rights reserved
+## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -30,7 +30,7 @@ BEGIN
         euc-jp           |
         iso-2022-jp
     )$/xi;
-    our $VERSION = 'v0.1.0';
+    our $VERSION = 'v0.1.1';
 };
 
 use strict;
@@ -108,7 +108,33 @@ sub make_boundary
     return( Data::UUID->new->create_str );
 }
 
-sub name { return( shift->_set_get_param( name => @_ ) ); }
+# Sets or gets the name parameter, using RFC 2231 for unsafe filename characters.
+sub name
+{
+    my $self = shift( @_ );
+    if( @_ )
+    {
+        my $name = shift( @_ );
+        my $hv = $self->_hv || return( $self->error( "Header value object could not be found!" ) );
+        $hv->params->delete( 'name' );
+        $hv->params->delete( 'name*' );
+        $hv->reset;
+        return( $self ) if( !defined( $name ) );
+        my $encoded = $self->_filename_encode( $name );
+        if( defined( $encoded ) )
+        {
+            return( $self->pass_error ) unless( defined( $self->_set_get_param( 'name*' => $encoded ) ) );
+        }
+        else
+        {
+            return( $self->pass_error ) unless( defined( $self->_set_get_param( name => $name ) ) );
+        }
+        return( $name );
+    }
+    my $value = $self->_set_get_param( 'name*' );
+    return( scalar( $self->_filename_decode( $value ) ) ) if( defined( $value ) && length( "$value" ) );
+    return( $self->_set_get_param( 'name' ) );
+}
 
 sub type
 {
@@ -164,7 +190,7 @@ Mail::Make::Headers::ContentType - Content-Type Header Field Object
 
 =head1 VERSION
 
-    v0.1.0
+    v0.1.1
 
 =head1 DESCRIPTION
 
@@ -197,7 +223,7 @@ Returns a freshly generated, RFC 2046 compliant boundary string based on a UUID.
 
 =head2 name( [ $name ] )
 
-Sets or gets the C<name> parameter (used for inline parts).
+Sets or gets the C<name> parameter (used for inline parts). On assignment, filenames containing non-ASCII or MIME special characters are encoded as an RFC 2231 C<name*> parameter. On retrieval, the extended form takes precedence and is decoded. Passing undef removes both forms.
 
 =head2 type( [ $mime_type ] )
 

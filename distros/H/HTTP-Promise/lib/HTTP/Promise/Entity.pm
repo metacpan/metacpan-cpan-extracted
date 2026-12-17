@@ -1,12 +1,11 @@
 ##----------------------------------------------------------------------------
 ## Asynchronous HTTP Request and Promise - ~/lib/HTTP/Promise/Entity.pm
-## Version v0.2.2
-## Copyright(c) 2023 DEGUEST Pte. Ltd.
+## Version v0.2.3
+## Copyright(c) 2025 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2022/04/19
-## Modified 2025/08/30
+## Modified 2026/12/14
 ## All rights reserved.
-## 
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -14,6 +13,7 @@
 package HTTP::Promise::Entity;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
@@ -32,7 +32,7 @@ BEGIN
     our $EXCEPTION_CLASS = 'HTTP::Promise::Exception';
     our $BOUNDARY_DELIMITER = "\015\012";
     our $DEFAULT_MIME_TYPE = 'application/octet-stream';
-    our $VERSION = 'v0.2.2';
+    our $VERSION = 'v0.2.3';
 };
 
 use strict;
@@ -328,7 +328,7 @@ sub build
         $ct->param( name => $filename );
     }
     $ct->param( boundary => $boundary ) if( defined( $boundary ) );
-    $headers->replace( 'Content-Type' => "$ct" );
+    $headers->replace( 'Content-Type' => "$ct" ) || return( $self->pass_error( $headers->error ) );
     
     if( defined( $encoding ) && lc( $encoding ) eq 'suggest' )
     {
@@ -349,9 +349,12 @@ sub build
         {
             $field->param( filename => $filename );
         }
-        $headers->replace( 'Content-disposition', "$field" );
+        $headers->replace( 'Content-disposition', "$field" ) || return( $self->pass_error( $headers->error ) );
     }
-    $headers->replace( 'Content-encoding', $encoding ) if( defined( $encoding ) && length( $encoding ) );
+    if( defined( $encoding ) && length( $encoding ) )
+    {
+        $headers->replace( 'Content-encoding', $encoding ) || return( $self->pass_error( $headers->error ) );
+    }
     if( defined( $desc ) && length( $desc ) )
     {
         warn( "There is no Content-Description in HTTP protocole\n" ) if( $self->_warnings_is_enabled );
@@ -390,11 +393,20 @@ sub clone
     $opts->{clone_message} //= 1;
     my $addr = $self->_refaddr( $self );
     my $new = $self->new;
+    return( $self->pass_error ) if( !defined( $new ) );
     my( $new_headers, $new_body, $new_parts );
     my $headers = $self->headers;
     my $body = $self->body;
-    $new_headers = $headers->clone if( defined( $headers ) );
-    $new_body = $body->clone if( defined( $body ) );
+    if( defined( $headers ) )
+    {
+        $new_headers = $headers->clone;
+        return( $self->pass_error( $headers->error ) ) if( !defined( $new_headers ) );
+    }
+    if( defined( $body ) )
+    {
+        $new_body = $body->clone;
+        return( $self->pass_error( $body->error ) ) if( !defined( $new_body ) );
+    }
     my $parts = $self->parts;
     if( !$parts->is_empty )
     {
@@ -410,6 +422,7 @@ sub clone
                 next;
             }
             my $new_part = $_->clone;
+            return( $self->pass_error( $_->error ) ) if( !defined( $new_part ) );
             $new_parts->push( $new_part );
         }
         $new->parts( $new_parts );
@@ -419,8 +432,14 @@ sub clone
     $new->name( $self->name ) if( $self->name );
     $new->is_encoded( $self->is_encoded );
     $new->debug( $self->debug );
-    $new->preamble( $self->preamble->clone );
-    $new->epilogue( $self->epilogue->clone );
+    my $preamble = $self->preamble;
+    my $epilogue = $self->epilogue;
+    my $new_preamble = $preamble->clone;
+    return( $self->pass_error( $preamble->error ) ) if( !defined( $new_preamble ) );
+    my $new_epilogue = $epilogue->clone;
+    return( $self->pass_error( $epilogue->error ) ) if( !defined( $new_epilogue ) );
+    $new->preamble( $new_preamble );
+    $new->epilogue( $new_epilogue );
     $new->compression_min( $self->compression_min );
     $new->effective_type( $self->effective_type );
     my $msg;
@@ -428,6 +447,7 @@ sub clone
     {
         # To prevent endless recursion
         my $new_msg = $msg->clone( clone_entity => 0 );
+        return( $self->pass_error( $msg->error ) ) if( !defined( $new_msg ) );
         $new_msg->headers( $new_headers );
         $new_msg->entity( $new );
         $new->http_message( $new_msg );
@@ -1672,7 +1692,12 @@ sub print_bodyhandle
     return( $self );
 }
 
-sub print_header { shift->headers->print( @_ ); }
+sub print_header
+{
+    my $self = shift( @_ );
+    my $headers = $self->headers;
+    return( $headers->print( @_ ) || $self->pass_error( $headers->error ) );
+}
 
 # NOTE: An entity is encapsulated inside either a request or a response.
 # See rfc7230, section 3.1 <https://tools.ietf.org/html/rfc7230#section-3.1>
@@ -1962,7 +1987,7 @@ HTTP::Promise::Entity - HTTP Entity Class
 
 =head1 VERSION
 
-    v0.2.2
+    v0.2.3
 
 =head1 DESCRIPTION
 
@@ -2538,7 +2563,7 @@ It returns the current entity object upon success, or upon error, sets an L<erro
 
 Provided with a filehandle, or an L<HTTP::Promise::IO> object, and an hash or hash reference of options and this will print the current entity body.
 
-This will first encode the body by calling L</encode> if encodings are set and the entity body is not yet marked as being encoded with L</is_encoded>
+This will first encode the body by calling L</encode_body> if encodings are set and the entity body is not yet marked as being encoded with L</is_encoded>
 
 Supported options are:
 
@@ -2584,7 +2609,7 @@ If no explicit filepath is provided, this will try to guess one from the C<Conte
 
 If no suitable filename could be found, ultimately, this will use a generated one using L<Module::Generic/new_tempfile> inherited by this class.
 
-The file extension will be guessed from the entity body mime-type by checking the C<Content-Type> header or by looking directly at the entity body data using L<HTTP::Promise::MIME> that uses the XS module L<File::MMagic::XS> to perform the job.
+The file extension will be guessed from the entity body mime-type by checking the C<Content-Type> header or by looking directly at the entity body data using L<HTTP::Promise::MIME> that uses L<Module::Generic::File::Magic> to perform the job.
 
 If the entity body is encoded, it will decode it before saving it to the resulting filepath.
 

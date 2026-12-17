@@ -1,0 +1,14 @@
+Revision history for Perl distribution RO-Crate
+
+0.01  2026-12-16
+    - Initial release.
+    - RO::Crate: flattened-graph model with property-preserving entities;
+      byte-faithful read/modify/write round-trips against ro-crate-py and
+      Galaxy reference crates.
+    - RO::Crate::Entity: raw-hash-backed node with typed accessors and linking.
+    - RO::Crate::Validator: structural validation (descriptor, root,
+      references, on-disk files) reporting error/warning/notice issues.
+    - RO::Crate::Bio: FASTA/FASTQ/SAM/BAM/CRAM/VCF/BCF/BED/GFF/GTF and more
+      format detection (filename + magic bytes), EDAM terms, and checksums.
+    - rocrate command-line tool: init, add, person, validate, describe,
+      json, zip.

@@ -1,0 +1,249 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use RO::Crate::CLI;
+
+# Thin wrapper: all logic lives in RO::Crate::CLI so it is testable and
+# re-usable from other scripts.
+exit RO::Crate::CLI->run(@ARGV);
+
+__END__
+
+=head1 NAME
+
+rocrate - build, inspect and validate RO-Crates (FAIR data packages)
+
+=head1 SYNOPSIS
+
+    rocrate <command> [options] [DIR]
+
+    rocrate init my_crate --name "My dataset" --license CC-BY-4.0
+    rocrate add results/variants.vcf -C my_crate --checksum sha256
+    rocrate person --orcid https://orcid.org/0000-0002-1825-0097 \
+                   --name "J. Carberry" --author -C my_crate
+    rocrate validate my_crate
+    rocrate describe my_crate
+    rocrate json my_crate --id results/variants.vcf
+    rocrate zip -C my_crate -o my_crate.zip
+
+=head1 DESCRIPTION
+
+C<rocrate> creates and manages RO-Crates: directories packaged with a single
+machine-readable C<ro-crate-metadata.json> file that describes their contents
+(flattened JSON-LD). It is a thin front end over L<RO::Crate>, so anything the
+tool does can also be scripted from Perl.
+
+A typical workflow is to C<init> a crate in a directory, C<add> data files to it
+(formats and media types are auto-detected for common bioinformatics files),
+attach authors with C<person>, C<validate> the result, and optionally C<zip> it
+for distribution.
+
+Every subcommand accepts C<-h> / C<--help> for its own usage summary.
+
+=head1 COMMANDS
+
+=head2 init [DIR]
+
+Create a new crate in C<DIR> (default the current directory), writing
+C<ro-crate-metadata.json> with the two mandatory entities.
+
+=over 4
+
+=item C<--name NAME>
+
+Name of the root dataset (defaults to the directory's basename).
+
+=item C<--description TEXT>
+
+Free-text description.
+
+=item C<--license URL|ID>
+
+License as a URL or identifier (e.g. an SPDX id such as C<CC-BY-4.0>).
+
+=item C<--author ID=Name>
+
+Add an author and link them to the root dataset. Repeatable. C<ID> is typically
+an ORCID URL; C<=Name> is optional.
+
+=item C<--date YYYY-MM-DD>
+
+C<datePublished> (defaults to today, UTC).
+
+=item C<--spec-version VERSION>
+
+RO-Crate specification version to target: C<1.0>, C<1.1> (default), C<1.2> or
+C<1.3>.
+
+=item C<--scan>
+
+Recursively add every file already present in C<DIR> as a data entity,
+annotating detected formats.
+
+=item C<--force>
+
+Overwrite an existing crate in C<DIR>.
+
+=back
+
+=head2 add FILE...
+
+Add one or more files (or directories) to an existing crate.
+
+=over 4
+
+=item C<-C DIR>, C<--dir DIR>
+
+The crate directory (default the current directory).
+
+=item C<--checksum ALGO>
+
+Record a digest of each added file: C<sha256>, C<sha512>, C<sha1>, C<sha384> or
+C<md5>.
+
+=item C<--no-detect>
+
+Do not auto-detect the file's format / media type.
+
+=item C<--name NAME>
+
+Set the C<name> property (only when adding a single file).
+
+=item C<--format MIME>
+
+Override the C<encodingFormat> with an explicit media type.
+
+=item C<--author ID>
+
+Link an author to the added file.
+
+=back
+
+=head2 person
+
+Add a person to the crate, optionally as an author of the root dataset.
+
+=over 4
+
+=item C<--orcid ID>, C<--id ID>
+
+The person's identifier (required), typically an ORCID URL.
+
+=item C<--name NAME>
+
+The person's display name.
+
+=item C<--affiliation ID>
+
+An affiliation, stored as a reference.
+
+=item C<--author>
+
+Also link the person as an author of the root dataset.
+
+=item C<-C DIR>
+
+The crate directory (default the current directory).
+
+=back
+
+=head2 validate [DIR]
+
+Check a crate's structure and report issues. Exits non-zero if any error (or,
+with C<--strict>, any warning) is found.
+
+=over 4
+
+=item C<--strict>
+
+Treat warnings as failures.
+
+=item C<--quiet>
+
+Print only errors.
+
+=back
+
+=head2 describe [DIR]
+
+Print a human-readable summary of the crate: name, description, license,
+publication date, authors and contents. Available as the alias C<info>.
+
+=head2 json [DIR]
+
+Print the crate's metadata as JSON. With C<--id ENTITY_ID>, print only that one
+entity.
+
+=head2 zip [DIR]
+
+Package the crate directory into a C<.zip> archive, with the metadata descriptor
+first.
+
+=over 4
+
+=item C<-C DIR>
+
+The crate directory (default the current directory).
+
+=item C<-o OUT>, C<--out OUT>
+
+Output archive path (defaults to the directory's basename with C<.zip>).
+
+=back
+
+=head2 version
+
+Print the tool and library versions.
+
+=head2 help
+
+Print the usage summary.
+
+=head1 EXIT STATUS
+
+=over 4
+
+=item Z<>0
+
+Success.
+
+=item Z<>1
+
+A run-time error occurred (e.g. a missing crate, bad input, or validation
+failures from C<validate>).
+
+=item Z<>2
+
+An unknown command was given.
+
+=back
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item NO_COLOR
+
+When set, disables coloured output. Colour is also disabled automatically when
+standard output is not a terminal.
+
+=back
+
+=head1 SEE ALSO
+
+L<RO::Crate>, L<RO::Crate::CLI>, and the RO-Crate specification at
+L<https://www.researchobject.org/ro-crate/>.
+
+=head1 AUTHOR
+
+Andrea Telatin <andrea.telatin@quadram.ac.uk>
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright (C) 2026 Quadram Institute Bioscience
+
+This program is free software; you may redistribute it and/or modify it under
+the terms of the MIT License. See the F<LICENSE> file included with this
+distribution for the full text.
+
+=cut

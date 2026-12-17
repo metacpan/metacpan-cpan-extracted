@@ -1,0 +1,153 @@
+{
+	"radio0": {
+		"up": true,
+		"pending": false,
+		"autostart": true,
+		"disabled": false,
+		"retry_setup_failed": false,
+		"config": {
+			"type": "mac80211",
+			"band": "2g",
+			"channel": "6",
+			"country": "US",
+			"htmode": "HE20",
+			"path": "virtual/mac80211_hwsim/hwsim0"
+		},
+		"interfaces": [
+			{
+				"section": "default_radio0",
+				"config": {
+					"network": [
+						"lan"
+					],
+					"device": [
+						"radio0"
+					],
+					"mode": "ap",
+					"encryption": "sae-mixed",
+					"key": "secretpass1",
+					"ssid": "TestNet",
+					"radios": [
+						
+					]
+				},
+				"ifname": "phy0-ap0",
+				"vlans": [
+					
+				],
+				"stations": [
+					
+				]
+			},
+			{
+				"section": "guest",
+				"config": {
+					"network": [
+						"lan"
+					],
+					"device": [
+						"radio0"
+					],
+					"mode": "ap",
+					"encryption": "none",
+					"hidden": true,
+					"ssid": "Guest",
+					"radios": [
+						
+					]
+				},
+				"ifname": "phy0-ap1",
+				"vlans": [
+					
+				],
+				"stations": [
+					
+				]
+			}
+		]
+	},
+	"radio1": {
+		"up": true,
+		"pending": false,
+		"autostart": true,
+		"disabled": false,
+		"retry_setup_failed": false,
+		"config": {
+			"type": "mac80211",
+			"band": "2g",
+			"channel": "6",
+			"country": "US",
+			"htmode": "HE20",
+			"path": "virtual/mac80211_hwsim/hwsim1"
+		},
+		"interfaces": [
+			{
+				"section": "default_radio1",
+				"config": {
+					"network": [
+						"wwan"
+					],
+					"device": [
+						"radio1"
+					],
+					"mode": "sta",
+					"encryption": "psk2",
+					"key": "secretpass1",
+					"ssid": "TestNet",
+					"radios": [
+						
+					]
+				},
+				"ifname": "phy1-sta0",
+				"vlans": [
+					
+				],
+				"stations": [
+					
+				]
+			}
+		]
+	},
+	"radio2": {
+		"up": true,
+		"pending": false,
+		"autostart": true,
+		"disabled": false,
+		"retry_setup_failed": false,
+		"config": {
+			"type": "mac80211",
+			"band": "5g",
+			"channel": "36",
+			"country": "US",
+			"htmode": "VHT80",
+			"path": "virtual/mac80211_hwsim/hwsim2"
+		},
+		"interfaces": [
+			{
+				"section": "default_radio2",
+				"config": {
+					"network": [
+						"lan"
+					],
+					"device": [
+						"radio2"
+					],
+					"mode": "ap",
+					"encryption": "psk2+ccmp",
+					"key": "anothersecret",
+					"ssid": "Lab5",
+					"radios": [
+						
+					]
+				},
+				"ifname": "phy2-ap0",
+				"vlans": [
+					
+				],
+				"stations": [
+					
+				]
+			}
+		]
+	}
+}

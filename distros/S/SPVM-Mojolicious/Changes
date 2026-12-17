@@ -1,5 +1,10 @@
 Revision history for SPVM::Mojolicious
 
+0.049 2026-12-17
+  [Changes]
+    - Use Go#start method in needed all places.
+  [Requirement Changes]
+    - Require SPVM::Go 0.080.
 0.048 2026-11-18
   [Requirement Changes]
     - Require SPVM::Go 0.073.

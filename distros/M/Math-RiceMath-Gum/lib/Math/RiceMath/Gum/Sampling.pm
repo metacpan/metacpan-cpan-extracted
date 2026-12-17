@@ -9,7 +9,7 @@ our @EXPORT_OK = qw(uniform_open sample);
 my $DIVIDE = Math::RiceMath::Gum::Scalar->can('_divide');
 my ( $ROUND, $BAD, $VALUE, $CHECK )
     = map { Math::RiceMath::Gum::Combine->can($_) } qw(_round _bad _value _all_finite);
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 sub _r { my ($v) = @_; return $ROUND->($v) }
 
 sub uniform_open {

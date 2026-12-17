@@ -46,7 +46,7 @@ use vars qw(@ISA @EXPORT_OK @EXPORT $VERSION);
              );
 @EXPORT=();
 
-$VERSION=(0+sprintf('%u.%03u',(q$Id: TestUtils.pm,v 2.2 2006/04/22 01:57:44 am Exp $ =~ /\s(\d+)\.(\d+)\s/))) || die "Bad VERSION";
+$VERSION='2.002';
 
 ###############################################################################
 

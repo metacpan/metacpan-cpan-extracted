@@ -1,0 +1,20 @@
+# dmidecode 3.7
+Scanning /dev/mem for entry point.
+SMBIOS 2.6 present.
+
+Handle 0x000A, DMI type 16, 15 bytes
+Physical Memory Array
+	Location: System Board Or Motherboard
+	Use: System Memory
+	Error Correction Type: None
+	Maximum Capacity: 4 GiB
+	Error Information Handle: Not Provided
+	Number Of Devices: 2
+
+Handle 0x0001, DMI type 16, 23 bytes
+Physical Memory Array
+	Location: System Board Or Motherboard
+	Use: Flash Memory
+	Error Correction Type: Unknown
+	Maximum Capacity: 16 MB
+	Number Of Devices: 1

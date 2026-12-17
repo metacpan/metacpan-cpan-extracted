@@ -11,16 +11,17 @@ build_requires:
   POSIX: '0'
   Scalar::Util: '0'
   Test::DescribeMe: '0'
-  Test::Mockingbird: '0'
+  Test::Mockingbird: '0.15'
   Test::Most: '0'
   Test::Needs: '0'
+  Test::Permissions: '0'
   Test::Returns: '0'
   Test::Which: '0'
   Test::Without::Module: '0'
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
 license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -30,24 +31,39 @@ no_index:
   directory:
     - t
     - inc
+recommends:
+  AnyEvent::DNS: '0'
+  CHI: '0'
+  Domain::PublicSuffix: '0'
+  HTML::LinkExtor: '0'
+  IO::Socket::IP: '0'
+  LWP::ConnCache: '0'
+  LWP::UserAgent: '0'
+  Net::DNS: '0'
 requires:
+  Digest::SHA: '0'
+  File::Path: '0'
+  File::Spec: '0'
   IO::Socket::INET: '0'
+  JSON::PP: '0'
   MIME::Base64: '0'
   MIME::QuotedPrint: '0'
-  Object::Configure: '0'
+  Object::Configure: '0.28'
+  POSIX: '0'
   Params::Get: '0'
-  Params::Validate::Strict: '0.34'
+  Params::Validate::Strict: '0.44'
   Readonly: '0'
   Readonly::Values::Months: '0'
   Socket: '0'
   Sub::Private: '0.05'
   Sub::Protected: '0.02'
   Time::Piece: '0'
+  XML::PP: '0'
   autodie: '0'
   perl: '5.010'
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Email-Abuse-Investigator
   homepage: https://metacpan.org/pod/Email::Abuse::Investigator
   repository: git://github.com/nigelhorne/Email-Abuse-Investigator.git
-version: '0.14'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: '0.15'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

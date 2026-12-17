@@ -5,7 +5,7 @@ use warnings;
 use Exporter                        qw(import);
 use POSIX                           ();
 use Math::RiceMath::Algebras::Error qw(invalid no_value);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(dual_sin dual_cos dual_tan dual_sinh dual_cosh dual_tanh dual_atan
     dual_sqrt dual_powf dual_asin dual_acos dual_asinh dual_acosh dual_atanh dual_exp_m1
     dual_ln_1p);

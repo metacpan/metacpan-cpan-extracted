@@ -1,0 +1,61 @@
+{
+   "abstract" : "Sampling through the RiceMath C library",
+   "author" : [
+      "Kevin J. Rice <info@ricemath.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "mit",
+      "mit",
+      "apache_2_0"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Math-RiceMath-Sampling",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "FFI::Platypus" : "2.00",
+            "perl" : "5.020"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test2::V0" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/ricemath/ricemath-sampling/issues"
+      },
+      "homepage" : "https://github.com/ricemath/ricemath-sampling/blob/HEAD/docs/perl.md",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/ricemath/ricemath-sampling.git",
+         "web" : "https://github.com/ricemath/ricemath-sampling"
+      }
+   },
+   "version" : "v0.1.2",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

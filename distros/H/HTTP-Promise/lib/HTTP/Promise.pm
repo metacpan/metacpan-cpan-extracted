@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Asynchronous HTTP Request and Promise - ~/lib/HTTP/Promise.pm
-## Version v0.7.6
+## Version v0.8.0
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/05/06
-## Modified 2026/12/06
+## Modified 2026/12/15
 ## All rights reserved.
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
@@ -13,18 +13,23 @@
 package HTTP::Promise;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     use warnings::register;
+    use Module::Generic v1.9.2 ();
+    use HTTP::Promise::Loader ();
     use parent qw( Module::Generic );
-    use vars qw( $VERSION $AUTOLOAD $CONTENT_SIZE_THRESHOLD $CRLF 
-                 $DEFAULT_PROTOCOL $EXCEPTION_CLASS $EXTENSION_VARY
-                 $IS_WIN32 $HTTP_TOKEN $HTTP_QUOTED_STRING $BUFFER_SIZE 
-                 $MAX_HEADERS_SIZE $MAX_BODY_IN_MEMORY_SIZE $EXPECT_THRESHOLD $DEFAULT_MIME_TYPE 
-                 $SERIALISER @EXPORT_OK );
+    use vars qw(
+        $VERSION $AUTOLOAD $CONTENT_SIZE_THRESHOLD $CRLF $DEFAULT_PROTOCOL
+        $EXCEPTION_CLASS $EXTENSION_VARY $IS_WIN32 $HTTP_TOKEN $HTTP_QUOTED_STRING
+        $BUFFER_SIZE $MAX_HEADERS_SIZE $MAX_BODY_IN_MEMORY_SIZE $EXPECT_THRESHOLD
+        $DEFAULT_MIME_TYPE $SERIALISER @EXPORT_OK $IsPurePerl
+    );
     use Cookie;
     use Cookie::Jar;
     use Errno qw( EAGAIN ECONNRESET EINPROGRESS EINTR EWOULDBLOCK ECONNABORTED EISCONN );
+    use Fcntl qw( O_WRONLY O_CREAT O_EXCL );
     use HTTP::Promise::Exception;
     use HTTP::Promise::IO;
     use HTTP::Promise::Pool;
@@ -59,7 +64,7 @@ BEGIN
     our $EXTENSION_VARY = 1;
     our $DEFAULT_MIME_TYPE = 'application/octet-stream';
     our $SERIALISER = $Promise::Me::SERIALISER;
-    our $VERSION = 'v0.7.6';
+    our $VERSION = 'v0.8.0';
 };
 
 use strict;
@@ -92,6 +97,7 @@ sub init
     $self->{no_proxy}               = [];
     $self->{proxy}                  = $ENV{http_proxy} || $ENV{HTTP_PROXY} || undef;
     $self->{proxy_authorization}    = undef;
+    $self->{raw_response}           = 0;
     $self->{requests_redirectable}  = [qw( GET HEAD )];
     $self->{send_te}                = 1;
     $self->{serialiser}             = $SERIALISER;
@@ -347,7 +353,12 @@ sub max_headers_size { return( shift->_set_get_number( 'max_headers_size', @_ ) 
 sub max_redirect { return( shift->_set_get_number( 'max_redirect', @_ ) ); }
 
 # NOTE: request parameter
-sub max_size { return( shift->_set_get_number( 'max_size', @_ ) ); }
+sub max_size { return( shift->_set_get_number({
+    field => 'max_size',
+    constraint => 'unsigned_long_integer',
+    raw => 1,
+    undef_ok => 1,
+}, @_ ) ); }
 
 # NOTE: medium method for Promise::Me
 sub medium { return( shift->_set_get_scalar( 'medium', @_ ) ); }
@@ -402,6 +413,13 @@ sub mirror
 
             my $response = $self->send( $request ) || return( $reject->( $self->pass_error ) );
     
+            if( $response->headers->exists( 'Client-Aborted' ) )
+            {
+                $tmpfile->unlink;
+                $response->entity->purge;
+                return( $reject->( HTTP::Promise::Exception->new({ code => 500, message => "Transfer truncated by max_size." }) ) );
+            }
+
             if( $response->header( 'X-Died' ) )
             {
                 $tmpfile->unlink;
@@ -538,6 +556,13 @@ sub mirror
         $tmpfile->touch || return( $self->pass_error( $tmpfile->error ) );
 
         my $response = $self->send( $request ) || return( $self->pass_error );
+
+        if( $response->headers->exists( 'Client-Aborted' ) )
+        {
+            $tmpfile->unlink;
+            $response->entity->purge;
+            return( $self->error({ code => 500, message => "Transfer truncated by max_size." }) );
+        }
 
         if( $response->header( 'X-Died' ) )
         {
@@ -809,8 +834,6 @@ sub prepare_headers
     {
         $self->_load_class( 'HTTP::Promise::Stream' ) || return( $self->pass_error );
         my $decodables;
-        no warnings 'once'; # REMOVE ME
-        local $HTTP::Promise::Stream::DEBUG = $self->debug; # REMOVE ME
         if( !$ae->is_empty && $ae ne 'all' && $ae ne 'auto' )
         {
             $decodables = HTTP::Promise::Stream->decodable( [split( /[[:blank:]\h]*\,[[:blank:]\h]*/, "$ae" )] );
@@ -885,6 +908,8 @@ sub put
         return( $resp );
     }
 }
+
+sub raw_response { return( shift->_set_get_boolean( 'raw_response', @_ ) ); }
 
 sub request
 {
@@ -1027,7 +1052,6 @@ sub send
                 $self->_load_class( 'Crypt::Misc' ) || return( $self->pass_error );
                 $proxy_authorization = 'Basic ' . Crypt::Misc::encode_b64( join( ':', @$p{qw( proxy_user proxy_pass )} ), '' );
             }
-            local $HTTP::Promise::IO::DEBUG = $self->debug; # REMOVE ME
             if( $uri->scheme eq 'http' )
             {
                 $io = HTTP::Promise::IO->connect(
@@ -1062,7 +1086,6 @@ sub send
         }
         else
         {
-            local $HTTP::Promise::IO::DEBUG = $self->debug; # REMOVE ME
             if( $uri->scheme eq 'http' )
             {
                 $io = HTTP::Promise::IO->connect(
@@ -1233,7 +1256,14 @@ sub send
             $headers->expect( '100-Continue' );
         }
         
-        my $request = $req->start_line . $CRLF . $req->headers->as_string;
+        my $wire = $req->headers->as_string;
+        if( !defined( $wire ) )
+        {
+            my $error = $req->headers->error;
+            $io->close;
+            return( $self->pass_error( $error ) );
+        }
+        my $request = $req->start_line . $CRLF . $wire;
         $request .= $CRLF;
         my $bytes = $io->write_all( $request, $timeout );
         if( !defined( $bytes ) )
@@ -1302,18 +1332,26 @@ sub send
         $def = $parser->parse_response_headers( \$buff );
         if( !defined( $def ) )
         {
+            my $error = $parser->error;
+            my $code = $error->code // 0;
             # Is it an error 425 Too Early, it means we need more data.
-            if( $parser->error->code == HTTP_TOO_EARLY )
+            if( $code == HTTP_TOO_EARLY )
             {
+                if( $max && length( $buff ) > $max )
+                {
+                    $io->close;
+                    return( $self->error({ code => HTTP_BAD_REQUEST, message => "Response headers exceed max_headers_size (${max})." }) );
+                }
                 next LOOP;
             }
             # 400 Bad request
-            elsif( $parser->error->code == HTTP_BAD_REQUEST && length( $buff ) > $max )
+            elsif( $code == HTTP_BAD_REQUEST && length( $buff ) > $max )
             {
                 return( $self->error({ code => HTTP_BAD_REQUEST, message => "Unable to find the response headers, within the first ${max} bytes of data. Do you need to increase the value for max_headers_size() ?" }) );
             }
             # For other errors, we stop and pass the error received
-            return( $self->pass_error );
+            $io->close;
+            return( $self->pass_error( $error ) );
         }
         else
         {
@@ -1321,14 +1359,34 @@ sub send
                 return( $self->error( "No headers object set by \$parser->parse_headers_xs() !" ) );
             return( $self->error( "\$parser->parse_headers_xs() did not return the headers length as an integer ($def->{length})" ) ) if( !$self->_is_integer( $def->{length} ) );
             return( $self->error( "Headers length returned by \$parser->parse_headers_xs() ($def->{length}) is higher than our buffer size (", length( $buff ), ") !" ) ) if( $def->{length} > length( $buff ) );
+            if( $max && $def->{length} > $max )
+            {
+                $io->close;
+                return( $self->error({ code => HTTP_BAD_REQUEST, message => "Response headers exceed max_headers_size (${max})." }) );
+            }
             # succeeded
             substr( $buff, 0, $def->{length}, '' );
             $total_bytes_read += $def->{length};
             $io->unread( $buff ) if( length( $buff ) );
             # We need to consume the blank line separating the headers and the body, so it does 
             # not become part of the body, and because it does not belong anywhere
-            my $trash = $io->read_until_in_memory( qr/${CRLF}/, include => 1 );
-            return( $self->pass_error( $io->error ) ) if( !defined( $trash ) );
+            my $trash = '';
+            while( length( $trash ) < 2 )
+            {
+                my $bytes = $io->read( $trash, 2 - length( $trash ), length( $trash ) );
+                if( !defined( $bytes ) )
+                {
+                    my $error = $io->error;
+                    $io->close;
+                    return( $self->pass_error( $error ) );
+                }
+                last if( !$bytes );
+            }
+            if( $trash ne $CRLF )
+            {
+                $io->close;
+                return( $self->error( "Invalid or incomplete HTTP header terminator." ) );
+            }
             if( $req->headers->exists( 'Expect' ) )
             {
                 # If we initially sent an Expect request, i.e. without a body, we just got
@@ -1402,30 +1460,28 @@ sub send
         $do_redirect = ( $max_redirect && $def->{code} =~ /^30[12378]$/ );
     }
 
-    my $chunked = ( ( $headers->transfer_encoding // '' ) eq 'chunked' );
+    my $transfer_encoding = lc( $headers->transfer_encoding // '' );
+    my $chunked = ( $transfer_encoding eq 'chunked' );
+    my $aborted = 0;
     my $content_length = $headers->content_length;
-    if( defined( $content_length ) && 
-        length( $content_length ) && 
-        $content_length !~ /^\d+$/ )
-    {
-        # return( $self->error({ code => 500, message => "Bad Content-Length: ${content_length}" }) );
-        warn( "Bad Content-Length '${content_length}' in server response.\n" ) if( $self->_warnings_is_enabled );
-        undef( $content_length );
-    }
-
     unless( $req->method eq 'HEAD'
             || ( $def->{code} >= 100 && $def->{code} < 200 )
             || $def->{code} == 204
-            || $def->{code} == 302
             || $def->{code} == 304 )
     {
+        if( length( $transfer_encoding ) && !$chunked )
+        {
+            $io->close;
+            return( $self->error( "Unsupported response Transfer-Encoding '$transfer_encoding'." ) );
+        }
         if( $chunked )
         {
             $body = $self->_read_body_chunked(
                 reader => $io,
                 headers => $headers,
                 entity => $ent,
-            ) || return( $self->pass_error );
+                aborted => \$aborted,
+            );
         }
         else
         {
@@ -1433,15 +1489,21 @@ sub send
                 reader => $io,
                 headers => $headers,
                 entity => $ent,
-            ) || return( $self->pass_error );
+                aborted => \$aborted,
+            );
         }
-        return( $self->pass_error ) if( !defined( $body ) );
+        if( !defined( $body ) )
+        {
+            my $error = $self->error;
+            $io->close;
+            return( $self->pass_error( $error ) );
+        }
         $total_bytes_read += $body->length;
         $ent->body( $body );
     }
 
     # manage connection cache (i.e. keep-alive)
-    if( defined( $connection_header ) && 
+    if( !$aborted && defined( $connection_header ) &&
         lc( $connection_header ) eq 'keep-alive' )
     {
         my $connection = $headers->connection->lc // '';
@@ -1459,6 +1521,15 @@ sub send
     # since it might be reused in the upcoming recursive call
     # undef( $sock );
     $io->close;
+
+    # Do not redirect or parse a response whose body was deliberately truncated.
+    if( $aborted )
+    {
+        $headers->header( 'Client-Aborted' => 'max_size' );
+        # Message::init clones its headers, so mark the response itself as well.
+        $resp->header( 'Client-Aborted' => 'max_size' );
+        return( $resp );
+    }
 
     # Process 'Set-Cookie' header before redirect, because Cookies may have been set upon redirection.
     if( defined( $cookie_jar ) )
@@ -1500,6 +1571,7 @@ sub send
         $clone->uri( $location );
         $max_redirect-- if( $max_redirect > 0 );
         $opts->{max_redirect} = $max_redirect;
+        $ent->purge;
         return( $self->send( $clone, $opts ) );
         my $resp2 = $self->send( $clone, $opts ) ||
             return( $self->pass_error );
@@ -1507,9 +1579,9 @@ sub send
         return( $resp2 );
     }
 
-    my $type = $ent->mime_type;
-    # I we have a body at and it is a multipart, we parse it otherwise, we already have it stored
-    if( $ent->body && $type =~ m,^multipart/,i )
+    my $type = $self->raw_response ? '' : $ent->mime_type;
+    # If we have a body and it is a multipart, we parse it; otherwise, we already have it stored.
+    if( !$self->raw_response && $ent->body && $type =~ m,^multipart/,i )
     {
         # Now parse the raw data saved earlier
         my $fh = $ent->body->open( '+<', { binmode => 'raw' } ) ||
@@ -1639,8 +1711,6 @@ sub _make_request_data
     my $req = HTTP::Promise::Request->new( $meth => $uri, { debug => $self->debug } ) ||
         return( $self->pass_error( HTTP::Promise::Request->error ) );
     $self->prepare_headers( $req );
-    my @args = @_; # REMOVE ME
-    $self->message( 4, "Received arguments -> ", sub{ $self->dump( \@args ) } ); 
     # To set up a possible escaped query string for this POST/PUT request
     my $u = $req->uri || 
         return( $self->error( "No URL was provided for this HTTP query." ) );
@@ -1710,7 +1780,7 @@ sub _make_request_data
         else
         {
             # $req->headers->push_header( $k, $v );
-            $req->headers->replace( $k, $v );
+            $req->headers->replace( $k, $v ) || return( $self->pass_error( $req->headers->error ) );
         }
     }
     my $orig_ct = $req->headers->header( 'Content-Type' );
@@ -1748,7 +1818,6 @@ sub _make_request_data
             # HTTP::Promise::Body::Form::Data inherits from HTTP::Promise::Body::Form, so we do it first
             if( $self->_is_a( $content => 'HTTP::Promise::Body::Form::Data' ) )
             {
-                $content->debug( $self->debug ); # REMOVE ME
                 $content->boundary( $obj->boundary );
                 my $parts = $content->make_parts ||
                     return( $self->pass_error( $content->error ) );
@@ -1759,7 +1828,6 @@ sub _make_request_data
             {
                 my $form = $content->as_form_data ||
                     return( $self->pass_error( $content->error ) );
-                $form->debug( $self->debug ); # REMOVE ME
                 $form->boundary( $obj->boundary );
                 my $parts = $form->make_parts ||
                     return( $self->pass_error( $form->error ) );
@@ -1778,7 +1846,6 @@ sub _make_request_data
                     return( $self->pass_error );
                 my $form = HTTP::Promise::Body::Form::Data->new( @$content ) ||
                     return( $self->pass_error( HTTP::Promise::Body::Form::Data->error ) );
-                $form->debug( $self->debug ); # REMOVE ME
                 $form->boundary( $obj->boundary );
                 my $parts = $form->make_parts( fields => $fields ) ||
                     return( $self->pass_error( $form->error ) );
@@ -1791,7 +1858,6 @@ sub _make_request_data
                     return( $self->pass_error );
                 my $form = HTTP::Promise::Body::Form::Data->new( $content ) ||
                     return( $self->pass_error( HTTP::Promise::Body::Form::Data->error ) );
-                $form->debug( $self->debug ); # REMOVE ME
                 $form->boundary( $obj->boundary );
                 my $parts = $form->make_parts ||
                     return( $self->pass_error( $form->error ) );
@@ -1937,7 +2003,7 @@ sub _make_request_query
         else
         {
             # $req->headers->push_header( $k, $v );
-            $req->headers->replace( $k, $v );
+            $req->headers->replace( $k, $v ) || return( $self->pass_error( $req->headers->error ) );
         }
     }
     return( $req );
@@ -1968,6 +2034,17 @@ sub _match_no_proxy
     return(0);
 }
 
+sub _max_size_limit
+{
+    my $self = shift( @_ );
+    my $limit = $self->max_size;
+    return( 1, undef ) if( !defined( $limit ) );
+    # The numeric object is mutable, so validate a plain string before reading.
+    $limit = "$limit";
+    return( $self->error( "Invalid max_size." ) ) if( $limit !~ /\A(?:0|[1-9][0-9]{0,9})\z/ || $limit > 4_294_967_295 );
+    return( 1, 0 + $limit );
+}
+
 sub _pool { return( shift->_set_get_object( '_pool', 'HTTP::Promise::Pool', @_ ) ); }
 
 # The purpose of this method is to read the entire HTPP message body, whatever that is, i.e. multipart o not
@@ -1983,27 +2060,40 @@ sub _read_body
     return( $self->error( "Entity object provided is not a HTTP::Promise::Entity object." ) ) if( !$self->_is_a( $ent => 'HTTP::Promise::Entity' ) );
     my $reader = $opts->{reader};
     return( $self->error( "Reader object provided is not a HTTP::Promise::IO object." ) ) if( !$self->_is_a( $reader => 'HTTP::Promise::IO' ) );
-    my $bufsize = $self->buffer_size;
 
-    my $type = $headers->type;
+    my $type = $self->raw_response ? undef : $headers->type;
     my $max_in_memory = $self->max_body_in_memory_size;
     # rfc7231, section 3.1.1.5 says we can assume applicatin/octet-stream if there
     # is no Content-Type header
     # <https://tools.ietf.org/html/rfc7231#section-3.1.1.5>
     my $default_mime = $DEFAULT_MIME_TYPE || 'application/octet-stream';
-    my $len = $headers->content_length;
-    my $chunk_size = $self->buffer_size;
+    my $len;
+    if( $headers->exists( 'Content-Length' ) )
+    {
+        $len = $headers->content_length;
+        return( $self->error( "Invalid Content-Length." ) ) if( !defined( $len ) || "$len" !~ /\A[0-9]+\z/ || $len > 9007199254740991 );
+    }
+    my( $valid, $limit ) = $self->_max_size_limit;
+    return( $self->pass_error ) unless( $valid );
+    my $bufsize = $self->buffer_size;
+    return( $self->error( "Invalid buffer_size." ) ) if( !defined( $bufsize ) || "$bufsize" !~ /\A[0-9]+\z/ || $bufsize < 1 );
+    $len = 0 + $len if( defined( $len ) );
+    $bufsize = 0 + $bufsize;
+    my $target = $len;
+    $target = $limit if( defined( $limit ) && ( !defined( $len ) || $len > $limit ) );
+    my $aborted = 0;
     my( $body, $file, $mime_type, $mime, $ext );
     my $data = '';
     my $total_bytes = 0;
     
     my $get_temp_file = sub
     {
+        return( $self->new_tempfile( extension => 'dat' ) ) if( $self->raw_response );
         # Guessing extension
         $mime_type = $headers->mime_type( $default_mime );
         $self->_load_class( 'HTTP::Promise::MIME' ) || return( $self->pass_error );
         $mime = HTTP::Promise::MIME->new;
-        $ext = $mime->suffix( $type );
+        $ext = $mime->suffix( $mime_type );
         return( $self->pass_error( $mime->error ) ) if( !defined( $ext ) && $mime->error );
         $ext ||= 'dat';
         my $f = $self->new_tempfile( extension => $ext ) ||
@@ -2011,91 +2101,87 @@ sub _read_body
         return( $f );
     };
     
-    if( defined( $len ) )
+    my $io;
+    # Too big, saving it to file; or use_content_file is set to true.
+    if( ( defined( $len ) && $target > $max_in_memory ) || $self->use_content_file )
     {
-        # Too big, saving it to file; or
-        # use_content_file is set to true.
-        if( ( $len > $max_in_memory ) || $self->use_content_file )
+        $file = $get_temp_file->() || return( $self->pass_error );
+        sysopen( $io, "$file", O_WRONLY | O_CREAT | O_EXCL, 0600 ) ||
+            return( $self->error( "Cannot create temporary body file '$file': $!" ) );
+        $file->auto_remove(1);
+        binmode( $io, ':raw' ) || return( $self->error( "Cannot set binary mode on '$file': $!" ) );
+    }
+
+    while( !defined( $target ) || $total_bytes < $target )
+    {
+        my $chunk_size = $bufsize;
+        # We do not want to read more than we should.
+        $chunk_size = $target - $total_bytes if( defined( $target ) && $chunk_size > $target - $total_bytes );
+        my $buff = '';
+        my $bytes = $reader->read( $buff, $chunk_size );
+        return( $self->pass_error( $reader->error ) ) if( !defined( $bytes ) );
+        if( !$bytes )
+        {
+            return( $self->error( "Unexpected EOF while reading HTTP body ($total_bytes of $len bytes)." ) ) if( defined( $len ) );
+            last;
+        }
+
+        # The cumulative bytes total exceeds the allowed maximum in memory.
+        if( !defined( $io ) && $total_bytes + $bytes > $max_in_memory )
         {
             $file = $get_temp_file->() || return( $self->pass_error );
-            my $io = $file->open( '+>', { binmode => 'raw', autoflush => 1 } ) || 
-                return( $self->pass_error( $file->error ) );
-            my $buff = '';
-            my $bytes;
-            $chunk_size = $len if( $chunk_size > $len );
-            while( $bytes = $reader->read( $buff, $chunk_size ) )
-            {
-                my $bytes_out = $io->syswrite( $buff );
-                if( !defined( $bytes_out ) )
-                {
-                    return( $self->pass_error( $io->error ) ) if( $io->error );
-                    last;
-                }
-                # We do not want to read more than we should
-                $chunk_size = ( $len - $total_bytes ) if( ( $total_bytes < $len ) && ( ( $total_bytes + $chunk_size ) > $len ) );
-                $total_bytes += $bytes;
-                last if( $total_bytes == $len );
-            }
-            $io->close;
-            return( $self->error( "Error reading http body from socket: ", $reader->error ) ) if( !defined( $bytes ) );
+            sysopen( $io, "$file", O_WRONLY | O_CREAT | O_EXCL, 0600 ) ||
+                return( $self->error( "Cannot create temporary body file '$file': $!" ) );
+            $file->auto_remove(1);
+            binmode( $io, ':raw' ) || return( $self->error( "Cannot set binary mode on '$file': $!" ) );
+            print( $io $data ) || return( $self->error( "Cannot write to temporary body file '$file': $!" ) );
+            $data = '';
+        }
+        if( defined( $io ) )
+        {
+            print( $io $buff ) || return( $self->error( "Cannot write to temporary body file '$file': $!" ) );
         }
         else
         {
-            my $buff = '';
-            my $bytes;
-            $chunk_size = $len if( $chunk_size > $len );
-            while( $bytes = $reader->read( $buff, $chunk_size ) )
-            {
-                $data .= $buff;
-                # We do not want to read more than we should
-                $chunk_size = ( $len - $total_bytes ) if( ( $total_bytes < $len ) && ( ( $total_bytes + $chunk_size ) > $len ) );
-                $total_bytes += $bytes;
-                last if( $total_bytes == $len );
-            }
-            return( $self->error( "Error reading HTTP body from socket: ", $reader->error ) ) if( !defined( $bytes ) );
+            $data .= $buff;
         }
-        warn( "HTTP::Promise: HTTP body size advertised ($len) does not match the size actually read from socket ($total_bytes)\n" ) if( $total_bytes != $len && $self->_warnings_is_enabled );
+        $total_bytes += $bytes;
     }
-    # No Content-Length defined
-    else
+    if( defined( $len ) )
     {
-        my $buff = '';
-        my $bytes = -1;
-        my $io;
-        while( $bytes )
+        $aborted = 1 if( $total_bytes < $len );
+    }
+    elsif( defined( $limit ) && $total_bytes == $limit )
+    {
+        # A single extra octet distinguishes an exact limit from a truncated body.
+        my $extra = '';
+        my $bytes = $reader->read( $extra, 1 );
+        return( $self->pass_error( $reader->error ) ) if( !defined( $bytes ) );
+        $aborted = 1 if( $bytes );
+    }
+    if( defined( $io ) )
+    {
+        close( $io ) || return( $self->error( "Cannot close temporary body file '$file': $!" ) );
+    }
+
+    if( $aborted || $self->raw_response )
+    {
+        # Keep the raw body in its original representation without interpreting it.
+        $file->auto_remove(0) if( defined( $file ) );
+        $body = defined( $file ) ? $ent->new_body( file => $file ) : $ent->new_body( string => $data );
+        if( !defined( $body ) )
         {
-            $bytes = $reader->read( $buff, $chunk_size );
-            return( $self->pass_error( $reader->error ) ) if( !defined( $bytes ) );
-            
-            if( defined( $io ) )
-            {
-                my $bytes_out = $io->syswrite( $buff );
-                return( $self->pass_error( $io->error ) ) if( !defined( $bytes_out ) );
-            }
-            # The cumulative bytes total for this part exceeds the allowed maximum in memory
-            elsif( ( length( $data ) + length( $buff ) ) > $max_in_memory )
-            {
-                $file = $get_temp_file->() || return( $self->pass_error );
-                $io = $file->open( '+>', { binmode => 'raw', autoflush => 1 } ) ||
-                    return( $self->pass_error( $file->error ) );
-                my $bytes_out = $io->syswrite( $data );
-                return( $self->pass_error( $io->error ) ) if( !defined( $bytes_out ) );
-                $bytes_out = $io->syswrite( $buff );
-                return( $self->pass_error( $io->error ) ) if( !defined( $bytes_out ) );
-                $data = '';
-            }
-            else
-            {
-                $data .= $buff;
-            }
+            $file->auto_remove(1) if( defined( $file ) );
+            return( $self->pass_error( $ent->error ) );
         }
-        $total_bytes = defined( $file ) ? $file->length : length( $data );
+        $self->file( $file ) if( defined( $file ) );
+        ${$opts->{aborted}} = 1 if( $aborted && ref( $opts->{aborted} ) eq 'SCALAR' );
+        return( $body );
     }
 
     # If we used a file and the extension is 'dat', because we were clueless based on 
-    # the provided Content-Type, or maybe even the Content-Type is absent, we use the 
-    # XS module in HTTP::Promise::MIME to guess the mime-type based on the actual file
-    # content
+    # the provided Content-Type, or maybe even the Content-Type is absent, we use
+    # HTTP::Promise::MIME to guess the mime-type based on the actual file content
     if( defined( $file ) )
     {
         if( $mime_type eq $default_mime )
@@ -2108,7 +2194,7 @@ sub _read_body
             
             # Guess the mime type from the file magic
             my $mtype = $mime->mime_type( $file );
-            return( $self->pass_error( $mime->error ) ) if( !defined( $mime_type ) );
+            return( $self->pass_error( $mime->error ) ) if( !defined( $mtype ) );
             my( $enc, $enc_ext );
             if( $self->ext_vary && ( $enc = $headers->content_encoding ) )
             {
@@ -2132,7 +2218,9 @@ sub _read_body
                     $new_ext .= ".${enc_ext}" if( defined( $enc_ext ) );
                     my $new_file = $file->extension( $new_ext ) || return( $self->pass_error( $file->error ) );
                     my $this_file = $file->move( $new_file ) || return( $self->pass_error( $file->error ) );
+                    $file->auto_remove(0);
                     $file = $this_file;
+                    $file->auto_remove(1);
                 }
             }
             elsif( defined( $enc_ext ) )
@@ -2141,7 +2229,9 @@ sub _read_body
                 $old_ext .= ".${enc_ext}";
                 my $new_file = $file->extension( $old_ext ) || return( $self->pass_error( $file->error ) );
                 my $this_file = $file->move( $new_file ) || return( $self->pass_error( $file->error ) );
+                $file->auto_remove(0);
                 $file = $this_file;
+                $file->auto_remove(1);
             }
         }
         else
@@ -2158,15 +2248,22 @@ sub _read_body
                     $old_ext .= '.' . $enc_exts->join( '.' )->scalar;
                     my $new_file = $file->extension( $old_ext ) || return( $self->pass_error( $file->error ) );
                     my $this_file = $file->move( $new_file ) || return( $self->pass_error( $file->error ) );
+                    $file->auto_remove(0);
                     $file = $this_file;
+                    $file->auto_remove(1);
                 }
                 # Mark body as being encoded if necessary
                 $ent->is_encoded(1);
             }
         }
         
-        $body = $ent->new_body( file => $file ) ||
+        $file->auto_remove(0);
+        $body = $ent->new_body( file => $file );
+        if( !defined( $body ) )
+        {
+            $file->auto_remove(1);
             return( $self->pass_error( $ent->error ) );
+        }
         $self->file( $file );
     }
     # in memory
@@ -2199,123 +2296,155 @@ sub _read_body_chunked
     return( $self->error( "Entity object provided is not a HTTP::Promise::Entity object." ) ) if( !$self->_is_a( $ent => 'HTTP::Promise::Entity' ) );
     my $reader = $opts->{reader};
     return( $self->error( "Reader object provided is not a HTTP::Promise::IO object." ) ) if( !$self->_is_a( $reader => 'HTTP::Promise::IO' ) );
+    my( $valid, $limit ) = $self->_max_size_limit;
+    return( $self->pass_error ) unless( $valid );
     my $bufsize = $self->buffer_size;
+    return( $self->error( "Invalid buffer_size." ) ) if( !defined( $bufsize ) || "$bufsize" !~ /\A[0-9]+\z/ || $bufsize < 1 );
     # rfc7231, section 3.1.1.5 says we can assume applicatin/octet-stream if there
     # is no Content-Type header
     # <https://tools.ietf.org/html/rfc7231#section-3.1.1.5>
     my $default_mime = $DEFAULT_MIME_TYPE || 'application/octet-stream';
     my $len = $headers->content_length;
 
-    # Guessing extension
-    my $mime_type = $headers->mime_type( $default_mime );
-    $self->_load_class( 'HTTP::Promise::MIME' ) || return( $self->pass_error );
-    my $mime = HTTP::Promise::MIME->new;
-    my $ext;
-    # rfc6839 <https://www.rfc-editor.org/info/rfc6839/>
-    if( index( $mime_type, '+' ) != -1 )
+    my $ext = 'dat';
+    if( !$self->raw_response )
     {
-        my( $actual_mime, $file_extension ) = split( /\+/, $mime_type, 2 );
-        $ext = $mime->suffix( $actual_mime );
-        $ext = $file_extension unless( defined( $ext ) );
-    }
-    else
-    {
-        $ext = $mime->suffix( $mime_type );
-    }
-    return( $self->pass_error( $mime->error ) ) if( !defined( $ext ) );
-    $ext ||= 'dat';
-    my $enc;
-    if( $self->ext_vary && ( $enc = $headers->content_encoding ) )
-    {
-        $self->_load_class( 'HTTP::Promise::Stream' ) || return( $self->pass_error );
-        my $enc_ext = HTTP::Promise::Stream->encoding2suffix( $enc ) ||
-            return( $self->pass_error( HTTP::Promise::Stream->error ) );
+        # Guessing extension
+        my $mime_type = $headers->mime_type( $default_mime );
+        $self->_load_class( 'HTTP::Promise::MIME' ) || return( $self->pass_error );
+        my $mime = HTTP::Promise::MIME->new;
+        $ext = undef;
+        # rfc6839 <https://www.rfc-editor.org/info/rfc6839/>
+        if( index( $mime_type, '+' ) != -1 )
+        {
+            my( $actual_mime, $file_extension ) = split( /\+/, $mime_type, 2 );
+            $ext = $mime->suffix( $actual_mime );
+            $ext = $file_extension unless( defined( $ext ) );
+        }
+        else
+        {
+            $ext = $mime->suffix( $mime_type );
+        }
+        return( $self->pass_error( $mime->error ) ) if( !defined( $ext ) && $mime->error );
+        $ext ||= 'dat';
+        my $enc;
+        if( $self->ext_vary && ( $enc = $headers->content_encoding ) )
+        {
+            $self->_load_class( 'HTTP::Promise::Stream' ) || return( $self->pass_error );
+            my $enc_ext = HTTP::Promise::Stream->encoding2suffix( $enc ) ||
+                return( $self->pass_error( HTTP::Promise::Stream->error ) );
             $ext .= '.' . $enc_ext->join( '.' )->scalar if( !$enc_ext->is_empty );
+        }
     }
     my $tempfile = $self->new_tempfile( extension => $ext ) ||
         return( $self->pass_error );
-    # HTTP::Promise::Body::File inherits from Module::Generic::File, so we pass it some
-    # appropriate parameters.
-    my $body = $ent->new_body( 'file', $tempfile ) ||
-        return( $self->pass_error( $ent->error ) );
-    my $io = $body->open( '+>', { binmode => 'raw', autoflush => 1 } ) ||
-        return( $self->pass_error( $body->error ) );
-    my $buff = '';
-    my $bytes = -1;
+    my $io;
+    sysopen( $io, "$tempfile", O_WRONLY | O_CREAT | O_EXCL, 0600 ) ||
+        return( $self->error( "Cannot create temporary body file '$tempfile': $!" ) );
+    $tempfile->auto_remove(1);
+    binmode( $io, ':raw' ) || return( $self->error( "Cannot set binary mode on '$tempfile': $!" ) );
+    $bufsize = 0 + $bufsize;
+    my $total_bytes = 0;
+    my $aborted = 0;
+    my $token = qr/[!#\$%&'*+\-.^_`|~0-9A-Za-z]+/;
+    my $quoted = qr/"(?:[\x09\x20\x21\x23-\x5b\x5d-\x7e\x80-\xff]|\\[\x09\x20-\x7e\x80-\xff])*"/;
     my $te_re = qr{
     \A (                 # header
         ( [0-9a-fA-F]+ ) # next_len (hex number)
-        (?:;
-            $HTTP_TOKEN
-            =
-            (?: $HTTP_TOKEN | $HTTP_QUOTED_STRING )
+        (?:[[:blank:]]* ; [[:blank:]]*
+            $token
+            (?:[[:blank:]]* = [[:blank:]]* (?: $token | $quoted ))?
         )*               # optional chunk-extensions
         [[:blank:]]*     # www.yahoo.com adds spaces here.
                          # Is this valid?
         \015\012         # CR+LF
-    )
+    ) \z
     }mxs;
     
-    READ_LOOP: while( $bytes )
+    READ_LOOP: while(1)
     {
-        # If we do not find anything within the maximum allocable memory size, this will
-        # return an error, so we can bank on it
-        my $hdr = $reader->read_until_in_memory( $te_re, include => 1 );
+        my $hdr = $reader->getline( max_read_buffer => $self->max_headers_size );
         return( $self->pass_error( $reader->error ) ) if( !defined( $hdr ) );
-        last if( !length( $hdr ) );
-        
         my( $header, $hex_len ) = ( $hdr =~ m/$te_re/ );
-        # remove header from buffer
-        # $hdr = substr( $hdr, 0, length( $header ), '' );
-        my $len = hex( $hex_len );
+        return( $self->error( "Invalid or incomplete HTTP chunk header." ) ) if( !defined( $hex_len ) );
+        $hex_len =~ s/\A0+(?=[0-9a-fA-F])//;
+        # Keep the chunk length within the exact integer range used for HTTP content lengths.
+        return( $self->error( "HTTP chunk size is too large." ) ) if( length( $hex_len ) > 14 || ( length( $hex_len ) == 14 && substr( $hex_len, 0, 1 ) ne '1' ) );
+        my $len;
+        {
+            no warnings 'portable';
+            $len = hex( $hex_len );
+        }
         if( $len == 0 )
         {
+            # Consume all trailers, including their terminating blank line, before reusing the connection.
+            my $trailer_bytes = 0;
+            while(1)
+            {
+                my $line = $reader->getline( max_read_buffer => $self->max_headers_size );
+                return( $self->pass_error( $reader->error ) ) if( !defined( $line ) );
+                $trailer_bytes += length( $line );
+                return( $self->error( "HTTP chunk trailers exceed max_headers_size." ) ) if( $self->max_headers_size && $trailer_bytes > $self->max_headers_size );
+                last if( $line eq $CRLF );
+                return( $self->error( "Invalid or incomplete HTTP chunk trailer." ) ) if( $line !~ /\A[^:\x00-\x20\x7f]+:[^\r\n]*\015\012\z/ );
+            }
             last READ_LOOP;
         }
-        # $reader->unread( $hdr ) if( length( $hdr ) );
 
-        my $chunk_size = $bufsize;
-        $chunk_size = $len if( $chunk_size > $len );
-        my $total_bytes = 0;
-        READ_CHUNK: while( $bytes = $reader->read( $buff, $chunk_size ) )
+        my $target = $len;
+        $target = $limit - $total_bytes if( defined( $limit ) && $target > $limit - $total_bytes );
+        my $chunk_bytes = 0;
+        while( $chunk_bytes < $target )
         {
+            my $chunk_size = $target - $chunk_bytes;
+            $chunk_size = $bufsize if( $chunk_size > $bufsize );
+            my $buff = '';
+            my $bytes = $reader->read( $buff, $chunk_size );
+            return( $self->pass_error( $reader->error ) ) if( !defined( $bytes ) );
+            return( $self->error( "Unexpected EOF while reading HTTP chunk." ) ) if( !$bytes );
             if( $ent->is_binary( $buff ) )
             {
                 if( -t( STDIN ) )
                 {
-                    $self->message_colour( 5, '<green>[' . length( $buff ) . ' bytes of binary data not shown here]</>', { prefix => '<<<' } );
                 }
                 else
                 {
-                    $self->message_colour( 5, '[' . length( $buff ) . ' bytes of binary data not shown here]', { prefix => '<<<' } );
                 }
             }
             else
             {
             }
-
-            my $bytes_out = $io->syswrite( $buff );
-            return( $self->pass_error( $io->error ) ) if( !defined( $bytes_out ) );
-
-            if( $bytes_out != $bytes )
-            {
-                return( $self->error( "Error writing to body $body: bytes read ($bytes) do not equate to bytes writen ($bytes_out)" ) );
-            }
+            print( $io $buff ) || return( $self->error( "Cannot write to temporary body file '$tempfile': $!" ) );
+            $chunk_bytes += $bytes;
             $total_bytes += $bytes;
-            last READ_CHUNK if( $total_bytes == $len );
-            # We do not want to read more than we should
-            $chunk_size = ( $len - $total_bytes ) if( ( $total_bytes < $len ) && ( ( $total_bytes + $chunk_size ) > $len ) );
         }
-        return( $self->error( "Error reading http body from socket: ", $reader->error ) ) if( !defined( $bytes ) );
-        # consume the trailing CRLF sequence
-        my $trash = $reader->read_until_in_memory( qr/${CRLF}/, include => 1 );
-        return( $self->pass_error( $reader->error ) ) if( !defined( $trash ) );
+        if( $chunk_bytes < $len )
+        {
+            $aborted = 1;
+            last READ_LOOP;
+        }
+
+        # Consume exactly the trailing CRLF sequence, even if it arrives in separate reads.
+        my $trash = '';
+        while( length( $trash ) < 2 )
+        {
+            my $bytes = $reader->read( $trash, 2 - length( $trash ), length( $trash ) );
+            return( $self->pass_error( $reader->error ) ) if( !defined( $bytes ) );
+            return( $self->error( "Unexpected EOF after HTTP chunk." ) ) if( !$bytes );
+        }
+        return( $self->error( "Invalid HTTP chunk terminator." ) ) if( $trash ne $CRLF );
     }
-    $io->close;
-    # consume the final CRLF sequence
-    my $trash = $reader->read_until_in_memory( qr/${CRLF}/, include => 1 );
-    # Mark body as being encoded if necessary
-    $ent->is_encoded( ( defined( $enc ) && CORE::length( $enc ) ) ? 1 : 0 );
+    close( $io ) || return( $self->error( "Cannot close temporary body file '$tempfile': $!" ) );
+    # HTTP::Promise::Body::File inherits from Module::Generic::File.
+    $tempfile->auto_remove(0);
+    my $body = $ent->new_body( 'file', $tempfile );
+    if( !defined( $body ) )
+    {
+        $tempfile->auto_remove(1);
+        return( $self->pass_error( $ent->error ) );
+    }
+    ${$opts->{aborted}} = 1 if( $aborted && ref( $opts->{aborted} ) eq 'SCALAR' );
+    # The entity already records Content-Encoding independently of ext_vary.
     return( $body );
 }
 
@@ -2398,13 +2527,16 @@ HTTP::Promise - Asynchronous HTTP Request and Promise
 
 =head1 VERSION
 
-    v0.7.6
+    v0.8.0
 
 =head1 DESCRIPTION
 
 L<HTTP::Promise> provides with a fast and powerful yet memory-friendly API to make true asynchronous HTTP requests using fork with L<Promise::Me>.
 
 It is based on the design of L<HTTP::Message>, but with a much cleaner interface to make requests and manage HTTP entity bodies.
+
+The header backend is part of this distribution. It does not load or replace third-party header implementations. C<$HTTP::Promise::IsPurePerl> reports whether the native backend is unavailable or disabled. To select its pure-Perl fallback, set C<PERL_HTTP_PROMISE_PP=1> before loading the distribution. To build without this distribution's XS component, set the same variable when running C<perl Makefile.PL>. Other dependencies may still require a C compiler.
+A broken or version-mismatched native installation is reported as an error.
 
 Here are the key features:
 
@@ -2543,7 +2675,7 @@ Integer. This is the maximum number of redirect L<HTTP::Promise> will follow unt
 
 =item * C<max_size>
 
-Integer. Set the size limit for response content. If the response content exceeds the value set here, the request will be aborted and a C<Client-Aborted> header will be added to the response object returned. Default value is C<undef>, i.e. no limit.
+Unsigned 32-bit integer. Set the response body size limit in octets before content decoding. See L</max_size>. Default value is C<undef>, i.e. no limit.
 
 See also the C<threshold> option.
 
@@ -2560,6 +2692,10 @@ Array reference. Do not proxy requests to the given domains.
 =item * C<proxy>
 
 The url of the proxy to use for the HTTP requests.
+
+=item * C<raw_response>
+
+Boolean. If true, retain response bodies without automatic form or multipart parsing. Defaults to false. See L</raw_response>.
 
 =item * C<requests_redirectable>
 
@@ -2916,9 +3052,13 @@ An integer. Sets or gets the maximum number of allowed redirection possible. Def
 
 =head2 max_size
 
-Get or set the size limit for response content. The default is C<undef>, which means that there is no limit. If the returned response content is only partial, because the size limit was exceeded, then a C<Client-Aborted> header will be added to the response. The content might end up longer than C<max_size> as we abort once appending a chunk of data makes the length exceed the limit. The C<Content-Length> header, if present, will indicate the length of the full content and will normally not be the same as C<< length( $resp->content ) >>
+Get or set the maximum number of response body octets retained before content decoding. C<undef> means unlimited, and C<0> allows only an empty body. The value must be an unsigned 32-bit integer between C<0> and C<4294967295>, without leading zeroes, signs, decimal points, grouping separators or other non-numeric characters.
 
-    my $p = HTTP::Promise->max_size(512000); # 512kb
+The limit applies to the response body after removal of chunk framing but before decompression or other content decoding. If the body exceeds the limit, the returned response retains at most C<max_size> octets and includes C<Client-Aborted: max_size>. The original C<Content-Length>, if present, is preserved. The connection is closed and the partial response is not followed as a redirect or interpreted as multipart or form data. Cookies from an aborted response are not stored. With an unknown content length, one additional octet may be read and discarded to distinguish an exact match from truncation. Headers and bytes already buffered by the HTTP reader are not subject to this limit.
+
+An aborted response is not a complete representation, even if its HTTP status is successful. Check C<Client-Aborted> before consuming it. This limit does not constrain the size of decoded content; applications accepting untrusted data should enable L</raw_response> to prevent automatic multipart decoding and must independently bound explicit decoding or refuse encoded responses. File-backed response bodies retain their existing explicit purge lifecycle.
+
+    my $p = HTTP::Promise->new( max_size => 512000 ); # 512000 octets
     $p->max_size(512000);
     my $max = $p->max_size;
 
@@ -3072,7 +3212,7 @@ Headers set, if not set already are:
 
 =item * C<Accept>
 
-This uses the values set with L</accept>
+This preserves a value supplied through L</default_headers>, or sets the default Accept value if the field is absent.
 
 =item * C<Accept-Language>
 
@@ -3142,6 +3282,10 @@ It returns a L<promise|Promise::Me>, which can be used to call one or more L<the
     });
 
 However, if L</use_promise> is set to false, this will return an L<HTTP::Promise::Response> object directly.
+
+=head2 raw_response
+
+Boolean. If true, retain the body after HTTP chunk framing has been removed, but before automatic form or multipart parsing and without MIME-based file renaming. Defaults to false. This is useful when handling untrusted response data with L</max_size>. It does not prevent an explicit later call to C<decoded_content> from decoding the body.
 
 =head2 request
 
@@ -3412,7 +3556,7 @@ L<HTTP::Promise>, L<HTTP::Promise::Request>, L<HTTP::Promise::Response>, L<HTTP:
 
 L<Promise::Me>, L<Cookie::Jar>, L<Module::Generic::File>, L<Module::Generic::Scalar>, L<Module::Generic>
 
-L<HTTP::XSHeaders>, L<File::MMagic::XS>, L<CryptX>, L<HTTP::Parser2::XS>, L<URI::Encode::XS>, L<URI::Escape::XS>, L<URL::Encode::XS>
+L<Module::Generic::File::Magic>, L<CryptX>, L<HTTP::Parser2::XS>, L<URI::Encode::XS>, L<URI::Escape::XS>, L<URL::Encode::XS>
 
 L<IO::Compress::Bzip2>, L<IO::Compress::Deflate>, L<IO::Compress::Gzip>, L<IO::Compress::Lzf>, L<IO::Compress::Lzip>, L<IO::Compress::Lzma>, L<IO::Compress::Lzop>, L<IO::Compress::RawDeflate>, L<IO::Compress::Xz>, L<IO::Compress::Zip>, L<IO::Compress::Zstd>
 

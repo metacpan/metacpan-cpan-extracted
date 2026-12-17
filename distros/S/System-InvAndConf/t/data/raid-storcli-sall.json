@@ -1,0 +1,46 @@
+{
+"Controllers":[
+{
+	"Command Status" : { "Controller" : 0, "Status" : "Success", "Description" : "Show Drive Information Succeeded." },
+	"Response Data" : {
+		"Drive /c0/e32/s0" : [
+			{ "EID:Slt" : "32:0", "DID" : 0, "State" : "Onln", "DG" : 0, "Size" : "278.875 GB", "Intf" : "SAS", "Med" : "HDD", "Model" : "ST9300653SS     " }
+		],
+		"Drive /c0/e32/s0 - Detailed Information" : {
+			"Drive /c0/e32/s0 State" : {
+				"Shield Counter" : 0,
+				"Media Error Count" : 0,
+				"Other Error Count" : 2,
+				"Drive Temperature" : " 31C (87.80 F)",
+				"Predictive Failure Count" : 0,
+				"S.M.A.R.T alert flagged by drive" : "No"
+			},
+			"Drive /c0/e32/s0 Device attributes" : {
+				"SN" : "6XN59NNF",
+				"Manufacturer Id" : "SEAGATE ",
+				"Model Number" : "ST9300653SS     ",
+				"NAND Vendor" : "NA",
+				"WWN" : "5000C50070AE94FC",
+				"Firmware Revision" : "0004    ",
+				"Raw size" : "279.396 GB [0x22ecb25c Sectors]",
+				"Coerced size" : "278.875 GB [0x22dc0000 Sectors]"
+			}
+		},
+		"Drive /c0/e32/s1" : [
+			{ "EID:Slt" : "32:1", "DID" : 1, "State" : "Onln", "DG" : 0, "Size" : "278.875 GB", "Intf" : "SAS", "Med" : "HDD", "Model" : "ST300MP0005     " }
+		],
+		"Drive /c0/e32/s1 - Detailed Information" : {
+			"Drive /c0/e32/s1 State" : { "S.M.A.R.T alert flagged by drive" : "Yes" },
+			"Drive /c0/e32/s1 Device attributes" : {
+				"SN" : "S7K0D5V1",
+				"Manufacturer Id" : "SEAGATE ",
+				"Model Number" : "ST300MP0005     ",
+				"WWN" : "5000C5008E3E06A8",
+				"Firmware Revision" : "VT33    ",
+				"Raw size" : "279.396 GB [0x22ecb25c Sectors]"
+			}
+		}
+	}
+}
+]
+}

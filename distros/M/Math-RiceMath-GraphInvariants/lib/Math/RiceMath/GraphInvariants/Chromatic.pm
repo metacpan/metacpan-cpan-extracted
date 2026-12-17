@@ -8,7 +8,7 @@ use Math::RiceMath::GraphInvariants::Error ();
 use Math::RiceMath::GraphInvariants::Graph ();
 use Math::RiceMath::GraphInvariants::Poly  qw(sum mul);
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(
     chromatic_polynomial chromatic_number line_graph chromatic_index
     acyclic_orientation_count proper_colouring_count

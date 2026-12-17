@@ -1,5 +1,48 @@
 Revision history for Perl module HTTP::Promise
 
+v0.8.0 2026-12-15T07:58:16+0900
+    - Replace HTTP::XSHeaders with an independent native header backend and a pure-Perl
+      fallback. Never replace methods in third-party namespaces.
+    - Keep header values and attributes in Perl-owned containers to eliminate opaque
+      native pointers and manual reference counting.
+    - Preserve the public header API, ordering, multiple values and cloning.
+    - Accept HTTP::Headers objects by copying their fields, without reblessing.
+    - Restore serialised headers in place with the existing wire representation.
+    - Validate field names in all mutation paths and fold embedded line breaks without
+      emitting empty lines. Ignore undefined members of value arrays and reject circular
+      arrays and invalid control characters on output.
+    - Add PERL_HTTP_PROMISE_PP to select the pure-Perl backend.
+    - Report invalid init_header() arguments through Module::Generic error handling and
+      document the header flattening API.
+    - Correct extension-header and numeric max-age accessors. Restore constructor options.
+    - Replace fields without dispatching to unrelated object methods; use specialised
+      accessors explicitly for typed conversions. Propagate setter, parser and header
+      serialisation failures to their callers.
+    - Invalidate cached Accept and Content-Type properties on direct field updates and removal.
+    - Restore the explicit pure-Perl build option and exclude generated XS build files
+      from the distribution manifest check.
+    - Correct MIME detection error propagation and remove obsolete File::MMagic::XS
+      references. Use the existing Module::Generic::File::Magic implementation.
+    - Copy HTTP version captures before conversion to version objects for compatibility
+      with older Perl releases. Check the definedness of parsed version objects.
+    - Require Module::Generic v1.9.2 to preserve live DBI resources when cloning messages
+      or header values.
+
+v0.7.7 2026-12-13T09:43:33+0900
+    - Enforce max_size while reading fixed-length, close-delimited and chunked response
+      bodies. Retain no more than the specified number of octets.
+    - Set Client-Aborted: max_size on partial responses and close their sockets.
+    - Reject premature EOF and malformed chunk framing; consume chunk trailers.
+    - Enforce max_headers_size during response header collection and chunk framing.
+    - Create private temporary response files and remove incomplete files on errors.
+    - Read bodies on 302 responses and prevent mirror() from replacing files with
+      intentionally truncated content.
+    - Require Module::Generic v1.9.0 for XS-aware cloning. Preserve Perl attributes when
+      cloning HTTP::Promise::Headers and propagate cloning errors.
+    - Add optional raw_response mode for callers handling untrusted content.
+    - HTTP::Promise::IO v0.1.2: honour getline() max_read_buffer and propagate actual
+      read failures instead of returning a partial line.
+
 v0.7.6 2026-12-06T09:49:40+0900
     - Corrected dependencies
 

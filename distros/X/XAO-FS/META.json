@@ -34,17 +34,17 @@
          "requires" : {
             "DBI" : "1.13",
             "Error" : "0.15",
-            "XAO::Base" : "1.20",
+            "XAO::Base" : "1.30",
             "perl" : "5.010001"
          }
       },
       "test" : {
          "requires" : {
-            "XAO::Base" : "1.20"
+            "XAO::Base" : "1.30"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "1.28",
+   "version" : "1.30",
    "x_serialization_backend" : "JSON::PP version 4.04"
 }

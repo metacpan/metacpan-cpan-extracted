@@ -61,8 +61,8 @@ for my $command ( [ $^X, 'Makefile.PL' ], [ $exe, 'distcheck' ], [ $exe, 'dist' 
 }
 my @archives = glob 'Math-RiceMath-Gum-*.tar.gz';
 is( \@archives,
-    ['Math-RiceMath-Gum-v0.1.1.tar.gz'],
-    'Given make dist, when complete, then the v0.1.1 tarball exists'
+    ['Math-RiceMath-Gum-v0.1.2.tar.gz'],
+    'Given make dist, when complete, then the v0.1.2 tarball exists'
 );
 ok( @archives && -s $archives[0], 'the distribution tarball is nonempty' );
 if (@archives) {

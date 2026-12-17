@@ -2,7 +2,7 @@ package Math::RiceMath::Knots::Diagram;
 use strict;
 use warnings;
 use Math::RiceMath::Knots::Error;
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 sub component_count { my ($pd) = @_; return $pd->component_count }
 
 sub writhe {

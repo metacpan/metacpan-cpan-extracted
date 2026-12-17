@@ -19,7 +19,7 @@ use Math::RiceMath::Knots::Bracket;
 use Math::RiceMath::Knots::Homfly;
 use Math::RiceMath::Knots::Moves;
 
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(BraidWord PdCode Roles LaurentPoly Poly2
     homfly_polynomial braid_index_lower_bound mirror seifert_circle_count is_alternating kink_count remove_kinks
     alexander_polynomial conway_polynomial knot_determinant arf_invariant
@@ -110,7 +110,7 @@ Math::RiceMath::Knots - exact knot and link invariants and braid operations
 
 =head1 VERSION
 
-Version v0.1.1.
+Version v0.1.2.
 
 =head1 SYNOPSIS
 

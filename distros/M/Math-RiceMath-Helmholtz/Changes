@@ -1,0 +1,8 @@
+Revision history for Math-RiceMath-Helmholtz
+
+v0.1.2  2026-12-14
+    The version follows the Rust crate 0.1.2. No change to the functions.
+
+v0.1.1  2026-12-14
+    Add native library discovery for Linux, macOS, and Windows.
+    Add strict CPAN metadata and standalone archive tests.

@@ -139,9 +139,39 @@ is( $r->redirects->length, 1, 'redirects -> 1' );
 
 $r->debug( $DEBUG ) if( $DEBUG );
 my $clone = $r->clone;
-diag( "Unable to clone response object: ", $r->error ) if( $DEBUG && !defined( $r ) );
-diag( "Setting 2nd previous response to '$clone'" ) if( $DEBUG );
-$r2->previous( $clone );
+unless( ok( defined( $clone ), 'response cloned successfully' ) )
+{
+    my $error = $r->error;
+    diag( "Unable to clone response object: ", ( $error // 'No error recorded' ) );
+    {
+        no warnings 'once';
+        diag( "Perl: $^V; Module::Generic: $Module::Generic::VERSION; XS loaded: ", ( $Module::Generic::XS_LOADED // 0 ) );
+    }
+    diag( "Module::Generic path: ", ( $INC{'Module/Generic.pm'} // 'unknown' ) );
+    # Compare the same operation with the pure Perl cloning engine without
+    # replacing the original result or allowing a failed assertion to pass.
+    my( $pp_clone, $pp_error );
+    {
+        local $@;
+        my $ok = eval
+        {
+            require Module::Generic::Clone;
+            no warnings 'redefine';
+            local *Module::Generic::_deep_clone = sub
+            {
+                shift( @_ );
+                return( Module::Generic::Clone::copy( @_ ) );
+            };
+            $pp_clone = $r->clone;
+            $pp_error = $r->error if( !defined( $pp_clone ) );
+            1;
+        };
+        $pp_error = $@ if( !$ok );
+    }
+    diag( defined( $pp_clone ) ? 'Pure Perl response clone succeeded' : "Pure Perl response clone failed: " . ( $pp_error // 'No error recorded' ) );
+}
+diag( "Setting 2nd previous response to '", ( $clone // 'undef' ), "'" ) if( $DEBUG );
+$r2->previous( $clone ) if( defined( $clone ) );
 is( $r->redirects->length, 2, 'redirects -> 2' );
 for( $r->redirects->list )
 {
@@ -179,16 +209,17 @@ is( $r2->freshness_lifetime, 3600, 'freshness_lifetime' );
 is( $r2->freshness_lifetime( h_default => 900 ), 900, 'freshness_lifetime' );
 is( $r2->freshness_lifetime( h_min => 7200 ), 7200, 'freshness_lifetime' );
 is( $r2->freshness_lifetime( time => time ), 3600, 'freshness_lifetime' );
-$r2->last_modified( time - 900 );
-is( $r2->freshness_lifetime, 90, 'freshness_lifetime' );
-is( $r2->freshness_lifetime( h_lastmod_fraction => 0.2 ), 180, 'freshness_lifetime' );
-is( $r2->freshness_lifetime( h_min => 300 ), 300, 'freshness_lifetime' );
-$r2->last_modified( time - 1000000 );
-is( $r2->freshness_lifetime( h_max => 7200 ), 7200, 'freshness_lifetime' );
-is( $r2->freshness_lifetime( heuristic_expiry => 0 ), undef, 'freshness_lifetime' );
-is( $r2->freshness_lifetime( heuristic_expiry => 1 ), 86400, 'freshness_lifetime' );
-ok( $r2->is_fresh( time => time ), 'is_fresh' );
-ok( $r2->fresh_until( time => time + 10 ), 'fresh_until' );
+# Use the same reference time for Last-Modified and the expiry calculations.
+$r2->last_modified( $time - 900 );
+is( $r2->freshness_lifetime( time => $time ), 90, 'freshness_lifetime' );
+is( $r2->freshness_lifetime( time => $time, h_lastmod_fraction => 0.2 ), 180, 'freshness_lifetime' );
+is( $r2->freshness_lifetime( time => $time, h_min => 300 ), 300, 'freshness_lifetime' );
+$r2->last_modified( $time - 1000000 );
+is( $r2->freshness_lifetime( time => $time, h_max => 7200 ), 7200, 'freshness_lifetime' );
+is( $r2->freshness_lifetime( time => $time, heuristic_expiry => 0 ), undef, 'freshness_lifetime' );
+is( $r2->freshness_lifetime( time => $time, heuristic_expiry => 1 ), 86400, 'freshness_lifetime' );
+ok( $r2->is_fresh( time => $time ), 'is_fresh' );
+ok( $r2->fresh_until( time => $time + 10 ), 'fresh_until' );
 
 $r2->client_date(1);
 # Allow 10s for slow boxes
@@ -229,7 +260,10 @@ is( $r2->filename, undef, 'filename' );
 $r2->header( 'Content-Disposition' => "attachment; filename==?US-ASCII?B?Zm9vLnR4dA==?=\n" );
 is( $r2->filename, 'foo.txt', 'filename' );
 $r2->header( 'Content-Disposition' => "attachment; filename==?NOT-A-CHARSET?B?Zm9vLnR4dA==?=\n" );
-is( $r2->filename, '=?NOT-A-CHARSET?B?Zm9vLnR4dA==?=', 'filename' );
+{
+    no warnings 'HTTP::Promise';
+    is( $r2->filename, '=?NOT-A-CHARSET?B?Zm9vLnR4dA==?=', 'filename' );
+}
 $r2->header( 'Content-Disposition' => "attachment; filename==?US-ASCII?Z?Zm9vLnR4dA==?=\n" );
 is( $r2->filename, '=?US-ASCII?Z?Zm9vLnR4dA==?=', 'filename' );
 $r2->header( 'Content-Disposition' => "attachment; filename==?US-ASCII?Q?foo.txt?=\n" );
@@ -244,4 +278,3 @@ is( $r2->filename, 'bar.txt', 'filename' );
 done_testing();
 
 __END__
-

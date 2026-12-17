@@ -6,7 +6,7 @@ use Math::RiceMath::FiniteMath::Error ();
 use Math::RiceMath::FiniteMath::Input
     qw(check_count check_finite check_non_negative check_positive check_rate value);
 use Exporter "import";
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(simple_interest compound_amount continuous_amount
     effective_rate nominal_rate time_to_multiple);
 

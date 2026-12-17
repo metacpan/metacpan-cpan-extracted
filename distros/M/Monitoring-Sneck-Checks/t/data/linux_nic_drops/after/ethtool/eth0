@@ -1,0 +1,6 @@
+NIC statistics:
+     rx_packets: 1099880
+     rx_bytes: 9000000
+     rx_out_of_buffer: 220
+     rx_discards_phy: 5
+     rx_prio0_discards: 0

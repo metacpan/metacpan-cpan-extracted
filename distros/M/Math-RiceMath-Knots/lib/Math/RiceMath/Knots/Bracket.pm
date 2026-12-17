@@ -5,7 +5,7 @@ use Math::RiceMath::Knots::Poly;
 use Math::RiceMath::Knots::Braid;
 use Math::RiceMath::Knots::Braids;
 use Math::RiceMath::Knots::Diagram;
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 my $P = 'Math::RiceMath::Knots::Poly::LaurentPoly';
 
 sub root { my ( $p, $x ) = @_; $x = $p->[$x] while $p->[$x] != $x; return $x }

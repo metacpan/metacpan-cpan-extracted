@@ -5,7 +5,7 @@ use POSIX                             qw(log1p expm1);
 use Math::RiceMath::FiniteMath::Error ();
 use Math::RiceMath::FiniteMath::Input qw(check_count check_non_negative check_positive value);
 use Exporter "import";
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(straight_line declining_balance double_declining_balance sum_of_years_digits);
 
 sub _check_asset {

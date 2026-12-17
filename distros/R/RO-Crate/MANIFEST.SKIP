@@ -1,0 +1,46 @@
+#!start included /opt/hostedtoolcache default MANIFEST.SKIP equivalent
+# Avoid version control directories.
+\bRCS\b
+\bCVS\b
+\.svn/
+\.git/
+\.gitignore$
+
+# Reference checkouts used only for interop testing.
+^ro-crate/
+^ro-crate-py/
+
+# Avoid CI config.
+^\.github/
+
+# Avoid build artifacts.
+^blib/
+^pm_to_blib$
+^MYMETA\.
+^Makefile$
+^Makefile\.old$
+\bMakeMaker-\d
+
+# Avoid temp and backup files.
+~$
+\.old$
+\.bak$
+\.swp$
+\.tmp$
+\.#
+\.DS_Store$
+
+# Avoid prior distribution tarballs and archives.
+^RO-Crate-
+\.tar\.gz$
+\.tar$
+\.zip$
+
+# Avoid the local lib installed by cpanm.
+^local/
+
+# Avoid generated RO-Crate metadata written by the CLI at the repo root.
+^ro-crate-metadata\.json$
+
+# Avoid this review scratch file.
+^review\.md$

@@ -5,7 +5,7 @@ use Exporter qw(import);
 use Math::BigInt;
 use List::Util qw(min);
 use Math::RiceMath::FiniteFieldsCodes::Error;
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(sphere_volume singleton_bound hamming_bound gilbert_varshamov_bound plotkin_bound griesmer_length);
 my $ERROR   = 'Math::RiceMath::FiniteFieldsCodes::Error::';

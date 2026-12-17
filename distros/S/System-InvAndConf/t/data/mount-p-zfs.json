@@ -1,0 +1,46 @@
+{
+   "mount" : {
+      "fstab" : [
+         {
+            "device" : "zroot/ROOT/default",
+            "dump" : 0,
+            "fstype" : "zfs",
+            "mntpoint" : "/",
+            "opts" : "rw",
+            "pass" : 0
+         },
+         {
+            "device" : "devfs",
+            "dump" : 0,
+            "fstype" : "devfs",
+            "mntpoint" : "/dev",
+            "opts" : "rw",
+            "pass" : 0
+         },
+         {
+            "device" : "/dev/gpt/efiboot0",
+            "dump" : 2,
+            "fstype" : "msdosfs",
+            "mntpoint" : "/boot/efi",
+            "opts" : "rw",
+            "pass" : 2
+         },
+         {
+            "device" : "zroot/tmp",
+            "dump" : 0,
+            "fstype" : "zfs",
+            "mntpoint" : "/tmp",
+            "opts" : "rw,nosuid",
+            "pass" : 0
+         },
+         {
+            "device" : "zroot/usr/home",
+            "dump" : 0,
+            "fstype" : "zfs",
+            "mntpoint" : "/usr/home",
+            "opts" : "rw",
+            "pass" : 0
+         }
+      ]
+   }
+}

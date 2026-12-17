@@ -1,5 +1,28 @@
 Revision history for Perl module JSON::Schema::Validate
 
+v0.9.3 2026-12-17T02:34:19+0900
+    - Security (CVE-2026-149376, CVE-2026-149379): replace the vulnerable email address
+      regular expression with bounded-backtracking bare-mailbox syntax checks for email
+      and idn-email. Reject whitespace, control characters, comments and display names.
+      Restrict email to ASCII and retain Unicode local parts and optional IDN domain
+      conversion for idn-email.
+    - Security (CVE-2026-149377): identify scalar recursion by the active instance pointer
+      stack slot rather than serialising the full instance pointer for each child.
+      Retain resource identity, scalar type and value, and active evaluation scope,
+      including recursive decoded content.
+    - Security (CVE-2026-149378): quote the complete generated JavaScript uniqueKeys
+      diagnostic, separate composite key names correctly, and use a prototype-free
+      dictionary for duplicate detection.
+    - Security (CVE-2026-149380): require ASCII IPv4 octets in range, validate embedded
+      IPv4 addresses in IPv6, and check IPv6 compression and group counts.
+    - Add regression coverage for the above findings and for CVE-2026-149381 and
+      CVE-2026-149382, already corrected in v0.9.2.
+    - Load optional date backends only on demand, prefer DateTime::Lite for calendar
+      formats, and avoid date backend loading for time and duration. Retain the existing
+      fallback order when DateTime::Lite is unavailable.
+    - Validate numeric UTC offsets in the structural date-time path and reject calendar
+      dates silently normalised by Time::Piece.
+
 v0.9.2 2026-11-28T15:37:02+0900
     - Defer unevaluatedProperties and unevaluatedItems until adjacent applicators
       have contributed their annotations in both Perl validation modes.

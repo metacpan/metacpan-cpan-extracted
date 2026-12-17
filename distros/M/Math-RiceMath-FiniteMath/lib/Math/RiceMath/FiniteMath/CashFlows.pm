@@ -4,7 +4,7 @@ use warnings;
 use POSIX                             qw(log1p expm1);
 use Math::RiceMath::FiniteMath::Input qw(check_rate check_values is_finite value);
 use Exporter "import";
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(npv irr mirr);
 
 sub npv {

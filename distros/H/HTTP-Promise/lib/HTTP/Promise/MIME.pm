@@ -14,16 +14,13 @@
 package HTTP::Promise::MIME;
 BEGIN
 {
+    use v5.16.0;
     use strict;
     use warnings;
     warnings::register_categories( 'HTTP::Promise' );
     use parent qw( Module::Generic );
     use vars qw( $VERSION $TYPES );
     use Module::Generic::File::Magic qw( :flags );
-    # use File::MMagic::XS;
-    # eval( "use File::MMagic::XS 0.09008" );
-    # our $HAS_FILE_MMAGIC_XS = $@ ? 0 : 1;                               
-    # use Nice::Try;
     our $VERSION = 'v0.3.0';
     our $TYPES = {};
 };
@@ -86,12 +83,12 @@ sub dump
 sub mime_type
 {
     my $self = shift( @_ );
-    my $file = shift( @_ ) || return( $self->error( "No file was provided." ) );
-    require Module::Generic::File::Magic;
+    my $file = shift( @_ );
+    return( $self->error( "No file was provided." ) ) if( !defined( $file ) || !length( "$file" ) );
     my $magic = Module::Generic::File::Magic->new( flags => MAGIC_MIME_TYPE ) ||
-        return( Module::Generic::File::Magic->error );
-    my $mime = $magic->from_file( "$file" ) ||
-        return( $self->pass_error( $magic->error ) );
+        return( $self->pass_error( Module::Generic::File::Magic->error ) );
+    my $mime = $magic->from_file( "$file" );
+    return( $self->pass_error( $magic->error ) ) if( !defined( $mime ) );
     return( $mime );
 }
 
@@ -211,7 +208,7 @@ This returns a string containing the mime types and their corresponding extensio
 
 =head2 mime_type
 
-Provided with a file path, and this returns the mime type of that file.
+Provided with a file path, this returns the MIME type of that file using L<Module::Generic::File::Magic> with C<MAGIC_MIME_TYPE>. The available detection backend is selected by that module. On error, returns an undefined value in scalar context or an empty list in list context and records the error.
 
 For example:
 

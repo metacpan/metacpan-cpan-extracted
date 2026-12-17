@@ -120,227 +120,205 @@ class TestCase::IO::Socket::SSL {
   
   static method client_and_server_basic : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
-      Go->go([$server_start_ch : Go::Channel, $port_ref : int[], $wg : Go::WaitGroup] method : void () {
+      
+      Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         &run_echo_server_accept_once_with_options($port_ref, $server_start_ch);
       });
       
       $server_start_ch->read;
       my $port = $port_ref->[0];
-      {
-        my $default_passwd_cb = method : int ($buf : mutable string, $size : int, $rwflag : int) {
+      
+      my $default_passwd_cb = method : int ($buf : mutable string, $size : int, $rwflag : int) {
+        
+        my $password = "test";
+        my $password_length = length $password;
+        
+        Fn->memcpy($buf, 0, $password, 0, $password_length);
+        
+        return $password_length;
+      };
+      
+      my $host = "127.0.0.1";
+      my $socket = IO::Socket::SSL->new({
+        Context => Go->bg,
+        PeerAddr => $host,
+        PeerPort => $port,
+        SSL_startHandshake => 0,
+        SSL_verify_mode => SSL->SSL_VERIFY_NONE,
+        SSL_cert_file => "$FILE_DIR/simple-cert.cert.pem",
+        SSL_key_file => "$FILE_DIR/simple-cert.key.enc.pem",
+        SSL_passwd_cb => $default_passwd_cb,
+        SSL_alpn_protocols => ["http/1.1"],
+        SSL_hostname => "localhost",
+        SSL_crl_file => "$FILE_DIR/simple-cert.csr.pem",
+        SSL_check_crl => 1,
+        SSL_hostname => "localhost",
+      });
+      
+      my $ssl_ctx = $socket->ssl_ctx;
+      
+      $ssl_ctx->set_post_handshake_auth(1);
+      
+      my $msg_callback_results = new object[10];
+      
+      my $msg_callback = [$msg_callback_results : object[]]method : void ($write_p : int, $version : int, $content_type : int, $buf : string, $len : int, $ssl : Net::SSLeay) {
+        unless ($msg_callback_results->[0]) {
+          warn "[Test Output]\$write_p:$write_p,\$version:$version,\$content_type:$content_type,\$buf:" . dump $buf . ",\$len:$len,\$ssl:" . type_name($ssl);
           
-          my $password = "test";
-          my $password_length = length $password;
+          $msg_callback_results->[0] = $write_p;
+          $msg_callback_results->[1] = $version;
+          $msg_callback_results->[2] = $content_type;
+          $msg_callback_results->[3] = $buf;
+          $msg_callback_results->[4] = $len;
           
-          Fn->memcpy($buf, 0, $password, 0, $password_length);
+          my $ssl_hash = Hash->new;
+          $ssl_hash->set("ssl", $ssl);
+          $ssl_hash->weaken("ssl");
           
-          return $password_length;
-        };
-        
-        my $host = "127.0.0.1";
-        my $socket = IO::Socket::SSL->new({
-          Context => Go->bg,
-          PeerAddr => $host,
-          PeerPort => $port,
-          SSL_startHandshake => 0,
-          SSL_verify_mode => SSL->SSL_VERIFY_NONE,
-          SSL_cert_file => "$FILE_DIR/simple-cert.cert.pem",
-          SSL_key_file => "$FILE_DIR/simple-cert.key.enc.pem",
-          SSL_passwd_cb => $default_passwd_cb,
-          SSL_alpn_protocols => ["http/1.1"],
-          SSL_hostname => "localhost",
-          SSL_crl_file => "$FILE_DIR/simple-cert.csr.pem",
-          SSL_check_crl => 1,
-          SSL_hostname => "localhost",
-        });
-        
-        my $ssl_ctx = $socket->ssl_ctx;
-        
-        $ssl_ctx->set_post_handshake_auth(1);
-        
-        my $msg_callback_results = new object[10];
-        
-        my $msg_callback = [$msg_callback_results : object[]]method : void ($write_p : int, $version : int, $content_type : int, $buf : string, $len : int, $ssl : Net::SSLeay) {          
-          unless ($msg_callback_results->[0]) {
-            warn "[Test Output]\$write_p:$write_p,\$version:$version,\$content_type:$content_type,\$buf:" . dump $buf . ",\$len:$len,\$ssl:" . type_name($ssl);
-            
-            $msg_callback_results->[0] = $write_p;
-            $msg_callback_results->[1] = $version;
-            $msg_callback_results->[2] = $content_type;
-            $msg_callback_results->[3] = $buf;
-            $msg_callback_results->[4] = $len;
-            
-            my $ssl_hash = Hash->new;
-            $ssl_hash->set("ssl", $ssl);
-            $ssl_hash->weaken("ssl");
-            
-            $msg_callback_results->[5] = $ssl_hash;
-            
-          }
-        };
-        
-        $socket->add_before_connect_SSL_cb([$msg_callback : Net::SSLeay::Callback::Msg] method : void ($socket : IO::Socket::SSL, $ssl : Net::SSLeay) {
-          $ssl->set_msg_callback($msg_callback);
-        });
-        
-        $socket->connect_SSL(Go->bg);
-        
-        my $ssl = $socket->ssl;
-        
-        my $version = $ssl->version;
-        
-        warn "[Test Output][Net::SSLeay#version]$version";
-        
-        my $version_string = $ssl->get_version;
-        
-        warn "[Test Output][Net::SSLeay#get_version]$version_string";
-        
-        $ssl = $socket->ssl;
-        
-        $ssl->set_msg_callback(undef);
-        
-        unless ($msg_callback_results->[0]->(int) >= 0) {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($msg_callback_results->[1]->(int) >= 0) {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($msg_callback_results->[2]->(int) > 0) {
-          $success_ref->[0] = 0;
-        }
-        
-        unless (length $msg_callback_results->[3]->(string) > 0) {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($msg_callback_results->[4]->(int) > 0) {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($msg_callback_results->[5]->(Hash)->get("ssl") is_type Net::SSLeay) {
-          $success_ref->[0] = 0;
-        }
-        
-        my $certificate = $ssl->get_certificate;
-        
-        my $peer_certificate = $ssl->get_peer_certificate;
-        
-        unless ($peer_certificate->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=simple-cert.net-ssleay.example") {
-          $success_ref->[0] = 0;
-        }
-        
-        my $peer_cert_chains = $ssl->get_peer_cert_chain;
-        
-        unless (@$peer_cert_chains == 3) {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($peer_cert_chains->[0]->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=simple-cert.net-ssleay.example") {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($peer_cert_chains->[1]->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=Intermediate CA") {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($peer_cert_chains->[2]->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=Root CA") {
-          $success_ref->[0] = 0;
-        }
-        
-        my $dump_peer_certificate = $ssl->dump_peer_certificate;
-        
-        unless (Fn->contains($dump_peer_certificate, "Subject Name: /C=PL/O=Net-SSLeay/OU=Test Suite/CN=simple-cert.net-ssleay.example")) {
-          $success_ref->[0] = 0;
-        }
-        
-        unless (Fn->contains($dump_peer_certificate, "Issuer  Name: /C=PL/O=Net-SSLeay/OU=Test Suite/CN=Intermediate CA")) {
-          $success_ref->[0] = 0;
-        }
-        
-        my $alpn_selected_protocol = $ssl->get0_alpn_selected_return_string;
-        
-        unless ($alpn_selected_protocol eq "http/1.1") {
-          $success_ref->[0] = 0;
-        }
-        
-        my $cipher = $ssl->get_cipher;
-        
-        unless ($cipher && !Fn->contains($cipher, "NONE")) {
-          $success_ref->[0] = 0;
-        }
-        
-        my $write_buffer = "abc";
+          $msg_callback_results->[5] = $ssl_hash;
           
-        $socket->syswrite(Go->bg, $write_buffer);
-        
-        $socket->syswrite(Go->bg, "\0");
-        
-        my $string_buffer = StringBuffer->new;
-        
-        my $recv_buffer = (mutable string)new_string_len 1;
-        
-        while (1) {
-          
-          my $recv_length = -1;
-          
-          eval { $recv_length = $socket->sysread(Go->bg, $recv_buffer); }
-          
-          if ($recv_length > 0) {
-            $string_buffer->push($recv_buffer);
-          }
-          else {
-            last;
-          }
         }
-        
-        unless ($string_buffer->to_string eq "abc") {
-          $success_ref->[0] = 0;
-        }
-        
-        unless ($ssl->get_shutdown == SSL->SSL_RECEIVED_SHUTDOWN) {
-          $success_ref->[0] = 0;
-        }
-        
-        $socket->shutdown_SSL(Go->bg);
+      };
+      
+      $socket->add_before_connect_SSL_cb([$msg_callback : Net::SSLeay::Callback::Msg] method : void ($socket : IO::Socket::SSL, $ssl : Net::SSLeay) {
+        $ssl->set_msg_callback($msg_callback);
+      });
+      
+      $socket->connect_SSL(Go->bg);
+      
+      my $ssl = $socket->ssl;
+      
+      my $version = $ssl->version;
+      
+      warn "[Test Output][Net::SSLeay#version]$version";
+      
+      my $version_string = $ssl->get_version;
+      
+      warn "[Test Output][Net::SSLeay#get_version]$version_string";
+      
+      $ssl = $socket->ssl;
+      
+      $ssl->set_msg_callback(undef);
+      
+      unless ($msg_callback_results->[0]->(int) >= 0) {
+        return 0;
       }
+      
+      unless ($msg_callback_results->[1]->(int) >= 0) {
+        return 0;
+      }
+      
+      unless ($msg_callback_results->[2]->(int) > 0) {
+        return 0;
+      }
+      
+      unless (length $msg_callback_results->[3]->(string) > 0) {
+        return 0;
+      }
+      
+      unless ($msg_callback_results->[4]->(int) > 0) {
+        return 0;
+      }
+      
+      unless ($msg_callback_results->[5]->(Hash)->get("ssl") is_type Net::SSLeay) {
+        return 0;
+      }
+      
+      my $certificate = $ssl->get_certificate;
+      
+      my $peer_certificate = $ssl->get_peer_certificate;
+      
+      unless ($peer_certificate->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=simple-cert.net-ssleay.example") {
+        return 0;
+      }
+      
+      my $peer_cert_chains = $ssl->get_peer_cert_chain;
+      
+      unless (@$peer_cert_chains == 3) {
+        return 0;
+      }
+      
+      unless ($peer_cert_chains->[0]->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=simple-cert.net-ssleay.example") {
+        return 0;
+      }
+      
+      unless ($peer_cert_chains->[1]->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=Intermediate CA") {
+        return 0;
+      }
+      
+      unless ($peer_cert_chains->[2]->get_subject_name->oneline eq "/C=PL/O=Net-SSLeay/OU=Test Suite/CN=Root CA") {
+        return 0;
+      }
+      
+      my $dump_peer_certificate = $ssl->dump_peer_certificate;
+      
+      unless (Fn->contains($dump_peer_certificate, "Subject Name: /C=PL/O=Net-SSLeay/OU=Test Suite/CN=simple-cert.net-ssleay.example")) {
+        return 0;
+      }
+      
+      unless (Fn->contains($dump_peer_certificate, "Issuer  Name: /C=PL/O=Net-SSLeay/OU=Test Suite/CN=Intermediate CA")) {
+        return 0;
+      }
+      
+      my $alpn_selected_protocol = $ssl->get0_alpn_selected_return_string;
+      
+      unless ($alpn_selected_protocol eq "http/1.1") {
+        return 0;
+      }
+      
+      my $cipher = $ssl->get_cipher;
+      
+      unless ($cipher && !Fn->contains($cipher, "NONE")) {
+        return 0;
+      }
+      
+      my $write_buffer = "abc";
+        
+      $socket->syswrite(Go->bg, $write_buffer);
+      
+      $socket->syswrite(Go->bg, "\0");
+      
+      my $string_buffer = StringBuffer->new;
+      
+      my $recv_buffer = (mutable string)new_string_len 1;
+      
+      while (1) {
+        
+        my $recv_length = -1;
+        
+        eval { $recv_length = $socket->sysread(Go->bg, $recv_buffer); }
+        
+        if ($recv_length > 0) {
+          $string_buffer->push($recv_buffer);
+        }
+        else {
+          last;
+        }
+      }
+      
+      unless ($string_buffer->to_string eq "abc") {
+        return 0;
+      }
+      
+      unless ($ssl->get_shutdown == SSL->SSL_RECEIVED_SHUTDOWN) {
+        return 0;
+      }
+      
+      $socket->shutdown_SSL(Go->bg);
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
   static method client_and_server_no_connect_SSL : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
+      
       Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         &run_echo_server_accept_once($port_ref, $server_start_ch);
       });
@@ -348,142 +326,113 @@ class TestCase::IO::Socket::SSL {
       $server_start_ch->read;
       my $port = $port_ref->[0];
       
-      {
-        my $host = "127.0.0.1";
-        my $socket = IO::Socket::SSL->new({
-          Context => Go->bg,
-          PeerAddr => $host,
-          PeerPort => $port,
-          SSL_startHandshake => 0,
-          SSL_verify_mode => SSL->SSL_VERIFY_NONE,
-        });
-      }
+      my $host = "127.0.0.1";
+      my $socket = IO::Socket::SSL->new({
+        Context => Go->bg,
+        PeerAddr => $host,
+        PeerPort => $port,
+        SSL_startHandshake => 0,
+        SSL_verify_mode => SSL->SSL_VERIFY_NONE,
+      });
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
   static method client_and_server_SSL_key_SSL_cert : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
+      
       Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         &run_echo_server_accept_once($port_ref, $server_start_ch);
       });
       
       $server_start_ch->read;
       my $port = $port_ref->[0];
-      {
-        my $certs_list = List->new(new Net::SSLeay::X509[0]);
+      
+      my $certs_list = List->new(new Net::SSLeay::X509[0]);
+      
+      my $bio_cert = Net::SSLeay::BIO->new_file( "$FILE_DIR/simple-cert.cert.pem", "r");
+      
+      my $cert = Net::SSLeay::PEM->read_bio_X509($bio_cert);
+      $certs_list->push($cert);
+      
+      my $bio_chain_certs = Net::SSLeay::BIO->new_file("$FILE_DIR/simple-cert.certchain.pem", "r");
+      
+      my $chain_certs_list = List->new(new Net::SSLeay::X509[0]);
+      while (1) {
+        my $chain_cert = (Net::SSLeay::X509)undef;
         
-        my $bio_cert = Net::SSLeay::BIO->new_file( "$FILE_DIR/simple-cert.cert.pem", "r");
+        eval { $chain_cert = Net::SSLeay::PEM->read_bio_X509($bio_chain_certs); }
         
-        my $cert = Net::SSLeay::PEM->read_bio_X509($bio_cert);
-        $certs_list->push($cert);
-        
-        my $bio_chain_certs = Net::SSLeay::BIO->new_file("$FILE_DIR/simple-cert.certchain.pem", "r");
-        
-        my $chain_certs_list = List->new(new Net::SSLeay::X509[0]);
-        while (1) {
-          my $chain_cert = (Net::SSLeay::X509)undef;
-          
-          eval { $chain_cert = Net::SSLeay::PEM->read_bio_X509($bio_chain_certs); }
-          
-          if ($@) {
-            if (eval_error_id isa_error Net::SSLeay::Error::PEM_R_NO_START_LINE) {
-              last;
-            }
-            else {
-              die $@;
-            }
-          }
-          
-          $certs_list->push($chain_cert);
-        }
-        
-        my $certs = (Net::SSLeay::X509[])$certs_list->to_array;
-        
-        my $bio_pkey = Net::SSLeay::BIO->new_file("$FILE_DIR/simple-cert.key.pem", "r");
-        
-        my $pkey = Net::SSLeay::PEM->read_bio_PrivateKey($bio_pkey);
-        
-        my $host = "127.0.0.1";
-        my $socket = IO::Socket::SSL->new({
-          Context => Go->bg,
-          PeerAddr => $host,
-          PeerPort => $port,
-          SSL_verify_mode => SSL->SSL_VERIFY_NONE,
-          SSL_cert => $certs,
-          SSL_key => $pkey,
-        });
-        
-        my $write_buffer = "abc";
-          
-        $socket->syswrite(Go->bg, $write_buffer);
-        
-        $socket->syswrite(Go->bg, "\0");
-        
-        my $string_buffer = StringBuffer->new;
-        
-        my $recv_buffer = (mutable string)new_string_len 1;
-        
-        while (1) {
-          
-          my $recv_length = -1;
-          
-          eval { $recv_length = $socket->sysread(Go->bg, $recv_buffer); }
-          
-          if ($recv_length > 0) {
-            $string_buffer->push($recv_buffer);
-          }
-          else {
+        if ($@) {
+          if (eval_error_id isa_error Net::SSLeay::Error::PEM_R_NO_START_LINE) {
             last;
           }
+          else {
+            die $@;
+          }
         }
         
-        unless ($string_buffer->to_string eq "abc") {
-          $success_ref->[0] = 0;
+        $certs_list->push($chain_cert);
+      }
+      
+      my $certs = (Net::SSLeay::X509[])$certs_list->to_array;
+      
+      my $bio_pkey = Net::SSLeay::BIO->new_file("$FILE_DIR/simple-cert.key.pem", "r");
+      
+      my $pkey = Net::SSLeay::PEM->read_bio_PrivateKey($bio_pkey);
+      
+      my $host = "127.0.0.1";
+      my $socket = IO::Socket::SSL->new({
+        Context => Go->bg,
+        PeerAddr => $host,
+        PeerPort => $port,
+        SSL_verify_mode => SSL->SSL_VERIFY_NONE,
+        SSL_cert => $certs,
+        SSL_key => $pkey,
+      });
+      
+      my $write_buffer = "abc";
+        
+      $socket->syswrite(Go->bg, $write_buffer);
+      
+      $socket->syswrite(Go->bg, "\0");
+      
+      my $string_buffer = StringBuffer->new;
+      
+      my $recv_buffer = (mutable string)new_string_len 1;
+      
+      while (1) {
+        
+        my $recv_length = -1;
+        
+        eval { $recv_length = $socket->sysread(Go->bg, $recv_buffer); }
+        
+        if ($recv_length > 0) {
+          $string_buffer->push($recv_buffer);
+        }
+        else {
+          last;
         }
       }
+      
+      unless ($string_buffer->to_string eq "abc") {
+        return 0;
+      }
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
   static method connect_deadline : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
+      
       Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         eval {
           my $listen_socket = IO::Socket::SSL->new({
@@ -515,7 +464,7 @@ class TestCase::IO::Socket::SSL {
         my $port = $port_ref->[0];
         my $host = "127.0.0.1";
         
-        # Create a context with a negative timeout to ensure an immediate timeout.
+        # Create a context with a negative timeout to ensure an immediate timeout
         my $ctx_derived = Go::Context->background->with_timeout_sec(-1.0);
         my $ctx = $ctx_derived->context;
         
@@ -527,39 +476,26 @@ class TestCase::IO::Socket::SSL {
         });
         
         warn "Connection unexpectedly succeeded despite an expired context.";
-        $success_ref->[0] = 0;
         if ($socket) { $socket->close; }
+        return 0;
       }
       if ($@) {
         unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error: " . $@;
-          $success_ref->[0] = 0;
+          return 0;
         }
       }
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
   static method read_deadline : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
+      
       Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         eval {
           my $listen_socket = IO::Socket::SSL->new({
@@ -574,7 +510,7 @@ class TestCase::IO::Socket::SSL {
           $server_start_ch->write(1);
           my $client_socket = $listen_socket->accept(Go->bg);
           
-          # Sleep longer than the client's timeout to trigger the timeout.
+          # Sleep longer than the client's timeout to trigger the timeout
           Go::Timer->sleep(Go::Duration_1l->new_from_sec(1.0));
           
           $client_socket->close;
@@ -596,7 +532,7 @@ class TestCase::IO::Socket::SSL {
           SSL_verify_mode => SSL->SSL_VERIFY_NONE,
         });
         
-        # Create a context with a short timeout (0.5 seconds)
+        # Create a context with a short timeout
         my $ctx_derived = Go::Context->background->with_timeout_sec(0.5);
         my $ctx = $ctx_derived->context;
         
@@ -604,33 +540,25 @@ class TestCase::IO::Socket::SSL {
         
         $socket->sysread($ctx, $buffer);
         
-        # If no exception is thrown, it's a failure.
+        # Fail if no exception is thrown
         warn "sysread unexpectedly succeeded or returned 0 before timeout.";
-        $success_ref->[0] = 0;
         $socket->close;
+        return 0;
       }
       if ($@) {
         unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type: " . $@;
-          $success_ref->[0] = 0;
+          return 0;
         }
       }
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
   static method accept_deadline : int () {
     
-    my $success_ref = [1];
-    
-    # Server side
-    Go->go([$success_ref : int[]] method : void () {
+    return Go->start(method : int () {
       eval {
         my $listen_socket = IO::Socket::SSL->new({
           Context => Go->bg,
@@ -640,44 +568,34 @@ class TestCase::IO::Socket::SSL {
           SSL_key_file => "$FILE_DIR/simple-cert.key.pem",
         });
         
-        # Create a context with a short timeout (0.5 seconds) for accept.
+        # Create a context with a short timeout for accept
         my $ctx_derived = Go::Context->background->with_timeout_sec(0.5);
         my $ctx = $ctx_derived->context;
         
         my $client_socket = $listen_socket->accept($ctx);
         
         warn "accept unexpectedly succeeded before timeout.";
-        $success_ref->[0] = 0;
         $client_socket->close;
         $listen_socket->close;
+        return 0;
       }
       if ($@) {
         unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type in accept: " . $@;
-          $success_ref->[0] = 0;
+          return 0;
         }
       }
+      
+      return 1;
     });
-    
-    Go->gosched;
-    
-    return $success_ref->[0];
   }
   
   static method write_deadline : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
+      
       Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         eval {
           my $listen_socket = IO::Socket::SSL->new({
@@ -691,10 +609,10 @@ class TestCase::IO::Socket::SSL {
           $port_ref->[0] = $listen_socket->sockport;
           $server_start_ch->write(1);
           
-          # Accept the connection but DO NOT read.
+          # Accept connection without reading
           my $client_socket = $listen_socket->accept(Go->bg);
           
-          # Keep the connection alive longer than the client's timeout.
+          # Keep connection alive past client timeout
           Go::Timer->sleep(Go::Duration_1l->new_from_sec(2.0));
           
           $client_socket->close;
@@ -715,11 +633,11 @@ class TestCase::IO::Socket::SSL {
           SSL_verify_mode => SSL->SSL_VERIFY_NONE,
         });
         
-        # Create a context with a very short timeout to ensure it triggers.
+        # Create a context with a short timeout
         my $ctx_derived = Go::Context->background->with_timeout_sec(0.5);
         my $ctx = $ctx_derived->context;
         
-        # Smaller payload, but send many times to fill the buffer.
+        # Repeatedly send payload to fill buffer
         my $payload = Fn->repeat("a", 8192);
         
         while (1) {
@@ -729,36 +647,23 @@ class TestCase::IO::Socket::SSL {
       if ($@) {
         unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error: " . $@;
-          $success_ref->[0] = 0;
+          return 0;
         }
       } else {
         warn "Exited loop without exception";
-        $success_ref->[0] = 0;
+        return 0;
       }
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
   static method read_deadline_specific : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
+      
       Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         eval {
           my $listen_socket = IO::Socket::SSL->new({
@@ -773,7 +678,7 @@ class TestCase::IO::Socket::SSL {
           
           my $client_socket = $listen_socket->accept(Go->bg);
           
-          # Server sleeps to trigger client-side read timeout
+          # Sleep to trigger client read timeout
           Go::Timer->sleep(Go::Duration_1l->new_from_sec(1.0));
           
           $client_socket->close;
@@ -798,38 +703,25 @@ class TestCase::IO::Socket::SSL {
         $socket->sysread($ctx, $buffer);
         
         warn "sysread unexpectedly succeeded before timeout.";
-        $success_ref->[0] = 0;
+        return 0;
       }
       if ($@) {
         unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type in sysread: " . $@;
-          $success_ref->[0] = 0;
+          return 0;
         }
       }
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
   static method write_deadline_specific : int () {
     
-    my $success_ref = [1];
-    my $server_start_ch = Go->make(1);
-    
-    my $wg = Go::WaitGroup->new;
-    $wg->add(1);
-    Go->go([$success_ref : int[], $server_start_ch : Go::Channel, $wg : Go::WaitGroup] method : void () {
-      
-      Fn->defer([$wg : Go::WaitGroup] method : void () {
-        $wg->done;
-      });
-      
+    return Go->start(method : int () {
+      my $server_start_ch = Go->make(1);
       my $port_ref = [0];
+      
       Go->go([$server_start_ch : Go::Channel, $port_ref : int[]] method : void () {
         eval {
           my $listen_socket = IO::Socket::SSL->new({
@@ -845,7 +737,7 @@ class TestCase::IO::Socket::SSL {
           $server_start_ch->write(1);
           my $client_socket = $listen_socket->accept(Go->bg);
           
-          # Do not read to let the client's send buffer fill up.
+          # Do not read so client send buffer fills
           Go::Timer->sleep(Go::Duration_1l->new_from_sec(2.0));
           
           $client_socket->close;
@@ -875,19 +767,14 @@ class TestCase::IO::Socket::SSL {
       if ($@) {
         unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type in syswrite: " . $@;
-          $success_ref->[0] = 0;
+          return 0;
         }
       } else {
-        $success_ref->[0] = 0;
+        return 0;
       }
+      
+      return 1;
     });
-    $wg->wait;
-    
-    unless ($success_ref->[0]) {
-      return 0;
-    }
-    
-    return 1;
   }
   
 }

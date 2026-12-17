@@ -7,7 +7,7 @@ use Math::RiceMath::FiniteFieldsCodes::Error;
 use Math::RiceMath::FiniteFieldsCodes::Poly;
 use Math::RiceMath::FiniteFieldsCodes::Sqfree
     qw(squarefree_factorization distinct_degree_factorization);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(equal_degree_factorization factor);
 my $ERROR = 'Math::RiceMath::FiniteFieldsCodes::Error::';
 my ( $check, $trim, $mul, $div, $mod, $gcd, $pow, $sum, $inverse )

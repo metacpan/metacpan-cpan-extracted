@@ -5,7 +5,7 @@ use warnings;
 use Exporter qw(import);
 use Math::RiceMath::Dimensional::Error;
 use POSIX qw(frexp ldexp isfinite);
-our $VERSION   = 'v0.1.1';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(reynolds reynolds_kinematic mach froude euler);
 
 # Internal shared evaluator; factor indices preserve the Rust operation order.

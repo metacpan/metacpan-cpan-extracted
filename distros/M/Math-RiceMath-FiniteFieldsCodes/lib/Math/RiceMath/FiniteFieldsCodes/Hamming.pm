@@ -4,7 +4,7 @@ use warnings;
 use Exporter                                 qw(import);
 use Math::RiceMath::FiniteFieldsCodes::Error ();
 use Math::RiceMath::FiniteFieldsCodes::Types ();
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.1.2';
 our @EXPORT_OK
     = qw(hamming_encode hamming_syndrome hamming_decode extended_hamming_encode extended_hamming_decode);
 my $ERROR = "Math::RiceMath::FiniteFieldsCodes::Error::";

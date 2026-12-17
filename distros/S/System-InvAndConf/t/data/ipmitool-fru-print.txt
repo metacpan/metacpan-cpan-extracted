@@ -1,0 +1,30 @@
+FRU Device Description : Builtin FRU Device (ID 0)
+ Chassis Type          : Other
+ Chassis Part Number   : CSE-815TQC-R706WB3
+ Chassis Serial        : C8150LK12AB3456
+ Board Mfg Date        : Mon Jan  1 00:00:00 2018
+ Board Mfg             : Supermicro
+ Board Product         : X11SPL-F
+ Board Serial          : ZM18AS012345
+ Board Part Number     : X11SPL-F
+ Product Manufacturer  : Supermicro
+ Product Name          : To Be Filled By O.E.M.
+ Product Part Number   : SYS-5019P-MR
+ Product Version       : 0123456789
+ Product Serial        : S123456X8A01234
+
+FRU Device Description : PS1 (ID 1)
+ Board Mfg             : DELTA
+ Board Product         : PWS-706P-1R
+ Board Serial          : P706P1234567890
+ Board Part Number     : PWS-706P-1R
+ Board Version         : REV1.2
+
+FRU Device Description : DIMM_A1 (ID 2)
+ Device not present (Requested sensor, data, or record not found)
+
+FRU Device Description : Backplane (ID 3)
+ Board Mfg             : Supermicro
+ Board Product         : BPN-SAS3-815TQ
+ Board Serial          : Not Specified
+ Board Part Number     : BPN-SAS3-815TQ

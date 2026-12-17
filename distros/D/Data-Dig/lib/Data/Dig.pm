@@ -3,7 +3,7 @@ package Data::Dig;
 use strict;
 use warnings;
 
-our $VERSION = '0.027';
+our $VERSION = '0.028';
 
 BEGIN {
     ## no critic (ClassHierarchies::ProhibitExplicitISA Variables::RequireLocalizedPunctuationVars)
@@ -220,30 +220,36 @@ Data::Dig - walk a chain of methods, hash keys and array indexes, stopping at th
 
 =head1 DESCRIPTION
 
-Walking a chain of accessors safely is often written as a guarded chain,
-C<$x && $x-E<gt>a && $x-E<gt>a-E<gt>b>, which calls each link again for every
-step after it. C<dig> and C<dig_m> walk the chain once.
+Data::Dig provides two functions, C<dig> and C<dig_m>, that walk from a starting
+value through a list of steps, each a method call, a hash key or an array
+index, and return the last step's result. Each step does what plain Perl
+would, such as C<$order-E<gt>customer-E<gt>address>, except that the walk stops
+and returns nothing when it meets C<undef> on the way, rather than dying.
 
-Both follow one rule: each step does what the plain chain,
-C<$x-E<gt>a-E<gt>b>, would do, except that the walk returns nothing as soon as
-a link is C<undef>. Unlike the guarded chain, only C<undef> stops it, even at
-the start; see L</Stopping>.
+They replace the guarded chain,
+C<$order && $order-E<gt>customer && $order-E<gt>customer-E<gt>address>, which
+calls each method again for every step after it; C<dig> and C<dig_m> call each
+once. Unlike the guarded chain, only C<undef> stops the walk, even at the
+start; see L</Stopping>.
 
-They need no new syntax, and work on Perl 5.8.1 and later.
+C<dig> decides each step by the object, hash or array it is taken on, and
+C<dig_m> by the step alone. Both need no new syntax, and work on Perl 5.8.1
+and later.
 
 =head1 FUNCTIONS
 
-Each takes a starting value and a list of steps. The list may be empty, and it
-may come from data, as in C<dig( $obj, @$steps )>. Each step's result is the
-start of the step after it.
+C<dig> and C<dig_m> each take a starting value, C<$start>, and a list of steps,
+C<@steps>. C<$start> is the first step's start, and each step's result is the
+start of the step after it. The list may be empty, and it may come from data,
+as in C<dig( $obj, @$steps )>.
 
-The two differ in what decides each step. In C<dig> the start does, so one
-step may be a method call on an object and a key on a hash. In C<dig_m> the
-step alone does: an integer is an array index, and any other step is a method
-call.
+The two differ in how they tell whether a step is a method call, a hash key
+or an array index. C<dig> goes by the step's start: an object gets a method
+call, a hash a key and an array an index. C<dig_m> goes by the step alone: an
+integer is an array index, and any other step is a method call.
 
 Either one also works as a method once imported into a class, since the
-invocant is then the starting value: C<$obj-E<gt>dig(qw(a b c))>.
+invocant is then C<$start>: C<$obj-E<gt>dig(qw(a b c))>.
 
 Neither function is exported by default. Ask for them by name, or for both
 with C<:all>. Importing is done by L<Exporter::Tiny>, so its options work too,
@@ -254,12 +260,13 @@ such as renaming C<dig> if it clashes with a sub of your own:
 
 =head2 dig
 
-    my $value = dig( $start, @steps );
+    my $result = dig( $start, @steps );
 
-Returns the last step's result, or nothing if the walk stops; see L</Stopping>.
+Returns the last step's result, or nothing if C<$start> or the result of any
+step before the last is C<undef>; see L</Stopping>.
 
-The start at each step, not only the original start, decides what the step
-does:
+Whether a step is a method call, a key or an index depends on its start:
+C<$start> for the first step, and the result of the step before for the rest.
 
 =over 4
 
@@ -278,11 +285,14 @@ Perl would quietly read index 0.
 
 =head2 dig_m
 
-    my $value = dig_m( $start, @steps );
+    my $result = dig_m( $start, @steps );
 
-Returns the last step's result, or nothing if the walk stops; see L</Stopping>.
+Returns the last step's result, or nothing if C<$start> or the result of any
+step before the last is C<undef>; see L</Stopping>.
 
-The step alone decides what it does, whatever the start holds:
+Whether a step is an index or a method call depends on the step alone, not on
+its start: C<$start> for the first step, and the result of the step before for
+the rest.
 
 =over 4
 
@@ -302,27 +312,28 @@ key.
 
 =head2 Stopping
 
-A walk that meets C<undef> stops and returns nothing: an empty list in list
-context and C<undef> in scalar context. That C<undef> is either the start, or
-the result of any step before the last.
+C<dig> and C<dig_m> stop and return nothing when they meet C<undef>: an empty
+list in list context and C<undef> in scalar context. That C<undef> is either
+C<$start>, or the result of any step before the last.
 
 An C<undef> from the last step isn't a stop: it is that step's result, and is
 returned as it is, so a call in list context gets C<(undef)>, not an empty
 list.
 
-Unlike the guarded chain, a defined false value, such as C<0> or C<''>, is not
-a stop: the next step is taken on it, and throws, as it would in the plain
-chain.
+Only C<undef> stops them. A defined false value, such as C<0> or C<''>, which
+would stop the guarded chain, C<$x && $x-E<gt>a>, is not a stop: the next step
+is taken on it, and throws, as C<$x-E<gt>a> would.
 
-With no steps, the start is returned, unless it is C<undef>.
+With no steps, C<$start> is returned, unless it is C<undef>.
 
 =head2 Context
 
-Every step before the last runs in scalar context. The last step runs in the
-caller's context, so a method that returns a list still does.
+In C<dig> and C<dig_m>, every step before the last runs in scalar context. The
+last step runs in the caller's context, so a method that returns a list still
+does.
 
-When building a hash or a list of arguments, where a stop's empty list would
-shift every pair after it, force scalar context with C<scalar>:
+When building a hash or a list of arguments, where the empty list returned by
+a stop would shift every pair after it, force scalar context with C<scalar>:
 
     my %row = (
         city => scalar dig( $order, qw(customer address city) ),
@@ -331,8 +342,10 @@ shift every pair after it, force scalar context with C<scalar>:
 
 =head2 Exceptions
 
-Each step runs as a plain call, with no C<can> check first, so C<AUTOLOAD>
-methods work, and whatever the plain chain would throw, these throw too.
+C<dig> and C<dig_m> take each step on its start as plain Perl,
+C<$start-E<gt>$step>, C<$start-E<gt>{$step}> or C<$start-E<gt>[$step]>, with no
+C<can> check first, so C<AUTOLOAD> methods work, and whatever that code would
+throw, they throw too.
 
 An error from the step itself, such as a missing method or the wrong kind of
 reference, is rethrown from the caller's line, naming the function, the step's
@@ -348,10 +361,9 @@ exception object, is rethrown untouched.
 If you know Ruby's C<dig>, L<Data::Dig::FromRuby> lists where this one
 differs, and why.
 
-L<Syntax::Infix::OptionalChain> adds a C<?-E<gt>> operator for Perl 5.38 and
-later.
-
-L<Try::Chain> has one code-ref method per kind of step, and a block form.
+L<Data::Dig::Alternatives> compares C<dig> with the C<?-E<gt>> operator of
+L<Syntax::Infix::OptionalChain> and with L<Try::Chain>, and says when to use
+each.
 
 =head1 SUPPORT
 

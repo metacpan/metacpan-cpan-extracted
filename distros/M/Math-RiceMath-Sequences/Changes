@@ -1,6 +1,6 @@
 Revision history for Math-RiceMath-Sequences
 
-v0.1.1  2026-12-14
+v0.1.2  2026-12-14
     - Use a strict CPAN version.
     - Add release metadata and license texts.
     - Bundle generated fixtures for tests outside the repository.
