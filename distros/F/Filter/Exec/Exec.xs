@@ -3,7 +3,7 @@
  * 
  * Author   : Reini Urban
  * Date     : Di 16. Aug 7:59:10 CEST 2022
- * Version  : 1.66
+ * Version  : 1.67
  *
  */
 
@@ -54,8 +54,8 @@ START_MY_CXT
 #define BUF_SV(sv)	IoTOP_GV(sv)
 #define BUF_START(sv)	SvPVX((SV*) BUF_SV(sv))
 #define BUF_SIZE(sv)	SvCUR((SV*) BUF_SV(sv))
-#define BUF_NEXT(sv)	IoFMT_NAME(sv)
-#define BUF_END(sv)	(BUF_START(sv) + BUF_SIZE(sv))
+#define BUF_POS(sv)	SvIVX((SV*) BUF_SV(sv))
+#define BUF_POS_SET(sv,n) SvIV_set((SV*) BUF_SV(sv), (n))
 #define BUF_OFFSET(sv)  IoPAGE_LEN(sv) 
  
 #define SET_LEN(sv,len) \
@@ -100,11 +100,19 @@ pipe_write(void *args)
 
         /* get some raw data to stuff down the pipe */
 	/* But only when BUF_SV is empty */
-        if (!rawread_eof && BUF_NEXT(sv) >= BUF_END(sv)) {       
+        if (!rawread_eof && BUF_POS(sv) >= (IV)BUF_SIZE(sv)) {
 	    /* empty BUF_SV */
 	    SvCUR_set((SV*)BUF_SV(sv), 0) ;
-            if ((len = FILTER_READ(idx+1, (SV*) BUF_SV(sv), 0)) > 0) {
-		BUF_NEXT(sv) = BUF_START(sv);
+            len = FILTER_READ(idx+1, (SV*) BUF_SV(sv), 0);
+            /* old perls keep the OOK offset or a COW link in IVX */
+#ifdef SvIsCOW
+            if (SvIsCOW((SV*) BUF_SV(sv)))
+                sv_force_normal((SV*) BUF_SV(sv));
+#endif
+            (void)SvOOK_off((SV*) BUF_SV(sv));
+            /* at EOF, leave nothing to write */
+            BUF_POS_SET(sv, len > 0 ? 0 : (IV)BUF_SIZE(sv));
+            if (len > 0) {
                 if (fdebug)
                     warn ("*pipe_write(%d) Filt Rd returned %d %d [%*s]\n", 
 			idx, len, BUF_SIZE(sv), BUF_SIZE(sv), BUF_START(sv)) ;
@@ -116,10 +124,10 @@ pipe_write(void *args)
 	}
  
  	/* write down the pipe */
-        if ((w = BUF_END(sv) - BUF_NEXT(sv)) > 0) {
+        if ((w = (int)((IV)BUF_SIZE(sv) - BUF_POS(sv))) > 0) {
 	    errno = 0;
-            if ((w = write(pipe_out, BUF_NEXT(sv), w)) > 0) {
-		BUF_NEXT(sv) += w;
+            if ((w = write(pipe_out, BUF_START(sv) + BUF_POS(sv), w)) > 0) {
+		BUF_POS_SET(sv, BUF_POS(sv) + w);
 		if (fdebug)
 		    warn ("*pipe_write(%d) wrote %d bytes to pipe\n", idx, w) ;
 	    }
@@ -167,8 +175,8 @@ pipe_read(SV *sv, int idx, int maxlen)
     /* just make sure the SV is big enough */
     SvGROW(sv, SvCUR(sv) + maxlen) ;
 
-    if ( !BUF_NEXT(sv) )
-        BUF_NEXT(sv) = BUF_START(sv);
+    if (BUF_POS(sv) < 0)
+        BUF_POS_SET(sv, 0);
 
     if (!write_started) {
 	thrarg *targ = (thrarg*)malloc(sizeof(thrarg));
@@ -235,8 +243,8 @@ pipe_read(SV *sv, int idx, int maxlen)
 
     for(;;)
     {       
-	if ( !BUF_NEXT(sv) )
-            BUF_NEXT(sv) = BUF_START(sv);
+	if (BUF_POS(sv) < 0)
+            BUF_POS_SET(sv, 0);
         else
         {       
 	    /* try to get data from filter, if any */
@@ -276,12 +284,20 @@ pipe_read(SV *sv, int idx, int maxlen)
 
         /* get some raw data to stuff down the pipe */
 	/* But only when BUF_SV is empty */
-        if (BUF_NEXT(sv) >= BUF_END(sv))
+        if (BUF_POS(sv) >= (IV)BUF_SIZE(sv))
         {       
 	    /* empty BUF_SV */
 	    SvCUR_set((SV*)BUF_SV(sv), 0) ;
-            if ((len = FILTER_READ(idx+1, (SV*) BUF_SV(sv), 0)) > 0) {
-		BUF_NEXT(sv) = BUF_START(sv);
+            len = FILTER_READ(idx+1, (SV*) BUF_SV(sv), 0);
+            /* old perls keep the OOK offset or a COW link in IVX */
+#ifdef SvIsCOW
+            if (SvIsCOW((SV*) BUF_SV(sv)))
+                sv_force_normal((SV*) BUF_SV(sv));
+#endif
+            (void)SvOOK_off((SV*) BUF_SV(sv));
+            /* at EOF, leave nothing to write */
+            BUF_POS_SET(sv, len > 0 ? 0 : (IV)BUF_SIZE(sv));
+            if (len > 0) {
                 if (fdebug)
                     warn ("*pipe_write(%d) Filt Rd returned %d %" IVdf " [%*s]\n",
 			  idx, len, BUF_SIZE(sv), (int)BUF_SIZE(sv), BUF_START(sv)) ;
@@ -296,11 +312,11 @@ pipe_read(SV *sv, int idx, int maxlen)
          }
  
  	 /* write down the pipe */
-         if ((w = BUF_END(sv) - BUF_NEXT(sv)) > 0)
+         if ((w = (int)((IV)BUF_SIZE(sv) - BUF_POS(sv))) > 0)
          {       
 	     errno = 0;
-             if ((w = write(pipe_out, BUF_NEXT(sv), w)) > 0) {
-                 BUF_NEXT(sv) += w;
+             if ((w = write(pipe_out, BUF_START(sv) + BUF_POS(sv), w)) > 0) {
+                 BUF_POS_SET(sv, BUF_POS(sv) + w);
                  if (fdebug)
                     warn ("*pipe_read(%d) wrote %d bytes to pipe\n", idx, w) ;
 	     }
@@ -556,7 +572,6 @@ filter_exec(pTHX_ int idx, SV *buf_sv, int maxlen)
 		      idx, n, (SvCUR(buf_sv)>0) ? SvCUR(buf_sv) : (STRLEN)n);
  
             SvCUR_set(buffer, 0);
-	    BUF_NEXT(buffer) = Nullch;	/* or perl will try to free() it */
             filter_del(filter_exec);
  
             /* If error, return the code */
@@ -626,8 +641,9 @@ filter_add(module, command, ...)
       PIPE_OUT(sv)  = pipe_out ;
       /* BUF_SV(sv)    = newSVpv("", 0) ; */
       BUF_SV(sv)    = (GV*) newSV(1) ;
+      (void)SvUPGRADE((SV*)BUF_SV(sv), SVt_PVIV) ;
       (void)SvPOK_only(BUF_SV(sv)) ;
-      BUF_NEXT(sv)  = NULL ;
+      BUF_POS_SET(sv, -1) ;
       BUF_OFFSET(sv) = 0 ;
 
 

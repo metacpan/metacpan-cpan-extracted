@@ -90,6 +90,7 @@ lib/CallBackery/qooxdoo/callbackery/source/class/callbackery/ui/Popup.js
 lib/CallBackery/qooxdoo/callbackery/source/class/callbackery/ui/Screen.js
 lib/CallBackery/qooxdoo/callbackery/source/class/callbackery/ui/TabView.js
 lib/CallBackery/qooxdoo/callbackery/source/class/callbackery/util/format/NumberFormat.js
+lib/CallBackery/qooxdoo/callbackery/source/class/callbackery/util/ThemeHook.js
 lib/CallBackery/qooxdoo/callbackery/source/resource/callbackery/spinner.gif
 lib/CallBackery/qooxdoo/callbackery/source/translation/de.po
 lib/CallBackery/qooxdoo/callbackery/source/translation/en.po

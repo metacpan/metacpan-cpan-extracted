@@ -1,14 +1,24 @@
-lib/Date/Easter.pm
+Changes
+LICENSE
 MANIFEST
 Makefile.PL
 README
-LICENSE
-
+bin/easter
+lib/Date/Easter.pm
 t/00basics.t
 t/01gregorian.t
 t/02orthodox.t
-
-bin/easter
-
+t/03reference.t
+t/04ncal.t
+t/05algorithms.t
+t/06input.t
+t/07feasts.t
+t/08datetime.t
+t/09script.t
+t/10synopsis.t
+t/90license.t
+t/91test-files.t
+t/data/easter-reference.txt
+t/data/make-reference.py
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

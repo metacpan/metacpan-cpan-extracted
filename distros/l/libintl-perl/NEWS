@@ -1,4 +1,13 @@
-Version 1.36 - 06 Feb 2025
+Version 1.38 - 17 Dec 2026
+
+* allow arbitrary region names in locale identifiers (see https://github.com/gflohr/libintl-perl/pull/27)
+* fix gettext_dumb to completely ignore the system locale (see https://github.com/gflohr/libintl-perl/pull/31)
+
+Version 1.37 - 08 Feb 2026
+
+* fix CPAN package (https://github.com/gflohr/libintl-perl/pull/24)
+
+Version 1.36 - 06 Feb 2026
 
 * Important: The library now tries to implement the effect of environment
   variables exactly as described in the GNU gettext documentation at

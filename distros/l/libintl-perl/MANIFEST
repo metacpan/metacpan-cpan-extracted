@@ -19,7 +19,6 @@ gettext_xs/Makefile.PL		Makefile generator
 gettext_xs/gettext_xs.pm	XS loader
 gettext_xs/gettext_xs.xs	XS binding
 lib/Locale/Messages.pm		Gettext Like Message Retrieval
-lib/Locale/Messages/Debug.pm
 lib/Locale/Recode.pm		Object−Oriented Portable Charset Conversion
 lib/Locale/Recode/_Aliases.pm
 lib/Locale/Recode/_Conversions.pm
@@ -364,8 +363,11 @@ tests/03gettext_pp.t
 tests/03gettext_xs.t
 tests/03language_pp.t
 tests/03language_xs.t
+tests/03main_dialect_language.t
+tests/03main_dialect_language_first.t
 tests/03ngettext_pp.t
 tests/03ngettext_xs.t
+tests/03non_regular_region_gettext_dumb.t
 tests/03npgettext_pp.t
 tests/03npgettext_xs.t
 tests/03pgettext_pp.t
@@ -380,16 +382,20 @@ tests/05options.t
 tests/LocaleData/de/LC_MESSAGES/additional.mo
 tests/LocaleData/de/LC_MESSAGES/existing.mo
 tests/LocaleData/de_AT/LC_MESSAGES/additional.mo
+tests/LocaleData/fr_FR/LC_MESSAGES/additional.mo
 tests/LocaleData/xy/LC_MESSAGES/additional.mo
 tests/LocaleData/xy/LC_MESSAGES/existing.mo
 tests/LocaleData/xy_XY/LC_MESSAGES/additional.mo
 tests/LocaleData/xy_XY/LC_MESSAGES/existing.mo
 tests/LocaleData/de_AT/LC_MESSAGES/existing.mo
+tests/LocaleData/fr_FR/LC_MESSAGES/existing.mo
 tests/po/Makefile
 tests/po/additional.de.po
 tests/po/additional.de_AT.po
+tests/po/additional.fr_FR.po
 tests/po/existing.de.po
 tests/po/existing.de_AT.po
+tests/po/existing.fr_FR.po
 tests/po/additional.xy.po
 tests/po/additional.xy_XY.po
 tests/po/existing.xy.po

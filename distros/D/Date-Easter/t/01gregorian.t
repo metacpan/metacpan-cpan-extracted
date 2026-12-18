@@ -1,4 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN { use_ok( 'Date::Easter' ); }
 
@@ -28,3 +30,5 @@ is ($day, 15, "2001 - April 15 (Got $day)");
 is( $month, 3, "2002 - March (Got $month)");
 is ($day, 31, "2002 - March 31 (Got $day)");
 
+
+done_testing();

@@ -38,7 +38,7 @@ use CallBackery::Database;
 use CallBackery::User;
 use Scalar::Util qw(weaken);
 
-our $VERSION = '0.62.3';
+our $VERSION = '0.63.0';
 
 =head2 config
 

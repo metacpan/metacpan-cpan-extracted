@@ -2268,4 +2268,311 @@ subtest 'Geocode TOCTOU -- two resolve calls with same input cache each get thei
 	};
 }
 
+# ==========================================================================
+# Data flow of the files the alert code and the stores write
+#
+# Define-use chains traced (D define, U use, K kill):
+#   deliver:  message  D at the call, U in print, K by unlink;  the temp file
+#             D by tempfile, U by the command (stdin and BI_ALERT_MESSAGE_FILE),
+#             K by unlink on every exit: success, failure, signal, timeout, the
+#             command deleting it first.  $fh D by tempfile, K by close.
+#   _write_json / save_state:  the temp file D by tempfile, U by rename, K by the
+#             rename or by unlink; the old state is U until the rename lands.
+#   load_state: -f is the check, slurp the use; a file that goes between them
+#             must be an empty state and a message, never a crash.
+#   _write_file_atomically:  temp D, mode D from the old file, rename U.
+#   evaluate: $state is D by the caller; a check that does not keep must not
+#             change what the caller will save.
+# Anomalies found and fixed (each has a test below):
+#   ~U  deliver printed an undefined message          (uninitialised warning)
+#   D~  deliver with no command ran "sh -c ''" and reported success, so an alert
+#       nobody was sent was recorded as announced
+#   ~U  _write_file_atomically read the old mode with stat after -e: a store
+#       removed in between gave mode undef, so chmod 0 on the new file
+#   O~  its failure path unlinked the temp file while its handle was still open
+# ==========================================================================
+{
+	require Database::BI::Alert;
+	require Test::Permissions;
+	Test::Permissions->import(qw(can_revoke_create can_revoke_write can_revoke_read with_revoked));
+
+	Readonly my $FD_DIR      => '/proc/self/fd';
+	Readonly my $MESSAGE     => "THRESHOLD CROSSED: total (9) gt 5\n";
+	Readonly my $STORE_MODE  => 0640;
+	Readonly my $PRIVATE     => 0600;
+	Readonly my $LONG_WAIT_S => 30;
+	Readonly my $CUT_OFF_S   => 1;
+	Readonly my $BIG_BYTES   => 200_000;
+	Readonly my $WRITERS     => 3;
+	Readonly my $ROUNDS      => 40;
+	Readonly my $READS       => 150;
+
+	my $open_fds = sub {
+		return undef unless -d $FD_DIR;
+		opendir(my $dh, $FD_DIR) or return undef;
+		my @fds = grep { /\A[0-9]+\z/ } readdir $dh;
+		closedir $dh;
+		return scalar @fds - 1;	# the directory handle itself
+	};
+	my $names_in = sub {
+		opendir(my $dh, $_[0]) or return ('(unreadable)');
+		my @names = sort grep { !/\A\.\.?\z/ } readdir $dh;
+		closedir $dh;
+		return @names;
+	};
+
+	subtest 'deliver -- the message file lives exactly as long as the command' => sub {
+		plan skip_all => 'these commands are for sh' if $^O eq 'MSWin32';
+		my $tmp  = tempdir(CLEANUP => 1);
+		my $seen = tempdir(CLEANUP => 1);
+		local $ENV{TMPDIR} = $tmp;
+		my $record = "cat > '$seen/stdin'; cp \"\$BI_ALERT_MESSAGE_FILE\" '$seen/file';"
+			# The mode is read by perl: stat's options differ between GNU and BSD (macOS).
+			. " '$^X' -e 'printf q{%o}, (stat \$ARGV[0])[2] & 07777' \"\$BI_ALERT_MESSAGE_FILE\" > '$seen/mode';"
+			. " printf '%s' \"\$BI_ALERT_EVENT\" > '$seen/event'";
+
+		my ($ok, $why) = Database::BI::Alert::deliver(command => $record, event => 'crossed', subject => 's', message => $MESSAGE);
+		ok $ok, 'a command that succeeds is delivered' or diag $why;
+		is(Mojo::File->new($seen, 'stdin')->slurp, $MESSAGE, 'the message is on its standard input');
+		is(Mojo::File->new($seen, 'file')->slurp, $MESSAGE, 'and in the file BI_ALERT_MESSAGE_FILE names');
+		is(Mojo::File->new($seen, 'event')->slurp, 'crossed', 'and the event is in its environment');
+		SKIP: {
+			skip 'no file modes here', 1 if $^O eq 'MSWin32';
+			is oct(Mojo::File->new($seen, 'mode')->slurp), $PRIVATE, 'the file is private to this account';
+		}
+		is_deeply [ $names_in->($tmp) ], [], 'nothing is left in the temporary folder';
+
+		my $before = $open_fds->();
+		my %ends = (
+			'exit status' => [ 'exit 3', qr/\Athe delivery command failed \(exit 3\)\z/ ],
+			'a signal'    => [ 'kill -9 $$', qr/\Athe delivery command failed \(killed by signal 9\)\z/ ],
+			'the command deleting its own file' => [ 'rm -f "$BI_ALERT_MESSAGE_FILE"', undef ],
+			'a command that is not there' => [ 'no-such-command-xyzzy 2>/dev/null', qr/failed \(exit 127\)/ ],
+		);
+		for my $end (sort keys %ends) {
+			my ($command, $problem) = @{ $ends{$end} };
+			my ($done, $reason) = Database::BI::Alert::deliver(command => $command, message => $MESSAGE);
+			if (defined $problem) { ok !$done && $reason =~ $problem, "$end: reported" or diag $reason }
+			else { ok $done, "$end: still delivered" }
+			is_deeply [ $names_in->($tmp) ], [], "$end: no file left";
+		}
+		SKIP: {
+			skip 'no sleep here', 2 if $^O eq 'MSWin32';
+			my $started = time;
+			my ($done, $reason) = Database::BI::Alert::deliver(command => 'sleep ' . $LONG_WAIT_S, message => $MESSAGE, timeout => $CUT_OFF_S);
+			ok !$done && $reason eq "the delivery command did not finish in $CUT_OFF_S seconds", 'a command that hangs is cut off' or diag $reason;
+			cmp_ok time - $started, '<', $LONG_WAIT_S / 2, 'and quickly';
+			is_deeply [ $names_in->($tmp) ], [], 'its file is removed too';
+		}
+		SKIP: {
+			skip 'no /proc', 1 unless defined $before;
+			is $open_fds->(), $before, 'no handle is left open by any of it';
+		}
+	};
+
+	subtest 'deliver -- nothing to say, or nothing to run' => sub {
+		plan skip_all => 'these commands are for sh' if $^O eq 'MSWin32';
+		my $tmp = tempdir(CLEANUP => 1);
+		local $ENV{TMPDIR} = $tmp;
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+
+		my ($ok, $why) = Database::BI::Alert::deliver(command => 'cat > /dev/null', event => 'crossed', subject => 's');
+		ok $ok, 'an empty message is delivered as an empty text' or diag $why;
+		for my $none ({}, { command => '' }, { command => undef }) {
+			($ok, $why) = Database::BI::Alert::deliver(%$none, message => $MESSAGE);
+			ok !$ok, 'no command is not a delivery: ' . (exists $none->{command} ? 'command ' . (defined $none->{command} ? "''" : 'undef') : 'absent');
+			is $why, 'no delivery command was given', 'and says so';
+		}
+		is_deeply [ $names_in->($tmp) ], [], 'no file is left';
+		is scalar(@warned), 0, 'nothing warned' or diag @warned;
+	};
+
+	subtest 'deliver -- a temporary folder that cannot be written' => sub {
+		my $tmp = tempdir(CLEANUP => 1);
+		plan skip_all => 'cannot revoke create here' unless can_revoke_create($tmp);
+		local $ENV{TMPDIR} = $tmp;
+
+		# File::Spec skips a temporary folder that cannot be written and takes the
+		# next, so the message still goes out and nothing is left in the first.
+		my ($ok, $why);
+		with_revoked('create', $tmp, sub {
+			($ok, $why) = Database::BI::Alert::deliver(command => 'true', message => $MESSAGE);
+		});
+		ok $ok, 'with that folder locked, another is used' or diag $why;
+		is_deeply [ $names_in->($tmp) ], [], 'and nothing is left in the locked one';
+
+		# When no folder works at all, tempfile fails: the refusal is clean and no
+		# handle is left behind, whether it dies or returns nothing.
+		my $before = $open_fds->();
+		my %fault = (
+			'EACCES, dying' => sub { die "Error in tempfile(): Permission denied\n" },
+			'nothing returned' => sub { return },
+		);
+		for my $kind (sort keys %fault) {
+			mock 'Database::BI::Alert::tempfile' => $fault{$kind};
+			($ok, $why) = Database::BI::Alert::deliver(command => 'true', message => $MESSAGE);
+			restore_all();
+			ok !$ok, "$kind: refused";
+			like $why, qr/\Acannot write a message file: /, "$kind: with the reason";
+		}
+		is $open_fds->(), $before, 'no handle left open' if defined $before;
+		($ok) = Database::BI::Alert::deliver(command => 'true', message => $MESSAGE);
+		ok $ok, 'once the fault is gone the same call works';
+	};
+
+	subtest 'save_state / load_state -- the old state is kept until the new one lands' => sub {
+		my $dir   = tempdir(CLEANUP => 1);
+		my $file  = "$dir/state.json";
+		my $state = { version => 1, alerts => { 'a|b' => { last_alert => 7 } } };
+		my ($ok) = Database::BI::Alert::save_state($file, $state);
+		ok $ok, 'saved';
+		my ($loaded, $problem) = Database::BI::Alert::load_state($file);
+		is_deeply $loaded, $state, 'and read back as it was';
+		is $problem, undef, 'without a complaint';
+
+		my $before = $open_fds->();
+		# A folder where the file belongs: the rename cannot land.
+		mkdir "$dir/blocked.json" or BAIL_OUT "mkdir: $!";
+		my ($done, $why) = Database::BI::Alert::save_state("$dir/blocked.json", $state);
+		ok !$done, 'a failed rename is reported';
+		like $why, qr/\Acannot write state file '\Q$dir\E\/blocked\.json': /, 'with the path';
+		is_deeply [ grep { !/\A(?:state|blocked)\.json\z/ } $names_in->($dir) ], [], 'and its temporary file is removed';
+		is $open_fds->(), $before, 'with no handle left open' if defined $before;
+
+		SKIP: {
+			skip 'cannot revoke create here', 4 unless can_revoke_create($dir);
+			my $worse = { version => 1, alerts => { new => {} } };
+			my ($ok2, $why2);
+			with_revoked('create', $dir, sub { ($ok2, $why2) = Database::BI::Alert::save_state($file, $worse) });
+			ok !$ok2, 'a folder that cannot be added to refuses the save';
+			like $why2, qr/\Acannot write a state file in '/, 'with the reason';
+			is_deeply scalar(Database::BI::Alert::load_state($file)), $state, 'and the old state is untouched';
+			is_deeply [ grep { !/\A(?:state|blocked)\.json\z/ } $names_in->($dir) ], [], 'with nothing left behind';
+		}
+	};
+
+	subtest 'load_state -- a file that goes between the check and the read' => sub {
+		my $dir  = tempdir(CLEANUP => 1);
+		my $file = "$dir/state.json";
+		Mojo::File->new($file)->spew('{"version":1,"alerts":{"k":{}}}');
+
+		# The check (-f) has passed; an outside process removes the file before the read.
+		mock 'Mojo::File::slurp' => sub { unlink $file; die "gone\n" };
+		local ($@, $!) = ('keep', 0);
+		my ($state, $problem) = Database::BI::Alert::load_state($file);
+		restore_all();
+		is_deeply $state, { version => 1, alerts => {} }, 'an empty state, not a crash';
+		like $problem, qr/\Acannot read state file '\Q$file\E': gone/, 'and the reason';
+		is $@, 'keep', '$@ is the caller\'s own';
+
+		# Upstream answers that are not a state.
+		for my $bad ('', '[]', 'null', '{"alerts":[]}', '{"alerts":', "\xff\xfe") {
+			Mojo::File->new($file)->spew($bad);
+			my ($s, $p) = Database::BI::Alert::load_state($file);
+			is_deeply $s, { version => 1, alerts => {} }, 'not a state: ' . ($bad =~ s/[^\x20-\x7e]/?/gr || '(empty)');
+			like $p, qr/is not a throttle state file; starting from nothing/, 'and says so';
+		}
+
+		SKIP: {
+			skip 'cannot revoke read here', 2 unless can_revoke_read($dir);
+			Mojo::File->new($file)->spew('{"version":1,"alerts":{}}');
+			my ($s, $p);
+			with_revoked('read', $file, sub { ($s, $p) = Database::BI::Alert::load_state($file) });
+			is_deeply $s, { version => 1, alerts => {} }, 'an unreadable file is an empty state';
+			like $p, qr/\Acannot read state file /, 'with the reason';
+		}
+	};
+
+	subtest 'evaluate -- a check that does not keep leaves the caller\'s state as it was' => sub {
+		require Storable;
+		my %args = (
+			id => 'cv1', now => 1_000_000, suppress => 0,
+			results => { total => 9 }, checks => [ { alias => 'total', op => 'gt', value => 5 } ],
+		);
+		my $state = { version => 1, alerts => { 'other|x:gt:1' => { last_alert => 5, since => 5, value => 2 } } };
+		my $copy  = Storable::dclone($state);
+
+		my $out = Database::BI::Alert::evaluate(%args, state => $state, keep => 0);
+		is_deeply $state->{alerts}, $copy->{alerts}, 'keep => 0: the throttle is not written';
+		ok scalar(@{ $out->{crossings} }), 'though the crossing is reported';
+
+		$out = Database::BI::Alert::evaluate(%args, state => $state, keep => 1);
+		is_deeply [ sort keys %{ $state->{alerts} } ], [ 'cv1|total:gt:5', 'other|x:gt:1' ], 'keep => 1: adds this check only';
+		is_deeply $state->{alerts}{'other|x:gt:1'}, $copy->{alerts}{'other|x:gt:1'}, 'and leaves another check\'s entry alone';
+		is $state->{alerts}{'cv1|total:gt:5'}{last_alert}, 1_000_000, 'stamped with the time given';
+
+		my %other = (%args, state => Storable::dclone($copy), keep => 1);
+		Database::BI::Alert::evaluate(%other);
+		isnt \%other, \%args, 'two states are independent';
+		is_deeply $copy->{alerts}, { 'other|x:gt:1' => { last_alert => 5, since => 5, value => 2 } }, 'a copy made earlier is not reached through the first';
+	};
+
+	subtest '_write_file_atomically -- mode, failure and racing writers' => sub {
+		my $write = \&Database::BI::Controller::Dashboard::_write_file_atomically;
+		my $dir   = tempdir(CLEANUP => 1);
+		my $file  = "$dir/store.json";
+
+		$write->($file, 'one');
+		is(Mojo::File->new($file)->slurp, 'one', 'a new file is written');
+		SKIP: {
+			skip 'no file modes here', 1 if $^O eq 'MSWin32';
+			is((stat $file)[2] & 07777, 0666 & ~umask, 'a new file has the default mode');
+			chmod $STORE_MODE, $file;
+		}
+		# The replacement is made on every platform; only the mode check is Unix's.
+		$write->($file, 'two');
+		SKIP: {
+			skip 'no file modes here', 1 if $^O eq 'MSWin32';
+			is((stat $file)[2] & 07777, $STORE_MODE, 'a replaced file keeps its mode');
+		}
+		is(Mojo::File->new($file)->slurp, 'two', 'and its new content');
+		is_deeply [ $names_in->($dir) ], ['store.json'], 'no temporary file is left';
+
+		my $before = $open_fds->();
+		mkdir "$dir/folder" or BAIL_OUT "mkdir: $!";
+		throws_ok { $write->("$dir/folder", 'z') } qr/\Arename: /, 'a folder in the way is a clean croak';
+		is_deeply [ $names_in->($dir) ], [ 'folder', 'store.json' ], 'and the temporary file is gone';
+		is $open_fds->(), $before, 'with no handle left open' if defined $before;
+
+		SKIP: {
+			skip 'cannot revoke create here', 3 unless can_revoke_create($dir);
+			with_revoked('create', $dir, sub {
+				throws_ok { $write->($file, 'three') } qr/\AError in tempfile\(\)/, 'a folder that cannot be added to croaks';
+			});
+			is(Mojo::File->new($file)->slurp, 'two', 'the old content is still there');
+			is_deeply [ $names_in->($dir) ], [ 'folder', 'store.json' ], 'and nothing was made';
+		}
+
+		# Writers racing a reader: every read is one writer's whole content, never a mix.
+		SKIP: {
+			skip 'no fork here', 2 if $^O eq 'MSWin32';
+			my %payload = map { $_ => chr(ord('a') + $_) x $BIG_BYTES } 0 .. $WRITERS - 1;
+			$write->($file, $payload{0});
+			my @kids;
+			for my $w (0 .. $WRITERS - 1) {
+				my $pid = fork;
+				BAIL_OUT "fork: $!" unless defined $pid;
+				if (!$pid) {
+					my $ok = eval { $write->($file, $payload{$w}) for 1 .. $ROUNDS; 1 };
+					POSIX::_exit($ok ? 0 : 1);
+				}
+				push @kids, $pid;
+			}
+			my ($torn, $reads) = (0, 0);
+			for (1 .. $READS) {
+				my $got = eval { Mojo::File->new($file)->slurp };
+				next unless defined $got;
+				$reads++;
+				$torn++ unless grep { $got eq $_ } values %payload;
+			}
+			my $failed = 0;
+			for my $pid (@kids) { waitpid $pid, 0; $failed++ if $?; }
+			is $torn, 0, "no torn file in $reads reads while $WRITERS processes rewrote it";
+			is $failed, 0, 'and no writer failed';
+			is_deeply [ grep { /\A\.bi-store-/ } $names_in->($dir) ], [], 'no temporary file survives the race';
+		}
+	};
+}
+
 done_testing;

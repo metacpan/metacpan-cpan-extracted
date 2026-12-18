@@ -3,7 +3,7 @@ package Filter::decrypt ;
 use strict;
 require 5.006 ;
 require XSLoader;
-our $VERSION = "1.66" ;
+our $VERSION = "1.67" ;
 
 XSLoader::load('Filter::decrypt');
 1;

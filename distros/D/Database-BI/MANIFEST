@@ -85,6 +85,7 @@ t/field-extract.t
 t/file-roots.t
 t/filter.t
 t/first-time-user.t
+t/heatmap-order.t
 t/no-stray-no-autodie.t
 t/function.t
 t/geocode-online.t
@@ -237,6 +238,7 @@ website/html/data.html
 website/html/index.html
 website/html/install.html
 website/html/recipes.html
+website/img/dmarc-canvas.png
 website/index.html
 website/README.md
 t/old-dates.t

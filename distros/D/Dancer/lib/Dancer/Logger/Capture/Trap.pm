@@ -1,6 +1,6 @@
 package Dancer::Logger::Capture::Trap;
 our $AUTHORITY = 'cpan:SUKRIA';
-$Dancer::Logger::Capture::Trap::VERSION = '1.3522';
+$Dancer::Logger::Capture::Trap::VERSION = '1.3523';
 # ABSTRACT: a place to store captured Dancer logs
 use strict;
 use warnings;
@@ -46,7 +46,7 @@ Dancer::Logger::Capture::Trap - a place to store captured Dancer logs
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 SYNOPSIS
 

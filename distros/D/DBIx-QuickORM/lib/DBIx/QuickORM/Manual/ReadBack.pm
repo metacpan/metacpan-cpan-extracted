@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::ReadBack;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 1;
 
@@ -40,8 +40,9 @@ and C<'as_given'>.
 for the operation, with or without a key. The write statement itself
 returns the stored row, so it takes one round trip.
 
-=item * C<'batch'> - Works on MySQL, Percona and MariaDB unless
-C<multi_statements> is C<0> or the server refuses multi-statements.
+=item * C<'batch'> - Works on MySQL, Percona and MariaDB when
+C<multi_statements> is C<1> or C<'auto'> and the server allows
+multi-statements. C<multi_statements> is C<0> by default.
 The write and a C<SELECT> of the row are sent in one request, inside
 one transaction, so it takes one round trip
 (L</THE MULTI-STATEMENT BATCH>).
@@ -305,7 +306,8 @@ When the dialect does not support C<RETURNING>, the batch is used to read back
 the row in the same request as the write, saving round trips. MySQL, Percona
 and MariaDB use it. The request holds the write and a C<SELECT ... FOR UPDATE>
 for the row. The C<multi_statements> setting under
-L<DBIx::QuickORM/CONSTRUCTION> turns the batch on and off.
+L<DBIx::QuickORM/CONSTRUCTION> turns the batch on and off, and it is off by
+default.
 
 In autocommit the batch is C<BEGIN>, the write, the C<SELECT ... FOR UPDATE>,
 and C<COMMIT>, so no other session can change the row before it is read.
@@ -317,9 +319,9 @@ Inside a transaction it is the write and the C<SELECT>.
 
 =item * PostgreSQL, SQLite and DuckDB - C<RETURNING> for inserts and updates.
 
-=item * MariaDB - C<RETURNING> for inserts, and the batch for updates.
+=item * MariaDB - C<RETURNING> for inserts. For updates, the ORM uses the batch when C<multi_statements> is on, and C<'load_txn'> when it is off, which is the default.
 
-=item * MySQL and Percona - The batch for inserts and updates.
+=item * MySQL and Percona - The batch for inserts and updates when C<multi_statements> is on, and C<'load_txn'> when it is off, which is the default.
 
 =back
 

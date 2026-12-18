@@ -119,6 +119,94 @@ our $parse_sd
 my $sd_parser = $parse_sd;
 
 ########################################################################
+# Win32 decision for one parsed SD (the hash from $parse_sd), the level,
+# and the SID of the running process.  Returns 1 to accept, '' to
+# reject.
+#
+# $level: 1 = other_no_write, 2 = group_no_write, 3 = same_owner.
+#
+#   - a null DACL grants everyone everything: rejected at every level.
+#   - level 1 rejects a write ACE for Everyone, Authenticated Users, or
+#     Users: the Win32 "other".
+#   - level 2 also rejects a write ACE for any SID but the owner, the
+#     process, SYSTEM, or Administrators.  The process SID is trusted
+#     because an elevated process creates directories owned by
+#     Administrators that carry a write ACE for its own user; that
+#     identity is the one the process already runs as.
+#   - level 3 also requires the owner to be the process, SYSTEM, or
+#     Administrators.
+#
+# 'our' only so tests can feed it hand-built SD info on any platform:
+# $File::Util::SecureDir::judge_sd->( $info, $level, $sid ).  It is not
+# part of the interface; the Win32 handler calls the lexical copy.
+########################################################################
+
+my $build_sid
+= sub( $str )
+{
+    my ( undef, $rev, $auth, @sub ) = split /-/, $str;
+    pack 'C C x4 n V*', $rev, scalar @sub, $auth, @sub
+};
+
+my @other_sids
+= map
+{
+    $_->$build_sid
+}
+qw( S-1-1-0 S-1-5-11 S-1-5-32-545 );
+
+my @root_sids
+= map
+{
+    $_->$build_sid
+}
+qw( S-1-5-18 S-1-5-32-544 );
+
+my $write_mask
+=   0x0002
+|   0x0004
+|   0x0010
+|   0x0040
+|   0x0100
+|   0x00010000
+|   0x00040000
+|   0x00080000
+|   0x10000000
+|   0x40000000
+;
+
+our $judge_sd
+= sub( $info, $level, $curr_sid )
+{
+    $info->{ null_dacl }                and return '';
+
+    my $owner   = $info->{ owner } // '';
+    my @trusted = ( $curr_sid, @root_sids );
+
+    for my $ace ( $info->{ acez }->@* )
+    {
+        my ( undef, $mask, $sid ) = @$ace;
+
+        $mask & $write_mask             or next;
+
+        grep { $_ eq $sid } @other_sids and return '';
+
+        $level > 1                      or next;
+
+        $sid eq $owner
+        || grep { $_ eq $sid } @trusted
+        or return '';
+    }
+
+    $level > 2                          or return 1;
+    $owner ne ''                        or return '';
+
+    !! grep { $_ eq $owner } @trusted
+};
+
+my $sd_judge = $judge_sd;
+
+########################################################################
 # Win32 identity of the running process: the user SID in the process
 # token.
 #
@@ -238,10 +326,14 @@ our $login_sid
 {
     require Win32;
 
-    my ( $sid, $domain, $type ) = ( '', '', '' );
+    my ( $domain, $sid, $type ) = ( '', '', '' );
 
-    Win32::LookupAccountName( '', Win32::LoginName(), $sid, $domain, $type )
-    or die "LookupAccountName: $^E";
+    # (SYSTEM, ACCOUNT, DOMAIN, SID, SIDTYPE): the domain comes first.
+
+    my $login   = Win32::LoginName();
+
+    Win32::LookupAccountName( '', $login, $domain, $sid, $type )
+    or die "LookupAccountName '$login': $^E";
 
     $sid
 };
@@ -343,41 +435,7 @@ my $make_win32_handler
     require Win32;
     require Win32::API;
 
-    my $build_sid
-    = sub( $str )
-    {
-        my ( undef, $rev, $auth, @sub ) = split /-/, $str;
-        pack 'C C x4 n V*', $rev, scalar @sub, $auth, @sub
-    };
-
-    my @other_sids
-    = map
-    {
-        $_->$build_sid
-    }
-    qw( S-1-1-0 S-1-5-11 S-1-5-32-545 );
-
-    my @root_sids
-    = map
-    {
-        $_->$build_sid
-    }
-    qw( S-1-5-18 S-1-5-32-544 );
-
     my $curr_sid = $sid_chooser->( $token_getter, $login_getter );
-
-    my $write_mask
-    =   0x0002
-    |   0x0004
-    |   0x0010
-    |   0x0040
-    |   0x0100
-    |   0x00010000
-    |   0x00040000
-    |   0x00080000
-    |   0x10000000
-    |   0x40000000
-    ;
 
     my $GetFileSecurity
     = Win32::API->new( 'advapi32', 'GetFileSecurityA', 'PNPNP', 'N' )
@@ -425,29 +483,7 @@ my $make_win32_handler
             return 0
         };
 
-        $info->{ null_dacl }                and return 0;
-
-        my $owner = $info->{ owner } // '';
-
-        for my $ace ( $info->{ acez }->@* )
-        {
-            my ( undef, $mask, $sid ) = @$ace;
-
-            $mask & $write_mask             or next;
-
-            grep { $_ eq $sid } @other_sids and return 0;
-
-            $level > 1                      or next;
-
-            $sid ne $owner
-            && ! grep { $_ eq $sid } @root_sids
-            and return 0;
-        }
-
-        $level > 2                          or return 1;
-        $owner ne ''                        or return 0;
-
-        !! grep { $_ eq $owner } ( $curr_sid, @root_sids )
+        $sd_judge->( $info, $level, $curr_sid )
     }
 };
 
@@ -662,6 +698,12 @@ Filters, least to most restrictive:
   group_no_write  also reject group-writable directories.
   same_owner      also require the owner to be the effective user
                   of the process (or root / Administrators).
+
+On MSWin32 the filters read the directory's DACL instead of its mode
+bits.  "Other" is Everyone, Authenticated Users, and Users; for
+C<group_no_write> and C<same_owner> a write grant to any account but
+the owner, the process user, SYSTEM, or Administrators also rejects
+the directory.  A directory without a DACL is always rejected.
 
 C<filter> or C<filter=> with no name selects the default explicitly.
 

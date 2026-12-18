@@ -71,4 +71,22 @@ SKIP: {
 	  ->content_unlike(qr/secret|\bid\b/, 'SQLite source: only the kept column');
 }
 
+# A downloaded CSV is opened in a spreadsheet, which would run these.
+my $evil = tempdir(CLEANUP => 1);
+path($evil, 'e.csv')->spurt(qq{id,=name,v\n1,"=1+1",-5\n2,\@SUM(A1),+1.5\n3,-cmd|x,-\n4,+44 20 7946 0000,a=b\n5,+1+cmd,-\$1,000\n});
+my $e = 'l=' . url_escape("path:$evil/e.csv");
+my $inert = qr/\Aid,'=name,v\r\n1,'=1\+1,-5\r\n2,'\@SUM\(A1\),\+1\.5\r\n3,'-cmd\|x,-\r\n4,\+44 20 7946 0000,a=b\r\n5,'\+1\+cmd,[^\r]*\r\n\z/;
+$t->get_ok("/export?$e&format=csv")->status_is(200)->content_like($inert, 'formulas are made text, numbers kept');
+$t->get_ok("/export?$e&format=json")->json_is('/0/=name' => '=1+1', 'JSON is not a spreadsheet: exact');
+$t->post_ok('/export' => form => { l => "path:$evil/e.csv", dir => "$out", filename => 'exact.csv' })
+  ->status_is(200);
+like(path($out, 'exact.csv')->slurp, qr/^1,=1\+1,-5\r?$/m, 'a file saved on the server is exact');
+
+$t->post_ok('/api/analyses' => json => {
+	name => 'e', datasets => [ { spec => "path:$evil/e.csv", alias => 'left' } ],
+	visuals => [ { kind => 'table', encode => {}, title => 'rows' } ],
+})->status_is(201);
+my $id = $t->tx->res->json('/id');
+$t->get_ok("/a/$id/visual/0/csv")->status_is(200)->content_like($inert, 'and so is a canvas card');
+
 done_testing;

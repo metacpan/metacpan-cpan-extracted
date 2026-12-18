@@ -24,7 +24,7 @@ my %WriteMakefileArgs = (
     "File::Path" => 0,
     "File::Spec" => 0,
     "List::Util" => "1.33",
-    "Params::Util" => "1.00",
+    "Params::SomeUtil" => "1.08",
     "Safe::Isa" => 0,
     "Scalar::Util" => 0,
     "Storable" => "2.17",
@@ -55,7 +55,7 @@ my %WriteMakefileArgs = (
     "utf8" => 0,
     "warnings" => 0
   },
-  "VERSION" => "1.293",
+  "VERSION" => "1.294",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -78,7 +78,7 @@ my %FallbackPrereqs = (
   "File::Spec::Functions" => 0,
   "File::Temp" => 0,
   "List::Util" => "1.33",
-  "Params::Util" => "1.00",
+  "Params::SomeUtil" => "1.08",
   "Safe::Isa" => 0,
   "Scalar::Util" => 0,
   "Storable" => "2.17",

@@ -2,6 +2,33 @@
 ########################################################################
 # build File::Util::SecureDir distribution.
 ########################################################################
+
+########################################################################
+# perl version guard.  Written in perl 5.8 syntax on purpose, and kept
+# ahead of everything that needs a newer perl: "use v5.36" below dies on
+# an older one, which CPAN Testers report as a FAIL.  Printing why and
+# exiting 0 without writing a Makefile is reported as NA (not
+# applicable) instead.  The floor is 5.36: signatures are stable there.
+########################################################################
+
+my $min_perl;
+
+BEGIN
+{
+    $min_perl = '5.036';
+
+    $] >= $min_perl
+    or do
+    {
+        printf STDERR
+        "Perl v5.36.0 required--this is only v%vd,"
+        . " File::Util::SecureDir does not support it.\n"
+        , $^V;
+
+        exit 0;
+    };
+}
+
 use v5.36;
 
 use ExtUtils::MakeMaker;
@@ -135,8 +162,16 @@ if( -d 'version' || $ENV{ FORCE_VERSION } )
             }
         }
         @v_dirz
-        or
-        die "Unable to install with Perl version '$perl_v'";
+        or do
+        {
+            # same as the guard above: NA, not FAIL.
+
+            print STDERR
+            "Perl version '$perl_v' is not supported:"
+            . " no version/ directory is <= it.\n";
+
+            exit 0;
+        };
 
         $found->[ -1 ]
     };
@@ -218,11 +253,11 @@ else
 WriteMakefile
 (
     NAME             => 'File::Util::SecureDir'
-  , VERSION          => 'v0.1.1'
+  , VERSION          => 'v0.1.3'
   , ABSTRACT_FROM    => 'lib/File/Util/SecureDir.pm'
   , AUTHOR           => 'Steven Lembark <lembark@wrkhors.com>'
   , LICENSE          => 'perl'
-  , MIN_PERL_VERSION => '5.036'
+  , MIN_PERL_VERSION => $min_perl
   , PREREQ_PM        =>
     {
         qw(

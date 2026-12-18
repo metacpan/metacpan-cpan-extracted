@@ -1,15 +1,14 @@
-# $Header: /home/cvs/date-doomsday/lib/Date/DayOfWeek/Birthday.pm,v 1.4 2003/02/02 13:40:38 rbowen Exp $
-
 package Date::DayOfWeek::Birthday;
 use Date::DayOfWeek qw();
 
 use strict;
-use vars qw(@ISA @EXPORT $VERSION);
+use warnings;
+our ( @ISA, @EXPORT, $VERSION );
 require Exporter;
 @ISA = qw(Exporter);
 
 @EXPORT = qw( birthday );
-$VERSION = ( qw($Revision: 1.4 $) )[1];
+$VERSION = '1.44';
 
 =head1 NAME
 
@@ -32,7 +31,7 @@ Date::DayOfWeek::Birthday - Monday's child is fair of face ...
      is great, and good, and fair, and gay.
 
 Although our Jewish friends would disagree with the designation of
-Sunday as "the Sabbath day," the above poem puepoerts to describe the
+Sunday as "the Sabbath day," the above poem purports to describe the
 character of an individual based on the day of their birth.
 
 I'm not certain as to the origins of this poem. I'm trying to track
@@ -50,20 +49,30 @@ And yet another says that ...
     The child that is born on the Sabbath day
      is witty and wise and good and gay.
 
-=head1 birthday
+=head1 FUNCTIONS
+
+=head2 birthday
 
     $personality = birthday( 25, 10, 1971 ); # day month year
+    $personality = birthday( $datetime );
+    $personality = birthday();             # today
 
-=cut    
+Takes a day, a month and a year, and returns the text for the day of the week
+that date falls on. It is exported by default. A DateTime object (or any
+object with C<day>, C<month> and C<year> methods) may be given instead of
+the three numbers. With no arguments, the answer is for today.
+
+The rhyme for Sunday has two lines. They are joined with a newline.
+
+The date has to exist, in the Gregorian calendar. A date such as 30 February
+(or 29 February 1900), too many or too few arguments, or a non-numeric part
+makes it croak. Earlier versions quietly used today's date if the day, month
+or year was 0 or empty.
+
+=cut
 
 sub birthday {
-    my ($day, $month, $year) = @_;
-
-    unless ( $day && $month && $year ) {
-        ( $day, $month, $year ) = ( localtime(time) )[ 3, 4, 5 ];
-        $month++;
-        $year += 1900;
-    }
+    my ($day, $month, $year) = Date::DayOfWeek::_date_or_today( 'birthday', @_ );
     my $dayofweek = Date::DayOfWeek::dayofweek( $day, $month, $year );
    
     my @days = (
@@ -85,11 +94,12 @@ sub birthday {
 
 Rich Bowen ( rbowen@rcbowen.com )
 
-=head1 See Also
+=head1 SEE ALSO
 
-Date::Doomsday
+L<Date::Doomsday>
 
-Date::DayOfWeek
+L<Date::DayOfWeek>, and the other rhymes: L<Date::DayOfWeek::Birthday>,
+L<Date::DayOfWeek::Nails>, L<Date::DayOfWeek::Sneeze>
 
 The Oxford Companion to the Year (Bonnie Blackburn and Leofranc
 Holford-Strevens. Oxford Press.)
@@ -97,3 +107,20 @@ Holford-Strevens. Oxford Press.)
 =cut
 
 
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

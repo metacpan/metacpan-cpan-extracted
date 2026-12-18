@@ -27,10 +27,18 @@ my $secure  = File::Util::SecureDir->new;
 my $root    = tempdir( CLEANUP => 1 );
 
 ########################################################################
-# modes, one mode per test
+# modes, one mode per test.
+#
+# chmod on MSWin32 only sets the read-only attribute, it cannot grant
+# write access, so the reject rows are skipped there.  The accept rows
+# run everywhere; on MSWin32 a failure shows the directory's ACL and
+# the process user.
 ########################################################################
 
-my @casez
+my $is_msw      = $^O eq 'MSWin32';
+my $why_skip    = 'chmod cannot grant write access on MSWin32';
+
+my @accept_casez
 = (
     {
         name    => 'same_owner: own directory, mode 0700 accepted'
@@ -42,7 +50,11 @@ my @casez
       , mode    => 0755
       , expect  => 1
     }
-  , {
+);
+
+my @reject_casez
+= (
+    {
         name    => 'same_owner: own directory, mode 0720 rejected'
       , mode    => 0720
       , expect  => 0
@@ -64,7 +76,8 @@ my @casez
     }
 );
 
-for my $case ( @casez )
+my $check_mode
+= sub( $case )
 {
     my ( $name, $mode, $expect ) = @{ $case }{ qw( name mode expect ) };
 
@@ -73,7 +86,18 @@ for my $case ( @casez )
     mkdir $dir or BAIL_OUT "Failed mkdir '$dir': $!";
     chmod $mode, $dir;
 
-    is scalar( () = $secure->filter_dirs( $dir ) ), $expect, $name;
+    is scalar( () = $secure->filter_dirs( $dir ) ), $expect, $name
+    or $is_msw
+    && diag join '' => qx{ icacls "$dir" 2>&1 }, qx{ whoami /user 2>&1 };
+};
+
+$_->$check_mode for @accept_casez;
+
+SKIP:
+{
+    skip $why_skip, scalar @reject_casez if $is_msw;
+
+    $_->$check_mode for @reject_casez;
 }
 
 ########################################################################

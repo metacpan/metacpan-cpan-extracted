@@ -66,7 +66,7 @@ Document-specific.
 use strict;
 use Carp                          ();
 use List::Util 1.33               ();
-use Params::Util 1.00             qw{_SCALAR0 _ARRAY0 _INSTANCE};
+use Params::SomeUtil 1.08         qw{_SCALAR0 _ARRAY0 _INSTANCE};
 use Digest::MD5                   ();
 use PPI::Util                     ();
 use PPI                           ();
@@ -76,7 +76,7 @@ use YAML::PP                      ();
 use overload 'bool' => \&PPI::Util::TRUE;
 use overload '""'   => 'content';
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 our ( $errstr, @ISA ) = ( "", "PPI::Node" );
 
@@ -252,7 +252,7 @@ sub new {
 		return $document if $document;
 
 	} else {
-		$class->_error("Unknown object or reference was passed to PPI::Document::new");
+		return $class->_error("Unknown object or reference was passed to PPI::Document::new");
 	}
 
 	# Pull and store the error from the lexer

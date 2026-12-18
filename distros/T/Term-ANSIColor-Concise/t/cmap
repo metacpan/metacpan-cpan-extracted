@@ -88,7 +88,7 @@ String printed before and after the tables.
 =item B<-M> I<package>, B<--package>=I<package>
 
 Package for color handling under C<Term::ANSIColor::Concise::>:
-C<ColorObject> or C<Color>.
+C<ColorObject> or C<Colouring>.
 
 =item B<-I> I<path>, B<--include>=I<path>
 
@@ -144,7 +144,7 @@ declare -A OPTS=(
     [      format | f :  # color FORMAT: hsl, rgb, lch, rgb-chart ]=hsl
     [ default-mod | D :  # MODIFIER used without --mods           ]="+r90%y50"
     [        mods | m @  # color MODIFIER (ex. +r90%y50)          ]=
-    [     package | M :  # color PACKAGE: ColorObject, Color      ]=
+    [     package | M :  # color PACKAGE: ColorObject, Colouring  ]=
     [      leader | L :  # STRING before the text of a sample     ]="██  "
     [               X @  # values of X                            ]=
     [               Y @  # values of Y                            ]=

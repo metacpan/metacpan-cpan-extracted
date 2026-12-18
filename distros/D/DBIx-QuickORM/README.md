@@ -640,42 +640,42 @@ Optional. The isolation level of outermost transactions. The default is
 
 ## multi\_statements => 1 | 0 | 'auto'
 
-Optional. Most code can leave this alone. It only matters on MySQL, Percona
-and MariaDB, where sending several SQL statements in one request saves round
+Optional, and off (`0`) by default. It only matters on MySQL, Percona and
+MariaDB, where sending several SQL statements in one request saves round
 trips. Other databases ignore it.
 
-When the dialect does not support `RETURNING`, this is used to read back the
-row in the same request as the write, saving round trips. It is also used to
-send `SET TRANSACTION` and `BEGIN` together when a root transaction starts.
+When it is on and the dialect does not support `RETURNING`, the row is read
+back in the same request as the write. Multi-statements are also used to send
+`SET TRANSACTION` and `BEGIN` together when a root transaction starts.
 ["SQL WITH SEVERAL STATEMENTS" in DBIx::QuickORM::Manual::Dialects](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ADialects#SQL-WITH-SEVERAL-STATEMENTS) explains
 multi-statements and the batch.
 
-Set it to `0` if your server, or a proxy in front of it, refuses
-multi-statement requests. Set it to `1` if you want the ORM to croak when
-they cannot be turned on.
+It is off by default because some connections have lost multi-statements
+partway through their life, after which every batch fails with a syntax error
+(["Connections that lose multi-statements" in DBIx::QuickORM::Manual::Dialects](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ADialects#Connections-that-lose-multi-statements)).
+Turn it on only where you know connections keep multi-statements for their
+whole life.
 
 - `1` - Croak if multi-statements cannot be turned on.
-- `0` - Do not turn them on. `maybe_enable_multi_statements()` can still turn them on for your own SQL. The `'batch'` entry of `read_back` is always skipped.
-- `'auto'` - Use them if the server allows them. If not, the `'batch'` entry of `read_back` is skipped. `'auto'` is the default when not provided.
-
-When `'auto'` is used as the default, the ORM warns the first time
-multi-statements cannot be turned on. Pass `'auto'` yourself to turn that warning off.
+- `0` - The default. Do not turn them on. `maybe_enable_multi_statements()` can still turn them on for your own SQL. The `'batch'` entry of `read_back` is always skipped.
+- `'auto'` - Use them if the server allows them. If not, the `'batch'` entry of `read_back` is skipped.
 
     my $orm = DBIx::QuickORM->new(
         credentials      => \%credentials,
-        multi_statements => 0,    # behind a proxy that refuses multi-statements
+        multi_statements => 'auto',    # read each written row back in the same request, where the server allows it
     );
 
-Reasons to turn it off:
+Reasons to leave it off:
 
 - A host or proxy refuses multi-statements, as Vitess and PlanetScale do.
 - [DBD::MariaDB](https://metacpan.org/pod/DBD%3A%3AMariaDB) is older than 1.23. Older releases cannot turn them on for a connected handle.
 - Your site's policy forbids multi-statements.
+- Connections on your deployment lose multi-statements, as described above.
 
 **NOTES:**
 
-1. The ORM turns multi-statements on for each connection it opens, then runs a small two-statement query to check that they work.
-2. Without multi-statements, each root transaction costs one more round trip. With the default `read_back` list, when the dialect does not support `RETURNING` for the write, the row is then read back with `'load_txn'`, which sends `BEGIN`, the write, the `SELECT` and `COMMIT` as separate requests.
+1. When the setting is `1` or `'auto'`, the ORM turns multi-statements on for each connection it opens, then runs a small two-statement query to check that they work.
+2. With multi-statements off, the default, each root transaction costs one more round trip. With the default `read_back` list, when the dialect does not support `RETURNING` for the write, the row is then read back with `'load_txn'`, which sends `BEGIN`, the write, the `SELECT` and `COMMIT` as separate requests.
 3. Under `'auto'`, the ORM checks again for each new connection, such as after a fork or a reconnect. If multi-statements do not work on a connection, the `'batch'` entry of `read_back` is skipped on that connection, even if other connections use it.
 4. With multi-statements on, SQL text you build by interpolating strings into `sql()`, `where()` text, or raw statements can carry more than one statement. Bound values cannot. ["SQL WITH SEVERAL STATEMENTS" in DBIx::QuickORM::Manual::Dialects](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ADialects#SQL-WITH-SEVERAL-STATEMENTS) says what each database does with such SQL.
 
@@ -789,7 +789,7 @@ Optional. Aggregate functions whose result keeps the field's type, like
 
 - $setting = $orm->multi\_statements
 
-    Returns the `multi_statements` setting, which is `1`, `0`, or `'auto'`. The default is `'auto'`.
+    Returns the `multi_statements` setting, which is `1`, `0`, or `'auto'`. The default is `0`.
 
 - $bool = $orm->maybe\_enable\_multi\_statements
 

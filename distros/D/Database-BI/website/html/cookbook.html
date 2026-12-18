@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cookbook &mdash; Database::BI</title>
-<meta name="description" content="Database::BI cookbook: worked examples from files to a finished canvas, starting with DMARC reports - who is spoofing your domain, from where, and how it changes over time.">
+<meta name="description" content="Database::BI cookbook: worked examples from files to a finished canvas, starting with DMARC reports - who is sending mail as your domain, from where, and how it changes over time.">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="cookbook.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Database::BI">
 <meta property="og:title" content="Cookbook &mdash; Database::BI">
-<meta property="og:description" content="Database::BI cookbook: worked examples from files to a finished canvas, starting with DMARC reports - who is spoofing your domain, from where, and how it changes over time.">
+<meta property="og:description" content="Database::BI cookbook: worked examples from files to a finished canvas, starting with DMARC reports - who is sending mail as your domain, from where, and how it changes over time.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -69,10 +69,25 @@
 </p>
 <p>
 	This example turns that folder into one canvas that answers three questions
-	&mdash; <strong>who</strong> is spoofing which of your domains,
-	<strong>where</strong> the spoofers are, and <strong>how it is changing</strong>
+	&mdash; <strong>who</strong> is sending mail as which of your domains,
+	<strong>where</strong> it comes from, and <strong>how it is changing</strong>
 	over time &mdash; and a few more besides.
 </p>
+
+<figure style="margin: 1.5rem 0">
+	<a href="../img/dmarc-canvas.png"><img src="../img/dmarc-canvas.png" width="2400" height="1697"
+		style="display: block; max-width: 100%; height: auto; border: 1px solid #ccc; background: #fff"
+		alt="A canvas titled DMARC: who is sending as us. A world map of where failing mail comes from, a treemap of the networks sending it, bar charts of messages by domain, by country and by day, a line of failing messages a day by reporter, a pie of what receivers did, two heatmaps of which network sent failing mail for which domain and on which days, and a table of the mail that passed."></a>
+	<figcaption>
+		The finished canvas, over about a month of reports, saved with
+		<strong>Save image</strong> in landscape mode. Select it to see it full size.
+		The <a href="#dmarc-recipe">recipe</a> in step 9 makes it, and
+		<a href="#dmarc-again">step 10</a> says how to make it again.
+		The names are the networks that own the sending addresses, not who sent
+		the mail: hosting companies rent servers to others, and forwarded mail
+		can fail these checks too.
+	</figcaption>
+</figure>
 
 <h3 id="dmarc-columns">1. The columns of a report</h3>
 <p>
@@ -134,7 +149,7 @@
 day    span(report_metadata_date_range_begin, '1d')</code></pre>
 <p>
 	<code>dmarc</code> is <code>fail</code> for mail that claimed your domain and
-	could not prove it: the spoofing. <code>day</code> turns the epoch seconds
+	could not prove it: usually spoofing. <code>day</code> turns the epoch seconds
 	into a date such as <code>2026-11-12</code>. Saved fields are filed under the
 	first report in the stack, so every view and canvas that starts from it has
 	them.
@@ -234,14 +249,14 @@ $csv-&gt;print(\*STDOUT, [ $_, @{$ip{$_}}{@cols[1 .. $#cols]} ]) for sort keys %
 	<thead><tr><th>Card</th><th>Kind</th><th>Columns</th><th>Filter</th></tr></thead>
 	<tbody>
 		<tr><td>Messages by domain, pass and fail</td><td>stacked</td><td>cat <code>identifiers_header_from</code>, series <code>dmarc</code>, value <code>row_count</code></td><td>&mdash;</td></tr>
-		<tr><td>Who spoofs which domain</td><td>heatmap</td><td>x <code>identifiers_header_from</code>, y <code>owner</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
-		<tr><td>Where the spoofing comes from</td><td>map</td><td>lat <code>latitude</code>, lon <code>longitude</code>, size <code>row_count</code>; country boundaries coloured by <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Failing mail by network and domain</td><td>heatmap</td><td>x <code>identifiers_header_from</code>, y <code>owner</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Where failing mail comes from</td><td>map</td><td>lat <code>latitude</code>, lon <code>longitude</code>, size <code>row_count</code>; country boundaries coloured by <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
 		<tr><td>Messages a day, pass and fail</td><td>stacked</td><td>cat <code>day</code>, series <code>dmarc</code>, value <code>row_count</code></td><td>&mdash;</td></tr>
-		<tr><td>Spoofed messages a day, by reporter</td><td>line</td><td>x <code>day</code>, y <code>row_count</code> (Sum), series <code>report_metadata_org_name</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
-		<tr><td>Networks sending as you</td><td>treemap</td><td>group <code>owner</code>, size <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
-		<tr><td>Spoofed messages by country</td><td>bar</td><td>cat <code>country</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Failing messages a day, by reporter</td><td>line</td><td>x <code>day</code>, y <code>row_count</code> (Sum), series <code>report_metadata_org_name</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Failing mail by network</td><td>treemap</td><td>group <code>owner</code>, size <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Failing messages by country</td><td>bar</td><td>cat <code>country</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
 		<tr><td>What receivers did with it</td><td>pie</td><td>cat <code>row_policy_evaluated_disposition</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
-		<tr><td>Campaigns and one-offs</td><td>heatmap</td><td>x <code>day</code>, y <code>owner</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
+		<tr><td>Failing mail by network and day</td><td>heatmap</td><td>x <code>day</code>, y <code>owner</code>, value <code>row_count</code></td><td><code>dmarc</code> = <code>fail</code></td></tr>
 		<tr><td>Mail that passed</td><td>table</td><td><code>day</code>, <code>report_metadata_org_name</code>, <code>row_source_ip</code>, <code>owner</code>, <code>city</code>, <code>row_count</code></td><td><code>dmarc</code> = <code>pass</code></td></tr>
 	</tbody>
 </table>
@@ -249,7 +264,7 @@ $csv-&gt;print(\*STDOUT, [ $_, @{$ip{$_}}{@cols[1 .. $#cols]} ]) for sort keys %
 <p>
 	Clicking a bar, a slice or a tile <a href="canvas.html#cross-filter">filters
 	every other card</a> to it: click a network in the treemap to see which
-	domains it forged, on which days, and where its servers are. The map&rsquo;s
+	domains its failing mail claimed, on which days, and where its servers are. The map&rsquo;s
 	country outlines come from OpenStreetMap
 	(<a href="charts.html#maps">Maps</a>), which is sent each marker&rsquo;s
 	rounded position, never the address.
@@ -286,11 +301,11 @@ $csv-&gt;print(\*STDOUT, [ $_, @{$ip{$_}}{@cols[1 .. $#cols]} ]) for sort keys %
 	handful of messages from a mail provider, on days you wrote to a list, is
 	probably that. Hundreds from cloud servers are not.</dd>
 	<dt>Is the policy doing its job?</dt>
-	<dd><em>What receivers did with it</em> is the share of spoofed mail
+	<dd><em>What receivers did with it</em> is the share of failing mail
 	quarantined or rejected. With <code>p=none</code> it is all
 	<code>none</code>: receivers report, but deliver. With <code>pct</code> below
 	100, only that share is acted on.</dd>
-	<dt>Campaigns and one-offs</dt>
+	<dt>Failing mail by network and day</dt>
 	<dd>A network with a run of days is a campaign; a single cell is a one-off.
 	Two reporters showing the same address on the same day are one run of mail
 	reaching both.</dd>
@@ -353,7 +368,8 @@ set dbip &quot;~/dbip&quot;
 # Every report in the folder, stacked into one table.
 data files &quot;$folder/*.xml&quot;
 
-# pass when the aligned DKIM or SPF check passed; fail is spoofing.
+# pass when the aligned DKIM or SPF check passed; fail could not prove
+# it is ours.
 field dmarc = if(row_policy_evaluated_dkim = &#x27;pass&#x27;, &#x27;pass&#x27;,
         if(row_policy_evaluated_spf = &#x27;pass&#x27;, &#x27;pass&#x27;, &#x27;fail&#x27;))
 field day = span(report_metadata_date_range_begin, &#x27;1d&#x27;)
@@ -378,14 +394,14 @@ canvas &quot;DMARC: who is sending as us&quot;
         value row_count
         width third
         height 2
-    heatmap &quot;Who spoofs which domain&quot;
+    heatmap &quot;Failing mail by network and domain&quot;
         x identifiers_header_from
         y owner
         value row_count
         where dmarc is fail
         width two-thirds
         height 2
-    map &quot;Where the spoofing comes from&quot;
+    map &quot;Where failing mail comes from&quot;
         latitude latitude
         longitude longitude
         size row_count
@@ -401,16 +417,16 @@ canvas &quot;DMARC: who is sending as us&quot;
         category day
         series dmarc
         value row_count
-    line &quot;Spoofed messages a day, by reporter&quot;
+    line &quot;Failing messages a day, by reporter&quot;
         x day
         y sum of row_count
         series report_metadata_org_name
         where dmarc is fail
-    treemap &quot;Networks sending as you&quot;
+    treemap &quot;Failing mail by network&quot;
         group owner
         value row_count
         where dmarc is fail
-    bar &quot;Spoofed messages by country&quot;
+    bar &quot;Failing messages by country&quot;
         category country
         value row_count
         where dmarc is fail
@@ -419,7 +435,7 @@ canvas &quot;DMARC: who is sending as us&quot;
         value row_count
         where dmarc is fail
         width third
-    heatmap &quot;Campaigns and one-offs&quot;
+    heatmap &quot;Failing mail by network and day&quot;
         x day
         y owner
         value row_count
@@ -432,11 +448,52 @@ canvas &quot;DMARC: who is sending as us&quot;
 <p>
 	To read another folder without changing the recipe, give the variable a
 	value: <code>bi-recipe --set folder=/srv/dmarc --set dbip=/srv/dbip dmarc.recipe</code>. To write
-	the spoofing rows to a file as well, add an export at the end:
+	the failing rows to a file as well, add an export at the end:
 </p>
-<pre><code>export &quot;spoofers.csv&quot; to &quot;~/reports&quot;
+<pre><code>export &quot;failing.csv&quot; to &quot;~/reports&quot;
     where dmarc is fail
     columns day, row_source_ip, owner, country, row_count</code></pre>
+
+<h3 id="dmarc-again">10. Making the picture again</h3>
+<p>
+	The canvas above has twelve cards, two saved fields and a lookup. Made by
+	hand, it is a long list of clicks that is easy to get slightly wrong the
+	second time. The recipe is that list written down: one short text file that
+	can be read, kept under version control, sent to someone else and run again.
+	It holds none of the report data, so it can be shared without the reports.
+</p>
+<p>To make the picture, on this computer or another:</p>
+<ol>
+	<li>Put the reports in <code>~/dmarc-archive</code> and DB-IP&rsquo;s two Lite
+	files in <code>~/dbip</code>.</li>
+	<li>Set <code>time_zone =&gt; 'UTC'</code> in <code>database_bi.conf</code>
+	(step 2). It is a setting of the server, so the recipe cannot set it.</li>
+	<li>Check the recipe, which changes nothing, then run it:
+<pre><code>bi-recipe --dry-run dmarc.recipe
+bi-recipe dmarc.recipe</code></pre></li>
+	<li>Open the canvas, click <strong>Save image</strong>, choose
+	<em>landscape mode</em> and save. The recipe lists the cards from top to
+	bottom; landscape mode deals them into the side-by-side columns you see
+	above. <code>bi-recipe</code> makes the canvas, not the picture, so this
+	step is by hand.</li>
+</ol>
+<p>What stays the same from run to run, and what changes:</p>
+<dl class="spec">
+	<dt>The cards</dt>
+	<dd>The same cards, columns, filters and sizes every time. The canvas is
+	updated in place, found by the recipe&rsquo;s name and its own, so links to it
+	keep working. A card you move or resize by hand goes back to the
+	recipe&rsquo;s place on the next run: to keep a change, make it in the recipe.</dd>
+	<dt>The numbers</dt>
+	<dd>They follow the reports in the folder. To get an old picture back, keep a
+	copy of that day&rsquo;s reports and point the recipe at it:
+	<code>bi-recipe --set folder=~/dmarc-2026-12 dmarc.recipe</code>.</dd>
+	<dt>Places and owners</dt>
+	<dd>They come from the newest DB-IP files in the folder, and addresses change
+	hands. Keep the old files too if the map must match exactly
+	(<code>--set dbip=...</code>). The map&rsquo;s background is drawn by
+	OpenStreetMap, and changes as that map does.</dd>
+</dl>
 
 </main>
 

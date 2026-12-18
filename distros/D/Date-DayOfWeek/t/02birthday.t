@@ -1,4 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN { use_ok( 'Date::DayOfWeek::Birthday' ); }
 
@@ -18,3 +20,4 @@ ok( birthday( 30, 4, 1777 ) eq "Wednesday's child is full of woe.",
 ok( birthday( 5, 10, 1991 ) eq "Saturday's child works hard for his living.",
     "Linux works hard for its living");
 
+done_testing();

@@ -1,0 +1,154 @@
+Revision history for Date::DayOfWeek (Date::Doomsday, Date::DayOfWeek::Birthday,
+Date::DayOfWeek::Nails, Date::DayOfWeek::Sneeze).
+
+1.30
+    - The repository and bug tracker links point at the new
+      rbowen/date-dayofweek repository.
+
+1.29
+    - Documentation rewritten: every function, the errors, the pre-1583 and
+      year 0 behavior, SEE ALSO. Dead link to the cmich.edu Doomsday page
+      removed (it now redirects to the university home page). Fixed typos
+      ("tha last day of January", the missing semicolon in the Sneeze
+      SYNOPSIS, Birthday listed twice in SEE ALSO and Sneeze never). Added a
+      short note on how the module computes doomsday.
+    - Added t/10synopsis.t: runs every SYNOPSIS example and podchecker.
+    - POD moved below the code in Date::DayOfWeek and Date::Doomsday.
+    - Versions: Date::Doomsday 1.16, Date::DayOfWeek 1.29,
+      Date::DayOfWeek::Birthday 1.44, ::Nails 1.54, ::Sneeze 1.44.
+
+1.28
+    - New: dayname() gives the weekday name (dayname(25, 10, 1971) is
+      "Monday"; dayname(3) is "Wednesday"). Export it on request.
+    - New: dayofweek(), dayname(), birthday(), nails() and sneeze() accept a
+      DateTime object, or any object with day, month and year methods, in
+      place of the three numbers. DateTime is never loaded by these modules,
+      so it stays optional.
+    - New: bin/dayofweek, a command line script. "dayofweek 25 10 1971" and
+      "dayofweek 1971-10-25" print Monday; --number prints 0 to 6;
+      --doomsday prints the weekday of doomsday; no arguments means today.
+      Installed through EXE_FILES.
+    - Makefile.PL: MIN_PERL_VERSION 5.006, EXE_FILES, test prerequisites.
+    - Added t/09features.t.
+    - Versions: Date::DayOfWeek 1.28. Other modules are unchanged.
+
+1.27
+    - License changed from the Artistic License to the Apache License 2.0:
+      LICENSE, a LICENSE section in the POD of every module, README, and
+      LICENSE => apache_2_0 in Makefile.PL. Copyright is 2001-2026 Rich
+      Bowen. Added t/08license.t.
+    - Versions: Date::Doomsday 1.15, Date::DayOfWeek 1.27,
+      Date::DayOfWeek::Birthday 1.43, ::Nails 1.53, ::Sneeze 1.43.
+
+1.26
+    - Tests only. t/05reference.t checks dayofweek against Sakamoto's formula
+      and a day count (every day 1580 to 2110, and the 1st, 14th and last day
+      of every month from year -4000 to 12000), against gmtime for 1902 to
+      2037, and against Python datetime for years 1 to 9999 when python3 is
+      installed. It also checks 1600, 1900, 2000, 2100 and the 1582 calendar
+      change. t/06rhymes.t checks all three rhymes word for word.
+      t/07hygiene.t checks that every test uses strict, warnings and
+      done_testing and is in MANIFEST. The old tests lost no_plan.
+    - Version: Date::DayOfWeek 1.26. Other modules are unchanged.
+
+1.25
+    - Bug fix: doomsday() with no argument asked localtime for the year and
+      forgot to add 1900, so it answered for the year 126 (and printed a
+      warning about 1583). It now uses the current year.
+    - Bug fix: doomsday(0) and dayofweek(1, 1, 0) silently used the current
+      year, because the code tested the year for truth. Year 0 is now year 0.
+    - Bad input now croaks with a message instead of returning a made-up
+      answer: a year that is not an integer, a month outside 1..12, a day
+      that is not a number, a missing argument, an explicit undef. Before,
+      dayofweek(1, 13, 2001) died with an array index warning, and
+      dayofweek('x', 1, 2001) returned 0 after a warning.
+    - Years before 1583 no longer print a warning. The answer was already the
+      proleptic Gregorian one, so the warning only got in the way. Years 0
+      and below work, with astronomical numbering (year 0 is 1 BCE). This is
+      documented.
+    - dayofweek() still does not check the day against the length of the
+      month, on purpose: Date::Passover passes day 31 to 35 of September and
+      fractional days. valid_date(), days_in_month() and is_leap() are new
+      and can be exported on request.
+    - birthday(), nails() and sneeze() with no arguments still mean today.
+      With arguments they now require a real date and croak on February 30.
+      Before, a 0 or empty argument quietly turned into today's date.
+    - Added t/04errors.t.
+    - Versions: Date::Doomsday 1.14, Date::DayOfWeek 1.25,
+      Date::DayOfWeek::Birthday 1.42, ::Nails 1.52, ::Sneeze 1.42.
+
+1.24
+    - Removed the CVS keywords (Header, Revision, Log) from every module.
+      Each module now has a plain $VERSION. The old Log history from
+      Date::DayOfWeek is at the bottom of this file.
+    - Added "use warnings" and replaced "use vars" with "our".
+    - Added t/03keywords.t, which fails if a CVS keyword comes back.
+    - Fixed the typo "puepoerts" in the Birthday documentation.
+    - Versions: Date::Doomsday 1.13, Date::DayOfWeek 1.24,
+      Date::DayOfWeek::Birthday 1.41, ::Nails 1.51, ::Sneeze 1.41. The CVS
+      revisions 1.4 and 1.5 are decimals, so the next numbers are 1.41 and
+      1.51.
+
+1.23
+    - Dropped the Date::Leapyear dependency. The leap year test is one line
+      of Perl.
+    - Makefile.PL: removed MY::postamble. It added a "predist" target that
+      ran cvs2cl to rebuild Changes from the CVS log. The CVS repository is
+      gone, so the target could only fail. Listed the real prerequisites and
+      added repository and bug tracker metadata.
+    - Added this Changes file.
+
+History from CVS
+----------------
+Copied from the Log block that was in Date::DayOfWeek, newest first. These are
+CVS revision numbers, not release numbers.
+
+Revision 1.22  2003/02/02 13:40:37  rbowen
+    Change link in documentation. Other minor cosmetic changes.
+
+Revision 1.21  2001/12/22 01:28:54  rbowen
+    Documentation updates.
+
+Revision 1.20  2001/10/10 02:35:07  rbowen
+    Bug reported by Francois Claveau.
+
+Revision 1.19  2001/08/25 21:28:14  rbowen
+    Moved files to lib directory
+    Removed 5.6 dependencies.
+
+Revision 1.18  2001/08/03 04:24:39  rbowen
+    Alter locations of modules - moved into Date subdir.
+    Added to MANIFEST
+    No longer reqiure 5.005_62. Not sure why that was there.
+
+Revision 1.17  2001/06/11 01:49:05  rbowen
+    Additional docs. Added Sneeze.pm
+
+Revision 1.16  2001/06/10 18:46:03  rbowen
+    Moved isleap functionality into Date::Leapyear. Added Birthday.pm and
+    Nails.pm as examples of the strange things that people believe - or
+    believed a few hundred years ago, with regard to days of the week.
+
+Revision 1.15  2001/06/06 02:29:14  rbowen
+    Added some more doomsday tests. Removed dayofweek tests that referred
+    to years before the Gregorian calendar. Extended the range of
+    Doomsday.pm indefinately into the future. And a small bug fix in
+    DayOfWeek.pm
+
+Revision 1.14  2001/06/06 01:41:45  rbowen
+    Made the calculation a little more elegant, if somewhat less
+    informative. Thanks for patch from Jerrad Pierce. Thanks for
+    various suggestions from David Pitts.
+
+Revision 1.13  2001/05/27 19:34:46  rbowen
+    Rearranged argument order. day month year makes more sense.
+
+Revision 1.12  2001/05/27 03:44:03  rbowen
+    Need to mod return value by 7.
+
+Revision 1.11  2001/05/27 03:41:31  rbowen
+    This seems to work on all the dates that I've tested it for. More testing is
+    needed.
+
+Revision 1.10  2001/05/27 03:13:57  rbowen
+    Add DayOfWeek to repository.

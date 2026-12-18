@@ -7,7 +7,7 @@ use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
 use Test2::Harness::Util::JSON qw/encode_json decode_json/;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Object::HashBase;
 

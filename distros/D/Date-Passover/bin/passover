@@ -1,0 +1,85 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use Date::Passover qw(:all);
+
+# passover [YEAR ...]
+#
+# Print the dates of Passover, Rosh Hashanah and the holidays that follow
+# from them, for each year given (default: this year).
+
+if ( grep { /^(?:-h|--help)$/ } @ARGV ) {
+    print "usage: passover [YEAR ...]\n",
+      "Print Purim, Passover, Shavuot, Rosh Hashanah, Yom Kippur, Sukkot\n",
+      "and Hanukkah for each Gregorian YEAR (1 to 9999).\n",
+      "With no year, uses the current year.\n";
+    exit 0;
+}
+
+my @years = @ARGV ? @ARGV : ( (localtime)[5] + 1900 );
+
+my $first = 1;
+for my $year (@years) {
+    print "\n" unless $first;
+    $first = 0;
+    unless ( eval { scalar passover($year); 1 } ) {
+        my $err = $@;
+        $err =~ s/ at \S+ line \d+\.?\n?\z//;
+        $err =~ s/\A\w+: //;
+        print STDERR "passover: $err\n";
+        exit 1;
+    }
+    my @rows = (
+        [ 'Purim',         scalar purim($year) ],
+        [ 'Passover',      scalar passover($year) ],
+        [ 'Shavuot',       scalar shavuot($year) ],
+        [ 'Rosh Hashanah', scalar roshhashanah($year) ],
+        [ 'Yom Kippur',    scalar yomkippur($year) ],
+        [ 'Sukkot',        scalar sukkot($year) ],
+        [ 'Hanukkah',      scalar hanukkah($year) ],
+    );
+    print "$year\n";
+    printf "  %-14s %s\n", $_->[0], day_string( $_->[1] ) for @rows;
+}
+
+sub day_string {
+    my $day   = shift;
+    my @names = qw(Sunday Monday Tuesday Wednesday Thursday Friday Saturday);
+    return $day->ymd . ' ' . $names[ $day->dow ];
+}
+
+__END__
+
+=head1 NAME
+
+passover - print the dates of Passover, Rosh Hashanah and related holidays
+
+=head1 SYNOPSIS
+
+  passover
+  passover 2027
+  passover 2026 2027 2028
+
+=head1 DESCRIPTION
+
+For each Gregorian year on the command line (the current year if there is
+none), prints the dates of Purim, Passover, Shavuot, Rosh Hashanah, Yom
+Kippur, Sukkot and Hanukkah, with the weekday. These are the civil dates
+of the first day of each holiday. Jewish holidays begin at sundown the
+evening before.
+
+A bad year (not an integer, or outside 1 to 9999) prints an error message
+and exits with status 1.
+
+=head1 SEE ALSO
+
+L<Date::Passover>
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0. See the F<LICENSE> file,
+or L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+=cut

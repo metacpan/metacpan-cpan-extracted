@@ -58,6 +58,13 @@ my $capture
 my $good    = $mkdir->( 'good', 0755 );
 my $bad     = $mkdir->( 'bad',  0777 );
 
+# chmod on MSWin32 only sets the read-only attribute, it cannot grant
+# write access: $bad is accepted there, so the reports of its
+# rejection are skipped.
+
+my $is_msw      = $^O eq 'MSWin32';
+my $why_skip    = 'chmod cannot grant write access on MSWin32';
+
 ########################################################################
 # silent by default
 ########################################################################
@@ -76,9 +83,14 @@ my $text = $capture->( sub { $secure->filter_dirs( $good, $bad ) } );
 like $text, qr{ \A File::Util::SecureDir: \s other_no_write $ }xm
 , 'verbose: the latch reports the filter name';
 
-like $text, qr{ ^ File::Util::SecureDir: \s other_no_write: \s reject
-                 \s '\Q$bad\E' $ }xm
-, 'verbose: a rejected directory is reported';
+SKIP:
+{
+    skip $why_skip, 1 if $is_msw;
+
+    like $text, qr{ ^ File::Util::SecureDir: \s other_no_write: \s reject
+                     \s '\Q$bad\E' $ }xm
+    , 'verbose: a rejected directory is reported';
+}
 
 unlike $text, qr{ accept }x, 'verbose: an accepted directory is not reported';
 
@@ -95,9 +107,14 @@ like $text, qr{ ^ File::Util::SecureDir: \s other_no_write: \s accept
                 \s '\Q$good\E' $ }xm
 , 'debug: an accepted directory is reported';
 
-like $text, qr{ ^ File::Util::SecureDir: \s other_no_write: \s reject
-                \s '\Q$bad\E' $ }xm
-, 'debug: a rejected directory is reported';
+SKIP:
+{
+    skip $why_skip, 1 if $is_msw;
+
+    like $text, qr{ ^ File::Util::SecureDir: \s other_no_write: \s reject
+                    \s '\Q$bad\E' $ }xm
+    , 'debug: a rejected directory is reported';
+}
 
 {
     no warnings 'once';

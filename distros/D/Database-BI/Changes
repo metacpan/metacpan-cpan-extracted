@@ -1,5 +1,50 @@
 Revision history for Database-BI
 
+0.027.0	Thu Dec 17 09:10:20 AM EST 2026
+	[ Security ]
+	- bi-alert refuses a canvas whose table: dataset names a path, so it
+	  cannot read a file outside the data folder.
+	- With file_roots set, remote files (/../host/...) are refused.  They were
+	  opened over SFTP, which could reach files outside those folders.
+	- A lookup file in the temporary folder is read only if it belongs to the
+	  account the server runs as.
+	- A downloaded CSV puts an apostrophe before a cell that a spreadsheet
+	  would run as a formula.  Numbers, and files saved on the server, are
+	  unchanged.
+	[ Enhancements ]
+	- Save image has a landscape mode: the cards are dealt into side-by-side
+	  columns so the picture is wider than tall, instead of one long column.
+	  The original, as on screen, is now called portrait mode.
+	- Recipes: a Copy button puts the recipe on the clipboard.
+	[ Bug fixes ]
+	- A very long run of spaces in an alert's "suppress" time no longer keeps
+	  the server busy for minutes.
+	- An alert "suppress" time too large to be a number is refused, instead of
+	  silencing the alert for ever.
+	- bi-alert with an empty --notify-cmd says so and records nothing, instead of
+	  reporting the alert as sent.
+	- A store file removed while it was being replaced is no longer left with no
+	  permissions.
+	- A date written in another script's digits is left as text; it could be
+	  read as 0000-00-00, as year 0, or as a day in 1970.
+	- An alert whose message could not be flushed to a full disc is no longer
+	  recorded as announced.
+	- year(), month(), day(), quarter() and month_name() give nothing for a date
+	  that does not exist, such as 2026-13-10 or 2026-02-29, as week() and
+	  weekday() already did.
+	- Recipes: the Load a file button now looks like Check and Run.
+	- Canvases: so does the Import canvas button.
+	- Save image on a tall or wide canvas no longer gives a blank or striped
+	  picture: it is made in memory rather than on the graphics card, kept
+	  to a size every browser can draw, and drawn again smaller if the
+	  browser still hands back an empty one.
+	- A heatmap's dates and numbers are now in order along both axes.  They
+	  were in the order the rows first named them, so a date only one file
+	  held could come after the newest.
+	- bi-alert now reads SQLite, XLSX, JSON and other files properly.  It
+	  read every file as comma-separated text, so it could raise an alert, or
+	  give an all-clear, from the wrong rows.
+
 0.026.1	Mon Dec 14 07:31:35 AM EST 2026
 	[ Tests ]
 	- The CodeQL4Perl baseline now accepts three findings in t/function.t:

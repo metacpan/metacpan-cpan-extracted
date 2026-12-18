@@ -17,7 +17,7 @@ use Test2::Harness::Util::JSON qw/encode_json/;
 
 use Test2::Harness::Util qw/mod2file/;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use parent 'Test2::Harness::Renderer';
 use Test2::Harness::Util::HashBase qw{

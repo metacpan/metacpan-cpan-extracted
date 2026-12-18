@@ -17,6 +17,7 @@ t/15-same_owner-mode.t
 t/18-verbose-output.t
 t/20-parse_sd.t
 t/21-choose_sid.t
+t/22-judge_sd.t
 t/30-win32-process-sid.t
 t/31-win32-same_owner.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

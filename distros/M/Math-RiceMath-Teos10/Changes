@@ -1,0 +1,12 @@
+Revision history for Math::RiceMath::Teos10
+
+v0.1.2  2026-12-14
+    - The version follows the Rust crate 0.1.2. No change to the functions.
+
+v0.1.1  2026-12-14
+    - Use the strict version string v0.1.1.
+    - Find the C library on Linux (.so), macOS (.dylib) and Windows (.dll).
+    - Search RICEMATH_TEOS10_LIB, Alien::RiceMath, the share directory,
+      FFI::CheckLib, system directories and target/release in that order.
+    - Add full CPAN metadata, README.md, LICENSE and Changes.
+    - Make the tests work in an unpacked tarball outside the repository.

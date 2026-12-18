@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MySQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 use DBI();
 
@@ -641,6 +641,10 @@ The statement adds C<NO_AUTO_VALUE_ON_ZERO> to the session's C<sql_mode> and kee
 
 C<init_session()> also records the process that owns the handle, for C<release_inherited()>.
 
+=item 4.
+
+C<init_session()> sets DBD::MariaDB's C<mariadb_auto_reconnect> to 0, even if you turned it on. The ORM reconnects through C<ping_after> and C<reconnect()> instead, so every new session gets the setup above.
+
 =back
 
 =back
@@ -652,6 +656,9 @@ sub init_session {
     my ($dbh, $time_zone) = @_;
 
     $dbh->{private_DBIx_QuickORM_pid} = $$;
+
+    # The ORM reconnects through ping_after and reconnect(). The driver's own reconnect would silently lose this setup.
+    $dbh->{mariadb_auto_reconnect} = 0;
 
     $time_zone = '+00:00' if $time_zone eq 'UTC';
     return $dbh->do('SET NAMES utf8mb4, time_zone = ' . $dbh->quote($time_zone) . ", sql_mode = CONCAT_WS(',', NULLIF(\@\@session.sql_mode, ''), 'NO_AUTO_VALUE_ON_ZERO')");

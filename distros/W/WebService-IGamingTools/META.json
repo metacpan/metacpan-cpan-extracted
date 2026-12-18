@@ -1,0 +1,80 @@
+{
+   "abstract" : "Perl client for the iGaming Tools data API on online slots, studios, regulators and news",
+   "author" : [
+      "iGaming Tools <hello@i-gaming.tools>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "WebService-IGamingTools",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "t",
+         "xt"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Test::Pod" : "1.22"
+         }
+      },
+      "runtime" : {
+         "recommends" : {
+            "URI::Escape" : "0"
+         },
+         "requires" : {
+            "Carp" : "0",
+            "HTTP::Tiny" : "0.025",
+            "IO::Socket::SSL" : "1.42",
+            "JSON::PP" : "2.27",
+            "Net::SSLeay" : "1.49",
+            "Scalar::Util" : "0",
+            "constant" : "0",
+            "overload" : "0",
+            "perl" : "5.014",
+            "strict" : "0",
+            "warnings" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "FindBin" : "0",
+            "Test::More" : "0.88",
+            "lib" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/igamingtools/igaming-tools-perl/issues"
+      },
+      "homepage" : "https://i-gaming.tools/",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/igamingtools/igaming-tools-perl.git",
+         "web" : "https://github.com/igamingtools/igaming-tools-perl"
+      }
+   },
+   "version" : "0.01",
+   "x_serialization_backend" : "JSON::PP version 4.16"
+}

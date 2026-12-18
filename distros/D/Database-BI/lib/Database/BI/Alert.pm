@@ -3,7 +3,7 @@ package Database::BI::Alert;
 use strict;
 use warnings;
 
-our $VERSION = '0.026.1';
+our $VERSION = '0.027.0';
 
 use Carp qw(croak);
 use Exporter qw(import);
@@ -149,15 +149,19 @@ sub measure_results {
 		my $alias = $m->{as}   // $m->{alias}  // "${col}_${fn}";
 		next unless length $alias;
 
-		my @vals = map { ref $_ eq 'HASH' ? $_->{$col} : undef } @$records;
-
+		# Counting rows reads no cell, so no list of values is built for it
 		if ($fn eq 'count') {
 			$results{$alias} = scalar @$records;
 		} elsif ($fn eq 'count_distinct') {
 			my %seen;
-			$results{$alias} = scalar grep { !$seen{$_ // ''}++ } @vals;
+			$seen{ (ref $_ eq 'HASH' ? $_->{$col} : undef) // '' } = undef for @$records;
+			$results{$alias} = scalar keys %seen;
 		} else {
-			my @nums = grep { defined $_ && looks_like_number($_) } @vals;
+			my @nums;
+			for my $row (@$records) {
+				my $v = ref $row eq 'HASH' ? $row->{$col} : undef;
+				push @nums, $v if defined $v && looks_like_number($v);
+			}
 			if ($fn eq 'sum') {
 				$results{$alias} = @nums ? sum(@nums) : 0;
 			} elsif ($fn eq 'avg') {
@@ -289,28 +293,74 @@ sub evaluate {
 
     my $seconds = parse_duration('6h');
 
-C<30>, C<30s>, C<15m>, C<6h>, C<2d>, C<1w>; a bare number is seconds.  Anything
-else is undef.
+Purpose: turns a length of time, as a person writes it, into seconds.
+
+C<30>, C<30s>, C<15m>, C<6h>, C<2d>, C<1w>; a bare number is seconds.  The unit
+may be upper case (C<6H>), may follow the number after white space (C<6 h>), and
+white space may surround the whole text.  The number may have a fraction
+(C<1.5h> is 5400), and may be zero.  Anything else is undef: no text, no
+number, one too large to be finite, a sign (C<-5m>), an exponent (C<1e3>), a unit that is not one of
+C<s m h d w>, more than one unit (C<5m 5s>), and digits of another script
+(Arabic-Indic or fullwidth digits), which perl would read as 0.
+
+The number is digits, optionally a point and more digits (C<0>, C<007>, C<1.5>
+and C<0.0000001> are numbers; C<1.>, C<.5> and C<1e3> are not).  The result is
+finite: the largest number accepted as seconds has 308 digits, and 309 is undef;
+with C<w> it is 302 digits, and 303 is undef.  Letters, marks, emoji and
+right-to-left controls anywhere in the text make it undef; nothing is read by
+character count, so no text can make it fail.
+
+Time taken is linear in the length of C<$text>, however much of it is white
+space.
 
 =head3 API SPECIFICATION
 
 =head4 INPUT
 
-    $text : string
+    $text : string | undef   # the only argument
 
 =head4 OUTPUT
 
-Seconds, or undef.
+    number | undef           # seconds; undef when $text is not a length of time
+
+=head3 SIDE EFFECTS
+
+None.  It changes no global variable and sets no timer.
+
+=head3 EXAMPLE
+
+    parse_duration('6h');      # 21600
+    parse_duration(' 1.5 H '); # 5400
+    parse_duration('-5m');     # undef
+
+=head3 FORMAL SPECIFICATION
+
+    parse_duration : String -> (R | {undef})
+    for t matching  ws* n ws* [u ws*] ws*  with n in [0-9]+ (. [0-9]+)?,
+      u in {s,m,h,d,w} (either case), parse_duration(t) = n * seconds(u)
+      with seconds(none) = seconds(s) = 1; for every other t it is undef
 
 =cut
 
 sub parse_duration {
 	my $text = shift;
 	return undef unless defined $text && length $text;
-	my ($value, $unit) = $text =~ /\A\s*([0-9]+(?:\.[0-9]+)?)\s*([smhdw]?)\s*\z/i;
+	# The white space runs are possessive (*+): with an optional unit between
+	# them, two ordinary ones tried every way of sharing a long run, and the
+	# time grew with the square of its length.
+	my ($value, $unit) = $text =~ /
+		\A \s*+
+		( [0-9]+ (?: \. [0-9]+ )? )		# the number
+		\s*+
+		(?: ( [smhdw] ) \s*+ )?		# the unit, seconds if none
+		\z
+	/xi;
 	return undef unless defined $value;
 	my %seconds = ('' => 1, s => 1, m => 60, h => 3_600, d => 86_400, w => 604_800);
-	return $value * $seconds{ lc $unit } + 0;
+	my $total = $value * $seconds{ lc($unit // '') } + 0;
+	# A number too large to hold is infinite: a suppress time of that would
+	# silence an alert for ever, so it is no duration.
+	return $total < 9**9**9 ? $total : undef;
 }
 
 =head2 iso
@@ -483,11 +533,18 @@ C<timeout> (seconds, default none) kills a command that does not finish.
 sub deliver {
 	my %a = @_;
 	local ($@, $!);
+	# No command is no delivery: "sh -c ''" succeeds, which would record an alert
+	# nobody was sent as announced.
+	return (0, 'no delivery command was given') unless defined $a{command} && length $a{command};
 	my ($fh, $file) = eval { tempfile(DIR => File::Spec->tmpdir, UNLINK => 0) };
 	return (0, 'cannot write a message file: ' . ($@ || $!)) unless $fh;
-	my $written = print {$fh} $a{message};
-	close $fh;
-	unless ($written) {
+	my $written = print {$fh} $a{message} // '';
+
+	# A short message waits in the buffer, so a full disc shows only when close
+	# flushes it: both results count, or the command would read a message that
+	# was never written and the alert be recorded as announced.
+	my $closed = close $fh;
+	unless ($written && $closed) {
 		my $why = $!;
 		unlink $file;
 		return (0, "cannot write the message to '$file': $why");
@@ -555,6 +612,56 @@ sub check_for {
 	my ($t) = @_;
 	return { alias => $t->{measure}, op => $t->{op}, value => $t->{value} };
 }
+
+=head1 STATE DIAGRAM
+
+One alert is one analysis and threshold pair.  Its state is what the state
+file holds about it, read against the clock, so it has three states and no
+field of its own:
+
+=over 4
+
+=item CLEAR
+
+The state file has no entry for it: it has never crossed, or it crossed and
+cleared since.
+
+=item HELD
+
+It has an entry, and the suppress period since C<last_alert> is still running.
+A crossing now is reported as suppressed and tells nobody.
+
+=item STALE
+
+It has an entry, and the period is over (or there is no period).  A crossing
+now is announced again.
+
+=back
+
+Every transition below is made by one call to C<evaluate>, except the one made
+by time alone.  C<evaluate> is given the clock, so the tests warp it by
+passing C<now>.
+
+    CLEAR --[limit crossed]--> HELD
+    CLEAR --[limit crossed, no period]--> STALE
+    CLEAR --[limit crossed, keep off]--> CLEAR
+    CLEAR --[limit not crossed]--> CLEAR
+    HELD  --[limit crossed, period running]--> HELD
+    HELD  --[period elapses]--> STALE
+    HELD  --[limit not crossed]--> CLEAR
+    STALE --[limit crossed]--> HELD
+    STALE --[limit crossed, no period]--> STALE
+    STALE --[limit not crossed]--> CLEAR
+
+Side effects: C<limit crossed> from CLEAR or STALE announces (a C<crossings>
+line) and writes the entry; from HELD it adds a C<THRESHOLD SUPPRESSED> line
+and changes nothing.  C<limit not crossed> from HELD or STALE removes the
+entry and says C<THRESHOLD CLEARED>, or, with C<recovery>, announces
+C<THRESHOLD RECOVERED> once; from CLEAR it says only that the threshold is not
+crossed.  The entry keeps its C<since> time through repeated announcements.
+
+An operator that is not one of the six is not a transition: C<evaluate> croaks
+before it reads or changes any state.
 
 =head1 AUTHOR
 

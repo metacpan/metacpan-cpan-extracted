@@ -51,10 +51,10 @@ use File::Spec       ();
 use File::Path       ();
 use Storable 2.17    ();
 use Digest::MD5 2.35 ();
-use Params::Util     qw{_INSTANCE _SCALAR};
+use Params::SomeUtil qw{_INSTANCE _SCALAR};
 use PPI::Document    ();
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 use constant VMS => !! ( $^O eq 'VMS' );
 

@@ -2,7 +2,7 @@ package App::Yath::Plugin::YathUIDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Test2::Harness::UI::Util qw/config_from_settings/;
 use Test2::Harness::Util::JSON qw/decode_json/;
@@ -187,6 +187,12 @@ option_group {prefix => 'yathui-db', category => "YathUI Options"} => sub {
     option legacy_uuid_lookup => (
         type        => 'b',
         description => 'When an id from outside matches nothing, look it up again as an older MySQL install showed it (default: on for MariaDB DSNs)',
+        default     => sub { undef },
+    );
+
+    option multi_statements => (
+        type        => 'b',
+        description => 'Send each write and the read-back of its row in one request on MySQL, MariaDB, and Percona, saving round trips (default: off)',
         default     => sub { undef },
     );
 };
@@ -514,6 +520,17 @@ If a run id given to yath, such as to C<--rerun>, matches nothing, look it
 up again as an older MySQL install of the UI showed it. The default is on
 for C<dbi:MariaDB:> DSNs and off for the others. Turn it off once no ids
 from before the upgrade are in use (L<Test2::Harness::UI::Manual::Upgrading>).
+
+=item --[no-]yathui-db-multi-statements
+
+Turns on multi-statements for MySQL, MariaDB, and Percona. Each write and the
+read-back of its row then go to the server in one request, saving round
+trips. The default is off. When it is on, connecting fails if the server
+refuses multi-statements.
+
+On some deployments, connections have lost multi-statements after a few
+hours. From then on, every write failed with an SQL syntax error near
+C<BEGIN>. If you see those errors, turn this option off.
 
 =back
 

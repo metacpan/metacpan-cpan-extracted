@@ -2,7 +2,7 @@ package DBIx::QuickORM::Map;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed/;

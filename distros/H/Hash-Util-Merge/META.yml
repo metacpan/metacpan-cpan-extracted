@@ -1,17 +1,20 @@
 ---
 abstract: 'utility functions for merging hashes'
 author:
-  - 'Robert Rothenberg <rrwo@cpan.org>'
+  - 'Robert Rothenberg <perl@rhizomnic.com>'
 build_requires:
   ExtUtils::MakeMaker: '7.22'
   File::Spec: '0'
+  Hash::Util: '0'
+  IO::Handle: '0'
+  IPC::Open3: '0'
   Module::Metadata: '1.000015'
   Test2::V0: '0'
   Test::More: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
-generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150011'
+generated_by: 'Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150015'
 keywords:
   - hash
   - merge
@@ -26,7 +29,7 @@ name: Hash-Util-Merge
 provides:
   Hash::Util::Merge:
     file: lib/Hash/Util/Merge.pm
-    version: v0.3.0
+    version: v0.3.1
 requires:
   Exporter: '5.57'
   List::Util: '1.45'
@@ -35,12 +38,13 @@ requires:
   strict: '0'
   warnings: '0'
 resources:
+  Security_contact: https://github.com/robrwo/Hash-Util-Merge/security/advisories
   bugtracker: https://github.com/robrwo/Hash-Util-Merge/issues
   repository: git://github.com/robrwo/Hash-Util-Merge.git
-version: v0.3.0
+version: v0.3.1
 x_authority: cpan:RRWO
 x_contributors:
   - 'Mohammad S Anwar <mohammad.anwar@yahoo.com>'
-x_generated_by_perl: v5.40.2
-x_serialization_backend: 'YAML::Tiny version 1.76'
+x_generated_by_perl: v5.42.1
+x_serialization_backend: 'YAML::Tiny version 1.78'
 x_spdx_expression: Artistic-2.0

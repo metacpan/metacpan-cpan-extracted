@@ -1,7 +1,7 @@
 package Dancer::Continuation::Route::Templated;
 our $AUTHORITY = 'cpan:SUKRIA';
 # ABSTRACT: Internal Dancer exception class
-$Dancer::Continuation::Route::Templated::VERSION = '1.3522';
+$Dancer::Continuation::Route::Templated::VERSION = '1.3523';
 use strict;
 use warnings;
 use Carp;
@@ -22,7 +22,7 @@ Dancer::Continuation::Route::Templated - Internal Dancer exception class
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 AUTHOR
 

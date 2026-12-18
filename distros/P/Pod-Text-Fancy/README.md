@@ -6,17 +6,13 @@ Pod::Text::Fancy - Format POD for the terminal, with Japanese line breaking and 
 # SYNOPSIS
 
     perldoc -o fancy Some::Module
-
-    PERLDOC="-o fancy" perldoc Some::Module
-    PERLDOC="-o fancy -w theme:none" perldoc Some::Module
-    PERLDOC="-o fancy -w theme:dark" perldoc Some::Module
     perldoc -o fancy -w base:RebeccaPurple Some::Module
-    perldoc -o fancy -w base:RebeccaPurple -w wall Some::Module
-    perldoc -o fancy -w theme:dark -w base:RebeccaPurple Some::Module
-    perldoc -o fancy -w 'colormap:head1=${base}DU' Some::Module
+
+    # in multiple columns
+    MANWIDTH=80 MANPAGER=nup PERLDOC=-ofancy perldoc perljp
 
     use Pod::Text::Fancy;
-    my $parser = Pod::Text::Fancy->new(width => 80, theme => 'dark');
+    my $parser = Pod::Text::Fancy->new(width => 80, mode => 'dark');
     $parser->parse_from_file('file.pod');
 
 # DESCRIPTION
@@ -57,12 +53,14 @@ It differs from Pod::Text in the following.
     The output is decorated by a theme.  The default theme `quiet` uses
     no color: `=head1`, `=head2` and `B<>` text are bold,
     `=head3`, `=head4` and `I<>` text are italic,
-    `C<>` text and verbatim paragraphs are on light gray, and links
-    are underlined.  It uses a color when option **base** is given.
-    Themes `light` and `dark`, for light and dark terminals, use a base
-    color for headings, like [App::mdee](https://metacpan.org/pod/App%3A%3Amdee), and its tint for backgrounds.
-    Theme `none` does not decorate, and the output looks the same as that
-    of Pod::Text except for the above.
+    `C<>` text and verbatim paragraphs are on gray, and links
+    are underlined.  When option **base** is given, it uses the color for
+    headings, like [App::mdee](https://metacpan.org/pod/App%3A%3Amdee), and its tint for backgrounds.  Theme
+    `none` does not decorate, and the output looks the same as that of
+    Pod::Text except for the above.
+
+    The colors are for a light or a dark terminal, by option **mode**, which
+    follows the background of the terminal by default.
 
     The background of a verbatim paragraph starts one column before the
     smallest indent of its lines.  The text is not moved.
@@ -70,16 +68,18 @@ It differs from Pod::Text in the following.
 # MULTI-COLUMN VIEW
 
 Use [nup](https://metacpan.org/pod/App%3A%3Anup) as the pager to read a long document in multiple
-columns on a wide terminal:
+columns on a wide terminal.  These settings give a display like the
+screenshot above:
 
+    export PERLDOC='-o fancy -w base:RebeccaPurple'
     export MANWIDTH=80
     export MANPAGER='nup -AL --runlen=0'
-    perldoc -o fancy Some::Module
+    perldoc perljp
 
-These variables are used by [man(1)](http://man.he.net/man1/man) too.  Option **-L** puts all the
-pages in one row, which is scrolled sideways, and **-A** disables pages
-when the terminal has room for only one column.  **--runlen=0** is given
-because lines are already folded by this module.
+`MANWIDTH` and `MANPAGER` are used by [man(1)](http://man.he.net/man1/man) too.  Option **-L**
+puts all the pages in one row, which is scrolled sideways, and **-A**
+disables pages when the terminal has room for only one column.
+**--runlen=0** is given because lines are already folded by this module.
 
 `MANWIDTH` is necessary, because the default is the width of the whole
 terminal, not of a column.  A line may exceed it by up to 4 columns.  If
@@ -92,44 +92,53 @@ which keeps the columns aligned with the edge of the screen when
 scrolled sideways, and shows the whole page that has a match when
 searched.  See ["LESS INTEGRATION" in App::nup](https://metacpan.org/pod/App%3A%3Anup#LESS-INTEGRATION).
 
-When perldoc is run by **nup**, its output is not a terminal, so give
-`-w theme` to decorate it:
-
-    nup -L perldoc -o fancy -w theme:quiet Some::Module
-
 # OPTIONS
 
 In addition to the options of [Pod::Text](https://metacpan.org/pod/Pod%3A%3AText), the following are accepted.
-With [perldoc](https://metacpan.org/pod/perldoc), give them by the **-w** option, as in `-w theme:dark`.
+With [perldoc](https://metacpan.org/pod/perldoc), give them by the **-w** option, as in `-w mode:dark`.
 
-- **theme** => `quiet` | `light` | `dark` | `none`
+- **theme** => `quiet` | `none`
 
     Theme of decoration.  Default is `quiet`.  An unknown theme is an
     error.
+
+- **mode** => `light` | `dark`
+
+    Colors for a light or a dark terminal.  By default, it is `dark` when
+    the luminance of `TERM_BGCOLOR` is less than 50, and `light`
+    otherwise, or when `TERM_BGCOLOR` is not set or not understood.
+    `TERM_BGCOLOR` is a full color of [Term::ANSIColor::Concise](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise), such as
+    `#RRGGBB`, `#RGB` or `rgb(R,G,B)`, and the luminance is that of
+    [Term::ANSIColor::Concise::Color](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3AColor).  It can be set by
+    [Getopt::EX::termcolor](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3Atermcolor):
+
+        export TERM_BGCOLOR=`perl -MGetopt::EX::termcolor=bgcolor -e bgcolor`
+
+    An unknown mode is an error.
 
 - **base** => _color_
 
     Base color.  Headings are in this color, and `C<>` text and
     verbatim paragraphs have the same background of its tint.  Links have an
-    underline of this color, if the terminal supports it.  Default is
-    `RoyalBlue` in themes `light` and `dark`, and none in theme `quiet`.
+    underline of this color, if the terminal supports it.  Default is none.
+    Without it, the background of `C<>` text and verbatim
+    paragraphs is light gray, or dark gray in mode `dark`.
 
     On a terminal without 24bit color, the tint is the palest of the 256
-    colors other than white, or dark gray in theme `dark`.  24bit color is
+    colors other than white, or dark gray in mode `dark`.  24bit color is
     used when `COLORTERM` is `truecolor`; see
     ["ENVIRONMENT" in Term::ANSIColor::Concise](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise#ENVIRONMENT).
 
-    A color name, such as `RebeccaPurple`, is adjusted to the brightness for the
-    theme (`=y50` for quiet, `=y45` for light and `=y65` for dark).
-    Anything else, such as `<RebeccaPurple>=y40`, is used as is in
+    A color name, such as `RebeccaPurple`, is adjusted to the brightness
+    for the mode (`=y45` for light and `=y65` for dark).  Anything else,
+    such as `<RebeccaPurple>=y40`, is used as is in
     [Term::ANSIColor::Concise](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise) notation.  An invalid color is an error.
 
 - **wall** => _bool_
 
-    Paint the background of the whole page with a tint of the base color, or
-    with light gray in theme `quiet` without **base**.  Default is false.
-    With perldoc, give `-w wall`.  Label `wall` in **colormap** works without
-    this option.
+    Paint the background of the whole page with a tint of the base color,
+    or with gray without **base**.  Default is false.  With perldoc, give
+    `-w wall`.  Label `wall` in **colormap** works without this option.
 
 - **colormap** => { _label_ => _spec_, ... }
 
@@ -138,35 +147,41 @@ With [perldoc](https://metacpan.org/pod/perldoc), give them by the **-w** option
     which can be repeated.  An empty spec means no decoration.  An unknown
     label is an error.  Theme `none` ignores the colormap.
 
-    These are the specs of the themes:
+    These are the specs of theme `quiet`.  Without **base**:
 
-        label      quiet   light                dark
-        -----      -----   -----                ----
-        head1      D       ${base}D             ${base}D
-        head2      D       ${base}D             ${base}D
-        head3      I       ${base}              ${base}
-        head4      I       ${base}I             ${base}I
-        bold       D       D                    D
-        italic     I       I                    I
-        code       (1)     L00/${tint}          L25/${tint}
-        file               I                    I
-        verbatim   (2)     /${tint};E           /${tint};E
-        link       U       U_${base}            U_${base}
-        wall       (3)     /${base}*s50=l97     /${base}*s25=l10
+        label      light          dark
+        -----      -----          ----
+        head1      D              D
+        head2      D              D
+        head3      I              I
+        head4      I              I
+        bold       D              D
+        italic     I              I
+        code       K/${tint}      L25/${tint}
+        file
+        verbatim   K/${tint};E    /${tint};E
+        link       U              U
+        wall       K/<gray97>     /L00
 
-        ${tint}    L24     ${base}*s50=l93      ${base}*s25=l16
+        ${tint}    L24            L04
 
-        (1) K/${tint}  (2) K/${tint};E  (3) K/<gray97>
+    With **base**:
 
-    When **base** is given, theme `quiet` uses these instead:
+        label      light                dark
+        -----      -----                ----
+        head1      ${base}D             ${base}D
+        head2      ${base}D             ${base}D
+        head3      ${base}              ${base}
+        head4      ${base}I             ${base}I
+        bold       D                    D
+        italic     I                    I
+        code       L00/${tint}          L25/${tint}
+        file       I                    I
+        verbatim   /${tint};E           /${tint};E
+        link       U_${base}            U_${base}
+        wall       /${base}*s50=l97     /${base}*s25=l10
 
-        head1      ${base}D
-        head2      ${base}D
-        head3      ${base}I
-        head4      ${base}I
-        link       U_${base}
-        wall       K/${base}*s50=l97
-        ${tint}    ${base}*s50=l93
+        ${tint}    ${base}*s50=l93      ${base}*s25=l19
 
     `link` is the text of `L<>`.
 
@@ -206,9 +221,9 @@ Modifiers are applied from left to right.  So these specs are read as:
     ${base}D            bold, in the base color
     U_${base}           underline in the base color
     /${tint};E          on the tint, painted to the end of line
-    K/${base}*s50=l97   black, on the base color with a half of
-                        saturation and the lightness of 97, that is
-                        almost white with a slight hue of it
+    /${base}*s50=l97    on the base color with a half of saturation
+                        and the lightness of 97, that is almost
+                        white with a slight hue of it
 
 On the command line, quote them from the shell:
 

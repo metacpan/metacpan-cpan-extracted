@@ -103,6 +103,7 @@ subtest init_session => sub {
     $D->init_session($dbh, 'UTC');
     is($sql,                              ["SET NAMES utf8mb4, time_zone = '+00:00', sql_mode = CONCAT_WS(',', NULLIF(\@\@session.sql_mode, ''), 'NO_AUTO_VALUE_ON_ZERO')"], "utf8mb4, UTC as an offset, and NO_AUTO_VALUE_ON_ZERO, in one statement");
     is($dbh->{private_DBIx_QuickORM_pid}, $$,                                                                                                                                "Records the owning pid");
+    is($dbh->{mariadb_auto_reconnect},    0,                                                                                                                                 "Turns the driver's auto-reconnect off");
 
     ($dbh, $sql) = fake_dbh();
     $D->init_session($dbh, 'Europe/Paris');

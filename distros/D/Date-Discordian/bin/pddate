@@ -1,0 +1,110 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+
+use Date::Discordian;
+
+# pddate - print the Discordian date, like ddate(1), in Perl.
+#
+#   pddate                       today, in this computer's time zone
+#   pddate DAY MONTH YEAR        a Gregorian date
+#   pddate +FORMAT [DAY MONTH YEAR]
+#
+# The format codes are those of Date::Discordian's format() method.
+
+my $TODAY_FORMAT = 'Today is %{%A, the %e day of %B%} in the YOLD %Y%N%nCelebrate %H';
+my $DATE_FORMAT  = '%{%A, %B %d%}, %Y YOLD';
+
+sub usage {
+    my $fh = shift;
+    print {$fh} "usage: pddate [+format] [day month year]\n";
+}
+
+my @args = @ARGV;
+
+if ( @args && $args[0] =~ /^(?:-h|--help)$/ ) {
+    usage( \*STDOUT );
+    exit 0;
+}
+if ( @args && $args[0] =~ /^(?:-V|--version)$/ ) {
+    print "pddate (Date::Discordian $Date::Discordian::VERSION)\n";
+    exit 0;
+}
+
+my $format;
+$format = substr( shift @args, 1 ) if @args && $args[0] =~ /^\+/;
+
+my $date;
+if ( @args == 0 ) {
+    $date = Date::Discordian->new( local => 1 );
+    $format //= $TODAY_FORMAT;
+} elsif ( @args == 3 && !grep { !/^-?\d+$/ } @args ) {
+    my ( $day, $month, $year ) = @args;
+    $date = eval {
+        Date::Discordian->new( year => $year + 0, month => $month + 0, day => $day + 0 );
+    };
+    unless ($date) {
+        print STDERR "Invalid date -- out of range\n";
+        exit 1;
+    }
+    $format //= $DATE_FORMAT;
+} else {
+    usage( \*STDERR );
+    exit 1;
+}
+
+my $out = eval { $date->format($format) };
+unless ( defined $out ) {
+    ( my $err = $@ ) =~ s/ at \S+ line \d+.*//s;
+    print STDERR "pddate: $err\n";
+    exit 1;
+}
+print "$out\n";
+exit 0;
+
+__END__
+
+=head1 NAME
+
+pddate - print the Discordian date
+
+=head1 SYNOPSIS
+
+  pddate
+  pddate 26 9 1995
+  pddate +'%{%A, the %e of %B%}, %Y. %N%nCelebrate %H' 26 9 1995
+  pddate --version
+
+=head1 DESCRIPTION
+
+C<pddate> prints a Discordian date, like the Unix C<ddate> command, using
+L<Date::Discordian>. It is named so that it does not replace a C<ddate>
+that is already installed.
+
+With no date, it prints today, in this computer's time zone:
+
+  Today is Sweetmorn, the 59th day of Aftermath in the YOLD 3192
+
+With a Gregorian day, month and year, it prints that day:
+
+  $ pddate 26 9 1995
+  Prickle Prickle, Bureaucracy 50, 3161 YOLD
+
+An argument that starts with C<+> is a format, with the codes described
+in L<Date::Discordian/FORMATTING>.
+
+=head1 DIFFERENCES FROM DDATE
+
+It spells Prickle Prickle and Aftermath without ddate's hyphen and
+"The". Years are counted as astronomers count them, so year 0 is 1 BC.
+ddate has no year 0.
+
+=head1 EXIT STATUS
+
+0 on success, and 1 for a bad date, a bad format, or bad arguments.
+
+=head1 LICENSE
+
+Apache License, Version 2.0. See L<Date::Discordian>.
+
+=cut

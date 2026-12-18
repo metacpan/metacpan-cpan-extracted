@@ -20,7 +20,15 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
         this._gotNote = false;
         this._mobileMode;
         this._reflowQueue = [];
+        this._spaced = [];
+        // before the base constructor, which already adds the items
+        const hook = callbackery.util.ThemeHook;
+        this._themedLabel = hook.hasAppearance('cb-noteform-label');
+        this._themedNote = hook.hasAppearance('cb-noteform-note');
         this.base(arguments, form);
+        // with appearance cb-noteform the theme sets the gap between the
+        // fields (fieldGap)
+        hook.apply(this, 'cb-noteform');
         var fl = this._getLayout();
         // have plenty of space for input, not for the labels
         fl.setColumnFlex(0, 0);
@@ -37,9 +45,28 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
     events: {
         'reflowForm': 'qx.event.type.Event'
     },
+    properties: {
+        /**
+         * The gap between two fields in px. Half of it goes above a field
+         * (above its label when the label is above the field), half below.
+         * A field without a label text is half the gap away from the field
+         * above it: it belongs to that field. Null keeps the 2 px margin
+         * around each field.
+         */
+        fieldGap: {
+            check: 'Integer',
+            nullable: true,
+            init: null,
+            themeable: true,
+            apply: '_spaceItems'
+        }
+    },
     members: {
         _gotNote: null,
         _reflowQueue: null,
+        _spaced: null,
+        _themedLabel: false,
+        _themedNote: false,
         _updateForm(width) {
             let update = true;
             if (width < 400) {
@@ -61,7 +88,49 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
                 this._reflowQueue.forEach((element) => {
                     element();
                 });
+                this._spaceItems();
             }
+        },
+        /**
+         * A label with appearance cb-noteform-label has no colon, also
+         * when the locale or the required flag changes.
+         *
+         * @param name {String} label text
+         * @param item {qx.ui.form.IForm} the field of the label
+         * @return {String} the text of the label
+         */
+        _createLabelText(name, item) {
+            if (!this._themedLabel) {
+                return this.base(arguments, name, item);
+            }
+            return name + (item.getRequired() ? this.getRequiredSuffix() : '');
+        },
+        /**
+         * Set the margins of the fields and their labels for the gap of
+         * {@link #fieldGap} and the current layout of the form.
+         */
+        _spaceItems() {
+            const gap = this.getFieldGap();
+            const narrow = this._mobileMode === true;
+            this._spaced.forEach(({ item, label }) => {
+                if (item.isDisposed()) {
+                    return;
+                }
+                if (gap === null) {
+                    item.set({ marginTop: 2, marginBottom: 2 });
+                    return;
+                }
+                const half = Math.round(gap / 2);
+                if (narrow) {
+                    item.set({ marginTop: 0, marginBottom: half });
+                }
+                else {
+                    item.set({ marginTop: label ? half : 0, marginBottom: half });
+                }
+                if (label && !label.isDisposed()) {
+                    label.set({ marginTop: half, marginBottom: 0 });
+                }
+            });
         },
         addItems(items, names, title, itemOptions, headerOptions) {
             // add the header
@@ -69,11 +138,18 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
             if (title != null) {
                 let widget = null;
                 if (headerOptions && headerOptions.widget) {
-                    widget = headerOptions.widget.set({
-                        value: title,
-                        paddingTop: this._row == 0 ? 0 : 10
-                    });
-
+                    widget = headerOptions.widget.set({ value: title });
+                    // with appearance cb-noteform-header the theme spaces
+                    // the title; the first one of a form has the state
+                    // 'first'
+                    if (widget.getAppearance() === 'cb-noteform-header') {
+                        if (this._row == 0) {
+                            widget.addState('first');
+                        }
+                    }
+                    else {
+                        widget.setPaddingTop(this._row == 0 ? 0 : 10);
+                    }
                 }
                 else {
                     widget = this._createHeader(title);
@@ -103,10 +179,20 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
                     let note = new qx.ui.basic.Label(
                         headerOptions.note).set({
                             rich: true,
-                            alignX: 'left',
+                            alignX: 'left'
+                        });
+                    // with appearance cb-noteform-note the theme pads the
+                    // note; a section note has the state 'header'
+                    if (this._themedNote) {
+                        note.setAppearance('cb-noteform-note');
+                        note.addState('header');
+                    }
+                    else {
+                        note.set({
                             paddingBottom: 12,
                             paddingRight: 10
                         });
+                    }
                     let row = this._row;
                     rfq.push(() => {
                         if (this._mobileMode) {
@@ -154,33 +240,62 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
                         that._onChangeLocale(e);
                     }, that);
 
+                    // with appearance cb-noteform-label a label without
+                    // text takes no room
+                    if (label && that._themedLabel
+                        && label.getValue().replace(/\s*:\s*$/, '') === '') {
+                        label = null;
+                    }
+                    that._spaced.push({ item: item, label: label });
+
                     // allow form items without label
                     if (label) {
-
+                        // with appearance cb-noteform-label the theme
+                        // styles the label and it has no colon; above its
+                        // field (narrow form) it has the state 'mobile',
+                        // and it has the appearance of its field as a
+                        // state (textfield, textarea, checkbox, ...), so
+                        // the theme can line it up with the field
+                        if (that._themedLabel) {
+                            label.setAppearance('cb-noteform-label');
+                            label.addState(item.getAppearance());
+                        }
                         label.setBuddy(item);
                         let row = that._row;
                         rfq.push(() => {
                             let newLabel = label.getValue().replace(/\s*:\s*$/, '');
                             if (that._mobileMode) {
-                                label.set({
-                                    value: newLabel,
-                                    marginTop: 2,
-                                    marginBottom: 0,
-                                    paddingBottom: 0,
-                                    font: 'small',
-                                });
+                                if (that._themedLabel) {
+                                    label.setValue(newLabel);
+                                    label.addState('mobile');
+                                }
+                                else {
+                                    label.set({
+                                        value: newLabel,
+                                        marginTop: 2,
+                                        marginBottom: 0,
+                                        paddingBottom: 0,
+                                        font: 'small',
+                                    });
+                                }
                                 that._add(label, {
                                     row: row,
                                     column: 1,
                                 });
                             }
                             else {
-                                label.set({
-                                    value: newLabel + ':',
-                                    marginTop: 2,
-                                    marginBottom: 2,
-                                    font: 'default',
-                                });
+                                if (that._themedLabel) {
+                                    label.setValue(newLabel);
+                                    label.removeState('mobile');
+                                }
+                                else {
+                                    label.set({
+                                        value: newLabel + ':',
+                                        marginTop: 2,
+                                        marginBottom: 2,
+                                        font: 'default',
+                                    });
+                                }
                                 that._add(label, {
                                     row: row + 1,
                                     column: 0,
@@ -195,10 +310,12 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
                             that._gotNote = true;
                             var note = new qx.ui.basic.Label(
                                 itemOptions[i].note).set({
-                                    rich: true,
-                                    paddingLeft: 20,
-                                    paddingRight: 20
+                                    rich: true
                                 });
+                            callbackery.util.ThemeHook.apply(note, 'cb-noteform-note', {
+                                paddingLeft: 20,
+                                paddingRight: 20
+                            });
                             that._add(note, {
                                 row: that._row + 1,
                                 column: 2
@@ -230,10 +347,12 @@ qx.Class.define("callbackery.ui.form.renderer.NoteForm", {
                         });
                     }
                     that._row += 2;
-                    that._connectVisibility(item, label);
+                    if (label) {
+                        that._connectVisibility(item, label);
+                    }
 
                     // store the names for translation
-                    if (qx.core.Environment.get("qx.dynlocale")) {
+                    if (label && qx.core.Environment.get("qx.dynlocale")) {
                         that._names.push({
                             name: names[i], label: label, item: items[i]
                         });

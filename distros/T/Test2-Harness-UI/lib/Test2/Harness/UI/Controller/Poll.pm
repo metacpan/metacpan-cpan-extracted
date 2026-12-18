@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::Poll;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Digest::MD5 qw/md5_hex/;
 use Test2::Harness::Util qw/looks_like_uuid/;

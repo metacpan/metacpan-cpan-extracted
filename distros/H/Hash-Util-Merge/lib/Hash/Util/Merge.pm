@@ -7,7 +7,7 @@ use Exporter 5.57 ();
 use List::Util 1.45 ();
 use Sub::Util 1.45 ();
 
-our $VERSION = 'v0.3.0';
+our $VERSION = 'v0.3.1';
 
 # ABSTRACT: utility functions for merging hashes
 
@@ -36,18 +36,16 @@ sub mergemap {
     my $glob_a = \ *{"${pkg}::a"};
     my $glob_b = \ *{"${pkg}::b"};
 
-    my $f = shift;
-    my $x = shift // { };
+    my ($f, $x, @ys) = @_;  # copy the arguments; don't keep using @_
+    $x //= { };
 
-    while (@_) {
-
-        my $y = shift;
+    for my $y (@ys) {
 
         my %r;
         for my $k ( List::Util::uniqstr( keys %$x, keys %$y ) ) {
             next if exists $r{$k};
-            local *$glob_a = \$x->{$k};
-            local *$glob_b = \$y->{$k};
+            local *$glob_a = exists $x->{$k} ? \$x->{$k} : \(my $u);
+            local *$glob_b = exists $y->{$k} ? \$y->{$k} : \(my $v);
             $r{$k} = $f->();
         }
 
@@ -77,7 +75,7 @@ Hash::Util::Merge - utility functions for merging hashes
 
 =head1 VERSION
 
-version v0.3.0
+version v0.3.1
 
 =for stopwords Anwar mergemap
 
@@ -126,11 +124,6 @@ If the hashes do not have the same set of keys, then C<$a> or C<$b>
 will be C<undef> if the key is missing. (There is no means of
 differentiating between a key that exists vs an C<undef> value.)
 
-=head1 KNOWN ISSUES
-
-L<Readonly> hashes, or those with locked keys, may return an error
-when merged with a hash that has other keys.
-
 =head1 SEE ALSO
 
 L<Hash::Merge>
@@ -158,11 +151,11 @@ then see F<SECURITY.md> for instructions how to report security vulnerabilities.
 =head1 SOURCE
 
 The development version is on github at L<https://github.com/robrwo/Hash-Util-Merge>
-and may be cloned from L<git://github.com/robrwo/Hash-Util-Merge.git>
+and may be cloned from L<https://github.com/robrwo/Hash-Util-Merge.git>
 
 =head1 AUTHOR
 
-Robert Rothenberg <rrwo@cpan.org>
+Robert Rothenberg <perl@rhizomnic.com>
 
 This module uses code from L<List::Util::PP>.
 

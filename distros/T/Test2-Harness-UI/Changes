@@ -1,3 +1,7 @@
+0.001001  2026-12-17 08:50:22-08:00 America/Los_Angeles
+
+    - Batched writes on MySQL, MariaDB, and Percona are now off by default, and the new multi_statements setting or --yathui-db-multi-statements turns them on. Requires DBIx::QuickORM 0.000039.
+
 0.001000  2026-12-15 11:46:34-08:00 America/Los_Angeles
 
     - With --yathui-db-durations or --yathui-db-coverage, a run for a project that does not exist yet warns and gets no data, instead of dying.

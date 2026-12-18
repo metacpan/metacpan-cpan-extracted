@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::JobField;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use List::Util qw/max/;
 use Text::Xslate(qw/mark_raw/);

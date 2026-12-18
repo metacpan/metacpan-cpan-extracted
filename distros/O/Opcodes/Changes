@@ -1,6 +1,11 @@
 -*- change-log -*-
 Based on CORE Opcode-1.16
 
+0.18	2026-12-17 rurban
+	* cperl: export OA_PURE and OA_BOXRET (OCSHIFT is 10, OASHIFT 14)
+	* cperl: fix tests for its shifted opclass numbers (no PADOP class)
+	* maybranch: add cperl's iter_ary and iter_lazyiv
+
 0.17	2026-12-16 rurban
 	* added OA_METHOP and OA_UNOP_AUX (5.22), documented the classes 14, 15
 	* fixed opflags OA_MAYSCALAR for the T ops. OA_TARGLEX is 16 since

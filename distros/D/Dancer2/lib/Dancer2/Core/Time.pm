@@ -1,6 +1,6 @@
 package Dancer2::Core::Time;
 # ABSTRACT: class to handle common helpers for time manipulations
-$Dancer2::Core::Time::VERSION = '2.3.0';
+$Dancer2::Core::Time::VERSION = '2.3.1';
 use Moo;
 
 has seconds => (
@@ -142,7 +142,7 @@ Dancer2::Core::Time - class to handle common helpers for time manipulations
 
 =head1 VERSION
 
-version 2.3.0
+version 2.3.1
 
 =head1 SYNOPSIS
 

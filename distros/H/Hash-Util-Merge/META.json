@@ -1,10 +1,10 @@
 {
    "abstract" : "utility functions for merging hashes",
    "author" : [
-      "Robert Rothenberg <rrwo@cpan.org>"
+      "Robert Rothenberg <perl@rhizomnic.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150011",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150015",
    "keywords" : [
       "hash",
       "merge",
@@ -34,12 +34,17 @@
       },
       "develop" : {
          "requires" : {
+            "Dist::AutomationPolicy" : "v0.2.0",
             "Dist::Zilla::Plugin::UsefulReadme" : "v0.4.3",
+            "File::Spec" : "0",
+            "IO::Handle" : "0",
+            "IPC::Open3" : "0",
             "Pod::Coverage::TrustPod" : "0",
             "Pod::Markdown::Github" : "0",
             "Pod::Wordlist" : "0",
             "Software::Security::Policy::Individual" : "0.10",
             "Test2::Require::AuthorTesting" : "0",
+            "Test2::Tools::Basic" : "1.302200",
             "Test2::V0" : "0",
             "Test::CPAN::Changes" : "0.19",
             "Test::CVE" : "0.11",
@@ -61,7 +66,8 @@
             "Test::Portability::Files" : "0",
             "Test::Spelling" : "0.17",
             "Test::TrailingSpace" : "0.0203",
-            "Test::Vars" : "0.015"
+            "Test::Vars" : "0.015",
+            "Test::Version" : "1"
          }
       },
       "runtime" : {
@@ -80,6 +86,9 @@
          },
          "requires" : {
             "File::Spec" : "0",
+            "Hash::Util" : "0",
+            "IO::Handle" : "0",
+            "IPC::Open3" : "0",
             "Module::Metadata" : "1.000015",
             "Test2::V0" : "0",
             "Test::More" : "0"
@@ -89,7 +98,7 @@
    "provides" : {
       "Hash::Util::Merge" : {
          "file" : "lib/Hash/Util/Merge.pm",
-         "version" : "v0.3.0"
+         "version" : "v0.3.1"
       }
    },
    "release_status" : "stable",
@@ -101,15 +110,16 @@
          "type" : "git",
          "url" : "git://github.com/robrwo/Hash-Util-Merge.git",
          "web" : "https://github.com/robrwo/Hash-Util-Merge"
-      }
+      },
+      "x_security_contact" : "https://github.com/robrwo/Hash-Util-Merge/security/advisories"
    },
-   "version" : "v0.3.0",
+   "version" : "v0.3.1",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Mohammad S Anwar <mohammad.anwar@yahoo.com>"
    ],
-   "x_generated_by_perl" : "v5.40.2",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.40",
+   "x_generated_by_perl" : "v5.42.1",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
    "x_spdx_expression" : "Artistic-2.0"
 }
 

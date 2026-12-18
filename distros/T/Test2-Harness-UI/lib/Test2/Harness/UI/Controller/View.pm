@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::View;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Text::Xslate(qw/mark_raw/);
 use Test2::Harness::UI::Util qw/share_dir/;

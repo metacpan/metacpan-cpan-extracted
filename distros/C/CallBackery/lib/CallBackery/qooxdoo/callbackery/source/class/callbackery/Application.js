@@ -22,6 +22,7 @@ qx.Class.define("callbackery.Application", {
     */
 
     members : {
+        __desktopContainer: null,
 
         main : function() {
             // Call super class
@@ -41,11 +42,31 @@ qx.Class.define("callbackery.Application", {
             }
             var rpc = callbackery.data.Server.getInstance();
             var root = this.getRoot();
-            root.set({
-                blockerColor   : '#fff',
-                blockerOpacity : 0.7
-            });
-            var desktopContainer = new qx.ui.container.Composite(new qx.ui.layout.VBox(0));
+            // the modal veil: theme colour cb-blocker if there is one,
+            // white otherwise; 0.7 opaque unless the colour brings its
+            // own alpha. Runs again on every colour theme change; the
+            // reset makes the blocker resolve the colour name anew even
+            // when the name itself stays 'cb-blocker'.
+            const setBlocker = function() {
+                const hook = callbackery.util.ThemeHook;
+                root.resetBlockerColor();
+                if (hook.hasColor('cb-blocker')) {
+                    root.set({
+                        blockerColor   : 'cb-blocker',
+                        blockerOpacity : hook.colorHasAlpha('cb-blocker') ? 1 : 0.7
+                    });
+                }
+                else {
+                    root.set({
+                        blockerColor   : '#fff',
+                        blockerOpacity : 0.7
+                    });
+                }
+            };
+            setBlocker();
+            qx.theme.manager.Color.getInstance().addListener('changeTheme', setBlocker);
+            const desktopContainer = this.__desktopContainer
+                = new qx.ui.container.Composite(new qx.ui.layout.VBox(0));
             root.add(desktopContainer,{top: 0, left: 0, right: 0, bottom: 0});
 
             /* give the History object a more relaxed attitude towards encoding stuff */
@@ -98,6 +119,19 @@ qx.Class.define("callbackery.Application", {
 
         getHeaderWidget : function() {
             return callbackery.ui.Header.getInstance();
+        },
+
+        /**
+         * The full-width column that fills the application root. The
+         * desktop goes into it (flex 1) once the user configuration has
+         * arrived; the desktop itself is centred and narrowed by the
+         * FRONTEND max_width setting. Add a widget at index 0 to place a
+         * bar above the desktop that spans the whole window.
+         *
+         * @return {qx.ui.container.Composite} VBox container
+         */
+        getDesktopContainer : function() {
+            return this.__desktopContainer;
         }
 
     }

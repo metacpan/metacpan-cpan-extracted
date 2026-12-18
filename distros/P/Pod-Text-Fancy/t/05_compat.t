@@ -9,6 +9,9 @@ use File::Spec;
 use Pod::Text;
 use Pod::Text::Fancy;
 
+# Do not depend on the background of the terminal.
+delete $ENV{TERM_BGCOLOR};
+
 binmode Test::More->builder->$_, ':utf8' for qw(output failure_output todo_output);
 
 sub render_string {
@@ -29,7 +32,7 @@ sub balanced {
 
 subtest 'source newline next to decoration' => sub {
     my $pod = "=encoding utf8\n\n=pod\n\n途中\nB<改行>した\nB<文章>\nです。\n\n=cut\n";
-    my $color = render_string('Pod::Text::Fancy', { width => 40, theme => 'light' }, $pod);
+    my $color = render_string('Pod::Text::Fancy', { width => 40, mode => 'light', base => 'RoyalBlue' }, $pod);
     my $plain = render_string('Pod::Text::Fancy', { width => 40, theme => 'none' }, $pod);
     is plain($color), $plain, 'same text with and without color';
     like $plain, qr/途中改行した文章です。/, 'no space between wide characters';
@@ -38,15 +41,15 @@ subtest 'source newline next to decoration' => sub {
 subtest 'wide item tag that fits' => sub {
     my $pod = "=encoding utf8\n\n=over 8\n\n=item 名前\n\n短い。\n\n"
         . "=item B<名前>\n\n短い。\n\n=item C<foo>\n\n短い。\n\n=back\n\n=cut\n";
-    for my $theme ('none', 'quiet', 'light') {
-        my $color = $theme;
+    for my $opt ([ theme => 'none' ], [ theme => 'quiet' ], [ base => 'RoyalBlue' ]) {
+        my $color = "@$opt";
         my $out;
         my @w = warnings_of(sub {
-            $out = render_string('Pod::Text::Fancy', { width => 40, theme => $theme }, $pod);
+            $out = render_string('Pod::Text::Fancy', { width => 40, @$opt }, $pod);
         });
-        is_deeply [ grep /Bizarre/, @w ], [], "no Bizarre space warning (theme $color)";
+        is_deeply [ grep /Bizarre/, @w ], [], "no Bizarre space warning ($color)";
         my @lines = grep /短い/, split /\n/, plain($out);
-        is scalar(@lines), 3, "three items (theme $color)";
+        is scalar(@lines), 3, "three items ($color)";
         for (@lines) {
             my ($head) = /^(.*?)短い/;
             is TestUtil::vwidth($head), 12, "body starts at column 12: $_";
@@ -65,11 +68,11 @@ subtest 'no characters lost with zero-width and combining characters' => sub {
     (my $want = $pod) =~ s/^=.*\n//mg;
     $want =~ s/B<(.*?)>/$1/;
     $want =~ s/\s+//g;
-    for my $theme ('none', 'quiet', 'light') {
+    for my $opt ([ theme => 'none' ], [ theme => 'quiet' ], [ base => 'RoyalBlue' ]) {
         for my $w (20 .. 50) {
             (my $got = plain(render_string('Pod::Text::Fancy',
-                { width => $w, theme => $theme }, $pod))) =~ s/\s+//g;
-            is $got, $want, "width $w theme $theme" or last;
+                { width => $w, @$opt }, $pod))) =~ s/\s+//g;
+            is $got, $want, "width $w @$opt" or last;
         }
     }
 };

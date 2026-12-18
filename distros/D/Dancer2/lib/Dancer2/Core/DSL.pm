@@ -1,7 +1,7 @@
 # ABSTRACT: Dancer2's Domain Specific Language (DSL)
 
 package Dancer2::Core::DSL;
-$Dancer2::Core::DSL::VERSION = '2.3.0';
+$Dancer2::Core::DSL::VERSION = '2.3.1';
 use Moo;
 use Carp;
 use Path::Tiny ();
@@ -522,7 +522,7 @@ Dancer2::Core::DSL - Dancer2's Domain Specific Language (DSL)
 
 =head1 VERSION
 
-version 2.3.0
+version 2.3.1
 
 =head1 FUNCTIONS
 

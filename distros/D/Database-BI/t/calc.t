@@ -245,4 +245,21 @@ subtest 'security' => sub {
 	is $c->evaluate({}), 4, 'benign expression still works after hostile test';
 };
 
+subtest 'digits of another script are not a date' => sub {
+	my $date = "\x{662}\x{660}\x{662}\x{666}-\x{661}\x{661}-\x{661}\x{664}";	# 2026-11-14
+	my $slash = "\x{661}/\x{661}/\x{662}\x{660}\x{662}\x{666}";
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+
+	ok_eval "$_()", "$_(d)", ['d'], { d => $date }, undef
+		for qw(year month day quarter week weekday month_name);
+	is(Database::BI::Calc::date_normalise($slash, $_), undef, "date_normalise $_")
+		for '%m/%d/%Y', '%d/%m/%Y';
+	is(Database::BI::Calc::date_normalise("$slash \x{661}:\x{661}", { date => '%m/%d/%Y', time => '%H:%M' }),
+		undef, 'date_normalise with a time');
+	is(Database::BI::Calc::_parse_time("\x{661}" x $_), undef, "$_ digits are not an epoch") for 10, 13;
+	is(Database::BI::Calc::span_interval("1\x{661}d"), undef, 'nor a bucket width');
+	is_deeply(\@warnings, [], 'and none of it warns');
+};
+
 done_testing();

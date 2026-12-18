@@ -25,7 +25,7 @@ Term::ANSIColor::Concise - Produce ANSI terminal sequence by concise notation
 
 # VERSION
 
-Version 3.07
+Version 3.08
 
 # DESCRIPTION
 
@@ -113,6 +113,24 @@ provides an interface to handle colors in command line options.
     sequence as follows.
 
         my($line, $column) = csi_report('CPR', 2, $answer);
+
+- **color\_object**(_spec_)
+
+    Returns a color object of [Term::ANSIColor::Concise::Color](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3AColor) made from
+    _spec_.  _spec_ is one full color in the notation of ["COLOR SPEC"](#color-spec):
+    RGB hex (`#FF7F50`, `ff7f50`, `#FFF`), RGB decimal
+    (`rgb(255,127,80)`, `(255,127,80)`), `hsl()`, `lch()`, `lab()` or
+    a color name (`<Coral>`), optionally followed by modifiers
+    (`<Coral>=y30`).  The color is the same as **ansi\_color\_24**
+    produces from it.
+
+    Anything else, such as the 256 colors (`505`, `L00`), the 16 colors,
+    effects, more than one color, or an unknown color name, is an error.
+
+    The object gives the values of the color.  For example, to tell if the
+    background of the terminal is dark:
+
+        my $dark = color_object($ENV{TERM_BGCOLOR})->luminance < 50;
 
 # COLOR SPEC
 
@@ -454,7 +472,7 @@ not set the hue to 180, but shifts it by 180 degrees.
 
 The color adjustment is implemented by the
 [Term::ANSIColor::Concise::Transform](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3ATransform) module, which uses
-[Term::ANSIColor::Concise::ColorObject](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3AColorObject) for color space conversions.
+[Term::ANSIColor::Concise::Color](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3AColor) for color space conversions.
 
 See ["LABEL COLOR FOR A BACKGROUND"](#label-color-for-a-background) for an example of modifiers that
 make a text color from its background color.
@@ -605,11 +623,16 @@ See [https://no-color.org/](https://no-color.org/).
 
 Function **ansi\_color** produces 256 or 24bit colors depending on the
 value of the `$RGB24` module variable.  24bit mode is also enabled when
-the environment variable `ANSICOLOR_RGB24` is set or `COLORTERM` is `truecolor`.
+the environment variable `ANSICOLOR_RGB24` is set or `COLORTERM` is
+`truecolor` or `24bit`.
 
 If the module variable `$NO_RESET_EL` is set, or the
 `ANSICOLOR_NO_RESET_EL` environment variable is set, the _Erase Line_ sequence is not
 produced with the RESET code.  See ["RESET SEQUENCE"](#reset-sequence).
+
+The environment variable `TAC_COLOR_PACKAGE` selects the
+implementation of color calculation, `ColorObject` (default) or
+`Colouring`.  See [Term::ANSIColor::Concise::Color](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3AColor).
 
 # COLOR TABLE
 
@@ -735,6 +758,11 @@ echoed arguments.
 This code and [Getopt::EX](https://metacpan.org/pod/Getopt%3A%3AEX) were originally implemented as part of
 the [App::Greple](https://metacpan.org/pod/App%3A%3AGreple) command.  It is still an intensive user of
 this module's capabilities and would be a good use case.
+
+## [Term::ANSIColor::Concise::Color](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3AColor)
+
+The color class used by this module, and the spec of its
+implementations.
 
 ## [Graphics::ColorObject](https://metacpan.org/pod/Graphics%3A%3AColorObject)
 

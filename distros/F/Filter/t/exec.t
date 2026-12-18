@@ -78,7 +78,7 @@ EOM
 
 $a = `$Perl $Inc $filename 2>&1` ;
 
-print "1..3\n";
+print "1..5\n";
 ok(1, ($? >> 8) == 0) or diag("$Perl $Inc $filename 2>&1", $?);
 if ($^O eq 'cygwin' and $a ne $expected_output) {
     ok(2, 1, "TODO $^O");
@@ -99,3 +99,23 @@ ok(3, ($? >> 8) == 0) or diag($?);
 # Note: To debug this case it is easier to put `echo __DATA__` into a data.sh
 # `make MPOLLUTE=-DFDEBUG`
 # and `gdb --args perl5.22.0d-nt -DP -Mblib -MFilter::exec=sh data.sh`
+
+# The write cursor must not be left where perl frees it when the
+# interpreter is destroyed before the filter reaches EOF (__END__).
+{
+    local $ENV{PERL_DESTRUCT_LEVEL} = 2;
+    $a = `echo __END__ | $Perl $Inc -MFilter::exec=cat - 2>&1`;
+    ok(4, $? == 0) or diag($?, $a);
+}
+
+if ($Config{useithreads} && grep { -f "$_/threads.pm" } @INC) {
+    my $module = "execend$$";
+    writeFile("$module.pm", "package $module;\nuse Filter::exec qw(cat);\n1;\n__END__\n");
+    writeFile($filename, "use threads;\nthreads->create(sub { require $module })->join;\nprint qq(ok\\n);\n");
+    $a = `$Perl $Inc -I. $filename 2>&1`;
+    ok(5, $? == 0 && $a eq "ok\n") or diag($?, $a);
+    unlink $filename, "$module.pm";
+}
+else {
+    ok(5, 1, "skip no ithreads or no threads.pm");
+}

@@ -2,7 +2,7 @@ package Pod::Perldoc::ToFancy;
 use v5.14;
 use warnings;
 
-our $VERSION = "0.02";
+our $VERSION = "0.03";
 
 # Modeled after Pod::Perldoc::ToTerm (Pod-Perldoc 3.28).
 
@@ -22,6 +22,7 @@ sub loose    { shift->_perldoc_elem('loose'   , @_) }
 sub quotes   { shift->_perldoc_elem('quotes'  , @_) }
 sub sentence { shift->_perldoc_elem('sentence', @_) }
 sub theme    { shift->_perldoc_elem('_theme'  , @_) }
+sub mode     { shift->_perldoc_elem('_mode'   , @_) }
 sub base     { shift->_perldoc_elem('_base'   , @_) }
 sub wall     { shift->_perldoc_elem('_wall'   , @_) }
 
@@ -66,6 +67,7 @@ sub fancy_options {
     my %opt = map { $_ => $self->{$_} } grep { !/^_/ } keys %$self;
     $opt{width} = $self->width;
     $opt{theme} = $self->_theme_to_use;
+    $opt{mode} = $self->{_mode} if defined $self->{_mode};
     $opt{base} = $self->{_base} if defined $self->{_base};
     $opt{wall} = $self->{_wall} if defined $self->{_wall};
     $opt{colormap} = { %{ $self->{_colormap} // {} } };
@@ -165,6 +167,10 @@ otherwise the output is not decorated.
 A theme given by C<-w theme:I<name>> is always used, even when the
 output is not a terminal.  Use C<-w theme:none> to turn off decoration.
 
+The colors are for a light or a dark terminal, by the background in
+C<TERM_BGCOLOR>, unless C<-w mode:light> or C<-w mode:dark> is given.
+See B<mode> in L<Pod::Text::Fancy/OPTIONS>.
+
 When the C<NO_COLOR> environment variable is set to a non-empty value,
 the output is not decorated in either case.
 
@@ -175,7 +181,7 @@ C<MORE> unless it is already defined.
 
 C<-w> accepts the options of L<Pod::Text> (C<alt>, C<indent>, C<loose>,
 C<quotes>, C<sentence>, C<width>) and of L<Pod::Text::Fancy>
-(C<theme>, C<base>, C<wall>, C<colormap>).  C<colormap> takes
+(C<theme>, C<mode>, C<base>, C<wall>, C<colormap>).  C<colormap> takes
 C<I<label>=I<spec>> and can be repeated.
 
 =head1 SEE ALSO

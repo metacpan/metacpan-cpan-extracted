@@ -37,7 +37,7 @@ my %WriteMakefileArgs = (
     "Crypt::Eksblowfish::Bcrypt" => 0,
     "DBI" => 0,
     "DBIx::QuickDB" => "0.000067",
-    "DBIx::QuickORM" => "0.000038",
+    "DBIx::QuickORM" => "0.000039",
     "DateTime" => 0,
     "DateTime::TimeZone" => 0,
     "Email::Sender::Simple" => 0,
@@ -89,7 +89,7 @@ my %WriteMakefileArgs = (
   "TEST_REQUIRES" => {
     "HTTP::Tiny::UNIX" => 0
   },
-  "VERSION" => "0.001000",
+  "VERSION" => "0.001001",
   "test" => {
     "TESTS" => "t/*.t t/integration/*.t"
   }
@@ -102,7 +102,7 @@ my %FallbackPrereqs = (
   "Crypt::Eksblowfish::Bcrypt" => 0,
   "DBI" => 0,
   "DBIx::QuickDB" => "0.000067",
-  "DBIx::QuickORM" => "0.000038",
+  "DBIx::QuickORM" => "0.000039",
   "DateTime" => 0,
   "DateTime::TimeZone" => 0,
   "Email::Sender::Simple" => 0,

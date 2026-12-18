@@ -52,6 +52,13 @@ subtest 'wall' => sub {
     is $f->fancy_options->{wall}, 'TRUE', 'wall is passed';
 };
 
+subtest 'mode' => sub {
+    ok !exists fresh->fancy_options->{mode}, 'no mode by default';
+    my $f = fresh;
+    $f->mode('dark');
+    is $f->fancy_options->{mode}, 'dark', 'mode is passed';
+};
+
 subtest 'theme' => sub {
     local %ENV = %ENV;
     delete $ENV{NO_COLOR};
@@ -63,12 +70,12 @@ subtest 'theme' => sub {
     { local $ENV{NO_COLOR} = 1;  is fresh->fancy_options->{theme}, 'none', 'default: none with NO_COLOR' }
     { local $ENV{NO_COLOR} = ''; is fresh->fancy_options->{theme}, 'quiet', 'empty NO_COLOR is ignored' }
     my $f = fresh;
-    $f->theme('dark');
-    is $f->fancy_options->{theme}, 'dark', 'explicit theme';
+    $f->theme('quiet');
+    is $f->fancy_options->{theme}, 'quiet', 'explicit theme';
     {
         local $tty = 0;
         local $ENV{TERM} = 'dumb';
-        is $f->fancy_options->{theme}, 'dark', 'explicit theme even if not a terminal';
+        is $f->fancy_options->{theme}, 'quiet', 'explicit theme even if not a terminal';
     }
     { local $ENV{NO_COLOR} = 1; is $f->fancy_options->{theme}, 'none', 'NO_COLOR disables explicit theme' }
 };

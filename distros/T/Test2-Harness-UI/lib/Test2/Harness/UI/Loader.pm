@@ -2,7 +2,7 @@ package Test2::Harness::UI::Loader;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Scalar::Util qw/blessed/;
 use Test2::Harness::UI::Util qw/format_duration/;

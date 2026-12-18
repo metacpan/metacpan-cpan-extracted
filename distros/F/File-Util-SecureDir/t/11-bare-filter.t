@@ -42,14 +42,23 @@ is $secure->filter, 'other_no_write'
 , 'bare filter: selects other_no_write without any filter_dirs call';
 
 ########################################################################
-# the selected handler is other_no_write, not a permissive one
+# the selected handler is other_no_write, not a permissive one.
+#
+# chmod on MSWin32 only sets the read-only attribute, it cannot grant
+# write access, so the reject test is skipped there.
 ########################################################################
 
 my $open   = $mkdir->( 'open',   0777 );
 my $closed = $mkdir->( 'closed', 0755 );
 
-is scalar( () = $secure->filter_dirs( $open ) ), 0
-, 'bare filter: mode 0777 rejected';
+SKIP:
+{
+    skip 'chmod cannot grant write access on MSWin32', 1
+    if $^O eq 'MSWin32';
+
+    is scalar( () = $secure->filter_dirs( $open ) ), 0
+    , 'bare filter: mode 0777 rejected';
+}
 
 is scalar( () = $secure->filter_dirs( $closed ) ), 1
 , 'bare filter: mode 0755 accepted';

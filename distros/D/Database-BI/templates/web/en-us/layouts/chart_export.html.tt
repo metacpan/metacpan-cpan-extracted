@@ -156,7 +156,7 @@
     var out = document.createElement('canvas');
     out.width  = canvas.width;
     out.height = canvas.height + BRAND_H * scale;
-    var ctx = out.getContext('2d');
+    var ctx = out.getContext('2d', { willReadFrequently: true });
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(canvas, 0, 0);

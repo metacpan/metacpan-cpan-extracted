@@ -48,7 +48,7 @@ qx.Class.define('callbackery.ui.plugin.Table', {
                 },
                 this
             );
-            action.set({
+            callbackery.util.ThemeHook.apply(action, 'cb-table-toolbar', {
                 paddingLeft: -10
             });
             let mobileMenu = new qx.ui.form.MenuButton(this.tr("Menu"), null, action.getMobileMenu());

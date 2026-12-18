@@ -1,0 +1,6 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class UV::Error::ECANCELED extends UV::Error {
+  version_from UV;
+}

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Dialects;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 1;
 
@@ -98,7 +98,8 @@ a DBD::SQLite built against an older system library.
 
 PostgreSQL, SQLite, and DuckDB support it on every statement. MariaDB supports
 it on C<INSERT> and C<DELETE>, and MySQL does not support it. Where it is missing, MySQL and
-MariaDB read a written row back with the batch (L</The batch>).
+MariaDB read a written row back with the batch when C<multi_statements> is on
+(L</The batch>), and with C<'load_txn'> when it is off, which is the default.
 
 =item * Savepoints (nested transactions)
 
@@ -166,7 +167,8 @@ SQLite binds values as text (L</SQL YOU WRITE>).
 With C<RETURNING>, C<insert()> and C<update()> on a row read back the default
 fields and the fields that were written. After an update, the ORM also reads
 back the fields already in the row. Where C<RETURNING> is not supported, the row is read back
-with the batch (L</The batch>).
+with the batch when C<multi_statements> is on (L</The batch>), and with
+C<'load_txn'> when it is off, which is the default.
 
 B<NOTES:>
 
@@ -581,11 +583,12 @@ in the same request as the write, saving round trips. It is also used to send
 C<SET TRANSACTION> and C<BEGIN> together when a root transaction starts. Only
 MySQL, Percona and MariaDB use it.
 
-The C<multi_statements> setting controls it. With C<1>, the ORM croaks if
-multi-statements cannot be turned on. With C<0> the ORM does not turn them on,
-though C<maybe_enable_multi_statements()> can still do so for your own SQL.
-With C<'auto'> they are turned on if the server allows it, and the ORM works
-without them if not. C<'auto'> is the default when not provided.
+The C<multi_statements> setting controls it. With C<0>, the default, the ORM
+does not turn them on, though C<maybe_enable_multi_statements()> can still do
+so for your own SQL. With C<1>, the ORM croaks if multi-statements cannot be
+turned on. With C<'auto'> they are turned on if the server allows it, and the
+ORM works without them if not. L</Connections that lose multi-statements> says
+why they are off by default.
 
 When you write SQL with several statements, the result depends on the database:
 
@@ -593,7 +596,7 @@ When you write SQL with several statements, the result depends on the database:
 
 =item * MySQL, Percona and MariaDB
 
-Every statement runs when multi-statements are on, as they are by default (C<multi_statements> in L<DBIx::QuickORM/CONSTRUCTION>).
+Every statement runs when multi-statements are on. Turn them on with C<multi_statements> (L<DBIx::QuickORM/CONSTRUCTION>) or C<maybe_enable_multi_statements()>.
 
 When QuickORM has turned them on, it reads every result of SQL that you pass to C<handle()>, C<select()>, C<bulk_write()> or C<temp_table()>. If a later statement fails, or returns a result set (even an empty one), the ORM croaks, since only the first statement's rows can be returned. C<bulk_write()> on the connection returns the first statement's row count.
 
@@ -623,8 +626,9 @@ MySQL does not support C<RETURNING>, and QuickORM does not use MariaDB's for
 updates. On those databases the ORM reads the row back in the same request as
 the write. That request is called the batch.
 
-The batch needs multi-statements. If C<multi_statements> is 0, or the server
-refuses them, the C<'batch'> entry of C<read_back> is skipped. With the
+The batch needs multi-statements. The C<'batch'> entry of C<read_back> is
+skipped if C<multi_statements> is 0, which is the default, or if the server
+refuses multi-statements. With the
 default list the row is then read back with C<'load_txn'>, which sends the
 same statements one at a time.
 
@@ -647,6 +651,20 @@ get the error.
 
 Inside a transaction or savepoint, the error is handled like any other
 failed statement (L<DBIx::QuickORM::Manual::Transactions/A FAILED STATEMENT>).
+
+=head2 Connections that lose multi-statements
+
+Multi-statements are off by default because they are not reliable
+everywhere. On some deployments a connection lost them partway through its
+life, with no lost connection or other error reported. After that, every
+batch on that connection failed with a syntax error that points at its second
+statement, such as C<near 'BEGIN'>, and the connection did not recover. The
+cause is not known.
+
+Turn C<multi_statements> on only where you know connections keep
+multi-statements for their whole life. If those errors appear, set it back to
+C<0>. The ORM then reads each written row back without the batch, at the cost
+of more round trips.
 
 =head1 BULK INSERTS
 
@@ -831,9 +849,11 @@ not use it.
 
 =item * QuickORM
 
-QuickORM sends the write and a C<SELECT ... FOR UPDATE> of the row as one
-multi-statement batch (L</The batch>), and reads the row back by the given key or by
-C<LAST_INSERT_ID()>. QuickORM generates a UUID key that the
+QuickORM sends the write and a C<SELECT ... FOR UPDATE> of the row. When
+C<multi_statements> is on, the two go to the server as one multi-statement
+batch (L</The batch>). When it is off, which is the default, C<'load_txn'>
+sends them as separate statements. QuickORM reads the row back by the given
+key or by C<LAST_INSERT_ID()>. QuickORM generates a UUID key that the
 database would otherwise fill (L<DBIx::QuickORM::Manual::Keys>).
 On MySQL and Percona, deleting with C<mark_deleted> adds a query.
 L</RETURNING> lists what still differs.

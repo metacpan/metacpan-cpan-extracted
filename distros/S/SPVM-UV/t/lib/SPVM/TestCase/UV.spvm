@@ -10,6 +10,14 @@ class TestCase::UV {
   use UV::Constant as UV_C;
   use Sys::Signal::Constant as SIGNAL_C;
   
+  # Error tests
+  use UV::Error;
+  use UV::Error::ECONNRESET;
+  use UV::Error::EPIPE;
+  use UV::Error::ECONNABORTED;
+  use UV::Error::ECANCELED;
+  use UV::Error::ESHUTDOWN;
+  
   static method poll : int () {
     
     # $fd2 -> $fd1

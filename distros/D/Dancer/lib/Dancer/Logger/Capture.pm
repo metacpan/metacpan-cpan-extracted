@@ -1,7 +1,7 @@
 package Dancer::Logger::Capture;
 our $AUTHORITY = 'cpan:SUKRIA';
 # ABSTRACT: Capture dancer logs
-$Dancer::Logger::Capture::VERSION = '1.3522';
+$Dancer::Logger::Capture::VERSION = '1.3523';
 use strict;
 use warnings;
 
@@ -39,7 +39,7 @@ Dancer::Logger::Capture - Capture dancer logs
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 SYNOPSIS
 

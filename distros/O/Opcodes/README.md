@@ -77,6 +77,8 @@ Functions names starting with "op" are automatically exported.
         opflags 1-128 + opclass 1-15 << OCSHIFT + argnum 1-15.. << OASHIFT
 
     OCSHIFT is 8 and OASHIFT 12 since 5.13.5, 9 and 13 before.
+    In cperl OCSHIFT is 10 and OASHIFT 14, as the low bits also include
+    `OA_PURE` and `OA_BOXRET`.
 
 - argnum (OP)
 
@@ -123,6 +125,9 @@ Functions names starting with "op" are automatically exported.
         '.',  14,           # methop    (since 5.21.5)
         '+',  15,           # unop_aux  (since 5.21.7)
 
+    In cperl there is no separate PADOP class, so classes 7..14 are shifted
+    down by one: PVOP\_OR\_SVOP is 7, and METHOP and UNOP\_AUX are 13 and 14.
+
     Note that this is not the op class number as used by [B](https://metacpan.org/pod/B), which
     resolves the dynamic classes 6, 8, 11, 12 and 13 for the given op,
     and has METHOP as 11 and UNOP\_AUX as 12.
@@ -142,6 +147,10 @@ Functions names starting with "op" are automatically exported.
         'I' =>  OA_OTHERINT,        # has corresponding int op
         'd' =>  OA_DANGEROUS,       # danger, unknown side effects
         'u' =>  OA_DEFGV,           # defaults to $_
+        'p' =>  OA_PURE,            # is pure (cperl only)
+        'b' =>  OA_BOXRET,          # has boxret, can box in the op (cperl only)
+
+    `OA_BOXRET` shares bit 512 with the private `OA_NOSTACK` flag below.
 
     plus not from `opcode.pl`:
 

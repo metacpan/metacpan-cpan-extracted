@@ -7,6 +7,7 @@ use warnings;
 use lib 'lib';
 
 use File::Spec;
+use DBI;
 use File::Temp	qw(tempdir);
 use Mojo::File;
 use Mojo::JSON	qw(encode_json decode_json);
@@ -792,6 +793,105 @@ subtest 'notify-cmd records what the run hands it' => sub {
 		'--threshold', 'count:gt');
 	is($code, 2, 'a threshold with no value is still an error');
 	like($out, qr/<analysis>:<measure>:<op>:<value>/, 'and the message shows both forms');
+}
+
+# ---------------------------------------------------------------------------
+# 15. A table name from analyses.json that contains '/' or '..' is refused
+#     before it is joined to data_dir.
+# ---------------------------------------------------------------------------
+
+{
+	my $store = decode_json(Mojo::File->new($model_dir, 'analyses.json')->slurp);
+	my %unsafe = (
+		'unsafe-dotdot'   => 'table:..',
+		'unsafe-up'       => 'table:../sales',
+		'unsafe-internal' => 'table:sales/../..',
+		'unsafe-slash'    => 'table:a/../../etc/passwd',
+	);
+	for my $id (sort keys %unsafe) {
+		$store->{$id} = {
+			id       => $id,
+			name     => "Unsafe $id",
+			version  => 1,
+			created  => time(),
+			updated  => time(),
+			datasets => [ { spec => $unsafe{$id} } ],
+			visuals  => [],
+		};
+	}
+	Mojo::File->new($model_dir, 'analyses.json')->spurt(encode_json($store));
+
+	for my $id (sort keys %unsafe) {
+		my ($out, $code) = run_alert('--model-dir', $model_dir,
+			'--data-dir', $data_dir, '--analysis', $id);
+		is($code, 2, "$id: an unsafe table name exits 2");
+		like($out, qr/contains '\/' or '\.\.'/,
+			"$id: and the message says the name contains '/' or '..'");
+	}
+}
+
+# ---------------------------------------------------------------------------
+# 16. A file that cannot be read is an error, never rows read as CSV.
+# ---------------------------------------------------------------------------
+
+# Sections 16 and 17 make files, so they have a folder of their own: $data_dir
+# is the checkout's, which other tests list.
+my $reader_dir = tempdir(CLEANUP => 1);
+
+{
+	my %damaged = (
+		'damaged-sqlite' => [ 'broke.sqlite', "SQLite format 3\0junk\nmore junk\nmore\n" ],
+		'damaged-xlsx'   => [ 'sheet.xlsx',   "PK\003\004junk\nmore junk\nmore\n" ],
+		'damaged-json'   => [ 'cut.json',     qq({"a": [ {"x":1},\n{"x":2}\n) ],
+	);
+	my $store = decode_json(Mojo::File->new($model_dir, 'analyses.json')->slurp);
+	for my $id (sort keys %damaged) {
+		my ($name, $bytes) = @{ $damaged{$id} };
+		my $file = Mojo::File->new($reader_dir, $name)->spurt($bytes);
+		$store->{$id} = { id => $id, name => $id, datasets => [ { spec => "path:$file" } ], visuals => [] };
+	}
+	Mojo::File->new($model_dir, 'analyses.json')->spurt(encode_json($store));
+
+	for my $id (sort keys %damaged) {
+		my ($out, $code) = run_alert('--model-dir', $model_dir,
+			'--data-dir', $reader_dir, '--analysis', $id, '--threshold', 'count:gt:0');
+		is($code, 2, "$id: exits 2");
+		like($out, qr/cannot read data file/, "$id: and says so");
+		unlike($out, qr/THRESHOLD|Threshold not crossed/, "$id: and judges no threshold");
+	}
+}
+
+# ---------------------------------------------------------------------------
+# 17. Each file is read by its own reader, so the rows counted are its rows.
+#     Every one of these was once read as CSV.
+# ---------------------------------------------------------------------------
+
+{
+	my %readable = (
+		'read-json'  => [ 'list.json',   qq([{"n":1},{"n":2}]\n),             2 ],
+		'read-jsonl' => [ 'lines.jsonl', qq({"n":1}\n{"n":2}\n{"n":3}\n{"n":4}\n), 4 ],
+	);
+	my $db = File::Spec->catfile($reader_dir, 'stock.sqlite');
+	my $dbh = DBI->connect("dbi:SQLite:dbname=$db", '', '', { RaiseError => 1 });
+	$dbh->do('CREATE TABLE stock (entry TEXT, n INTEGER)');
+	$dbh->do('INSERT INTO stock VALUES (?, ?)', undef, "row$_", $_) for 1 .. 5;
+	$dbh->disconnect;
+	my $store = decode_json(Mojo::File->new($model_dir, 'analyses.json')->slurp);
+	for my $id (sort keys %readable) {
+		my ($name, $text) = @{ $readable{$id} };
+		my $file = Mojo::File->new($reader_dir, $name)->spurt($text);
+		$store->{$id} = { id => $id, name => $id, datasets => [ { spec => "path:$file" } ], visuals => [] };
+	}
+	$readable{'read-sqlite'} = [ 'stock.sqlite', undef, 5 ];
+	$store->{'read-sqlite'} = { id => 'read-sqlite', name => 'stock', datasets => [ { spec => 'table:stock' } ], visuals => [] };
+	Mojo::File->new($model_dir, 'analyses.json')->spurt(encode_json($store));
+
+	for my $id (sort keys %readable) {
+		my ($out, $code) = run_alert('--model-dir', $model_dir,
+			'--data-dir', $reader_dir, '--analysis', $id);
+		is($code, 0, "$id: exits 0");
+		like($out, qr/^Rows:\s+$readable{$id}[2]$/m, "$id: counts the file's own rows");
+	}
 }
 
 done_testing;

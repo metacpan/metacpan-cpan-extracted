@@ -63,5 +63,13 @@ would be difficult to make a new one ...
 
 ----------------------
 
-Version 1.17 and 1.18 adds the veggietime script for reals.
+Version 1.17 ads the veggietime script for reals.
 
+
+---------------------
+
+Version 1.23: the other direction is here. realtime("Carrot past Onion")
+returns "8:15". The veggietime command (bin/veggietime) tells the time
+from the shell; -c picks the clock (asparagus, aubergine, dimsum,
+donut). Acme::Time::Donut is the donut clock. The license is now the
+Apache License, Version 2.0.

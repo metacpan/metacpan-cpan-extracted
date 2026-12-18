@@ -2,7 +2,7 @@ package Test2::Harness::UI::Response;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Carp qw/croak/;
 use Test2::Harness::Util::JSON qw/encode_json/;

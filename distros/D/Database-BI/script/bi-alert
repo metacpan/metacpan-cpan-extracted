@@ -65,12 +65,16 @@ use File::Temp qw(tempfile);
 use File::Path qw(make_path);
 use Mojo::JSON qw(decode_json encode_json);
 use Mojo::File;
+use Readonly;
 use Database::BI::I18N ();
 use Database::BI::Alert ();
 
 # Messages in the language the locale names: LANG=en_US.UTF-8 is American
 # English, anything else British (CGI::Lingua chooses).
 $Database::BI::I18N::LANGUAGE = Database::BI::I18N::from_locale();
+
+# The extensions a table:<name> spec is looked for under, first match wins.
+Readonly my @DATA_EXTENSIONS => qw(csv tsv psv xlsx xml sql sqlite sqlite3 db json jsonl ndjson);
 
 # ---------------------------------------------------------------------------
 # Parse arguments
@@ -184,6 +188,10 @@ if ($@ || !$analyses) {
 # independent reports rather than one merged one.
 my @groups;
 
+# Several analyses often watch one dataset, so each file is read once a run.
+# Nothing below changes the rows.
+my %records_of;
+
 for my $id (@analysis_ids) {
 	my $a = $analyses->{$id};
 	unless (defined $a) {
@@ -208,7 +216,18 @@ for my $id (@analysis_ids) {
 	if ($spec =~ /\Atable:(.+)\z/) {
 		my $table = $1;
 		($table, $internal) = ($1, $2) if $table =~ m{\A([^/]+)/(.+)\z};
-		for my $ext (qw(csv tsv psv xlsx xml sql sqlite sqlite3 db json jsonl ndjson)) {
+
+		# The spec comes from analyses.json, which is data on disk: a table
+		# name with a path separator or a parent-directory step must not reach
+		# the data_dir join below, or the name could point outside data_dir.
+		for my $name (grep { defined } $table, $internal) {
+			if ($name =~ m{/|\.\.}) {
+				warn "bi-alert: dataset table name '$name' in spec '$spec' contains '/' or '..'\n";
+				exit 2;
+			}
+		}
+
+		for my $ext (@DATA_EXTENSIONS) {
 			my $p = File::Spec->catfile($data_dir, "$table.$ext");
 			if (-f $p) { $file_path = $p; last }
 		}
@@ -223,41 +242,7 @@ for my $id (@analysis_ids) {
 		exit 2;
 	}
 
-	# Load records via Database::Abstraction through DataSource if available,
-	# otherwise fall back to a simple CSV parse for the most common case.
-	my ($records, $columns);
-	eval {
-		require Database::BI::Model::DataSource;
-		my $src = Database::BI::Model::DataSource->new(
-			file   => $file_path,
-			table  => do { (my $t = $file_path) =~ s/.*\///; $t =~ s/\.[^.]+\z//; $t },
-			directory => do { (my $d = $file_path) =~ s|/[^/]+\z||; $d },
-			defined $internal ? (internal_table => $internal) : (),
-		);
-		$records = $src->fetch_all // [];
-		$columns = $src->columns // [sort keys %{ $records->[0] // {} }];
-	};
-	if ($@) {
-		# Minimal CSV fallback so the script works even without the full stack.
-		eval { require Text::CSV_XS } or do { require Text::CSV };
-		my $csv_class = $INC{'Text/CSV_XS.pm'} ? 'Text::CSV_XS' : 'Text::CSV';
-		eval {
-			my $csv = $csv_class->new({ binary => 1, auto_diag => 1 });
-			open(my $fh, '<:utf8', $file_path) or die $!;
-			$columns = $csv->getline($fh);
-			$records = [];
-			while (my $row = $csv->getline($fh)) {
-				my %h;
-				@h{@$columns} = @$row;
-				push @$records, \%h;
-			}
-			close $fh;
-		};
-		if ($@) {
-			warn "bi-alert: cannot read data file '$file_path': $@";
-			exit 2;
-		}
-	}
+	my $records = $records_of{ join "\0", $file_path, $internal // '' } //= read_records($file_path, $internal);
 
 	my $row_count = scalar @$records;
 
@@ -586,6 +571,56 @@ sub deliver {
 		warn "bi-alert: $problem\n";
 	}
 	return 0;
+}
+
+# read_records($file, $internal_table) -> \@rows; exits 2 if the file cannot be read.
+#
+# Major premise:  A threshold may only be judged against the rows a file holds.
+# Minor premise:  The fallback reader understands comma-separated text alone.
+# Conclusion:     When DataSource fails, the fallback may read a .csv file and
+#                 nothing else.
+# Ruled out:      A damaged XLSX, SQLite or JSON file read as CSV, which gave
+#                 an alert, or an all-clear, from rows the file does not have.
+sub read_records {
+	my ($file, $internal) = @_;
+	my $rows;
+
+	return $rows if eval {
+		require Database::BI::Model::DataSource;
+		# DataSource is given a folder and a stem, as the web app gives it
+		my $path = Mojo::File->new($file);
+		$rows = Database::BI::Model::DataSource->new(
+			table     => $path->basename =~ s/\.[^.]+\z//r,
+			directory => $path->dirname->to_string,
+			defined $internal ? (internal_table => $internal) : (),
+		)->fetch_all // [];
+		1;
+	};
+	my $problem = $@;
+
+	if ($file =~ /\.csv\z/i) {
+		return $rows if eval {
+			require Text::CSV;	# uses Text::CSV_XS when that is installed
+			my $csv = Text::CSV->new({ binary => 1, auto_diag => 1 });
+			open(my $fh, '<:utf8', $file) or die $!;   # codeql4perl-ignore [perl/path-traversal]
+			my $columns = $csv->getline($fh);
+			$rows = [];
+			while (my $row = $csv->getline($fh)) {
+				my %h;
+				@h{@$columns} = @$row;
+				push @$rows, \%h;
+			}
+			close $fh;
+			1;
+		};
+		$problem = $@;
+	}
+
+	# In two steps: one pattern for both rescans every run of white space
+	$problem =~ s/\s+\z//;
+	$problem =~ s/ at \S+ line [0-9]+\.?\z//;
+	warn "bi-alert: cannot read data file '$file': $problem\n";
+	exit 2;
 }
 
 # parse_duration($text) -> $seconds | undef; the same rules as the web application.

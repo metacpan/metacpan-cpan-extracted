@@ -21,8 +21,8 @@ use Database::BI::Model::DataSource;
 use Database::BI::Tutorial;
 
 # version->declare here alone: this is VERSION_FROM, and with it MakeMaker
-# writes 0.026.1 into META; a plain dotted string becomes v0.026.1 there.
-use version; our $VERSION = version->declare('0.026.1');
+# writes 0.027.0 into META; a plain dotted string becomes v0.027.0 there.
+use version; our $VERSION = version->declare('0.027.0');
 
 # The roadmap after 0.021.0, from its gap analysis (2026-11-06).
 #
@@ -135,7 +135,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 =head1 VERSION
 
-0.026.1
+0.027.0
 
 =head1 DESCRIPTION
 
@@ -334,7 +334,7 @@ can show a median, a spread or a percentile where the chart pages behind it
 could only sum.  Canvases support
 cross-filtering, drill-through hierarchies, parameterisation, bookmarks
 with undo/redo, per-visual SVG, PNG and PDF download, print to PDF/paper,
-and Save image: the whole canvas as one PNG, as on screen or at
+and Save image: the whole canvas as one PNG, as on screen (portrait mode, or landscape mode with the cards in columns) or at
 1200 x 630 or 1080 x 1080 for a social media post (map tiles are
 included when the tile server allows it).
 
@@ -592,7 +592,8 @@ Spec formats:
   path:/abs/path/to/file.csv         absolute local path
   path:/abs/path/to/file.db#table    one table of such a file anywhere else;
                                      a file whose own name has a # is that file
-  /../hostname/dir/file.csv          remote file via SFTP
+  /../hostname/dir/file.csv          remote file via SFTP (hostname: A-Z a-z 0-9 . _ -,
+                                     starting with a letter or digit, optionally user@)
   redis:tablename|redis://host:port  Redis hash store (requires Redis module)
   mariadb:server/table               a table on a server in mariadb_servers
   mariadb:server                     lists that server's tables
@@ -618,6 +619,12 @@ C</join>) as a file download.  Additional parameter:
 
 The download filename is derived from the left table label with
 non-alphanumeric characters replaced by underscores.
+
+In a downloaded CSV (this route, the pivot and a canvas card), a name or cell
+that a spreadsheet would run as a formula is given a leading apostrophe: one
+beginning C<=>, C<@>, a tab or a return, or C<+> or C<-> with more after it
+that does not make a number.  C<POST /export> and recipes write cells exactly
+as they are.
 
 =item C<POST /export>
 
@@ -1648,7 +1655,8 @@ one key: a shop code in the orders gains the shop's city and region.
                       &key=code&col=shop&fields=city,region&default=unknown
 
 C<file=> is a data file under C<data_dir> (a relative path is read from there)
-or in the system's temporary folder (inside C<file_roots>, when that is set),
+or in the system's temporary folder (inside C<file_roots>, when that is set,
+and owned by the account the server runs as),
 of at most 8 MiB; a file elsewhere, a symlink that leads elsewhere, a URL and
 a remote path are refused.  C<key=> is the lookup file's key column and C<col=>
 the dataset's (default: the same name).  C<fields=> lists the columns to add
@@ -1753,7 +1761,7 @@ C<.uploads> under the application home.  A relative value resolves against the
 application home, an absolute one is used as given, so a deployment whose
 application directory is read-only can stage uploads somewhere writable:
 
-    { uploads_dir => '/var/tmp/database-bi-uploads' }
+    { uploads_dir => '/var/lib/database-bi/uploads' }
 
 =head2 Where caches are kept
 
@@ -1850,8 +1858,10 @@ folder or file outside is refused (C<403>, or a C<path:> source is not found),
 whether or not it is there, so the refusal says nothing about what is outside;
 a link inside that leads outside is outside.  A path that climbs out with C<..>
 past what exists is refused too.  A root that is not a folder that exists stops
-the start.  Remote files (C</../host/...>), Redis and MariaDB are not files on
-this machine, and are not affected; neither are the command-line tools.
+the start.  Remote files (C</../host/...>) are refused when C<file_roots> is
+set: they are read with the server account's SSH keys, which could reach any
+folder of this machine or another.  Redis and MariaDB are not files and are
+not affected; neither are the command-line tools.
 
 Saving is the riskier half: an export replaces a C<.csv>, C<.json> or C<.sql>
 file of the same name, and some such files are settings another program obeys
@@ -2522,7 +2532,7 @@ Type the recipe, paste it, or click I<Load a file>.  B<Check> reads it, finds
 its files and checks its formulas, and lists what B<Run> would do, changing
 nothing.  B<Run> carries it out and links to each canvas.  A mistake is listed
 with its line number; click the number to select the line.  The box keeps what
-you typed when the page is reloaded.
+you typed when the page is reloaded.  B<Copy> puts it on the clipboard.
 
 =item * B<Run recipe again>, on a canvas a recipe made.  The canvas keeps its
 recipe (and any C<--set> values it was run with), so this runs it once more:
@@ -2753,8 +2763,8 @@ F<~/dmarc-archive>, named I<reporter>!I<domain>!I<begin>!I<end>F<.xml>:
   protection.outlook.com!example.org!1794528000!1794614400.xml
 
 This example turns that folder into one canvas that answers three
-questions -- who is spoofing which of your domains, where the spoofers are, and
-how it is changing over time -- and a few more besides.
+questions -- who is sending mail as which of your domains, where it comes
+from, and how it is changing over time -- and a few more besides.
 
 =head3 1. The columns of a report
 
@@ -2806,7 +2816,7 @@ passes.  On the stacked table, open B<Calc fields>, and save two fields:
   day    span(report_metadata_date_range_begin, '1d')
 
 C<dmarc> is C<fail> for mail that claimed your domain and could not prove it:
-the spoofing.  C<day> turns the epoch seconds into a date such as
+usually spoofing.  C<day> turns the epoch seconds into a date such as
 C<2026-11-12>, so charts can bucket by day.  Saved fields are filed under the
 first report in the stack, so every view and canvas that starts from it has
 them.
@@ -2895,30 +2905,30 @@ Click B<New canvas>, name it, and open it.  Then add each card with B<Add
 visual> (or open the chart from the table and add it from there), filtered on
 C<dmarc> = C<fail> except where the list says otherwise:
 
-  Card                              Kind     Columns
-  Messages by domain, pass and     stacked  cat identifiers_header_from,
-    fail (no filter)                         series dmarc, value row_count
-  Who spoofs which domain           heatmap  x identifiers_header_from,
-                                             y owner, value row_count
-  Where the spoofing comes from     map      lat latitude, lon longitude,
-                                             size row_count; boundaries:
-                                             country, coloured by row_count
-  Messages a day, pass and fail     stacked  cat day, series dmarc,
-    (no filter)                              value row_count
-  Spoofed messages a day,           line     x day, y row_count (Sum),
-    by reporter                              series report_metadata_org_name
-  Networks sending as you           treemap  group owner, size row_count
-  Spoofed messages by country       bar      cat country, value row_count
-  What receivers did with it        pie      cat row_policy_evaluated_disposition,
-                                             value row_count
-  Campaigns and one-offs            heatmap  x day, y owner, value row_count
-  Mail that passed (dmarc = pass)   table    day, report_metadata_org_name,
-                                             row_source_ip, owner, city,
-                                             row_count
+  Card                                  Kind     Columns
+  Messages by domain, pass and fail     stacked  cat identifiers_header_from,
+    (no filter)                                  series dmarc, value row_count
+  Failing mail by network and domain    heatmap  x identifiers_header_from,
+                                                 y owner, value row_count
+  Where failing mail comes from         map      lat latitude, lon longitude,
+                                                 size row_count; boundaries:
+                                                 country, coloured by row_count
+  Messages a day, pass and fail         stacked  cat day, series dmarc,
+    (no filter)                                  value row_count
+  Failing messages a day, by reporter   line     x day, y row_count (Sum),
+                                                 series report_metadata_org_name
+  Failing mail by network               treemap  group owner, size row_count
+  Failing messages by country           bar      cat country, value row_count
+  What receivers did with it            pie      cat row_policy_evaluated_disposition,
+                                                 value row_count
+  Failing mail by network and day       heatmap  x day, y owner, value row_count
+  Mail that passed (dmarc = pass)       table    day, report_metadata_org_name,
+                                                 row_source_ip, owner, city,
+                                                 row_count
 
 Clicking a bar, a slice or a tile filters every other card to it: click a
-network in the treemap to see which domains it forged, on which days, and
-where its servers are.  The map's country outlines need
+network in the treemap to see which domains its failing mail claimed, on
+which days, and where its servers are.  The map's country outlines need
 C<map_geocode_online> (on by default): they come from OpenStreetMap, which is
 sent each marker's rounded position, never the address.
 
@@ -2959,14 +2969,14 @@ servers are not.
 
 =item * Is the policy doing its job?
 
-I<What receivers did with it> is the share of spoofed mail quarantined or
+I<What receivers did with it> is the share of failing mail quarantined or
 rejected.  With C<p=none> it is all C<none>: receivers report, but deliver.
 With C<pct> below 100, only that share is acted on.
 
-=item * Campaigns and one-offs
+=item * Failing mail by network and day
 
-In I<Campaigns and one-offs>, a network with a run of days is a campaign; a
-single cell is a one-off.  Two reporters showing the same address on the same
+In I<Failing mail by network and day>, a network with a run of days is a
+campaign; a single cell is a one-off.  Two reporters showing the same address on the same
 day are one run of mail reaching both.
 
 =item * Quiet is not always good news
@@ -3025,7 +3035,8 @@ takes about 20 seconds, while it reads the city file.
   # Every report in the folder, stacked into one table.
   data files "$folder/*.xml"
 
-  # pass when the aligned DKIM or SPF check passed; fail is spoofing.
+  # pass when the aligned DKIM or SPF check passed; fail could not prove
+  # it is ours.
   field dmarc = if(row_policy_evaluated_dkim = 'pass', 'pass',
           if(row_policy_evaluated_spf = 'pass', 'pass', 'fail'))
   field day = span(report_metadata_date_range_begin, '1d')
@@ -3050,14 +3061,14 @@ takes about 20 seconds, while it reads the city file.
           value row_count
           width third
           height 2
-      heatmap "Who spoofs which domain"
+      heatmap "Failing mail by network and domain"
           x identifiers_header_from
           y owner
           value row_count
           where dmarc is fail
           width two-thirds
           height 2
-      map "Where the spoofing comes from"
+      map "Where failing mail comes from"
           latitude latitude
           longitude longitude
           size row_count
@@ -3073,16 +3084,16 @@ takes about 20 seconds, while it reads the city file.
           category day
           series dmarc
           value row_count
-      line "Spoofed messages a day, by reporter"
+      line "Failing messages a day, by reporter"
           x day
           y sum of row_count
           series report_metadata_org_name
           where dmarc is fail
-      treemap "Networks sending as you"
+      treemap "Failing mail by network"
           group owner
           value row_count
           where dmarc is fail
-      bar "Spoofed messages by country"
+      bar "Failing messages by country"
           category country
           value row_count
           where dmarc is fail
@@ -3091,7 +3102,7 @@ takes about 20 seconds, while it reads the city file.
           value row_count
           where dmarc is fail
           width third
-      heatmap "Campaigns and one-offs"
+      heatmap "Failing mail by network and day"
           x day
           y owner
           value row_count
@@ -3103,10 +3114,10 @@ takes about 20 seconds, while it reads the city file.
           height 2
 
 To read another folder without changing the recipe, give the variable a value:
-C<bi-recipe --set folder=/srv/dmarc --set dbip=/srv/dbip dmarc.recipe>.  To write the spoofing
-rows to a file as well, add an export at the end:
+C<bi-recipe --set folder=/srv/dmarc --set dbip=/srv/dbip dmarc.recipe>.  To
+write the failing rows to a file as well, add an export at the end:
 
-  export "spoofers.csv" to "~/reports"
+  export "failing.csv" to "~/reports"
       where dmarc is fail
       columns day, row_source_ip, owner, country, row_count
 
@@ -4706,6 +4717,8 @@ sub _csp_source {
 =over 4
 
 =item * L<Test Dashboard|https://nigelhorne.github.io/Database-BI/coverage/>
+
+=item * L<Home Website|https://database-bi.nigelhorne.com/html/index.html>
 
 =back
 

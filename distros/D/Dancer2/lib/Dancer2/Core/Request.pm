@@ -1,6 +1,6 @@
 package Dancer2::Core::Request;
 # ABSTRACT: Interface for accessing incoming requests
-$Dancer2::Core::Request::VERSION = '2.3.0';
+$Dancer2::Core::Request::VERSION = '2.3.1';
 use strict;
 use warnings;
 use parent 'Plack::Request';
@@ -710,7 +710,7 @@ Dancer2::Core::Request - Interface for accessing incoming requests
 
 =head1 VERSION
 
-version 2.3.0
+version 2.3.1
 
 =head1 SYNOPSIS
 

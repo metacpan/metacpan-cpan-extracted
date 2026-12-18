@@ -1,3 +1,10 @@
+1.67 2026-12-17 rurban
+----
+  * Exec: keep the write cursor as an offset in the buffer SV, not as a
+    pointer in IoFMT_NAME, which perl free()d on interpreter destruction
+    when the filtered file stopped at __END__/__DATA__ (thread join or
+    PERL_DESTRUCT_LEVEL=2). Reported by Robert Rothenberg (CPANSec).
+
 1.66 2026-12-03 rurban
 ----
   * real_import() - return early if filter_add fails (Richard Leach, RT #95772)

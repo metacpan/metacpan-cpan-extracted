@@ -1,0 +1,11 @@
+Revision history for Math-RiceMath-Unitary
+
+v0.1.2
+    - New pages. Each function has a section in plain words with its inputs, its result, its errors and an example.
+    - No change to the Perl functions or their results.
+
+v0.1.1
+    - Use a strict version string.
+    - Find the native library on Linux, macOS and Windows.
+    - Add CPAN metadata, Changes, LICENSE and README.md.
+    - Make the tests safe to run from an unpacked tarball.

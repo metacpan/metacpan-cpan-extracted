@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Project
+  xmlns="http://usefulinc.com/ns/doap#"
+  xmlns:dc="http://purl.org/dc/terms/"
+  xmlns:foaf="http://xmlns.com/foaf/0.1/"
+  xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+  >
+  <name>Hash-Util-Merge</name>
+  <shortdesc>utility functions for merging hashes</shortdesc>
+  <category rdfs:label="hash" />
+  <category rdfs:label="merge" />
+  <category rdfs:label="mergemap" />
+  <category rdfs:label="map" />
+  <category rdfs:label="reduce" />
+  <developer>
+    <foaf:Person>
+      <foaf:name>Robert Rothenberg</foaf:name>
+      <foaf:mbox rdf:resource="mailto:perl@rhizomnic.com" />
+    </foaf:Person>
+  </developer>
+  <helper>
+    <foaf:Person>
+      <foaf:name>Mohammad S Anwar</foaf:name>
+      <foaf:mbox rdf:resource="mailto:mohammad.anwar@yahoo.com" />
+    </foaf:Person>
+  </helper>
+  <license rdf:resource="http://www.perlfoundation.org/artistic_license_2_0" />
+  <bug-database rdf:resource="https://github.com/robrwo/Hash-Util-Merge/issues" />
+  <repository>
+    <GitRepository>
+      <browse rdf:resource="https://github.com/robrwo/Hash-Util-Merge" />
+      <location rdf:resource="git://github.com/robrwo/Hash-Util-Merge.git" />
+    </GitRepository>
+  </repository>
+  <programming-language>Perl</programming-language>
+</Project>

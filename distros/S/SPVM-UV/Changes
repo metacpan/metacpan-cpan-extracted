@@ -1,4 +1,9 @@
-Revision history for SPVM::UV
+Version history for SPVM::UV
+
+0.021 2026-12-18
+  [New Features]
+    - Add UV::Error extending Error.
+    - Add UV::Error::ECONNRESET, UV::Error::EPIPE, UV::Error::ECONNABORTED, UV::Error::ECANCELED, and UV::Error::ESHUTDOWN.
 
 0.020 2026-12-08
   [Changes]

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Optimizations;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 1;
 
@@ -468,7 +468,7 @@ With C<RETURNING>, the default fields and the fields written are read back after
 
 =item 4.
 
-MySQL has no C<RETURNING>, and QuickORM does not use MariaDB's on C<UPDATE> (L<DBIx::QuickORM::Manual::Dialects/RETURNING>). On those databases, a multi-statement batch is used to read back the row in the same request as the write (L<DBIx::QuickORM::Manual::Dialects/The batch>). With C<< read_back => ['as_given'] >> the row is not read back, and a field that was not written is fetched the first time you read it (C<read_back> in L<DBIx::QuickORM/CONSTRUCTION>).
+MySQL has no C<RETURNING>, and QuickORM does not use MariaDB's on C<UPDATE> (L<DBIx::QuickORM::Manual::Dialects/RETURNING>). On those databases, when C<multi_statements> is on, a multi-statement batch is used to read back the row in the same request as the write (L<DBIx::QuickORM::Manual::Dialects/The batch>). With C<< read_back => ['as_given'] >> the row is not read back, and a field that was not written is fetched the first time you read it (C<read_back> in L<DBIx::QuickORM/CONSTRUCTION>).
 
 =item 5.
 

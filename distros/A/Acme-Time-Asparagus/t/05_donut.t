@@ -1,4 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN {
     use_ok('Acme::Time::Donut');
@@ -11,3 +13,5 @@ is( donuttime('1:00'),  'Glazed Donut', '1 is Potsticker' );
 is( donuttime('8:13'),  'Cinnamon Roll past Blueberry Muffin' );
 is( donuttime('14:29'), 'Powdered Sugar Donut past Chocolate Bar' );
 
+
+done_testing();

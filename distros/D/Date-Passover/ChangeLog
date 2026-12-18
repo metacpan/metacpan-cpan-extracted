@@ -6,3 +6,60 @@ Revision history for Perl extension Date::Passover.
 1.02  Sun Aug 05 07:59:12
     - Initial CPAN release
 
+
+1.13  (built, never uploaded to CPAN)
+    - Fixes submitted by Peter Kankowski, and tests
+    - More Rosh Hashanah fixes
+
+2.00
+    - Calculate the Hebrew calendar exactly, with integer arithmetic (the
+      method from Calendrical Calculations by Dershowitz and Reingold),
+      instead of the Gauss/Conway approximation, which was only good for
+      1900 to 2099 and carped outside that. Years 1 to 9999 now work and
+      match the Python convertdate library for every year.
+    - Dropped the Date::ICal and Date::DayOfWeek dependencies. Only core
+      modules are needed.
+    - API change: in scalar context passover() and roshhashanah() now return
+      a Date::Passover::Day object, not a Date::ICal object. It has year,
+      month, day, ymd, ical, dow, rd and utc_rd_values. Methods that only
+      Date::ICal had (add, and so on) are gone.
+    - API change: a bad year (missing, not an integer, outside 1 to 9999)
+      croaks. Before, years outside 1900 to 2099 only carped and returned
+      a made-up answer.
+    - Date::GoldenNumber 1.14: croaks on a missing or non-integer year.
+    - Removed the broken CVS $Revision$ and $Header$ keywords; plain
+      $VERSION numbers now.
+    - New tests: reference table of 9999 years, postponement rules,
+      errors, the date object.
+
+2.01
+    - License is now the Apache License 2.0 (LICENSE, POD, Makefile.PL).
+    - Makefile.PL: MIN_PERL_VERSION, META_MERGE with repository and bug
+      tracker, real PREREQ_PM.
+    - Date::GoldenNumber 1.15: license section.
+    - New tests: license, every test file uses strict, warnings and
+      done_testing and is in MANIFEST, and no CVS keywords.
+
+2.02
+    - New functions, exported on request or with :all: yomkippur, sukkot,
+      purim, shavuot, hanukkah. All checked against convertdate for years
+      1 to 9999.
+    - Date::Passover::Day has a datetime method that returns a DateTime
+      object. DateTime is loaded only when you call it. A DateTime (or
+      anything with a year method) can be passed in place of the year.
+
+2.03
+    - New command line script, bin/passover: prints Purim, Passover,
+      Shavuot, Rosh Hashanah, Yom Kippur, Sukkot and Hanukkah for the years
+      given.
+
+2.04
+    - Rewrote the documentation: synopsis that runs, the postponement
+      rules, every function, the date object, errors. Date::GoldenNumber
+      1.16 documents its function and its errors. README is now generated
+      from the POD of Date::Passover.
+    - Added a POD test.
+
+2.05  2026-12-17
+    - The repository and bug tracker links point at the new
+      rbowen/date-passover repository. Date::GoldenNumber is 1.17.

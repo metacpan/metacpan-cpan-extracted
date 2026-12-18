@@ -1,5 +1,7 @@
 
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN { use_ok( 'Date::Doomsday' ); }
 
@@ -27,3 +29,4 @@ ok( doomsday(1700) == 0, "Doomsday 1700 is a Sunday" );
 # 1800 - Friday
 ok( doomsday(1800) == 5, "Doomsday 1800 is a Friday" );
 
+done_testing();

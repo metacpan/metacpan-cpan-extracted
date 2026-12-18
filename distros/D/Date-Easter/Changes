@@ -1,0 +1,62 @@
+Revision history for Perl extension Date::Easter.
+
+1.29  2026-12-17
+	- The repository and bug tracker links point at the new
+	  rbowen/date-easter repository.
+
+1.28  2026-12-17
+	- The copyright starts in 2000, the year of the first CPAN release,
+	  not 2003.
+
+1.27  2026-12-17
+	- Documentation rewritten: SYNOPSIS examples checked by running
+	  them, the three Easters explained, every function, every error,
+	  exports, and SEE ALSO. Removed the "To Do" items that are done
+	  (the localtime limit, testing the Julian dates) and the dead
+	  link to the Calendar FAQ. README regenerated from the POD.
+
+1.26  2026-12-17
+	- bin/easter rewritten. It still prints the same text for "easter"
+	  and "easter 1983". New: several years at once, --calendar
+	  (gregorian, orthodox or julian), --iso, --feasts, --help and
+	  --version. Bad years go to standard error with exit status 1
+	  (before, "easter 0" quietly meant this year, and "easter abc" died
+	  with a Perl error).
+	- The script uses strict and warnings and has its own POD.
+
+1.25  2026-12-17
+	- New moveable_feast and moveable_feasts: Clean Monday, Ash
+	  Wednesday, Palm Sunday, Maundy Thursday, Good Friday, Holy
+	  Saturday, Easter Monday, Ascension, Pentecost and Trinity Sunday,
+	  for the gregorian, orthodox or julian calendar.
+	- New easter_datetime returns a DateTime object for Easter or any
+	  of those feasts. DateTime is loaded only when it is called.
+	- The new functions are in @EXPORT_OK (and the :all tag). The
+	  default exports have not changed.
+
+1.24  2026-12-17
+	- Bad years now croak with a clear message: missing, zero, negative,
+	  fractional, non-numeric, and larger than 1,000,000,000. Before, a
+	  bad year gave a made-up answer (or, for orthodox_easter, died with
+	  no line number). Years are now accepted from 1.
+	- orthodox_easter no longer dies for years before 1583. It gives the
+	  Gregorian date of the Orthodox Easter, using the proleptic
+	  Gregorian calendar, as gregorian_easter always did.
+	- orthodox_easter croaks for years past about 33,000, where the
+	  Gregorian date of the Orthodox Easter falls in the next year.
+	- orthodox_easter no longer uses localtime and timelocal to find the
+	  day of the week. It converts the Julian date to the Gregorian
+	  calendar with Julian Day Numbers, so it works in every year and
+	  does not depend on the time zone or the size of time_t. Time::Local
+	  is no longer a prerequisite; Carp is.
+	- Tests compare every year from 1 to 8999 against an independent
+	  reference (python-dateutil and Meeus), ncal on BSD and macOS, two
+	  other published algorithms for years up to 1,000,000,000, and the
+	  rule that Easter is a Sunday.
+1.23  2026-12-17
+	- License changed to the Apache License, Version 2.0.
+	- use strict and warnings; use our instead of use vars.
+	- Removed the CVS $Header$ keyword.
+	- Makefile.PL lists prerequisites, license and repository.
+	- Tests use done_testing instead of no_plan.
+	- New tests: license, CVS keywords, test file conventions.

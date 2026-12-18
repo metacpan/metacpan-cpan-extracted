@@ -3,13 +3,22 @@ lib/Date/DayOfWeek.pm
 lib/Date/DayOfWeek/Birthday.pm
 lib/Date/DayOfWeek/Nails.pm
 lib/Date/DayOfWeek/Sneeze.pm
-
 MANIFEST
 Makefile.PL
 README
 LICENSE
-
 t/00doomsday.t
 t/01dayofweek.t
 t/02birthday.t
-
+Changes
+t/03keywords.t
+t/04errors.t
+t/05reference.t
+t/06rhymes.t
+t/07hygiene.t
+t/08license.t
+t/09features.t
+bin/dayofweek
+t/10synopsis.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

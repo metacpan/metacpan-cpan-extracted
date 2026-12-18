@@ -17,6 +17,7 @@ site also works if the document root is this directory itself, or
 ## Layout
 
 - `html/` — the pages, linked to each other by file name.
+- `img/` — pictures, referenced as `../img/NAME`.
 - `css/site.css` — one stylesheet, referenced as `../css/site.css`.
 - `index.html` — redirect to `html/index.html`.
 

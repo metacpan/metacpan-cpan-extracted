@@ -18,7 +18,7 @@ use warnings;
 
 our @ISA = qw(Exporter);
 our @EXPORT = qw( filter_add filter_del filter_read filter_read_exact) ;
-our $VERSION = "1.66" ;
+our $VERSION = "1.67" ;
 our $XS_VERSION = $VERSION;
 $VERSION = eval $VERSION;
 

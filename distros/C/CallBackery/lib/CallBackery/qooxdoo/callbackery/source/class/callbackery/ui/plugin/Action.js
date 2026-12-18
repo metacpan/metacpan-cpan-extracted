@@ -21,6 +21,11 @@ qx.Class.define("callbackery.ui.plugin.Action", {
      */
     construct(cfg, buttonClass, layout, getFormData, plugin) {
         this.base(arguments, layout);
+        // the gaps the layout was made with, restored when a theme drops
+        // its buttonSpacing
+        this.__layoutSpacing = layout && layout.getSpacingX
+            ? { x: layout.getSpacingX(), y: layout.getSpacingY() }
+            : { x: layout && layout.getSpacing ? layout.getSpacing() : null };
         this._plugin = plugin;
         this._urlActions = [];
         this._buttonMap = {};
@@ -116,10 +121,37 @@ qx.Class.define("callbackery.ui.plugin.Action", {
     },
 
     properties: {
-        selection: {}
+        selection: {},
+        /**
+         * Gap between the action buttons, for themes. Applied to the
+         * layout the action was made with (both gaps of a Flow layout,
+         * the spacing of a Box layout). Null keeps the layout's own gaps.
+         */
+        buttonSpacing: {
+            check: 'Integer',
+            nullable: true,
+            init: null,
+            themeable: true,
+            apply: '_applyButtonSpacing'
+        }
     },
 
     members: {
+        __layoutSpacing: null,
+        _applyButtonSpacing(value) {
+            const layout = this.getLayout();
+            const orig = this.__layoutSpacing;
+            if (!layout || !orig) {
+                return;
+            }
+            if (layout.setSpacingX) {
+                layout.setSpacingX(value === null ? orig.x : value);
+                layout.setSpacingY(value === null ? orig.y : value);
+            }
+            else if (layout.setSpacing && orig.x !== null) {
+                layout.setSpacing(value === null ? orig.x : value);
+            }
+        },
         _cfg: null,
         _plugin: null,
         _tableMenu: null,

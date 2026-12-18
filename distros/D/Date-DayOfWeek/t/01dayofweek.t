@@ -1,4 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN { use_ok( 'Date::DayOfWeek' ); }
 
@@ -54,3 +56,4 @@ is( dayofweek( 18, 2, 2000 ), 5, "Feb 18 2000 was a Friday");
 is( dayofweek( 29, 2, 2000 ), 2, "Feb 29 2000 was a Tuesday");
 is( dayofweek( 22, 3, 2000 ), 3, "Mar 22 2000 was a Wednesday");
 
+done_testing();

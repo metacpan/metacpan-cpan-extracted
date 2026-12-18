@@ -17,6 +17,8 @@ if  (eval {require ExtUtils::Constant; 1}) {
 	OA_DANGEROUS
 	OA_DEFGV
 	OA_TARGLEX
+	OA_PURE
+	OA_BOXRET
 
 	OA_BASEOP
 	OA_UNOP

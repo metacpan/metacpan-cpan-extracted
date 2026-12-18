@@ -1,6 +1,6 @@
 package Text::ANSI::Highlight;
 
-our $VERSION = "0.05";
+our $VERSION = "0.06";
 
 use v5.16;
 use warnings;
@@ -8,6 +8,7 @@ use Carp;
 use File::Temp ();
 use File::Spec;
 use POSIX ();
+use Term::ANSIColor::Concise qw(color_object);
 
 # The highlighter which is used when none is given
 our $HIGHLIGHTER = 'pandoc';
@@ -119,20 +120,13 @@ sub ansicolor { $_[0]{ansicolor} }
 sub mode      { $_[0]{mode} }
 
 # The background of the terminal, light or dark, by TERM_BGCOLOR: dark
-# when its luminance is under 50.  The forms and the luminance are
-# those of Getopt::EX::termcolor: #RRGGBB (# can be left out), #RGB,
-# R,G,B and 555 of the 216 colors.  Light without it, or for a form
-# which is not one of them.
+# when its luminance is under 50.  It is a full color of
+# Term::ANSIColor::Concise, and the luminance is the L of Lab.  Light
+# without it, or when it is not read.
 sub background_mode {
-    my $bg = $ENV{TERM_BGCOLOR} // '';
-    my @rgb =
-        $bg =~ /\A#?([\da-f]{2})([\da-f]{2})([\da-f]{2})\z/i ? map { hex } $1, $2, $3
-      : $bg =~ /\A#([\da-f])([\da-f])([\da-f])\z/i         ? map { 0x11 * hex } $1, $2, $3
-      : $bg =~ /\A([0-5])([0-5])([0-5])\z/                 ? map { 0x33 * $_ } $1, $2, $3
-      : $bg =~ /\A(\d+),(\d+),(\d+)\z/                     ? ($1, $2, $3)
-      : return 'light';
-    use integer;
-    ($rgb[0] * 30 + $rgb[1] * 59 + $rgb[2] * 11) / 255 < 50 ? 'dark' : 'light';
+    my $bg = $ENV{TERM_BGCOLOR} // return 'light';
+    my $color = eval { color_object($bg) } or return 'light';
+    $color->luminance < 50 ? 'dark' : 'light';
 }
 
 # The functions of the highlighter.  The style, the number of colors
@@ -576,7 +570,7 @@ Text::ANSI::Highlight - syntax highlight for the terminal, by a highlighter of y
 
 =head1 VERSION
 
-Version 0.05
+Version 0.06
 
 =head1 DESCRIPTION
 
@@ -670,10 +664,11 @@ colors of the terminal, which are for its background, and the light
 colors of C<hydrangea> are all gray in them.
 
 The background is dark when C<mode> of B<new> says so, or, without it,
-when the luminance of C<TERM_BGCOLOR> is under 50: C<#RRGGBB>,
-C<#RGB>, C<R,G,B> or C<555> of the 216 colors, as
-L<Getopt::EX::termcolor> takes it, which can set it in the startup
-file of the shell:
+when the luminance of C<TERM_BGCOLOR> is under 50.  C<TERM_BGCOLOR> is
+a full color of L<Term::ANSIColor::Concise>, such as C<#RRGGBB>,
+C<#RGB> or C<rgb(R,G,B)>, and the luminance is that of
+L<Term::ANSIColor::Concise::Color>.  L<Getopt::EX::termcolor> can set
+it in the startup file of the shell:
 
     export TERM_BGCOLOR=`perl -MGetopt::EX::termcolor=bgcolor -e bgcolor`
 

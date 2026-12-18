@@ -2856,4 +2856,192 @@ subtest 'GET /map -- many rows at one place: capped, escaped, linked' => sub {
 	};
 }
 
+# ---------------------------------------------------------------------------
+# Section 41: the audit's changes under hostile input
+#
+# Planned inputs and failures:
+#   _inert_cell      glob, code ref, circular ref, overloaded object, invalid
+#                    UTF-8, NUL, list context, a megabyte of every kind of
+#                    near-number, a value that must not be changed in place.
+#   _remote_allowed  undef, references, NUL, a megabyte, a list in a scalar slot.
+#   parse_duration   a number too big to be finite, long runs of white space and
+#                    of digits, Unicode white space, bytes that are not UTF-8.
+#   lookup files     a directory, a dangling link, /dev/null, /dev/urandom, a
+#                    NUL in the name, a white-space-only file, another account's
+#                    file (the ownership check answering undef, '' and 0).
+#   file_roots       a setting that is not a list must stop the start, never
+#                    read as "no roots".
+# ---------------------------------------------------------------------------
+{
+	Readonly my $INERT      => \&Database::BI::Controller::Dashboard::_inert_cell;
+	Readonly my $REMOTE_OK  => \&Database::BI::Controller::Dashboard::_remote_allowed;
+	Readonly my $SERIALIZE  => \&Database::BI::Controller::Dashboard::_serialize_csv;
+	Readonly my $BIG        => 1_000_000;
+	Readonly my $QUICK_S    => 3;
+	Readonly my %SPECIAL    => (null => '/dev/null', random => '/dev/urandom');
+
+	# Elapsed, not alarm: a regular expression is not interrupted by a signal.
+	my $quick = sub {
+		my ($name, $code) = @_;
+		my $started = time;
+		my @got = $code->();
+		cmp_ok time - $started, '<', $QUICK_S, "$name is quick";
+		return wantarray ? @got : $got[0];
+	};
+
+	subtest '_inert_cell -- values that are not plain strings' => sub {
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+
+		my $glob = \*STDOUT;
+		is $INERT->($glob), $glob, 'a glob reference is returned as it is';
+		my $code = sub { 1 };
+		is $INERT->($code), $code, 'a code reference too';
+		my @loop; push @loop, \@loop;
+		is $INERT->(\@loop), \@loop, 'a circular structure is not walked';
+
+		{ package EC::Formula; use overload '""' => sub { '=cmd|x' }, fallback => 1; }
+		is $INERT->(bless {}, 'EC::Formula'), "'=cmd|x", 'an object that reads as a formula is made text';
+		{ package EC::Plain; use overload '""' => sub { 'Ann' }, fallback => 1; }
+		my $plain = bless {}, 'EC::Plain';
+		is $INERT->($plain), $plain, 'one that reads as plain text is untouched';
+
+		is $INERT->("=\xff\xfe"), "'=\xff\xfe", 'invalid UTF-8 after the sign is kept byte for byte';
+		is $INERT->("\xff\xfe="), "\xff\xfe=", 'and one that merely holds a sign is plain';
+		is $INERT->("=\0"), "'=\0", 'a NUL does not hide a formula';
+		is $INERT->("\0="), "\0=", 'a NUL first is not a formula start';
+
+		my @list = $INERT->('=1');
+		is scalar(@list), 1, 'in list context it answers once';
+		my @none = $INERT->(undef);
+		is scalar(@none), 1, 'and for undef too';
+
+		# The argument must never be changed in place: a caller's row would be corrupted.
+		my $row = { v => '=1' };
+		my $made = $INERT->($row->{v});
+		is $row->{v}, '=1', 'the caller\'s value is untouched';
+		for my $item ('=2') { $INERT->($item); is $item, '=2', 'an aliased loop variable is untouched' }
+		local $_ = 'kept';
+		$INERT->('=3');
+		is $_, 'kept', '$_ is untouched';
+		is scalar(@warned), 0, 'no input warned' or diag @warned;
+	};
+
+	subtest '_inert_cell -- a megabyte of near-numbers is neither slow nor let through' => sub {
+		for my $case (
+			[ dashes   => '-' x $BIG ],
+			[ plusses  => '+' x $BIG ],
+			[ digits   => '-' . '9' x $BIG . 'x' ],
+			[ spaced   => '-' . ' 9' x ($BIG / 2) . 'x' ],
+			[ commas   => '-' . '1,' x ($BIG / 2) . 'x' ],
+			[ parens   => '-(' x ($BIG / 2) . 'x' ],
+			[ formula  => '=' . 'A' x $BIG ],
+		) {
+			my ($name, $value) = @$case;
+			my $got = $quick->("a megabyte of $name", sub { $INERT->($value) });
+			like $got, qr/\A'/, "$name: made text";
+		}
+		# Digits alone run nothing, so either answer is safe: left as it is, or made text.
+		like $INERT->('-' . '9' x 400), qr/\A'?-9{400}\z/, 'a number too long to hold is not damaged';
+	};
+
+	subtest '_serialize_csv -- the download flag with awkward shapes' => sub {
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		is $SERIALIZE->([], [ 'a', 'b' ], 1), "a,b\r\n", 'no rows is the header alone';
+		is $SERIALIZE->([ {} ], [ 'a' ], 1), "a\r\n\r\n", 'a row with nothing is an empty line';
+		is $SERIALIZE->([ { a => '=1' } ], [ 'a', 'a' ], 1), "a,a\r\n'=1,'=1\r\n", 'a column named twice is written twice, both made text';
+		is $SERIALIZE->([ { a => [ '=1' ] } ], [ 'a' ], 1) =~ /\A(?:a\r\n)(?:ARRAY\(0x[0-9a-f]+\))\r\n\z/ ? 1 : 0, 1,
+			'a reference cell is written as perl names it, and is not a formula';
+		is $SERIALIZE->([ { a => '=1' } ], [ 'a' ]), "a\r\n=1\r\n", 'with no flag, exactly as given';
+		is scalar(@warned), 0, 'nothing warned' or diag @warned;
+	};
+
+	subtest '_remote_allowed -- undefined and odd hosts are refused quietly' => sub {
+		my $c = Database::BI::Controller::Dashboard->new(app => $t->app);
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		ok !$REMOTE_OK->($c, undef), 'undef is no host';
+		ok !$REMOTE_OK->($c, [ 'localhost' ]), 'a list is no host';
+		ok !$REMOTE_OK->($c, { host => 'x' }), 'a hash is no host';
+		ok !$REMOTE_OK->($c, "local\0host"), 'a NUL splits no name';
+		ok !$REMOTE_OK->($c, 'a' x $BIG . '!'), 'a megabyte with a bad last character';
+		ok $REMOTE_OK->($c, 'a' x 1_000), 'a long plain name is a name';
+		my @r = $REMOTE_OK->($c, 'host');
+		is scalar(@r), 1, 'one answer in list context';
+		is scalar(@warned), 0, 'no warning' or diag @warned;
+	};
+
+	subtest 'file_roots that is not a list of folders stops the start' => sub {
+		# A setting read as "no roots" would open the whole disc and remote hosts.
+		for my $bad ('/srv', { a => 1 }, [ '/no/such/folder' ], [ '' ], [ undef ]) {
+			throws_ok { Test::Mojo->new('Database::BI', { model_dir => tempdir(CLEANUP => 1), file_roots => $bad }) }
+				qr/file_roots: /, 'refused: ' . (ref $bad ? ref $bad . ' ' . (ref $bad eq 'ARRAY' ? (defined $bad->[0] ? "'$bad->[0]'" : 'undef') : '') : $bad);
+		}
+	};
+
+	subtest 'Alert::parse_duration -- a duration is finite, and parsing is linear' => sub {
+		require Database::BI::Alert;
+		my $fn = \&Database::BI::Alert::parse_duration;
+		is scalar($fn->('9' x 400 . 'h')), undef, 'a number too large to be finite is not a duration';
+		is scalar($fn->('9' x 400)), undef, 'nor as seconds';
+		is scalar($fn->('9' x 400 . '.5s')), undef, 'nor with a fraction';
+		is scalar($fn->('9' x 305 . 'w')), undef, 'nor once the unit has multiplied it past the limit';
+		cmp_ok $fn->('9' x 20 . 'w'), '>', 0, 'a big but finite one still is';
+
+		for my $case (
+			[ digits  => '9' x $BIG ],
+			[ spaces  => ' ' x $BIG . '5h' ],
+			[ unicode => "\x{2003}" x ($BIG / 4) . '5h' ],
+			[ dots    => '1' . '.' x $BIG ],
+			[ units   => '5' . 'h' x $BIG ],
+		) {
+			my ($name, $text) = @$case;
+			$quick->("$name, a megabyte", sub { scalar $fn->($text) });
+		}
+		is $fn->("\x{2003}5h\x{2003}"), 18_000, 'Unicode white space is white space';
+		is scalar($fn->("\xff5h")), undef, 'a stray byte before the number is no duration';
+		is scalar($fn->("5h\xff")), undef, 'nor after the unit';
+	};
+
+	subtest 'lookup files that are not files, or not ours' => sub {
+		my $data = tempdir(CLEANUP => 1);
+		my $else = tempdir(CLEANUP => 1);	# in the temporary folder, not in data_dir
+		Mojo::File->new($data, 'orders.csv')->spew("id,shop\n1,LDN\n");
+		mkdir "$data/adir" or BAIL_OUT "mkdir: $!";
+		Mojo::File->new($data, 'blank.csv')->spew("  \n \t\n");
+		Mojo::File->new($else, 'theirs.csv')->spew("code,city\nLDN,=SUM(1)\n");
+		my $tm = Test::Mojo->new('Database::BI', { data_dir => $data, model_dir => tempdir(CLEANUP => 1) });
+		$tm->app->log->level('fatal');
+		my $save = sub {
+			my ($file) = @_;
+			return $tm->post_ok('/lookups/save' => form => { l => 'table:orders', name => 'x', file => $file, key => 'code', col => 'shop' })->tx->res->code;
+		};
+
+		is $save->('adir'), 400, 'a folder where a file is expected is refused';
+		is $save->('/dev/null'), 400, '/dev/null is refused' if -e '/dev/null';
+		my $read = $quick->('a lookup naming /dev/urandom', sub { $save->('/dev/urandom') }) if -e '/dev/urandom';
+		is $read, 400, 'an endless device is refused, not read' if -e '/dev/urandom';
+		is $save->("a\0b.csv"), 400, 'a NUL in the name is refused';
+		is $save->('../../../../../../../../etc/passwd'), 400, 'a climb out of data_dir to somewhere else is refused';
+		is $save->("$data/../../../../../../../../etc/passwd"), 400, 'so is one written absolutely';
+		cmp_ok $save->('blank.csv'), '<', 500, 'a file of white space is a refusal or an empty lookup, never a crash';
+		$tm->post_ok('/lookups/delete' => form => { l => 'table:orders' });
+
+		SKIP: {
+			skip 'no symlinks here', 1 unless eval { symlink("$data/missing.csv", "$data/dangling.csv") };
+			is $save->('dangling.csv'), 400, 'a link to nothing is refused';
+		}
+
+		# The folder is the system's temporary folder, where anyone can write: the
+		# file must be this account's, whatever the check upstream answers.
+		is $save->("$else/theirs.csv"), 200, 'our own file in the temporary folder is read';
+		$tm->post_ok('/lookups/delete' => form => { l => 'table:orders' });
+		for my $answer (0, '', undef) {
+			my $guard = Test::Mockingbird::mock_scoped('Database::BI::Controller::Dashboard::_owned_by_us', sub { $answer });
+			is $save->("$else/theirs.csv"), 400, 'ownership answered ' . (defined $answer ? "'$answer'" : 'undef') . ': refused';
+		}
+	};
+}
+
 done_testing();

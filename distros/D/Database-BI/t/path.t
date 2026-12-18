@@ -1387,4 +1387,225 @@ subtest 'HTTP export path-D: url: spec with private IP -> blocked -> 404' => sub
 	};
 }
 
+# ======================================================================
+# PATHS through the routines changed by the security audit
+#
+# Each subtest names its routine and lists the paths of its control flow graph;
+# every path is driven once, and the ones that cannot be driven on this
+# platform say why.  Loops: _ymd, _inert_cell, _remote_allowed and
+# _lookup_place_ok have none; _write_file_atomically has none; deliver has the
+# timeout wait loop, which runs zero times (the command is already done) or
+# more (it is waited for), so it is a loop and stays one.
+# ======================================================================
+{
+	require Database::BI::Calc;
+	require Database::BI::Alert;
+	Readonly my $YMD      => \&Database::BI::Calc::_ymd;
+	Readonly my $INERT    => \&Database::BI::Controller::Dashboard::_inert_cell;
+	Readonly my $REMOTE   => \&Database::BI::Controller::Dashboard::_remote_allowed;
+	Readonly my $OWNED    => \&Database::BI::Controller::Dashboard::_owned_by_us;
+	Readonly my $PLACE    => \&Database::BI::Controller::Dashboard::_lookup_place_ok;
+	Readonly my $ATOMIC   => \&Database::BI::Controller::Dashboard::_write_file_atomically;
+	Readonly my $FULL     => '/dev/full';
+	Readonly my $BIG_BODY => 'x' x 2_000_000;
+	Readonly my $MESSAGE  => "THRESHOLD CROSSED: total (9) gt 5\n";
+	Readonly my $CUT_S    => 1;
+
+	subtest 'Calc::_ymd -- every path of the control flow graph' => sub {
+		# path => [ input, expected list ]
+		my @paths = (
+			[ 'P01 undef'                         => undef,        [] ],
+			[ 'P02 a reference'                   => [ '2026-01-05' ], [] ],
+			[ 'P03 no YYYY-MM-DD prefix'          => '2026-1-5',   [] ],
+			[ 'P04 month below range (0)'         => '2026-00-10', [] ],
+			[ 'P05 month above range (13)'        => '2026-13-10', [] ],
+			[ 'P06 day below range (0)'           => '2026-01-00', [] ],
+			[ 'P07 31-day month, day 31'          => '2026-01-31', [ 2026, 1, 31 ] ],
+			[ 'P08 31-day month, day 32'          => '2026-01-32', [] ],
+			[ 'P09 30-day month, day 30'          => '2026-04-30', [ 2026, 4, 30 ] ],
+			[ 'P10 30-day month, day 31'          => '2026-04-31', [] ],
+			[ 'P11 February, year not divisible by 4, day 28' => '2026-02-28', [ 2026, 2, 28 ] ],
+			[ 'P12 February, year not divisible by 4, day 29' => '2026-02-29', [] ],
+			[ 'P13 February, divisible by 4 not by 100, day 29' => '2024-02-29', [ 2024, 2, 29 ] ],
+			[ 'P14 February, divisible by 4 not by 100, day 30' => '2024-02-30', [] ],
+			[ 'P15 February, divisible by 100 not by 400, day 29' => '2100-02-29', [] ],
+			[ 'P16 February, divisible by 400, day 29' => '2000-02-29', [ 2000, 2, 29 ] ],
+			[ 'P17 a time after the date is ignored' => '2026-10-27T14:05:00', [ 2026, 10, 27 ] ],
+		);
+		for my $p (@paths) {
+			my ($name, $in, $want) = @$p;
+			my @got = $YMD->($in);
+			is_deeply \@got, $want, $name;
+		}
+		is scalar(my @none = $YMD->('x')), 0, 'a failure is an empty list, so `my (...) = _ymd() or ...` is false';
+	};
+
+	subtest '_inert_cell -- every path' => sub {
+		my @paths = (
+			[ 'P1 undef: returned as it is'                         => undef,   undef ],
+			[ 'P2 starts with nothing a spreadsheet runs'           => 'Ann',   'Ann' ],
+			[ 'P3 starts with = : not a number, made text'          => '=1',    "'=1" ],
+			[ 'P4 sign then number, no plus to set aside'           => '-5',    '-5' ],
+			[ 'P5 plus then number, the plus is set aside'          => '+5',    '+5' ],
+			[ 'P6 plus then a sign: the plus stays, not a number'   => '+-5',   "'+-5" ],
+			[ 'P7 sign then a non-number: made text'                => '-x',    "'-x" ],
+			[ 'P8 a lone sign is not a start'                       => '-',     '-' ],
+			[ 'P9 a tab then a number'                              => "\t5",   "\t5" ],
+			[ 'P10 a tab then a non-number'                         => "\tx",   "'\tx" ],
+		);
+		is $INERT->($_->[1]), $_->[2], $_->[0] for @paths;
+	};
+
+	subtest '_remote_allowed -- every path (short-circuit order: roots, defined, reference, pattern)' => sub {
+		my $c = Database::BI::Controller::Dashboard->new(app => $t->app);
+		my %seen;
+		my $trace = sub {
+			my ($roots) = @_;
+			Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_file_roots', sub { $seen{roots}++; $roots ? ('/srv') : () });
+		};
+		$trace->(1);
+		ok !$REMOTE->($c, 'host'), 'P1 roots set: refused';
+		restore_all();
+		$trace->(0);
+		ok !$REMOTE->($c, undef), 'P2 no roots, undef host: refused';
+		ok !$REMOTE->($c, [ 'h' ]), 'P3 no roots, a reference: refused';
+		ok !$REMOTE->($c, '-oX=y'), 'P4 no roots, a string the pattern refuses: refused';
+		ok $REMOTE->($c, 'u@host'), 'P5 no roots, a plain name: allowed';
+		restore_all();
+		is $seen{roots}, 5, 'the roots are read exactly once a call, first';
+	};
+
+	subtest '_owned_by_us -- every path' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		Mojo::File->new($dir, 'mine')->spew('x');
+		ok !$OWNED->(undef), 'P1 undef';
+		ok !$OWNED->("$dir/a\0b"), 'P2 a NUL in the name';
+		ok $OWNED->("$dir/mine"), 'P3 a file this account made';
+		ok !$OWNED->("$dir/nothing"), 'P4 nothing there';
+		SKIP: {
+			skip 'root, or no owners, here', 1 if $> == 0 || $^O eq 'MSWin32';
+			ok !$OWNED->('/etc/passwd'), 'P5 a file another account owns';
+		}
+	};
+
+	subtest '_lookup_place_ok -- every path' => sub {
+		my $tm   = Test::Mojo->new('Database::BI', { model_dir => tempdir(CLEANUP => 1) });
+		my $data = tempdir(CLEANUP => 1);
+		my $tmp  = tempdir(CLEANUP => 1);
+		my $else = tempdir(CLEANUP => 1);
+		$tm->app->config->{data_dir} = $data;
+		Mojo::File->new($_, 'here.csv')->spew("a\n") for $data, $tmp, $else;
+		my $c = Database::BI::Controller::Dashboard->new(app => $tm->app);
+		my $canon = \&Database::BI::Controller::Dashboard::_canonical_path;
+		my ($tmp_folder, $owned, $outside) = ($canon->(Mojo::File->new($tmp)), 1, undef);
+		Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_temp_folder', sub { $tmp_folder });
+		Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_owned_by_us', sub { $owned });
+		Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_outside_roots', sub { $outside });
+
+		ok !$PLACE->($c, "$tmp/a\0b"), 'P1 a NUL in the name: refused first';
+		ok $PLACE->($c, Mojo::File->new($data, 'here.csv')), 'P2 inside data_dir: allowed at once';
+		$tmp_folder = undef;
+		ok !$PLACE->($c, Mojo::File->new($tmp, 'here.csv')), 'P3 no temporary folder: refused';
+		$tmp_folder = $canon->(Mojo::File->new($tmp));
+		ok !$PLACE->($c, Mojo::File->new($else, 'here.csv')), 'P4 outside both: refused';
+		$owned = 0;
+		ok !$PLACE->($c, Mojo::File->new($tmp, 'here.csv')), 'P5 in the temporary folder, there, not ours: refused';
+		ok $PLACE->($c, Mojo::File->new($tmp, 'not-yet.csv')), 'P6 in the temporary folder, not there yet: ownership is not asked';
+		$owned = 1;
+		ok $PLACE->($c, Mojo::File->new($tmp, 'here.csv')), 'P7 in the temporary folder, ours, roots allow: allowed';
+		$outside = 'outside';
+		ok !$PLACE->($c, Mojo::File->new($tmp, 'here.csv')), 'P8 in the temporary folder, ours, roots refuse: refused';
+		restore_all();
+	};
+
+	subtest 'Alert::parse_duration -- every path' => sub {
+		my $d = \&Database::BI::Alert::parse_duration;
+		is scalar($d->(undef)), undef, 'P1 undef';
+		is scalar($d->('')), undef, 'P2 empty';
+		is scalar($d->('x')), undef, 'P3 does not match';
+		is $d->('5'), 5, 'P4 matches, no unit: seconds';
+		is $d->('2h'), 7_200, 'P5 matches with a unit';
+		is $d->('2H'), 7_200, 'P6 the unit in capitals';
+		is scalar($d->('9' x 400)), undef, 'P7 matches but is not finite: refused';
+	};
+
+	subtest 'Alert::deliver -- every path' => sub {
+		plan skip_all => 'these commands are for sh' if $^O eq 'MSWin32';
+		my $tmp = tempdir(CLEANUP => 1);
+		local $ENV{TMPDIR} = $tmp;
+		my ($ok, $why);
+
+		($ok, $why) = Database::BI::Alert::deliver(message => $MESSAGE);
+		is $why, 'no delivery command was given', 'P1 no command';
+
+		Test::Mockingbird::mock('Database::BI::Alert::tempfile', sub { die "no room\n" });
+		($ok, $why) = Database::BI::Alert::deliver(command => 'true', message => $MESSAGE);
+		restore_all();
+		like $why, qr/\Acannot write a message file: no room/, 'P2 the message file cannot be made';
+
+		SKIP: {
+			skip "no $FULL here", 2 unless -c $FULL;
+			# The message is small, so print succeeds into the buffer and the failure
+			# shows only when close flushes it.  That must not pass as a good file.
+			my $real = Mojo::File->new($tmp, 'made.txt');
+			Test::Mockingbird::mock('Database::BI::Alert::tempfile', sub {
+				$real->spew('');
+				open(my $fh, '>', $FULL) or die "open: $!\n";
+				return ($fh, $real->to_string);
+			});
+			($ok, $why) = Database::BI::Alert::deliver(command => 'true', message => $MESSAGE);
+			restore_all();
+			ok !$ok, 'P3 the disc is full when the message is flushed: refused';
+			like $why, qr/\Acannot write the message to '\Q$real\E': /, 'with the reason';
+			ok !-e $real, 'and the half-written file is removed';
+		}
+
+		($ok) = Database::BI::Alert::deliver(command => 'true', message => $MESSAGE);
+		ok $ok, 'P4 the command succeeds, no timeout';
+		($ok) = Database::BI::Alert::deliver(command => 'true', message => $MESSAGE, timeout => 30);
+		ok $ok, 'P5 the command succeeds within its timeout (the wait loop ends at once or after a few turns)';
+		($ok) = Database::BI::Alert::deliver(command => 'sleep 0.2', message => $MESSAGE, timeout => 30);
+		ok $ok, 'P6 the wait loop runs more than once and the command still finishes';
+		($ok, $why) = Database::BI::Alert::deliver(command => 'sleep 30', message => $MESSAGE, timeout => $CUT_S);
+		is $why, "the delivery command did not finish in $CUT_S seconds", 'P7 the timeout is reached: killed';
+		($ok, $why) = Database::BI::Alert::deliver(command => 'exit 4', message => $MESSAGE);
+		is $why, 'the delivery command failed (exit 4)', 'P8 a non-zero exit';
+		($ok, $why) = Database::BI::Alert::deliver(command => 'kill -9 $$', message => $MESSAGE);
+		is $why, 'the delivery command failed (killed by signal 9)', 'P9 killed by a signal';
+		is_deeply [ Mojo::File->new($tmp)->list->map('basename')->each ], [], 'no path leaves a message file behind';
+	};
+
+	subtest '_write_file_atomically -- every path' => sub {
+		my $dir  = tempdir(CLEANUP => 1);
+		my $file = "$dir/store.json";
+
+		$ATOMIC->($file, 'one');
+		is(Mojo::File->new($file)->slurp, 'one', 'P1 the file is new: default mode');
+		chmod 0640, $file if $^O ne 'MSWin32';
+		$ATOMIC->($file, 'two');
+		is(Mojo::File->new($file)->slurp, 'two', 'P2 the file exists: its mode is kept');
+
+		mkdir "$dir/folder" or BAIL_OUT "mkdir: $!";
+		throws_ok { $ATOMIC->("$dir/folder", 'x') } qr/\Arename: /, 'P3 the rename fails';
+		is_deeply [ sort map { $_->basename } Mojo::File->new($dir)->list({ dir => 1 })->each ], [ 'folder', 'store.json' ], 'and no temporary file is left';
+
+		SKIP: {
+			skip "no $FULL here", 4 unless -c $FULL;
+			my $made = Mojo::File->new($dir, 'tmp-made');
+			my $fake = sub { $made->spew(''); open(my $fh, '>', $FULL) or die "open: $!\n"; return ($fh, $made->to_string) };
+
+			Test::Mockingbird::mock('Database::BI::Controller::Dashboard::tempfile', $fake);
+			throws_ok { $ATOMIC->($file, $BIG_BODY) } qr/\Aprint: /, 'P4 print fails (the disc is full)';
+			ok !-e $made, 'the temporary file is removed';
+			Test::Mockingbird::restore_all();
+
+			Test::Mockingbird::mock('Database::BI::Controller::Dashboard::tempfile', $fake);
+			throws_ok { $ATOMIC->($file, 'small') } qr/\Aclose: /, 'P5 close fails (the buffer is flushed into a full disc)';
+			ok !-e $made, 'the temporary file is removed';
+			Test::Mockingbird::restore_all();
+			is(Mojo::File->new($file)->slurp, 'two', 'the stored file is untouched by both');
+		}
+	};
+}
+
 done_testing;

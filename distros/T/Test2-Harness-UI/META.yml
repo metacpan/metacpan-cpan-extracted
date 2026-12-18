@@ -24,7 +24,7 @@ requires:
   Crypt::Eksblowfish::Bcrypt: '0'
   DBI: '0'
   DBIx::QuickDB: '0.000067'
-  DBIx::QuickORM: '0.000038'
+  DBIx::QuickORM: '0.000039'
   DateTime: '0'
   DateTime::TimeZone: '0'
   Email::Sender::Simple: '0'
@@ -76,7 +76,7 @@ requires:
 resources:
   bugtracker: https://github.com/Test-More/Test2-Harness-UI/issues
   repository: https://github.com/Test-More/Test2-Harness-UI/
-version: '0.001000'
+version: '0.001001'
 x_generated_by_perl: v5.44.0
 x_serialization_backend: 'YAML::Tiny version 1.76'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

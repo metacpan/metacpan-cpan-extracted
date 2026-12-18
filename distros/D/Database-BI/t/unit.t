@@ -316,7 +316,7 @@ for my $module (sort keys %MESSAGE_FILES) {
 
 # Those the POD documents that are not messages.
 $ledger{"api.$_"} = "documented behaviour: $_" for qw(
-	Util.parse_number Util.iso_datetime Util.minute_stamp Util.iso8601_utc Calc.new Calc.error Calc.has_error Calc.evaluate Calc.span_interval Calc.date_normalise Calc.compile_pattern Calc.capture_of
+	Util.parse_number Util.iso_datetime Util.minute_stamp Util.iso8601_utc Calc.new Calc.error Calc.has_error Calc.evaluate Calc.span_interval Calc.date_normalise Calc.compile_pattern Calc.capture_of Alert.parse_duration
 	Extract.new Extract.path Extract.get Extract.put Extract.evict
 	Tutorial.intro Tutorial.chapters Tutorial.faq Tutorial.glossary Tutorial.parts
 	Tutorial.covered_routes Tutorial.exempt_routes Tutorial.chapter_for_action
@@ -2713,6 +2713,109 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		is $fn->('01/15/2026', '%Q'), undef, 'unknown pattern';
 		is $fn->('junk', '%m/%d/%Y'), undef, 'no match';
 		delete $ledger{'api.Calc.date_normalise'};
+	};
+
+	# Alert::parse_duration, from its POD alone: the table of units, the shapes
+	# it is said to accept, and everything the POD says is undef.  Most rows are
+	# the "else is undef" half, because that is where a parser is broken.
+	subtest 'Alert.parse_duration' => sub {
+		require Database::BI::Alert;
+		my $fn = \&Database::BI::Alert::parse_duration;
+		Readonly my %UNIT_SECONDS => (s => 1, m => 60, h => 3_600, d => 86_400, w => 604_800);
+		Readonly my $LONG_RUN     => 400_000;
+		Readonly my $TIME_LIMIT   => 5;
+		Readonly my $OTHER_ZERO   => "\x{660}";	# Arabic-Indic zero
+		Readonly my $FULLWIDTH_5  => "\x{FF15}";
+
+		is $fn->('30'), 30, 'a bare number is seconds';
+		is $fn->("30$_"), 30 * $UNIT_SECONDS{$_}, "30$_" for sort keys %UNIT_SECONDS;
+		is $fn->('1.5h'), 5_400, 'a fraction';
+		is $fn->('0'), 0, 'zero is a length of time, not "no answer"';
+		is $fn->(' 6h '), 21_600, 'white space around';
+		is $fn->('6 h'), 21_600, 'white space before the unit';
+		is $fn->('6H'), 21_600, 'an upper case unit';
+		is $fn->("6h\n"), 21_600, 'a trailing newline is white space';
+		returns_is $fn->('15m'), { type => 'number' }, 'a number';
+
+		my @not = (undef, '', ' ', 'h', '-5m', '+5m', '1e3', '1x', '5mm', '5m 5s', '5 5', '1.h', '.5h', '1.5.5h', 'ten',
+			"5\x00", "5h\nx", '0x10', '5,0', "${OTHER_ZERO}h", "5$OTHER_ZERO", $FULLWIDTH_5, "${FULLWIDTH_5}m", '5 ms', [ 6 ], {});
+		for my $text (@not) {
+			my $label = !defined $text ? 'undef' : ref $text ? ref($text) . ' reference' : $text =~ s/[^\x20-\x7e]/?/gr;
+			is scalar($fn->($text)), undef, "not a length of time: $label";
+		}
+
+		# A long run of white space was once quadratic: the POD says linear.
+		for my $text (' ' x $LONG_RUN . 'x', ' ' x $LONG_RUN . '5 ' . ' ' x $LONG_RUN . 'x', '5' . ' ' x $LONG_RUN . 'h ' . ' ' x $LONG_RUN) {
+			my $started = time;
+			my $got = $fn->($text);
+			cmp_ok time - $started, '<', $TIME_LIMIT, 'a long run of white space is quick';
+			diag 'got ', $got // 'undef' if $ENV{TEST_VERBOSE};
+		}
+		is $fn->(' ' x $LONG_RUN . '5h'), 18_000, 'and still answers when it parses';
+
+		# Side effects: none -- no global changed, no timer touched.
+		{
+			local ($@, $!, $_) = ('keep $@', 7, 'keep $_');
+			alarm 100;
+			$fn->('6h');
+			$fn->('junk');
+			my $left = alarm 0;
+			SKIP: {
+				skip 'alarm is emulated on Windows and reports no time left', 1 if $^O eq 'MSWin32';
+				cmp_ok $left, '>', 0, 'a timer set by the caller still runs';
+			}
+			is $@, 'keep $@', '$@ is untouched';
+			is $! + 0, 7, '$! is untouched';
+			is $_, 'keep $_', '$_ is untouched';
+		}
+		delete $ledger{'api.Alert.parse_duration'};
+	};
+
+	# Calc's date functions and date_normalise take ASCII digits only, per the
+	# POD.  Each is given what perl would read as 0 and must answer "not a date"
+	# quietly, and the ASCII form is checked beside it so the test cannot pass by
+	# the function being broken for everyone.
+	subtest 'Calc -- digits of another script are not a date' => sub {
+		Readonly my %WRITTEN => (
+			arabic_indic => "\x{662}\x{660}\x{662}\x{666}-\x{661}\x{660}-\x{662}\x{667}",
+			fullwidth    => "\x{FF12}\x{FF10}\x{FF12}\x{FF16}-\x{FF11}\x{FF10}-\x{FF12}\x{FF17}",
+		);
+		Readonly my $ASCII_DATE => '2026-10-27';
+		Readonly my %EXPECT     => (year => 2026, month => 10, day => 27, quarter => 4, week => 44, weekday => 2, month_name => 'October');
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		my $eval = sub {
+			my ($expr, $value) = @_;
+			return Database::BI::Calc->new(expr => $expr, columns => ['v'])->evaluate({ v => $value });
+		};
+
+		for my $fn (sort keys %EXPECT) {
+			is $eval->("$fn(v)", $ASCII_DATE), $EXPECT{$fn}, "$fn of an ASCII date";
+			is $eval->("$fn(v)", $WRITTEN{$_}), undef, "$fn of a $_ date is undef" for sort keys %WRITTEN;
+		}
+
+		# Ten and thirteen digits are the two epoch shapes, by count alone.
+		Readonly my $EPOCH_S  => '1761660332';
+		Readonly my $EPOCH_MS => '1761660332000';
+		is $eval->('epoch(v)', $EPOCH_S), 1_761_660_332, 'ten ASCII digits are an epoch in seconds';
+		is $eval->('epoch(v)', $EPOCH_MS), 1_761_660_332, 'thirteen are milliseconds';
+		for my $count (10, 13) {
+			my $other = "\x{661}" x $count;
+			is $eval->('epoch(v)', $other), undef, "$count digits of another script are no epoch";
+			is $eval->('hour(v)', $other), undef, '... nor a time of day';
+		}
+
+		# date_normalise: every documented pattern, then the same shapes written
+		# in the other digits.
+		my %pattern = ('%m/%d/%Y' => '10/27/2026', '%d/%m/%Y' => '27/10/2026', '%d-%b-%Y' => '27-oct-2026');
+		for my $p (sort keys %pattern) {
+			is Database::BI::Calc::date_normalise($pattern{$p}, $p), '2026-10-27', "ASCII $p";
+			my $other = $pattern{$p} =~ s/([0-9])/chr(0x660 + $1)/ger;
+			is Database::BI::Calc::date_normalise($other, $p), undef, "Arabic-Indic $p is no date";
+			my $wide = $pattern{$p} =~ s/([0-9])/chr(0xFF10 + $1)/ger;
+			is Database::BI::Calc::date_normalise($wide, { date => $p, as => 'timestamp' }), undef, "fullwidth $p as a timestamp is no date";
+		}
+		is scalar(@warned), 0, 'none of it warns' or diag @warned;
 	};
 
 	subtest 'Extract -- the whole documented life of a cache file' => sub {

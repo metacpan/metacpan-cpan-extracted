@@ -134,6 +134,7 @@ t/26_bom.t
 t/27_complete.t
 t/28_foreach_qw.t
 t/29_logical_filename.t
+t/30_blessed_source.t
 t/data/03_document/empty.dat
 t/data/03_document/test.dat
 t/data/05_lexer/01_simpleassign.code
@@ -373,6 +374,7 @@ xt/author/pmv.t
 xt/author/pod-no404s.t
 xt/author/pod-syntax.t
 xt/author/portability.t
+xt/author/ppi-prereqs.t
 xt/author/test-shard.t
 xt/committed-dependents
 xt/compare-dependents.pl

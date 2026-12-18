@@ -1,5 +1,29 @@
 Revision history for Hash-Util-Merge:
 
+v0.3.1    2026-12-17 11:58:35+00:00 Europe/London
+  [Bug Fixes]
+  - mergemap referenced freed arguments in @_.
+
+  - mergemap autovivified caller hashes.
+
+  [Documentation]
+  - Updated maintainer email.
+
+  - Fixed link to the git repository.
+
+  - doap.xml added to the distribution.
+
+  - Added SBOM to the distribution.
+
+  - Added AI_POLICY.md and automation policy.
+
+  - Added x_security_contact to the metadata.
+
+  - Added more author tests.
+
+  [Toolchain]
+  - Releases are signed with sigstore instead of Module::Signature.
+
 v0.3.0    2026-02-07 15:37:41+00:00 Europe/London
   [Enhancements]
   - Any number of hashes can be merged.

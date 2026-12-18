@@ -1528,4 +1528,182 @@ subtest 'GET /view/sales dashboard JS defines __biDropCallback and __biDropLabel
 	};
 }
 
+# ======================================================================
+# DOMAINS changed by the security audit and the digit sweep
+#
+# One subtest a parameter.  For each: the valid partitions, the invalid ones and
+# the edges (minimum, maximum, one below, one above).  Text domains also meet
+# non-ASCII letters, emoji, a right-to-left override and Zalgo text, which must
+# be treated as the ordinary text they are: never a crash, never changed.
+# ======================================================================
+{
+	require Database::BI::Alert;
+	require Database::BI::Calc;
+
+	Readonly my $UMLAUT  => "\x{fc}\x{df}";			# u-umlaut, sharp s
+	Readonly my $EMOJI   => "\x{1F468}\x{200D}\x{1F469}\x{200D}\x{1F467}";	# a family: one glyph, five code points
+	Readonly my $RLO     => "\x{202E}";				# right-to-left override
+	Readonly my $ZALGO   => 'a' . join('', map { chr(0x300 + $_) } 0 .. 40);
+	Readonly my $ARABIC  => "\x{661}\x{662}";			# Arabic-Indic one, two
+	Readonly my @HOSTILE_TEXT => ($UMLAUT, $EMOJI, "${RLO}5h", $ZALGO, "5h$ZALGO", "${UMLAUT}5h", "5${EMOJI}");
+	Readonly my $MAX_SECONDS_DIGITS => 308;		# 10**308 is below the largest double, 10**309 is not
+	Readonly my $MAX_WEEKS_DIGITS   => 302;
+	Readonly my $INERT   => \&Database::BI::Controller::Dashboard::_inert_cell;
+	Readonly my $REMOTE  => \&Database::BI::Controller::Dashboard::_remote_allowed;
+
+	my $printable = sub { my $v = shift; return defined $v ? ($v eq '' ? '(empty)' : $v =~ s/([^\x20-\x7e])/sprintf('<%X>', ord $1)/ger) : 'undef' };
+	my $calc = sub {
+		my ($expr, $v) = @_;
+		return Database::BI::Calc->new(expr => $expr, columns => ['v'])->evaluate({ v => $v });
+	};
+
+	# ---- Alert::parse_duration: the number ---------------------------------
+	subtest 'parse_duration number: partitions and edges' => sub {
+		my $fn = \&Database::BI::Alert::parse_duration;
+		my %valid = ('0' => 0, '0.0' => 0, '1' => 1, '007' => 7, '1.5' => 1.5, '0.5' => 0.5, '10' => 10, '3600' => 3600);
+		is $fn->($_), $valid{$_}, "valid number $_ (seconds)" for sort keys %valid;
+		is $fn->('0.0000001h'), 0.00036, 'the smallest fractions are still numbers';
+		is $fn->('1.5h'), 5400, 'a fraction with a unit';
+
+		# One partition each: no digits, no whole part, no fraction, an exponent,
+		# a sign, a second point, a thousands separator.
+		is scalar($fn->($_)), undef, 'invalid: ' . $printable->($_) for '', 'h', '.5', '1.', '1.5.5', '1e3', '-1', '+1', '1,000', '1 000', '--1';
+
+		# The upper edge is where a number stops being finite.
+		cmp_ok $fn->('9' x $MAX_SECONDS_DIGITS), '>', 0, "$MAX_SECONDS_DIGITS digits of seconds: the largest accepted";
+		is scalar($fn->('9' x ($MAX_SECONDS_DIGITS + 1))), undef, 'one digit more: no longer finite';
+		cmp_ok $fn->('9' x $MAX_WEEKS_DIGITS . 'w'), '>', 0, "$MAX_WEEKS_DIGITS digits of weeks: the largest accepted";
+		is scalar($fn->('9' x ($MAX_WEEKS_DIGITS + 1) . 'w')), undef, 'one more: the unit multiplies it past the limit';
+		# Combinatorial: the biggest number with the smallest unit and with the biggest.
+		cmp_ok $fn->('9' x $MAX_SECONDS_DIGITS . 's'), '>', 0, 'maximum number, smallest unit';
+		is scalar($fn->('9' x $MAX_SECONDS_DIGITS . 'w')), undef, 'maximum number, largest unit';
+		is scalar($fn->('0' x 400 . '1')), 1, 'leading zeros do not count against the limit';
+	};
+
+	# ---- Alert::parse_duration: the unit ------------------------------------
+	subtest 'parse_duration unit: partitions' => sub {
+		my $fn = \&Database::BI::Alert::parse_duration;
+		Readonly my %PER => (s => 1, m => 60, h => 3_600, d => 86_400, w => 604_800);
+		for my $u (sort keys %PER) {
+			is $fn->("2$u"), 2 * $PER{$u}, "lower case $u";
+			is $fn->('2' . uc $u), 2 * $PER{$u}, "upper case \U$u";
+		}
+		is scalar($fn->("2$_")), undef, "not a unit: $_" for qw(x y ms hh sm dd), '%';
+		is $fn->('25'), 25, 'a digit where a unit could be is part of the number';
+		is scalar($fn->("2$_")), undef, 'not a unit: ' . $printable->($_) for @HOSTILE_TEXT;
+	};
+
+	# ---- Alert::parse_duration: white space and text ------------------------
+	subtest 'parse_duration text: white space and non-ASCII' => sub {
+		my $fn = \&Database::BI::Alert::parse_duration;
+		is $fn->($_), 3_600, 'white space allowed: ' . $printable->($_) for '1h', ' 1h', '1h ', '1 h', "\t1\th\n", "\x{2003}1h\x{2003}";
+		is scalar($fn->($_)), undef, 'not allowed: ' . $printable->($_) for '1 1h', '1h 1h', "1\0h", "1h\0";
+		for my $text (@HOSTILE_TEXT, "${ARABIC}h", "1${ARABIC}") {
+			my @warned;
+			local $SIG{__WARN__} = sub { push @warned, @_ };
+			lives_ok { is scalar($fn->($text)), undef, 'text: ' . $printable->($text) } 'no crash';
+			is scalar(@warned), 0, 'no warning' or diag @warned;
+		}
+		is scalar(Database::BI::Alert::parse_duration(undef)), undef, 'undef';
+	};
+
+	# ---- the host of a remote path ------------------------------------------
+	subtest 'remote host: partitions and edges' => sub {
+		my $c = Database::BI::Controller::Dashboard->new(app => $t->app);
+		my $ok = sub { $REMOTE->($c, $_[0]) ? 1 : 0 };
+		is $ok->($_), 1, 'valid host: ' . $printable->($_)
+			for 'a', 'Z', '0', '9', 'host', 'HOST', 'a.b', 'a-b', 'a_b', 'a-', 'a.', '10.0.0.1', 'u@h', 'U1@h-1.example.org', 'a@b';
+		# The first character of each part must be a letter or digit: one below the
+		# edge is -, ., _ ; the other edge is the characters just outside the ranges.
+		is $ok->($_), 0, 'refused first character: ' . $printable->($_) for '-a', '.a', '_a', '-oProxyCommand=x', '@h', 'u@-h', 'u@.h', 'u@_h', 'u@';
+		is $ok->($_), 0, 'refused character: ' . $printable->($_) for 'a b', 'a/b', 'a:b', 'a;b', 'a|b', 'a`b', 'a$b', 'a\\b', 'a@b@c', "a\n", "a\0", 'a/', '[::1]';
+		# One byte outside each ASCII range: '/' and ':' bracket the digits, '@' and '[' the capitals, '`' and '{' the lower case.
+		is $ok->("a$_"), 0, 'just outside a range: ' . $printable->("a$_") for '/', ':', '@', '[', '`', '{';
+		is $ok->("a$_"), 1, 'the edge itself: ' . $printable->("a$_") for '0', '9', 'A', 'Z', 'a', 'z';
+		is $ok->($_), 0, 'not ASCII: ' . $printable->($_) for @HOSTILE_TEXT, "a${UMLAUT}", "${ARABIC}", "a${ARABIC}";
+		is $ok->('a' x 1_000), 1, 'a long plain name is a name (no length limit is promised)';
+	};
+
+	# ---- Calc: epoch digit count --------------------------------------------
+	subtest 'epoch: only ten and thirteen digits are an epoch' => sub {
+		is $calc->('epoch(v)', '1' x $_), undef, "$_ digits: not an epoch" for 1, 2, 9, 11, 12, 14, 15, 20;
+		is $calc->('epoch(v)', '1761660332'), 1_761_660_332, 'ten digits: seconds';
+		is $calc->('epoch(v)', '1761660332000'), 1_761_660_332, 'thirteen digits: milliseconds';
+		is $calc->('epoch(v)', '0000000000'), 0, 'the smallest ten: the start of 1970';
+		is $calc->('epoch(v)', '9999999999'), 9_999_999_999, 'the largest ten';
+		is $calc->('epoch(v)', "${ARABIC}" x 5), undef, 'ten digits of another script: not an epoch';
+		is $calc->('epoch(v)', "1761660332$ZALGO"), undef, 'ten digits and then Zalgo text';
+		is $calc->('epoch(v)', ' 1761660332 '), 1_761_660_332, 'white space around ten digits is set aside';
+		is $calc->('epoch(v)', '17616 60332'), undef, 'but a space inside is not a digit';
+	};
+
+	# ---- Calc: the parts of a date ------------------------------------------
+	subtest 'date parts: every function reads the same date, and a date that does not exist is none' => sub {
+		is $calc->('year(v)', $_->[0]), $_->[1], "year of $_->[0]" for [ '0000-01-01', 0 ], [ '0001-01-01', 1 ], [ '9999-12-31', 9999 ], [ '2026-13-10', undef ], [ '2026-00-10', undef ], [ '2026-02-29', undef ], [ '2024-02-29', 2024 ], [ '2026-1-5', undef ], [ '26-01-05', undef ], [ ' 2026-01-05', undef ], [ '2026-01-05T10:00', 2026 ];
+		is $calc->('month(v)', "2026-$_->[0]-10"), $_->[1], "month $_->[0]" for [ '00', undef ], [ '01', 1 ], [ '12', 12 ], [ '13', undef ];
+		is $calc->('day(v)', "2026-01-$_->[0]"), $_->[1], "day $_->[0]" for [ '00', undef ], [ '01', 1 ], [ '31', 31 ], [ '32', undef ];
+		my %quarter = ('01' => 1, '03' => 1, '04' => 2, '06' => 2, '07' => 3, '09' => 3, '10' => 4, '12' => 4);
+		is $calc->('quarter(v)', "2026-$_-15"), $quarter{$_}, "quarter of month $_" for sort keys %quarter;
+		is $calc->('month_name(v)', '2026-01-15'), 'January', 'the first month name';
+		is $calc->('month_name(v)', '2026-12-15'), 'December', 'the last month name';
+		is $calc->('month_name(v)', '2026-13-15'), undef, 'month 13 has none';
+
+		# A date that does not exist is none, for all seven functions alike.
+		for my $date ('2026-13-10', '2026-00-10', '2026-01-00', '2026-01-32', '2026-04-31', '2026-02-29', '2100-02-29', '2026-06-31', '2026-11-31') {
+			is $calc->("$_(v)", $date), undef, "$_ of $date" for qw(year month day quarter month_name week weekday);
+		}
+		is $calc->("$_(v)", '2024-02-29') // 'undef', $_ eq 'year' ? 2024 : $_ eq 'month' ? 2 : $_ eq 'day' ? 29 : $_ eq 'quarter' ? 1 : $_ eq 'month_name' ? 'February' : $calc->("$_(v)", '2024-02-29'), "$_ of a leap day" for qw(year month day quarter month_name);
+		# The calendar, once more through week and weekday.
+		for my $case ([ '2024-02-29', 1 ], [ '2000-02-29', 1 ], [ '2026-02-29', 0 ], [ '2100-02-29', 0 ], [ '2026-02-28', 1 ],
+			[ '2026-04-30', 1 ], [ '2026-04-31', 0 ], [ '2026-01-31', 1 ], [ '2026-12-31', 1 ], [ '2026-00-10', 0 ], [ '2026-01-00', 0 ]) {
+			my ($date, $exists) = @$case;
+			is defined($calc->('week(v)', $date)) ? 1 : 0, $exists, "week of $date: " . ($exists ? 'a date' : 'no such date');
+			is defined($calc->('weekday(v)', $date)) ? 1 : 0, $exists, "weekday of $date";
+		}
+		is $calc->('weekday(v)', '2026-10-26'), 1, 'a Monday is 1';
+		is $calc->('weekday(v)', '2026-11-01'), 7, 'a Sunday is 7';
+		is $calc->('week(v)', '2026-01-01'), 1, 'the first week';
+		is $calc->('week(v)', '2026-12-31'), 53, 'the last week of a year with 53';
+
+		# The digits are 0-9 only, so the same shapes in other digits are not dates.
+		my $other = '2026-01-05' =~ s/([0-9])/chr(0x660 + $1)/ger;
+		is $calc->("$_(v)", $other), undef, "$_ of Arabic-Indic digits" for qw(year month day quarter week weekday month_name);
+		is $calc->("$_(v)", $ZALGO), undef, "$_ of Zalgo text" for qw(year month day);
+	};
+
+	# ---- _inert_cell: the first character -----------------------------------
+	subtest '_inert_cell first character: partitions' => sub {
+		# A spreadsheet runs a cell that starts with one of these.
+		is $INERT->("${_}x"), "'${_}x", 'made text: starts with ' . $printable->($_) for '=', '@', "\t", "\r";
+		is $INERT->("${_}x"), "'${_}x", 'made text: starts with ' . $printable->($_) . ' and a non-number follows' for '+', '-';
+		# Everything else carries nothing to run.
+		is $INERT->("${_}x"), "${_}x", 'untouched: starts with ' . $printable->($_)
+			for 'a', 'Z', '0', '9', ' ', '#', '"', "'", '!', '*', '/', '(', '[', "\n", "\x{FF1D}", "\x{FF0B}", "\x{2212}", $RLO;
+		is $INERT->("${_}x"), "${_}x", 'untouched: starts with ' . $printable->($_) for $UMLAUT, $EMOJI, $ARABIC, 'a' . "\x{301}";
+	};
+
+	subtest '_inert_cell length: the lone and the two-character edges' => sub {
+		is $INERT->(''), '', 'empty: nothing to run';
+		is $INERT->($_), $_, 'one character, a sign alone: left as it is' for '+', '-';
+		is $INERT->($_), "'$_", 'one character that starts a formula: made text' for '=', '@', "\t", "\r";
+		is $INERT->("+$_"), "'+$_", 'two characters, a sign and a letter: made text' for 'x', '+', '-', '=';
+		is $INERT->("-$_"), "-$_", 'two characters, a sign and a digit: a number' for 0 .. 9;
+		is $INERT->("+$_"), "+$_", 'a plus and a digit too' for 0, 9;
+	};
+
+	subtest '_inert_cell numbers: where a sign stops being a number' => sub {
+		is $INERT->($_), $_, 'a number: ' . $printable->($_)
+			for '-0', '+0', '-1', '+1', '-1.5', '+1.5', '-1e5', '-1,000', '-$5', '+$5', '-(5)', '-45%', '+44 20 7946 0000', '-12345678901234567890';
+		is $INERT->($_), "'$_", 'not a number: ' . $printable->($_)
+			for '-.5', '+.5', '-1.5.5', '+-1', '-+1', '++1', '-1-1', '+1+1', '-a', '+a', "-${UMLAUT}", "+$EMOJI", "+5$ZALGO", "-${ARABIC}";
+		# Symbols outside ASCII inside a number are ignored (a currency sign is one), and
+		# digits cannot run anything, so this is left as it is.
+		is $INERT->("-${RLO}5"), "-${RLO}5", 'a number with an invisible control in it is still only digits';
+		is $INERT->("=$_"), "'=$_", 'a formula whatever follows: ' . $printable->("=$_") for '1', $UMLAUT, $EMOJI, $RLO, $ZALGO, '=', '-1', "\0";
+		my $long = '=' . $UMLAUT x 50_000;
+		is $INERT->($long), "'$long", 'a long multibyte formula keeps every character';
+		is length($INERT->("=$EMOJI")), 1 + 1 + length($EMOJI), 'length is one more, counted in characters';
+	};
+}
+
 done_testing;

@@ -7,7 +7,7 @@ use Test2::Harness::UI::Util qw/config_from_settings/;
 # config_from_settings() turns the --yathui-db-* options into a Config. No
 # database is opened, so this runs without any database server.
 
-my @FIELDS = qw/config driver name user pass dsn host port socket legacy_uuid_lookup/;
+my @FIELDS = qw/config driver name user pass dsn host port socket legacy_uuid_lookup multi_statements/;
 
 sub config_for {
     my %set      = @_;
@@ -39,6 +39,12 @@ subtest legacy_uuid_lookup => sub {
     is(config_for(driver => 'Pg', name => 'ui')->legacy_uuid_lookup,                               0, "Off by default for PostgreSQL");
     is(config_for(driver => 'MariaDB', name => 'ui', legacy_uuid_lookup => 0)->legacy_uuid_lookup, 0, "Turned off");
     is(config_for(driver => 'Pg', name => 'ui', legacy_uuid_lookup => 1)->legacy_uuid_lookup,      1, "Turned on");
+};
+
+subtest multi_statements => sub {
+    is(config_for(driver => 'MariaDB', name => 'ui')->multi_statements, undef, "Unset by default, so batching stays off");
+    is(config_for(driver => 'MariaDB', name => 'ui', multi_statements => 0)->multi_statements, 0, "Turned off");
+    is(config_for(driver => 'MariaDB', name => 'ui', multi_statements => 1)->multi_statements, 1, "Turned on");
 };
 
 my %got;

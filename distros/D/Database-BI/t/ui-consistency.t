@@ -377,9 +377,11 @@ subtest 'a canvas saves itself as one picture' => sub {
 	is($btn ? $btn->{'data-canvas-name'} : undef, 'Picture', 'which knows the canvas name for the file');
 	is($btn ? $btn->{'aria-controls'} : undef, 'image-panel', 'and opens its panel');
 	is(join(',', map { $_->{value} } $dom->find('#image-panel input[name="image-size"]')->each),
-		'screen,wide,square', 'which offers the screen size, 1200 x 630 and a square');
+		'screen,landscape,wide,square', 'which offers the screen size (portrait and landscape), 1200 x 630 and a square');
 	ok($dom->at('#image-panel input[value="screen"][checked]'), 'the screen size first');
 	like($b, qr/SIZES\s*= \{ wide: \[1200, 630\], square: \[1080, 1080\] \}/, 'the sizes are those');
+	like($b, qr/function reflow\(plans, width, height\)/, 'landscape mode deals the cards into columns');
+	like($b, qr/ctx\.translate\(plan\.dx \|\| 0, plan\.dy \|\| 0\)/, 'and a moved card is drawn where it was put');
 	like($b, qr/kind: 'chart', clone: cardExportClone\(svg\)/, 'a chart is the copy its own PNG saves');
 	like($b, qr/window\.biTheme\.asLight\(function \(\) \{\s*return cards\.map/, 'colours are read in the light theme');
 	like($b, qr/img\.crossOrigin = 'anonymous'/, 'map tiles are asked for in a form a canvas may keep');

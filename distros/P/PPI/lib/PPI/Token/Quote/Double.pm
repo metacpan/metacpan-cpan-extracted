@@ -30,11 +30,11 @@ L<PPI::Element> classes.
 =cut
 
 use strict;
-use Params::Util                     qw{_INSTANCE};
+use Params::SomeUtil                 qw{_INSTANCE};
 use PPI::Token::Quote                ();
 use PPI::Token::_QuoteEngine::Simple ();
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 our @ISA = qw{
 	PPI::Token::_QuoteEngine::Simple

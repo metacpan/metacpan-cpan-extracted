@@ -1,0 +1,61 @@
+This distribution is licensed MIT OR Apache-2.0.
+
+== LICENSE-MIT ==
+
+MIT License
+
+Copyright (c) 2026 Kevin J. Rice
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+== LICENSE-APACHE ==
+
+The full Apache License, Version 2.0 text is in LICENSE-APACHE in the
+source repository and at https://www.apache.org/licenses/LICENSE-2.0.txt
+
+== NOTICE ==
+
+ricemath-teos10
+Copyright (c) 2026 Kevin J. Rice
+Licensed under MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE).
+
+Third-party material used to design and check this crate. No third-party code is in this
+repository: the Rust code is written new from the mathematical definitions of TEOS-10.
+
+1. The Gibbs functions of TEOS-10: the IAPWS releases IAPWS-08 (seawater), IAPWS-09 (the
+   polynomial Gibbs function of liquid water for oceanographic use) and IAPWS-06 (ice Ih), and
+   the TEOS-10 manual (IOC, SCOR and IAPSO, 2010). No text of them was read for the seed: the
+   coefficients were written from memory and checked against the values of the gsw package
+   (PROVENANCE.md). The coefficients are published numbers of these standards.
+
+2. gsw (Python package, the TEOS-10 Gibbs SeaWater toolbox), version 3.6.23, BSD-3-Clause
+   (package metadata). Run unmodified, only to compute the route X values of the fixtures and
+   to check the coefficients. Its source was not read; no code of it is in this repository.
+   The source of GSW-C was not read (its licence forbids modification).
+
+3. mpmath (Python package), version 1.4.1, BSD-3-Clause
+   Used only to compute the oracle values of the fixtures (routes O and S). No code of it is
+   in this repository; the generator imports it.
+
+4. numpy (Python package), version 2.5.5, BSD-3-Clause
+   Used only by the generator (float32 rounding of the inputs, gsw arguments). No code of it
+   is in this repository.
+
+5. libm (Rust crate), the only dependency, MIT OR Apache-2.0 (its own licence files ship with
+   the crate).

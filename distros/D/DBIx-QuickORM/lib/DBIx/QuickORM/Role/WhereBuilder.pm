@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::WhereBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 use Role::Tiny;
 

@@ -1,6 +1,6 @@
 package Dancer2::Core::Role::Logger;
 # ABSTRACT: Role for logger engines
-$Dancer2::Core::Role::Logger::VERSION = '2.3.0';
+$Dancer2::Core::Role::Logger::VERSION = '2.3.1';
 use Dancer2::Core::Types;
 use Dancer2::Core::Time ();
 
@@ -238,7 +238,7 @@ Dancer2::Core::Role::Logger - Role for logger engines
 
 =head1 VERSION
 
-version 2.3.0
+version 2.3.1
 
 =head1 DESCRIPTION
 

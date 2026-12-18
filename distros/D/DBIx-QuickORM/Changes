@@ -1,3 +1,8 @@
+0.000039  2026-12-17 08:45:29-08:00 America/Los_Angeles
+    - multi_statements is now 0 by default, so on MySQL, Percona and MariaDB the ORM no longer reads a written row back in the same request. Pass multi_statements => 'auto' or 1 to restore that.
+    - Fix every transaction failing on MySQL, Percona and MariaDB after the driver silently reconnected. The ORM now always sets mariadb_auto_reconnect to 0, even if you turned it on.
+    - The test suite no longer fails on MariaDB servers too old to have innodb_snapshot_isolation.
+
 0.000038  2026-12-15 10:04:51-08:00 America/Los_Angeles
     - new() on an ORM class takes build_schema in place of deploy, matching the build_schema() class method. deploy still works as another name for it.
     - New DBIx::QuickORM::Manual::Glossary defines the terms the documentation uses, such as canonical copy, lookup table, row data and dialect.

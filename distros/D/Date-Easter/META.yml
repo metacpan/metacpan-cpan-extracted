@@ -1,22 +1,31 @@
 ---
-abstract: 'Calculate the date of Easter'
+abstract: 'Calculates Easter for any given year'
 author:
-  - 'Rich Bowen (rbowen@rcbowen.com)'
+  - 'Rich Bowen <rbowen@rcbowen.com>'
 build_requires:
-  ExtUtils::MakeMaker: 0
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
 configure_requires:
-  ExtUtils::MakeMaker: 0
+  ExtUtils::MakeMaker: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 6.98, CPAN::Meta::Converter version 2.133380'
-license: unknown
+generated_by: 'ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010'
+license: apache
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
+  version: '1.4'
 name: Date-Easter
 no_index:
   directory:
     - t
     - inc
+recommends:
+  DateTime: '0'
 requires:
-  Test::More: 0
-version: 1.22
+  Carp: '0'
+  Exporter: '0'
+  perl: '5.008003'
+resources:
+  bugtracker: https://github.com/rbowen/date-easter/issues
+  repository: https://github.com/rbowen/date-easter.git
+version: '1.29'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

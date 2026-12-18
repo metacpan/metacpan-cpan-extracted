@@ -794,4 +794,82 @@ SKIP: {
 	};
 }
 
+# ---------------------------------------------------------------------------
+# Attack vector 17: the audit's three weaknesses, attacked from outside
+#
+# Major Premise J: with file_roots set, no request can reach another machine:
+#   a /../host/ path is refused before any connection is made, whatever the
+#   host looks like.  Without roots, a host that could be read by ssh as an
+#   option (-oProxyCommand=...) does not match the host pattern at all.
+#
+# Major Premise K: a cell a spreadsheet would run (= @ tab return, or + or -
+#   followed by more than a number) leaves a browser download as text; the
+#   data itself is untouched, so a saved file and JSON stay exact.
+#
+# Major Premise L: text that reaches the alert delivery command (subject,
+#   message) travels in the environment and a file, never in the command line,
+#   so shell metacharacters in it run nothing.
+# ---------------------------------------------------------------------------
+
+subtest 'remote paths -- fenced by file_roots, and an option-shaped host is no host' => sub {
+	# Exploit mechanism: /../host/file makes the server open SFTP with its own
+	# SSH keys.  With file_roots that must be refused outright; a host starting
+	# with "-" would be read by ssh as an option (-oProxyCommand=cmd runs cmd).
+	my $root = File::Temp::tempdir(CLEANUP => 1);
+	my $fenced = Test::Mojo->new('Database::BI', { model_dir => File::Temp::tempdir(CLEANUP => 1), file_roots => [ $root ] });
+	$fenced->app->config->{file_roots} = [ $root ];
+	my $connections = 0;
+	require Net::SFTP::Foreign;
+	no warnings qw(redefine once);
+	local *Net::SFTP::Foreign::new = sub { $connections++; return };
+	for my $host ('host.example', 'user@host.example', '-oProxyCommand=id', '-oProxyCommand=touch /tmp/pwned', 'a b', "h\0") {
+		my $path = url_escape("/../$host/etc/data.csv");
+		for my $route ("/open?path=$path", "/api/columns?l=" . url_escape("path:/../$host/etc/data.csv"), "/api/stat?path=$path") {
+			my $code = $fenced->ua->get($route)->res->code;
+			ok $code >= 400 || $route =~ m{\A/api/stat}, "fenced, refused or reported absent: $route ($code)";
+		}
+	}
+	is $connections, 0, 'no connection was ever attempted with roots set';
+
+	# Without roots the hostile host still never reaches the connector.
+	my $open = Test::Mojo->new('Database::BI', { model_dir => File::Temp::tempdir(CLEANUP => 1) });
+	for my $host ('-oProxyCommand=id', '-oProxyCommand=touch /tmp/pwned', 'a b;id', 'x$(id)') {
+		$open->get_ok('/open?path=' . url_escape("/../$host/etc/data.csv"));
+	}
+	is $connections, 0, 'and no connection with an option-shaped or metacharacter host';
+};
+
+subtest 'CSV download -- formula cells are made text, saved and JSON data stay exact' => sub {
+	# Exploit mechanism: a cell such as =HYPERLINK(...) or -2+3+cmd|' /C calc'!A0
+	# in shared data runs in the spreadsheet of whoever downloads and opens it.
+	my $data = File::Temp::tempdir(CLEANUP => 1);
+	Mojo::File->new($data, 'evil.csv')->spew("id,note\n1,=cmd|' /C calc'!A0\n2,\@SUM(1+1)\n3,-2+3+cmd|x\n4,+1+1\n5,-5\n6,fine\n");
+	my $app = Test::Mojo->new('Database::BI', { data_dir => $data, model_dir => File::Temp::tempdir(CLEANUP => 1) });
+	my $body = $app->get_ok('/export?l=' . url_escape('table:evil') . '&format=csv')->tx->res->body;
+	unlike $body, qr/(?:\A|,|\n)[=\@]/, 'no cell begins with = or @';
+	unlike $body, qr/(?:,|\n)[+-][^0-9\r\n]/, 'no signed non-number begins a cell';
+	like $body, qr/,-5\r?\n/, 'a plain negative number is a number';
+	like $body, qr/,fine\r?\n/, 'ordinary text is not touched';
+	$app->get_ok('/export?l=' . url_escape('table:evil') . '&format=json')->json_is('/0/note' => "=cmd|' /C calc'!A0", 'JSON keeps the exact text');
+};
+
+subtest 'alert delivery -- hostile subject and message run nothing' => sub {
+	# Exploit mechanism: a measure or canvas title is attacker text and reaches
+	# the delivery command; if it were spliced into the command line, "; touch"
+	# or $(...) would run.  It must arrive only as data in the environment.
+	plan skip_all => 'sh commands' if $^O eq 'MSWin32';
+	require Database::BI::Alert;
+	my $dir = File::Temp::tempdir(CLEANUP => 1);
+	my $mark = File::Spec->catfile($dir, 'pwned');
+	my $seen = File::Spec->catfile($dir, 'seen');
+	for my $evil ("x; touch '$mark'", "\$(touch '$mark')", "`touch '$mark'`", "a\nb' ; touch '$mark' #") {
+		my ($ok) = Database::BI::Alert::deliver(
+			command => "printf '%s' \"\$BI_ALERT_SUBJECT\" > '$seen'",
+			subject => $evil, message => $evil, event => 'crossed',
+		);
+		ok $ok, 'delivered';
+		ok !-e $mark, 'nothing the text asked for ran: ' . ($evil =~ s/\s/ /gr =~ s/\Q$dir\E/DIR/gr);
+	}
+};
+
 done_testing();

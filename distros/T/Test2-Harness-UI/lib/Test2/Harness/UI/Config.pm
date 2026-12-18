@@ -2,7 +2,7 @@ package Test2::Harness::UI::Config;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Carp qw/croak/;
 
@@ -19,6 +19,7 @@ use Object::HashBase qw{
     <show_user
     <email
     <legacy_uuid_lookup
+    <multi_statements
 };
 
 sub init {
@@ -55,9 +56,10 @@ sub orm {
     require Test2::Harness::UI::ORM;
 
     my ($dsn, $user, $pass) = @{$self}{+DBI_DSN, +DBI_USER, +DBI_PASS};
+    my @multi = defined($self->{+MULTI_STATEMENTS}) ? (multi_statements => $self->{+MULTI_STATEMENTS}) : ();
 
     # Every time is stored in UTC. PostgreSQL fills in its defaults in the session zone.
-    return $self->{+_ORM} = Test2::Harness::UI::ORM->new(credentials => {dsn => $dsn, user => $user, pass => $pass}, time_zone => 'UTC', ping_after => PING_AFTER)
+    return $self->{+_ORM} = Test2::Harness::UI::ORM->new(credentials => {dsn => $dsn, user => $user, pass => $pass}, time_zone => 'UTC', ping_after => PING_AFTER, @multi)
         unless $dsn =~ m/^dbi:SQLite:/i;
 
     # Several processes write to one SQLite file: the web server, importers, and yath itself.
@@ -70,6 +72,7 @@ sub orm {
             return $dbh;
         },
         ping_after => PING_AFTER,
+        @multi,
     );
 }
 
@@ -134,6 +137,8 @@ B<Arguments:>
 
 =item * legacy_uuid_lookup => $bool - Optional: Overrides the default of C<legacy_uuid_lookup()>.
 
+=item * multi_statements => 1 | 0 | 'auto' - Optional: Turns on multi-statements for MySQL, MariaDB, and Percona. Each write and the read-back of its row then go to the server in one request, saving round trips. The default is off. With C<'auto'>, multi-statements are used where the server allows them. With 1, connecting fails if the server refuses them. On some deployments, connections have lost multi-statements after a few hours, and every write then failed with an SQL syntax error near C<BEGIN>. If you see those errors, set this to 0.
+
 =back
 
 =item $dsn = $config->dbi_dsn
@@ -153,6 +158,10 @@ Return the DSN, user, and password given to C<new()>.
 =item $bool = $config->show_user
 
 Return the flags given to C<new()>.
+
+=item $setting = $config->multi_statements
+
+Returns the C<multi_statements> setting given to C<new()>, or undef if it was not given.
 
 =item $address = $config->email
 

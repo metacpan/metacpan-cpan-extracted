@@ -1,7 +1,7 @@
 package Dancer::Cookie;
 our $AUTHORITY = 'cpan:SUKRIA';
 #ABSTRACT: class representing cookies
-$Dancer::Cookie::VERSION = '1.3522';
+$Dancer::Cookie::VERSION = '1.3523';
 use strict;
 use warnings;
 
@@ -147,7 +147,7 @@ Dancer::Cookie - class representing cookies
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 SYNOPSIS
 

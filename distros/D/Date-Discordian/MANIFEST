@@ -3,7 +3,6 @@ MANIFEST
 Makefile.PL
 README
 LICENSE
-
 lib/Date/Discordian.pm
 t/00load.t
 t/01basic.t
@@ -11,4 +10,20 @@ t/02inverse.t
 t/03object.t
 t/04bugs.t
 t/05nonepoch.t
-
+t/06roundtrip.t
+t/07holydays.t
+t/08input-and-zones.t
+t/09calendar-math.t
+t/10format.t
+t/11license.t
+t/12local.t
+t/13apostles.t
+t/14weekday-check.t
+t/15test-files.t
+t/16julian.t
+bin/pddate
+t/17pddate.t
+t/18datetime.t
+t/19overload.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

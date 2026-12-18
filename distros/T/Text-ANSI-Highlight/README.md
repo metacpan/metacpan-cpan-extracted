@@ -23,7 +23,7 @@ Text::ANSI::Highlight - syntax highlight for the terminal, by a highlighter of y
 
 # VERSION
 
-Version 0.05
+Version 0.06
 
 # DESCRIPTION
 
@@ -111,10 +111,11 @@ is given by its name, or by a file.
     colors of `hydrangea` are all gray in them.
 
     The background is dark when `mode` of **new** says so, or, without it,
-    when the luminance of `TERM_BGCOLOR` is under 50: `#RRGGBB`,
-    `#RGB`, `R,G,B` or `555` of the 216 colors, as
-    [Getopt::EX::termcolor](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3Atermcolor) takes it, which can set it in the startup
-    file of the shell:
+    when the luminance of `TERM_BGCOLOR` is under 50.  `TERM_BGCOLOR` is
+    a full color of [Term::ANSIColor::Concise](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise), such as `#RRGGBB`,
+    `#RGB` or `rgb(R,G,B)`, and the luminance is that of
+    [Term::ANSIColor::Concise::Color](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise%3A%3AColor).  [Getopt::EX::termcolor](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3Atermcolor) can set
+    it in the startup file of the shell:
 
         export TERM_BGCOLOR=`perl -MGetopt::EX::termcolor=bgcolor -e bgcolor`
 

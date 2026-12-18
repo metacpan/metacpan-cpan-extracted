@@ -17,7 +17,9 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use HTTP::Response;
+use Mojo::File;
 use Readonly;
+use Storable ();
 use Scalar::Util qw(blessed weaken);
 use Test::Mockingbird qw(around mock_scoped restore_all);
 use Test::Mojo;
@@ -1235,6 +1237,213 @@ subtest 'Compliance: every value path in the Geocode diagram is tested, and no o
 	}
 	cmp_ok(scalar keys %documented, '>', 1, 'the paths were read');
 	is_deeply([ sort keys %value_covered ], [ sort keys %documented ], 'the tests above and the diagram agree');
+};
+
+# ===========================================================================
+# Alert: CLEAR, HELD and STALE (the diagram in Database::BI::Alert's POD)
+#
+# A state is read from the state file against the clock, as the POD says:
+# no entry is CLEAR; an entry whose period is still running is HELD; an entry
+# whose period is over, or when there is no period, is STALE.  evaluate takes
+# the clock as an argument, so time is warped by passing a later now: nothing
+# sleeps, and no TimeTravel patch of the built-in clock is needed.
+# ===========================================================================
+
+require Database::BI::Alert;
+Readonly my $ALERT => 'Database::BI::Alert';
+Readonly my %AL => (
+	id      => 'cv1',
+	alias   => 'total',
+	op      => 'gt',
+	limit   => 5,
+	over    => 9,
+	under   => 1,
+	start   => 1_800_000_000,
+	period  => 3600,
+	text    => '1h',
+	later   => 120,
+);
+Readonly my $KEY => join('|', $AL{id}, "$AL{alias}:$AL{op}:$AL{limit}");
+
+my %alert_covered;
+
+# The state a stored alert is in at $now, read exactly as the POD defines it.
+sub alert_state {
+	my ($state, $now, $period) = @_;
+	my $entry = $state->{alerts}{$KEY} or return 'CLEAR';
+	return 'HELD' if $period && $now - ($entry->{last_alert} // 0) < $period;
+	return 'STALE';
+}
+
+# One call to evaluate with the threshold crossed or not.
+sub alert_step {
+	my ($state, $now, %o) = @_;
+	my $crossed = delete $o{crossed};
+	return Database::BI::Alert::evaluate(
+		id => $AL{id}, now => $now, state => $state,
+		suppress => $o{period} // 0, suppress_text => $AL{text},
+		keep => $o{keep} // 1, recovery => $o{recovery} // 0,
+		results => { $AL{alias} => $crossed ? $AL{over} : $AL{under} },
+		checks => [ { alias => $AL{alias}, op => $AL{op}, value => $AL{limit} } ],
+	);
+}
+
+# A state of the given name, built the way the file would hold it.
+sub alert_in {
+	my ($name) = @_;
+	my %state = (alerts => {});
+	$state{alerts}{$KEY} = { since => $AL{start}, last_alert => $AL{start}, value => $AL{over} } if $name ne 'CLEAR';
+	return \%state;
+}
+
+# The clock for a state: inside the period for HELD, past it for STALE.
+sub alert_now {
+	my ($name) = @_;
+	return $AL{start} + ($name eq 'HELD' ? $AL{later} : $AL{period} + $AL{later});
+}
+
+sub alert_path {
+	my ($from, $trigger, $to, $code) = @_;
+	my $path = "$from -> [$trigger] -> $to";
+	$alert_covered{$path} = 1;
+	subtest "State: $from -> Trigger: $trigger -> State: $to" => $code;
+}
+
+alert_path('CLEAR', 'limit crossed', 'HELD', sub {
+	my $state = alert_in('CLEAR');
+	my $out = alert_step($state, $AL{start}, crossed => 1, period => $AL{period});
+	is scalar(@{ $out->{crossings} }), 1, 'announced';
+	is alert_state($state, $AL{start}, $AL{period}), 'HELD', 'now held';
+	is $state->{alerts}{$KEY}{since}, $AL{start}, 'since is now';
+	is $state->{alerts}{$KEY}{last_alert}, $AL{start}, 'last_alert is now';
+	ok $out->{changed}, 'the state file needs saving';
+});
+
+alert_path('CLEAR', 'limit crossed, no period', 'STALE', sub {
+	my $state = alert_in('CLEAR');
+	my $out = alert_step($state, $AL{start}, crossed => 1, period => 0);
+	is scalar(@{ $out->{crossings} }), 1, 'announced';
+	is alert_state($state, $AL{start}, 0), 'STALE', 'with no period an entry is never held';
+});
+
+alert_path('CLEAR', 'limit crossed, keep off', 'CLEAR', sub {
+	my $state = alert_in('CLEAR');
+	my $out = alert_step($state, $AL{start}, crossed => 1, period => $AL{period}, keep => 0);
+	is scalar(@{ $out->{crossings} }), 1, 'announced';
+	is alert_state($state, $AL{start}, $AL{period}), 'CLEAR', 'but nothing is remembered';
+	ok !$out->{changed}, 'and the file is not saved';
+});
+
+alert_path('CLEAR', 'limit not crossed', 'CLEAR', sub {
+	my $state = alert_in('CLEAR');
+	my $out = alert_step($state, $AL{start}, crossed => 0, period => $AL{period}, recovery => 1);
+	is scalar(@{ $out->{crossings} }), 0, 'nothing announced';
+	is scalar(@{ $out->{recoveries} }), 0, 'and nothing recovered: it never crossed';
+	is alert_state($state, $AL{start}, $AL{period}), 'CLEAR', 'still clear';
+	ok !$out->{changed}, 'no save';
+});
+
+alert_path('HELD', 'limit crossed, period running', 'HELD', sub {
+	my $state = alert_in('HELD');
+	my $now = alert_now('HELD');
+	my $before = Storable::dclone($state);
+	my $out = alert_step($state, $now, crossed => 1, period => $AL{period});
+	is scalar(@{ $out->{crossings} }), 0, 'not announced';
+	is scalar(grep { /\ATHRESHOLD SUPPRESSED/ } @{ $out->{lines} }), 1, 'said to be suppressed';
+	is_deeply $state, $before, 'the entry is untouched';
+	is alert_state($state, $now, $AL{period}), 'HELD', 'still held';
+	ok !$out->{changed}, 'no save';
+});
+
+alert_path('HELD', 'period elapses', 'STALE', sub {
+	my $state = alert_in('HELD');
+	my $last = $state->{alerts}{$KEY}{last_alert};
+	is alert_state($state, $last + $AL{period} - 1, $AL{period}), 'HELD', 'one second before the period ends';
+	is alert_state($state, $last + $AL{period}, $AL{period}), 'STALE', 'at the period it is stale';
+	# evaluate agrees with the reading at both edges.
+	my $early = Storable::dclone($state);
+	is scalar(@{ alert_step($early, $last + $AL{period} - 1, crossed => 1, period => $AL{period})->{crossings} }), 0, 'held just before';
+	my $edge = Storable::dclone($state);
+	is scalar(@{ alert_step($edge, $last + $AL{period}, crossed => 1, period => $AL{period})->{crossings} }), 1, 'announced at the edge';
+});
+
+alert_path('HELD', 'limit not crossed', 'CLEAR', sub {
+	for my $recovery (0, 1) {
+		my $state = alert_in('HELD');
+		my $out = alert_step($state, alert_now('HELD'), crossed => 0, period => $AL{period}, recovery => $recovery);
+		is alert_state($state, alert_now('HELD'), $AL{period}), 'CLEAR', "clear (recovery=$recovery)";
+		is scalar(@{ $out->{recoveries} }), $recovery, 'recovered once only when asked';
+		is scalar(grep { /\ATHRESHOLD CLEARED/ } @{ $out->{lines} }), $recovery ? 0 : 1, 'else said to be cleared';
+		# The same step again is a different transition, CLEAR -> CLEAR: no second recovery.
+		is scalar(@{ alert_step($state, alert_now('HELD') + 1, crossed => 0, period => $AL{period}, recovery => $recovery)->{recoveries} }), 0, 'no second recovery';
+	}
+});
+
+alert_path('STALE', 'limit crossed', 'HELD', sub {
+	my $state = alert_in('STALE');
+	my $now = alert_now('STALE');
+	my $out = alert_step($state, $now, crossed => 1, period => $AL{period});
+	is scalar(@{ $out->{crossings} }), 1, 'announced again';
+	is alert_state($state, $now, $AL{period}), 'HELD', 'held again';
+	is $state->{alerts}{$KEY}{last_alert}, $now, 'last_alert moved on';
+	is $state->{alerts}{$KEY}{since}, $AL{start}, 'since is kept: it is the same incident';
+});
+
+alert_path('STALE', 'limit crossed, no period', 'STALE', sub {
+	my $state = alert_in('STALE');
+	for my $n (1 .. 3) {
+		my $out = alert_step($state, $AL{start} + $n, crossed => 1, period => 0);
+		is scalar(@{ $out->{crossings} }), 1, "announced every time ($n)";
+	}
+	is alert_state($state, $AL{start} + 3, 0), 'STALE', 'always stale';
+});
+
+alert_path('STALE', 'limit not crossed', 'CLEAR', sub {
+	my $state = alert_in('STALE');
+	my $out = alert_step($state, alert_now('STALE'), crossed => 0, period => $AL{period}, recovery => 1);
+	is scalar(@{ $out->{recoveries} }), 1, 'recovered';
+	is alert_state($state, alert_now('STALE'), $AL{period}), 'CLEAR', 'clear';
+});
+
+# Transitions the diagram does not have must not happen.
+subtest 'Invalid: an operator outside the six is not a transition' => sub {
+	for my $from (qw(CLEAR HELD STALE)) {
+		my $state = alert_in($from);
+		my $before = Storable::dclone($state);
+		throws_ok {
+			Database::BI::Alert::evaluate(id => $AL{id}, now => $AL{start}, state => $state, results => { $AL{alias} => $AL{over} },
+				checks => [ { alias => $AL{alias}, op => 'between', value => $AL{limit} } ]);
+		} qr/\Aunsupported operator 'between' at /, "$from: refused";
+		is_deeply $state, $before, "$from: nothing read or changed";
+	}
+};
+
+subtest 'Invalid: HELD never announces before its period, whatever the value' => sub {
+	my $state = alert_in('HELD');
+	for my $step (0 .. $AL{period} - $AL{later} - 1) {
+		next if $step % 600;	# a spread of instants, not every second
+		my $out = alert_step(Storable::dclone($state), $AL{start} + $step, crossed => 1, period => $AL{period});
+		is scalar(@{ $out->{crossings} }), 0, "t+$step: held";
+	}
+};
+
+subtest 'Invalid: an entry with no last_alert is not held' => sub {
+	# A damaged entry must fall to STALE, not stay held forever.
+	my $state = { alerts => { $KEY => { since => $AL{start} } } };
+	is alert_state($state, $AL{start}, $AL{period}), 'STALE', 'read as stale';
+	is scalar(@{ alert_step($state, $AL{start}, crossed => 1, period => $AL{period})->{crossings} }), 1, 'and announced';
+};
+
+subtest 'Compliance: every path in the Alert diagram is tested, and no other' => sub {
+	my $pod = Mojo::File->new($INC{'Database/BI/Alert.pm'})->slurp =~ s/\r\n/\n/gr;	# a Windows checkout has CRLF
+	my ($diagram) = $pod =~ /^=head1 STATE DIAGRAM\n(.*?)^=head1 /ms;
+	my %documented;
+	for my $line (split /\n/, $diagram // '') {
+		next unless $line =~ /\A\s+(\w+)\s+--\[(.+?)\]-->\s+(\w+)\s*\z/;
+		$documented{"$1 -> [$2] -> $3"} = 1;
+	}
+	cmp_ok scalar(keys %documented), '>', 1, 'the paths were read';
+	is_deeply [ sort keys %alert_covered ], [ sort keys %documented ], 'the tests above and the diagram agree';
 };
 
 restore_all();

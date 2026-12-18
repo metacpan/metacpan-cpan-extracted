@@ -5,7 +5,7 @@ use strict;
 
 our($VERSION, @ISA, @EXPORT, @EXPORT_OK);
 
-$VERSION = "0.17";
+$VERSION = "0.18";
 
 use Exporter ();
 use XSLoader ();
@@ -25,6 +25,8 @@ BEGIN {
 	 OA_DANGEROUS
 	 OA_DEFGV
 	 OA_TARGLEX
+	 OA_PURE
+	 OA_BOXRET
 
 	 OA_BASEOP
 	 OA_UNOP
@@ -124,6 +126,8 @@ our %maybranch = map{$_=>1}
   qw[once cond_expr and or orassign andassign dor dorassign grepwhile mapwhile substcont
      enterwhen entergiven range
      argdefelem cmpchain_and entertrycatch catch helemexistsor anywhile paramtest
+     # cperl's typed LOOP variants of iter
+     iter_ary iter_lazyiv
     ],
   # other OPs
   qw[formline grepstart flip dbstate goto leaveeval
@@ -306,6 +310,8 @@ See below or F<opcode.pl> for the encoding details.
   opflags 1-128 + opclass 1-15 << OCSHIFT + argnum 1-15.. << OASHIFT
 
 OCSHIFT is 8 and OASHIFT 12 since 5.13.5, 9 and 13 before.
+In cperl OCSHIFT is 10 and OASHIFT 14, as the low bits also include
+C<OA_PURE> and C<OA_BOXRET>.
 
 =item argnum (OP)
 
@@ -352,6 +358,9 @@ from F<opcode.pl>:
     '.',  14,		# methop    (since 5.21.5)
     '+',  15,		# unop_aux  (since 5.21.7)
 
+In cperl there is no separate PADOP class, so classes 7..14 are shifted
+down by one: PVOP_OR_SVOP is 7, and METHOP and UNOP_AUX are 13 and 14.
+
 Note that this is not the op class number as used by L<B>, which
 resolves the dynamic classes 6, 8, 11, 12 and 13 for the given op,
 and has METHOP as 11 and UNOP_AUX as 12.
@@ -371,6 +380,10 @@ I<Warning: There is currently an attempt to change that, but I posted a fix>
     'I' =>  OA_OTHERINT,	# has corresponding int op
     'd' =>  OA_DANGEROUS,	# danger, unknown side effects
     'u' =>  OA_DEFGV,		# defaults to $_
+    'p' =>  OA_PURE,		# is pure (cperl only)
+    'b' =>  OA_BOXRET,		# has boxret, can box in the op (cperl only)
+
+C<OA_BOXRET> shares bit 512 with the private C<OA_NOSTACK> flag below.
 
 plus not from F<opcode.pl>:
 

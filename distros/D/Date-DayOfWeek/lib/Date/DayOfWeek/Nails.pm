@@ -1,16 +1,15 @@
-# $Header: /home/cvs/date-doomsday/lib/Date/DayOfWeek/Nails.pm,v 1.5 2003/02/02 13:40:38 rbowen Exp $
-
 package Date::DayOfWeek::Nails;
 use Date::DayOfWeek qw();
 
 use strict;
+use warnings;
 
 require Exporter;
-use vars qw(@ISA @EXPORT $VERSION);
+our ( @ISA, @EXPORT, $VERSION );
 @ISA = qw(Exporter);
 
 @EXPORT = qw( nails );
-$VERSION = ( qw($Revision: 1.5 $) )[1];
+$VERSION = '1.54';
 
 =head1 NAME
 
@@ -39,20 +38,30 @@ me, so here it is.
 The reference for this is The Oxford Companion to the Year, however,
 it does not say exactly where this rhyme comes from.
 
-=head1 nails
+=head1 FUNCTIONS
+
+=head2 nails
 
     $advice = nails( 25, 10, 1971 ); # day month year
+    $advice = nails( $datetime );
+    $advice = nails();             # today
 
-=cut    
+Takes a day, a month and a year, and returns the text for the day of the week
+that date falls on. It is exported by default. A DateTime object (or any
+object with C<day>, C<month> and C<year> methods) may be given instead of
+the three numbers. With no arguments, the answer is for today.
+
+The rhyme for Sunday has two lines. They are joined with a newline.
+
+The date has to exist, in the Gregorian calendar. A date such as 30 February
+(or 29 February 1900), too many or too few arguments, or a non-numeric part
+makes it croak. Earlier versions quietly used today's date if the day, month
+or year was 0 or empty.
+
+=cut
 
 sub nails {
-    my ($day, $month, $year) = @_;
-
-    unless ( $day && $month && $year ) {
-        ( $day, $month, $year ) = ( localtime(time) )[ 3, 4, 5 ];
-        $month++;
-        $year += 1900;
-    }
+    my ($day, $month, $year) = Date::DayOfWeek::_date_or_today( 'nails', @_ );
     my $dayofweek = Date::DayOfWeek::dayofweek( $day, $month, $year );
    
     my @days = (
@@ -74,11 +83,12 @@ sub nails {
 
 Rich Bowen ( rbowen@rcbowen.com )
 
-=head1 See Also
+=head1 SEE ALSO
 
-Date::Doomsday
+L<Date::Doomsday>
 
-Date::DayOfWeek
+L<Date::DayOfWeek>, and the other rhymes: L<Date::DayOfWeek::Birthday>,
+L<Date::DayOfWeek::Nails>, L<Date::DayOfWeek::Sneeze>
 
 The Oxford Companion to the Year (Bonnie Blackburn and Leofranc
 Holford-Strevens. Oxford Press.)
@@ -86,3 +96,20 @@ Holford-Strevens. Oxford Press.)
 =cut
 
 
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

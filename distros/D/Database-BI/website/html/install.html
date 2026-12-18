@@ -262,8 +262,9 @@ hypnotoad -s script/database-bi</code></pre>
 	Browsing starts at your home folder if it is inside, else at the first root,
 	and goes no higher. Anything outside is refused (403), whether it is there or
 	not, so nothing is learnt about it; a link inside that points outside counts as
-	outside. A root that is not an existing folder stops the start. Remote files,
-	Redis and MariaDB are not affected.
+	outside. A root that is not an existing folder stops the start. Remote files
+	(<code>/../host/...</code>) are refused while this is set, because over SFTP they
+	could reach any folder. Redis and MariaDB are not affected.
 </p>
 <p>
 	Saving replaces a file of the same name, and some <code>.json</code> files are

@@ -2,7 +2,7 @@ package Test2::Harness::UI::UUID;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Carp qw/croak/;
 use UUID 0.35 qw/parse unparse_lower/;

@@ -27,7 +27,7 @@ no_index:
 provides:
   Text::ANSI::Highlight:
     file: lib/Text/ANSI/Highlight.pm
-    version: '0.05'
+    version: '0.06'
   Text::ANSI::Highlight::Block::embedz:
     file: lib/Text/ANSI/Highlight/Block/embedz.pm
   Text::ANSI::Highlight::IO:
@@ -41,13 +41,13 @@ provides:
 requires:
   File::Share: '0.27'
   IO::Factotum: '0.05'
-  Term::ANSIColor::Concise: '3.07'
+  Term::ANSIColor::Concise: '3.08'
   perl: v5.16.0
 resources:
   bugtracker: https://github.com/tecolicom/Text-ANSI-Highlight/issues
   homepage: https://github.com/tecolicom/Text-ANSI-Highlight
   repository: https://github.com/tecolicom/Text-ANSI-Highlight.git
-version: '0.05'
+version: '0.06'
 x_authority: cpan:UTASHIRO
 x_contributors:
   - 'Kazumasa Utashiro <kaz@utashiro.com>'

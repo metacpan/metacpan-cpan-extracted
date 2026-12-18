@@ -4,9 +4,10 @@ use Test::More;
 
 use Opcodes;
 use Opcode qw(opset_to_ops full_opset);
+use Config;
 use strict;
 
-plan( tests => 22 );
+plan( tests => 24 );
 
 # --- ensure all matching Opcode
 
@@ -70,12 +71,31 @@ SKIP: {
 # the classes added with 5.22
 SKIP: {
   skip "no METHOP, UNOP_AUX in $]", 2 if $] < 5.021007;
+  # cperl has no separate PADOP class, so its class numbers are 13 and 14
+  my $ocshift = Opcodes::constant('OCSHIFT');
+  my $meth_class = OA_METHOP >> $ocshift;
+  my $aux_class  = OA_UNOP_AUX >> $ocshift;
   my $meth = opname2code('method_named');
-  ok ((opargs($meth) & OA_CLASS_MASK) == OA_METHOP && Opcodes::opclass($meth) == 14,
-      "method_named: OA_METHOP 14 .");
+  ok ((opargs($meth) & OA_CLASS_MASK) == OA_METHOP && Opcodes::opclass($meth) == $meth_class,
+      "method_named: OA_METHOP $meth_class .");
   my $aux = opname2code('multideref');
-  ok ((opargs($aux) & OA_CLASS_MASK) == OA_UNOP_AUX && Opcodes::opclass($aux) == 15,
-      "multideref: OA_UNOP_AUX 15 +");
+  ok ((opargs($aux) & OA_CLASS_MASK) == OA_UNOP_AUX && Opcodes::opclass($aux) == $aux_class,
+      "multideref: OA_UNOP_AUX $aux_class +");
+}
+
+# cperl-specific flags and branching iterator variants
+SKIP: {
+  skip "no OA_PURE/OA_BOXRET in $]", 2 unless $Config{usecperl};
+  ok Opcodes::opflags(opname2code('const')) & OA_PURE, "const: OA_PURE";
+  ok Opcodes::opflags(opname2code('int_add')) & OA_BOXRET, "int_add: OA_BOXRET";
+}
+SKIP: {
+  skip "no cperl", 2 if $Config{usecperl};
+  for my $op (qw(iter_ary iter_lazyiv)) {
+      my $code = opname2code($op);
+      next unless defined $code;
+      ok Opcodes::maybranch($code), "$op: maybranch";
+  }
 }
 
 # --- finally, check some opname assertions

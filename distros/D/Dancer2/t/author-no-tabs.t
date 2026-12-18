@@ -230,6 +230,7 @@ my @files = (
     't/integration/serializer/yaml.t',
     't/integration/session/lifecycle.t',
     't/integration/template/autopage.t',
+    't/integration/template/autopage_traversal.t',
     't/integration/template/rendering.t',
     't/issues/config.yml',
     't/issues/gh-1013/gh-1013.t',

@@ -1,5 +1,12 @@
 Revision history for Perl extension Text-ANSI-Highlight
 
+0.06 2026-12-18T03:32:11Z
+
+    - TERM_BGCOLOR is read as a full color of Term::ANSIColor::Concise
+      (#RRGGBB, #RGB, rgb(R,G,B) ...), and its luminance is the L of
+      Lab.  The 216 colors and R,G,B without parentheses are no longer
+      read.  Require Term::ANSIColor::Concise 3.08.
+
 0.05 2026-12-14T11:11:26Z
 
     - The default style of pandoc and skylighting is ajisai, a theme

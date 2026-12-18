@@ -2,7 +2,7 @@ package DBIx::QuickORM::Connection;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed refaddr weaken/;
@@ -42,7 +42,6 @@ use Object::HashBase qw{
     <lookup_class
     <multi_statements
     +batch
-    +batch_error
     +multi
     +multi_asked
     <read_back
@@ -240,9 +239,9 @@ Other databases ignore it.
 
 =item * C<1> - Turn multi-statements on. Croak if that fails.
 
-=item * C<0> - Do not turn them on. C<maybe_enable_multi_statements()> can still turn them on for your own SQL.
+=item * C<0> - The default. Do not turn them on. C<maybe_enable_multi_statements()> can still turn them on for your own SQL.
 
-=item * C<'auto'> - Turn them on if the server allows it. If not, work without them and do not warn. This is the default when not provided.
+=item * C<'auto'> - Turn them on if the server allows it. If not, work without them and do not warn.
 
 =back
 
@@ -446,7 +445,7 @@ B<NOTES:>
 
 =item 1.
 
-C<maybe_enable_multi_statements()> returns 1 at once if multi-statements are already on. By default C<multi_statements> turns them on for MySQL, Percona and MariaDB. On other databases the method always returns 0, but PostgreSQL still runs every statement of SQL that has no binds (L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>).
+C<maybe_enable_multi_statements()> returns 1 at once if multi-statements are already on. A C<multi_statements> setting of C<1> or C<'auto'> turns them on for MySQL, Percona and MariaDB. On other databases the method always returns 0, but PostgreSQL still runs every statement of SQL that has no binds (L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS>).
 
 =item 2.
 
@@ -2461,18 +2460,15 @@ sub _init_settings {
     croak "'retain_cache' needs a lookup table that caches, and $self->{+LOOKUP_CLASS} does not" if $self->{+RETAIN_CACHE} && !$self->{+LOOKUP_CLASS}->caches;
     $self->{+ENFORCE_CANON} //= 1;
     $self->{+ISOLATION} = $self->_isolation($self->{+ISOLATION}) if defined $self->{+ISOLATION};
-    $self->{+MULTI_STATEMENTS} //= 'auto';
+    $self->{+MULTI_STATEMENTS} //= 0;
     croak "'multi_statements' must be 1, 0, or 'auto'" unless !ref($self->{+MULTI_STATEMENTS}) && $self->{+MULTI_STATEMENTS} =~ m/^(?:1|0|auto)\z/;
     $self->{+READ_BACK} //= $self->_default_read_back;
     if (my $bad = $self->_bad_read_back($self->{+READ_BACK})) { croak $bad }
     return;
 }
 
-sub _batch_error { $_[0]->{+BATCH_ERROR} }
-
 # Turns multi-statements on, for a dialect that reads written rows back with a batch, unless multi_statements is 0.
-# Under 'auto', if turning them on fails, the 'batch' entry of read_back does not apply. The error goes in batch_error,
-# and the ORM warns with it.
+# Under 'auto', if turning them on fails, the 'batch' entry of read_back does not apply.
 sub _init_batch {
     my $self = shift;
     my ($dialect, $dbh) = @_;
@@ -2484,7 +2480,6 @@ sub _init_batch {
     my $err = $@;
     croak "Multi-statements could not be enabled on this connection. DBD::MariaDB 1.23 or later is needed, and some hosts and proxies (such as Vitess and PlanetScale) refuse them. Pass multi_statements => 0 to DBIx::QuickORM->new() to write without them, skipping the 'batch' entry of read_back.\nThe error: $err"
         if $want eq '1';
-    $self->{+BATCH_ERROR} = $err;
     return;
 }
 

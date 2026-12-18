@@ -2,7 +2,7 @@ package DBIx::QuickORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 use Carp qw/carp croak/;
 use List::Util qw/first/;
@@ -57,7 +57,6 @@ use Object::HashBase qw{
     +last_used
     <arrays_as
     <read_back
-    +batch_warning
     +read_back_tables
 };
 
@@ -886,39 +885,38 @@ C<'read committed'>, or C<'server'> on SQLite and DuckDB.
 
 =head2 multi_statements => 1 | 0 | 'auto'
 
-Optional. Most code can leave this alone. It only matters on MySQL, Percona
-and MariaDB, where sending several SQL statements in one request saves round
+Optional, and off (C<0>) by default. It only matters on MySQL, Percona and
+MariaDB, where sending several SQL statements in one request saves round
 trips. Other databases ignore it.
 
-When the dialect does not support C<RETURNING>, this is used to read back the
-row in the same request as the write, saving round trips. It is also used to
-send C<SET TRANSACTION> and C<BEGIN> together when a root transaction starts.
+When it is on and the dialect does not support C<RETURNING>, the row is read
+back in the same request as the write. Multi-statements are also used to send
+C<SET TRANSACTION> and C<BEGIN> together when a root transaction starts.
 L<DBIx::QuickORM::Manual::Dialects/SQL WITH SEVERAL STATEMENTS> explains
 multi-statements and the batch.
 
-Set it to C<0> if your server, or a proxy in front of it, refuses
-multi-statement requests. Set it to C<1> if you want the ORM to croak when
-they cannot be turned on.
+It is off by default because some connections have lost multi-statements
+partway through their life, after which every batch fails with a syntax error
+(L<DBIx::QuickORM::Manual::Dialects/Connections that lose multi-statements>).
+Turn it on only where you know connections keep multi-statements for their
+whole life.
 
 =over 4
 
 =item * C<1> - Croak if multi-statements cannot be turned on.
 
-=item * C<0> - Do not turn them on. C<maybe_enable_multi_statements()> can still turn them on for your own SQL. The C<'batch'> entry of C<read_back> is always skipped.
+=item * C<0> - The default. Do not turn them on. C<maybe_enable_multi_statements()> can still turn them on for your own SQL. The C<'batch'> entry of C<read_back> is always skipped.
 
-=item * C<'auto'> - Use them if the server allows them. If not, the C<'batch'> entry of C<read_back> is skipped. C<'auto'> is the default when not provided.
+=item * C<'auto'> - Use them if the server allows them. If not, the C<'batch'> entry of C<read_back> is skipped.
 
 =back
 
-When C<'auto'> is used as the default, the ORM warns the first time
-multi-statements cannot be turned on. Pass C<'auto'> yourself to turn that warning off.
-
     my $orm = DBIx::QuickORM->new(
         credentials      => \%credentials,
-        multi_statements => 0,    # behind a proxy that refuses multi-statements
+        multi_statements => 'auto',    # read each written row back in the same request, where the server allows it
     );
 
-Reasons to turn it off:
+Reasons to leave it off:
 
 =over 4
 
@@ -928,6 +926,8 @@ Reasons to turn it off:
 
 =item * Your site's policy forbids multi-statements.
 
+=item * Connections on your deployment lose multi-statements, as described above.
+
 =back
 
 B<NOTES:>
@@ -936,11 +936,11 @@ B<NOTES:>
 
 =item 1.
 
-The ORM turns multi-statements on for each connection it opens, then runs a small two-statement query to check that they work.
+When the setting is C<1> or C<'auto'>, the ORM turns multi-statements on for each connection it opens, then runs a small two-statement query to check that they work.
 
 =item 2.
 
-Without multi-statements, each root transaction costs one more round trip. With the default C<read_back> list, when the dialect does not support C<RETURNING> for the write, the row is then read back with C<'load_txn'>, which sends C<BEGIN>, the write, the C<SELECT> and C<COMMIT> as separate requests.
+With multi-statements off, the default, each root transaction costs one more round trip. With the default C<read_back> list, when the dialect does not support C<RETURNING> for the write, the row is then read back with C<'load_txn'>, which sends C<BEGIN>, the write, the C<SELECT> and C<COMMIT> as separate requests.
 
 =item 3.
 
@@ -1029,8 +1029,6 @@ sub init {
     $self->{+READ_BACK_TABLES} = \%tables;
 
     my %settings = map { exists($self->{$_}) ? ($_ => delete $self->{$_}) : () } qw/retain_cache enforce_canon isolation time_zone datetime_parsers dialect multi_statements/;
-    # When multi_statements is given, even as 'auto', the ORM does not warn if multi-statements cannot be enabled.
-    $self->{+BATCH_WARNING} = exists($settings{multi_statements}) ? 0 : 1;
     $settings{lookup_class} = $self->_lookup_class(delete $self->{lookup}) if exists $self->{lookup};
     my $given = delete $self->{db_map};
     # kept here too, so a call checks it without reaching the Connection
@@ -1224,7 +1222,7 @@ Returns the isolation level of outermost transactions as a lowercase string, or 
 
 =item $setting = $orm->multi_statements
 
-Returns the C<multi_statements> setting, which is C<1>, C<0>, or C<'auto'>. The default is C<'auto'>.
+Returns the C<multi_statements> setting, which is C<1>, C<0>, or C<'auto'>. The default is C<0>.
 
 =item $bool = $orm->maybe_enable_multi_statements
 
@@ -3504,7 +3502,6 @@ sub _connect {
     my %args = @_;
     $args{dbh} //= $self->{+CONNECTOR}->();
     my $conn = DBIx::QuickORM::Connection->new(read_back => $self->{+READ_BACK}, %args);
-    $self->_warn_batch($conn) if $self->{+BATCH_WARNING};
     return $conn unless defined $self->{+PING_AFTER};
 
     # If a statement fails, the next connection() pings, so a busy process recovers from a lost connection instead
@@ -3518,17 +3515,6 @@ sub _connect {
         return $handler->(@_);
     };
     return $conn;
-}
-
-# When multi_statements was not given, the ORM warns once, on the first connection where enabling multi-statements
-# fails.
-sub _warn_batch {
-    my $self   = shift;
-    my ($conn) = @_;
-    my $err    = $conn->_batch_error // return;
-    $self->{+BATCH_WARNING} = 0;
-    carp "Multi-statements could not be enabled on this connection, so the 'batch' entry of read_back does not apply. Pass multi_statements => 'auto' to DBIx::QuickORM->new() to fall back without this warning, or multi_statements => 0 so QuickORM never turns multi-statements on itself.\nThe error: $err";
-    return;
 }
 
 sub _close_connection {

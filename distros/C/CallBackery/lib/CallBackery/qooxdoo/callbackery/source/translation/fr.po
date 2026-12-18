@@ -51,6 +51,10 @@ msgstr "Créer un nouveau compte"
 msgid "release %1, %2 by %3"
 msgstr "publié %1, $2 par %3"
 
+#: callbackery/ui/Login.js:163
+msgid "release %1, %2"
+msgstr "publié %1, %2"
+
 #: callbackery/ui/Login.js:284
 msgid "<span style=\"text-decoration: underline;\">%1</span>"
 msgstr ""

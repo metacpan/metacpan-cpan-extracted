@@ -1,5 +1,19 @@
 Revision history for Perl extension Pod-Text-Fancy
 
+0.03 2026-12-18T03:07:12Z
+
+    - Colors follow the background of the terminal: option mode
+      (light or dark) is chosen by TERM_BGCOLOR, and perldoc takes it
+      as -w mode:dark.  Themes light and dark are removed; theme quiet
+      has colors for both modes, and give base for colored headings.
+    - TERM_BGCOLOR is read as a full color of Term::ANSIColor::Concise
+      (#RRGGBB, #RGB, rgb(R,G,B) ...), and its luminance is the L of
+      Lab.  The 216 colors and R,G,B without parentheses are no longer
+      read.  Require Term::ANSIColor::Concise 3.08.
+    - The background of code in mode dark is brighter, to tell it from
+      the background of the terminal.
+    - -w base:... no longer dies with "Invalid base color" on Perl 5.38.
+
 0.02 2026-12-03T08:40:03Z
 
     - Line breaks in the source of Korean text are turned into spaces.

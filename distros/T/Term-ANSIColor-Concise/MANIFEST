@@ -8,6 +8,7 @@ lib/Term/ANSIColor/Concise.pm
 lib/Term/ANSIColor/Concise/Color.pm
 lib/Term/ANSIColor/Concise/ColorObject.pm
 lib/Term/ANSIColor/Concise/ColorUtils.pm
+lib/Term/ANSIColor/Concise/Colouring.pm
 lib/Term/ANSIColor/Concise/Table.pm
 lib/Term/ANSIColor/Concise/Transform.pm
 minil.toml
@@ -16,6 +17,10 @@ t/01_color.t
 t/02_no_color.t
 t/03_colorspace.t
 t/04_adjustment.t
+t/05_colorterm.t
+t/06_color_class.t
+t/07_color_object.t
+t/08_void_context.t
 t/cmap
 t/h
 META.yml

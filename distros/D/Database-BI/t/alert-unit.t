@@ -191,6 +191,16 @@ subtest 'parse_duration and iso' => sub {
 	is parse_duration('30'), 30, 'a bare number is seconds';
 	is parse_duration(' 1.5 H '), 5400, 'a fraction, a capital and spaces';
 	is parse_duration('1w'), 604_800, 'a week';
+	is parse_duration("2 \t "), 2, 'no unit, with white space after';
+	is parse_duration('1 m m'), undef, 'two units';
+
+	# Took over half a minute when the runs of white space could backtrack
+	my $hostile = '1' . (' ' x 400_000) . 'x';
+	local $SIG{ALRM} = sub { die "too slow\n" };
+	alarm 10;
+	my $done = eval { is parse_duration($hostile), undef, 'a long run of spaces'; 1 };
+	alarm 0;
+	ok $done, 'and it is refused quickly';
 	is iso(undef), '1970-01-01T00:00:00Z', 'iso of nothing is the epoch';
 	is iso(86_400 * 366), '1971-01-02T00:00:00Z', 'iso is UTC';
 };

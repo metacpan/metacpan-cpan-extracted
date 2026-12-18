@@ -99,7 +99,10 @@ qx.Class.define("callbackery.ui.plugin.Form", {
 
         _populate: function(){
             var cfg = this._cfg;
-            this.setLayout(new qx.ui.layout.VBox(30));
+            // with appearance cb-form-buttons the theme places the button
+            // row (padding, buttonSpacing); without it, a 30px gap
+            const themedButtons = callbackery.util.ThemeHook.hasAppearance('cb-form-buttons');
+            this.setLayout(new qx.ui.layout.VBox(themedButtons ? 0 : 30));
             var form = this._form = new callbackery.ui.form.Auto(
                 cfg.form,null,callbackery.ui.form.renderer.NoteForm,this
             );
@@ -125,7 +128,9 @@ qx.Class.define("callbackery.ui.plugin.Form", {
                 },
                 this
             );
-            
+            if (themedButtons) {
+                action.setAppearance('cb-form-buttons');
+            }
             this.add(action);
         },
 
@@ -158,11 +163,13 @@ qx.Class.define("callbackery.ui.plugin.Form", {
         },
 
         _addValidation: function(){
-            var rpc = callbackery.data.Server.getInstance();
             var cfg = this._cfg;
             var form = this._form;
             var that = this;
             var buttonMap = this._action.getButtonMap();
+            // the fields the server checks: a change of one field may settle
+            // the complaint about another, such as a date range
+            const checked = cfg.form.filter(s => s.key && s.validator);
             cfg.form.forEach(function(s){
                 if (s.actionSet) {
                     that._applyActionSet(buttonMap, s.actionSet);
@@ -184,28 +191,13 @@ qx.Class.define("callbackery.ui.plugin.Form", {
                             data = null;
                         }
                     }
-                    var required = control.getRequired();
-                    if (required){
-                        if (data === null || data === '' ){
-                            control.setValid(false);
-                            return;
-                        }
-                        else {
-                            control.setValid(true);
-                        }
+                    if (!that._checkField(s, data)) {
+                        return;
                     }
-                    if (s.validator){
-                        rpc.callAsyncSmart(function(message) {
-                            if (message){
-                                control.set({
-                                    valid: false,
-                                    invalidMessage: that.xtr(message)
-                                });
-                            }
-                            else {
-                                control.setValid(true);
-                            }
-                        }, 'validatePluginData',cfg.name,s.key,form.getData());
+                    for (const other of checked) {
+                        if (other.key !== s.key && !form.getControl(other.key).getValid()) {
+                            that._checkField(other, form.getData()[other.key]);
+                        }
                     }
                     if (s.triggerFormReset) {
                         if (this._loading) {
@@ -222,6 +214,35 @@ qx.Class.define("callbackery.ui.plugin.Form", {
                     control.addListener('changeValue',callback,this);
                 }
             },this);
+        },
+        /**
+         * Check the value of one field: required fields must not be empty,
+         * a field with a validator asks the server. Returns false when a
+         * required field is empty.
+         */
+        _checkField: function(s, data){
+            const control = this._form.getControl(s.key);
+            if (control.getRequired()){
+                if (data === null || data === '' ){
+                    control.setValid(false);
+                    return false;
+                }
+                control.setValid(true);
+            }
+            if (s.validator){
+                callbackery.data.Server.getInstance().callAsyncSmart(message => {
+                    if (message){
+                        control.set({
+                            valid: false,
+                            invalidMessage: this.xtr(message)
+                        });
+                    }
+                    else {
+                        control.setValid(true);
+                    }
+                }, 'validatePluginData', this._cfg.name, s.key, this._form.getData());
+            }
+            return true;
         },
         _reconfForm: function(triggerField){
             if (this._reConfFormInProgress) {

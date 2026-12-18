@@ -2,7 +2,7 @@ package DBIx::QuickORM::DSL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000038';
+our $VERSION = '0.000039';
 
 use Carp qw/croak/;
 use Importer();
@@ -439,7 +439,7 @@ Percona and MariaDB. The keyword sets the C<multi_statements> argument to
 C<new()>, and takes C<1>, C<0> or C<'auto'>. It is allowed only in an C<orm>
 block. See C<multi_statements> under L<DBIx::QuickORM/CONSTRUCTION>.
 
-    orm { multi_statements 0 };    # never read rows back in a multi-statement batch
+    orm { multi_statements 'auto' };    # read each written row back in the same request, where the server allows it
 
 =item tables $namespace
 

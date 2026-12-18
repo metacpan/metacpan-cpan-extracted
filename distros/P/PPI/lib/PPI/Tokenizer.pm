@@ -79,7 +79,7 @@ in private methods.
 # Make sure everything we need is loaded so
 # we don't have to go and load all of PPI.
 use strict;
-use Params::Util    qw{_INSTANCE _SCALAR0 _ARRAY0};
+use Params::SomeUtil 1.08 qw{_INSTANCE _SCALAR0 _ARRAY0};
 use List::Util 1.33 ();
 use PPI::Util       ();
 use PPI::Element    ();
@@ -88,7 +88,7 @@ use PPI::Exception  ();
 use PPI::Exception::ParserRejection ();
 use PPI::Document ();
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 # The x operator cannot follow most Perl operators, implying that
 # anything beginning with x following an operator is a word.

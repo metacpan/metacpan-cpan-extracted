@@ -10,7 +10,7 @@ L(<https://qiita.com/yoya/items/96c36b069e74398796f3>
 
 package Term::ANSIColor::Concise::ColorObject;
 
-our $VERSION = "3.07";
+our $VERSION = "3.08";
 
 use v5.14;
 use warnings;
@@ -102,6 +102,13 @@ sub yiq {
     }
 }
 
+# Gray of the same lightness
+sub greyscale {
+    my $self = shift;
+    my($h, undef, $l) = $self->hsl;
+    ref($self)->hsl($h, 0, $l);
+}
+
 sub luminance {
     my $self = shift;
     if (@_) {
@@ -132,7 +139,7 @@ sub in_rgb_gamut {
 sub set_luminance {
     my($self, $L) = @_;
     my @lab = $self->lab;
-    my $new = __PACKAGE__->lab(set([ 0 => $L ], @lab));
+    my $new = ref($self)->lab(set([ 0 => $L ], @lab));
     return $new if $new->in_rgb_gamut;
 
     # Reduce chroma to fit in RGB gamut using binary search
@@ -140,14 +147,14 @@ sub set_luminance {
     my($lo, $hi) = (0, 100);
     while ($hi - $lo > 1) {
         my $mid = ($lo + $hi) / 2;
-        my $test = __PACKAGE__->lab($L, $a * $mid / 100, $b * $mid / 100);
+        my $test = ref($self)->lab($L, $a * $mid / 100, $b * $mid / 100);
         if ($test->in_rgb_gamut) {
             $lo = $mid;
         } else {
             $hi = $mid;
         }
     }
-    __PACKAGE__->lab($L, $a * $lo / 100, $b * $lo / 100);
+    ref($self)->lab($L, $a * $lo / 100, $b * $lo / 100);
 }
 
 1;

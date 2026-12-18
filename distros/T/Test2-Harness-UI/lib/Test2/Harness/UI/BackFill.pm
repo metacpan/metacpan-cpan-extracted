@@ -2,7 +2,7 @@ package Test2::Harness::UI::BackFill;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use Data::Dumper;
 use Test2::Util::UUID qw/gen_uuid/;

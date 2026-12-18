@@ -1,0 +1,21 @@
+.perlcriticrc
+.perltidyrc
+Changes
+LICENSE
+README.md
+lib/Math/RiceMath/Unitary.pm
+Makefile.PL
+MANIFEST
+examples/example.pl
+t/00-dist.t
+t/01-smoke.t
+lib/Math/RiceMath/Unitary/FFI.pm
+lib/Math/RiceMath/Unitary/Error.pm
+t/02-part2.t
+t/03-part3.t
+t/10-replay.t
+t/20-page.t
+t/22-pod.t
+t/lib/Replay.pm
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

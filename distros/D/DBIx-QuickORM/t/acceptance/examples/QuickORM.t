@@ -495,10 +495,10 @@ do_for_pg {
     {
         my $orm = DBIx::QuickORM->new(
             credentials      => \%credentials,
-            multi_statements => 0,               # behind a proxy that refuses multi-statements
+            multi_statements => 'auto',          # read each written row back in the same request, where the server allows it
         );
 
-        is($orm->multi_statements, 0, "multi_statements");
+        is($orm->multi_statements, 'auto', "multi_statements");
     }
 
     # new: row_class_name

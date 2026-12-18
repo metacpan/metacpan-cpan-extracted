@@ -23,3 +23,55 @@ Revision history for Perl extension Acme::Time::Asparagus.
       http://www.sushiclock.com/dimsum.html  This should give you an
       idea how to make a new module for your bird clock, or whatever.
 
+
+1.19  Thu Dec 17 2026
+    - The version now lives in each module ($VERSION) instead of a
+      separate VERSION file. Nothing but Makefile.PL read that file, so
+      it is gone, and Makefile.PL takes the version from
+      lib/Acme/Time/Asparagus.pm.
+    - use strict and use warnings in every module; our instead of use vars.
+    - Makefile.PL: repository and bug tracker metadata, minimum Perl
+      version, Carp in the prerequisites.
+
+1.20  Thu Dec 17 2026
+    - License changed from "the same terms as Perl itself" to the Apache
+      License, Version 2.0. LICENSE holds the full text; each module has
+      a LICENSE section.
+    - Tests that check the license and that no CVS keywords come back.
+
+1.21  Thu Dec 17 2026
+    - Bad times now croak with a clear message instead of returning
+      nothing or a wrong vegetable. Fixed: "25:00" and "24:58" returned
+      nothing; "-3:00" returned "Corn"; "abc" returned "Cabbage"; "0"
+      meant "now".
+    - An empty string is no longer "now". Leave the argument out for now.
+    - Hours 0 and 24 are twelve o'clock on purpose now, not by way of a
+      negative array index. Accepted range is 0:00 to 24:00.
+    - A clock module without a list of twelve things croaks.
+    - Tests: every minute from 0:00 to 24:00 on all four clocks, checked
+      against a second method; every error; test file hygiene.
+
+1.22  Thu Dec 17 2026
+    - New: realtime() turns vegetables back into a time ("Carrot past
+      Onion" is 8:15). Exported on request from each clock module. This
+      was the last item on the ToDo list. The answer uses a twelve-hour
+      face. Running a clock forward and back lands on the nearest five
+      minutes (tested for every minute of the day).
+    - bin/veggietime takes times on the command line, -c to pick the
+      clock (asparagus, aubergine, dimsum, donut) and -r to go backward.
+    - Behavior note: a bare hour such as "5" is now an error. Use "5:00".
+
+1.23  Thu Dec 17 2026
+    - Documentation rewritten for every module: SYNOPSIS examples that run
+      (and are tested), every function, every error message, SEE ALSO.
+    - Donut SYNOPSIS said "dounttime"; the function is donuttime.
+    - POD syntax test, and a test that the SYNOPSIS answers are right.
+    - Jokes kept.
+
+1.24  2026-12-17
+    - The repository and bug tracker links point at the new
+      rbowen/acme-time-asparagus repository.
+
+1.25  2026-12-17
+    - veggietime -r reads an unquoted phrase as one phrase, so
+      "veggietime -r Carrot past Onion" works without quotes.

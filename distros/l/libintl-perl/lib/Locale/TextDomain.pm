@@ -66,7 +66,7 @@ use Cwd qw (abs_path);
 
 use vars qw ($VERSION);
 
-$VERSION = '1.37';
+$VERSION = '1.38';
 
 require Exporter;
 

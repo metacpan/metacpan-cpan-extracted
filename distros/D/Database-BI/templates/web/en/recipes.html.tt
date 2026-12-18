@@ -36,7 +36,6 @@
 	border-radius: 4px;
 	color: var(--info-fg, #1a5276);
 }
-.rc-file { font-size: 0.85rem; }
 .rc-hint { font-size: 0.82rem; color: var(--muted, #666); margin: 0.4rem 0 0; }
 .rc-panel h2 { font-size: 1.05rem; margin: 0 0 0.5rem; color: var(--accent-text, #2c3e7a); }
 .rc-panel + .rc-panel { margin-top: 1.5rem; }
@@ -80,9 +79,11 @@ so a recipe that reads a folder of reports picks up the new ones.  The
 			        title="Save the fields and lookups, make the canvases and write the files">Run</button>
 			<button type="button" class="btn-tool btn-recipe-cancel" id="recipe-cancel" hidden
 			        title="Stop editing, and put back what the box held before">Cancel</button>
-			<label class="rc-file">Load a file:
-				<input type="file" id="recipe-file" accept=".recipe,.txt,text/plain">
-			</label>
+			<button type="button" class="btn-tool btn-recipe-copy" id="recipe-copy" disabled
+			        title="Copy the recipe in the box to the clipboard">Copy</button>
+			<button type="button" class="btn-tool btn-recipe-load" id="recipe-load"
+			        title="Put a recipe from a file on your computer in the box">Load a file&hellip;</button>
+			<input type="file" id="recipe-file" accept=".recipe,.txt,text/plain" hidden>
 		</div>
 	</form>
 
@@ -181,9 +182,16 @@ canvas "Sales at a glance"
 		} catch (e) {}
 	}
 
+	// Copy is off while there is nothing to copy.  Everything that changes the
+	// box sends it an input event.
+	var copy = document.getElementById('recipe-copy');
+	function enableCopy() { copy.disabled = !text.value.trim(); }
+	text.addEventListener('input', enableCopy);
+
 	// The box keeps what was typed across a reload, as the Calc panel does not:
 	// a recipe is longer and worth keeping.
 	try { var kept = localStorage.getItem(DRAFT); if (kept && !text.value) text.value = kept; } catch (e) {}
+	enableCopy();
 	text.addEventListener('input', function () {
 		try { localStorage.setItem(DRAFT, text.value); } catch (e) {}
 	});
@@ -305,6 +313,30 @@ canvas "Sales at a glance"
 		});
 	}
 
+	// navigator.clipboard is there only on https and localhost; elsewhere the
+	// text is selected and copied the old way.
+	function copyBySelecting() {
+		var start = text.selectionStart, end = text.selectionEnd;
+		text.focus();
+		text.select();
+		var done = document.execCommand('copy');
+		text.setSelectionRange(start, end);
+		copy.focus();
+		return done ? Promise.resolve() : Promise.reject(new Error('copy refused'));
+	}
+	var copyLabel = copy.textContent, copyTimer;
+	function sayCopied(words) {
+		copy.textContent = words;
+		clearTimeout(copyTimer);
+		copyTimer = setTimeout(function () { copy.textContent = copyLabel; }, 1500);
+	}
+	copy.addEventListener('click', function () {
+		var done = navigator.clipboard
+			? navigator.clipboard.writeText(text.value).catch(copyBySelecting)
+			: copyBySelecting();
+		done.then(function () { sayCopied('Copied'); }, function () { sayCopied('Not copied'); });
+	});
+
 	// Another recipe put in the box ends the editing, keeping the new text.
 	function stopEditing() {
 		editing = null;
@@ -325,6 +357,8 @@ canvas "Sales at a glance"
 	});
 	showEditing();
 
+	// The file field is hidden: its own button cannot be made to look like the others.
+	document.getElementById('recipe-load').addEventListener('click', function () { file.click(); });
 	file.addEventListener('change', function () {
 		var f = file.files && file.files[0];
 		if (!f) return;

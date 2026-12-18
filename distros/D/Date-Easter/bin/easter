@@ -1,34 +1,166 @@
 #!/usr/bin/perl
-use Date::Easter;
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use Pod::Usage qw(pod2usage);
+use Date::Easter qw(:all);
 
 #
 # Calculates easter for a particular year
-# Usage: 
-# easter 
+# Usage:
+# easter
 # (to calculate easter for this year) or
 # easter 1983
 # (to calculate for a particular other year)
 #
+# See the documentation at the end of this file.
 
 my @months = qw(January February March April May June July August
-September October November December);
+  September October November December);
 
-my $year;
-if ($ARGV[0]) {
-    $year = $ARGV[0];
-    print "In $year, ";
-} else {
-    $year = (localtime(time))[5] + 1900;
-    print "This year, ";
+my ( $calendar, $iso, $feasts, $help, $version );
+GetOptions(
+    'calendar|c=s' => \$calendar,
+    'iso|i'        => \$iso,
+    'feasts|f'     => \$feasts,
+    'help|h|?'     => \$help,
+    'version|v'    => \$version,
+) or pod2usage( -verbose => 0, -exitval => 2 );
+pod2usage( -verbose => 1, -exitval => 0 ) if $help;
+if ($version) {
+    print "easter (Date::Easter $Date::Easter::VERSION)\n";
+    exit 0;
 }
 
-my ($month, $day) = gregorian_easter( $year );
+my %name = ( gregorian => 'Gregorian', orthodox => 'Orthodox', julian => 'Julian' );
+my %function = (
+    gregorian => \&gregorian_easter,
+    orthodox  => \&orthodox_easter,
+    julian    => \&julian_easter,
+);
+my @calendars = qw(gregorian orthodox);
+if ( defined $calendar ) {
+    $calendar = lc $calendar;
+    unless ( $function{$calendar} ) {
+        print STDERR "easter: unknown calendar '$calendar' (use gregorian, orthodox or julian)\n";
+        exit 2;
+    }
+    @calendars = ($calendar);
+}
 
-print "Easter falls on ";
-print $months[ $month - 1];
-print " $day in the Gregorian reckoning,\nand on ";
+my @years = @ARGV ? @ARGV : ( ( localtime(time) )[5] + 1900 );
+my $this_year = !@ARGV;
+my $status = 0;
 
-($month, $day) = orthodox_easter( $year );
-print $months[ $month - 1];
-print " $day in the Orthodox reckoning.\n\n";
+for my $year (@years) {
+    my $ok = eval {
+        if ($feasts) {
+            show_feasts( $year, $_ ) for @calendars;
+        }
+        elsif ($iso) {
+            show_iso( $year, $_ ) for @calendars;
+        }
+        else {
+            show_text( $year, @calendars );
+        }
+        1;
+    };
+    unless ($ok) {
+        my $error = $@;
+        $error =~ s/ at \S+ line \d+\.?\n?\z//;
+        print STDERR "easter: $error\n";
+        $status = 1;
+    }
+}
+exit $status;
 
+sub date_text {
+    my ( $month, $day ) = @_;
+    return "$months[ $month - 1 ] $day";
+}
+
+sub show_text {
+    my ( $year, @cals ) = @_;
+    my @lines = map {
+        my $when = date_text( $function{$_}->($year) );
+        "$when in the $name{$_} reckoning";
+    } @cals;
+    print $this_year ? "This year, " : "In $year, ";
+    print "Easter falls on ", join( ",\nand on ", @lines ), ".\n\n";
+}
+
+sub show_iso {
+    my ( $year, $cal ) = @_;
+    my ( $month, $day ) = $function{$cal}->($year);
+    my $date = sprintf '%04d-%02d-%02d', $year, $month, $day;
+    print @calendars > 1 ? "$date $cal\n" : "$date\n";
+}
+
+sub show_feasts {
+    my ( $year, $cal ) = @_;
+    print "$name{$cal} reckoning, $year:\n";
+    for my $feast ( moveable_feasts( $year, $cal ) ) {
+        my ( $feast_name, $month, $day ) = @$feast;
+        ( my $title = $feast_name ) =~ s/_/ /g;
+        $title =~ s/(\w+)/\u$1/g;
+        printf "  %-16s %s\n", $title, date_text( $month, $day );
+    }
+    print "\n";
+}
+
+__END__
+
+=head1 NAME
+
+easter - find the date of Easter
+
+=head1 SYNOPSIS
+
+  easter                      # this year, Gregorian and Orthodox
+  easter 1983 2026            # other years
+  easter --calendar julian 325
+  easter --iso 2026           # 2026-04-05 gregorian
+  easter --feasts 2026        # Ash Wednesday, Good Friday, Pentecost...
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<-c>, B<--calendar> I<name>
+
+Show one calendar only: C<gregorian>, C<orthodox> or C<julian>. The
+Gregorian and Orthodox dates are Gregorian dates. The Julian date is on
+the Julian calendar. The default shows Gregorian and Orthodox.
+
+=item B<-i>, B<--iso>
+
+Print dates as YYYY-MM-DD, one per line.
+
+=item B<-f>, B<--feasts>
+
+List the feasts that move with Easter, from Clean Monday to Trinity Sunday.
+
+=item B<-v>, B<--version>
+
+Print the version of Date::Easter.
+
+=item B<-h>, B<--help>
+
+Show this help.
+
+=back
+
+With no year, the current year is used. A year must be a whole number from
+1 to 1,000,000,000. A bad year is reported on standard error and the exit
+status is 1; the other years are still shown. A bad option exits with 2.
+
+=head1 SEE ALSO
+
+L<Date::Easter>
+
+=head1 LICENSE
+
+Copyright 2000-2026 Rich Bowen. Licensed under the Apache License,
+Version 2.0.
+
+=cut

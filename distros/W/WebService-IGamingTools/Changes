@@ -1,0 +1,9 @@
+Revision history for WebService-IGamingTools
+
+0.01  2026-12-11
+    - First release.
+    - Six read-only calls: search_slots, get_slot, list_providers,
+      get_provider, list_regulators, list_news.
+    - Cursor pagination through next_cursor.
+    - Errors as WebService::IGamingTools::Error objects with status,
+      detail, code and field_errors.

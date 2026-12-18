@@ -3,7 +3,7 @@ package Database::BI::Tutorial;
 use strict;
 use warnings;
 
-our $VERSION = '0.026.1';
+our $VERSION = '0.027.0';
 
 # ---------------------------------------------------------------------------
 # The tutorial that the application shows at GET /tutorial.
@@ -1123,6 +1123,7 @@ my @CHAPTERS = (
 			'Change the recipe and click Run again. The same canvas is brought up to date, so its address stays the same.',
 			'A canvas made by a recipe has a Run recipe again button. It reads the data afresh, so new files in a folder are included.',
 			'Write a recipe in any text editor, then click Load a file to bring it in. Files often end in .recipe.',
+			'Click Copy to put the recipe in the box on the clipboard.',
 			'To change a recipe behind a canvas, click its Edit. Click Run to save the change, or Cancel to put back what the box held.',
 			'Whoever runs the program can also run a recipe with bi-recipe, for example every night from cron.',
 		],

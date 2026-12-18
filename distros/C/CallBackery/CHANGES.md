@@ -17,6 +17,44 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+## 0.63.0 - 2026-12-17
+
+### New
+
+- Themes can now restyle the parts of the screen that had a fixed look:
+  the page padding (appearance `cb-desktop`), the header (`cb-header`),
+  the footer (`cb-footer`), the login window (`cb-login`, its pane
+  `cb-login/pane`), the button row of forms (`cb-form-buttons`), the
+  table toolbar (`cb-table-toolbar`), form labels, notes and section
+  titles (`cb-noteform-label`, `cb-noteform-note`,
+  `cb-noteform-header`) and the gap between form fields (`cb-noteform`
+  with `fieldGap`); the two button rows also take a `buttonSpacing`. A
+  themed form label has no colon, and a field with an empty label gets
+  no label row. A theme that does not define these names looks exactly
+  as before.
+
+- Themes can set the colour of the footer text and links and of the
+  release line on the login window (colour `cb-footer-text`), and of the
+  veil behind dialogs (colour `cb-blocker`, 70% opaque unless the colour
+  has its own transparency). Without them the text stays #444 and the
+  veil white, so a dark theme no longer has to live with a white veil and
+  unreadable footer.
+
+- Applications can add a bar across the whole window above the centred
+  desktop: `getDesktopContainer()` on the application returns the column
+  the desktop sits in.
+
+### Fixed
+
+- A field that a form check marked red no longer stays red after the
+  user fixes the problem in another field, such as a "To" date set
+  before the "From" date: a change of one field checks every field
+  that is still marked once more.
+
+- The login window no longer shows "release X, Y by undefined" when no
+  company name is configured or hide_company is set; it shows just
+  "release X, Y".
+
 ## 0.62.3 - 2026-12-06
 
 ### Changed

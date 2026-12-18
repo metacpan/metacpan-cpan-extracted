@@ -15,23 +15,25 @@ use Text::ANSI::Highlight;
 
 my @highlighter = Highlighters::available();
 
-# The mode by TERM_BGCOLOR: dark when its luminance is under 50, in
-# the forms of Getopt::EX::termcolor
+# The mode by TERM_BGCOLOR: dark when its luminance is under 50.  It
+# is a full color of Term::ANSIColor::Concise, and the luminance is
+# the L of Lab.  The 216 colors and R,G,B without parentheses are not
+# read.
 subtest 'background_mode' => sub {
     my $mode = \&Text::ANSI::Highlight::background_mode;
     for ([ undef, 'light' ], [ '#282C34', 'dark' ], [ '#282c34', 'dark' ],
          [ '282C34', 'dark' ], [ '#FFFFFF', 'light' ], [ '#222', 'dark' ],
-         [ '#EEE', 'light' ], [ '40,44,52', 'dark' ], [ '000', 'dark' ],
-         [ '555', 'light' ], [ 'black', 'light' ], [ '# 28 2C 34', 'light' ],
-         [ '', 'light' ]) {
+         [ '#EEE', 'light' ], [ 'rgb(40,44,52)', 'dark' ], [ '<black>', 'dark' ],
+         [ '40,44,52', 'light' ], [ '000', 'light' ], [ '555', 'light' ],
+         [ 'black', 'light' ], [ '# 28 2C 34', 'light' ], [ '', 'light' ]) {
         my($bg, $want) = @$_;
         local $ENV{TERM_BGCOLOR} = $bg;
         delete $ENV{TERM_BGCOLOR} unless defined $bg;
         is $mode->(), $want, 'TERM_BGCOLOR=' . ($bg // 'none');
     }
     # 50 is light
-    { local $ENV{TERM_BGCOLOR} = '#808080'; is $mode->(), 'light', '50: light' }
-    { local $ENV{TERM_BGCOLOR} = '#7F7F7F'; is $mode->(), 'dark', '49: dark' }
+    { local $ENV{TERM_BGCOLOR} = '#777777'; is $mode->(), 'light', '50: light' }
+    { local $ENV{TERM_BGCOLOR} = '#767676'; is $mode->(), 'dark', '49: dark' }
 };
 
 subtest 'the parameter' => sub {

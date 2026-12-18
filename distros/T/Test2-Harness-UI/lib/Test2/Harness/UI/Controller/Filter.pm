@@ -2,7 +2,7 @@ package Test2::Harness::UI::Controller::Filter;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use DBIx::QuickORM::Value qw/sql/;
 use Test2::Harness::UI::Response qw/resp error/;

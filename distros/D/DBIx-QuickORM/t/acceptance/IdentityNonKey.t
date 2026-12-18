@@ -52,7 +52,7 @@ do_for_all_dbs {
     my $family = $set->{family};
     skip_all "identity columns need PostgreSQL 10" if $set->{name} =~ m/^postgresql-9\./;
 
-    my $orm = INK::ORM->new(connect => sub { $db->connect }, build_schema => 1);
+    my $orm = INK::ORM->new(connect => sub { $db->connect }, build_schema => 1, multi_statements => 1);
     my $dbh = $orm->connection->dbh;
     my $ord = sub { $dbh->selectall_arrayref('SELECT id, ord FROM runs ORDER BY ord') };
 

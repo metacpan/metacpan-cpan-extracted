@@ -1410,7 +1410,8 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 		<p class="ac-help">A PNG of every card, as the canvas shows it now.</p>
 		<fieldset class="image-sizes">
 			<legend class="sr-only">Size</legend>
-			<label><input type="radio" name="image-size" value="screen" checked> As on screen, twice as sharp</label>
+			<label><input type="radio" name="image-size" value="screen" checked> As on screen, twice as sharp (portrait mode)</label>
+			<label><input type="radio" name="image-size" value="landscape"> As on screen, twice as sharp (landscape mode)</label>
 			<label><input type="radio" name="image-size" value="wide"> 1200 &times; 630, for link previews and most posts</label>
 			<label><input type="radio" name="image-size" value="square"> 1080 &times; 1080, square</label>
 		</fieldset>
@@ -2630,7 +2631,7 @@ menu, so it reads without the menu being opened.</p>
 			navigator.clipboard.writeText(window.location.href)
 				.then(function () {
 					var orig = btn.textContent;
-					btn.textContent = 'Copied!';
+					btn.textContent = 'Copied';
 					setTimeout(function () { btn.textContent = orig; }, 1500);
 				})
 				.catch(function () {});
@@ -2669,7 +2670,7 @@ menu, so it reads without the menu being opened.</p>
 		function copy(text, b) {
 			navigator.clipboard.writeText(text).then(function () {
 				var orig = b.textContent;
-				b.textContent = 'Copied!';
+				b.textContent = 'Copied';
 				setTimeout(function () { b.textContent = orig; }, 1500);
 			}).catch(function () {});
 		}
@@ -2880,7 +2881,16 @@ menu, so it reads without the menu being opened.</p>
 		var errEl    = document.getElementById('image-error');
 		var SIZES    = { wide: [1200, 630], square: [1080, 1080] };
 		var SCALE    = 2;
+		var LANDSCAPE = 297 / 210;
 		var MAX_SIDE = 8000;
+		/* A browser that cannot make a canvas this large hands back a blank
+		   one without an error, so the area is held to what all of them make
+		   and a blank result is drawn again smaller. */
+		var MAX_AREA = 16000000;
+		/* A big canvas kept on the graphics card can be read back wrong (white
+		   with stripes of one column's pixels, seen in Chrome with a real GPU),
+		   so the picture is made in memory, where it is read back as drawn. */
+		var SOFT = { willReadFrequently: true };
 		var TITLE_H  = 40;
 		var ROOM     = 12;
 		var titleH   = TITLE_H;
@@ -3236,18 +3246,73 @@ menu, so it reads without the menu being opened.</p>
 			return cut;
 		}
 
+		/* Landscape mode: the cards that share a stretch of the canvas (a card
+		 * and the ones beside it) are a band, kept as they are, and the bands
+		 * are dealt, in reading order, into side-by-side columns of the canvas's
+		 * own width, each to the shortest column so far.  The number of columns
+		 * is the one that makes the picture closest to landscape.  A card is
+		 * only moved (plan.dx, plan.dy), never redrawn at another size. */
+		function reflow(plans, width, height) {
+			var order = plans.slice().sort(function (a, b) { return a.box.y - b.box.y || a.box.x - b.box.x; });
+			var bands = [];
+			order.forEach(function (p) {
+				var last = bands[bands.length - 1];
+				if (last && p.box.y < last.y1 - 2) {
+					last.plans.push(p);
+					last.y1 = Math.max(last.y1, p.box.y + p.box.h);
+				} else {
+					bands.push({ plans: [p], y0: p.box.y, y1: p.box.y + p.box.h });
+				}
+			});
+			var pitch = width - PAD;
+			function deal(k) {
+				var tops = [], put = [];
+				for (var c = 0; c < k; c++) tops.push(0);
+				bands.forEach(function (b) {
+					var col = 0;
+					for (var c = 1; c < k; c++) if (tops[c] < tops[col]) col = c;
+					put.push({ col: col, at: tops[col] });
+					tops[col] += (b.y1 - b.y0) + PAD;
+				});
+				var tall = Math.max.apply(null, tops) - PAD;
+				return { put: put, w: k * pitch + PAD, h: titleH + tall + PAD };
+			}
+			var best = null;
+			for (var k = 1; k <= Math.min(bands.length, 8); k++) {
+				var d = deal(k);
+				d.score = Math.abs(Math.log(d.w / d.h / LANDSCAPE));
+				if (!best || d.score < best.score) best = d;
+			}
+			if (best.put.every(function (u) { return u.col === 0; })) return { width: width, height: height };
+			bands.forEach(function (b, i) {
+				b.plans.forEach(function (p) {
+					p.dx = best.put[i].col * pitch;
+					p.dy = titleH + best.put[i].at - b.y0;
+				});
+			});
+			return { width: best.w, height: best.h };
+		}
+
 		function fileName() {
 			var name = (CANVAS_TITLE || 'canvas').replace(/[^A-Za-z0-9_\- ]/g, '_').trim();
 			return (name || 'canvas') + '.png';
 		}
 
 		/* The picture as on screen; then, for a fixed size, fitted onto it. */
-		function compose(plans, width, height, size) {
-			var scale = Math.min(SCALE, MAX_SIDE / width, MAX_SIDE / height);
+		function isBlank(canvas) {
+			try {
+				var d = canvas.getContext('2d').getImageData(Math.floor(canvas.width / 2), 1, 1, 1).data;
+				return d[3] === 0;
+			} catch (e) { return false; }
+		}
+
+		function compose(plans, width, height, size, area) {
+			area = area || MAX_AREA;
+			var scale = Math.min(SCALE, MAX_SIDE / width, MAX_SIDE / (height + 40), Math.sqrt(area / (width * (height + 40))));
 			var out = document.createElement('canvas');
 			out.width  = Math.round(width * scale);
 			out.height = Math.round(height * scale);
-			var ctx = out.getContext('2d');
+			var ctx = out.getContext('2d', SOFT);
 			ctx.scale(scale, scale);
 			ctx.fillStyle = '#fff';
 			ctx.fillRect(0, 0, width, height);
@@ -3257,13 +3322,31 @@ menu, so it reads without the menu being opened.</p>
 				ctx.textBaseline = 'middle';
 				ctx.fillText(fitText(ctx, CANVAS_TITLE, width - 2 * PAD), PAD, titleH / 2 + 2);
 			}
-			plans.forEach(function (plan) { drawCard(ctx, plan); });
+			plans.forEach(function (plan) {
+				ctx.save();
+				ctx.translate(plan.dx || 0, plan.dy || 0);
+				drawCard(ctx, plan);
+				ctx.restore();
+			});
 			var picture = biBrandCanvas(out, scale);
+			if (isBlank(picture) && area > 250000) return compose(plans, width, height, size, area / 3);
 			if (!size) return picture;
+			if (size === 'landscape') {
+				/* The same picture, centred on a white page wider than tall
+				   (A4 proportions), with no loss of sharpness. */
+				var page = document.createElement('canvas');
+				page.width  = Math.round(Math.max(picture.width, picture.height * LANDSCAPE));
+				page.height = Math.round(page.width / LANDSCAPE);
+				var pctx = page.getContext('2d', SOFT);
+				pctx.fillStyle = '#fff';
+				pctx.fillRect(0, 0, page.width, page.height);
+				pctx.drawImage(picture, Math.round((page.width - picture.width) / 2), Math.round((page.height - picture.height) / 2));
+				return page;
+			}
 			var fixed = document.createElement('canvas');
 			fixed.width  = size[0];
 			fixed.height = size[1];
-			var fctx = fixed.getContext('2d');
+			var fctx = fixed.getContext('2d', SOFT);
 			fctx.fillStyle = '#fff';
 			fctx.fillRect(0, 0, size[0], size[1]);
 			var fit = Math.min(size[0] / picture.width, size[1] / picture.height);
@@ -3279,7 +3362,7 @@ menu, so it reads without the menu being opened.</p>
 			say(errEl, '');
 			if (!cards.length) { say(errEl, 'The canvas has no cards to save.'); return; }
 			var choice = panel.querySelector('input[name="image-size"]:checked');
-			var size = SIZES[choice ? choice.value : 'screen'];
+			var size = choice && choice.value === 'landscape' ? 'landscape' : SIZES[choice ? choice.value : 'screen'];
 			var origin = grid.getBoundingClientRect();
 			withTitle = titleShown(cards);
 			titleH = withTitle ? TITLE_H : PAD;
@@ -3287,6 +3370,11 @@ menu, so it reads without the menu being opened.</p>
 				return cards.map(function (card) { return planCard(card, origin); });
 			});
 			var width = origin.width + 2 * PAD, height = trimBottom(plans) + PAD;
+			if (size === 'landscape') {
+				var wide = reflow(plans, width, height);
+				width = wide.width;
+				height = wide.height;
+			}
 			saveBtn.disabled = true;
 			say(statusEl, 'Drawing the canvas\u2026');
 			load(plans).then(function (refused) {

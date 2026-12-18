@@ -2,7 +2,7 @@
 
 package Term::ANSIColor::Concise;
 
-our $VERSION = "3.07";
+our $VERSION = "3.08";
 
 use v5.14;
 use warnings;
@@ -12,7 +12,7 @@ use Exporter 'import';
 our @EXPORT      = qw();
 our @EXPORT_OK   = qw(
     ansi_color ansi_color_24 ansi_code ansi_pair csi_code csi_report
-    cached_ansi_color
+    cached_ansi_color color_object
     map_256_to_6 map_to_256
     );
 our %EXPORT_TAGS = (all => [ @EXPORT_OK ]);
@@ -24,13 +24,13 @@ use List::Util qw(min max first);
 
 use Term::ANSIColor::Concise::Transform qw(transform $mod_re);
 
-use aliased;
-my $Color = alias 'Term::ANSIColor::Concise::' . ($ENV{TAC_COLOR_PACKAGE} || 'ColorObject');
-sub Color { $Color }
+use Term::ANSIColor::Concise::Color;
+use constant Color => q(Term::ANSIColor::Concise::Color);
 
 our $NO_NO_COLOR   //= $ENV{ANSICOLOR_NO_NO_COLOR};
 our $NO_COLOR      //= !$NO_NO_COLOR && defined $ENV{NO_COLOR};
-our $RGB24         //= $ENV{ANSICOLOR_RGB24} // ($ENV{COLORTERM}//'' eq 'truecolor');
+our $RGB24         //= $ENV{ANSICOLOR_RGB24}
+    // (($ENV{COLORTERM} // '') =~ /\A(?:truecolor|24bit)\z/ ? 1 : 0);
 our $LINEAR_256    //= $ENV{ANSICOLOR_LINEAR_256};
 our $LINEAR_GRAY   //= $ENV{ANSICOLOR_LINEAR_GRAY};
 our $NO_RESET_EL   //= $ENV{ANSICOLOR_NO_RESET_EL};
@@ -201,6 +201,51 @@ my $colorspec_re = qr{
 # What a color is for: added to 38, the number for foreground.
 use constant { FG => 0, BG => 10, UL => 20 };
 
+# RGB of a full color spec, from the captures of $colorspec_re.
+sub _fullcolor_rgb {
+    my $F = shift;
+    if (my $hex = $F->{hex}) {
+        return rgb24($hex);
+    }
+    elsif (my $dec = $F->{dec}) {
+        my @rgb = $dec =~ /\d+/g;
+        croak "Unexpected value: $dec." if grep { $_ > 255 } @rgb;
+        return @rgb;
+    }
+    elsif (my $hsl = $F->{hsl}) {
+        Color->can('hsl') or die "HSL format is not supported.\n";
+        my @hsl = $hsl =~ /\d+/g;
+        return Color->hsl(@hsl)->rgb;
+    }
+    elsif (my $lch = $F->{lch}) {
+        Color->can('lch') or die "LCHab format is not supported.\n";
+        my($L, $C, $H) = $lch =~ /-?\d+/g;
+        return Color->lch($L, $C, $H)->rgb;
+    }
+    elsif (my $lab = $F->{lab}) {
+        Color->can('lab') or die "Lab format is not supported.\n";
+        my($L, $a, $b) = $lab =~ /-?\d+/g;
+        return Color->lab($L, $a, $b)->rgb;
+    }
+    elsif (my $name = $F->{name}) {
+        require Graphics::ColorNames;
+        state $colornames = Graphics::ColorNames->new;
+        my @rgb = $colornames->rgb($name) or croak "Unknown color name: $name.";
+        return @rgb;
+    }
+    croak "Not a full color.";
+}
+
+sub color_object {
+    my $spec = shift;
+    defined $spec and $spec =~ /\A$colorspec_re\z/x and $+{fullcolor}
+        or croak "Not a full color spec: " . ($spec // 'undef') . ".";
+    my %F = %+;
+    my @rgb = _fullcolor_rgb(\%F);
+    @rgb = transform($F{mod}, @rgb) if $F{mod};
+    Color->rgb(@rgb);
+}
+
 sub ansi_numbers {
     local $_ = shift // '';
     my @numbers;
@@ -232,41 +277,8 @@ sub ansi_numbers {
         elsif ($+{uline}) {
             $target = UL;
         }
-        elsif ($+{hex}) {
-            my @rgb = rgb24($+{hex});
-            push @numbers, $rgb_numbers->(@rgb);
-        }
-        elsif (my $dec = $+{dec}) {
-            my @rgb = $dec =~ /\d+/g;
-            croak "Unexpected value: $dec." if grep { $_ > 255 } @rgb;
-            push @numbers, $rgb_numbers->(@rgb);
-        }
-        elsif (my $hsl = $+{hsl}) {
-            Color->can('hsl') or die "HSL format is not supported.\n";
-            my @hsl = $hsl =~ /\d+/g;
-            my @rgb = Color->hsl(@hsl)->rgb;
-            push @numbers, $rgb_numbers->(@rgb);
-        }
-        elsif (my $lch = $+{lch}) {
-            Color->can('lch') or die "LCHab format is not supported.\n";
-            my($L, $C, $H) = $lch =~ /-?\d+/g;
-            my @rgb = Color->lch($L, $C, $H)->rgb;
-            push @numbers, $rgb_numbers->(@rgb);
-        }
-        elsif (my $lab = $+{lab}) {
-            Color->can('lab') or die "Lab format is not supported.\n";
-            my($L, $a, $b) = $lab =~ /-?\d+/g;
-            my @rgb = Color->lab($L, $a, $b)->rgb;
-            push @numbers, $rgb_numbers->(@rgb);
-        }
-        elsif ($+{name}) {
-            require Graphics::ColorNames;
-            state $colornames = Graphics::ColorNames->new;
-            if (my @rgb = $colornames->rgb($+{name})) {
-                push @numbers, $rgb_numbers->(@rgb);
-            } else {
-                croak "Unknown color name: $+{name}.";
-            }
+        elsif ($+{fullcolor}) {
+            push @numbers, $rgb_numbers->(_fullcolor_rgb(\%F));
         }
         elsif ($+{c256}) {
             push @numbers, $color_numbers->(5, ansi256_number $+{c256});
@@ -432,13 +444,17 @@ sub ansi_pair {
     ($start, $end, $el);
 }
 
+# Perl 5.38 drops "state $cache = {}" given as an argument when called
+# in void context first, so it is set before the call.
 sub ansi_color {
-    cached_ansi_color(state $cache = {}, @_);
+    state $cache = {};
+    cached_ansi_color($cache, @_);
 }
 
 sub ansi_color_24 {
     local $RGB24 = 1;
-    cached_ansi_color(state $cache = {}, @_);
+    state $cache = {};
+    cached_ansi_color($cache, @_);
 }
 
 sub cached_ansi_color {
@@ -537,7 +553,7 @@ Term::ANSIColor::Concise - Produce ANSI terminal sequence by concise notation
 
 =head1 VERSION
 
-Version 3.07
+Version 3.08
 
 
 =head1 DESCRIPTION
@@ -630,6 +646,24 @@ response string resulting from the C<DSR> (Device Status Report)
 sequence as follows.
 
     my($line, $column) = csi_report('CPR', 2, $answer);
+
+=item B<color_object>(I<spec>)
+
+Returns a color object of L<Term::ANSIColor::Concise::Color> made from
+I<spec>.  I<spec> is one full color in the notation of L</COLOR SPEC>:
+RGB hex (C<#FF7F50>, C<ff7f50>, C<#FFF>), RGB decimal
+(C<rgb(255,127,80)>, C<(255,127,80)>), C<hsl()>, C<lch()>, C<lab()> or
+a color name (C<< <Coral> >>), optionally followed by modifiers
+(C<< <Coral>=y30 >>).  The color is the same as B<ansi_color_24>
+produces from it.
+
+Anything else, such as the 256 colors (C<505>, C<L00>), the 16 colors,
+effects, more than one color, or an unknown color name, is an error.
+
+The object gives the values of the color.  For example, to tell if the
+background of the terminal is dark:
+
+    my $dark = color_object($ENV{TERM_BGCOLOR})->luminance < 50;
 
 =back
 
@@ -992,7 +1026,7 @@ not set the hue to 180, but shifts it by 180 degrees.
 
 The color adjustment is implemented by the
 L<Term::ANSIColor::Concise::Transform> module, which uses
-L<Term::ANSIColor::Concise::ColorObject> for color space conversions.
+L<Term::ANSIColor::Concise::Color> for color space conversions.
 
 See L</LABEL COLOR FOR A BACKGROUND> for an example of modifiers that
 make a text color from its background color.
@@ -1151,11 +1185,16 @@ environment is true, C<NO_COLOR> value is ignored.
 
 Function B<ansi_color> produces 256 or 24bit colors depending on the
 value of the C<$RGB24> module variable.  24bit mode is also enabled when
-the environment variable C<ANSICOLOR_RGB24> is set or C<COLORTERM> is C<truecolor>.
+the environment variable C<ANSICOLOR_RGB24> is set or C<COLORTERM> is
+C<truecolor> or C<24bit>.
 
 If the module variable C<$NO_RESET_EL> is set, or the
 C<ANSICOLOR_NO_RESET_EL> environment variable is set, the I<Erase Line> sequence is not
 produced with the RESET code.  See L</RESET SEQUENCE>.
+
+The environment variable C<TAC_COLOR_PACKAGE> selects the
+implementation of color calculation, C<ColorObject> (default) or
+C<Colouring>.  See L<Term::ANSIColor::Concise::Color>.
 
 
 =head1 COLOR TABLE
@@ -1288,6 +1327,11 @@ echoed arguments.
 This code and L<Getopt::EX> were originally implemented as part of
 the L<App::Greple> command.  It is still an intensive user of
 this module's capabilities and would be a good use case.
+
+=head2 L<Term::ANSIColor::Concise::Color>
+
+The color class used by this module, and the spec of its
+implementations.
 
 =head2 L<Graphics::ColorObject>
 

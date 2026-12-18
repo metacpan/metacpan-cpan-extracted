@@ -24,8 +24,11 @@ BEGIN
 # directly, so a failure here means the fallback is in use on that
 # machine; level 6 tests the fallback source itself.
 #
-# Everything here is skipped off MSWin32.  Nothing in this file has been
-# run on Windows yet.
+# Everything here is skipped off MSWin32.  First run on Windows: CPAN
+# Testers, v0.1.0, 2026-11-15.  The token levels passed; level 6 failed
+# because login_sid passed its arguments to LookupAccountName out of
+# order and returned the domain name.  The fix has not yet been run on
+# Windows.
 
 use_ok 'File::Util::SecureDir'
 or BAIL_OUT 'File::Util::SecureDir failed to load';

@@ -13,7 +13,7 @@ Dancer::Development - guide for developers interested in contributing
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 DESCRIPTION
 

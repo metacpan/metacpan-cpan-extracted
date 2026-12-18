@@ -53,4 +53,89 @@ Revision history for Perl extension Date::Discordian.
       inability to deal with Decembers any time in the 17th or 18th
       century. Seems like the hand of Eris was in that one.
 
+1.40  Sweetmorn, Aftermath 59 YOLD 3192
+    - Bad input now raises an error instead of returning a made-up
+      date. This covers empty and malformed strings, unknown seasons,
+      days outside 1..73, missing years, and non-numeric epoch times.
+    - season(), discoday(), yold() and holyday() no longer die when
+      given an epoch time as a plain function argument.
+    - St. Tibb's Day has no season, weekday or holyday, so season() and
+      discoday() now return undef for it.
+    - St. Tibb's Day in a year that is not a leap year is an error. It
+      used to die with "Day 29 out of range".
+    - Replaced the CVS $Revision$ version string with a plain number.
+    - Added tests: every day of seven years round trips, all ten
+      holydays, St. Tibb's Day, time zone independence, and bad input.
 
+2.00  Sweetmorn, Aftermath 59 YOLD 3192
+    - Date::ICal, Date::Leapyear and Memoize are gone. The module now
+      does its own calendar arithmetic, and needs only core modules.
+    - A Date::Discordian object is no longer a Date::ICal object, so
+      Date::ICal methods that are not listed here are gone. These stay:
+      new (epoch, ical, discordian, or year/month/day), epoch, ical,
+      year, month, day, hour, minute, second, discordian, season,
+      discoday, yold, holyday.
+    - Dates that do not exist (February 30, month 13) are errors in new().
+    - Added a test that checks the calendar arithmetic against gmtime
+      and Time::Local for every day from 1902 to 2200.
+    - Rewrote the documentation and README. Dead links are replaced.
+
+2.01  Sweetmorn, Aftermath 59 YOLD 3192
+    - Added format(), with the codes from ddate(1): %A %a %B %b %d %e
+      %H %Y %X %n %t %% %. %N and %{ %}.
+    - Tests check format() against ddate(1), when it is installed, for
+      every day of 1900, 2000, 2001 and 2100.
+
+2.02  Sweetmorn, Aftermath 59 YOLD 3192
+    - Relicensed under the Apache License, Version 2.0.
+
+2.03  Sweetmorn, Aftermath 59 YOLD 3192
+    - Added local => 1 to new(), to read an epoch time in the computer's
+      time zone. Added is_local(). ical() is always UTC.
+
+2.04  Sweetmorn, Aftermath 59 YOLD 3192
+    - Added apostle(), the patron apostle of the season, and
+      holyday_type(), which tells Apostle holydays from Season holydays.
+
+2.05  Sweetmorn, Aftermath 59 YOLD 3192
+    - Mungoday is now Mungday, as in the Principia and ddate(1). The old
+      spelling still parses.
+
+2.06  Sweetmorn, Aftermath 59 YOLD 3192
+    - META now links to the GitHub repository and issue tracker.
+
+2.07  Sweetmorn, Aftermath 59 YOLD 3192
+    - St. Tibb's Day is now St. Tib's Day, as in the Principia and
+      ddate(1). The old spelling still parses.
+
+2.08  Sweetmorn, Aftermath 59 YOLD 3192
+    - inverse_discordian() checks a given weekday or holyday against the
+      date, and refuses a wrong one. Prickle-Prickle is accepted.
+
+2.09  Sweetmorn, Aftermath 59 YOLD 3192
+    - The old tests use strict, warnings and done_testing, like the new
+      ones. A test checks this for every test file, and that each one
+      is in MANIFEST.
+
+2.10  Sweetmorn, Aftermath 59 YOLD 3192
+    - Removed the old CVS $Header line.
+
+2.11  Sweetmorn, Aftermath 59 YOLD 3192
+    - Added calendar => 'julian' and calendar => 'historical' to new(),
+      for dates before 1582. Added calendar(). The default is unchanged.
+
+2.12  Sweetmorn, Aftermath 59 YOLD 3192
+    - Added pddate, a ddate(1) command in Perl. It is installed with the
+      module, and named so that it does not replace an installed ddate.
+
+2.13  Sweetmorn, Aftermath 59 YOLD 3192
+    - DateTime support: from_object(), utc_rd_values() and time_zone(),
+      so dates go to and from DateTime and its calendars. DateTime is
+      not needed unless you use it.
+    - Brought the documentation and README up to date with everything
+      since 2.00, with a fuller SYNOPSIS and a DATETIME section.
+
+2.14  Sweetmorn, Aftermath 59 YOLD 3192
+    - A date prints as its Discordian date, and dates compare and sort
+      as instants with <, ==, <=> and the rest, also against DateTime.
+      eq and cmp with a plain string compare text.

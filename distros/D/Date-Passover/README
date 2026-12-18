@@ -4,20 +4,122 @@ NAME
 SYNOPSIS
       use Date::Passover;
 
-      ($month, $day ) = roshhashanah( 1997 );
-      $date_ical_obj = roshhashahah( 1997 );
+      ($month, $day ) = roshhashanah( 1997 );     # 10, 2
+      $date_obj = roshhashanah( 1997 );           # 1997-10-02
 
-      ( $month, $day ) = passover( 1997 );
-      $date_ical_obj = passover( 1997 );
+      ( $month, $day ) = passover( 1997 );        # 4, 22
+      $date_obj = passover( 1997 );             # 1997-04-22
+
+      use Date::Passover qw(:all);
+      print scalar yomkippur(2026), "\n";        # 2026-09-21
+      print hanukkah(2026)->dow, "\n";            # 6, a Saturday
 
 DESCRIPTION
     Calculate the date of Passover or Rosh Hashanah for any given year.
+
+    Years are Gregorian years from 1 to 9999. The dates are the civil
+    (Gregorian) dates of the first day of the holiday. Jewish holidays begin
+    at sundown the evening before, so Passover 1996 is listed as 4 April,
+    and the seder is the evening of 3 April.
+
+    The calendar is worked out exactly, with integer arithmetic, using the
+    method from *Calendrical Calculations* by Nachum Dershowitz and Edward
+    Reingold. Version 1 of this module used the Gauss/Conway approximation,
+    which only worked for 1900 to 2099. Every year from 1 to 9999 has been
+    checked against the Python convertdate library, and Passover is always
+    163 days before the Rosh Hashanah that falls in the same Gregorian year.
+
+    Dates before 1583 are in the proleptic Gregorian calendar, the same
+    calendar extended backwards. Gregorian years drift against Hebrew years
+    by about a day every 231 years, so Rosh Hashanah is not always between 5
+    September and 5 October in the far past or future.
+
+  The postponement rules
+    The Hebrew calendar moves Rosh Hashanah later (the *dehiyyot*) so that
+    it never falls on a Sunday, Wednesday or Friday (*lo ADU rosh*), moves
+    it when the new moon is at or after noon (*molad zaken*), and keeps
+    years from being 356 days (*BeTUTeKaPoT*) or 382 days (*GaTaRaD*) long.
+    All four are applied. The tests check the weekday of Rosh Hashanah and
+    the length of the year for every year from 1 to 9999.
+
+FUNCTIONS
+  passover( YEAR )
+    In list context, returns the month and day of the first day of Passover
+    (15 Nisan) in the given Gregorian year. In scalar context returns a
+    "Date::Passover::Day" object.
+
+  roshhashanah( YEAR )
+    In list context, returns the month and day of Rosh Hashanah (1 Tishri,
+    the first day of the Hebrew year) in the given Gregorian year. In scalar
+    context returns a "Date::Passover::Day" object.
+
+  yomkippur( YEAR )
+    Yom Kippur (10 Tishri), nine days after Rosh Hashanah in the same year.
+    Not exported by default.
+
+  sukkot( YEAR )
+    The first day of Sukkot (15 Tishri), fourteen days after Rosh Hashanah
+    in the same year. Not exported by default.
+
+  purim( YEAR )
+    Purim (14 Adar, or 14 Adar II in a leap year), thirty days before
+    Passover. Not exported by default.
+
+  shavuot( YEAR )
+    The first day of Shavuot (6 Sivan), fifty days after the first day of
+    Passover. Not exported by default.
+
+  hanukkah( YEAR )
+    The first day of Hanukkah (25 Kislev), which falls in November or
+    December of the given Gregorian year. Kislev starts 30 days after Rosh
+    Hashanah, plus one more when Heshvan has 30 days (in a year of 355 or
+    385 days). Not exported by default.
+
+Date::Passover::Day
+    In scalar context every function returns a Date::Passover::Day object.
+    This replaces the Date::ICal object that version 1 returned, so
+    Date::ICal is no longer needed. The object prints as "YYYY-MM-DD", and
+    compares with "<", "==" and so on by day.
+
+    year, month, day
+        The Gregorian date. The month is 1 to 12.
+
+    ymd The date as "YYYY-MM-DD".
+
+    ical
+        The date in the form Date::ICal gave it, "YYYYMMDDT000000Z".
+
+    dow The day of the week, 0 for Sunday through 6 for Saturday.
+
+    rd  The Rata Die day number: 1 is 1 January of year 1.
+
+    utc_rd_values
+        Returns "( $rd, 0, 0 )", so "DateTime->from_object( object => $day
+        )" works.
+
+    datetime
+        Returns a DateTime object for the day. DateTime is loaded when you
+        call this, and is not a prerequisite of this module.
+
+EXPORTS
+    "passover" and "roshhashanah" are exported by default. "yomkippur",
+    "sukkot", "purim", "shavuot" and "hanukkah" are exported on request, and
+    all seven with ":all".
+
+ERRORS
+    Every function croaks, with a message that names the function, if the
+    year is missing, is not an integer, or is outside 1 to 9999. Version 1
+    only carped for years outside 1900 to 2099 and returned an answer
+    anyway. The year may also be an object with a "year" method, such as a
+    DateTime.
 
 BUGS
     None yet, but I expect I'll take care of that pretty soon.
 
 SUPPORT
-    Email the author, or post to the datetime@perl.org mailing list.
+    Email the author, or post to the datetime@perl.org mailing list. Bugs
+    and patches are welcome at
+    <https://github.com/rbowen/date-passover/issues>.
 
 AUTHOR
             Rich Bowen
@@ -25,17 +127,32 @@ AUTHOR
             rbowen@rcbowen.com
             http://www.rcbowen.com
 
-COPYRIGHT
-    Copyright (c) 2001 Rich Bowen. All rights reserved. This program is free
-    software; you can redistribute it and/or modify it under the same terms
-    as Perl itself.
+    Peter Kankowski sent the fixes to the original calculation.
 
-    The full text of the license can be found in the LICENSE file included
-    with this module.
+LICENSE
+    Copyright 2001-2026 Rich Bowen.
+
+    Licensed under the Apache License, Version 2.0 (the "License"); you may
+    not use this file except in compliance with the License. You may obtain
+    a copy of the License in the LICENSE file, or at
+    <https://www.apache.org/licenses/LICENSE-2.0>.
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
 
 SEE ALSO
      perl(1)
-     Date::ICal
+     Date::GoldenNumber
      Date::Easter
-     Reefknot ( http://reefknot.org/ )
+     DateTime
+
+    Calendrical Calculations, by Nachum Dershowitz and Edward Reingold.
+
+    The Python convertdate library, used to check the results,
+    <https://github.com/fitnr/convertdate>.
+
+    The source is at <https://github.com/rbowen/date-passover>.
 

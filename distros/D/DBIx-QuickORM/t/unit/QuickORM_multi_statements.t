@@ -9,7 +9,7 @@ use DBIx::QuickORM::Dialect::MySQL;
 use DBIx::QuickORM::Dialect::SQLite;
 
 # multi_statements without a database: its validation, the DSL keyword, when the Connection turns multi-statements
-# on, what a failed check does under each setting, how _read_back() picks the batch, and the ORM's one warning.
+# on, what a failed check does under each setting, and how _read_back() picks the batch.
 
 sub orm { bless {@_}, 'DBIx::QuickORM' }
 sub conn { bless {read_back => [qw/returning batch as_given/], @_}, 'DBIx::QuickORM::Connection' }
@@ -32,7 +32,7 @@ subtest validation => sub {
 
     my $c = conn();
     $c->_init_settings;
-    is($c->multi_statements, 'auto', "A Connection defaults to 'auto'");
+    is($c->multi_statements, 0, "A Connection defaults to 0");
     like(dies { conn(multi_statements => 'on')->_init_settings }, $shape, "and checks the value it is given");
 };
 
@@ -49,14 +49,19 @@ subtest init_batch => sub {
 
     my $c = conn(multi_statements => 'auto');
     $c->_init_batch($mysql, undef);
-    is($$calls,          1,     "'auto' checks the connection");
-    is($c->{batch},      1,     "and turns the batch on when the check passes");
-    is($c->_batch_error, undef, "with no error kept");
+    is($$calls,     1, "'auto' checks the connection");
+    is($c->{batch}, 1, "and turns the batch on when the check passes");
 
     $c = conn(multi_statements => 0);
     $c->_init_batch($mysql, undef);
     is($$calls,     1,     "0 never checks");
     is($c->{batch}, undef, "and leaves the batch off");
+
+    $c = conn();
+    $c->_init_settings;
+    $c->_init_batch($mysql, undef);
+    is($$calls,     1,     "With multi_statements not given, the setting is 0 and the connection is never checked");
+    is($c->{batch}, undef, "and has no batch");
 
     my ($sqlite, $sqlite_calls, $sqlite_mock) = dialect('DBIx::QuickORM::Dialect::SQLite');
     $c = conn(multi_statements => 1);
@@ -70,8 +75,7 @@ subtest failed_check => sub {
 
     my $c = conn(multi_statements => 'auto');
     ok(lives { $c->_init_batch($mysql, undef) }, "Under 'auto' a failed check is quiet");
-    is($c->{batch},      undef,       "and the batch stays off");
-    is($c->_batch_error, "refused\n", "The error is kept for the ORM's warning");
+    is($c->{batch}, undef, "and the batch stays off");
 
     like(
         dies { conn(multi_statements => 1)->_init_batch($mysql, undef) },
@@ -92,18 +96,6 @@ subtest read_back => sub {
     $c = conn(dialect => $mariadb, batch => 1);
     is($c->_read_back(insert     => {name => 'posts', pk => ['id']}, {}, {}), 'returning', "RETURNING wins where the dialect has it for the write");
     is($c->_read_back(update_row => {name => 'posts', pk => ['id']}, {}, {}), 'batch',     "and the batch covers the write it lacks");
-};
-
-subtest warning => sub {
-    my $failed = conn(batch_error => "refused\n");
-    my $passed = conn();
-
-    my $o = orm(batch_warning => 1);
-    is(warnings { $o->_warn_batch($passed) }, [], "A connection that passed the check does not warn");
-    my $got = warnings { $o->_warn_batch($failed) };
-    is(scalar(@$got), 1, "Not given, the first failed check warns");
-    like($got->[0], qr/Multi-statements could not be enabled on this connection.*multi_statements => 'auto' to DBIx::QuickORM->new\(\) to fall back without this warning, or multi_statements => 0 so QuickORM never turns multi-statements on itself\.\nThe error: refused/s, "naming both ways to silence it, and the error");
-    is($o->{batch_warning}, 0, "once per ORM");
 };
 
 done_testing;

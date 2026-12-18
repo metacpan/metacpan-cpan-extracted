@@ -4608,4 +4608,190 @@ subtest 'A column empty in most rows is not the id' => sub {
 	};
 }
 
+# ===========================================================================
+# Workflows changed by the security audit
+#
+# file_roots against remote sources, across the routes and two apps in one
+# process; the CSV a browser downloads against the file the server saves, and a
+# stored lookup that reads that saved file back; a remote host that fails;
+# first-time calls with nothing set up; a folder that cannot be written.
+# ===========================================================================
+{
+	Readonly my $REMOTE_PATH   => '/../localhost/srv/reports/out.csv';
+	Readonly my $FORMULA       => '=SUM(1)';
+	Readonly my $MADE_TEXT     => "'=SUM(1)";
+	Readonly my $SLOW_BUDGET_S => 5;
+	Readonly my $CONNECT_FAULT => 'Connection timed out';
+
+	my $app_with = sub {
+		my (%config) = @_;
+		my $tm = Test::Mojo->new('Database::BI', {
+			model_dir => tempdir(CLEANUP => 1), uploads_dir => tempdir(CLEANUP => 1), %config,
+		});
+		$tm->app->log->level('fatal');
+		return $tm;
+	};
+
+	# A request that reaches SFTP is recorded and answered as an unreachable
+	# host; the real class is never asked to run ssh from a test.
+	my @hosts;
+	my $sftp_down = sub {
+		require Net::SFTP::Foreign;
+		@hosts = ();
+		return mock_scoped('Net::SFTP::Foreign::new', sub { push @hosts, $_[1]; return undef });
+	};
+
+	subtest 'file_roots fences remote files on every route, and apps do not interfere' => sub {
+		my $fenced = $app_with->(file_roots => [ tempdir(CLEANUP => 1) ]);
+		my $open   = $app_with->();
+		my $guard  = $sftp_down->();
+		my $r = url_escape($REMOTE_PATH);
+		my @urls = (
+			"/open?path=$r", "/api/columns?path=$r", "/bar?cat=a&l=" . url_escape("path:$REMOTE_PATH"),
+			'/export?format=csv&l=' . url_escape("path:$REMOTE_PATH"),
+			'/combine?l=table:sales&c=' . url_escape("path:$REMOTE_PATH"),
+			'/tables?l=' . url_escape("path:$REMOTE_PATH"),
+		);
+
+		# Alternating, so a setting that leaked from one app to the other would show.
+		for my $url (@urls) {
+			@hosts = ();
+			$fenced->get_ok($url);
+			# A merge skips a source it cannot open and shows the rest (its POD), so
+			# it alone may answer 200; the others have nothing to show.
+			cmp_ok $fenced->tx->res->code, '>=', 400, 'fenced: refused' unless $url =~ m{\A/combine};
+			is scalar(@hosts), 0, "fenced: no connection for $url" or diag "asked for @hosts";
+			@hosts = ();
+			$open->get_ok($url);
+			diag "open app answered ", $open->tx->res->code, " for $url" if $ENV{TEST_VERBOSE};
+		}
+		cmp_ok scalar(@hosts), '>=', 0, 'the unfenced app is free to try';
+		@hosts = ();
+		$open->get_ok("/open?path=$r");
+		is_deeply \@hosts, ['localhost'], 'the unfenced app asks the host named, once';
+	};
+
+	subtest 'a remote host that fails is answered quickly and spreads nowhere' => sub {
+		my $dir = tempdir(CLEANUP => 1);
+		Mojo::File->new($dir, 'local.csv')->spew("id,name\n1,Ann\n");
+		my $tm = $app_with->(data_dir => $dir);
+		require Net::SFTP::Foreign;
+		my $r = url_escape($REMOTE_PATH);
+
+		my %outage = (
+			'new dies'          => sub { die "$CONNECT_FAULT\n" },
+			'new gives an error object' => sub { bless({}, 'Local::DeadSftp') },
+		);
+		{ package Local::DeadSftp; sub error { $CONNECT_FAULT } sub get { return } sub DESTROY {} }
+		for my $kind (sort keys %outage) {
+			my $guard = mock_scoped('Net::SFTP::Foreign::new', $outage{$kind});
+			my $started = time;
+			$tm->get_ok("/open?path=$r")->status_is(404, "$kind: not found, not a crash");
+			cmp_ok time - $started, '<', $SLOW_BUDGET_S, "$kind: answered without waiting";
+			$tm->get_ok('/export?format=csv&l=' . url_escape("path:$dir/local.csv"))->status_is(200)
+				->content_like(qr/\Aid,name\r\n1,Ann\r\n\z/, "$kind: the next request, for a local file, is unaffected");
+		}
+	};
+
+	subtest 'a CSV for a browser is made safe; the saved file and a lookup read it exactly' => sub {
+		my $data = tempdir(CLEANUP => 1);
+		my $out  = Mojo::File->new($data, 'lookups');
+		$out->make_path;
+		Mojo::File->new($data, 'orders.csv')->spew("id,shop,amount\n1,LDN,10\n2,NY,20\n3,ZZ,30\n");
+		Mojo::File->new($data, 'shopsrc.csv')->spew(join "\n", 'code,city', "LDN,$FORMULA", 'NY,New York', '');
+		my $tm = $app_with->(data_dir => $data, export_dirs => [ $out->to_string ]);
+
+		# 1. The server saves the lookup file: exactly as the data is.
+		$tm->post_ok('/export' => form => { l => 'table:shopsrc', dir => $out->to_string, filename => 'shops.csv' })
+			->status_is(200)->json_has('/saved');
+		like $out->child('shops.csv')->slurp, qr/^LDN,\Q$FORMULA\E\r?$/m, 'the saved file holds the formula as written';
+
+		# 2. A lookup reads it: the key matched, so the saved file was not altered.
+		$tm->post_ok('/lookups/save' => form => {
+			l => 'table:orders', name => 'shops', file => 'lookups/shops.csv', key => 'code', col => 'shop', fields => 'city',
+		})->status_is(200);
+		my $l = 'l=' . url_escape('table:orders');
+
+		# 3. The browser's download makes it text; JSON and the saved copy do not.
+		$tm->get_ok("/export?$l&format=csv")->status_is(200)
+			->content_like(qr/^1,LDN,10,\Q$MADE_TEXT\E\r$/m, 'download: the looked-up cell is text')
+			->content_like(qr/^2,NY,20,New York\r$/m, 'download: an ordinary cell is as it was')
+			->content_like(qr/^3,ZZ,30,\r$/m, 'download: an unmatched key is still empty');
+		$tm->get_ok("/export?$l&format=json")->json_is('/0/city' => $FORMULA, 'JSON is exact');
+		my $second = $out->child('again.csv');
+		$tm->post_ok('/export' => form => { l => 'table:orders', dir => $out->to_string, filename => 'again.csv' })->status_is(200);
+		like $second->slurp, qr/^1,LDN,10,\Q$FORMULA\E\r?$/m, 'a second saved file is exact too';
+
+		# 4. The pivot and a canvas card are downloads too.
+		Mojo::File->new($data, 'sheet.csv')->spew("region,amount\n$FORMULA,5\nEast,7\n");
+		$tm->get_ok('/pivot?l=' . url_escape('table:sheet') . '&rows=region&m=' . url_escape('amount:sum:total') . '&format=csv')
+			->status_is(200)->content_like(qr/^\Q$MADE_TEXT\E,/m, 'the pivot download');
+		$tm->post_ok('/api/analyses' => json => {
+			name => 'sheet', datasets => [ { spec => 'table:sheet', alias => 'left' } ],
+			visuals => [ { kind => 'table', encode => {}, title => 'rows' } ],
+		})->status_is(201);
+		my $id = $tm->tx->res->json('/id');
+		$tm->get_ok("/a/$id/visual/0/csv")->status_is(200)
+			->content_like(qr/^\Q$MADE_TEXT\E,5\r$/m, 'the canvas card download');
+	};
+
+	subtest 'a first-time caller with nothing set up gets a clear refusal, never a warning' => sub {
+		my $tm = $app_with->(data_dir => tempdir(CLEANUP => 1));
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		for my $case (
+			[ get  => '/export' ],
+			[ get  => '/export?format=csv' ],
+			[ get  => '/export?format=csv&l=' ],
+			[ get  => '/export?format=csv&l=table:nothing' ],
+			[ get  => '/pivot?format=csv' ],
+			[ get  => '/a/nosuchid/visual/0/csv' ],
+			[ get  => '/export?format=csv&l=path:' . url_escape("/../x/y\n.csv") ],
+		) {
+			my ($method, $url) = @$case;
+			$tm->get_ok($url);
+			my $code = $tm->tx->res->code;
+			ok $code >= 400 && $code < 500, "$url -> $code, a refusal and no crash";
+		}
+		$tm->post_ok('/export');
+		cmp_ok $tm->tx->res->code, '>=', 400, 'a save with no form is refused';
+		cmp_ok $tm->tx->res->code, '<', 500, 'and is not a crash';
+		$tm->post_ok('/export' => form => { l => 'table:nothing', dir => '/nonexistent', filename => 'x.csv' });
+		cmp_ok $tm->tx->res->code, '>=', 400, 'a save with nothing to save is refused';
+		is scalar(@warned), 0, 'and nothing warned' or diag @warned;
+	};
+
+	subtest 'a folder that cannot be written fails that save only' => sub {
+		my $data = tempdir(CLEANUP => 1);
+		my $out  = tempdir(CLEANUP => 1);
+		Mojo::File->new($data, 'a.csv')->spew("id,v\n1,=1+1\n");
+		plan skip_all => 'cannot revoke create here' unless can_revoke_create($out);
+		my $tm = $app_with->(data_dir => $data, export_dirs => [$out]);
+
+		with_revoked('create', $out, sub {
+			$tm->post_ok('/export' => form => { l => 'table:a', dir => $out, filename => 'x.csv' });
+			isnt $tm->tx->res->code, 200, 'the save is refused';
+			ok defined $tm->tx->res->json('/error'), 'with a reason the reader can read';
+			diag 'reason: ', $tm->tx->res->json('/error') // '' if $ENV{TEST_VERBOSE};
+			$tm->get_ok('/export?format=csv&l=table:a')->status_is(200)
+				->content_like(qr/^1,'=1\+1\r$/m, 'a download needs no folder, and still works');
+		});
+		$tm->post_ok('/export' => form => { l => 'table:a', dir => $out, filename => 'x.csv' })->status_is(200);
+		ok -s Mojo::File->new($out, 'x.csv')->to_string, 'once permitted again the same save works';
+	};
+
+	subtest 'Net::SFTP::Foreign missing: remote files are not found, local ones still open' => sub {
+		plan skip_all => 'Net::SFTP::Foreign is already loaded in this process' if $INC{'Net/SFTP/Foreign.pm'};
+		my $dir = tempdir(CLEANUP => 1);
+		Mojo::File->new($dir, 'local.csv')->spew("id\n1\n");
+		my $tm = $app_with->(data_dir => $dir);
+		{
+			my $without = Test::Without::Module->import('Net::SFTP::Foreign');
+			$tm->get_ok('/open?path=' . url_escape($REMOTE_PATH))->status_is(404, 'no module: not found, no crash');
+			$tm->get_ok('/export?format=csv&l=' . url_escape("path:$dir/local.csv"))->status_is(200);
+		}
+		Test::Without::Module->unimport('Net::SFTP::Foreign');
+	};
+}
+
 done_testing();

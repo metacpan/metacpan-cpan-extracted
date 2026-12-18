@@ -54,10 +54,17 @@ is scalar @none, 0, 'filter_dirs: an empty list gives an empty list';
 is $secure->filter, 'other_no_write', 'default: first filter_dirs latches it';
 
 ########################################################################
-# other_no_write against directory modes, one mode per test
+# other_no_write against directory modes, one mode per test.
+#
+# chmod on MSWin32 only sets the read-only attribute, it cannot grant
+# write access, so the reject rows are skipped there; the accept rows
+# run everywhere.
 ########################################################################
 
-my @casez
+my $is_msw      = $^O eq 'MSWin32';
+my $why_skip    = 'chmod cannot grant write access on MSWin32';
+
+my @accept_casez
 = (
     {
         name    => 'other_no_write: mode 0700 accepted'
@@ -79,7 +86,11 @@ my @casez
       , mode    => 0775
       , expect  => 1
     }
-  , {
+);
+
+my @reject_casez
+= (
+    {
         name    => 'other_no_write: mode 0702 rejected (other write only)'
       , mode    => 0702
       , expect  => 0
@@ -96,7 +107,8 @@ my @casez
     }
 );
 
-for my $case ( @casez )
+my $check_mode
+= sub( $case )
 {
     my ( $name, $mode, $expect ) = @{ $case }{ qw( name mode expect ) };
 
@@ -104,6 +116,15 @@ for my $case ( @casez )
     my @clean = $secure->filter_dirs( $dir );
 
     is scalar @clean, $expect, $name;
+};
+
+$_->$check_mode for @accept_casez;
+
+SKIP:
+{
+    skip $why_skip, scalar @reject_casez if $is_msw;
+
+    $_->$check_mode for @reject_casez;
 }
 
 ########################################################################
@@ -117,12 +138,17 @@ is_deeply [ $secure->filter_dirs( @good[ 2, 0, 1 ] ) ]
 , [ @good[ 2, 0, 1 ] ]
 , 'filter_dirs: accepted directories keep the order given';
 
-is_deeply [ $secure->filter_dirs( $good[0], $bad, $good[1] ) ]
-, [ @good[ 0, 1 ] ]
-, 'filter_dirs: a rejected directory is dropped, the rest keep their order';
+SKIP:
+{
+    skip $why_skip, 2 if $is_msw;
 
-is scalar( () = $secure->filter_dirs( $bad, $bad ) ), 0
-, 'filter_dirs: all rejected gives an empty list';
+    is_deeply [ $secure->filter_dirs( $good[0], $bad, $good[1] ) ]
+    , [ @good[ 0, 1 ] ]
+    , 'filter_dirs: a rejected directory is dropped, the rest keep their order';
+
+    is scalar( () = $secure->filter_dirs( $bad, $bad ) ), 0
+    , 'filter_dirs: all rejected gives an empty list';
+}
 
 ########################################################################
 # a directory that cannot be read is rejected with one warning

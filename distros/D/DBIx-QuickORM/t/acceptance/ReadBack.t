@@ -10,7 +10,7 @@ use DBIx::QuickORM::Value qw/sql/;
 # A write reads its row back by the first read_back entry that applies: 'returning' where the dialect has RETURNING
 # for the write, 'batch' where the connection has the MySQL-family batch and the write can use it, and 'as_given',
 # 'load' and 'key_only' always. 'as_given' is the last resort. Each rule is checked once. The MySQL family runs every check
-# again with multi_statements => 0, which leaves it without the batch.
+# with multi_statements => 1, and again with multi_statements => 0, which leaves it without the batch.
 
 my %AUTO_PK = (
     PostgreSQL => 'SERIAL PRIMARY KEY',
@@ -55,17 +55,18 @@ do_for_all_dbs {
     my $dbh    = $db->connect;
     my $mysql  = $family eq 'MySQL' || $family eq 'MariaDB';
 
-    run_checks($dbh, $family, ());
-    subtest 'multi_statements => 0' => sub { run_checks($dbh, $family, multi_statements => 0) }
+    run_checks($dbh, $family, $mysql ? 1 : undef);
+    subtest 'multi_statements => 0' => sub { run_checks($dbh, $family, 0) }
         if $mysql;
 };
 
 done_testing;
 
 sub run_checks {
-    my ($dbh, $family, @ms) = @_;
+    my ($dbh, $family, $multi) = @_;
+    my @ms = defined($multi) ? (multi_statements => $multi) : ();
 
-    $dbh->do("DROP TABLE IF EXISTS $_") for @ms ? qw/items logs dkids kids tags notes marks moves amounts bumps nokeys/ : ();    # the first pass made them
+    $dbh->do("DROP TABLE IF EXISTS $_") for defined($multi) && !$multi ? qw/items logs dkids kids tags notes marks moves amounts bumps nokeys/ : ();    # the first pass made them
     $dbh->do("CREATE SEQUENCE items_seq") if $family eq 'DuckDB';
     $dbh->do("CREATE TABLE items (id $AUTO_PK{$family}, name VARCHAR(40) NOT NULL, note VARCHAR(40), qty INTEGER DEFAULT 7, body VARCHAR(200))");
     $dbh->do("CREATE TABLE logs (msg VARCHAR(40))");
@@ -114,7 +115,7 @@ sub run_checks {
     my $dialect = $orm->connection->dialect;
     my $ret_ins = $dialect->supports_returning_insert;
     my $ret_upd = $dialect->supports_returning_update;
-    my $batch   = $dialect->supports_write_read_batch && !@ms;
+    my $batch   = $dialect->supports_write_read_batch && $multi;
 
     # Runs the code, and returns the SQL of each statement it sent.
     my $sent = sub {

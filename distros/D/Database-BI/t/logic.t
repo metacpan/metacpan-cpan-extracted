@@ -5,6 +5,9 @@ use Test::Most;
 use Test::Mojo;
 use Readonly;
 use Hash::Util qw(lock_keys);
+use File::Temp ();
+use Mojo::File ();
+use Test::Mockingbird ();
 
 # ---------------------------------------------------------------------------
 # Logic tests: the boolean gates, invariants and refusals of the modules,
@@ -38,6 +41,7 @@ require Database::BI::Model::Boundary;
 require Database::BI::Model::Geocode;
 
 my $FILTER = \&Database::BI::Controller::Dashboard::_apply_filter_spec;
+my $t_app  = Test::Mojo->new('Database::BI', { model_dir => File::Temp::tempdir(CLEANUP => 1) })->app;
 my $message_of = sub { my ($code) = @_; local $@; return eval { $code->(); 1 } ? undef : ($@ =~ s/ at \S+ line \d+\.?\n?\z//r) };
 
 # Every combination of one class from each list, as an array of picks.
@@ -423,6 +427,285 @@ subtest 'place_text: refuse = reference or control character or too long after t
 	# Tidy before count: padding does not push a text over the edge.
 	is_deeply [ $text->(('x' x 200) . ' ' x 50) ], [ 'x' x 200 ], 'trailing spaces are not counted';
 	is_deeply [ $text->(undef) ], [ '' ], 'undef is empty, not refused';
+};
+
+# ===========================================================================
+# The gates changed by the security audit
+#
+# Major premises (system invariants), in plain words:
+#   P1  An alert is announced exactly when its limit is crossed and no earlier
+#       announcement is still inside the suppress period.
+#   P2  A remote file may be fetched only when no file_roots is set and the host
+#       is a plain name.  (Roots set, or a bad name, each refuses alone.)
+#   P3  A lookup file is allowed in data_dir always, and in the temporary folder
+#       only when the folder exists, the file is not another account's, and
+#       file_roots does not leave it out.
+#   P4  A downloaded CSV cell is made text exactly when a spreadsheet would run
+#       it; making text twice is making it once.
+#   P5  A duration is a non-negative finite number of seconds, and the units
+#       are linked by the ladder 60, 60, 24, 7.
+#   P6  A date has a week and a weekday exactly when it exists in the calendar.
+# ===========================================================================
+
+Readonly my %AUDIT => (
+	now      => 1_000_000,
+	period   => 60,
+	limit    => 5,
+	over     => 9,
+	under    => 1,
+	id       => 'cv1',
+	alias    => 'total',
+	op       => 'gt',
+);
+
+subtest 'P1 evaluate: announced = crossed and (no period or no earlier alert or the period has passed)' => sub {
+	require Database::BI::Alert;
+	require Storable;
+	my $key = "$AUDIT{id}|$AUDIT{alias}:$AUDIT{op}:$AUDIT{limit}";
+
+	# The age of the earlier alert, written as a distance from the period's edge:
+	# nothing recorded; recorded as 0 (the same as nothing); one second inside the
+	# period; exactly the period; one second past it.
+	my %earlier = (
+		none   => undef,
+		zero   => 0,
+		inside => $AUDIT{now} - ($AUDIT{period} - 1),
+		edge   => $AUDIT{now} - $AUDIT{period},
+		past   => $AUDIT{now} - ($AUDIT{period} + 1),
+	);
+	my $combos = 0;
+	for my $row (product([ 0, 1 ], [ 0, $AUDIT{period} ], [ sort keys %earlier ], [ 0, 1 ], [ 0, 1 ])) {
+		my ($crossed, $suppress, $when, $recovery, $keep) = @$row;
+		my $label = "crossed=$crossed suppress=$suppress earlier=$when recovery=$recovery keep=$keep";
+		my $last  = $earlier{$when};
+		my %state = (version => 1, alerts => defined $last
+			? { $key => { last_alert => $last, since => $last, value => $AUDIT{over} } } : {});
+		my $before = Storable::dclone(\%state);
+
+		my $out = Database::BI::Alert::evaluate(
+			id => $AUDIT{id}, now => $AUDIT{now}, suppress => $suppress, suppress_text => 'a while',
+			recovery => $recovery, keep => $keep, state => \%state,
+			results => { $AUDIT{alias} => $crossed ? $AUDIT{over} : $AUDIT{under} },
+			checks  => [ { alias => $AUDIT{alias}, op => $AUDIT{op}, value => $AUDIT{limit} } ],
+		);
+		$combos++;
+
+		# The gate, written the other way round (De Morgan): refused to announce
+		# = crossed and period set and an earlier alert and still inside it.
+		my $announce   = $crossed && (!$suppress || !$last || $AUDIT{now} - $last >= $suppress);
+		my $hold_back  = $crossed && $suppress && $last && $AUDIT{now} - $last < $suppress;
+		my $cleared    = !$crossed && defined $last;
+		is scalar(@{ $out->{crossings} }), $announce ? 1 : 0, "$label: announced" or next;
+		# A crossing is either announced or held back, never both and never neither.
+		is(($announce ? 1 : 0) + ($hold_back ? 1 : 0), 1, "$label: crossed splits into announced and held back") if $crossed;
+		is scalar(grep { /\ATHRESHOLD SUPPRESSED/ } @{ $out->{lines} }), $hold_back ? 1 : 0, "$label: held back says so";
+		is scalar(@{ $out->{recoveries} }), ($cleared && $recovery) ? 1 : 0, "$label: recovered";
+		is scalar(grep { /\ATHRESHOLD CLEARED/ } @{ $out->{lines} }), ($cleared && !$recovery) ? 1 : 0, "$label: cleared";
+		is $out->{changed}, ($cleared || ($announce && $keep)) ? 1 : 0, "$label: changed";
+
+		# Partition: each check yields one verdict line and no more.
+		is scalar(grep { /\ATHRESHOLD (?:CROSSED|SUPPRESSED)|\AThreshold not crossed/ } @{ $out->{lines} }), 1, "$label: one verdict";
+
+		# State: a crossing is remembered only when asked to keep; a cleared one is forgotten.
+		if ($cleared)              { ok !exists $state{alerts}{$key}, "$label: the finished incident is forgotten" }
+		elsif ($announce && $keep) { is $state{alerts}{$key}{last_alert}, $AUDIT{now}, "$label: remembered at this time" }
+		else                       { is_deeply $state{alerts}, $before->{alerts}, "$label: state untouched" }
+	}
+	is $combos, 2 * 2 * 5 * 2 * 2, 'every combination was tried';
+};
+
+subtest 'P1 evaluate: a contradiction is refused before anything is judged' => sub {
+	require Database::BI::Alert;
+	my %state = (alerts => {});
+	throws_ok {
+		Database::BI::Alert::evaluate(id => 'x', now => $AUDIT{now}, state => \%state, results => { a => 1 },
+			checks => [ { alias => 'a', op => 'between', value => 1 } ]);
+	} qr/\Aunsupported operator 'between' at /, 'an operator that is not one of the six';
+	is_deeply \%state, { alerts => {} }, 'and nothing was written';
+	for my $op (Database::BI::Alert::operators()) {
+		lives_ok { Database::BI::Alert::evaluate(id => 'x', now => $AUDIT{now}, state => { alerts => {} }, results => { a => 1 },
+			checks => [ { alias => 'a', op => $op, value => 1 } ]) } "operator $op is accepted";
+	}
+	is join(',', Database::BI::Alert::operators()), 'eq,ge,gt,le,lt,ne', 'and there are exactly six';
+};
+
+subtest 'P1 comparison operators: lt/ge and gt/le are complements, eq/ne too, and trichotomy holds' => sub {
+	require Database::BI::Alert;
+	my $says = sub {
+		my ($op, $actual, $value) = @_;
+		my $out = Database::BI::Alert::evaluate(id => 'x', now => 1, state => { alerts => {} }, results => { a => $actual },
+			checks => [ { alias => 'a', op => $op, value => $value } ]);
+		return scalar @{ $out->{crossings} };
+	};
+	for my $row (product([ -1, 0, 1, 5, 5.5 ], [ -1, 0, 5 ])) {
+		my ($x, $y) = @$row;
+		my $at = "$x vs $y";
+		is $says->('lt', $x, $y), 1 - $says->('ge', $x, $y), "lt is not ge: $at";
+		is $says->('gt', $x, $y), 1 - $says->('le', $x, $y), "gt is not le: $at";
+		is $says->('eq', $x, $y), 1 - $says->('ne', $x, $y), "eq is not ne: $at";
+		is $says->('lt', $x, $y) + $says->('eq', $x, $y) + $says->('gt', $x, $y), 1, "exactly one of lt, eq, gt: $at";
+		is $says->('le', $x, $y), $says->('lt', $x, $y) | $says->('eq', $x, $y), "le is lt or eq: $at";
+	}
+};
+
+subtest 'P2 _remote_allowed: refuse = roots set or host not a plain name (De Morgan: allow = no roots and a plain name)' => sub {
+	my $c = Database::BI::Controller::Dashboard->new(app => $t_app);
+	my $allowed = \&Database::BI::Controller::Dashboard::_remote_allowed;
+	my %host = (plain => 'host.example', user => 'u@host', option => '-oX=y', empty => '', space => 'a b', undef => undef);
+	my $plain = sub { $_[0] eq 'plain' || $_[0] eq 'user' };
+	for my $roots (0, 1) {
+		Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_file_roots', sub { $roots ? ('/srv') : () });
+		for my $kind (sort keys %host) {
+			my $expected = !$roots && $plain->($kind) ? 1 : 0;
+			is $allowed->($c, $host{$kind}) ? 1 : 0, $expected, "roots=$roots host=$kind";
+			# The same gate by De Morgan: not allowed = roots or not plain.
+			is $allowed->($c, $host{$kind}) ? 0 : 1, ($roots || !$plain->($kind)) ? 1 : 0, "roots=$roots host=$kind (negated form)";
+		}
+		Test::Mockingbird::restore_all();
+	}
+};
+
+subtest 'P3 _lookup_place_ok: allowed = in data_dir or (temp folder exists and in it and not another account\'s and roots allow it)' => sub {
+	my $tm   = Test::Mojo->new('Database::BI', { model_dir => File::Temp::tempdir(CLEANUP => 1) });
+	my $data = File::Temp::tempdir(CLEANUP => 1);
+	my $tmp  = File::Temp::tempdir(CLEANUP => 1);
+	my $else = File::Temp::tempdir(CLEANUP => 1);
+	$tm->app->config->{data_dir} = $data;
+	my $c     = Database::BI::Controller::Dashboard->new(app => $tm->app);
+	my $place = \&Database::BI::Controller::Dashboard::_lookup_place_ok;
+	my $canon = \&Database::BI::Controller::Dashboard::_canonical_path;
+	Mojo::File->new($_)->child('there.csv')->spew("a\n") for $data, $tmp, $else;
+
+	my %where = (data => $data, temp => $tmp, other => $else);
+	my %file  = (exists => 'there.csv', absent => 'later.csv');
+	my $n = 0;
+	for my $row (product([ sort keys %where ], [ 0, 1 ], [ sort keys %file ], [ 0, 1 ], [ 0, 1 ])) {
+		my ($w, $tmp_known, $f, $owned, $roots_ok) = @$row;
+		my $path = Mojo::File->new($where{$w})->child($file{$f});
+		Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_temp_folder', sub { $tmp_known ? $canon->(Mojo::File->new($tmp)) : undef });
+		Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_owned_by_us', sub { $owned });
+		Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_outside_roots', sub { $roots_ok ? undef : 'outside' });
+
+		my $in_data = $w eq 'data';
+		my $in_tmp  = $w eq 'temp';
+		my $exists  = $f eq 'exists';
+		my $expect  = $in_data || ($tmp_known && $in_tmp && !($exists && !$owned) && $roots_ok) ? 1 : 0;
+		is $place->($c, $path) ? 1 : 0, $expect, "in=$w temp_known=$tmp_known file=$f owned=$owned roots_ok=$roots_ok";
+		# De Morgan on the refusal.
+		my $refused = !$in_data && (!$tmp_known || !$in_tmp || ($exists && !$owned) || !$roots_ok) ? 1 : 0;
+		is $place->($c, $path) ? 0 : 1, $refused, '... and the negated form';
+		Test::Mockingbird::restore_all();
+		$n++;
+	}
+	is $n, 3 * 2 * 2 * 2 * 2, 'all 48 combinations';
+};
+
+subtest 'P4 _inert_cell: made text = starts a formula, or a sign followed by something that is not a number' => sub {
+	my $inert = \&Database::BI::Controller::Dashboard::_inert_cell;
+	# always: made text whatever follows.  blank: made text unless only a number follows
+	# (a tab and then digits is just digits).  sign: the same, but a lone sign is left alone.
+	my %first = (always => [ '=', '@' ], blank => [ "\t", "\r" ], sign => [ '+', '-' ], other => [ 'a', '0', ' ', '#' ]);
+	my %rest  = (nothing => '', number => '1', digits => '5.25', letters => 'x', formula => '=1', sign => '-1x');
+	my $n = 0;
+	for my $class (sort keys %first) {
+		for my $c (@{ $first{$class} }) {
+			for my $kind (sort keys %rest) {
+				my $value  = $c . $rest{$kind};
+				# "Is a number once a leading plus is set aside", read independently of the code.
+				(my $unsigned = $value) =~ s/\A\+//;
+				my $numeric = $unsigned =~ /\A-?[0-9]+(?:\.[0-9]+)?\z/ ? 1 : 0;
+				my $rest_numeric = $rest{$kind} =~ /\A-?[0-9]+(?:\.[0-9]+)?\z/ ? 1 : 0;
+				my $expect = $class eq 'always' ? 1
+					: $class eq 'blank' ? ($rest_numeric ? 0 : 1)
+					: $class eq 'sign' ? (length($value) >= 2 && !$numeric ? 1 : 0)
+					: 0;
+				my $got = $inert->($value);
+				is $got eq "'$value" ? 1 : 0, $expect, 'made text? ' . ($value =~ s/([^\x20-\x7e])/sprintf('<%X>', ord $1)/ger) . " ($class + $kind)";
+				is $got, ($expect ? "'$value" : $value), '... and nothing else changed';
+				# Idempotence: the result of making text is never made text again.
+				is $inert->($got), $got, '... and doing it twice is doing it once';
+				$n++;
+			}
+		}
+	}
+	is $n, (4 + 2 + 4) * 6, 'every first-character class met every rest class';
+	# A made-text cell never starts with a character that runs: the invariant on the output.
+	for my $evil ('=1', '@x', "\tx", "\rx", '+x', '-x') {
+		unlike $inert->($evil), qr/\A[=+\-\@\t\r]/, 'output starts with nothing a spreadsheet runs: ' . ($evil =~ s/\s/?/gr);
+	}
+};
+
+subtest 'P4 _serialize_csv: a download is the plain file of the made-text cells (the flag commutes with the cell rule)' => sub {
+	my $csv   = \&Database::BI::Controller::Dashboard::_serialize_csv;
+	my $inert = \&Database::BI::Controller::Dashboard::_inert_cell;
+	my @cells = ('', 'Ann', '=1+1', '@SUM(A1)', '-5', '+1.5', '-x', '+', "a,b", 'say "hi"', "=a,b", "\x{fc}\x{df}", "=\x{fc}");
+	my @names = ('id', '=evil', '-x');
+	my @rows  = map { my $v = $_; +{ id => $v, '=evil' => $v, '-x' => $v } } @cells;
+
+	# The made-text file written by hand: names and cells through the rule, then the plain writer.
+	my @made_names = map { $inert->($_) } @names;
+	my @made_rows  = map { my $r = $_; +{ map { $inert->($_) => $inert->($r->{$_}) } @names } } @rows;
+	is $csv->(\@rows, \@names, 1), $csv->(\@made_rows, \@made_names), 'download(data) = plain(made(data))';
+	is $csv->(\@rows, \@names, 0), $csv->(\@rows, \@names), 'a false flag is the plain writer';
+	isnt $csv->(\@rows, \@names, 1), $csv->(\@rows, \@names), 'and it differs from the plain file, because the data holds formulas';
+	is $csv->(\@rows, \@names, 1), $csv->(\@rows, \@names, 'yes'), 'any true flag is the same flag';
+	is $csv->([ { id => 'Ann' } ], ['id'], 1), $csv->([ { id => 'Ann' } ], ['id']), 'with nothing to make text, the two files are equal';
+};
+
+subtest 'P5 parse_duration: the unit ladder, scaling, case and white space are all invariants' => sub {
+	require Database::BI::Alert;
+	my $d = \&Database::BI::Alert::parse_duration;
+	Readonly my @LADDER => ([ 's', 'm', 60 ], [ 'm', 'h', 60 ], [ 'h', 'd', 24 ], [ 'd', 'w', 7 ]);
+	is $d->("1$_->[1]"), $_->[2] * $d->("1$_->[0]"), "1$_->[1] is $_->[2] times 1$_->[0]" for @LADDER;
+	is $d->('1s'), 1, 'the ladder starts at one second';
+	is $d->('5'), $d->('5s'), 'a bare number is seconds (no unit = s)';
+	for my $row (product([ 0, 1, 2, 7, 1.5 ], [ qw(s m h d w) ])) {
+		my ($n, $u) = @$row;
+		is $d->("$n$u"), $n * $d->("1$u"), "$n$u scales linearly";
+		is $d->("$n" . uc $u), $d->("$n$u"), "$n$u: case does not matter";
+		is $d->(" $n $u "), $d->("$n$u"), "$n$u: white space does not matter";
+		my $got = $d->("$n$u");
+		ok defined $got && $got >= 0 && $got < 9**9**9, "$n$u: a non-negative finite number";
+	}
+	# Contradictions: each refuses alone.
+	for my $bad ('', 'h', '-1h', '1x', '1h1h', '1e3', '9' x 400) {
+		is scalar($d->($bad)), undef, 'refused: ' . ($bad =~ s/\A(.{12}).+/$1.../r || '(empty)');
+	}
+};
+
+subtest 'P6 every date function: defined = the date exists (leap years by the 4, 100, 400 rule)' => sub {
+	my $leap  = sub { my $y = shift; ($y % 4 == 0 && $y % 100 != 0) || $y % 400 == 0 };
+	my $dim   = sub { my ($y, $m) = @_; $m == 2 ? ($leap->($y) ? 29 : 28) : ((grep { $_ == $m } 4, 6, 9, 11) ? 30 : 31) };
+	my $calc  = sub { Database::BI::Calc->new(expr => $_[0], columns => ['v'])->evaluate({ v => $_[1] }) };
+	my $n = 0;
+	for my $y (1900, 2000, 2023, 2024, 2100) {
+		for my $m (1 .. 12) {
+			for my $day (1, 28, 29, 30, 31, 32) {
+				my $date   = sprintf '%04d-%02d-%02d', $y, $m, $day;
+				my $exists = $day <= $dim->($y, $m) ? 1 : 0;
+				for my $fn (qw(year month day quarter month_name week weekday)) {
+					is defined($calc->("$fn(v)", $date)) ? 1 : 0, $exists, "$fn($date) is defined iff the date exists";
+				}
+				$n++;
+			}
+		}
+	}
+	is $n, 5 * 12 * 6, 'every combination was tried';
+
+	# Trichotomy of the calendar: the day after a date has the next weekday, modulo seven.
+	for my $pair ([ '2026-02-28', '2026-03-01' ], [ '2024-02-28', '2024-02-29' ], [ '2026-12-31', '2027-01-01' ], [ '2026-10-31', '2026-11-01' ]) {
+		my ($a, $b) = map { $calc->('weekday(v)', $_) } @$pair;
+		is $b, $a % 7 + 1, "$pair->[1] is the day after $pair->[0]";
+	}
+	# The month rules: quarter is ceil(month/3), month_name indexes the same month.
+	my @names = qw(January February March April May June July August September October November December);
+	for my $m (1 .. 12) {
+		my $date = sprintf '2026-%02d-15', $m;
+		is $calc->('quarter(v)', $date), int(($m + 2) / 3), "quarter of month $m is ceil(m/3)";
+		is $calc->('month_name(v)', $date), $names[$m - 1], "month $m is $names[$m - 1]";
+		is $calc->('month(v)', $date), $m, "month($m) round trips";
+	}
+	is $calc->("$_(v)", '2026-13-15'), undef, "month 13 has no $_" for qw(year month quarter month_name);
 };
 
 done_testing();

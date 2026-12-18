@@ -1,4 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN {
     use_ok('Acme::Time::DimSum');
@@ -11,3 +13,5 @@ is( sushitime('1:00'),  'Potsticker', '1 is Potsticker' );
 is( sushitime('8:13'),  'Custard Tart past Fried Won Ton' );
 is( sushitime('14:29'), 'Spring Roll past Perl Ball' );
 
+
+done_testing();

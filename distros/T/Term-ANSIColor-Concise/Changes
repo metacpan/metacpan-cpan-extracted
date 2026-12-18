@@ -1,5 +1,22 @@
 Revision history for Perl extension Term-ANSIColor-Concise
 
+3.08 2026-12-18T02:37:08Z
+
+    - color_object makes a color object from a full color spec:
+      color_object('#FF7F50'), color_object('<Coral>=y30'); use it to
+      get the values of a color, such as the luminance
+    - Term::ANSIColor::Concise::Color is the color class, and its
+      manual tells what an implementation has to provide.
+      TAC_COLOR_PACKAGE selects the implementation: ColorObject
+      (default) or Colouring, which was the old
+      Term::ANSIColor::Concise::Color.  TAC_COLOR_PACKAGE=Color is an
+      error now
+    - +G (grayscale) works with the default implementation
+    - 24bit mode by COLORTERM only when it is truecolor or 24bit, not
+      by any value
+    - ansi_color and ansi_color_24 no longer die with "Wrong number of
+      parameters" on Perl 5.38 when first called in void context
+
 3.07 2026-12-02T11:28:05Z
 
     - _ is for the color of underline: U_R gives SGR 4;58:5:1, and _T

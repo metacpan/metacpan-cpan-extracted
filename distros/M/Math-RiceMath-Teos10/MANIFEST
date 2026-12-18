@@ -1,0 +1,25 @@
+.perlcriticrc
+.perltidyrc
+Makefile.PL
+MANIFEST
+lib/Math/RiceMath/Teos10.pm
+lib/Math/RiceMath/Teos10/Error.pm
+lib/Math/RiceMath/Teos10/FFI.pm
+t/00-dist.t
+t/02-part2.t
+t/03-part3.t
+t/04-part4.t
+t/10-replay.t
+t/lib/Replay.pm
+t/lib/Skip.pm
+examples/example.pl
+t/20-docs.t
+t/21-dist.t
+t/22-doc-examples.t
+Changes
+LICENSE
+README.md
+t/01-smoke.t
+t/22-pod.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

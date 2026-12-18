@@ -1,16 +1,16 @@
 {
    "abstract" : "Time on the vegetable clock",
    "author" : [
-      "Rich Bowen (rich@DrBacchus.com)"
+      "Rich Bowen <rbowen@rcbowen.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 6.64, CPAN::Meta::Converter version 2.132140",
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
    "license" : [
-      "unknown"
+      "apache_2_0"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
-      "version" : "2"
+      "version" : 2
    },
    "name" : "Acme-Time-Asparagus",
    "no_index" : {
@@ -32,10 +32,24 @@
       },
       "runtime" : {
          "requires" : {
-            "Test::More" : "0"
+            "Carp" : "0",
+            "Exporter" : "0",
+            "Test::More" : "0",
+            "perl" : "5.006"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "1.18"
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/rbowen/acme-time-asparagus/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/rbowen/acme-time-asparagus.git",
+         "web" : "https://github.com/rbowen/acme-time-asparagus"
+      }
+   },
+   "version" : "1.25",
+   "x_serialization_backend" : "JSON::PP version 4.06"
 }

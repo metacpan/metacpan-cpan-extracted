@@ -2,7 +2,7 @@ package Test2::Harness::UI::ORM::Table::ApiKey;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use DBIx::QuickORM::DSL ':table';
 

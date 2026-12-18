@@ -6,7 +6,7 @@ use Config ;
 use strict;
 use warnings;
 
-our $VERSION = '1.66' ;
+our $VERSION = '1.67' ;
 
 my $cpp;
 my $sep;

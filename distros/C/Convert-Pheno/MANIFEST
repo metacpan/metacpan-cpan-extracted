@@ -52,6 +52,7 @@ lib/Convert/Pheno/FHIR/Profile/MCode.pm
 lib/Convert/Pheno/FHIR/ToBFF.pm
 lib/Convert/Pheno/FHIR/Util.pm
 lib/Convert/Pheno/HTTP/Jobs.pm
+lib/Convert/Pheno/HTTP/Preview.pm
 lib/Convert/Pheno/HTTP/Projects.pm
 lib/Convert/Pheno/HTTP/Service.pm
 lib/Convert/Pheno/IO/Atomic.pm
@@ -171,6 +172,8 @@ t/54-bff-omop-mapping.t
 t/55-dataset-id.t
 t/58-concurrent-jobs.t
 t/59-job-metadata-lock.t
+t/60-workspace-preview.t
+t/61-mapping-identifiers.t
 t/bff2csv/out/individuals.csv
 t/bff2jsonf/out/individuals.fold.json
 t/bff2omop/in/individuals.json
@@ -283,9 +286,7 @@ t/omop2bff/in/mimic_specimen/SPECIMEN.csv
 t/omop2bff/in/omop_cdm_eunomia.sql
 t/omop2bff/in/PERSON.csv
 t/omop2bff/in/README.md
-t/omop2bff/in/specimen_quantity/CONCEPT.csv
-t/omop2bff/in/specimen_quantity/PERSON.csv
-t/omop2bff/in/specimen_quantity/SPECIMEN.csv
+t/omop2bff/in/SPECIMEN.csv
 t/omop2bff/out/biosamples.json
 t/omop2bff/out/individuals.json
 t/omop2bff/out/individuals_csv.json

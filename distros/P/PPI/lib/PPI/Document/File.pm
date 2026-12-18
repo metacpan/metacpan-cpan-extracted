@@ -19,10 +19,10 @@ a Perl document stored in a specific named file.
 
 use strict;
 use Carp          ();
-use Params::Util  qw{_STRING _INSTANCE};
+use Params::SomeUtil qw{_STRING _INSTANCE};
 use PPI::Document ();
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 our @ISA = 'PPI::Document';
 

@@ -4,7 +4,7 @@ use utf8;
 use Test::More;
 
 BEGIN {
-    for (grep /^ANSICOLOR|^(COLORTERM|NO_COLOR)$/, keys %ENV) {
+    for (grep /^ANSICOLOR|^(COLORTERM|NO_COLOR|TAC_COLOR_PACKAGE)$/, keys %ENV) {
         delete $ENV{$_};
     }
 }

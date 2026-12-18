@@ -3349,7 +3349,7 @@ function biDetectColType(colName) {
     }
     function showCopied() {
       var orig = btn.innerHTML;
-      btn.innerHTML = '&#x2714; Copied!';
+      btn.innerHTML = '&#x2714; Copied';
       btn.classList.add('btn-copy-link--copied');
       setTimeout(function () {
         btn.innerHTML = orig;

@@ -3,7 +3,7 @@ package Database::BI::Util;
 use strict;
 use warnings;
 
-our $VERSION = '0.026.1';
+our $VERSION = '0.027.0';
 
 use Exporter qw(import);
 use Readonly;
@@ -26,9 +26,12 @@ Readonly my $LARGEST_NUMBER => POSIX::DBL_MAX();
 # carry seconds, a fraction of a second, and a zone (Z, or an offset such as
 # +01:00, +0100 or +01).  The last three are what JSON APIs and exports write.
 Readonly my $ISO_DATETIME_RE => qr{
-	\A (\d{4}-\d{2}-\d{2})
-	(?: [T ] (\d{2}) : (\d{2}) (?: : (\d{2}) (?: [.,] \d+ )? )?
-		( [Zz] | [+-] \d{2} (?: :? \d{2} )? )? )?
+	\A ([0-9]{4}-[0-9]{2}-[0-9]{2})		# the day
+	(?:
+		[T ] ([0-9]{2}) : ([0-9]{2})		# hour and minute
+		(?: : ([0-9]{2}) (?: [.,] [0-9]+ )? )?	# seconds and a fraction
+		( [Zz] | [+-] [0-9]{2} (?: :? [0-9]{2} )? )?	# the zone
+	)?
 	\z
 }x;
 

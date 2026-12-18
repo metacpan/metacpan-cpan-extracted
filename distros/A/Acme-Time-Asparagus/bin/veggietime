@@ -1,3 +1,106 @@
 #!/usr/bin/perl
-use Acme::Time::Asparagus;
-print veggietime() . "\n";
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use Pod::Usage qw(pod2usage);
+
+our $VERSION = '1.25';
+
+my %clock = (
+    asparagus => [ 'Acme::Time::Asparagus', 'veggietime' ],
+    aubergine => [ 'Acme::Time::Aubergine', 'veggietime' ],
+    dimsum    => [ 'Acme::Time::DimSum',    'sushitime' ],
+    donut     => [ 'Acme::Time::Donut',     'donuttime' ],
+);
+
+my ( $name, $reverse, $help ) = ( 'asparagus', 0, 0 );
+GetOptions(
+    'clock|c=s' => \$name,
+    'reverse|r' => \$reverse,
+    'help|h'    => \$help,
+) or pod2usage(2);
+pod2usage(1) if $help;
+
+my $entry = $clock{ lc $name }
+    or pod2usage( -message => "Unknown clock '$name'. Choose one of: "
+        . join( ', ', sort keys %clock ),
+    -exitval => 2 );
+my ( $class, $forward ) = @$entry;
+
+eval "require $class; 1" or die $@;
+
+my @args = @ARGV ? @ARGV : (undef);
+
+# veggietime -r Carrot past Onion (no quotes) is one phrase, not three.
+@args = ( join ' ', @ARGV )
+    if $reverse && @ARGV > 1 && !grep {/\s/} @ARGV;
+my $status = 0;
+for my $arg (@args) {
+    my $answer = eval {
+        no strict 'refs';
+        $reverse
+            ? &{"${class}::realtime"}($arg)
+            : &{"${class}::$forward"}($arg);
+    };
+    if ( defined $answer ) {
+        print "$answer\n";
+    }
+    else {
+        ( my $message = $@ ) =~ s/ at \S+ line \d+\.?\n?\z//;
+        warn "veggietime: $message\n";
+        $status = 1;
+    }
+}
+exit $status;
+
+__END__
+
+=head1 NAME
+
+veggietime - tell the time with vegetables (or dim sum, or donuts)
+
+=head1 SYNOPSIS
+
+  veggietime                       # the time now, on the vegetable clock
+  veggietime 7:45 14:29            # Corn before Onion
+                                   # Pumpkin past Eggplant
+  veggietime -c donut 8:13         # Cinnamon Roll past Blueberry Muffin
+  veggietime -r "Carrot past Onion"   # 8:15
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<-c>, B<--clock> NAME
+
+Which clock to read: C<asparagus> (the default), C<aubergine>, C<dimsum>
+or C<donut>.
+
+=item B<-r>, B<--reverse>
+
+Turn vegetables back into a time. The answer uses a twelve-hour face, so
+it cannot say morning from evening.
+
+The quotes are optional for one phrase: C<veggietime -r Carrot past Onion>
+works too. To read several phrases at once, quote each one.
+
+=item B<-h>, B<--help>
+
+Print this message.
+
+=back
+
+Each argument is a time like C<5:17> (hours 0 to 24) or, with B<-r>, a
+phrase from the clock. A bad argument prints a message on standard error
+and the exit status is 1.
+
+=head1 SEE ALSO
+
+L<Acme::Time::Asparagus>
+
+=head1 LICENSE
+
+Copyright 2002-2026 Rich Bowen. Licensed under the Apache License,
+Version 2.0. See the F<LICENSE> file.
+
+=cut

@@ -6,22 +6,12 @@
 <div id="bi-canvases"[% IF canvases_empty.length %] data-empty="[% canvases_empty | html %]"[% END %]></div>
 [%- IF show_import -%]
 <p class="cv-import" id="cv-import">
-  <label class="cv-import-btn" title="Open a canvas that was saved to a file. To save a canvas to a file, open it, click Share..., then click Download as JSON.">&#x1F4E5; Import canvas&hellip;
-    <input type="file" id="cv-import-file" accept=".json,application/json" hidden>
-  </label>
+  <button type="button" class="btn-tool btn-import" id="cv-import-btn" title="Open a canvas that was saved to a file. To save a canvas to a file, open it, click Share..., then click Download as JSON.">&#x1F4E5; Import canvas&hellip;</button>
+  <input type="file" id="cv-import-file" accept=".json,application/json" hidden>
   <span class="cv-import-msg" id="cv-import-msg" role="status"></span>
 </p>
 <style>
 .cv-import { margin: 1rem 0; font-size: 0.85rem; }
-.cv-import-btn {
-  display: inline-block;
-  padding: 0.25rem 0.7rem;
-  border: 1px solid var(--border, #d0d8f0);
-  border-radius: 4px;
-  cursor: pointer;
-  background: var(--card-bg, #fff);
-}
-.cv-import-btn:focus-within { outline: 2px solid var(--link, #1a5fb4); }
 .cv-import-msg { margin-left: 0.5rem; }
 .cv-import-msg.is-error { color: var(--danger-fg, #c0392b); }
 </style>
@@ -30,6 +20,7 @@
   var inp = document.getElementById('cv-import-file');
   var msg = document.getElementById('cv-import-msg');
   if (!inp || !msg) return;
+  document.getElementById('cv-import-btn').addEventListener('click', function () { inp.click(); });
   inp.addEventListener('change', function () {
     var file = inp.files && inp.files[0];
     if (!file) return;

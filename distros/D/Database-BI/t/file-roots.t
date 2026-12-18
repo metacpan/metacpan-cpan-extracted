@@ -233,4 +233,26 @@ subtest 'startup' => sub {
 	lives_ok { app_with(file_roots => ['data', "$root"]) } 'a folder under the application home, and an absolute one';
 };
 
+subtest 'a remote file is not a way round the roots' => sub {
+	require Net::SFTP::Foreign;
+	my @hosts;
+	no warnings qw(redefine once);
+	local *Net::SFTP::Foreign::new = sub { push @hosts, $_[1]; return undef };
+
+	my $remote = '/../localhost/srv/reports/out.csv';
+	for my $url (
+		'/open?path=' . $e->($remote),
+		'/api/columns?path=' . $e->($remote),
+		'/bar?cat=region&l=' . $e->("path:$remote"),
+		'/export?format=csv&l=' . $e->("path:$remote"),
+		'/combine?l=table:sales&c=' . $e->("path:$remote"),
+	) {
+		$t->get_ok($url);
+	}
+	is_deeply(\@hosts, [], 'no connection is made while file_roots is set');
+
+	app_with()->get_ok('/open?path=' . $e->($remote))->status_is(404);
+	ok(scalar(@hosts), 'without file_roots, remote files are still asked for');
+};
+
 done_testing();

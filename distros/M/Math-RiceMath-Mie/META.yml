@@ -1,0 +1,29 @@
+---
+abstract: 'light scattering and absorption by a homogeneous sphere'
+author:
+  - 'Kevin J. Rice <info@ricemath.com>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test2::V0: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: open_source
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Math-RiceMath-Mie
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  FFI::Platypus: '2.00'
+  perl: '5.020'
+resources:
+  bugtracker: https://github.com/ricemath/ricemath-mie/issues
+  homepage: https://github.com/ricemath/ricemath-mie/blob/HEAD/docs/perl.md
+  repository: https://github.com/ricemath/ricemath-mie.git
+version: v0.1.2
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

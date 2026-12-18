@@ -2,7 +2,7 @@ package Test2::Harness::UI::ORM::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.001000';
+our $VERSION = '0.001001';
 
 use parent 'DBIx::QuickORM::Row';
 

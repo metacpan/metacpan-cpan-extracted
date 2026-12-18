@@ -350,4 +350,27 @@ subtest 'delete without name= clears the dataset' => sub {
 	ok(!exists +(_export())[0]{city}, 'and the column is gone');
 };
 
+subtest 'a file in the temporary folder must be the server account\'s own' => sub {
+	# Anyone on the machine can leave a file there, or make one again after the
+	# system has cleared the folder.
+	$outside->child('theirs.csv')->spew("code,city\nLDN,Planted\n");
+	my $file = $outside->child('theirs.csv')->to_string;
+	no warnings qw(redefine once);
+	local *Database::BI::Controller::Dashboard::_temp_folder
+		= sub { Database::BI::Controller::Dashboard::_canonical_path($outside) };
+
+	_save(name => 'tmp', file => $file, key => 'code', col => 'shop');
+	$t->status_is(200);
+	is +(_export())[0]{city}, 'Planted', 'our own file is read';
+
+	{
+		local *Database::BI::Controller::Dashboard::_owned_by_us = sub { 0 };
+		_save(name => 'tmp2', file => $file, key => 'code', col => 'shop');
+		$t->status_is(400, 'another account\'s file is refused');
+		$t->get_ok("/export?$ORDERS&format=csv")->content_unlike(qr/Planted/,
+			'and a lookup already stored no longer reads it');
+	}
+	$t->post_ok('/lookups/delete' => form => { l => $L })->status_is(200);
+};
+
 done_testing;

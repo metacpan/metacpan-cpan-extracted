@@ -14,9 +14,27 @@ Doomsday is a cute little idea invented by Dr John Conway that makes it very
 easy to figure out the day of the week for any date.
 
 You can find out more about doomsday and related calculations at
-http://www.interlog.com/~r937/doomsday.html
+https://en.wikipedia.org/wiki/Doomsday_rule
 
-This module is distributed under the same terms as Perl itself.
+Dates are in the proleptic Gregorian calendar, which means the Gregorian
+rules are used for every year, including years before 1582 and year 0.
+Bad input (a month 13, a year that is not a number) croaks.
 
-Copyright 2001, Rich Bowen (rbowen@rcbowen.com)
+The script dayofweek is installed with the modules:
 
+    dayofweek 25 10 1971
+    dayofweek 1971-10-25
+
+INSTALLATION
+
+    perl Makefile.PL
+    make
+    make test
+    make install
+
+LICENSE
+
+This distribution is licensed under the Apache License, Version 2.0. See the
+LICENSE file.
+
+Copyright 2001-2026 Rich Bowen (rbowen@rcbowen.com)

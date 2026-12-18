@@ -2302,7 +2302,7 @@ size the server sent.</p>
     copy.addEventListener('click', function () {
       navigator.clipboard.writeText(window.location.href).then(function () {
         var t = copy.textContent;
-        copy.textContent = 'Copied!';
+        copy.textContent = 'Copied';
         setTimeout(function () { copy.textContent = t; }, 1500);
       }).catch(function () {});
     });

@@ -22,27 +22,21 @@ hashes with a function.
 
 # RECENT CHANGES
 
-Changes for version v0.3.0 (2026-02-07)
+Changes for version v0.3.1 (2026-12-17)
 
-- Enhancements
-    - Any number of hashes can be merged.
-    - Duplicate keys are not reprocessed.
-- Bugs
-    - Clean namespace.
+- Bug Fixes
+    - mergemap referenced freed arguments in @\_.
+    - mergemap autovivified caller hashes.
 - Documentation
-    - Improved the discussion of the merge function.
-    - Updated copyright year.
-    - README.md is buillt using Dist::Zilla UsefulReadme plugin.
-    - Replaced INSTALL with section in README.md.
-    - Added a LICENSE and SECURITY.md to the distribution.
-    - Reorganised POD with a SUPPORT section.
-- Tests
-    - Changed the module used for MANIFEST testing.
-    - Moved author/release tests into the xt directory.
+    - Updated maintainer email.
+    - Fixed link to the git repository.
+    - doap.xml added to the distribution.
+    - Added SBOM to the distribution.
+    - Added AI\_POLICY.md and automation policy.
+    - Added x\_security\_contact to the metadata.
     - Added more author tests.
-    - Switched to Test2::V0.
 - Toolchain
-    - Updated the Dist::Zilla configuration.
+    - Releases are signed with sigstore instead of Module::Signature.
 
 See the `Changes` file for more details.
 
@@ -115,11 +109,11 @@ then see `SECURITY.md` for instructions how to report security vulnerabilities.
 # SOURCE
 
 The development version is on github at [https://github.com/robrwo/Hash-Util-Merge](https://github.com/robrwo/Hash-Util-Merge)
-and may be cloned from [git://github.com/robrwo/Hash-Util-Merge.git](git://github.com/robrwo/Hash-Util-Merge.git)
+and may be cloned from [https://github.com/robrwo/Hash-Util-Merge.git](https://github.com/robrwo/Hash-Util-Merge.git)
 
 # AUTHOR
 
-Robert Rothenberg <rrwo@cpan.org>
+Robert Rothenberg <perl@rhizomnic.com>
 
 This module uses code from [List::Util::PP](https://metacpan.org/pod/List%3A%3AUtil%3A%3APP).
 

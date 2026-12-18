@@ -11706,4 +11706,211 @@ subtest 'Util::parse_number -- plain decimals take a short cut that must agree w
 	is $number->('$1,000'), 1000, 'currency and separators are still read';
 };
 
+subtest 'header detection -- digits of another script are not a date' => sub {
+	my $date = "\x{662}\x{660}\x{662}\x{666}-\x{661}\x{661}-\x{661}\x{664}";
+	for my $v ($date, "\x{661}/\x{661}/\x{662}\x{660}\x{662}\x{666}") {
+		is Database::BI::Model::DataSource::_values_are_data_like([$v]), 0, 'not a row of data';
+		is((Database::BI::Model::DataSource::_synthesize_col_names([$v]))[0], 'Description', 'not named Date');
+	}
+	is((Database::BI::Model::DataSource::_synthesize_col_names(['2026-11-14']))[0], 'Date', 'ASCII still is');
+};
+
+# ============================================================================
+# Functions changed by the security audit: _inert_cell, _serialize_csv's
+# download flag, _remote_allowed, _owned_by_us, _lookup_place_ok.
+# Most subtests below are negative: hostile input, a mid-flight failure or a
+# guard that must hold.
+# ============================================================================
+
+subtest 'Dashboard::_inert_cell -- a spreadsheet never runs a downloaded cell' => sub {
+	my $fn = \&Database::BI::Controller::Dashboard::_inert_cell;
+	my @warned;
+	local $SIG{__WARN__} = sub { push @warned, @_ };
+
+	# What a spreadsheet runs: =, @, tab and return at the start, + or - with
+	# something after.  Each gets exactly one apostrophe and nothing else changes.
+	for my $evil ('=1+1', '=HYPERLINK("http://x","y")', '@SUM(A1)', "\t=1", "\r=1", '=',
+		'-cmd|x', '+cmd', '++1', '+-1', '-+1', '+1+cmd', '-2+3', "-\n", '=-1', '+ 1 2 =') {
+		is $fn->($evil), "'$evil", 'made text: ' . ($evil =~ s/[^\x20-\x7e]/?/gr);
+	}
+
+	# Numbers and plain text carry nothing a spreadsheet could run, and an
+	# apostrophe there would corrupt data the reader wants as it is.
+	for my $safe ('-5', '+1.5', '-1.5e3', '-$1,000', '-45%', '+44 20 7946 0000', '-(1)',
+		'+', '-', '', 'a=b', 'x+1', ' =1', '1+1', '0', 'Ann') {
+		is $fn->($safe), $safe, 'left alone: ' . ($safe eq '' ? '(empty)' : $safe);
+	}
+
+	is $fn->(undef), undef, 'undef stays undef';
+	my $ref = [ '=1' ];
+	is $fn->($ref), $ref, 'a reference is returned as it is, never read as text';
+
+	# A megabyte of the worst case for the number reader must neither hang
+	# nor be let through.
+	my $big = '-' . ('9' x 1_000_000) . '=';
+	my $t0  = time;
+	is $fn->($big), "'$big", 'a huge non-number is made text';
+	cmp_ok time - $t0, '<', 5, 'in a short time';
+
+	is scalar(@warned), 0, 'no input warns' or diag @warned;
+	keeps_globals_ok('_inert_cell', sub { $fn->('=1') });
+	diag "applied to '=1': ", $fn->('=1') if $ENV{TEST_VERBOSE};
+};
+
+subtest 'Dashboard::_serialize_csv -- only a download is made inert' => sub {
+	my $fn   = \&Database::BI::Controller::Dashboard::_serialize_csv;
+	my @rows = ({ '=h' => '=1', b => '-5' }, { '=h' => undef, b => '@x' });
+	my @cols = ('=h', 'b');
+
+	my @seen;
+	Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_inert_cell', sub { push @seen, $_[0]; return "<$_[0]>" if defined $_[0]; undef });
+	my $exact = $fn->(\@rows, \@cols);
+	is_deeply \@seen, [], 'a saved file never asks _inert_cell: it is read back by recipes' or diag explain \@seen;
+	is $exact, "=h,b\r\n=1,-5\r\n,\@x\r\n", 'and is written exactly';
+
+	$exact = $fn->(\@rows, \@cols, 0);
+	is_deeply \@seen, [], 'an explicit false is the same';
+
+	my $made = $fn->(\@rows, \@cols, 1);
+	is_deeply \@seen, [ '=h', 'b', '=1', '-5', undef, '@x' ], 'a download asks for every name and every cell, in order';
+	is $made, "<=h>,<b>\r\n<=1>,<-5>\r\n,<\@x>\r\n", 'and writes what it is given';
+	Test::Mockingbird::restore_all();
+
+	# The real thing, end to end, with a cell that needs quoting as well: the
+	# apostrophe goes in before the CSV quoting, so the quotes still balance.
+	is $fn->([ { a => '=1,2', b => '"q"' } ], [ 'a', 'b' ], 1), "a,b\r\n\"'=1,2\",\"\"\"q\"\"\"\r\n", 'quoting and neutralising together';
+
+	# A hostile row must not stop the file or leak a cell's value into another.
+	my $bytes = $fn->([ { a => "\x{e9}=1" }, {} ], [ 'a' ], 1);
+	is $bytes, "a\r\n\xc3\xa9=1\r\n\r\n", 'non-ASCII is UTF-8 bytes; a row lacking the column is empty';
+	returns_is $bytes, { type => 'string' }, 'the result is a plain string';
+	memory_cycle_ok(\@rows, 'the rows hold no cycle');
+};
+
+subtest 'Dashboard::_remote_allowed -- no remote file while file_roots is set' => sub {
+	my $tm = isolated_app();
+	my $c  = dash_controller($tm->app, '/');
+	my $fn = \&Database::BI::Controller::Dashboard::_remote_allowed;
+
+	# Without roots: plain names are allowed, anything that could be read as an
+	# ssh option or a second host is not.
+	for my $ok ('host', 'host.example.com', 'user@host', 'a-b_c.d@h-1.example') {
+		ok $fn->($c, $ok), "no roots: $ok";
+	}
+	for my $bad ('', '-oProxyCommand=x', '-host', 'user@-host', '@host', 'user@', 'a b', "host\n", 'a@b@c',
+		'host;ls', 'host`x`', 'ho$st', 'host/../x', "h\x{662}", '[::1]', 'user:pw@host', "host\0") {
+		ok !$fn->($c, $bad), 'no roots, refused: ' . ($bad =~ s/[^\x20-\x7e]/?/gr);
+	}
+
+	# With roots, even a perfectly good name is refused: SFTP to localhost is
+	# the whole disc and no root can fence it in.
+	$tm->app->config->{file_roots} = [ tempdir(CLEANUP => 1) ];
+	for my $name ('host', 'localhost', 'user@localhost', '127.0.0.1') {
+		ok !$fn->($c, $name), "roots set, refused: $name";
+	}
+	$tm->app->config->{file_roots} = [];
+	ok $fn->($c, 'localhost'), 'an empty list is no roots';
+	delete $tm->app->config->{file_roots};
+	ok $fn->($c, 'localhost'), 'and so is an unset one';
+
+	# A failure inside _file_roots must surface, not read as "no roots".
+	Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_file_roots', sub { die "roots unreadable\n" });
+	throws_ok { $fn->($c, 'host') } qr/\Aroots unreadable\n/, 'a fault while reading the roots stops the request';
+	Test::Mockingbird::restore_all();
+
+	# Mocked to name a root, the answer is false whatever the host.
+	Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_file_roots', sub { ('/srv') });
+	ok !$fn->($c, 'host'), 'one root is enough to refuse';
+	Test::Mockingbird::restore_all();
+	keeps_globals_ok('_remote_allowed', sub { $fn->($c, 'host') });
+};
+
+subtest 'Dashboard::_owned_by_us -- the account the server runs as' => sub {
+	my $fn  = \&Database::BI::Controller::Dashboard::_owned_by_us;
+	my $dir = tempdir(CLEANUP => 1);
+	my $own = Mojo::File->new($dir)->child('mine.csv');
+	$own->spew("a\n");
+
+	ok $fn->("$own"), 'a file made here is ours';
+	ok $fn->($dir), 'so is a folder';
+	ok !$fn->("$dir/absent.csv"), 'nothing there is not ours';
+	ok !$fn->(''), 'an empty name is not';
+	{
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		ok !$fn->("$dir/a\0b"), 'a name with a NUL is not ours';
+		ok !$fn->("$dir/a\nb"), 'nor one with a newline';
+		is scalar(@warned), 0, 'and neither warns (Windows cannot stat them)' or diag @warned;
+	}
+
+	SKIP: {
+		skip 'root owns everything it is shown', 1 if $> == 0 || $^O eq 'MSWin32';
+		ok !$fn->('/etc/passwd'), 'a file owned by another account is not';
+	}
+	keeps_globals_ok('_owned_by_us', sub { $fn->("$own") });
+};
+
+subtest 'Dashboard::_lookup_place_ok -- a file in the temporary folder must be ours' => sub {
+	my $tm   = isolated_app();
+	my $data = tempdir(CLEANUP => 1);
+	my $tmp  = tempdir(CLEANUP => 1);
+	my $else = tempdir(CLEANUP => 1);
+	$tm->app->config->{data_dir} = $data;
+	my $c  = dash_controller($tm->app, '/');
+	my $fn = \&Database::BI::Controller::Dashboard::_lookup_place_ok;
+	my $canon = \&Database::BI::Controller::Dashboard::_canonical_path;
+	Mojo::File->new($_)->child('x.csv')->spew("a\n") for $data, $tmp, $else;
+
+	my @asked;
+	my $owned = 1;
+	Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_owned_by_us', sub { push @asked, $_[0]; $owned });
+	Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_temp_folder', sub { $canon->(Mojo::File->new($tmp)) });
+
+	ok $fn->($c, Mojo::File->new($data)->child('x.csv')), 'in data_dir';
+	$owned = 0;
+	@asked = ();
+	ok $fn->($c, Mojo::File->new($data)->child('x.csv')), 'data_dir is the reader\'s own choice: ownership is not asked';
+	is scalar(@asked), 0, 'and the check is not even made' or diag explain \@asked;
+
+	ok !$fn->($c, Mojo::File->new($tmp)->child('x.csv')), 'in the temporary folder but another account\'s: refused';
+	is scalar(@asked), 1, 'the check ran once';
+	$owned = 1;
+	ok $fn->($c, Mojo::File->new($tmp)->child('x.csv')), 'in the temporary folder and ours';
+
+	# A file not made yet has no owner to compare: a recipe may be about to make it.
+	$owned = 0;
+	@asked = ();
+	ok $fn->($c, Mojo::File->new($tmp)->child('later.csv')), 'not there yet: allowed';
+	is scalar(@asked), 0, 'and ownership is not asked of nothing';
+
+	ok !$fn->($c, Mojo::File->new($else)->child('x.csv')), 'anywhere else: refused';
+	{
+		my @warned;
+		local $SIG{__WARN__} = sub { push @warned, @_ };
+		ok !$fn->($c, "$tmp/a\0b"), 'a NUL in the name is refused';
+		is scalar(@warned), 0, 'without a warning' or diag @warned;
+	}
+	ok !$fn->($c, Mojo::File->new($tmp)->child('..', Mojo::File->new($else)->basename, 'x.csv')), 'a climb out of the temporary folder is refused';
+
+	# Ownership never widens file_roots: a root that leaves the folder out wins.
+	$owned = 1;
+	$tm->app->config->{file_roots} = [ tempdir(CLEANUP => 1) ];
+	ok !$fn->($c, Mojo::File->new($tmp)->child('x.csv')), 'ours, but outside file_roots: refused';
+	delete $tm->app->config->{file_roots};
+
+	# No temporary folder at all: only data_dir is left.
+	Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_temp_folder', sub { undef });
+	ok !$fn->($c, Mojo::File->new($tmp)->child('x.csv')), 'no temporary folder, so none is allowed';
+	ok $fn->($c, Mojo::File->new($data)->child('x.csv')), 'data_dir still is';
+
+	# A link in the temporary folder to a file elsewhere is followed before the check.
+	Test::Mockingbird::mock('Database::BI::Controller::Dashboard::_temp_folder', sub { $canon->(Mojo::File->new($tmp)) });
+	SKIP: {
+		skip 'no symlinks here', 1 unless eval { symlink(Mojo::File->new($else)->child('x.csv')->to_string, "$tmp/link.csv") };
+		ok !$fn->($c, Mojo::File->new($tmp)->child('link.csv')), 'a link leading outside is refused';
+	}
+	Test::Mockingbird::restore_all();
+	keeps_globals_ok('_lookup_place_ok', sub { $fn->($c, Mojo::File->new($data)->child('x.csv')) });
+};
+
 done_testing();

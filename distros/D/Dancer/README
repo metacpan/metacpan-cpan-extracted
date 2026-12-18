@@ -4,7 +4,7 @@ NAME
 
 VERSION
 
-    version 1.3522
+    version 1.3523
 
 SYNOPSIS
 
@@ -372,6 +372,12 @@ FUNCTIONS
  from_dumper ($structure)
 
     Deserializes a Data::Dumper structure.
+
+    WARNING: this evals its argument as Perl code. Never call it on
+    anything a client can influence, and do not set serializer: Dumper on
+    an application that accepts untrusted requests. See "WARNING - DO NOT
+    USE THIS AS A SERIALIZER" in Dancer::Serializer::Dumper, and prefer
+    from_json.
 
  from_json ($structure, \%options)
 
@@ -1335,6 +1341,11 @@ FUNCTIONS
  to_dumper ($structure)
 
     Serializes a structure with Data::Dumper.
+
+    Serializing is safe in itself, but the output is only useful to
+    something willing to eval it, so it is a poor choice of wire format -
+    see "WARNING - DO NOT USE THIS AS A SERIALIZER" in
+    Dancer::Serializer::Dumper. Prefer to_json.
 
  to_json ($structure, \%options)
 

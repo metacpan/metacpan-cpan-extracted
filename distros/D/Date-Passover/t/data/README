@@ -1,0 +1,15 @@
+hebrew-reference.txt holds Rosh Hashanah (1 Tishri) and the first day of
+Passover (15 Nisan) in the Gregorian calendar for the years 1 to 9999. Each
+line is: year, Rosh Hashanah month, day, Passover month, day.
+
+It was generated with the Python convertdate library, which is independent of
+Date::Passover, by an AI agent (Kiro) for Rich Bowen:
+
+  from convertdate import hebrew
+  hebrew.to_gregorian(year + 3761, 7, 1)    # Rosh Hashanah
+  hebrew.to_gregorian(year + 3760, 1, 15)   # Passover
+
+holidays-reference.txt has Yom Kippur (10 Tishri), the first day of Sukkot
+(15 Tishri), Purim (14 Adar, or Adar II in a leap year), the first day of
+Shavuot (6 Sivan) and the first day of Hanukkah (25 Kislev), made the same
+way, as month and day pairs in that order.

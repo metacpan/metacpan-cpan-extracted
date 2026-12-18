@@ -10,7 +10,7 @@ use Readonly;
 use Database::BI::Util ();
 use Scalar::Util	qw(looks_like_number);
 
-our $VERSION = '0.026.1';
+our $VERSION = '0.027.0';
 
 Readonly my $MAX_EXPR_LEN => 512;
 Readonly my $MAX_DEPTH    => 20;
@@ -98,13 +98,15 @@ Readonly my %_MONTH_NAME_TO_NUM => (
 # The tokens a strptime-style pattern may hold.  Plain characters in a pattern
 # are literals; anything else is a compile error, so a pattern is either fully
 # understood or refused.
+# Digits are [0-9] here and in every date check: \d takes other scripts'
+# digits, which perl then reads as 0.
 Readonly my %_FMT_RE => (
-	Y => '\d{4}',		# four-digit year
-	m => '\d{1,2}',		# month number
-	d => '\d{1,2}',		# day of month
-	H => '\d{1,2}',		# hour, 24-hour clock
-	M => '\d{1,2}',		# minute
-	S => '\d{1,2}',		# second
+	Y => '[0-9]{4}',		# four-digit year
+	m => '[0-9]{1,2}',		# month number
+	d => '[0-9]{1,2}',		# day of month
+	H => '[0-9]{1,2}',		# hour, 24-hour clock
+	M => '[0-9]{1,2}',		# minute
+	S => '[0-9]{1,2}',		# second
 	b => '[A-Za-z]{3}',	# month abbreviation, as in %d-%b-%Y
 );
 
@@ -168,26 +170,26 @@ my %FUNCTIONS = (
 
 	# --- date functions (ISO-8601 YYYY-MM-DD prefix; no external module) ---
 	year => sub {
-		return undef unless defined $_[0] && $_[0] =~ /\A(\d{4})-\d\d-\d\d/;
-		$1 + 0;
+		my ($y) = _ymd($_[0]) or return undef;
+		$y;
 	},
 	month => sub {
-		return undef unless defined $_[0] && $_[0] =~ /\A\d{4}-(0[1-9]|1[0-2])-\d\d/;
-		$1 + 0;
+		my (undef, $m) = _ymd($_[0]) or return undef;
+		$m;
 	},
 	day => sub {
-		return undef unless defined $_[0] && $_[0] =~ /\A\d{4}-\d\d-(0[1-9]|[12]\d|3[01])/;
-		$1 + 0;
+		my (undef, undef, $d) = _ymd($_[0]) or return undef;
+		$d;
 	},
 	quarter => sub {
-		return undef unless defined $_[0] && $_[0] =~ /\A\d{4}-(0[1-9]|1[0-2])-/;
-		int(($1 - 1) / 3) + 1;
+		my (undef, $m) = _ymd($_[0]) or return undef;
+		int(($m - 1) / 3) + 1;
 	},
 	week => sub {
 		# Returns ISO 8601 week number (1-53); week containing the first
 		# Thursday of the year is week 1.
-		return undef unless defined $_[0] && $_[0] =~ /\A(\d{4})-(\d\d)-(\d\d)/;
-		my $t = _epoch_of($1 + 0, $2 + 0, $3 + 0, 12, 0, 0);
+		my ($y, $m, $d) = _ymd($_[0]) or return undef;
+		my $t = _epoch_of($y, $m, $d, 12, 0, 0);
 		return undef unless defined $t;
 		my @lt = Database::BI::Util::local_wall($t);
 		# Not strftime('%V'): the Windows C runtime does not have it, and
@@ -198,13 +200,13 @@ my %FUNCTIONS = (
 		# Returns full English month name, e.g. 'January'.
 		my @M = qw(January February March April May June
 		           July August September October November December);
-		return undef unless defined $_[0] && $_[0] =~ /\A\d{4}-(0[1-9]|1[0-2])-/;
-		$M[$1 - 1];
+		my (undef, $m) = _ymd($_[0]) or return undef;
+		$M[$m - 1];
 	},
 	weekday => sub {
 		# Returns ISO 8601 weekday: 1 = Monday, 7 = Sunday.
-		return undef unless defined $_[0] && $_[0] =~ /\A(\d{4})-(\d\d)-(\d\d)/;
-		my $t = _epoch_of($1 + 0, $2 + 0, $3 + 0, 12, 0, 0);
+		my ($y, $m, $d) = _ymd($_[0]) or return undef;
+		my $t = _epoch_of($y, $m, $d, 12, 0, 0);
 		return undef unless defined $t;
 		my $wd = (Database::BI::Util::local_wall($t))[6];	# 0 = Sunday
 		$wd == 0 ? 7 : $wd;
@@ -344,6 +346,27 @@ sub _fmt_parts {
 	return \%part;
 }
 
+# _ymd($text) -> ($year, $month, $day) | ()
+#
+# Purpose: The one reading of a date for year(), month(), day(), quarter(),
+#          month_name(), week() and weekday(), so they agree on which dates
+#          exist: a value starting YYYY-MM-DD (ASCII digits; a time after it is
+#          ignored) whose month is 1 to 12 and whose day is 1 to the length of
+#          that month, February 29 only in a leap year (divisible by 4, but not
+#          by 100 unless by 400).
+# Exit:    The three numbers, or an empty list for anything else.  Never croaks
+#          or warns.
+sub _ymd {
+	my ($text) = @_;
+	return unless defined $text && !ref $text && $text =~ /\A([0-9]{4})-([0-9]{2})-([0-9]{2})/;
+	my ($y, $m, $d) = ($1 + 0, $2 + 0, $3 + 0);
+	return if $m < 1 || $m > 12 || $d < 1;
+	my $leap = ($y % 4 == 0 && $y % 100 != 0) || $y % 400 == 0;
+	my $days = $m == 2 ? ($leap ? 29 : 28) : ($m == 4 || $m == 6 || $m == 9 || $m == 11) ? 30 : 31;
+	return if $d > $days;
+	return ($y, $m, $d);
+}
+
 # _epoch_of($y, $mon, $day, $h, $mi, $s) -> epoch | undef
 #
 # Purpose: Local epoch seconds for a calendar date and clock time.
@@ -425,8 +448,8 @@ sub _parse_time {
 	}
 
 	# An epoch is one moment; the buckets read it on the configured zone's clock.
-	return { epoch => Database::BI::Util::frame_epoch($s + 0), has_time => 1 } if $s =~ /\A\d{10}\z/;
-	return { epoch => Database::BI::Util::frame_epoch(int($s / 1_000)), has_time => 1 } if $s =~ /\A\d{13}\z/;
+	return { epoch => Database::BI::Util::frame_epoch($s + 0), has_time => 1 } if $s =~ /\A[0-9]{10}\z/;
+	return { epoch => Database::BI::Util::frame_epoch(int($s / 1_000)), has_time => 1 } if $s =~ /\A[0-9]{13}\z/;
 	return undef;
 }
 
@@ -498,7 +521,7 @@ sub _shift_days {
 sub span_interval {
 	my ($interval) = @_;
 	return undef unless defined $interval && !ref $interval && length $interval;
-	my ($n, $unit) = $interval =~ /\A(\d+)(mon|dec|s|m|h|d|w|q|y|c)\z/ or return undef;
+	my ($n, $unit) = $interval =~ /\A([0-9]+)(mon|dec|s|m|h|d|w|q|y|c)\z/ or return undef;
 	$n += 0;
 	return undef if $n < 1;
 
@@ -1262,13 +1285,13 @@ sub date_normalise {
 	return undef unless defined $val && defined $pattern && length $val;
 	return _normalise_with_format($val, $pattern) if ref $pattern eq 'HASH';
 	if ($pattern eq '%m/%d/%Y') {
-		return undef unless $val =~ /\A(\d{1,2})\/(\d{1,2})\/(\d{4})\z/;
+		return undef unless $val =~ /\A([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})\z/;
 		return _iso_date_if_real($3, $1, $2);
 	} elsif ($pattern eq '%d/%m/%Y') {
-		return undef unless $val =~ /\A(\d{1,2})\/(\d{1,2})\/(\d{4})\z/;
+		return undef unless $val =~ /\A([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})\z/;
 		return _iso_date_if_real($3, $2, $1);
 	} elsif ($pattern eq '%d-%b-%Y') {
-		return undef unless $val =~ /\A(\d{1,2})-([A-Za-z]{3})-(\d{4})\z/;
+		return undef unless $val =~ /\A([0-9]{1,2})-([A-Za-z]{3})-([0-9]{4})\z/;
 		my $mon = $_MONTH_NAME_TO_NUM{lc($2)};
 		return undef unless defined $mon;
 		return _iso_date_if_real($3, $mon, $1);
@@ -1286,7 +1309,7 @@ Database::BI::Calc - Safe recursive-descent expression evaluator for Database::B
 
 =head1 VERSION
 
-0.026.1
+0.027.0
 
 =head1 SYNOPSIS
 
@@ -1456,7 +1479,16 @@ one pattern.
     now()          today's date as 'YYYY-MM-DD' (no arguments)
 
 All date functions return C<undef> when the value does not start with a
-valid C<YYYY-MM-DD> prefix, rather than croaking.
+C<YYYY-MM-DD> prefix (four digits, a hyphen, two digits, a hyphen, two digits;
+a time after it is ignored) that names a date that exists, rather than
+croaking.  They all read it the same way: the month is 01 to 12 and the day is
+01 to the length of that month, so C<2026-13-10>, C<2026-00-10>, C<2026-01-32>,
+C<2026-04-31> and C<2026-02-29> are undef for every one of them, while
+C<2024-02-29> and C<2000-02-29> are dates (a year is a leap year when divisible
+by 4, but not by 100 unless by 400).  C<0000-01-01> and C<9999-12-31> are the
+ends of the range.  The digits are the ASCII
+C<0> to C<9>: a date written in the digits of another script (Arabic-Indic,
+fullwidth) is not a date, because perl would read each of those digits as 0.
 
 =head2 Time of day
 
@@ -1476,7 +1508,9 @@ These read the same values as the date functions and one more shape besides:
                      read with the pattern
 
 Only the digit count separates the two epoch shapes, which is why it is the
-rule and why it is written down here.  A pattern (C<fmt>, and the stored time
+rule and why it is written down here: of 1 to 20 digits, exactly 10 and 13 are
+epochs; 9, 11, 12, 14 and the rest are not.  Ten or thirteen digits of another script
+are no epoch.  A pattern (C<fmt>, and the stored time
 pattern below) may use C<%Y> (year), C<%m> (month number), C<%d> (day),
 C<%H> (hour), C<%M> (minute), C<%S> (second) and C<%b> (month abbreviation),
 with any other character taken literally; a pattern must name a year, a month
@@ -1595,7 +1629,8 @@ C<compile_pattern> keeps the caller's C<$@>.
     date_normalise($value, $pattern) -> ISO string or undef
 
 Converts C<$value> from a non-ISO format to ISO-8601.  Returns C<undef> when
-the value does not match the pattern.  C<$pattern> is one of:
+the value does not match the pattern, which includes a value written in the
+digits of another script.  C<$pattern> is one of:
 
     %m/%d/%Y   US slash-date  (01/15/2026)
     %d/%m/%Y   EU slash-date  (15/01/2026)

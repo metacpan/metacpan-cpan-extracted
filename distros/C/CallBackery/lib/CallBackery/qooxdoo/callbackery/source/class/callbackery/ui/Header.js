@@ -14,15 +14,23 @@ qx.Class.define("callbackery.ui.Header", {
 
     construct : function() {
         this.base(arguments, new qx.ui.layout.HBox());
+        // with appearance cb-header the theme styles the header; the
+        // title inherits its font from there
+        const themed = callbackery.util.ThemeHook.apply(this, 'cb-header');
         var cfg = callbackery.data.Config.getInstance().getBaseConfig();
         if (cfg.title){
-            this.add(new qx.ui.basic.Label(cfg.title).set({
-                font: 'title',
+            const title = new qx.ui.basic.Label(cfg.title).set({
                 rich: true,
                 allowGrowX: true,
-                alignY: 'middle',
-                 padding: [ 5,0,5,0]
-            }),{ flex: 1});
+                alignY: 'middle'
+            });
+            if (!themed) {
+                title.set({
+                    font: 'title',
+                    padding: [ 5,0,5,0]
+                });
+            }
+            this.add(title,{ flex: 1});
         }
         if (cfg.logo_small){
             this.getApplicationRoot().add(

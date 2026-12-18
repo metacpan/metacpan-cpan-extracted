@@ -236,6 +236,7 @@ subtest 'a canvas can be shared, embedded, saved and imported' => sub {
 	my $json = $t->get_ok("/api/analyses/$id/export")->status_is(200)->tx->res->body;
 	$dom = Mojo::DOM->new($t->get_ok('/canvases')->status_is(200)->tx->res->body);
 	ok($dom->at('#cv-import-file[type="file"]'), 'the Canvases page can import a canvas');
+	ok($dom->at('button#cv-import-btn.btn-tool'), 'with a button like the other toolbar buttons');
 	like($t->tx->res->body, qr{fetch\('/api/analyses/import', \{ method: 'POST', body: fd \}\)},
 		'by posting the file');
 	my $new = $t->post_ok('/api/analyses/import' => form => {

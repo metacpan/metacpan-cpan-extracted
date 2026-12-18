@@ -55,6 +55,16 @@ sub mapped_lookup {
     return $result;
 }
 my $term = {id => 'LOCAL:test', label => 'Acute viral pharyngitis'};
+subtest 'a partial alias list leaves unlisted values alone' => sub {
+    my $query = {from => 'id', column => 'id', aliases => {'LOCAL:other' => 'OHDSI:4112343'}};
+    my $result = mapped_lookup($query, {id => 'ICD10CM:E11', label => 'Original label'});
+    is($result->{concept_id}, 201826, 'unlisted ID still follows Maps to');
+    is($result->{source_concept_id}, 1567956, 'original ICD10CM concept is retained');
+    is($result->{decision_reason}, 'identifier_maps_to_standard', 'not attributed to the mapping');
+    my $by_label = mapped_lookup($query, $term);
+    is($by_label->{decision_reason}, 'domain_label_exact', 'unlisted local ID can still use its label');
+};
+
 for my $id ('OHDSI:4163872', 'OHDSI:999999999', 'SNOMED:428251008') {
     my $result = mapped_lookup({from => 'id', column => 'id', aliases => {'LOCAL:test' => $id}}, $term);
     is($result->{concept_id}, 0, "invalid or wrong-domain ID $id cannot be rescued by the source label");
@@ -69,6 +79,8 @@ is($mapped->{source_value}, 'Original label', 'reviewed ID does not replace sour
 $mapped = mapped_lookup({from => 'value', aliases => {'Local oral' => 'Oral'}}, {label => 'Local oral'}, 'Observation');
 is($mapped->{concept_id}, 0, 'ambiguous alias is not automatically accepted');
 is($mapped->{decision_reason}, 'mapped_label_ambiguous', 'ambiguity remains explicit');
+$mapped = mapped_lookup({from => 'id', aliases => {'LOCAL:test' => '2 - Asthma'}}, $term);
+is($mapped->{concept_id}, 0, 'a reviewed exact alias is not silently rewritten');
 
 for my $case ('target', 'field', 'from', 'id') {
     my $bad = dclone($compiled);

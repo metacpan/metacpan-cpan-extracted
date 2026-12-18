@@ -3,13 +3,13 @@ package Database::BI::Controller::Dashboard;
 use strict;
 use warnings;
 
-our $VERSION = '0.026.1';
+our $VERSION = '0.027.0';
 
 use Mojo::Base 'Mojolicious::Controller', -strict, -signatures;
 
 use Carp		qw(croak carp);
 use Cwd			qw(realpath);
-use List::Util		qw(min max sum);
+use List::Util		qw(all min max sum);
 use CGI::Info;
 use CGI::Lingua;
 use Database::BI::I18N ();
@@ -43,6 +43,8 @@ use Sub::Protected;
 # .sql, .sqlite, and .sqlite3 are all SQLite databases; .db is Berkeley DB.
 # As many digits as a request parameter may have and still be exact in a Perl
 # number.  More than this is not a page number or a limit, it is someone probing.
+# The bucket for a cell that a time span or a calculated field cannot read
+Readonly my $UNPARSEABLE => '(unparseable)';
 Readonly my $MAX_WHOLE_NUMBER_DIGITS => 15;
 Readonly my %ANALYSIS_KEYS => map { $_ => 1 } qw(id version created updated name datasets joins combines fields measures params visuals layout bookmarks hierarchies alerts recipe);
 Readonly my $MAX_HISTOGRAM_BINS      => 200;
@@ -683,6 +685,17 @@ sub _file_roots :Protected ($self) {
 	my $roots = $self->app->config('file_roots');
 	return () unless ref($roots) eq 'ARRAY' && @{$roots};
 	return _real_folders($self, $roots, _data_dir_for($self->app), $self->app->_uploads_dir);
+}
+
+# _remote_allowed($self, $host) -> $bool
+#
+# Purpose: Whether a /../host/ source may be fetched: the host is a plain
+#          [user@]name, and file_roots is not set.  A remote file is read with
+#          the server account's SSH keys and no root can fence it in (localhost
+#          over SFTP is this machine's whole disc), so roots refuse them all.
+sub _remote_allowed :Protected ($self, $host) {
+	my @roots = _file_roots($self);
+	return !@roots && defined $host && !ref $host && $host =~ $REMOTE_HOST_RE;
 }
 
 # _export_dirs($self) -> @realpaths
@@ -1748,7 +1761,7 @@ sub _open_spec :Protected ($self, $spec) {
 		if ($path_arg =~ m{\A/\.\./([^/]+)((?:/.+)?)/([^/]+)\z}) {
 			my ($host, $dir_part, $file) = ($1, $2 // '', $3);
 			$dir_part = '/' unless length $dir_part;
-			return () unless $host =~ $REMOTE_HOST_RE;
+			return () unless _remote_allowed($self, $host);
 			my ($table, $ext) = $file =~ /\A(.+)\.([^.]+)\z/ ? ($1, $2) : ($file, undef);
 			my $src = eval { $self->open_table($table, directory => $dir_part, host => $host,
 				defined $ext ? (file_ext => $ext) : (), @it) };
@@ -1972,7 +1985,8 @@ sub _to_iso_date {
 	my ($v) = @_;
 	return unless defined $v;
 	return $v if _is_iso_date($v);
-	if (my ($m, $d, $y) = $v =~ m{\A(\d{1,2})/(\d{1,2})/(\d{4})\z}) {
+	# [0-9], not \d: \d takes other scripts' digits, which sprintf reads as 0
+	if (my ($m, $d, $y) = $v =~ m{\A([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})\z}) {
 		return sprintf '%04d-%02d-%02d', $y, $m, $d;
 	}
 	return;
@@ -2015,6 +2029,95 @@ sub _time_columns {
 		push @found, $col if $seen;
 	}
 	return \@found;
+}
+
+# _axis_order(\@labels) -> \@ordered
+#
+# Purpose:        Put a heatmap axis in order.  Its labels arrive in the order
+#                 the rows first name them, which for a stack of files is no
+#                 order at all: a day only one late file holds came last.
+# Entry criteria: Distinct, non-empty labels.
+# Exit status:    All numbers, or all dates: sorted.  Anything else (names,
+#                 Jan and Feb) as given.  "(unparseable)", the bucket a time
+#                 span puts other cells in, goes after the sorted labels.
+# Side effects:   None.
+#
+# Major premise:  Only a set with one kind of key has an order to sort by.
+# Minor premise:  A label has a number key, a date key or neither.
+# Conclusion:     Sort if every label has a number key, or else if every one
+#                 has a date key; otherwise change nothing.
+# Ruled out:      A sort that mixes numbers with dates; an undefined key
+#                 reaching a comparison.
+sub _axis_order ($labels) {
+	my @known = grep { $_ ne $UNPARSEABLE } @{$labels};
+
+	# One key a label, worked out once rather than at every comparison.
+	# parse_number and _date_key both give undef for what they cannot read.
+	my @keys    = map { scalar Database::BI::Util::parse_number($_) } @known;
+	my $numeric = all { defined } @keys;
+	if (!$numeric) {
+		# A bare month (2026-11) is already its own key.  "scalar" matters:
+		# _to_iso_date returns an empty list for a non-date.
+		@keys = map {
+			/\A[0-9]{4}-[0-9]{2}\z/ ? $_ : _date_key(scalar _to_iso_date($_), 19)
+		} @known;
+		return $labels unless all { defined } @keys;
+	}
+
+	my @order = $numeric
+		? sort { $keys[$a] <=> $keys[$b] } 0 .. $#keys
+		: sort { $keys[$a] cmp $keys[$b] } 0 .. $#keys;
+
+	# Labels are distinct, so at most one of them is the unparseable bucket
+	return [ @known[@order], grep { $_ eq $UNPARSEABLE } @{$labels} ];
+}
+
+# _heatmap_axes($records, $x_col, $y_col) -> (\@x_labels, \@y_labels)
+#
+# Purpose:        The labels of both axes, for the heatmap page and card alike.
+# Entry criteria: Rows as the pipeline gives them; two column names.
+# Exit status:    Each distinct label once, in _axis_order.
+# Side effects:   None.
+#
+# Major premise:  A cell of the grid needs an x label and a y label.
+# Minor premise:  A row may lack either, or hold an empty string there.
+# Conclusion:     Only a row with both adds labels, and then to both axes.
+# Ruled out:      An empty or undefined label; a label twice on one axis; one
+#                 axis empty while the other is not.
+sub _heatmap_axes ($records, $x_col, $y_col) {
+	my (@x, @y, %seen_x, %seen_y);
+	for my $row (@{$records}) {
+		my ($x, $y) = map { $row->{$_} // '' } $x_col, $y_col;
+		next unless length($x) && length($y);
+		push @x, $x unless $seen_x{$x}++;
+		push @y, $y unless $seen_y{$y}++;
+	}
+	return (_axis_order(\@x), _axis_order(\@y));
+}
+
+# _heatmap_triples($totals, $x_col, $y_col, $x_labels, $y_labels) -> \@triples
+#
+# Purpose:        The full grid HTML::D3 draws, one [x, y, value] a cell.
+# Entry criteria: Rows of _grouped_totals with the total in "value"; the axes
+#                 from _heatmap_axes.
+# Exit status:    Cells column by column, 0 where no row had the pair.
+# Side effects:   None.
+#
+# Major premise:  HTML::D3 draws one cell for every pair of axis labels.
+# Minor premise:  The totals hold only the pairs that some row had.
+# Conclusion:     Every other pair must be given, as 0.
+# Ruled out:      A missing cell; an undefined value.
+sub _heatmap_triples ($totals, $x_col, $y_col, $x_labels, $y_labels) {
+	my %grid;
+	$grid{ $_->{$x_col} }{ $_->{$y_col} } = $_->{value} for @{$totals};
+
+	# Totals are looked up by the cells as stored, and drawn decoded.  Each
+	# label is decoded once, not once for every cell in its row or column.
+	my @y = map { _decode_cell($_) } @{$y_labels};
+	return [ map {
+		my ($x, $column) = (_decode_cell($_), $grid{$_} // {});
+		map { [ $x, $y[$_], $column->{ $y_labels->[$_] } // 0 ] } 0 .. $#y
+	} @{$x_labels} ];
 }
 
 # _date_key($value, $precision) -> comparable key | undef
@@ -4394,17 +4497,33 @@ sub _temp_folder {
 	return $canon;
 }
 
+# _owned_by_us($path) -> $bool
+#
+# Whether the file at $path belongs to the account the server runs as (always
+# true on Windows).  A sub of its own so a test can answer for another account.
+sub _owned_by_us {
+	my ($path) = @_;
+	# No file has a NUL in its name; Windows cannot stat one with a newline.
+	return 0 if !defined $path || CORE::index($path, "\0") >= 0;
+	no warnings 'newline';
+	return -o $path ? 1 : 0;
+}
+
 # _lookup_place_ok($self, $path) -> $bool
 #
 # Purpose: Whether a lookup may read (or an address lookup write) $path: inside
 #          data_dir, or inside the temporary folder and, when file_roots is
 #          set, inside one of those too.  The temporary folder is allowed so a
 #          file a recipe makes need not sit among the data (a checkout's data/).
+#          Others can write there, so a file must be the server account's own.
 sub _lookup_place_ok :Protected ($self, $path) {
+	return 0 if CORE::index("$path", "\0") >= 0;	# no file has a NUL in its name
+	no warnings 'newline';
 	my $canon = _canonical_path($path);
 	return 1 if _inside_dir($canon, _canonical_path(_data_dir_for($self->app)));
 	my $tmp = _temp_folder();
 	return 0 unless defined $tmp && _inside_dir($canon, $tmp);
+	return 0 if -e $canon && !_owned_by_us($canon);
 	return _outside_roots($self, $canon) ? 0 : 1;
 }
 
@@ -4649,7 +4768,7 @@ sub _apply_extractions :Protected ($self, $records, $cols, $spec_key) {
 			my $v = $records->[$i]{$col};
 			for my $pair (@out) {
 				my $got = Database::BI::Calc::capture_of($compiled, $v, $pair->[0]);
-				$records->[$i] = _extend_row($records->[$i], $pair->[1], $got // '(unparseable)');
+				$records->[$i] = _extend_row($records->[$i], $pair->[1], $got // $UNPARSEABLE);
 			}
 		}
 
@@ -4707,7 +4826,7 @@ sub _write_calc_column :Protected ($self, $records, $cols, $name, $calc) {
 		# visible '(unparseable)' bucket rather than silently dropping them.
 		# See _extend_row for why the row may have to be replaced.
 		$records->[$i] = _extend_row($row, $name,
-			defined $val ? $val : '(unparseable)');
+			defined $val ? $val : $UNPARSEABLE);
 	}
 	if ($undef_count) {
 		$self->app->log->warn($self->_i18n('warn_calc_undef', $name, $undef_count));
@@ -5299,13 +5418,18 @@ sub _write_file_atomically {
 		binmode $fh;
 		print {$fh} $bytes or croak "print: $!";
 		close $fh or croak "close: $!";
-		my $mode = -e $path ? (stat $path)[2] & 07777 : (0666 & ~umask);
+		# One stat, not -e then stat: a store removed in between would give an
+		# undefined mode, and chmod 0 would lock the new file against everyone.
+		my @old  = stat $path;
+		my $mode = @old ? $old[2] & 07777 : (0666 & ~umask);
 		chmod $mode, $temp;
 		rename($temp, $path) or croak "rename: $!";
 		1;
 	};
 	my $why = $@;
 	unless ($ok) {
+		# Closed first: Windows cannot remove a file that is still open.
+		close $fh;
 		unlink $temp;
 		croak $why;
 	}
@@ -7001,13 +7125,7 @@ sub _render_visual_markup :Protected ($self, $vis, $records, $columns, $src, $vi
 		return { error => "Column not found: $val_col" }
 			if length($val_col) && !$col_set{$val_col};
 
-		my (@x_order, @y_order, %seen_x, %seen_y);
-		for my $row (@$vis_recs) {
-			my $xv = $row->{$x_col} // ''; next unless length $xv;
-			my $yv = $row->{$y_col} // ''; next unless length $yv;
-			push @x_order, $xv unless $seen_x{$xv}++;
-			push @y_order, $yv unless $seen_y{$yv}++;
-		}
+		my ($x_labels, $y_labels) = _heatmap_axes($vis_recs, $x_col, $y_col);
 		my $m = _visual_measure($agg_fn, $val_col);
 		return { error => $m->{error} } if $m->{error};
 
@@ -7018,20 +7136,13 @@ sub _render_visual_markup :Protected ($self, $vis, $records, $columns, $src, $vi
 			  val => $m->{val},
 			  as  => 'value' },
 		);
-		my %grid;
-		for my $r (@$agg) {
-			$grid{$r->{$x_col}}{$r->{$y_col}} = $r->{value};
-		}
-		my @triples = map {
-			my ($raw_x, $xv) = ($_, _decode_cell($_));
-			map { [$xv, _decode_cell($_), $grid{$raw_x}{$_} // 0] } @y_order
-		} @x_order;
-		return { error => 'No plottable data' } unless @triples;
+		my $triples = _heatmap_triples($agg, $x_col, $y_col, $x_labels, $y_labels);
+		return { error => 'No plottable data' } unless @{$triples};
 
 		$title ||= "$m->{label} by $x_col and $y_col";
 		my $scheme = _sequential_scheme($options->{scheme});
 		my $sn = HTML::D3->new(nonce => $self->csp_nonce, title => $title, width => 480, height => 320, responsive => 1)
-			->render_heatmap_snippet(\@triples, {
+			->render_heatmap_snippet($triples, {
 				x_label      => $x_col,
 				y_label      => $y_col,
 				val_label    => $m->{label},
@@ -8073,12 +8184,32 @@ sub _serialize_json {
 	return '[' . join(',', @objects) . ']';
 }
 
-# _serialize_csv($records, \@columns) -> $utf8_string
+# _inert_cell($value) -> $value
+#
+# Purpose: A spreadsheet runs a cell that begins =, +, -, @, a tab or a return
+#          as a formula, and the data may be a stranger's.  An apostrophe in
+#          front makes it text.  A lone + or - is left alone, and so is
+#          anything that reads as a number once a leading + is set aside (-5,
+#          +1.5, -$1,000, +44 20 7946 0000): digits cannot run anything.
+# Entry:   $value may be undef.
+# Exit:    $value, with a leading apostrophe when it could be run.
+sub _inert_cell {
+	my ($value) = @_;
+	return $value unless defined $value && $value =~ /\A(?:[=\@\t\r]|[+\-].)/s;
+	(my $unsigned = $value) =~ s/\A\+(?![+\-])//;
+	return defined Database::BI::Util::parse_number($unsigned) ? $value : "'$value";
+}
+
+# _serialize_csv($records, \@columns, $download) -> $utf8_string
+#
 #
 # Purpose: Build a complete RFC 4180 CSV document (header + data rows) from
 #          $records.  Shared by _render_csv (HTTP download) and the csv branch
 #          of export_write (filesystem write) to eliminate duplicated logic.
 # Entry:   $records is an arrayref of hashrefs; $columns is an arrayref of names.
+#          $download is true for a file sent to a browser, which is opened in a
+#          spreadsheet: its names and cells go through _inert_cell.  A file
+#          saved on the server is read back (recipes, lookups), so it is exact.
 # Exit:    Returns a UTF-8 Perl string ending with CRLF.
 #
 # Optimisation: rows are collected in @lines and joined in one operation.
@@ -8090,10 +8221,11 @@ sub _serialize_json {
 # (available from CPAN) would further reduce serialisation time -- its C-level
 # implementation is roughly 5-10x faster than the pure-Perl version here.
 sub _serialize_csv {
-	my ($records, $columns) = @_;
-	my @lines = _csv_row(@$columns);
+	my ($records, $columns, $download) = @_;
+	my $cell  = $download ? \&_inert_cell : sub { $_[0] };
+	my @lines = _csv_row(map { $cell->($_) } @$columns);
 	for my $row (@$records) {
-		push @lines, _csv_row(map { $row->{$_} } @$columns);
+		push @lines, _csv_row(map { $cell->($row->{$_}) } @$columns);
 	}
 	return encode('UTF-8', join('', @lines));
 }
@@ -8108,7 +8240,7 @@ sub _render_csv :Protected ($self, $records, $columns, $name) {
 	$self->stash(buffer => 0);
 	$self->res->headers->content_type('text/csv; charset=UTF-8');
 	$self->res->headers->content_disposition(qq{attachment; filename="${name}.csv"});
-	$self->render(data => _serialize_csv($records, $columns));
+	$self->render(data => _serialize_csv($records, $columns, 1));
 }
 
 # _render_pdf($self, $records, \@columns, $name, $label) -> void (renders response)
@@ -9391,7 +9523,7 @@ sub columns_api ($self) {
 		if ($path =~ m{\A/\.\./([^/]+)((?:/.+)?)/([^/]+)\z}) {
 			my ($host, $dir_part, $file) = ($1, $2 // '', $3);
 			$dir_part = '/' unless length $dir_part;
-			if ($host =~ $REMOTE_HOST_RE) {
+			if (_remote_allowed($self, $host)) {
 				my ($tbl, $ext) = $file =~ /\A(.+)\.([^.]+)\z/ ? ($1, $2) : ($file, undef);
 				$source = eval { $self->open_table($tbl, directory => $dir_part, host => $host,
 					defined $ext ? (file_ext => $ext) : (),
@@ -11088,6 +11220,10 @@ Accepts the same C<l=>, C<j=>, C<f=> pipeline params as C</join>, plus:
   show_val=1   Overlay the numeric value inside each cell
   back=<url>   URL for the "Back to table" breadcrumb link
 
+An axis whose labels are all numbers, or all dates, is in order, with
+C<(unparseable)> after them.  Any other axis (names, month names) is in the
+order the rows first name its labels.  Canvas heatmap cards do the same.
+
 =head3 API SPECIFICATION
 
 =head4 INPUT
@@ -11166,18 +11302,9 @@ sub heatmap_view ($self) {
 	# A heatmap's time dimension is its x axis, which is the one span= buckets.
 	$x_col = $span->{col} if $span;
 
-	# Collect first-seen axis order from the filtered source rows.
-	# The aggregate path returns groups ordered by (x,y) ascending, which
-	# differs from first-seen.  We re-derive the layout order from the source
-	# so the grid renders in natural data order regardless of backend.
-	my (@x_order, @y_order, %seen_x, %seen_y);
-	for my $row (@$records) {
-		my $x = $row->{$x_col} // next;
-		my $y = $row->{$y_col} // next;
-		next unless length($x) && length($y);
-		push @x_order, $x unless $seen_x{$x}++;
-		push @y_order, $y unless $seen_y{$y}++;
-	}
+	# The aggregate returns groups ordered by (x,y) as text, so the axes come
+	# from the filtered rows: the same order whatever the backend.
+	my ($x_labels, $y_labels) = _heatmap_axes($records, $x_col, $y_col);
 
 	# Aggregate with _grouped_totals (push or Perl fold).
 	my $agg_rows = $self->_grouped_totals(
@@ -11190,21 +11317,12 @@ sub heatmap_view ($self) {
 		},
 	);
 
-	# Index aggregate rows by [x][y] for O(1) lookup.
-	my %grid;
-	for my $row (@$agg_rows) {
-		$grid{$row->{$x_col}}{$row->{$y_col}} = $row->{value};
-	}
-
-	my @triples = map {
-		my ($raw_x, $xv) = ($_, _decode_cell($_));
-		map { [$xv, _decode_cell($_), $grid{$raw_x}{$_} // 0] } @y_order
-	} @x_order;
+	my $triples = _heatmap_triples($agg_rows, $x_col, $y_col, $x_labels, $y_labels);
 
 	return $self->render(
 		text   => 'No plottable data: check that x and y columns contain values.',
 		status => 200,
-	) unless @triples;
+	) unless @{$triples};
 
 	my ($source_url, $source_accessed) = $self->_url_attribution;
 
@@ -11212,7 +11330,7 @@ sub heatmap_view ($self) {
 	my $title   = length($val_col) ? "$val_col by $x_col and $y_col"
 	                                : "Count by $x_col and $y_col";
 	my $snippet = HTML::D3->new(nonce => $self->csp_nonce, title => $title, width => 900, height => 500)
-		->render_heatmap_snippet(\@triples, {
+		->render_heatmap_snippet($triples, {
 			x_label      => $x_col,
 			y_label      => $y_col,
 			val_label    => (length($val_col) ? $val_col : 'Count'),
@@ -11239,7 +11357,7 @@ sub heatmap_view ($self) {
 		chart_html       => $chart_html,
 		chart            => \%chart_spec,
 		chart_json       => $self->_chart_json(\%chart_spec),
-		cell_count       => scalar @triples,
+		cell_count       => scalar @{$triples},
 		back_url         => ($back2 // $back),
 		back_label       => ($back2 ? ($back2_lbl || 'Back') : 'Back to table'),
 		($back2 ? (back2_url => $back, back2_label => 'Back to table') : ()),
@@ -16964,7 +17082,7 @@ sub visual_download ($self) {
 		$self->res->headers->content_disposition(
 			"attachment; filename=\"visual-$n.csv\""
 		);
-		return $self->render(data => _serialize_csv($records, $ctx->{columns}), format => 'txt');
+		return $self->render(data => _serialize_csv($records, $ctx->{columns}, 1), format => 'txt');
 	}
 
 	# PNG: not implemented in the server (canvas/SVG rendering is client-side).

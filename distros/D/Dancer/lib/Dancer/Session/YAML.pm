@@ -1,7 +1,7 @@
 package Dancer::Session::YAML;
 our $AUTHORITY = 'cpan:SUKRIA';
 #ABSTRACT: YAML-file-based session backend for Dancer
-$Dancer::Session::YAML::VERSION = '1.3522';
+$Dancer::Session::YAML::VERSION = '1.3523';
 use strict;
 use warnings;
 use Carp;
@@ -62,7 +62,7 @@ sub reset {
 sub retrieve {
     my ($class, $id) = @_;
 
-    unless( $id =~ /^[\da-z]+$/i ) {
+    unless( $id =~ m/\A[A-Za-z0-9_\-~]+\z/ ) {
         warn "session id '$id' contains illegal characters\n";
         return;
     }
@@ -85,7 +85,7 @@ sub yaml_file {
 
     # Untaint Session ID before using it in file actions
     # required when running under Perl Taint mode
-    $id =~ m/^([\d]*)$/;
+    $id =~ m/\A([A-Za-z0-9_\-~]+)\z/;
     return unless $1;
     my $yaml_file = "$1.yml";
 
@@ -123,7 +123,7 @@ Dancer::Session::YAML - YAML-file-based session backend for Dancer
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 DESCRIPTION
 

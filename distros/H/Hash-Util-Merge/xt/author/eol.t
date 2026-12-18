@@ -10,8 +10,10 @@ my @files = (
     'lib/Hash/Util/Merge.pm',
     't/00-report-prereqs.dd',
     't/00-report-prereqs.t',
-    't/etc/perlcritic.rc',
-    't/simple.t'
+    't/01-simple.t',
+    't/02-free-argument-list.t',
+    't/03-locked.t',
+    't/etc/perlcritic.rc'
 );
 
 eol_unix_ok($_, { trailing_whitespace => 1 }) foreach @files;

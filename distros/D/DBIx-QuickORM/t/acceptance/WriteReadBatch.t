@@ -38,7 +38,7 @@ do_for_all_dbs {
     };
 
     subtest every_dialect => sub {
-        my $orm = DBIx::QuickORM->new(dbh => $dbh);
+        my $orm = DBIx::QuickORM->new(dbh => $dbh, multi_statements => 1);
         my $row;
         is(scalar(@{$sent->(sub { $row = $orm->insert(items => {name => 'ann'}) })}), 1,                                    "An insert sends one statement");
         is($row->row_data,                                                            {id => T(), name => 'ann', qty => 7}, "and reads the row back with the database's defaults");
@@ -61,7 +61,7 @@ do_for_all_dbs {
     $dbh->do("CREATE TABLE uids (id CHAR(36) NOT NULL PRIMARY KEY, val VARCHAR(20), extra VARCHAR(20) DEFAULT 'x')");
     $dbh->do("CREATE TABLE pairs (a INTEGER NOT NULL, b INTEGER NOT NULL, val VARCHAR(20), extra VARCHAR(20) DEFAULT 'y', PRIMARY KEY (a, b))");
     $dbh->do("CREATE TABLE ticks (id INTEGER NOT NULL PRIMARY KEY, n INTEGER NOT NULL)");
-    my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1, multi_statements => 1);
 
     # A second session, which gives up on a lock after a second.
     my $other = $db->connect('quickdb', AutoCommit => 1, RaiseError => 1, PrintError => 0);
@@ -212,7 +212,7 @@ do_for_all_dbs {
     };
 
     subtest server_prepare => sub {
-        my $sp = DBIx::QuickORM->new(connect => sub { $db->connect('quickdb', AutoCommit => 1, RaiseError => 1, mariadb_server_prepare => 1) });
+        my $sp = DBIx::QuickORM->new(connect => sub { $db->connect('quickdb', AutoCommit => 1, RaiseError => 1, mariadb_server_prepare => 1) }, multi_statements => 1);
         ok($sp->connection->dbh->{mariadb_server_prepare}, "The handle prepares on the server");
         my $row = $sp->insert(items => {name => 'ned'});
         is($row->update({qty => 4})->row_data, {id => T(), name => 'ned', qty => 4}, "and the batch still works on it");
@@ -243,7 +243,7 @@ do_for_all_dbs {
 
         like(dies { DBIx::QuickORM->new(dbh => $db->connect, multi_statements => 1) }, qr/Multi-statements could not be enabled on this connection\. DBD::MariaDB 1\.23.*The error: refused/s, "1 croaks when the check fails");
 
-        my ($quiet, $warned);
+        my $quiet;
         is(warnings { $quiet = DBIx::QuickORM->new(dbh => $db->connect, multi_statements => 'auto', read_back => [qw/returning batch load/]) }, [], "'auto' is quiet when the check fails");
         is($setting->($quiet),                                                                                                                  0,  "and turns multi-statements off again");
 
@@ -253,12 +253,15 @@ do_for_all_dbs {
         my $row = $quiet->insert(items => {name => 'oli'});
         is(scalar(@{$sent->(sub { $row->update({qty => 5}) })}), 2, "Writes then skip 'batch' for the next read_back entry");
 
-        my $plain = warnings {
-            $warned = DBIx::QuickORM->new(connect => sub { $db->connect })
-        };
-        is(scalar(@$plain), 1, "Not given, a failed check warns");
-        like($plain->[0], qr/multi_statements => 'auto'.*multi_statements => 0.*refused/s, "naming both ways to silence it");
-        is(warnings { $warned->reconnect }, [], "and only once per ORM");
+        my $plain;
+        is(
+            warnings {
+                $plain = DBIx::QuickORM->new(connect => sub { $db->connect })
+            },
+            [],
+            "With multi_statements not given, nothing warns"
+        );
+        is($setting->($plain), 0, "and multi-statements stay off, since the default is 0");
     };
 
     subtest mark_deleted => sub {
@@ -295,8 +298,16 @@ do_for_all_dbs {
 
     subtest retry_1020 => sub {
         skip_all "Only MariaDB raises 1020" unless $family eq 'MariaDB';
-        my ($snapshot) = $dbh->selectrow_array('SELECT @@innodb_snapshot_isolation');
-        skip_all "innodb_snapshot_isolation is off" unless $snapshot;
+        # Older servers, such as 10.6 before 10.6.18, have no such variable, and reading it is an error there.
+        my $snapshot;
+        eval {
+            local $dbh->{PrintError} = 0;
+            ($snapshot) = $dbh->selectrow_array('SELECT @@innodb_snapshot_isolation');
+            1;
+        } or do {
+            die $@ unless $@ =~ /Unknown system variable/;
+        };
+        skip_all "innodb_snapshot_isolation is off or missing" unless $snapshot;
 
         $orm->insert(ticks => {id => 1, n => 0});
         my $tries = 0;

@@ -1,0 +1,56 @@
+MIT License
+
+Copyright (c) 2026 Kevin J. Rice
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----
+
+This distribution is also available under the Apache License, Version 2.0.
+Read the full text at https://www.apache.org/licenses/LICENSE-2.0.txt
+and in the file LICENSE-APACHE in the source repository.
+You may use this software under MIT OR Apache-2.0.
+
+----
+
+ricemath-sky
+Copyright (c) 2026 Kevin J. Rice
+Licensed under MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE).
+
+Third-party material used to design and check this crate. No third-party code is in this
+repository: the Rust code is written new from the stated series and formulas.
+
+1. The formulas are the series and expressions of practical astronomy as the textbooks give
+   them (a short solar series, a truncated lunar series, the IAU 1980 obliquity, the IAU
+   1982 sidereal time, a four-term nutation, the refraction formulas of Bennett and of
+   Saemundsson, and polynomial expressions for delta T). No text source was read for the
+   seed: the coefficients were written in the seed session and are stated in the stub docs
+   and in src/ as the model of the crate. The plan names Astronomy Engine (MIT) as a source;
+   it was not installed, and no code or test data of it was read or copied.
+
+2. mpmath (Python package), version 1.3.0, BSD-3-Clause
+   Used only to compute the oracle values of the fixtures (routes O and S). No code of it is
+   in this repository; the generator imports it.
+
+3. numpy (Python package), version 2.3.5, BSD-3-Clause
+   Used only by the generator, for the route X values (float64 of the textbook forms and a
+   float64 mirror of the solar method). No code of it is in this repository.
+
+4. libm (Rust crate), the only dependency, MIT OR Apache-2.0 (its own licence files ship with
+   the crate).

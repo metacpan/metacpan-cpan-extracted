@@ -1,6 +1,9 @@
 Revision history for Term::TablePrint
 
 
+0.184   2026-12-18
+        Warnings if old option names (min_col_width, max_width_exp) are used.
+
 0.183   2026-10-21
         Raised required minimum version for Term::Choose and Term::Choose::LineFold::XS (Unicode 18).
 

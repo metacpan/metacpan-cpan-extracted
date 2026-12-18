@@ -1,15 +1,27 @@
+bin/passover
+ChangeLog
+lib/Date/GoldenNumber.pm
+lib/Date/Passover.pm
 LICENSE
 Makefile.PL
+MANIFEST
 README
-ChangeLog
-
-lib/Date/Passover.pm
-lib/Date/GoldenNumber.pm
-
+t/00load.t
 t/01goldennumber.t
 t/02roshhashanah.t
 t/03passover.t
-
-MANIFEST
+t/04reference.t
+t/05dehiyyot.t
+t/06errors.t
+t/07object.t
+t/08license.t
+t/09test-files.t
+t/10holidays.t
+t/11datetime.t
+t/12passover-script.t
+t/13pod.t
+t/data/hebrew-reference.txt
+t/data/holidays-reference.txt
+t/data/README
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -50,6 +50,6 @@
          "url" : "https://github.com/gflohr/libintl-perl.git"
       }
    },
-   "version" : "1.37",
+   "version" : "1.38",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

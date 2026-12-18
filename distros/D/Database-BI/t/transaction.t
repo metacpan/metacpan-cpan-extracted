@@ -3116,4 +3116,178 @@ PERL
 	};
 }
 
+# ======================================================================
+# Transactions 52-54 -- the life of an alert
+#
+# An alert is a small entity: absent, then crossed-and-announced, then
+# suppressed while its period runs, then cleared (and recovered) -- and the
+# state file, the log and the delivery command must agree at each step.
+#
+#   absent --cross--> announced --cross, inside period--> announced (held back)
+#   announced --cross, period over--> announced (again)
+#   announced --clear--> absent (one recovery, once)
+#
+# A delivery that fails rolls the whole step back: nothing is recorded, so the
+# next check announces it again.  Two workers sharing the store see one story.
+# ======================================================================
+{
+	require Database::BI::Alert;
+	Readonly my %AL => (
+		start     => 1_800_000_000,
+		inside    => 10,
+		period    => 3600,
+		past      => 3601,
+		big       => 5,
+		small     => 2,
+		limit     => 3,
+		hold_secs => 1,
+	);
+
+	my $data  = Mojo::File->new(tempdir(CLEANUP => 1));
+	my $model = Mojo::File->new(tempdir(CLEANUP => 1));
+	my $out   = Mojo::File->new(tempdir(CLEANUP => 1));
+	my $heard = $out->child('heard.txt');
+	# The commands are perl scripts in files: a quoted one-liner means different
+	# things to sh and to Windows' cmd.exe.
+	my $record = $out->child('record.pl');
+	$record->spew(<<'RECORD');
+open my $fh, '>>', shift or die;
+print {$fh} "[$ENV{BI_ALERT_EVENT}] $ENV{BI_ALERT_SUBJECT}\n";
+RECORD
+	my $refuse = $out->child('refuse.pl');
+	$refuse->spew("exit 3;\n");
+	my $good  = qq{"$^X" "$record" "$heard"};
+	my $bad   = qq{"$^X" "$refuse"};
+
+	my $gen = 0;
+	my $put_rows = sub {
+		my $n = shift;
+		my $f = $data->child('orders.csv');
+		$f->spew(join("\n", 'id,region,amount', map { "$_,North," . $_ * 10 } 1 .. $n) . "\n");
+		my $when = time + 10 * ++$gen;	# file tables are cached by mtime
+		utime $when, $when, "$f";
+	};
+	$put_rows->($AL{big});
+
+	my $at = Test::Mojo->new('Database::BI', { data_dir => "$data", model_dir => "$model", alert_notify_cmd => $good });
+	$at->post_ok('/api/analyses' => json => {
+		name => 'Orders', datasets => [ { spec => 'table:orders' } ],
+		visuals => [ { kind => 'bar', encode => { cat => 'region', value => 'amount' } } ],
+	})->status_is(201);
+	my $id = $at->tx->res->json->{id};
+	$at->patch_ok("/api/analyses/$id" => json => { alerts => {
+		thresholds => [ { measure => 'count', op => 'gt', value => $AL{limit} } ],
+		suppress => '1h', recovery => \1,
+	} })->status_is(200);
+
+	my $check = sub {
+		my ($app, $when, %o) = @_;
+		return Database::BI::Controller::Dashboard::check_alerts(Database::BI::Controller::Dashboard->new(app => $app->app), $id, now => $when, %o);
+	};
+	my $state_file = $model->child('alerts-state.json');
+	my $log_file   = $model->child('alerts-log.json');
+	my $state_text = sub { -e $state_file ? $state_file->slurp : '' };
+	my $log_size   = sub { -e $log_file ? scalar @{ decode_json($log_file->slurp)->{events} } : 0 };
+	my $told       = sub { -e $heard ? [ split /\n/, $heard->slurp ] : [] };
+
+	subtest 'Transaction 52: cross, hold back, repeat, clear, recover -- and the same step twice is the same state' => sub {
+		my $r = $check->($at, $AL{start});
+		is scalar(@{ $r->{crossings} }), 1, 'the first crossing is announced';
+		is $r->{delivered}, 1, 'and delivered';
+		ok length $state_text->(), 'and remembered';
+		is $log_size->(), 1, 'and logged once';
+		is scalar(@{ $told->() }), 1, 'and told once';
+
+		# A rerun inside the period must change nothing: same state bytes, no log, no message.
+		my $remembered = $state_text->();
+		$r = $check->($at, $AL{start} + $AL{inside});
+		is scalar(@{ $r->{crossings} }), 0, 'inside the period it is held back';
+		is $state_text->(), $remembered, 'the state is untouched';
+		is $log_size->(), 1, 'nothing more is logged';
+		is scalar(@{ $told->() }), 1, 'nobody is told again';
+		$r = $check->($at, $AL{start} + $AL{inside});
+		is $state_text->(), $remembered, 'idempotent: the same check twice leaves the same state';
+
+		$r = $check->($at, $AL{start} + $AL{past});
+		is scalar(@{ $r->{crossings} }), 1, 'once the period has passed it is announced again';
+		is $log_size->(), 2, 'and logged';
+
+		$put_rows->($AL{small});
+		$r = $check->($at, $AL{start} + 2 * $AL{past});
+		is scalar(@{ $r->{recoveries} }), 1, 'clearing is a recovery, announced once';
+		is_deeply decode_json($state_text->())->{alerts}, {}, 'and the incident is forgotten';
+		$r = $check->($at, $AL{start} + 3 * $AL{past});
+		is scalar(@{ $r->{recoveries} }), 0, 'a second check after recovery announces nothing';
+		is scalar(@{ $told->() }), 3, 'three messages in all: cross, cross again, recover';
+		like $told->()->[2], qr/\A\[recovery\] /, 'the last is the recovery';
+	};
+
+	subtest 'Transaction 53: a delivery that fails rolls the step back, and it is announced when it works' => sub {
+		$put_rows->($AL{big});
+		my $later = $AL{start} + 10 * $AL{past};
+		$at->app->config->{alert_notify_cmd} = $bad;
+		my $state0 = $state_text->();
+		my $log0   = $log_size->();
+		my $told0  = scalar @{ $told->() };
+
+		my $r = $check->($at, $later);
+		is $r->{delivered}, 0, 'the delivery failed';
+		like $r->{problem}, qr/failed \(exit 3\)/, 'and says why';
+		is $state_text->(), $state0, 'the state was not changed (rolled back)';
+		is $log_size->(), $log0, 'the log was not changed';
+
+		# A dry run is a read: it records nothing whatever the outcome.
+		$check->($at, $later, dry => 1);
+		is $state_text->(), $state0, 'a dry run writes no state';
+		is $log_size->(), $log0, 'and no log';
+
+		$at->app->config->{alert_notify_cmd} = $good;
+		$r = $check->($at, $later + 1);
+		is $r->{delivered}, 1, 'with the command working, the same crossing is announced';
+		is scalar(@{ $told->() }), $told0 + 1, 'and told exactly once';
+		is $log_size->(), $log0 + 1, 'and logged exactly once';
+		is_deeply [ grep { /\.bi-store-/ } map { $_->basename } $model->list({ hidden => 1 })->each ], [], 'no temporary store file is left behind';
+	};
+
+	subtest 'Transaction 54: two workers share one store: the second sees the first, and waits for a held lock' => sub {
+		my $other = Test::Mojo->new('Database::BI', { data_dir => "$data", model_dir => "$model", alert_notify_cmd => $good });
+		my $now   = $AL{start} + 20 * $AL{past};
+		my $told0 = scalar @{ $told->() };
+
+		# Worker A announces; worker B, with its own app, asks inside the period.
+		my $a = $check->($at, $now);
+		my $b = $check->($other, $now + $AL{inside});
+		is scalar(@{ $a->{crossings} }), 1, 'worker A announces';
+		is scalar(@{ $b->{crossings} }), 0, 'worker B is held back by what A recorded';
+		is scalar(@{ $told->() }), $told0 + 1, 'one message between them';
+
+		return if $^O eq 'MSWin32';	# fork is emulated there: the held-lock part is Unix's
+
+		# A third process holds the state lock for a moment, mid-transaction; the
+		# check must wait for it and then finish, not read around it or corrupt.
+		my $lock_file = $state_file->to_string . '.lock';
+		pipe(my $rd, my $wr) or BAIL_OUT "pipe: $!";
+		my $pid = fork;
+		BAIL_OUT "fork: $!" unless defined $pid;
+		if (!$pid) {
+			close $rd;
+			open(my $fh, '>>', $lock_file) or exit 1;
+			flock($fh, Fcntl::LOCK_EX()) or exit 1;
+			print {$wr} "held\n"; close $wr;
+			select undef, undef, undef, $AL{hold_secs};
+			exit 0;
+		}
+		close $wr;
+		my $said = <$rd>;
+		is $said, "held\n", 'the rival holds the lock';
+		my $started = time;
+		my $names_before = [ sort grep { !/\.lock\z/ } map { $_->basename } $model->list({ hidden => 1 })->each ];
+		my $c = $check->($other, $now + 2 * $AL{inside});
+		waitpid $pid, 0;
+		is scalar(@{ $c->{crossings} }), 0, 'the check finished after the rival let go, and agrees with the store';
+		is_deeply [ sort grep { !/\.lock\z/ } map { $_->basename } $model->list({ hidden => 1 })->each ], $names_before, 'no file was added or lost in the store folder';
+		ok decode_json($state_text->())->{alerts}, 'the state file still parses';
+	};
+}
+
 done_testing();

@@ -55,12 +55,12 @@ For more unusual tasks, by all means forge onwards.
 
 use strict;
 use Scalar::Util    ();
-use Params::Util    qw{_STRING _INSTANCE};
+use Params::SomeUtil qw{_STRING _INSTANCE};
 use PPI             ();
 use PPI::Exception  ();
 use PPI::Singletons '%_PARENT';
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 our $errstr = "";
 

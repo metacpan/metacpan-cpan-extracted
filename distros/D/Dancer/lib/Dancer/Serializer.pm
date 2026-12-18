@@ -1,7 +1,7 @@
 package Dancer::Serializer;
 our $AUTHORITY = 'cpan:SUKRIA';
 #ABSTRACT: serializer wrapper for Dancer
-$Dancer::Serializer::VERSION = '1.3522';
+$Dancer::Serializer::VERSION = '1.3523';
 # Factory for serializer engines
 
 use strict;
@@ -133,7 +133,7 @@ Dancer::Serializer - serializer wrapper for Dancer
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 DESCRIPTION
 
@@ -155,6 +155,18 @@ Or in the application code:
 
     # setting JSON as the default serializer
     set serializer => 'JSON';
+
+The serializers shipped with Dancer are L<JSON|Dancer::Serializer::JSON>,
+L<JSONP|Dancer::Serializer::JSONP>, L<YAML|Dancer::Serializer::YAML>,
+L<XML|Dancer::Serializer::XML>, L<Mutable|Dancer::Serializer::Mutable> and
+L<Dumper|Dancer::Serializer::Dumper>. C<JSON> is the sensible default for most
+applications.
+
+B<Do not set C<serializer: Dumper>.> Deserializing with
+L<Dancer::Serializer::Dumper> C<eval>s the request body as Perl code, so it
+gives arbitrary code execution to anyone who can send your application a
+request. It remains in core only for backwards compatibility. See
+L<Dancer::Serializer::Dumper/"WARNING - DO NOT USE THIS AS A SERIALIZER">.
 
 In your routes you can access parameters just like any route.
 

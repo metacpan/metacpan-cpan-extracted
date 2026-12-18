@@ -200,13 +200,13 @@ package My::Role::Audit {
     package My::Ex::Multi;
     use DBIx::QuickORM::DSL ':orm';
 
-    orm { multi_statements 0 };    # never read rows back in a multi-statement batch
+    orm { multi_statements 'auto' };    # read each written row back in the same request, where the server allows it
 
     # tables
     package My::Ex::Tables;
     use DBIx::QuickORM::DSL ':orm';
 
-    orm { tables 'My::ORM' };      # the table classes of another ORM class
+    orm { tables 'My::ORM' };           # the table classes of another ORM class
 
     package My::Ex::TableList;
     use DBIx::QuickORM::DSL ':orm';
@@ -759,7 +759,7 @@ do_for_pg {
     ok(My::Ex::Retain->new(dbh => $dbh)->retain_cache, "retain_cache");
     my $writes = My::Ex::Writes->new(dbh => $dbh);
     is([$writes->read_back, $writes->db_map->table_ref('posts')->{read_back}], [[qw/returning batch load/], ['load']], "read_back");
-    is(My::Ex::Multi->new(dbh => $dbh)->multi_statements,                      0,                                      "multi_statements");
+    is(My::Ex::Multi->new(dbh => $dbh)->multi_statements,                      'auto',                                 "multi_statements");
 
     isa_ok(My::Ex::Tables->new(dbh => $dbh)->handle('posts')->first,    ['My::ORM::Posts'], "tables: a namespace");
     isa_ok(My::Ex::TableList->new(dbh => $dbh)->handle('posts')->first, ['My::ORM::Posts'], "tables: a list");

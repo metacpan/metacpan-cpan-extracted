@@ -1,24 +1,33 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
-BEGIN{ use_ok('Date::Passover') }
+use Date::Passover;
 
-my ($month, $day) = roshhashanah(1996);
-is($day, 14, "Rosh Hashanah 1996 is on the 14th");
+# Cases from the early bug reports (Peter Kankowski's fixes).
+my %known = (
+    1996 => [ 9,  14 ],
+    2005 => [ 10, 4 ],
+    2016 => [ 10, 3 ],
+    1900 => [ 9,  24 ],
+    1978 => [ 10, 2 ],
+    2076 => [ 9, 28 ],
+);
 
-($month, $day) = roshhashanah(2005);
-is($day, 4, "Rosh Hashanah 2005 is on the 14th");
+for my $year ( sort keys %known ) {
+    my ( $month, $day ) = roshhashanah($year);
+    is( $month, $known{$year}[0], "Rosh Hashanah $year month" );
+    is( $day,   $known{$year}[1], "Rosh Hashanah $year day" );
+}
 
-($month, $day) = roshhashanah(2016);
-is($day, 3, "Rosh Hashanah 2016 is on the 14th");
+# Rosh Hashanah falls between 5 September and 5 October in our era
+# (the Hebrew and Gregorian calendars drift apart over millennia).
+my $outside = 0;
+for my $year ( 1900 .. 2100 ) {
+    my ( $m, $d ) = roshhashanah($year);
+    my $n = $m == 9 ? $d : 30 + $d;    # days since 31 August
+    $outside++ if $n < 5 || $n > 35;
+}
+is( $outside, 0, 'Rosh Hashanah is always 5 Sep to 5 Oct, years 1900-2100' );
 
-($month, $day) = roshhashanah(1900);
-is($day, 24, "Rosh Hashanah 1900 is on the 14th");
-
-($month, $day) = roshhashanah(1978);
-is($day, 2, "Rosh Hashanah 1978 is on the 14th");
-
-($month, $day) = roshhashanah(2076);
-is($day, 28, "Rosh Hashanah 2076 is on the 14th");
-
-
-
+done_testing();

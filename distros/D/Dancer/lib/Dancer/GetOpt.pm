@@ -1,7 +1,7 @@
 package Dancer::GetOpt;
 our $AUTHORITY = 'cpan:SUKRIA';
 # ABSTRACT: Process command-line options for Dancer scripts
-$Dancer::GetOpt::VERSION = '1.3522';
+$Dancer::GetOpt::VERSION = '1.3523';
 use strict;
 use warnings;
 
@@ -95,7 +95,7 @@ Dancer::GetOpt - Process command-line options for Dancer scripts
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 AUTHOR
 

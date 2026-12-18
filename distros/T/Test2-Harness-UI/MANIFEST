@@ -195,6 +195,7 @@ share/templates/upload.tx
 share/templates/user.tx
 share/templates/view.tx
 t/backfill.t
+t/config_multi_statements.t
 t/coverage_export.t
 t/coverage_identity.t
 t/cpan_importer.t

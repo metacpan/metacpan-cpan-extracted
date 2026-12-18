@@ -14,8 +14,10 @@ qx.Class.define("callbackery.ui.Desktop", {
 
     construct : function() {
         this.base(arguments,new qx.ui.layout.VBox());
+        callbackery.util.ThemeHook.apply(this, 'cb-desktop', {
+            padding: [5,10,0,10]
+        });
         this.set({
-            padding: [5,10,0,10],
             alignX: 'center'
         });
 

@@ -1,7 +1,7 @@
 package Dancer::Logger::Diag;
 our $AUTHORITY = 'cpan:SUKRIA';
 #ABSTRACT: Test::More diag() logging engine for Dancer
-$Dancer::Logger::Diag::VERSION = '1.3522';
+$Dancer::Logger::Diag::VERSION = '1.3523';
 use strict;
 use warnings;
 use base 'Dancer::Logger::Abstract';
@@ -34,7 +34,7 @@ Dancer::Logger::Diag - Test::More diag() logging engine for Dancer
 
 =head1 VERSION
 
-version 1.3522
+version 1.3523
 
 =head1 SYNOPSIS
 

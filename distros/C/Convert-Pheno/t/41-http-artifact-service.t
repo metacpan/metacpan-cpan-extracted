@@ -78,6 +78,57 @@ sub uploaded_file {
     return { path => $path, filename => $filename || path($path)->basename };
 }
 
+sub rejects_request {
+    my ( $call, $message, $description ) = @_;
+    eval { $call->() };
+    my $error = $@;
+    ok( is_service_error($error) && $error->status == 422 && $error->message =~ $message,
+        $description ) or diag( $error || 'Request unexpectedly succeeded' );
+}
+
+subtest 'invalid requests identify the field to correct' => sub {
+    for my $case (
+        ['missing input',     {},                                       qr/'input'/],
+        ['missing data',      {input => {}},                            qr/input.data/],
+        ['extra input key',   {input => {data => [], path => 'x'}},      qr/'path'/],
+        ['scalar data',       {input => {data => 'not a document'}},     qr/object or array/],
+        ['output type',       {output => []},                           qr/'output'/],
+        ['unknown output',    {output => {directory => 'x'}},            qr/'directory'/],
+        ['entities type',     {output => {entities => 'individuals'}},  qr/'entities'/],
+        ['empty selection',   {output => {entities => []}},             qr/at least one/i],
+        ['unsupported entity',{output => {entities => ['variants']}},   qr/variants/],
+        ['metadata type',     {output => {derived_entity_overrides => []}}, qr/derived_entity_overrides/],
+    ) {
+        my ($name, $request, $message) = @$case;
+        rejects_request( sub { execute('pxf2bff', $request) }, $message, $name );
+    }
+    for my $case (
+        [search => 'automatic'], [separator => []], [min_text_similarity_score => -0.01],
+        [min_text_similarity_score => 1.01], [levenshtein_weight => 'high'],
+    ) {
+        my ($name, $value) = @$case;
+        rejects_request( sub { execute_files('csv2bff', {options => {$name => $value}}, {}) },
+            qr/\Q$name\E/, "invalid $name rejected before reading files" );
+    }
+};
+
+subtest 'CSV uploads require one source file and its mapping' => sub {
+    my $source = uploaded_file('t/csv2bff/in/csv_data.csv');
+    my $mapping = uploaded_file('t/csv2bff/in/csv_mapping.yaml');
+    for my $case (
+        ['missing mapping', {source => [$source]}, qr/'mapping'.*missing/],
+        ['missing source', {mapping => [$mapping]}, qr/'source'.*missing/],
+        ['duplicate source', {source => [$source, $source]}, qr/'source'.*at most 1/],
+        ['wrong file type', {source => [$mapping]}, qr/not accepted.*source/],
+        ['unknown role', {unknown => [$source]}, qr/role 'unknown'/],
+        ['file list required', {source => $source}, qr/'source'.*array/],
+        ['invalid file', {source => [{}]}, qr/'source'.*invalid file/],
+    ) {
+        my ($name, $files, $message) = @$case;
+        rejects_request( sub { execute_files('csv2bff', {}, $files) }, $message, $name );
+    }
+};
+
 sub zip_directory {
     my ( $directory, $destination ) = @_;
     my @files;
@@ -252,6 +303,18 @@ ok(
     'file service returns the requested terminology audit artifact',
 );
 my $audit_review = $file_response{csv2bff}{meta}{terminologyAudit};
+my $procedure_review = execute_files(
+    'bff2omop',
+    { options => { term_audit => 'xlsx', test => JSON::XS::true } },
+    { source => [ uploaded_file('t/bff2pxf/in/individuals.json') ] },
+    { workspace => $upload_workspace },
+)->{meta}{terminologyAudit};
+my ($inactive) = grep { $_->{source_value} eq 'OPCS4:L46.3' } @{ $procedure_review->{rows} };
+is( $procedure_review->{counts}{review_mapping}, 1, 'Desktop receives a separate mapping review count' );
+is( $inactive->{converted_term_id}, 'OHDSI:NA0000', 'Desktop sees the fallback, not an inactive concept' );
+is( $inactive->{best_candidate_id}, 'OHDSI:4101470', 'Desktop can inspect the suggestion separately' );
+like( $inactive->{mapping_path}, qr/Maps to: SNOMED:25381003/, 'Desktop receives the relationship evidence' );
+
 my $compound_audit = execute_files(
     'csv2omop',
     { options => { separator => ',', term_audit => 'tsv', test => JSON::XS::true } },

@@ -50,13 +50,21 @@ qx.Class.define("callbackery.ui.Login", {
         this.getApplicationRoot().addListener('resize',this.__setMaxWidth,this);
         this.__setMaxWidth();
         this.getChildControl('captionbar').exclude();
-        this.getChildControl('pane').set({
-            decorator : new qx.ui.decoration.Decorator().set({
-                style: 'solid',
-                width: 1
-            }),
-            backgroundColor: '#fff'
-        });
+        // with appearance cb-login the theme styles the window and its
+        // pane (cb-login/pane); a child control takes its appearance from
+        // the parent's, so the hook sits on the window
+        const hook = callbackery.util.ThemeHook;
+        if (!hook.apply(this, 'cb-login')) {
+            this.getChildControl('pane').set({
+                decorator : new qx.ui.decoration.Decorator().set({
+                    style: 'solid',
+                    width: 1
+                }),
+                backgroundColor: '#fff'
+            });
+        }
+        const releaseColor = hook.color('cb-footer-text', '#444');
+        const releaseLinkColor = releaseColor === '#444' ? '#444' : 'inherit';
         var cfg = callbackery.data.Config.getInstance().getBaseConfig();
         var grid = new qx.ui.layout.Grid(10, 10);
         this.setLayout(grid);
@@ -170,18 +178,23 @@ qx.Class.define("callbackery.ui.Login", {
             extraActions.add(btn);
         }
         
+        let who;
         if ( cfg.company_name && !cfg.hide_company){
-            var who = '';
+            who = '';
             if (cfg.company_url){
-                who += '<a href="' + cfg.company_url + '" style="color: #444;" target="_blank">' + cfg.company_name + '</a>';
+                who += '<a href="' + cfg.company_url + '" style="color: ' + releaseLinkColor + ';" target="_blank">' + cfg.company_name + '</a>';
             }
             else {
                 who += cfg.company_name;
             }
         }
         if (! cfg.hide_release) {
-            this.add(new qx.ui.basic.Label(this.tr('release %1, %2 by %3','#VERSION#','#DATE#',who)).set({
-                textColor : '#444',
+            // without a company there is nobody to credit
+            const releaseText = who === undefined
+                ? this.tr('release %1, %2','#VERSION#','#DATE#')
+                : this.tr('release %1, %2 by %3','#VERSION#','#DATE#',who);
+            this.add(new qx.ui.basic.Label(releaseText).set({
+                textColor : releaseColor,
                 rich : true
             }), {
                 row    : 6,

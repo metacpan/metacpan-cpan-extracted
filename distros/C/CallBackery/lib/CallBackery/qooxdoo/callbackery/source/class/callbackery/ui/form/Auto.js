@@ -80,10 +80,12 @@ qx.Class.define("callbackery.ui.form.Auto", {
                 }
             });
             if (s.widget == 'header') {
-                var header = options.widget = 
-                    new qx.ui.basic.Label().set({
-                        font: 'bold'
-                    });
+                var header = options.widget = new qx.ui.basic.Label();
+                // with appearance cb-noteform-header the theme styles the
+                // section title
+                callbackery.util.ThemeHook.apply(header, 'cb-noteform-header', {
+                    font: 'bold'
+                });
                 if (s.key) {
                     form.addOwnedQxObject(header, s.key || s.label);
                     this._ctrl[s.key] = header;

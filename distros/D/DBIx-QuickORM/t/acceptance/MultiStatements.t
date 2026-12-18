@@ -110,7 +110,7 @@ do_for_all_dbs {
     };
 
     subtest later_results => sub {
-        my $orm  = DBIx::QuickORM->new(connect => sub { $db->connect });
+        my $orm  = DBIx::QuickORM->new(connect => sub { $db->connect }, multi_statements => 1);
         my $conn = $orm->connection;
         my $src  = $orm->handle('items')->source;
         $conn->dbh->do('DELETE FROM items');

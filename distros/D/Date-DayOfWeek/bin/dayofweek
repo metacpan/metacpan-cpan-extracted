@@ -1,0 +1,100 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use Getopt::Long qw( GetOptions );
+use Pod::Usage qw( pod2usage );
+use Date::DayOfWeek qw( dayofweek dayname valid_date );
+use Date::Doomsday qw( doomsday );
+
+my ( $number, $doom, $help );
+GetOptions(
+    'number|n'    => \$number,
+    'doomsday|d'  => \$doom,
+    'help|h|?'    => \$help,
+) or pod2usage(2);
+pod2usage(1) if $help;
+
+my ( $day, $month, $year );
+if ( $doom && @ARGV == 1 && $ARGV[0] =~ /^[-+]?\d+$/ ) {
+    my $dd = doomsday( $ARGV[0] );
+    print $number ? $dd : dayname($dd), "\n";
+    exit 0;
+}
+if ( !@ARGV ) {
+    ( $day, $month, $year ) = ( localtime(time) )[ 3, 4, 5 ];
+    $month++;
+    $year += 1900;
+}
+elsif ( @ARGV == 1 && $ARGV[0] =~ /^(-?\d+)-(\d{1,2})-(\d{1,2})$/ ) {
+    ( $year, $month, $day ) = ( $1, $2, $3 );
+}
+elsif ( @ARGV == 3 ) {
+    ( $day, $month, $year ) = @ARGV;
+}
+else {
+    pod2usage( -message => 'Give a date as DAY MONTH YEAR or YYYY-MM-DD, or nothing for today.', -exitval => 2 );
+}
+
+# Leading zeros are fine ("07"), but the checks want plain integers.
+for ( $day, $month, $year ) {
+    s/^(-?)0+(?=\d)/$1/ if defined;
+}
+
+unless ( valid_date( $day, $month, $year ) ) {
+    print STDERR "dayofweek: not a valid date: day $day, month $month, year $year\n";
+    exit 1;
+}
+
+if ($doom) {
+    my $dd = doomsday($year);
+    print $number ? $dd : dayname($dd), "\n";
+}
+else {
+    my $dow = dayofweek( $day, $month, $year );
+    print $number ? $dow : dayname($dow), "\n";
+}
+
+__END__
+
+=head1 NAME
+
+dayofweek - print the day of the week for a date
+
+=head1 SYNOPSIS
+
+    dayofweek                     # today
+    dayofweek 25 10 1971          # day month year: Monday
+    dayofweek 1971-10-25          # the same date, in ISO order
+    dayofweek --number 25 10 1971 # 1 (0 is Sunday, 6 is Saturday)
+    dayofweek --doomsday 1971     # the weekday of doomsday in 1971 (Sunday)
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--number>, B<-n>
+
+Print the weekday as a number from 0 (Sunday) to 6 (Saturday) instead of a name.
+
+=item B<--doomsday>, B<-d>
+
+Print the weekday of Conway's doomsday for the year of the date.
+
+=item B<--help>, B<-h>
+
+Print this message.
+
+=back
+
+=head1 DESCRIPTION
+
+Uses L<Date::DayOfWeek>. Dates are in the proleptic Gregorian calendar. A
+date that does not exist (30 February) prints a message on standard error
+and exits with status 1.
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen. Licensed under the Apache License,
+Version 2.0. See the F<LICENSE> file.
+
+=cut

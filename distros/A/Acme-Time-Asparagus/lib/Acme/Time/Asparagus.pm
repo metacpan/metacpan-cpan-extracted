@@ -1,13 +1,17 @@
 package Acme::Time::Asparagus;
 use strict;
+use warnings;
+
+our $VERSION = '1.25';
 
 BEGIN {
     use Exporter();
-    use vars qw (@ISA @EXPORT $times );
+    our (@ISA, @EXPORT, $times);
     use Acme::Time::FooClock;
 
     @ISA       = qw (Exporter Acme::Time::FooClock);
     @EXPORT = qw ( veggietime );
+    our @EXPORT_OK = qw ( realtime );
 
     # Got your own clock with different veggies?
     # See Acme::Time::FooClock for details about making arbitrary
@@ -27,8 +31,14 @@ Acme::Time::Asparagus - Time on the vegetable clock
 
 =head1 SYNOPSIS
 
-  use Acme::Time::Asparagus qw(veggietime);
-  print veggietime('12:40');
+  use Acme::Time::Asparagus qw(veggietime realtime);
+
+  print veggietime('12:40'), "\n";   # Onion before Tomato
+  print veggietime('2:53'), "\n";    # Red Pepper before Carrot
+  print veggietime('7:45'), "\n";    # Corn before Onion
+  print veggietime(), "\n";          # the time now
+
+  print realtime('Carrot past Onion'), "\n";   # 8:15
 
   # In version 1.04, you could ask for a particular language, which
   # seemed like a good idea at the time, but was very restricting
@@ -44,19 +54,119 @@ Figures out time on the vegetable clock. See
 http://www.DrBacchus.com/images/clock.jpg  See also the README for a URL
 for a Sushi clock.
 
+The clock has twelve vegetables where the numbers would be. The hour is
+the vegetable at that number: Tomato is one o'clock, Cabbage is twelve.
+Minutes are the same twelve vegetables, five minutes apiece, so Carrot
+is fifteen minutes. The time is rounded to the nearest five minutes.
+Up to half past, you get "Carrot past Onion". After half past, you get
+"Corn before Onion". On the hour you get the hour vegetable alone.
+
+The clock has a twelve-hour face. Midnight and noon are both Cabbage.
+
+The other clocks in this distribution use the same rules with other
+things on the face:
+
+=over 4
+
+=item L<Acme::Time::Aubergine>
+
+The vegetable clock in British English.
+
+=item L<Acme::Time::DimSum>
+
+A dim sum clock.
+
+=item L<Acme::Time::Donut>
+
+A donut clock.
+
+=item L<Acme::Time::FooClock>
+
+The code behind all of them. Use it to make a clock of your own.
+
+=back
+
+The F<veggietime> command (in F<bin/>) does the same from the shell.
+
+=head1 FUNCTIONS
+
+=head2 veggietime
+
+    print veggietime('5:17');
+    print veggietime;          # defaults to current time
+
+Returns the veggie time equivalent of a time expressed in the format
+hh:mm. The hour is 0 to 24 (24:00 is allowed, later than that is not),
+the minute is 0 to 59. Seconds (hh:mm:ss) are accepted and ignored.
+Leading and trailing spaces are ignored. Will round to the nearest
+vegetable: 12:58 is Tomato, 12:57 is Red Pepper before Tomato.
+
+With no argument, or an undefined one, it uses the current local time.
+Exported by default.
+
+The optional second argument is a language and is deprecated. Any true
+value prints a warning and hands the work to L<Acme::Time::Aubergine>.
+
+=head2 realtime
+
+    print realtime('Carrot past Onion');   # 8:15
+    print realtime('Cabbage');             # 12:00
+
+Turns the vegetable phrase back into a time, written h:mm on a twelve-hour
+face, so 8:15 could be morning or evening. Capital letters and extra
+spaces do not matter. Not exported unless you ask for it. Going from time
+to vegetable and back lands on the nearest five minutes.
+
+=head1 ERRORS
+
+Both functions C<croak>. The message names the bad value and the line of
+your code that called us.
+
+=over 4
+
+=item Cannot understand time '%s'; use the form hh:mm
+
+The argument is not like C<5:17>. This includes C<5> (no minutes), the
+empty string, and negative numbers.
+
+=item Hour '%s' is out of range (0 to 24)
+
+=item Minute '%s' is out of range (0 to 59)
+
+=item Time '%s' is past 24:00
+
+=item Cannot understand '%s' as a time on this clock
+
+C<realtime> was given something that is not a vegetable, or not a vegetable
+phrase.
+
+=item '%s' is not a time on this clock: use 'before' after the half hour
+
+=item '%s' is not a time on this clock: use 'past' up to the half hour
+
+8:45 is "Corn before Corn", not "Corn past Onion".
+
+=back
+
 =head1 BUGS/ToDo
 
 I suppose one could consider the very existence of this module to be a
 bug. Also, I have never been quite sure if that thing was a brussels
 sprout or a cauliflower.
 
-The input checking could probably be improved.
-
-Some way to convert back to "real" time from vegetable notation.
+The language argument to C<veggietime> should go away one day.
 
 =head1 SUPPORT
 
 You're kidding, right? Stop being so silly!
+
+If you must, the bug tracker is at
+L<https://github.com/rbowen/acme-time-asparagus/issues>.
+
+=head1 SEE ALSO
+
+L<Acme::Time::FooClock>, L<Acme::Time::Aubergine>, L<Acme::Time::DimSum>,
+L<Acme::Time::Donut>, L<http://www.sushiclock.com/>
 
 =head1 AUTHOR
 
@@ -71,30 +181,26 @@ been moved out into Acme::Time::Aubergine.
 
 See also C<Acme::Time::FooClock> for more information.
 
-=head1 COPYRIGHT
+=head1 LICENSE
 
-Copyright (c) 2009 Rich Bowen. All rights reserved.
-This program is free software; you can redistribute
-it and/or modify it under the same terms as Perl itself.
+Copyright 2002-2026 Rich Bowen.
 
-The full text of the license can be found in the
-LICENSE file included with this module.
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
 
 =cut
 
 # }}}
 
 # sub veggietime {{{
-
-=head1 veggietime
-
-    print veggietime('5:17');
-    print veggietime; # defaults to current time
-
-Returns the veggie time equivalent of a 12-hour time expressed in the
-format hh:mm. Will round to the nearest vegetable.
-
-=cut
 
 sub veggietime {
     
@@ -107,5 +213,10 @@ sub veggietime {
     return Acme::Time::FooClock::time(shift);
 } # }}}
 
-"Look. It's a cebu!";
+# sub realtime {{{
 
+sub realtime {
+    return Acme::Time::FooClock::untime(shift);
+}    # }}}
+
+"Look. It's a cebu!";

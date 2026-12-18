@@ -22,9 +22,9 @@ of this class.
 =cut
 
 use strict;
-use Params::Util qw{_INSTANCE};
+use Params::SomeUtil qw{_INSTANCE};
 
-our $VERSION = '1.293';
+our $VERSION = '1.294';
 
 
 =head1 METHODS

@@ -3,6 +3,7 @@ use strict;
 use warnings;
 
 use lib qw(./lib ../lib t/lib);
+use File::Temp qw(tempdir);
 use Test::More;
 use Test::ConvertPheno qw(build_convert test_ohdsi_db_dir);
 use Convert::Pheno::DB::SQLite qw(
@@ -100,6 +101,54 @@ subtest 'identifier prefix aliases are supported' => sub {
         domain => 'Condition',
     );
     is( $result->{concept_id}, 4112343, 'normalizes SNOMEDCT to the OHDSI SNOMED vocabulary' );
+    my $extension = resolve(
+        term   => { id => 'OMOP_Extension:OMOP5165859' },
+        domain => 'Observation',
+    );
+    is( $extension->{concept_id}, 1340204, 'resolves a vocabulary with an escaped space' );
+};
+
+subtest 'missing or malformed identifiers cannot supply a source concept' => sub {
+    for my $id ( 'OHDSI:NA0000', '195967001', 'SNOMED:' ) {
+        my $result = resolve( term => { id => $id, label => 'Asthma' }, domain => 'Condition' );
+        is( $result->{source_concept_id}, 0, "does not infer an ID from $id" );
+        is( $result->{concept_id}, 317009, 'an eligible label can still supply the target' );
+    }
+    my $empty = resolve( term => { label => '  ' }, domain => 'Condition' );
+    is( $empty->{resolution}, 'not_searched', 'whitespace is not a terminology query' );
+};
+
+subtest 'the relationship distinguishes an observation from its value' => sub {
+    my $term = { id => 'SNOMED:428251008', label => 'History of appendectomy' };
+    my $value = resolve( term => $term, domain => 'Procedure', relationships => ['Maps to value'] );
+    is( $value->{concept_id}, 4198190, 'Maps to value selects appendectomy' );
+    my $both = resolve_standard_concept({
+        self          => $convert,
+        term          => $term,
+        domains       => [qw(Observation Procedure)],
+        relationships => ['Maps to', 'Maps to value'],
+    });
+    is( $both->{concept_id}, 0, 'does not choose between two eligible targets' );
+    is( $both->{decision_reason}, 'mapping_ambiguous', 'reports a relationship conflict' );
+    is( $both->{source_concept_id}, 4323208, 'keeps the original source concept' );
+};
+
+subtest 'exact label retry handles export formatting, not clinical qualifiers' => sub {
+    for my $case (
+        ['OPCS(v4.0.0): Plain chest X-ray', 'Procedure', 4163872],
+        ['Type  2 diabetes mellitus', 'Condition', 201826],
+        ['2 - kilogram', 'Unit', 9529],
+        ['0 (White)', 'Race', 8527],
+        ['Family history:Asthma', 'Condition', 0],
+        ['2 - 5 kilogram', 'Unit', 0],
+        ['OPCS(v4-0.0):Plain chest X-ray', 'Condition', 0],
+    ) {
+        my ($label, $domain, $id) = @$case;
+        my $result = resolve( term => { label => $label }, domain => $domain );
+        is( $result->{concept_id}, $id, "$domain: $label" );
+    }
+    my $ambiguous = resolve( term => { label => '0 (Negative)' }, domain => 'Meas Value' );
+    is( $ambiguous->{decision_reason}, 'label_ambiguous', 'cleaning does not break ties' );
 };
 
 subtest 'ambiguous exact labels are not selected by row order' => sub {
@@ -136,4 +185,76 @@ subtest 'fuzzy fallback remains constrained to the target domain' => sub {
 };
 
 close_connections_SQLite($fuzzy_convert);
+
+subtest 'mixed search rejects ties and does not relax a misspelt token' => sub {
+    my $mixed = build_convert(
+        method => 'bff2omop', ohdsi_db => 1, path_to_ohdsi_db => test_ohdsi_db_dir(),
+        search => 'mixed',
+    );
+    open_connections_SQLite($mixed);
+    for my $case (
+        ['pharyngitis viral acute',    'Condition',   4112343, 'domain_label_similarity'],
+        ['Streptococal sore throat',   'Condition',   0,       'no_standard_concept'],
+        ['Oral!',                      'Observation', 0,       'similarity_ambiguous'],
+        ['---',                        'Condition',   0,       'no_standard_concept'],
+    ) {
+        my ($label, $domain, $id, $reason) = @$case;
+        my $result = resolve_standard_concept({ self => $mixed, term => $label, domain => $domain });
+        is( $result->{concept_id}, $id, "mixed result for $label" );
+        is( $result->{decision_reason}, $reason, "mixed reason for $label" );
+    }
+    close_connections_SQLite($mixed);
+};
+
+subtest 'exact label evidence never changes the assigned OMOP concept' => sub {
+    my $tmp = tempdir(CLEANUP => 1);
+    my $instance = build_convert(
+        method => 'bff2omop', ohdsi_db => 1, path_to_ohdsi_db => test_ohdsi_db_dir(),
+    );
+    open_connections_SQLite($instance);
+    my $lookup = sub {
+        my ($label, $domain) = @_;
+        return resolve_standard_concept({
+            self => $instance, term => {label => $label}, domain => $domain,
+            mapping_type => 'test',
+        });
+    };
+    my $without = $lookup->('kg', 'Unit');
+    ok( !grep(/^review_label_/, keys %{ $instance->{sth}{ohdsi}{standard_concept} }),
+        'no extra queries when the audit is off' );
+    delete $instance->{_ohdsi_standard_concept_cache};
+    $instance->{term_audit_file} = "$tmp/audit.tsv";
+    is_deeply( $lookup->('kg', 'Unit'), $without, 'audit on and off return identical results' );
+    is( $lookup->('kg', 'Unit')->{concept_id}, 0, 'a cached suggestion is not assigned' );
+    $lookup->('kg', 'Procedure');
+    $lookup->('Hemoglobin', 'Observation');
+    $lookup->('Suture open wound', 'Procedure');
+    {
+        no warnings 'redefine';
+        local *Convert::Pheno::OMOP::Vocabulary::_lookup_mapped_targets = sub {
+            my ($self, $source) = @_;
+            return $source == 3532277
+              ? [{concept_id => 101, label => 'First target'}]
+              : [{concept_id => 102, label => 'Second target'}];
+        };
+        $lookup->('Ligation of visceral branch of abdominal aorta NEC', 'Procedure');
+    }
+    $instance->finalize_term_audit;
+    my $audit = $instance->term_audit_review;
+    my @units = grep { $_->{lookup_query} eq 'kg' && $_->{review_action} eq 'review_mapping' } @{ $audit->{rows} };
+    is( scalar @units, 2, 'both occurrences of a non-standard Unit are reviewable' );
+    is( $units[0]{best_candidate_id}, 'OHDSI:9529', 'suggests the standard unit' );
+    is( $units[1]{match_source}, 'cache', 'reuses cached mapping evidence' );
+    is( $units[1]{mapping_path}, $units[0]{mapping_path}, 'cache retains the path' );
+    my %rows = map { $_->{lookup_query} => $_ } @{ $audit->{rows} };
+    is( $audit->{counts}{resolve_or_accept_fallback}, 1, 'a Unit is not a Procedure candidate' );
+    is( $rows{Hemoglobin}{review_action}, 'review_mapping', 'even an unmapped non-standard label is visible' );
+    ok( !defined $rows{Hemoglobin}{best_candidate_id}, 'no invented replacement' );
+    is( $rows{'Suture open wound'}{review_action}, 'keep', 'a standard label takes precedence over an inactive one' );
+    my $conflict = $rows{'Ligation of visceral branch of abdominal aorta NEC'};
+    ok( !defined $conflict->{best_candidate_id}, 'conflicting mappings produce no preferred suggestion' );
+    like( $conflict->{mapping_path}, qr/First target .*Second target/, 'lists both alternatives for review' );
+    close_connections_SQLite($instance);
+};
+
 done_testing;

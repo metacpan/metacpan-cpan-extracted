@@ -335,6 +335,24 @@ do_for_all_dbs {
         ok(dies { $txn->rollback }, "the rollback fails on the dead session");
         is(count($orm), 1, "after the transaction the ping replaces the connection");
     };
+
+    subtest driver_auto_reconnect => sub {
+        skip_all "MySQL family only" unless $family =~ m/^(?:MariaDB|MySQL)$/;
+
+        my $orm  = $new->(ping_after => 0, connect => sub { $db->connect(undef, AutoCommit => 1, RaiseError => 1, mariadb_auto_reconnect => 1) });
+        my $conn = $orm->connection;
+        ok(!$conn->dbh->{mariadb_auto_reconnect}, "the ORM turns the driver's auto-reconnect off");
+
+        kill_session($db, $family, $orm);
+        ok(
+            lives {
+                $orm->txn(sub { $orm->insert(things => {id => 8, name => 'r'}) })
+            },
+            "a transaction after the session is lost works"
+        ) or note $@;
+        ok($orm->connection != $conn, "the ORM opened a new connection");
+        is(($orm->connection->dbh->selectrow_array('SELECT @@session.time_zone'))[0], '+00:00', "the new connection uses the ORM's time zone");
+    };
 };
 
 done_testing;

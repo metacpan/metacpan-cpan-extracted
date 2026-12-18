@@ -56,7 +56,7 @@ my $text = do {
 	my $fh;
 	if ($ARGV[0] eq '-') {
 		$fh = \*STDIN;
-	} elsif (!open $fh, '<:encoding(UTF-8)', $ARGV[0]) {
+	} elsif (!open $fh, '<:encoding(UTF-8)', $ARGV[0]) {   # codeql4perl-ignore [perl/path-traversal]
 		print STDERR "bi-recipe: cannot read $ARGV[0]: $!\n";
 		exit 2;
 	}
